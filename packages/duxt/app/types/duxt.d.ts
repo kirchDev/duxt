@@ -471,6 +471,24 @@ declare global {
     defaultLocale?: string;
   }
 
+  /** The site's one group of editions — see `duxt.editions`. */
+  interface DuxtEditionsInput {
+    /** What the group is called: `Language`, `Platform`. */
+    label?: DuxtText;
+    /** The editions, in switcher order. The first is the main edition. */
+    items: DuxtEditionInput[];
+  }
+
+  /** One edition: an existing source, by the `slug` it claims. */
+  interface DuxtEditionInput {
+    /** The `slug` of the source this edition is. */
+    source: string;
+    /** What the switcher calls it: `PHP`, `Go`. */
+    label: DuxtText;
+    /** An icon; a language is part of the stack, so `vscode-icons`. */
+    icon?: string;
+  }
+
   /** One entry of the resolved source manifest — see `duxtSourceManifest()`. */
   interface DuxtResolvedSource {
     pageType?: string;
@@ -497,6 +515,8 @@ declare global {
     history: boolean;
     /** The layer-owned Markdown dialect this collection is normalised from. */
     flavor?: string;
+    /** The edition this collection belongs to — its source's `slug`. */
+    edition?: string;
     /**
      * The documentation area this source belongs to, written by the build so
      * the section row does not recompute it on every navigation. Derived from
@@ -1316,6 +1336,13 @@ declare global {
     sources?: DuxtSourceInput[];
     /** How those sources become URL prefixes. */
     sourceOptions?: DuxtSourceOptionsInput;
+    /**
+     * Sources that are the SAME documentation in another language or stack —
+     * one group per site (ADR-0015). Read at BUILD time, like `sources`: an
+     * edition naming no source, a source listed twice, or a source without a
+     * `slug` fails the build.
+     */
+    editions?: DuxtEditionsInput;
     /**
      * Types a source's `generated` sections may name, beyond `changelog`.
      *

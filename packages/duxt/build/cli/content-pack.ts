@@ -16,7 +16,8 @@ import {
   invalidateContentCache
 } from '../content/content-cache';
 import { documentationMediaDirectory } from '../sources/documentation-media';
-import { redirectRules, localeSegments } from '../../modules/redirects';
+import { pageRedirectRules, localeSegments } from '../../modules/redirects';
+import { readDuxtBuildConfig } from '../config/duxt-app-config';
 import type { DuxtResolvedSource } from '../sources/sources-resolve';
 
 export interface ContentPackOptions {
@@ -112,17 +113,16 @@ export async function duxtContentPack(
       sources.map((source) => source.collection)
     );
     if (!pages) throw new Error('Content parse cache is missing.');
-    const prefixes = new Map(
-      sources.map((source) => [source.collection, source.prefix])
-    );
-    const redirects = redirectRules(
-      pages.map((page) => ({
-        path: page.path,
-        prefix: prefixes.get(page.collection) ?? '',
-        redirectFrom: Array.isArray(page.content.redirectFrom)
-          ? (page.content.redirectFrom as string[])
-          : []
-      })),
+    const redirects = pageRedirectRules(
+      pages,
+      sources,
+      // The site's own `editions`, which `appConfig` does not carry at build
+      // time — read the way the modules read it. Validated by the build above.
+      readDuxtBuildConfig(
+        nuxt.options._layers.flatMap((entry) =>
+          [entry.config.rootDir, entry.config.srcDir].filter(Boolean)
+        ) as string[]
+      )?.editions?.items?.[0]?.source,
       localeSegments(nuxt)
     );
     const dumps: Record<string, string> = {};

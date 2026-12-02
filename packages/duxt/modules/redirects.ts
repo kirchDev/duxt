@@ -8,6 +8,11 @@ import {
 } from '../build/sections/sections-resolve';
 import { resolveLatestRefs } from '../build/sources/sources-git';
 import { readContentCache } from '../build/content/content-cache';
+import {
+  editionRedirectRules,
+  recordEditions,
+  resolveEditions
+} from '../build/sources/editions';
 
 /**
  * `redirectFrom` in a page's frontmatter, turned into route rules.
@@ -83,10 +88,15 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
   ].filter(Boolean) as string[];
 
   const config = readDuxtBuildConfig(dirs);
-  const sources = duxtManifest(
-    resolveLatestRefs(config?.sources ?? [{ path: 'docs' }]),
-    config?.sourceOptions ?? {},
-    duxtSectionTypes(config?.sectionTypes)
+  const declared = resolveLatestRefs(config?.sources ?? [{ path: 'docs' }]);
+  const editions = resolveEditions(declared, config?.editions);
+  const sources = recordEditions(
+    duxtManifest(
+      declared,
+      config?.sourceOptions ?? {},
+      duxtSectionTypes(config?.sectionTypes)
+    ),
+    editions
   );
 
   // `nitro:config` rather than `build:done`: route rules are read when Nitro is
@@ -108,18 +118,10 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
 
     if (!pages?.length) return;
 
-    const prefixOf = new Map(
-      sources.map((source) => [source.collection, source.prefix])
-    );
-
-    const rules = redirectRules(
-      pages.map((page) => ({
-        path: page.path,
-        prefix: prefixOf.get(page.collection) ?? '',
-        redirectFrom: Array.isArray(page.content.redirectFrom)
-          ? (page.content.redirectFrom as string[])
-          : []
-      })),
+    const rules = pageRedirectRules(
+      pages,
+      sources,
+      editions[0],
       localeSegments(nuxt)
     );
 
@@ -144,6 +146,51 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
       owned.map((path) => [path, rules[path]!])
     );
   });
+}
+
+/**
+ * Every redirect the pages themselves decide: each page's `redirectFrom`, and
+ * the unprefixed URLs of the main edition (`editionRedirectRules`).
+ *
+ * One function for the build and for `duxt content pack`, so a content bundle
+ * redirects exactly what a full build would. A page's own `redirectFrom` wins,
+ * spread last: it names a URL that page used to have, which is more specific
+ * than "the same path in the main edition".
+ */
+export function pageRedirectRules(
+  pages: readonly {
+    path: string;
+    collection: string;
+    content: { redirectFrom?: unknown };
+  }[],
+  sources: readonly { collection: string; prefix: string; edition?: string }[],
+  mainEdition: string | undefined,
+  locales: string[]
+): Record<string, { redirect: { to: string; statusCode: 301 } }> {
+  const byCollection = new Map(
+    sources.map((source) => [source.collection, source])
+  );
+
+  return {
+    ...editionRedirectRules(
+      pages.map((page) => ({
+        path: page.path,
+        edition: byCollection.get(page.collection)?.edition
+      })),
+      mainEdition,
+      locales
+    ),
+    ...redirectRules(
+      pages.map((page) => ({
+        path: page.path,
+        prefix: byCollection.get(page.collection)?.prefix ?? '',
+        redirectFrom: Array.isArray(page.content.redirectFrom)
+          ? (page.content.redirectFrom as string[])
+          : []
+      })),
+      locales
+    )
+  };
 }
 
 /** Every locale that appears as a URL segment; the default one does not. */

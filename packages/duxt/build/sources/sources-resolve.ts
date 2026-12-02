@@ -395,6 +395,12 @@ export interface DuxtResolvedSource {
    * "edit this page" to link at the artefact instead of at a file per page.
    */
   generated?: DuxtGeneratedMeta;
+  /**
+   * The edition this collection belongs to — the `slug` of its source, when
+   * that source is listed in `duxt.editions`. Absent on a site without editions
+   * and on a source outside the group. See `build/sources/editions.ts`.
+   */
+  edition?: string;
 }
 
 /**
