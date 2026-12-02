@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { TabsRoot } from 'reka-ui';
+import type { Ref, VNode } from 'vue';
 
 /**
  * `::tab-group` with `:::tab{label="…"}` children.
@@ -11,34 +12,99 @@ import { TabsRoot } from 'reka-ui';
  * A content component may not take a name the UI kit owns. `::code-group` next
  * to it reads the same way, which is the consolation.
  *
- * The root is reka-ui's own, because the labels are not known until the
- * children have registered themselves: MDC hands them in as slot content, not as
- * a prop. A provide/inject pair collects them, which is also what makes a
- * `:::tab` work at any depth inside the block. The strip is the UI kit's, in its
- * `underline` look.
+ * The root is reka-ui's own, because the labels arrive as slot content, not as
+ * a prop. They are read from the slot's VNodes — the way `::code-group` reads
+ * its fences — so the SERVER renders the strip and the first panel: a list
+ * built only from children registering themselves is still empty when the
+ * strip renders, and the page arrived with no tabs and every panel hidden until
+ * the app hydrated. Registration stays, through a provide/inject pair, for a
+ * `:::tab` nested deeper than the block's own children. The strip is the UI
+ * kit's, in its `underline` look.
  *
  * Keyboard navigation, roving focus and the ARIA roles come from reka-ui — the
  * reason not to hand-roll this out of divs.
  */
 export interface DuxtTabGroupContext {
   register: (label: string) => string;
+  /** The value of the panel showing — read by each `:::tab` for its marker. */
+  active?: Readonly<Ref<string | undefined>>;
 }
 
-const tabs = ref<{ value: string; label: string }[]>([]);
-const active = ref<string>();
+const props = defineProps<{
+  /**
+   * Groups with the same key switch together, on this page and the next, and
+   * the browser remembers the label — see `app/utils/tab-sync.ts`.
+   */
+  sync?: string;
+}>();
+
+const slots = useSlots();
+
+/** The block's own `:::tab` children, known before any of them has run. */
+const declared = computed(() =>
+  (slots.default?.() ?? [])
+    .flatMap((node) =>
+      Array.isArray(node.children) && typeof node.type === 'symbol'
+        ? (node.children as VNode[])
+        : [node]
+    )
+    .filter(
+      (node) =>
+        typeof node.type === 'object' &&
+        node.props !== null &&
+        'label' in node.props
+    )
+    .map((node, index) => ({
+      value: `tab-${index}`,
+      label: String((node.props as { label?: unknown }).label ?? '')
+    }))
+);
+
+const registered = ref<{ value: string; label: string }[]>([]);
+const tabs = computed(() =>
+  declared.value.length ? declared.value : registered.value
+);
+const local = ref<string>();
+const remembered = useDuxtTabSync(() => props.sync);
+
+// The remembered label where this group has one, otherwise its own selection,
+// which starts on the first tab to register. Without `sync` nothing is stored.
+const active = computed({
+  get: () =>
+    (remembered.value !== undefined &&
+      tabs.value.find((tab) => tab.label === remembered.value)?.value) ||
+    local.value ||
+    tabs.value[0]?.value,
+  set: (value: string | undefined) => {
+    local.value = value;
+    const tab = tabs.value.find((candidate) => candidate.value === value);
+    if (tab) remembered.value = tab.label;
+  }
+});
 
 provide<DuxtTabGroupContext>('duxt-tabs', {
   register(label: string) {
-    const value = `tab-${tabs.value.length}`;
-    tabs.value.push({ value, label });
-    active.value ??= value;
+    const value = `tab-${registered.value.length}`;
+    registered.value.push({ value, label });
+    local.value ??= value;
     return value;
-  }
+  },
+  active
 });
 </script>
 
 <template>
-  <TabsRoot v-model="active" class="my-6">
+  <!-- A synced group renders EVERY panel's content, hidden but present: the
+       boot script can only move the selection to a panel that exists, and
+       hydration expects the remembered panel's content. An unsynced group
+       mounts only the panel showing, as before. -->
+  <TabsRoot
+    v-model="active"
+    data-duxt-tabs
+    :data-duxt-sync="sync || undefined"
+    :unmount-on-hide="!sync"
+    class="my-6"
+  >
     <UiTabsList
       variant="bare"
       class="border-b"
@@ -48,6 +114,8 @@ provide<DuxtTabGroupContext>('duxt-tabs', {
         v-for="tab in tabs"
         :key="tab.value"
         :value="tab.value"
+        :data-duxt-tab-choice="tab.label"
+        :data-duxt-selected="tab.value === active ? '' : undefined"
         variant="underline"
       >
         {{ tab.label }}

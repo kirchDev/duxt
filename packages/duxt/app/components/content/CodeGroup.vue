@@ -21,7 +21,16 @@ import { TabsContent, TabsRoot } from 'reka-ui';
  * copy button at the end of the same row. Those two components are the same
  * control — pick one of several spellings of one thing, copy the one you
  * picked — and they read as one only if they look alike.
+ *
+ * `sync="os"` switches this group together with every other group synced on
+ * `os`, on this page and the next, and the browser remembers the label — see
+ * `app/utils/tab-sync.ts`. A group without the remembered label keeps its own.
  */
+const props = defineProps<{
+  /** Groups with the same key switch together; the label is remembered. */
+  sync?: string;
+}>();
+
 const slots = useSlots();
 
 interface Entry {
@@ -64,11 +73,28 @@ const entries = computed<Entry[]>(() => {
     });
 });
 
-const active = ref('code-0');
+const local = ref('code-0');
 
 watchEffect(() => {
-  if (!entries.value.some((entry) => entry.value === active.value)) {
-    active.value = entries.value[0]?.value ?? 'code-0';
+  if (!entries.value.some((entry) => entry.value === local.value)) {
+    local.value = entries.value[0]?.value ?? 'code-0';
+  }
+});
+
+// The remembered label wins where this group has it; otherwise the group's own
+// selection, which starts on its first tab. A pick is remembered only under a
+// key — without `sync` nothing is stored, exactly as before.
+const remembered = useDuxtTabSync(() => props.sync);
+
+const active = computed({
+  get: () =>
+    (remembered.value !== undefined &&
+      entries.value.find((entry) => entry.label === remembered.value)?.value) ||
+    local.value,
+  set: (value: string) => {
+    local.value = value;
+    const entry = entries.value.find((candidate) => candidate.value === value);
+    if (entry) remembered.value = entry.label;
   }
 });
 
@@ -115,6 +141,8 @@ async function copy() {
   <TabsRoot
     ref="root"
     v-model="active"
+    data-duxt-tabs
+    :data-duxt-sync="sync || undefined"
     class="duxt-code my-6 overflow-hidden rounded-lg border bg-card"
   >
     <!-- THE BUTTON IS NOT IN THE TABLIST. It looks like one row and has to be
@@ -132,6 +160,8 @@ async function copy() {
           v-for="entry in entries"
           :key="entry.value"
           :value="entry.value"
+          :data-duxt-tab-choice="entry.label"
+          :data-duxt-selected="entry.value === active ? '' : undefined"
           variant="pill"
           class="font-mono"
         >
@@ -174,6 +204,8 @@ async function copy() {
           v-for="entry in entries"
           :key="entry.value"
           :value="entry.value"
+          :data-duxt-tab-panel="entry.label"
+          :data-duxt-selected="entry.value === active ? '' : undefined"
           force-mount
           class="focus-visible:outline-none motion-safe:transition-[opacity,visibility] motion-safe:duration-200 motion-safe:ease-out data-[state=inactive]:pointer-events-none data-[state=inactive]:invisible data-[state=inactive]:absolute data-[state=inactive]:inset-x-0 data-[state=inactive]:top-0 data-[state=inactive]:opacity-0 [&_.duxt-code]:my-0 [&_.duxt-code]:rounded-none [&_.duxt-code]:border-0"
         >

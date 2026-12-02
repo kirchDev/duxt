@@ -16,6 +16,8 @@ const value = parent?.register(props.label ?? '') ?? 'tab-0';
 <template>
   <TabsContent
     :value="value"
+    :data-duxt-tab-panel="label ?? ''"
+    :data-duxt-selected="parent?.active?.value === value ? '' : undefined"
     class="pt-2 focus-visible:outline-none [&>*:last-child]:mb-0"
   >
     <slot />

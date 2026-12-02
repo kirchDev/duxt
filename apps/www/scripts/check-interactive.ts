@@ -158,6 +158,98 @@ try {
     'Mermaid: multiple instances, reactive source, overlapping themes, mathematical labels and authored error fallback passed.'
   );
 
+  // SYNCED TABS. What a group shows is read off the markup a reader sees —
+  // the control that is on and the panel that is not hidden — never off the
+  // `data-duxt-selected` marker the boot script itself moves.
+  const showing = (group: ReturnType<typeof page.locator>) =>
+    group.evaluate((root) => {
+      const own = (selector: string) =>
+        Array.from(root.querySelectorAll(selector)).filter(
+          (element) => element.closest('[data-duxt-tabs]') === root
+        );
+      const choice = own('[data-duxt-tab-choice]').find(
+        (element) =>
+          element.getAttribute('data-state') === 'active' ||
+          element.getAttribute('aria-pressed') === 'true'
+      );
+      const panel = own('[data-duxt-tab-panel]').find(
+        (element) =>
+          !element.hasAttribute('hidden') &&
+          element.getAttribute('data-state') !== 'inactive'
+      );
+      return [
+        choice?.getAttribute('data-duxt-tab-choice'),
+        panel?.getAttribute('data-duxt-tab-panel')
+      ];
+    });
+  const synced = page.locator('[data-duxt-sync="os"]');
+  const unsynced = page.locator('[data-duxt-tabs]:not([data-duxt-sync])');
+  const managers = page.locator('[data-duxt-sync="pm"]');
+  const hydrationErrors: string[] = [];
+  const onConsole = (message: { text: () => string }) => {
+    if (/hydration/i.test(message.text())) hydrationErrors.push(message.text());
+  };
+  page.on('console', onConsole);
+  await page.goto(`${origin}/demo/synced-tabs`);
+  await hydrated(page);
+  assert.equal(await synced.count(), 3, 'three groups synced on os');
+  assert.deepEqual(await showing(synced.nth(0)), ['macOS', 'macOS']);
+  await synced.nth(0).getByRole('tab', { name: 'Windows' }).click();
+  assert.deepEqual(await showing(synced.nth(0)), ['Windows', 'Windows']);
+  assert.deepEqual(
+    await showing(synced.nth(1)),
+    ['Windows', 'Windows'],
+    'switching one group switches the other group on the same key'
+  );
+  assert.deepEqual(
+    await showing(synced.nth(2)),
+    ['macOS', 'macOS'],
+    'a group without the remembered label keeps its first tab'
+  );
+  assert.deepEqual(
+    await showing(unsynced.first()),
+    ['macOS', 'macOS'],
+    'a group without sync is left alone'
+  );
+  await managers.getByRole('button', { name: 'bun' }).click();
+  assert.deepEqual(await showing(managers), ['bun', 'bun']);
+  // The first paint, with the app held back: only the server's markup and the
+  // boot script run, so the remembered tab here is not Vue's doing.
+  await page.route('**/_nuxt/**', (route) => route.abort());
+  await page.goto(`${origin}/demo/synced-tabs`, { waitUntil: 'load' });
+  assert.deepEqual(
+    await showing(synced.nth(1)),
+    ['Windows', 'Windows'],
+    'the first paint already shows the remembered tab'
+  );
+  assert.deepEqual(await showing(synced.nth(2)), ['macOS', 'macOS']);
+  assert.deepEqual(await showing(managers), ['bun', 'bun']);
+  await page.unroute('**/_nuxt/**');
+  await page.reload();
+  await hydrated(page);
+  for (const index of [0, 1])
+    assert.deepEqual(
+      await showing(synced.nth(index)),
+      ['Windows', 'Windows'],
+      'a reload keeps the choice'
+    );
+  assert.deepEqual(await showing(unsynced.first()), ['macOS', 'macOS']);
+  await page.goto(`${origin}/demo/v2.x/synced-tabs`);
+  await hydrated(page);
+  assert.deepEqual(
+    await showing(synced.nth(1)),
+    ['Windows', 'Windows'],
+    'another page keeps the choice'
+  );
+  assert.deepEqual(await showing(managers), ['bun', 'bun']);
+  await synced.nth(1).getByRole('tab', { name: 'Linux' }).click();
+  assert.deepEqual(await showing(synced.nth(0)), ['Linux', 'Linux']);
+  page.off('console', onConsole);
+  assert.deepEqual(hydrationErrors, [], 'restoring tabs hydrates cleanly');
+  console.log(
+    'Synced tabs: same-key groups switch together, the choice survives a reload and another page, is painted before hydration, and unsynced or label-less groups keep their own.'
+  );
+
   async function requestPage(path: string) {
     await page.goto(`${origin}${path}`);
     await hydrated(page);
