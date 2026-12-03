@@ -126,6 +126,24 @@ try {
     }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
+  // Last, with no pack after it: a pack blocks this process while the server
+  // drops the idle connection a request here would leave behind.
+  // A bundle computes its redirects without a prerender, so it names the
+  // paths prerender-only handlers wrote in this build as edition redirects;
+  // the files keep their URLs once it is active (#203, round 9).
+  for (const [path, body] of [
+    ['/hooked', 'edition-fixture-hooked'],
+    ['/crawled', 'edition-fixture-crawled'],
+    ['/scheduled', 'edition-fixture-scheduled']
+  ] as const) {
+    const response = await fetch(`${origin}${path}`, { redirect: 'manual' });
+    assert.equal(
+      response.status,
+      200,
+      `${path} keeps its prerendered file with a bundle active`
+    );
+    assert.equal((await response.text()).trim(), body);
+  }
   console.log(
     'Wiki check passed — real rows, batched title/alias/path/incoming queries, warm cache and renamed target through bundles without reparsing its linker.'
   );

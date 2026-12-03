@@ -147,14 +147,20 @@ try {
   // setting on that rule in place (#203, round 7).
   const late = await fetch(`${origin}/late`, { redirect: 'manual' });
   assert.equal(late.headers.get('x-module-rule'), 'edition-fixture');
+  const owned = await fetch(`${origin}/php/owned-old`, { redirect: 'manual' });
+  assert.equal(owned.headers.get('x-owned'), 'edition-fixture');
   // A route in a relative scan directory is served, so it keeps its URL, as
   // do a Nitro module's handler and a scheduled prerender handler's files.
   for (const [path, body] of [
     ['/late', 'edition-fixture-late'],
     ['/scheduled', 'edition-fixture-scheduled'],
     ['/catalog/one', 'edition-fixture-catalog-one'],
-    // Only a `prerender:routes` hook scheduled it (#203, round 8).
+    // Only a `prerender:routes` hook scheduled it (#203, round 8), and the
+    // prerenderer discovered the other mid-run (round 9).
     ['/hooked', 'edition-fixture-hooked'],
+    ['/crawled', 'edition-fixture-crawled'],
+    // A `redirectFrom` yields to the site's rule and route (round 9).
+    ['/php/owned-old', 'edition-fixture-owned-old'],
     ['/health', 'edition-fixture-health'],
     ['/status', 'edition-fixture-status'],
     ['/metrics', 'edition-fixture-metrics']

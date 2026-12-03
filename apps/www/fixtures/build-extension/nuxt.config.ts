@@ -20,13 +20,25 @@ export default defineNuxtConfig({
     // filter has had its say: `/skipped` and `/disabled` are scheduled but
     // never written, `/hooked` is written though only a hook scheduled it
     // (#203, round 8).
+    // `/php/scheduled` is rendered so that the prerenderer discovers
+    // `/crawled` from it mid-run (`server/plugins/discover-crawled.ts`,
+    // round 9).
     prerender: {
-      routes: ['/scheduled', '/catalog/one', '/skipped', '/disabled'],
+      routes: [
+        '/scheduled',
+        '/catalog/one',
+        '/skipped',
+        '/disabled',
+        '/php/scheduled'
+      ],
       ignore: ['/skipped']
     },
     routeRules: {
       '/wild/**': { prerender: true },
-      '/disabled': { prerender: false }
+      '/disabled': { prerender: false },
+      // The site owns `/php/owned`'s former URL; a `redirectFrom` yields to
+      // it (round 9).
+      '/php/owned-old': { headers: { 'x-owned': 'edition-fixture' } }
     },
     modules: [
       // A Nitro module registers its handler while Nitro is created — after
