@@ -10,6 +10,7 @@ import {
   reservedRoutes,
   servedRoutes,
   prerenderedPaths,
+  prerenderSelection,
   withdrawRedirects,
   nitroEnvs,
   redirectRules
@@ -189,10 +190,13 @@ describe('servedRoutes', () => {
 });
 
 describe('prerenderedPaths', () => {
-  it('lists what Nitro seeds the prerenderer with, never a wildcard', () => {
+  it('lists what Nitro seeds and keeps, never a wildcard', () => {
     expect(
       prerenderedPaths({
-        prerender: { routes: ['/one', '/two'] },
+        prerender: {
+          routes: ['/one', '/two', '/ignored'],
+          ignore: ['/ignored']
+        },
         routeRules: {
           '/two': { prerender: true },
           '/three': { prerender: true },
@@ -202,6 +206,39 @@ describe('prerenderedPaths', () => {
         }
       })
     ).toEqual(['/one', '/two', '/three']);
+  });
+});
+
+describe('prerenderSelection', () => {
+  // Nitro's own `canPrerender`: what is scheduled is not what is written
+  // (review of #203, round 8).
+  it('drops what prerender.ignore matches, by prefix, RegExp or function', () => {
+    expect(
+      prerenderSelection(['/ignored', '/ignored-too', '/re', '/fn', '/kept'], {
+        prerender: {
+          ignore: ['/ignored', /^\/re$/, (path) => path === '/fn']
+        }
+      })
+    ).toEqual(['/kept']);
+  });
+
+  it('drops a path whose most specific rule sets prerender: false', () => {
+    expect(
+      prerenderSelection(['/disabled', '/area/off', '/area/on', '/area/x'], {
+        routeRules: {
+          '/disabled': { prerender: false },
+          '/area/**': { prerender: false },
+          '/area/on': { prerender: true }
+        }
+      })
+    ).toEqual(['/area/on']);
+  });
+
+  it('keeps what a hook added like any seed', () => {
+    expect(prerenderSelection(new Set(['/scheduled', '/hooked']), {})).toEqual([
+      '/scheduled',
+      '/hooked'
+    ]);
   });
 });
 
