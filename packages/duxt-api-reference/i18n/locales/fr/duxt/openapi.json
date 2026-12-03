@@ -80,7 +80,13 @@
         "cancel": "Annuler",
         "cancelled": "Requête annulée.",
         "timeout": "La requête a dépassé 30 secondes.",
-        "truncated": "Aperçu de la réponse limité à 1 Mio."
+        "truncated": "Aperçu de la réponse limité à 1 Mio.",
+        "tryIt": "Essayer",
+        "request": "Requête",
+        "response": "Réponse",
+        "curl": "cURL",
+        "noResponse": "Envoyez la requête pour voir la réponse ici.",
+        "sending": "Envoi…"
       },
       "version": "Version de l’API",
       "operations": "Opérations",

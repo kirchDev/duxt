@@ -128,6 +128,15 @@ function component(
     useI18n: () => ({ t: (key: string) => key }),
     useDuxtNavigation: async () => ({ data: vue.ref([]) }),
     useDuxtSection: () => ({ items: vue.ref([]) }),
+    useDuxtScope: () => ({
+      items: vue.ref([]),
+      groups: vue.ref([]),
+      current: vue.ref(undefined),
+      collapsible: vue.ref(true),
+      mode: vue.ref('picker'),
+      label: vue.ref('')
+    }),
+    useDuxtSheet: () => ({ open: vue.ref(false), atScope: vue.ref(false) }),
     useDuxtThemeToggle: () => ({ toggle: () => {} }),
     useDuxtVersion: () => ({ switchable: false }),
     duxtSidebarHeadKey: Symbol('duxt-sidebar-head'),

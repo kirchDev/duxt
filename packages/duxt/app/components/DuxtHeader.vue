@@ -21,8 +21,21 @@ if (import.meta.prerender && useRoute().meta.prerenderNavigation !== false) {
   );
 }
 
-// The mobile sheet shows the same branch the sidebar does.
-const { items } = useDuxtSection(navigation);
+// The mobile sheet shows the same branch the sidebar does, under the scope
+// label the context bar shows (#197).
+const scope = useDuxtScope(navigation);
+const {
+  items,
+  groups,
+  current: currentSection,
+  collapsible,
+  mode,
+  label: scopeLabel
+} = scope;
+const scopeLink = computed<DuxtLink>(() => ({
+  label: scopeLabel.value,
+  icon: currentSection.value?.icon
+}));
 
 const { toggle: toggleTheme } = useDuxtThemeToggle();
 
@@ -94,8 +107,13 @@ const { switchable } = useDuxtVersion();
 // without one never had it, so the header keeps both in those cases.
 const sidebarHead = inject(duxtSidebarHeadKey, ref(false));
 
-const sheetOpen = ref(false);
+// Shared, so the context bar can open the sheet on the reader's scope.
+const { open: sheetOpen, atScope } = useDuxtSheet();
 const route = useRoute();
+
+watch(sheetOpen, (open) => {
+  if (!open) atScope.value = false;
+});
 
 watch(
   () => route.fullPath,
@@ -129,6 +147,10 @@ const sheetLevels = useTemplateRef('sheetLevels');
 
 function openLevel(link: DuxtLink, event: Event) {
   sheetLevels.value?.drill(link, event);
+}
+
+function openScope(event: Event) {
+  sheetLevels.value?.drill(scopeLink.value, event, true);
 }
 
 /** `page` for the page itself, `true` for the branch holding it. */
@@ -184,15 +206,63 @@ function current(to?: string) {
             <!-- Its own strip under the header rather than beside the brand:
                  the close button owns that corner, and the version is a control
                  the reader operates, not part of the identity. -->
-            <div v-if="switchable" class="border-b p-4 sm:hidden">
+            <!-- With a scope the version moves into it, beside the tree it
+                 switches (#197). -->
+            <div
+              v-if="switchable && !scopeLabel"
+              class="border-b p-4 sm:hidden"
+            >
               <DuxtVersion variant="block" />
             </div>
 
-            <!-- Everything the desktop header holds, in one scrollable column,
-                 widest first: the navbar links, then the sections, then the
-                 tree of the section you are in. On a phone the sidebar head
-                 is hidden, so without this the sections are unreachable. -->
-            <DuxtSheetDrill ref="sheetLevels">
+            <!-- Everything the desktop header and sidebar hold, in nested
+                 levels: the navbar links and the sections, and the reader's
+                 scope — version and tree — as a level of its own. On a phone
+                 the sidebar is hidden, so without this none of it is
+                 reachable. -->
+            <!-- Picker mode opens on the site's top level, the reader's scope one
+                 step in; the context bar opens it on that step directly. Groups
+                 mode opens on the tree, the site's navigation below it (#197). -->
+            <DuxtSheetDrill
+              ref="sheetLevels"
+              :scope="
+                atScope && mode === 'picker' && scopeLabel
+                  ? scopeLink
+                  : undefined
+              "
+            >
+              <template v-if="scopeLabel && mode === 'groups'">
+                <DuxtSheetScope
+                  :items="items"
+                  :groups="groups"
+                  :current="currentSection"
+                  :collapsible="collapsible"
+                  :switchable="switchable"
+                />
+                <div class="mt-6 border-t pt-4" />
+              </template>
+
+              <button
+                v-else-if="scopeLabel"
+                type="button"
+                data-duxt-sheet-scope-trigger
+                class="mb-6 flex w-full cursor-pointer items-center gap-2 rounded-md border p-2 text-start text-sm font-medium transition-colors hover:bg-accent"
+                @click="openScope"
+              >
+                <Icon
+                  v-if="currentSection?.icon"
+                  :name="currentSection.icon"
+                  class="size-4 shrink-0 text-muted-foreground"
+                />
+                <span class="min-w-0 [overflow-wrap:anywhere]">{{
+                  scopeLabel
+                }}</span>
+                <Icon
+                  name="lucide:chevron-right"
+                  class="ms-auto size-3.5 shrink-0 rtl:rotate-180"
+                />
+              </button>
+
               <template v-if="sheet.entries.length || duxt.links?.length">
                 <p
                   class="mb-2 px-2 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
@@ -276,16 +346,14 @@ function current(to?: string) {
                 <DuxtSheetLinks :links="sheet.sections" @drill="openLevel" />
               </template>
 
-              <template v-if="path !== '/' && items.length">
-                <p
-                  class="mt-6 mb-2 border-t px-2 pt-4 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase first:mt-0 first:border-t-0 first:pt-0"
-                >
-                  {{ $t('duxt.nav.pages') }}
-                </p>
-                <!-- No `label`, so no second "Documentation" landmark: the
-                     sheet is a dialog with its own name, and the sidebar copy
-                     of this tree already carries the one on the page. -->
-                <DuxtNavigation :items="items" />
+              <template #scope>
+                <DuxtSheetScope
+                  :items="items"
+                  :groups="groups"
+                  :current="currentSection"
+                  :collapsible="collapsible"
+                  :switchable="switchable"
+                />
               </template>
             </DuxtSheetDrill>
 

@@ -127,9 +127,10 @@ defineProps<{
          page is static, which is the decision rather than a gap: a Bruno
          collection points at whatever its author could reach, and a send button
          aimed at somebody's staging host is a failure the page cannot explain. -->
+    <!-- From `xl` only: narrower, the client is the drawer below (#197). -->
     <div
       v-if="operation"
-      class="not-typeset min-w-0 scroll-mt-[var(--duxt-header-offset)]"
+      class="not-typeset hidden min-w-0 scroll-mt-[var(--duxt-header-offset)] xl:block"
     >
       <div
         class="xl:sticky xl:top-[calc(var(--duxt-header-offset)+1rem)] xl:max-h-[calc(100vh-var(--duxt-header-offset)-2.5rem)] xl:overflow-y-auto xl:pe-1"
@@ -137,5 +138,11 @@ defineProps<{
         <DuxtOpenApiClient :operation="operation" :servers="servers" />
       </div>
     </div>
+
+    <DuxtTryItDrawer
+      v-if="operation"
+      :operation="operation"
+      :servers="servers"
+    />
   </div>
 </template>

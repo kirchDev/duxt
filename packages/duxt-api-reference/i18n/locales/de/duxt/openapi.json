@@ -80,7 +80,13 @@
         "cancel": "Abbrechen",
         "cancelled": "Anfrage abgebrochen.",
         "timeout": "Zeitüberschreitung nach 30 Sekunden.",
-        "truncated": "Antwortvorschau auf 1 MiB begrenzt."
+        "truncated": "Antwortvorschau auf 1 MiB begrenzt.",
+        "tryIt": "Ausprobieren",
+        "request": "Anfrage",
+        "response": "Antwort",
+        "curl": "cURL",
+        "noResponse": "Sende die Anfrage, um die Antwort hier zu sehen.",
+        "sending": "Wird gesendet …"
       },
       "version": "API-Version",
       "operations": "Operationen",
