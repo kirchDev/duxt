@@ -29,7 +29,11 @@ export default defineNuxtConfig({
         '/catalog/one',
         '/skipped',
         '/disabled',
-        '/php/scheduled'
+        '/php/scheduled',
+        // Written as `slash/index.html` (round 10).
+        '/slash/',
+        // Seeded, then removed by a hook below: never written (round 10).
+        '/removed'
       ],
       ignore: ['/skipped']
     },
@@ -51,6 +55,7 @@ export default defineNuxtConfig({
         });
         nitro.hooks.hook('prerender:routes', (routes) => {
           routes.add('/hooked');
+          routes.delete('/removed');
         });
         const rules = nitro.options.routeRules as Record<string, object>;
         rules['/late'] = {

@@ -134,7 +134,10 @@ try {
     // Scheduled, but Nitro skips one for `prerender.ignore` and one for its
     // `prerender: false` rule (#203, round 8).
     ['/skipped', '/php/skipped'],
-    ['/disabled', '/php/disabled']
+    ['/disabled', '/php/disabled'],
+    // Seeded, then taken out of the run by a hook: nothing was written,
+    // so nothing reserved it (round 10).
+    ['/removed', '/php/removed']
   ] as const) {
     const response = await fetch(`${origin}${path}`, { redirect: 'manual' });
     assert.equal(response.status, 301, `${path} redirects: nothing wrote it`);
@@ -159,6 +162,9 @@ try {
     // prerenderer discovered the other mid-run (round 9).
     ['/hooked', 'edition-fixture-hooked'],
     ['/crawled', 'edition-fixture-crawled'],
+    // Written as `slash/index.html`: both spellings are the file (round 10).
+    ['/slash/', 'edition-fixture-slash'],
+    ['/slash', 'edition-fixture-slash'],
     // A `redirectFrom` yields to the site's rule and route (round 9).
     ['/php/owned-old', 'edition-fixture-owned-old'],
     ['/health', 'edition-fixture-health'],
@@ -171,7 +177,12 @@ try {
       200,
       `${path} reaches its server route, not a redirect`
     );
-    assert.equal((await response.text()).trim(), body);
+    // Plain text is the body; the one HTML fixture carries it as its text.
+    const text = (await response.text()).trim();
+    assert.ok(
+      text === body || text.includes(`>${body}<`),
+      `${path} answers ${body}, not: ${text.slice(0, 120)}`
+    );
   }
   // Two releases whose names fold to one segment each keep a page, and the
   // timeline links to both (#184).

@@ -134,7 +134,11 @@ try {
   for (const [path, body] of [
     ['/hooked', 'edition-fixture-hooked'],
     ['/crawled', 'edition-fixture-crawled'],
-    ['/scheduled', 'edition-fixture-scheduled']
+    ['/scheduled', 'edition-fixture-scheduled'],
+    // The static server answers a written file at both spellings, so the
+    // bundle may take neither (round 10).
+    ['/slash/', 'edition-fixture-slash'],
+    ['/slash', 'edition-fixture-slash']
   ] as const) {
     const response = await fetch(`${origin}${path}`, { redirect: 'manual' });
     assert.equal(
@@ -142,7 +146,11 @@ try {
       200,
       `${path} keeps its prerendered file with a bundle active`
     );
-    assert.equal((await response.text()).trim(), body);
+    const text = (await response.text()).trim();
+    assert.ok(
+      text === body || text.includes(`>${body}<`),
+      `${path} answers ${body}, not: ${text.slice(0, 120)}`
+    );
   }
   console.log(
     'Wiki check passed — real rows, batched title/alias/path/incoming queries, warm cache and renamed target through bundles without reparsing its linker.'
