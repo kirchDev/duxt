@@ -7,6 +7,10 @@ import {
   type EditionCounterparts,
   type CounterpartSource
 } from '../build/sources/edition-counterparts';
+import {
+  sourcesForRoute,
+  type DuxtResolvedSource
+} from '../build/sources/sources-resolve';
 
 /** Every option a page offers a reader whose chain is `chain`. */
 function resolved(
@@ -17,7 +21,7 @@ function resolved(
   return Object.fromEntries(
     Object.keys(entry.targets).map((edition) => [
       edition,
-      counterpartTarget(entry, edition, chain)
+      counterpartTarget(entry, edition, () => chain)
     ])
   );
 }
@@ -415,6 +419,72 @@ describe('editionCounterparts', () => {
         go: { to: '/go/orm/models', exact: true }
       });
     });
+  });
+
+  // A destination with docs in French and English and a generated section in
+  // English only: each candidate is judged by the chain at ITS path, so the
+  // declared French page is not lost to an English one (review of #213).
+  it('judges each candidate by the locale chain at its own path', () => {
+    const mixed: CounterpartSource[] = [
+      {
+        collection: 'php_en',
+        prefix: '/php',
+        edition: 'php',
+        isDefault: true,
+        locale: 'en',
+        isDefaultLocale: true
+      },
+      {
+        collection: 'php_fr',
+        prefix: '/php',
+        edition: 'php',
+        isDefault: true,
+        locale: 'fr'
+      },
+      {
+        collection: 'go_en',
+        prefix: '/go',
+        edition: 'go',
+        isDefault: true,
+        locale: 'en',
+        isDefaultLocale: true
+      },
+      {
+        collection: 'go_fr',
+        prefix: '/go',
+        edition: 'go',
+        isDefault: true,
+        locale: 'fr'
+      },
+      {
+        collection: 'goapi_en',
+        prefix: '/go/api',
+        edition: 'go',
+        isDefault: true,
+        locale: 'en',
+        isDefaultLocale: true
+      }
+    ];
+    const table = editionCounterparts(
+      [
+        page('php_fr', '/php/api/models', { editions: { go: 'guide/models' } }),
+        page('go_fr', '/go/guide/models'),
+        page('go_en', '/go'),
+        page('goapi_en', '/go/api/models')
+      ],
+      mixed,
+      ['php', 'go']
+    );
+    const chainFor = (path: string) =>
+      sourcesForRoute(path, 'fr', mixed as unknown as DuxtResolvedSource[]);
+    expect(
+      counterpartTarget(table['/php/api/models']!.fr!, 'go', chainFor)
+    ).toEqual({ to: '/go/guide/models', exact: true });
+    // One chain for every candidate — the first one's — loses it.
+    const first = chainFor('/go/api/models');
+    expect(
+      counterpartTarget(table['/php/api/models']!.fr!, 'go', () => first)
+    ).toEqual({ to: '/go/api/models', exact: true });
   });
 
   it('is empty without a second edition', () => {

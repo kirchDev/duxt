@@ -55,11 +55,10 @@ export function useDuxtEdition() {
     return counterpartEntry(counterparts, at, chainAt(at));
   }
 
-  // The destination is served along ITS chain too: an untranslated target
-  // edition still has the original's page (review of #213).
+  // Each candidate is served along the chain of ITS OWN path: a generated
+  // section can cover other locales than the edition's docs (review of #213).
   function targetIn(entry: EditionPage, edition: string) {
-    const any = Object.values(entry.targets[edition] ?? {})[0];
-    return any ? counterpartTarget(entry, edition, chainAt(any.to)) : undefined;
+    return counterpartTarget(entry, edition, chainAt);
   }
 
   const page = computed(() => entryAt(path.value));

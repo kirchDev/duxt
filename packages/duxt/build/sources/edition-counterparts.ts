@@ -93,24 +93,34 @@ export function counterpartEntry(
 }
 
 /**
- * Where an option for `edition` goes for a reader whose locale chain is
- * `chain` — the collections the renderer would query at the destination, in
- * its order. The best rank over every tree the reader can be served from
- * wins; on a tie, the earlier locale (review of #213).
+ * Where an option for `edition` goes for this reader. `chainFor(path)` is the
+ * collections the renderer would query AT THAT PATH, in its order — per
+ * candidate, because a generated section (`/go/api`) can cover other locales
+ * than the edition's docs (review of #213). A candidate counts only where its
+ * own locale is in its own path's chain; the best rank wins, then the earlier
+ * locale in that chain.
  */
 export function counterpartTarget(
   entry: EditionPage,
   edition: string,
-  chain: readonly { locale?: string }[]
+  chainFor: (path: string) => readonly { locale?: string }[]
 ): EditionCounterpart | undefined {
   const byLocale = entry.targets[edition];
   if (!byLocale) return undefined;
-  let best: RankedCounterpart | undefined;
-  for (const link of chain) {
-    const hit = byLocale[link.locale ?? ''];
-    if (hit && (!best || hit.rank < best.rank)) best = hit;
+  let best: { hit: RankedCounterpart; at: number } | undefined;
+  for (const [locale, hit] of Object.entries(byLocale)) {
+    const at = chainFor(hit.to).findIndex(
+      (link) => (link.locale ?? '') === locale
+    );
+    if (at < 0) continue;
+    if (
+      !best ||
+      hit.rank < best.hit.rank ||
+      (hit.rank === best.hit.rank && at < best.at)
+    )
+      best = { hit, at };
   }
-  return best && { to: best.to, exact: best.exact };
+  return best && { to: best.hit.to, exact: best.hit.exact };
 }
 
 /** The page closest to the root: fewest segments, then by name. */
