@@ -7,6 +7,7 @@ import {
   resolvedNitro,
   isLiteralPath,
   pageRedirectRules,
+  pageRedirectRuleSets,
   reservedRoutes,
   servedRoutes,
   prerenderedPaths,
@@ -206,6 +207,57 @@ describe('prerenderedPaths', () => {
         }
       })
     ).toEqual(['/one', '/two', '/three']);
+  });
+});
+
+describe('pageRedirectRuleSets', () => {
+  // Edition redirects and `redirectFrom` meet a site's own route rules
+  // differently, so they are kept apart (review of #203, round 9).
+  it('splits edition redirects from redirectFrom, which win a shared path', () => {
+    const sets = pageRedirectRuleSets(
+      [
+        {
+          path: '/php/install',
+          collection: 'php',
+          content: { redirectFrom: ['/setup'] }
+        },
+        { path: '/php/upgrade', collection: 'php', content: {} },
+        // An unprefixed page claiming the main edition's bare `/upgrade`.
+        {
+          path: '/guide',
+          collection: 'docs',
+          content: { redirectFrom: ['/upgrade'] }
+        }
+      ],
+      [
+        { collection: 'php', prefix: '/php', edition: 'php' },
+        { collection: 'docs', prefix: '' }
+      ],
+      ['php'],
+      []
+    );
+    expect(Object.keys(sets.frontmatter).sort()).toEqual([
+      '/php/setup',
+      '/upgrade'
+    ]);
+    expect(sets.frontmatter['/upgrade']?.redirect.to).toBe('/guide');
+    expect(sets.edition['/install']?.redirect.to).toBe('/php/install');
+    expect(Object.keys(sets.edition)).not.toContain('/upgrade');
+    expect(
+      pageRedirectRules(
+        [{ path: '/php/install', collection: 'php', content: {} }],
+        [{ collection: 'php', prefix: '/php', edition: 'php' }],
+        ['php'],
+        []
+      )
+    ).toEqual(
+      pageRedirectRuleSets(
+        [{ path: '/php/install', collection: 'php', content: {} }],
+        [{ collection: 'php', prefix: '/php', edition: 'php' }],
+        ['php'],
+        []
+      ).edition
+    );
   });
 });
 

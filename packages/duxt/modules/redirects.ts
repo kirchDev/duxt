@@ -52,6 +52,12 @@ export interface DuxtRedirectTables {
   imageRedirects: Record<string, { redirect: { to: string; statusCode: 301 } }>;
   /** Every path some route rule claims — see the content-bundles plugin. */
   redirectOverrides: string[];
+  /**
+   * The paths a prerender-only handler wrote in the build that shipped: the
+   * server answers them with a static file, so a content bundle's redirect,
+   * computed without a prerender, never takes them (review of #203, round 9).
+   */
+  prerendered: string[];
 }
 
 export function duxtRedirectTables(nuxt: Nuxt): DuxtRedirectTables {
@@ -59,7 +65,8 @@ export function duxtRedirectTables(nuxt: Nuxt): DuxtRedirectTables {
   return (holder._duxtRedirectTables ??= {
     redirects: [],
     imageRedirects: {},
-    redirectOverrides: []
+    redirectOverrides: [],
+    prerendered: []
   });
 }
 
@@ -70,7 +77,7 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
     filename: 'types/duxt-redirects.d.ts',
     write: true,
     getContents: () =>
-      `declare module '#duxt/redirects' { const tables: { redirects: string[]; imageRedirects: Record<string, { redirect: { to: string; statusCode: 301 } }>; redirectOverrides: string[] }; export default tables; }\n`
+      `declare module '#duxt/redirects' { const tables: { redirects: string[]; imageRedirects: Record<string, { redirect: { to: string; statusCode: 301 } }>; redirectOverrides: string[]; prerendered: string[] }; export default tables; }\n`
   });
   nuxt.hook('prepare:types', ({ references }) => {
     references.push({
@@ -104,6 +111,15 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
   let configured:
     | { pages: Parameters<typeof pageRedirectRules>[0]; reserved: string[] }
     | undefined;
+  const frontmatterRules = () =>
+    configured
+      ? pageRedirectRuleSets(
+          configured.pages,
+          sources,
+          editions,
+          localeSegments(nuxt)
+        ).frontmatter
+      : {};
 
   // `nitro:config` rather than `build:done`: route rules are read when Nitro is
   // configured — the prerenderer is created from this very config — and
@@ -133,13 +149,14 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
     if (!pages?.length) return;
     configured = { pages, reserved };
 
-    const rules = pageRedirectRules(
+    const sets = pageRedirectRuleSets(
       pages,
       sources,
       editions,
       localeSegments(nuxt),
       reserved
     );
+    const rules = { ...sets.edition, ...sets.frontmatter };
 
     if (!Object.keys(rules).length) return;
 
@@ -152,11 +169,12 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
     //
     // Taken BEFORE the merge below and filtered by what was already claimed:
     // an existing rule wins, so a path someone else had is not ours to own.
-    // A rule that neither redirects nor proxies — `prerender: false`, headers,
-    // cache — answers nothing itself, so the redirect joins it rather than
-    // being dropped for it (review of #203, round 8: `/disabled`).
+    // An EDITION redirect joins a rule that neither redirects nor proxies —
+    // `prerender: false`, headers, cache — rather than being dropped for it
+    // (review of #203, round 8: `/disabled`). A `redirectFrom` keeps the
+    // precedence it always had: any rule on its path wins (round 9).
     const owned = Object.keys(rules).filter((path) =>
-      answersNothing(nitro.routeRules?.[path])
+      joins(path in sets.edition, nitro.routeRules?.[path])
     );
 
     nitro.routeRules = { ...rules, ...nitro.routeRules };
@@ -190,13 +208,14 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
       reserved;
     if (!configured) return;
 
-    const rules = pageRedirectRules(
+    const sets = pageRedirectRuleSets(
       configured.pages,
       sources,
       editions,
       localeSegments(nuxt),
       reserved
     );
+    const rules = { ...sets.edition, ...sets.frontmatter };
     const holders = [
       options.routeRules,
       options.runtimeConfig?.nitro?.routeRules,
@@ -212,7 +231,7 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
     const restored = Object.keys(rules).filter(
       (path) =>
         !tables.redirects.includes(path) &&
-        answersNothing(options.routeRules?.[path])
+        joins(path in sets.edition, options.routeRules?.[path])
     );
     for (const holder of new Set(holders)) {
       if (!holder) continue;
@@ -244,34 +263,66 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
     ).filter((route) => !known.includes(route));
     if (late.length) reconcile(options, [...known, ...late]);
 
-    // What the prerenderer writes is final only once `prerender:routes` has
-    // run: a hook may add a path, and Nitro still skips what
-    // `prerender.ignore` or a `prerender: false` rule excludes (round 8).
-    // `prerender:config` follows every `prerender:routes` listener and comes
-    // before the prerenderer is created from the config, so the reservation
-    // of a prerender-only handler is settled there, over the very set Nitro
-    // renders from.
-    let scheduled: Set<string> | undefined;
-    nitro.hooks.hook('prerender:routes', (routes: Set<string>) => {
-      scheduled = routes;
-    });
-    nitro.hooks.hook('prerender:config', () => {
-      if (!scheduled) return;
-      const handlers = [
-        ...((nitro as { scannedHandlers?: DuxtServerHandler[] })
-          .scannedHandlers ?? []),
-        ...(options.handlers ?? [])
-      ];
-      reconcile(
-        options,
-        servedRoutes(
-          handlers,
-          nitroEnvs(false, options.preset),
-          prerenderSelection(scheduled, options)
-        )
+    // What the prerenderer writes is known only once it has run: a
+    // `prerender:routes` hook may add a path, the crawler discovers more, and
+    // Nitro still skips what `prerender.ignore` or a `prerender: false` rule
+    // excludes (review of #203, rounds 8 and 9). So the prerenderer is
+    // created without an edition redirect on any path a prerender-only
+    // handler could write — whatever it reaches renders the handler — and the
+    // shipped server, which Nuxt builds after the prerender, is reconciled
+    // with the paths actually written.
+    const handlers = () => [
+      ...((nitro as { scannedHandlers?: DuxtServerHandler[] })
+        .scannedHandlers ?? []),
+      ...(options.handlers ?? [])
+    ];
+    const prerenderOnly = () =>
+      handlers().filter(
+        (handler) =>
+          handler.route &&
+          !handler.middleware &&
+          servedRoutes([handler], nitroEnvs(false, options.preset)).length ===
+            0 &&
+          servedRoutes([handler], new Set(['prerender'])).length > 0
       );
-    });
+    nitro.hooks.hook(
+      'prerender:config',
+      (config: { routeRules?: Record<string, unknown> }) => {
+        const patterns = prerenderOnly().map((handler) => handler.route!);
+        const editionOwned = tables.redirects.filter(
+          (path) =>
+            !(configured && path in frontmatterRules()) &&
+            patterns.some((pattern) => routeMatches(pattern, path))
+        );
+        if (!editionOwned.length) return;
+        config.routeRules = { ...config.routeRules };
+        withdrawRedirects(
+          [config.routeRules],
+          Object.fromEntries(
+            editionOwned.map((path) => [path, tables.imageRedirects[path]!])
+          )
+        );
+      }
+    );
+    nitro.hooks.hook(
+      'prerender:done',
+      ({ prerenderedRoutes }: { prerenderedRoutes: { route: string }[] }) => {
+        const written = prerenderedRoutes.map((route) => route.route);
+        const envs = nitroEnvs(false, options.preset);
+        tables.prerendered = servedRoutes(prerenderOnly(), envs, written);
+        reconcile(options, servedRoutes(handlers(), envs, written));
+      }
+    );
   });
+}
+
+/**
+ * Whether a layer redirect takes a path a route rule already names: none
+ * there always; an edition redirect also where that rule neither redirects
+ * nor proxies; a `redirectFrom` never.
+ */
+function joins(edition: boolean, rule: unknown): boolean {
+  return !rule || (edition && answersNothing(rule));
 }
 
 /** A route rule that sends no request elsewhere: none, or neither redirect nor proxy. */
@@ -319,6 +370,18 @@ export function withdrawRedirects(
  * than "the same path in the main edition".
  */
 export function pageRedirectRules(
+  ...args: Parameters<typeof pageRedirectRuleSets>
+): Record<string, { redirect: { to: string; statusCode: 301 } }> {
+  const { edition, frontmatter } = pageRedirectRuleSets(...args);
+  return { ...edition, ...frontmatter };
+}
+
+/**
+ * `pageRedirectRules` by origin: the automatic edition redirects, and the
+ * `redirectFrom` ones a page's author wrote, which win on the same path. The
+ * two meet a site's own route rules differently (review of #203, round 9).
+ */
+export function pageRedirectRuleSets(
   pages: readonly {
     path: string;
     collection: string;
@@ -330,32 +393,37 @@ export function pageRedirectRules(
   locales: string[],
   /** The routes the site's server answers — never claimed by an edition redirect. */
   reserved: readonly string[] = []
-): Record<string, { redirect: { to: string; statusCode: 301 } }> {
+): Record<
+  'edition' | 'frontmatter',
+  Record<string, { redirect: { to: string; statusCode: 301 } }>
+> {
   const byCollection = new Map(
     sources.map((source) => [source.collection, source])
   );
-
-  return {
-    ...editionRedirectRules(
-      pages.map((page) => ({
-        path: page.path,
-        edition: byCollection.get(page.collection)?.edition
-      })),
-      editions,
-      locales,
-      reserved
-    ),
-    ...redirectRules(
-      pages.map((page) => ({
-        path: page.path,
-        prefix: byCollection.get(page.collection)?.prefix ?? '',
-        redirectFrom: Array.isArray(page.content.redirectFrom)
-          ? (page.content.redirectFrom as string[])
-          : []
-      })),
-      locales
-    )
-  };
+  const frontmatter = redirectRules(
+    pages.map((page) => ({
+      path: page.path,
+      prefix: byCollection.get(page.collection)?.prefix ?? '',
+      redirectFrom: Array.isArray(page.content.redirectFrom)
+        ? (page.content.redirectFrom as string[])
+        : []
+    })),
+    locales
+  );
+  const edition = Object.fromEntries(
+    Object.entries(
+      editionRedirectRules(
+        pages.map((page) => ({
+          path: page.path,
+          edition: byCollection.get(page.collection)?.edition
+        })),
+        editions,
+        locales,
+        reserved
+      )
+    ).filter(([path]) => !(path in frontmatter))
+  );
+  return { edition, frontmatter };
 }
 
 /**

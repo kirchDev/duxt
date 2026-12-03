@@ -37,13 +37,17 @@ export default defineNitroPlugin((nitro) => {
   if (import.meta.prerender) return;
   const overrides = redirectTables.redirectOverrides;
   const fallback = redirectTables.imageRedirects;
+  // Written by a prerender-only handler in the build that shipped: a bundle
+  // computes its redirects without a prerender and must not take them
+  // (review of #203, round 9).
+  const prerendered = new Set(redirectTables.prerendered ?? []);
   nitro.h3App.stack.unshift({
     route: '/',
     handler: eventHandler(async (event) => {
       const rules = getRouteRules(event);
       if (rules.redirect) return;
       const path = event.path.split('?')[0]!;
-      if (overrides.includes(path)) return;
+      if (overrides.includes(path) || prerendered.has(path)) return;
       const redirect =
         directory && runtime?.status().active
           ? runtime.redirect(path)
