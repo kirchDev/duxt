@@ -167,6 +167,31 @@ try {
   await page.goBack();
   await page.waitForURL((url) => url.pathname === '/getting-started');
   await opened('Get started', 'Concepts');
+  // A reader who folded the current group and moves on inside it arrives in
+  // it again, so it opens again.
+  await group('/getting-started')
+    .getByRole('button', { name: 'Get started', exact: true })
+    .click();
+  assert.equal(
+    await group('/getting-started')
+      .getByRole('button', { name: 'Get started', exact: true })
+      .getAttribute('data-state'),
+    'closed'
+  );
+  await page
+    .getByRole('navigation', { name: 'Page navigation', exact: true })
+    .locator('a')
+    .last()
+    .click();
+  await page.waitForURL((url) => url.pathname.startsWith('/getting-started/'));
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector(
+          '[data-duxt-sidebar-group="/getting-started"] > [data-state]'
+        )
+        ?.getAttribute('data-state') === 'open'
+  );
   // And a deep link.
   await page.goto(`${origin}/reference/configuration`);
   await hydrated(page);
@@ -203,8 +228,69 @@ try {
     await group('/reference').locator('a').first().isVisible(),
     'Every group is open when groups cannot fold'
   );
+  // Without `sections` the folders are the groups, and `collapsible: false`
+  // opens them the same way.
+  await page.goto(`${origin}/reference/configuration?fixture-sidebar=folders`);
+  await hydrated(page);
+  const top = '[data-duxt-sidebar] > div:last-child > div > ul > li';
+  await page
+    .locator(`${top} > [data-duxt-navigation-heading]`)
+    .first()
+    .waitFor();
+  assert.equal(
+    await page.locator(`${top} > [data-state]`).count(),
+    0,
+    'Folder groups that cannot fold draw no toggle'
+  );
+  assert.ok(
+    await page
+      .locator(`${top} > [data-duxt-navigation-heading] + ul a`)
+      .first()
+      .isVisible(),
+    'Folder groups that cannot fold are open'
+  );
+  // A single-page section has no sidebar: search and the picker stay in the
+  // header, and the picker still switches section.
+  await page.goto(`${origin}/reference/configuration?fixture-sidebar=single`);
+  await hydrated(page);
+  assert.equal(await page.locator('[data-duxt-sidebar]').count(), 0);
+  assert.equal(
+    await page
+      .locator('header button:has(kbd)')
+      .filter({ visible: true })
+      .count(),
+    1,
+    'A page without a sidebar keeps search in the header'
+  );
+  const headerPicker = page.locator('header [data-duxt-section-picker]');
+  assert.ok(await headerPicker.isVisible(), 'the header holds the picker');
+  await headerPicker.click();
+  await page
+    .getByRole('menuitem', { name: 'Get started', exact: true })
+    .click();
+  await page.waitForURL((url) => url.pathname === '/getting-started');
+  await page
+    .locator('[data-duxt-sidebar] [data-duxt-section-picker]')
+    .waitFor();
+  // A long section name wraps inside the head instead of being cut.
+  await page.goto(`${origin}/getting-started?fixture-sidebar=long`);
+  await hydrated(page);
+  const fits = await page
+    .locator('[data-duxt-sidebar] [data-duxt-section-picker]')
+    .evaluate((button) => {
+      const label = button.querySelector('[data-duxt-section-picker-label]')!;
+      const head = button.closest('[data-duxt-sidebar-head]')!;
+      return (
+        label.scrollWidth <= label.clientWidth &&
+        button.scrollWidth <= button.clientWidth &&
+        button.getBoundingClientRect().right <=
+          head.getBoundingClientRect().right + 0.5 &&
+        (label.textContent ?? '').includes('far wider than the sidebar')
+      );
+    });
+  assert.ok(fits, 'a long section label is shown whole, inside the head');
   console.log(
-    'Sidebar head: search beside the tree, groups opening on arrival by link, back button and deep link, the section picker, and groups that cannot fold passed.'
+    'Sidebar head: search beside the tree, groups opening on arrival by link, back button, deep link and in-group navigation, the section picker, groups and folders that cannot fold, a single-page section and a long label passed.'
   );
   await page.goto(`${origin}/demo/diagrams`);
   await hydrated(page);
