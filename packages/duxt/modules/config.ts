@@ -121,9 +121,14 @@ export default function duxtConfig(_options: unknown, nuxt: Nuxt) {
           movedIntegrationHint('sourceFlavor', source.flavor)
       );
   }
-  assertMovedIntegrationConfig(
-    config as Parameters<typeof assertMovedIntegrationConfig>[0]
-  );
+  // Both inputs Nuxt reads app config from: the app.config files the build
+  // config is read out of, and `appConfig` in nuxt.config (#129, review round
+  // 2). The registry decides for both.
+  for (const input of [config, nuxt.options.appConfig.duxt])
+    assertMovedIntegrationConfig({
+      ...(input as object),
+      sectionTypes: config?.sectionTypes
+    } as Parameters<typeof assertMovedIntegrationConfig>[0]);
   nuxt.options.appConfig.duxt = {
     ...nuxt.options.appConfig.duxt,
     ...layerIdentity(layerDir),
