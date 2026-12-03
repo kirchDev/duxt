@@ -13,5 +13,10 @@ Suche findet sie, `llms.txt` listet sie, die Sitemap trägt sie, der
 Versionsumschalter bewegt sich zwischen ihnen. Nichts hier ist ein zweiter
 Renderpfad.
 
+::callout{type="info"}
+Braucht das Add-on [API-Referenz](/add-ons/api-reference):
+`extends: ['@kirchdev/duxt', '@kirchdev/duxt-api-reference']`.
+::
+
 ::page-cards
 ::
