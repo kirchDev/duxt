@@ -502,6 +502,25 @@ async function mobile(browser: Browser, width: number): Promise<string[]> {
       await page.keyboard.press('Escape');
     }
 
+    // On an edition page the scope names the edition (review of #212).
+    const edition = '/php/install';
+    await page.goto(url(edition), {
+      waitUntil: 'networkidle',
+      timeout: 60_000
+    });
+    await hydrated(page);
+    const scope = (
+      (await page.locator('[data-duxt-context-scope]').textContent()) ?? ''
+    )
+      .replace(/\s+/g, ' ')
+      .trim();
+    // The edition first; the version after it is whatever `DuxtVersion` shows.
+    if (scope !== 'PHP' && !scope.startsWith('PHP · '))
+      failures.push(
+        at(edition, `names its scope "${scope}", not the edition "PHP" first.`)
+      );
+    else await expectFits(edition, 'context bar', '[data-duxt-context-bar]');
+
     // A page without a scope draws no bar at all.
     await page.goto(url('/'), { waitUntil: 'networkidle', timeout: 60_000 });
     await hydrated(page);

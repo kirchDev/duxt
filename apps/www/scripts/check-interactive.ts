@@ -883,12 +883,41 @@ try {
       'The drawer starts a real request'
     );
     await drawer.getByRole('button', { name: 'Cancel', exact: true }).waitFor();
+    // Typed into the open drawer, to show a reopen does not get it back.
+    const typed = drawer.locator('form input').first();
+    assert.ok(await typed.count(), 'The drawer form has a field to type into');
+    await typed.fill('retained-by-the-drawer');
     await phone.keyboard.press('Escape');
-    await drawer.waitFor({ state: 'detached' });
+    // The client goes at the close itself, not after the dialog's 300 ms exit
+    // animation: the drawer is still on screen while its form is already gone
+    // (review of #212).
+    await phone.waitForFunction(
+      () => !document.querySelector('[data-duxt-try-it-drawer] form'),
+      undefined,
+      { timeout: 150 }
+    );
     assert.ok(
       await eventually(() => disconnected > beforeClose),
       'Closing the drawer aborts its request'
     );
+    // Reopened inside the exit animation, the drawer starts empty.
+    await phone
+      .locator('[data-duxt-try-it-bar]')
+      .getByRole('button', { name: 'Try it' })
+      .evaluate((button: HTMLElement) => button.click());
+    await drawer.locator('form').waitFor();
+    assert.notEqual(
+      await drawer.locator('form input').first().inputValue(),
+      'retained-by-the-drawer',
+      'A reopened drawer keeps nothing typed before the close'
+    );
+    assert.equal(
+      await drawer.getByRole('button', { name: 'Cancel', exact: true }).count(),
+      0,
+      'A reopened drawer has no request running'
+    );
+    await phone.keyboard.press('Escape');
+    await drawer.waitFor({ state: 'detached' });
     mode = 'large';
   } finally {
     await phone.close();
