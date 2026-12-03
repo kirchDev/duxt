@@ -28,3 +28,4 @@ anterior, nunca como una edición de este.
 | [ADR-0013](/adr/0013-load-content-bundles-at-runtime) | Cargar paquetes de contenido en tiempo de ejecución | accepted | 2026-11-04 |
 | [ADR-0014](/adr/0014-load-integration-contributions-only-at-build-time) | Cargar las contribuciones de integración solo durante la compilación | accepted | 2026-11-07 |
 | [ADR-0015](/adr/0015-group-alternative-sources-as-editions) | Agrupar fuentes alternativas como ediciones | accepted | 2026-12-03 |
+| [ADR-0016](/adr/0016-draw-the-core-boundary-at-what-every-site-has) | Trazar el límite del núcleo en lo que tiene todo sitio | accepted | 2026-12-02 |

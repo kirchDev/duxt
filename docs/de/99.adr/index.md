@@ -28,3 +28,4 @@ ablöst, nie als Änderung daran.
 | [ADR-0013](/adr/0013-load-content-bundles-at-runtime) | Content-Bundles zur Laufzeit laden | accepted | 2026-11-04 |
 | [ADR-0014](/adr/0014-load-integration-contributions-only-at-build-time) | Integrationsbeiträge nur beim Build laden | accepted | 2026-11-07 |
 | [ADR-0015](/adr/0015-group-alternative-sources-as-editions) | Alternative Quellen als Editionen gruppieren | accepted | 2026-12-03 |
+| [ADR-0016](/adr/0016-draw-the-core-boundary-at-what-every-site-has) | Die Kerngrenze bei dem ziehen, was jede Site hat | accepted | 2026-12-02 |
