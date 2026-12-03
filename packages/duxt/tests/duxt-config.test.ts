@@ -76,7 +76,6 @@ describe('consumer-owned layer controls', () => {
       fuzzy: { threshold: 0.35, minMatchCharLength: 3, limit: 20 },
       recentPages: 5
     });
-    expect(duxtDefaults.openapi).toEqual({ exampleDepth: 6, schemaDepth: 8 });
   });
 
   it('replaces a model list', () => {

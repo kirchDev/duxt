@@ -298,6 +298,24 @@ jobs:
           npm version --no-git-tag-version --allow-same-version \
             "${base}-dev-main.${RUN_NUMBER}-${GITHUB_SHA::7}"
 
+      # A companion layer's prerelease also accepts the core a `dev-main`
+      # install can find — this run's when the core is in this run, otherwise
+      # the one already under `dev-main` — and only once that core is shown to
+      # export every entry the layer imports. A failed registry lookup or an
+      # incompatible core fails here, before anything is published
+      # (scripts/prerelease-peer.ts). Stable artifacts are untouched.
+      - name: Accept a compatible core prerelease as the peer
+        if: matrix.package.dir != 'packages/duxt'
+        working-directory: ${{ matrix.package.dir }}
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+          PRERELEASE: ${{ needs.plan.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          core=$(node -p 'const [a, b, c] = require(process.env.GITHUB_WORKSPACE + "/packages/duxt/package.json").version.split("-")[0].split(".").map(Number); `${a}.${b}.${c + 1}`')
+          CORE_RUN_VERSION="${core}-dev-main.${RUN_NUMBER}-${GITHUB_SHA::7}" \
+            node "$GITHUB_WORKSPACE/scripts/prerelease-peer.ts"
+
       - name: Pack
         working-directory: ${{ matrix.package.dir }}
         run: pnpm pack --pack-destination "$RUNNER_TEMP/pack"

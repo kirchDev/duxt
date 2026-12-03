@@ -16,5 +16,10 @@ the collection says and invent nothing — which is why duxt does not convert
 Bruno to OpenAPI on the way past, where the conversion would make the thinness
 invisible rather than honest.
 
+::callout{type="info"}
+Needs the [API reference](/add-ons/api-reference) add-on:
+`extends: ['@kirchdev/duxt', '@kirchdev/duxt-api-reference']`.
+::
+
 ::page-cards
 ::

@@ -31,7 +31,9 @@
   "dependencies": {
     "@iconify-json/vscode-icons": "^1.2.100",
     "@kirchdev/duxt": "workspace:*",
+    "@kirchdev/duxt-api-reference": "workspace:*",
     "@kirchdev/duxt-meilisearch": "workspace:*",
+    "@kirchdev/duxt-tfplugindocs": "workspace:*",
     "@kirchdev/duxt-typesense": "workspace:*",
     "@kirchdev/duxt-wiki": "workspace:*",
     "agents": "^0.33.0",

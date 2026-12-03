@@ -5,7 +5,7 @@ import {
   writeReportNotes,
   linkWarnings,
   walk
-} from '@kirchdev/duxt/unstable';
+} from '@kirchdev/duxt/integration';
 import type { DuxtResolvedSource } from '@kirchdev/duxt/sources-resolve';
 import { dirname } from 'node:path';
 import { collectWikiMetadata, wikiPage } from './metadata';

@@ -13,5 +13,10 @@ artefacto de cliente con peticiones, carpetas, cabeceras, cuerpos, scripts y
 entornos, pero sin esquemas de respuesta ni componentes reutilizables. duxt
 publica lo que dice la colección sin inventar una conversión a OpenAPI.
 
+::callout{type="info"}
+Necesita el complemento [Referencia de API](/add-ons/api-reference):
+`extends: ['@kirchdev/duxt', '@kirchdev/duxt-api-reference']`.
+::
+
 ::page-cards
 ::

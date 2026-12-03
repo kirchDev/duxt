@@ -12,5 +12,10 @@ The pages are an ordinary collection, which is the whole point: search finds
 them, `llms.txt` lists them, the sitemap carries them, the version switcher moves
 between them. Nothing here is a second rendering path.
 
+::callout{type="info"}
+Needs the [API reference](/add-ons/api-reference) add-on:
+`extends: ['@kirchdev/duxt', '@kirchdev/duxt-api-reference']`.
+::
+
 ::page-cards
 ::

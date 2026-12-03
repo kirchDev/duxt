@@ -149,8 +149,60 @@ try {
     );
   }
 
+  // A core-only site that still configures the API reference fails, naming
+  // the package — through either input Nuxt reads app config from (#129,
+  // review rounds 1 and 2): the app.config file and `appConfig` in
+  // nuxt.config.
+  const nuxtConfig = (appConfig = '') =>
+    `export default defineNuxtConfig({ extends: [${JSON.stringify(manifest.name)}]${appConfig} });\n`;
+  for (const [input, write] of [
+    [
+      'app/app.config.ts',
+      () => {
+        mkdirSync(join(site, 'app'), { recursive: true });
+        writeFileSync(
+          join(site, 'app/app.config.ts'),
+          "export default defineAppConfig({ duxt: { requestSamples: ['curl'] } });\n"
+        );
+      }
+    ],
+    [
+      'appConfig in nuxt.config.ts',
+      () => {
+        rmSync(join(site, 'app'), { recursive: true, force: true });
+        writeFileSync(
+          join(site, 'nuxt.config.ts'),
+          nuxtConfig(", appConfig: { duxt: { requestSamples: ['curl'] } }")
+        );
+      }
+    ]
+  ] as const) {
+    write();
+    const prepared = spawnSync(
+      process.execPath,
+      [join(site, 'node_modules/nuxt/bin/nuxt.mjs'), 'prepare'],
+      {
+        cwd: site,
+        encoding: 'utf8',
+        env: { ...process.env, NODE_ENV: 'production' }
+      }
+    );
+    if (
+      prepared.status === 0 ||
+      !`${prepared.stdout}${prepared.stderr}`.includes(
+        '@kirchdev/duxt-api-reference'
+      )
+    )
+      throw new Error(
+        `check:consumer: \`duxt.requestSamples\` set through ${input} on a ` +
+          'site without @kirchdev/duxt-api-reference must fail prepare naming ' +
+          `that package (exit ${prepared.status}).\n${prepared.stdout}\n${prepared.stderr}`
+      );
+  }
+
   console.log(
-    `check:consumer: a site extending the packed ${manifest.name} (${tarball}) builds.`
+    `check:consumer: a site extending the packed ${manifest.name} (${tarball}) builds, ` +
+      'and fails naming the API reference when it configures one without it.'
   );
 } finally {
   rmSync(root, { recursive: true, force: true });

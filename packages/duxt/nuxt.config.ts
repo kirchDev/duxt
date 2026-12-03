@@ -63,7 +63,6 @@ const locales = [
     name: 'English (UK)',
     files: [
       'en/duxt/announcement.json',
-      'en/duxt/bruno.json',
       'en/duxt/changelog.json',
       'en/duxt/code.json',
       'en/duxt/devtools.json',
@@ -72,7 +71,6 @@ const locales = [
       'en/duxt/footer.json',
       'en/duxt/locale.json',
       'en/duxt/nav.json',
-      'en/duxt/openapi.json',
       'en/duxt/page.json',
       'en/duxt/search.json',
       'en/duxt/shortcuts.json',
@@ -87,7 +85,6 @@ const locales = [
     name: 'English (US)',
     files: [
       'en/duxt/announcement.json',
-      'en/duxt/bruno.json',
       'en/duxt/changelog.json',
       'en/duxt/code.json',
       'en/duxt/devtools.json',
@@ -96,7 +93,6 @@ const locales = [
       'en/duxt/footer.json',
       'en/duxt/locale.json',
       'en/duxt/nav.json',
-      'en/duxt/openapi.json',
       'en/duxt/page.json',
       'en/duxt/search.json',
       'en/duxt/shortcuts.json',
@@ -111,7 +107,6 @@ const locales = [
     name: 'Deutsch',
     files: [
       'de/duxt/announcement.json',
-      'de/duxt/bruno.json',
       'de/duxt/changelog.json',
       'de/duxt/code.json',
       'de/duxt/devtools.json',
@@ -120,7 +115,6 @@ const locales = [
       'de/duxt/footer.json',
       'de/duxt/locale.json',
       'de/duxt/nav.json',
-      'de/duxt/openapi.json',
       'de/duxt/page.json',
       'de/duxt/search.json',
       'de/duxt/shortcuts.json',
@@ -135,7 +129,6 @@ const locales = [
     name: 'Español',
     files: [
       'es/duxt/announcement.json',
-      'es/duxt/bruno.json',
       'es/duxt/changelog.json',
       'es/duxt/code.json',
       'es/duxt/devtools.json',
@@ -144,7 +137,6 @@ const locales = [
       'es/duxt/footer.json',
       'es/duxt/locale.json',
       'es/duxt/nav.json',
-      'es/duxt/openapi.json',
       'es/duxt/page.json',
       'es/duxt/search.json',
       'es/duxt/shortcuts.json',
@@ -159,7 +151,6 @@ const locales = [
     name: 'Français',
     files: [
       'fr/duxt/announcement.json',
-      'fr/duxt/bruno.json',
       'fr/duxt/changelog.json',
       'fr/duxt/code.json',
       'fr/duxt/devtools.json',
@@ -168,7 +159,6 @@ const locales = [
       'fr/duxt/footer.json',
       'fr/duxt/locale.json',
       'fr/duxt/nav.json',
-      'fr/duxt/openapi.json',
       'fr/duxt/page.json',
       'fr/duxt/search.json',
       'fr/duxt/shortcuts.json',
@@ -183,7 +173,6 @@ const locales = [
     name: 'Português',
     files: [
       'pt/duxt/announcement.json',
-      'pt/duxt/bruno.json',
       'pt/duxt/changelog.json',
       'pt/duxt/code.json',
       'pt/duxt/devtools.json',
@@ -192,7 +181,6 @@ const locales = [
       'pt/duxt/footer.json',
       'pt/duxt/locale.json',
       'pt/duxt/nav.json',
-      'pt/duxt/openapi.json',
       'pt/duxt/page.json',
       'pt/duxt/search.json',
       'pt/duxt/shortcuts.json',
@@ -207,7 +195,6 @@ const locales = [
     name: 'Português (Brasil)',
     files: [
       'pt/duxt/announcement.json',
-      'pt/duxt/bruno.json',
       'pt/duxt/changelog.json',
       'pt/duxt/code.json',
       'pt/duxt/devtools.json',
@@ -216,7 +203,6 @@ const locales = [
       'pt/duxt/footer.json',
       'pt/duxt/locale.json',
       'pt/duxt/nav.json',
-      'pt/duxt/openapi.json',
       'pt/duxt/page.json',
       'pt/duxt/search.json',
       'pt/duxt/shortcuts.json',
@@ -235,10 +221,7 @@ const locales = [
 // The layer itself. A consumer gets all of this by extending '@kirchdev/duxt',
 // which resolves through package.json's `main` to this file.
 export default defineNuxtConfig({
-  components: [
-    { path: layer('./app/components') },
-    { path: layer('./app/components/integrations'), pathPrefix: false }
-  ],
+  components: [{ path: layer('./app/components') }],
   modules: [
     // First: it narrows the locale list before @nuxtjs/i18n reads it, and
     // resolves the source manifest before anything queries a collection.
@@ -269,11 +252,6 @@ export default defineNuxtConfig({
     // Content's internal query requests reuse the process's runtime config
     // instead of each cloning it again for @nuxtjs/i18n.
     layer('./modules/shared-runtime-config.ts'),
-
-    // The downloadable archive of every local Bruno collection, written during
-    // the build and served as a static asset. A no-op for a site that declares
-    // no `bruno` section.
-    layer('./build/bruno/module.ts'),
 
     // The layer's one build-time extension point: every parsed page of every
     // source, version and language, handed to `duxt:search:records` so an

@@ -13,5 +13,10 @@ Les pages sont une collection ordinaire, et c’est tout l’intérêt : la rech
 les trouve, `llms.txt` les liste, le sitemap les porte, le sélecteur de versions
 circule entre elles. Rien ici n’est un second chemin de rendu.
 
+::callout{type="info"}
+Nécessite l’extension [Référence d’API](/add-ons/api-reference) :
+`extends: ['@kirchdev/duxt', '@kirchdev/duxt-api-reference']`.
+::
+
 ::page-cards
 ::
