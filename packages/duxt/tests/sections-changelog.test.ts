@@ -169,6 +169,42 @@ describe('the changelog type', () => {
     expect(pages[0]!.body).toContain('release: "v2.0.0"');
   });
 
+  it('orders numeric identifiers past the safe integer range exactly', () => {
+    const pages = parse(
+      [
+        '# Changelog',
+        '## 1.0.0-nightly.1733184000000000001',
+        '## 1.0.0-nightly.1733184000000000002',
+        '## 9007199254740993.0.0',
+        '## 9007199254740992.0.0'
+      ].join('\n\n')
+    );
+
+    expect(
+      pages.slice(1).map((page) => /title: "([^"]+)"/.exec(page.body)?.[1])
+    ).toEqual([
+      'v9007199254740993.0.0',
+      'v9007199254740992.0.0',
+      'v1.0.0-nightly.1733184000000000002',
+      'v1.0.0-nightly.1733184000000000001'
+    ]);
+  });
+
+  it('serves releases whose names fold alike at distinct URLs', () => {
+    const pages = parse(
+      '# Changelog\n\n## 1.0.0+build.7\n\na\n\n## 1.0.0-build.7\n\nb\n\n## 0.9.0\n\nc\n'
+    );
+    const files = pages.slice(1).map((page) => page.file);
+
+    expect(new Set(files).size).toBe(files.length);
+    // The release without build metadata keeps the URL it always had.
+    expect(files).toContain('2.v1.0.0-build.7.md');
+    expect(files).toContain('1.v1.0.0-build-build.7.md');
+    expect(files).toContain('3.v0.9.0.md');
+    // And the timeline links to each page, not twice to one.
+    expect(pages[0]!.body).toContain('v1.0.0-build-build.7');
+  });
+
   it('keeps releases that are no semantic version as written, order and label', () => {
     const pages = parse('# Changelog\n\n## 1.2\n\nb\n\n## 1.10\n\na\n');
 

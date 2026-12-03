@@ -247,6 +247,8 @@ function parseChangelog(
 
   const preamble = lines.slice(0, starts[0]?.line ?? lines.length);
 
+  const segments = segmentsOf(releases);
+
   // Zero-padded to the number of releases, so ten of them still sort the way
   // they read. Content strips the prefix from the URL, which is what makes an
   // ordering scheme affordable at all — see `DuxtSectionPage.file`.
@@ -259,11 +261,16 @@ function parseChangelog(
     index(
       preamble,
       releases,
+      segments,
       context,
       input.root ? releaseContributors(input.root) : undefined
     ),
     ...releases.map((entry, position) =>
-      page(entry, String(position + 1).padStart(width, '0'))
+      page(
+        entry,
+        String(position + 1).padStart(width, '0'),
+        segments.get(entry)!
+      )
     )
   ];
 }
@@ -463,6 +470,7 @@ function entries(lines: string[]): number {
 function index(
   preamble: string[],
   releases: Release[],
+  segments: Map<Release, string>,
   context: DuxtSectionContext,
   contributors?: Map<string, DuxtContributor[]>
 ): DuxtSectionPage {
@@ -475,7 +483,7 @@ function index(
       return {
         version: label(entry.version),
         date: entry.date,
-        to: `${context.prefix}/${segment(entry.version)}`,
+        to: `${context.prefix}/${segments.get(entry)!}`,
         groups: groupsOf(trim(entry.body)).groups.map((group) => ({
           name: group.name,
           count: group.count
@@ -535,11 +543,11 @@ function index(
  * belong where the site already answers that, in the column beside the contents
  * where "Edit this page" and the last commit sit. `DuxtPageInfo` draws them.
  */
-function page(entry: Release, order: string): DuxtSectionPage {
+function page(entry: Release, order: string, segment: string): DuxtSectionPage {
   const { intro, groups } = groupsOf(trim(entry.body));
 
   return {
-    file: `${order}.${segment(entry.version)}.md`,
+    file: `${order}.${segment}.md`,
     body: [
       frontmatterBlock({
         title: label(entry.version),
@@ -589,6 +597,48 @@ export function label(version: string): string {
  */
 function segment(version: string): string {
   return slugify(/^\d/.test(version) ? `v${version}` : version);
+}
+
+/**
+ * Every release's segment, none shared.
+ *
+ * `segment` folds `+` and `-` alike, so `1.0.0+build.7` and `1.0.0-build.7`
+ * — two releases — would both be served at `v1.0.0-build.7`, and one of them
+ * could never be reached (#184). Where segments collide, a release written
+ * without build metadata keeps the plain one, so established URLs stay put; a
+ * release with build metadata spells its `+` as `-build-`, and anything still
+ * colliding after that is numbered in the order the history lists it.
+ */
+export function segmentsOf<T extends { version: string }>(
+  releases: T[]
+): Map<T, string> {
+  const plain = releases.map((entry) => segment(entry.version));
+  const count = new Map<string, number>();
+  for (const value of plain) count.set(value, (count.get(value) ?? 0) + 1);
+
+  const taken = new Set<string>();
+  const result = new Map<T, string>();
+  // Releases without build metadata first: they keep their segment.
+  const ordered = releases
+    .map((entry, position) => ({ entry, position }))
+    .sort(
+      (a, b) =>
+        Number(a.entry.version.includes('+')) -
+          Number(b.entry.version.includes('+')) || a.position - b.position
+    );
+
+  for (const { entry, position } of ordered) {
+    let value = plain[position]!;
+    if (count.get(value)! > 1 && entry.version.includes('+')) {
+      value = segment(entry.version.replace('+', '-build-'));
+    }
+    let candidate = value;
+    for (let n = 2; taken.has(candidate); n++) candidate = `${value}-${n}`;
+    taken.add(candidate);
+    result.set(entry, candidate);
+  }
+
+  return result;
 }
 
 /**
@@ -719,7 +769,7 @@ function component(
  */
 export function semver(
   version: string
-): { core: [number, number, number]; pre: string[] } | undefined {
+): { core: [bigint, bigint, bigint]; pre: string[] } | undefined {
   const match =
     /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.exec(
       version.trim()
@@ -727,7 +777,9 @@ export function semver(
   if (!match) return undefined;
 
   return {
-    core: [Number(match[1]), Number(match[2]), Number(match[3])],
+    // BigInt, not Number: SemVer puts no bound on a numeric identifier, and
+    // past 2^53 two distinct ones read as the same Number.
+    core: [BigInt(match[1]!), BigInt(match[2]!), BigInt(match[3]!)],
     pre: match[4] ? match[4].split('.') : []
   };
 }
@@ -743,7 +795,7 @@ export function compareSemver(a: string, b: string): number {
   const right = semver(b)!;
 
   for (let index = 0; index < 3; index++) {
-    const difference = left.core[index]! - right.core[index]!;
+    const difference = order(left.core[index]!, right.core[index]!);
     if (difference) return difference;
   }
 
@@ -765,7 +817,7 @@ export function compareSemver(a: string, b: string): number {
 
     const numeric = (value: string) => /^\d+$/.test(value);
     if (numeric(x) && numeric(y)) {
-      const difference = Number(x) - Number(y);
+      const difference = order(BigInt(x), BigInt(y));
       if (difference) return difference;
     } else if (numeric(x) !== numeric(y)) {
       // Numeric identifiers rank below alphanumeric ones.
@@ -777,3 +829,5 @@ export function compareSemver(a: string, b: string): number {
 
   return 0;
 }
+
+const order = (a: bigint, b: bigint) => (a < b ? -1 : a > b ? 1 : 0);
