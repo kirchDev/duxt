@@ -326,11 +326,14 @@ describe('duxtTabSyncBoot', () => {
       const section = document.querySelector('section')!;
       expect(selected(document)).toEqual(['Windows', 'Windows']);
       expect(section.hasAttribute('data-duxt-tab-pending')).toBe(true);
+      // Invisible and out of the focus order alike.
+      expect(section.hasAttribute('inert')).toBe(true);
 
       // Anything after the group means its end tag was parsed.
       append('<p>next</p>');
       await settle();
       expect(section.hasAttribute('data-duxt-tab-pending')).toBe(false);
+      expect(section.hasAttribute('inert')).toBe(false);
       expect(selected(section)).toEqual(['Windows', 'Windows']);
     });
 
@@ -376,6 +379,7 @@ describe('duxtTabSyncBoot', () => {
       document.dispatchEvent(new Event('DOMContentLoaded'));
       const first = document.querySelector('section')!;
       expect(first.hasAttribute('data-duxt-tab-pending')).toBe(false);
+      expect(first.hasAttribute('inert')).toBe(false);
       expect(pendingStyle()).toBeUndefined();
 
       // A group the app renders later is the app's own business.

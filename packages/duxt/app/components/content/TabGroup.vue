@@ -41,14 +41,24 @@ const props = defineProps<{
 const slots = useSlots();
 
 /**
- * The block's own children: every COMPONENT among them is a `:::tab`, labelled
- * or not, the way every component in `::code-group` is a fence.
- *
- * Not "the children with a `label` prop": a `:::tab` without one still renders
- * and still registers, so skipping it put every later trigger one panel off —
- * the trigger read "Second" and showed the first panel (review of #202). And
- * not "the children whose type is `Tab`": content components are registered
- * lazily, so the type is an async wrapper until it has loaded.
+ * The `Tab` this app resolves — the layer's, or the consumer's shadowing it.
+ * Content components are registered lazily, so a child's type is this async
+ * wrapper (or, once loaded, what it resolved to), never the SFC by identity.
+ */
+const tabType = resolveComponent('Tab');
+
+function isTab(type: unknown): boolean {
+  if (!type || typeof type !== 'object') return false;
+  if (type === tabType) return true;
+  const resolved = (type as { __asyncResolved?: unknown }).__asyncResolved;
+  return resolved !== undefined && isTab(resolved);
+}
+
+/**
+ * The block's own children, with fragments opened and text and comments
+ * dropped. Every one of them is read: a `:::tab` without a `label` still
+ * renders and still registers, so skipping it put every later trigger one
+ * panel off (review of #202, round 2).
  */
 function children(): VNode[] {
   return (slots.default?.() ?? [])
@@ -57,15 +67,27 @@ function children(): VNode[] {
         ? (node.children as VNode[])
         : [node]
     )
-    .filter((node) => typeof node.type === 'object');
+    .filter((node) => typeof node.type !== 'symbol');
 }
 
-const declared = computed(() =>
-  children().map((node, index) => ({
+/**
+ * The tabs, read off the slot — ONLY when every child is a `:::tab`. Then the
+ * server renders the strip and each trigger shares its panel's identity by
+ * construction. Anything else among the children — a native wrapper, or a
+ * component that renders tabs of its own — can hold tabs this list cannot
+ * see, and reading the direct ones alone dropped the tab under a `div` and
+ * gave two tabs inside one component one panel id (review of #202, round 3).
+ * Such a group renders its slot as it is and every tab registers itself, in
+ * document order, as on `dev`.
+ */
+const declared = computed(() => {
+  const nodes = children();
+  if (!nodes.length || !nodes.every((node) => isTab(node.type))) return [];
+  return nodes.map((node, index) => ({
     value: `tab-${index}`,
     label: String((node.props as { label?: unknown } | null)?.label ?? '')
-  }))
-);
+  }));
+});
 
 /**
  * Each child rendered with its value handed down, so a trigger and its panel
@@ -82,6 +104,10 @@ const TabValue = defineComponent({
     return () => props.node;
   }
 });
+
+// A group nested inside another group's tab must not inherit the value the
+// outer group handed that tab: its own tabs answer to this group alone.
+provide(duxtTabValueKey, undefined);
 
 const registered = ref<{ value: string; label: string }[]>([]);
 const tabs = computed(() =>
@@ -151,7 +177,7 @@ provide<DuxtTabGroupContext>('duxt-tabs', {
         :node="node"
       />
     </template>
-    <!-- No direct children: tabs nested deeper register themselves. -->
+    <!-- Not all children are tabs: every tab, direct or nested, registers. -->
     <slot v-else />
   </TabsRoot>
 </template>

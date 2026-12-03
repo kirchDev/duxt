@@ -257,6 +257,35 @@ try {
     /The second panel/,
     'a trigger shows its own panel'
   );
+  // Direct tabs beside a tab under a native `div` and a component holding two
+  // more: five triggers, five distinct panels (review of #202, round 3).
+  const mixed = page
+    .locator('[data-duxt-tabs]:not([data-duxt-sync])')
+    .filter({ has: page.getByRole('tab', { name: 'Under a div' }) });
+  const mixedTabs = mixed.getByRole('tab');
+  assert.deepEqual(
+    await mixedTabs
+      .allTextContents()
+      .then((names) => names.map((n) => n.trim())),
+    ['Direct one', 'Direct two', 'Under a div', 'Callout one', 'Callout two'],
+    'direct and nested tabs each keep a trigger'
+  );
+  const controls = await mixedTabs.evaluateAll((tabs) =>
+    tabs.map((tab) => tab.getAttribute('aria-controls'))
+  );
+  assert.equal(
+    new Set(controls.filter(Boolean)).size,
+    5,
+    'direct and nested tabs each control a panel of their own'
+  );
+  for (const [name, text] of [
+    ['Under a div', /The panel under a div/],
+    ['Callout two', /The second callout panel/],
+    ['Direct two', /The second direct panel/]
+  ] as const) {
+    await mixed.getByRole('tab', { name }).click();
+    assert.match(await panelText(mixed), text, `"${name}" shows its own panel`);
+  }
   // The first paint, with the app held back: only the server's markup and the
   // boot script run, so the remembered tab here is not Vue's doing.
   await page.route('**/_nuxt/**', (route) => route.abort());
@@ -382,11 +411,31 @@ try {
         '0',
         'a group whose remembered panel has not arrived shows nothing, its default panel included'
       );
+      // Invisible means unreachable too: the pending group is inert, so
+      // neither a script nor the Tab key can put focus in it (round 3).
+      const focusable = await synced.nth(1).evaluate((group) => {
+        const tab = group.querySelector<HTMLElement>('[role="tab"]');
+        tab?.focus();
+        return {
+          inert: group.hasAttribute('inert'),
+          focused: !!tab && document.activeElement === tab
+        };
+      });
+      assert.deepEqual(
+        focusable,
+        { inert: true, focused: false },
+        'a pending group is out of the focus order until it is shown'
+      );
       assert.equal(await synced.count(), 2, 'the tail is still held back');
       release();
       await page.waitForLoadState('load');
       assert.deepEqual(await showing(synced.nth(1)), ['Windows', 'Windows']);
       assert.equal(await opacity(1), '1', 'a completed group is shown');
+      assert.equal(
+        await synced.nth(1).evaluate((group) => group.hasAttribute('inert')),
+        false,
+        'a completed group is reachable again'
+      );
       assert.deepEqual(await showing(synced.nth(2)), ['macOS', 'macOS']);
     } finally {
       release();

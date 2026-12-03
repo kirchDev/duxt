@@ -37,7 +37,8 @@ export const duxtTabSyncStorageKey = 'duxt-tabs';
  * The value `::tab-group` hands each of its own `:::tab` children, so a trigger
  * and its panel share one identity by position — see `TabGroup.vue`.
  */
-export const duxtTabValueKey: InjectionKey<string> = Symbol('duxt-tab-value');
+export const duxtTabValueKey: InjectionKey<string | undefined> =
+  Symbol('duxt-tab-value');
 
 /** The key `::package-managers` syncs under without the author writing it. */
 export const duxtPackageManagerSyncKey = 'pm';
@@ -295,7 +296,11 @@ export function duxtTabSyncBoot(doc: Document): void {
     return false;
   };
 
+  // A pending group is invisible, so it is also INERT: opacity alone leaves
+  // its controls in the focus order, and Tab would land on a button nobody
+  // can see (review of #202). Only the `inert` this script set is removed.
   const done = new WeakSet<Element>();
+  const madeInert = new WeakSet<Element>();
   const pass = (final: boolean) => {
     for (const group of Array.from(doc.querySelectorAll('[data-duxt-sync]'))) {
       if (done.has(group)) continue;
@@ -304,7 +309,14 @@ export function duxtTabSyncBoot(doc: Document): void {
       if (final || label === undefined || complete(group)) {
         done.add(group);
         group.removeAttribute(pending);
-      } else group.setAttribute(pending, '');
+        if (madeInert.has(group)) group.removeAttribute('inert');
+      } else {
+        group.setAttribute(pending, '');
+        if (!group.hasAttribute('inert')) {
+          madeInert.add(group);
+          group.setAttribute('inert', '');
+        }
+      }
     }
   };
 
