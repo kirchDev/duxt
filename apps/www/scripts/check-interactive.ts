@@ -501,6 +501,33 @@ try {
     await mixed.getByRole('tab', { name }).click();
     assert.match(await panelText(mixed), text, `"${name}" shows its own panel`);
   }
+  // A tab inside a wrapper that never renders its slot has no panel, so it
+  // must have no trigger either; a tab a component draws gets one once the
+  // app runs. Every trigger shows its own panel (review of #202, round 5).
+  const dropped = page
+    .locator('[data-duxt-tabs]:not([data-duxt-sync])')
+    .filter({ has: page.getByRole('tab', { name: 'Rendered' }) });
+  assert.deepEqual(
+    await dropped
+      .getByRole('tab')
+      .allTextContents()
+      .then((names) => names.map((n) => n.trim())),
+    ['Rendered', 'Drawn by a component'],
+    'a dropped tab leaves no trigger, a drawn one has its own'
+  );
+  assert.match(await panelText(dropped), /The rendered panel/);
+  await dropped.getByRole('tab', { name: 'Drawn by a component' }).click();
+  assert.match(
+    await panelText(dropped),
+    /The panel a component drew/,
+    'a drawn tab shows its own panel'
+  );
+  await dropped.getByRole('tab', { name: 'Rendered' }).click();
+  assert.match(
+    await panelText(dropped),
+    /The rendered panel/,
+    'the tab after a dropped one shows its own panel'
+  );
   // The first paint, with the app held back: only the server's markup and the
   // boot script run, so the remembered tab here is not Vue's doing.
   await page.route('**/_nuxt/**', (route) => route.abort());
@@ -517,6 +544,17 @@ try {
     'a group whose remembered tab sits under a div has its triggers and panel before hydration (round 4)'
   );
   assert.deepEqual(await showing(managers), ['bun', 'bun']);
+  // Before the app runs, the server's strip already names no dropped tab and
+  // shows the rendered one's panel.
+  assert.deepEqual(
+    await dropped
+      .getByRole('tab')
+      .allTextContents()
+      .then((names) => names.map((n) => n.trim())),
+    ['Rendered'],
+    'the server renders no trigger for a dropped tab'
+  );
+  assert.match(await panelText(dropped), /The rendered panel/);
   await page.unroute('**/_nuxt/**');
   await stagedFirstPaint();
   await page.reload();
@@ -541,7 +579,7 @@ try {
   page.off('console', onConsole);
   assert.deepEqual(hydrationErrors, [], 'restoring tabs hydrates cleanly');
   console.log(
-    'Synced tabs: same-key groups switch together, the choice survives a reload and another page, is painted before hydration and on a held-back response, label-less groups show their first tab, twin labels stay selectable, an unlabelled tab keeps its own panel, and unsynced groups keep their own.'
+    'Synced tabs: same-key groups switch together, the choice survives a reload and another page, is painted before hydration and on a held-back response, label-less groups show their first tab, twin labels stay selectable, an unlabelled tab keeps its own panel, a tab its wrapper drops leaves no trigger, a component-drawn tab gets one, and unsynced groups keep their own.'
   );
 
   /**
