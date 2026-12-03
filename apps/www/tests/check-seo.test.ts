@@ -37,6 +37,10 @@ async function runCheck(mode: string) {
     join(root, 'scripts/built-server.ts')
   );
   await copyFile(
+    resolve('scripts/server-signal-probe.ts'),
+    join(root, 'scripts/server-signal-probe.ts')
+  );
+  await copyFile(
     resolve('tests/fixtures/seo-server.mjs'),
     join(root, '.output/server/index.mjs')
   );
