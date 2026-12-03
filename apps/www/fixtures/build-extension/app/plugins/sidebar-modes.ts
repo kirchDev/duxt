@@ -8,7 +8,9 @@
  * - `?fixture-sidebar=fixed` — groups that cannot fold;
  * - `?fixture-sidebar=folders` — no `sections`, folders as groups, nothing to
  *   fold;
+ * - `?fixture-sidebar=folders-open` — no `sections`, folders that fold;
  * - `?fixture-sidebar=single` — a picker whose second section is one page;
+ * - `?fixture-sidebar=single-groups` — the same sections, as groups;
  * - `?fixture-sidebar=long` — a picker whose current label is far wider than
  *   the sidebar.
  *
@@ -33,8 +35,14 @@ export default defineNuxtPlugin({
         duxt.sections = [];
         duxt.sidebar = { collapsible: false };
         break;
+      case 'folders-open':
+        duxt.sections = [];
+        break;
       case 'single':
-        duxt.sidebar = { sections: 'picker' };
+      case 'single-groups':
+        duxt.sidebar = {
+          sections: mode === 'single' ? 'picker' : 'groups'
+        };
         duxt.sections = [
           { label: 'Get started', to: '/getting-started' },
           { label: 'Configuration', to: '/reference/configuration' }

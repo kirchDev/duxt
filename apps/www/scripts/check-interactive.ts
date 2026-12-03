@@ -249,29 +249,73 @@ try {
       .isVisible(),
     'Folder groups that cannot fold are open'
   );
-  // A single-page section has no sidebar: search and the picker stay in the
-  // header, and the picker still switches section.
+  // Moving from one folder to another opens the one arrived in and folds the
+  // one left, as section groups do.
+  await page.goto(
+    `${origin}/reference/composables/config-and-content/use-duxt-config?fixture-sidebar=folders-open`
+  );
+  await hydrated(page);
+  const folder = (name: string) =>
+    page.locator(top).filter({
+      has: page.getByRole('button', { name, exact: true })
+    });
+  const folderState = (name: string) =>
+    folder(name)
+      .getByRole('button', { name, exact: true })
+      .getAttribute('data-state');
+  assert.equal(await folderState('Composables'), 'open');
+  assert.equal(await folderState('Components'), 'closed');
+  await folder('Components')
+    .getByRole('button', { name: 'Components', exact: true })
+    .click();
+  await folder('Components').locator('a').first().click();
+  await page.waitForURL((url) =>
+    url.pathname.startsWith('/reference/components')
+  );
+  await page.waitForFunction(() => {
+    const state = (name: string) =>
+      [...document.querySelectorAll('[data-duxt-sidebar] button')]
+        .find((button) => button.textContent?.trim() === name)
+        ?.getAttribute('data-state');
+    return state('Components') === 'open' && state('Composables') === 'closed';
+  });
+  // A single-page section keeps search and the version in the header, in
+  // either mode; the sidebar holds only what navigates between sections.
+  for (const mode of ['single', 'single-groups']) {
+    await page.goto(
+      `${origin}/reference/configuration?fixture-sidebar=${mode}`
+    );
+    await hydrated(page);
+    await page.locator('[data-duxt-sidebar]').waitFor();
+    assert.equal(
+      await page
+        .locator('header button:has(kbd)')
+        .filter({ visible: true })
+        .count(),
+      1,
+      `${mode}: a single-page section keeps search in the header`
+    );
+    assert.equal(
+      await page.locator('[data-duxt-sidebar] button:has(kbd)').count(),
+      0,
+      `${mode}: the sidebar does not take search from a single-page section`
+    );
+  }
+  assert.ok(
+    await group('/getting-started').isVisible(),
+    'single-groups: the groups stay available'
+  );
   await page.goto(`${origin}/reference/configuration?fixture-sidebar=single`);
   await hydrated(page);
-  assert.equal(await page.locator('[data-duxt-sidebar]').count(), 0);
-  assert.equal(
-    await page
-      .locator('header button:has(kbd)')
-      .filter({ visible: true })
-      .count(),
-    1,
-    'A page without a sidebar keeps search in the header'
+  const singlePicker = page.locator(
+    '[data-duxt-sidebar] [data-duxt-section-picker]'
   );
-  const headerPicker = page.locator('header [data-duxt-section-picker]');
-  assert.ok(await headerPicker.isVisible(), 'the header holds the picker');
-  await headerPicker.click();
+  await singlePicker.click();
   await page
     .getByRole('menuitem', { name: 'Get started', exact: true })
     .click();
   await page.waitForURL((url) => url.pathname === '/getting-started');
-  await page
-    .locator('[data-duxt-sidebar] [data-duxt-section-picker]')
-    .waitFor();
+  await page.locator('[data-duxt-sidebar] button:has(kbd)').waitFor();
   // A long section name wraps inside the head instead of being cut.
   await page.goto(`${origin}/getting-started?fixture-sidebar=long`);
   await hydrated(page);
@@ -290,7 +334,7 @@ try {
     });
   assert.ok(fits, 'a long section label is shown whole, inside the head');
   console.log(
-    'Sidebar head: search beside the tree, groups opening on arrival by link, back button, deep link and in-group navigation, the section picker, groups and folders that cannot fold, a single-page section and a long label passed.'
+    'Sidebar head: search beside the tree, groups opening on arrival by link, back button, deep link and in-group navigation, the section picker, groups and folders that cannot fold, moving between folders, a single-page section in both modes and a long label passed.'
   );
   await page.goto(`${origin}/demo/diagrams`);
   await hydrated(page);

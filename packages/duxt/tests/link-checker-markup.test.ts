@@ -123,7 +123,6 @@ function component(
     useDuxtThemeToggle: () => ({ toggle: () => {} }),
     useDuxtVersion: () => ({ switchable: false }),
     duxtSidebarHeadKey: Symbol('duxt-sidebar-head'),
-    useDuxtSidebar: () => ({ picker: vue.ref([]), current: vue.ref() }),
     useRoute: () => ({ fullPath: '/demo/v1/guide' }),
     buildSheetNavigation: () => ({ entries: [], sections: [] }),
     sectionsInEdition: () => [],
