@@ -18,7 +18,7 @@ import {
 import { readSectionReports } from '../build/sections/section-reports';
 import { resolveLatestRefs } from '../build/sources/sources-git';
 import {
-  assertLandingIntegrations,
+  assertMovedIntegrationConfig,
   movedIntegrationHint
 } from '../build/config/moved-integrations';
 
@@ -121,7 +121,9 @@ export default function duxtConfig(_options: unknown, nuxt: Nuxt) {
           movedIntegrationHint('sourceFlavor', source.flavor)
       );
   }
-  assertLandingIntegrations(config);
+  assertMovedIntegrationConfig(
+    config as Parameters<typeof assertMovedIntegrationConfig>[0]
+  );
   nuxt.options.appConfig.duxt = {
     ...nuxt.options.appConfig.duxt,
     ...layerIdentity(layerDir),

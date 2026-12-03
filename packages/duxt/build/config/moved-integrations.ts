@@ -36,21 +36,40 @@ export function movedIntegrationHint(
 }
 
 /**
- * A landing `operation` demo renders the API reference's try-it client, so a
- * site that configures one without that package has a band with nothing in it.
- * Throws naming the package; `sectionTypes` is the registry the layers built.
+ * `duxt` keys only the API reference reads. Its own app.config sets them, so a
+ * site that has one without that layer wrote it itself, for a client that is
+ * no longer there.
  */
-export function assertLandingIntegrations(config?: {
-  sectionTypes?: Record<string, unknown>;
-  landing?: { showcase?: ({ demo?: { type?: string } } | undefined)[] };
-}): void {
-  const operation = config?.landing?.showcase?.some(
-    (band) => band?.demo?.type === 'operation'
-  );
-  if (operation && !config?.sectionTypes?.openapi)
+const API_REFERENCE_KEYS = ['openapi', 'requestSamples', 'sampleLanguages'];
+
+/**
+ * Configuration that only works with the API reference, on a site that does
+ * not extend it: a landing `operation` demo (the try-it client renders it) or
+ * one of {@link API_REFERENCE_KEYS}. Throws naming the package. Whether the
+ * layer is there is read off `sectionTypes`, the registry the layers built.
+ */
+export function assertMovedIntegrationConfig(
+  config?: {
+    sectionTypes?: Record<string, unknown>;
+    landing?: { showcase?: ({ demo?: { type?: string } } | undefined)[] };
+  } & Record<string, unknown>
+): void {
+  if (config?.sectionTypes?.openapi) return;
+  const install =
+    `Install ${API_REFERENCE} and add it to \`extends\` after ` +
+    "'@kirchdev/duxt'.";
+  if (
+    config?.landing?.showcase?.some((band) => band?.demo?.type === 'operation')
+  )
     throw new Error(
       'duxt: `landing.showcase` has an `operation` demo, which the try-it ' +
-        `client of ${API_REFERENCE} renders. Install it and add it to ` +
-        "`extends` after '@kirchdev/duxt'."
+        `client of ${API_REFERENCE} renders. ${install}`
+    );
+  const keys = API_REFERENCE_KEYS.filter((key) => config?.[key] !== undefined);
+  if (keys.length)
+    throw new Error(
+      `duxt: ${keys.map((key) => `\`duxt.${key}\``).join(', ')} ` +
+        `configure${keys.length === 1 ? 's' : ''} ${API_REFERENCE}, which ` +
+        `this site does not extend. ${install}`
     );
 }
