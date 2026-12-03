@@ -16,8 +16,18 @@ export default defineNuxtConfig({
     // `catalog/[id].prerender.ts` is written at `/catalog/one` only, so
     // `/catalog/two` is still owed its redirect; a wildcard prerender rule
     // writes nothing by itself, so `/wild/lost` is too (#203, round 7).
-    prerender: { routes: ['/scheduled', '/catalog/one'] },
-    routeRules: { '/wild/**': { prerender: true } },
+    // Nitro renders what is left once `prerender:routes` has run and its own
+    // filter has had its say: `/skipped` and `/disabled` are scheduled but
+    // never written, `/hooked` is written though only a hook scheduled it
+    // (#203, round 8).
+    prerender: {
+      routes: ['/scheduled', '/catalog/one', '/skipped', '/disabled'],
+      ignore: ['/skipped']
+    },
+    routeRules: {
+      '/wild/**': { prerender: true },
+      '/disabled': { prerender: false }
+    },
     modules: [
       // A Nitro module registers its handler while Nitro is created — after
       // `nitro:config` — and `/late` must still reach it (#203, round 6),
@@ -26,6 +36,9 @@ export default defineNuxtConfig({
         nitro.options.handlers.push({
           route: '/late',
           handler: fileURLToPath(new URL('./nitro-late.ts', import.meta.url))
+        });
+        nitro.hooks.hook('prerender:routes', (routes) => {
+          routes.add('/hooked');
         });
         const rules = nitro.options.routeRules as Record<string, object>;
         rules['/late'] = {

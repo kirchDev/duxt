@@ -130,7 +130,11 @@ try {
   // prerender rule writes nothing (#203, round 7).
   for (const [path, target] of [
     ['/catalog/two', '/php/catalog/two'],
-    ['/wild/lost', '/php/wild/lost']
+    ['/wild/lost', '/php/wild/lost'],
+    // Scheduled, but Nitro skips one for `prerender.ignore` and one for its
+    // `prerender: false` rule (#203, round 8).
+    ['/skipped', '/php/skipped'],
+    ['/disabled', '/php/disabled']
   ] as const) {
     const response = await fetch(`${origin}${path}`, { redirect: 'manual' });
     assert.equal(response.status, 301, `${path} redirects: nothing wrote it`);
@@ -149,6 +153,8 @@ try {
     ['/late', 'edition-fixture-late'],
     ['/scheduled', 'edition-fixture-scheduled'],
     ['/catalog/one', 'edition-fixture-catalog-one'],
+    // Only a `prerender:routes` hook scheduled it (#203, round 8).
+    ['/hooked', 'edition-fixture-hooked'],
     ['/health', 'edition-fixture-health'],
     ['/status', 'edition-fixture-status'],
     ['/metrics', 'edition-fixture-metrics']
