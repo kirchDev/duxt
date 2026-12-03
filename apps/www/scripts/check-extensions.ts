@@ -126,11 +126,29 @@ try {
     new URL(unscheduled.headers.get('location') ?? '', origin).pathname,
     '/php/unscheduled'
   );
+  // A prerender pattern reserves only the paths it wrote, and a wildcard
+  // prerender rule writes nothing (#203, round 7).
+  for (const [path, target] of [
+    ['/catalog/two', '/php/catalog/two'],
+    ['/wild/lost', '/php/wild/lost']
+  ] as const) {
+    const response = await fetch(`${origin}${path}`, { redirect: 'manual' });
+    assert.equal(response.status, 301, `${path} redirects: nothing wrote it`);
+    assert.equal(
+      new URL(response.headers.get('location') ?? '', origin).pathname,
+      target
+    );
+  }
+  // The redirect the layer took back off `/late` leaves the module's own
+  // setting on that rule in place (#203, round 7).
+  const late = await fetch(`${origin}/late`, { redirect: 'manual' });
+  assert.equal(late.headers.get('x-module-rule'), 'edition-fixture');
   // A route in a relative scan directory is served, so it keeps its URL, as
-  // do a Nitro module's handler and a scheduled prerender handler's file.
+  // do a Nitro module's handler and a scheduled prerender handler's files.
   for (const [path, body] of [
     ['/late', 'edition-fixture-late'],
     ['/scheduled', 'edition-fixture-scheduled'],
+    ['/catalog/one', 'edition-fixture-catalog-one'],
     ['/health', 'edition-fixture-health'],
     ['/status', 'edition-fixture-status'],
     ['/metrics', 'edition-fixture-metrics']
