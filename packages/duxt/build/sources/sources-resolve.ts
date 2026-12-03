@@ -395,6 +395,19 @@ export interface DuxtResolvedSource {
    * "edit this page" to link at the artefact instead of at a file per page.
    */
   generated?: DuxtGeneratedMeta;
+  /**
+   * The `slug` its source DECLARED, where it declared one — the source's
+   * identity, which `repo` is not: a repository whose derived segment happens
+   * to equal another source's slug shares the segment but is a different
+   * source. Editions match on this (`recordEditions`).
+   */
+  slug?: string;
+  /**
+   * The edition this collection belongs to — the `slug` of its source, when
+   * that source is listed in `duxt.editions`. Absent on a site without editions
+   * and on a source outside the group. See `build/sources/editions.ts`.
+   */
+  edition?: string;
 }
 
 /**
@@ -780,6 +793,7 @@ export function resolveSources(
       collection,
       prefix,
       repo: segmented(source) ? repoSlug(source) : undefined,
+      ...(source.slug ? { slug: source.slug } : {}),
       version,
       name: source.name,
       isDefault,

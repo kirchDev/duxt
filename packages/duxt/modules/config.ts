@@ -17,6 +17,7 @@ import {
 } from '../build/sections/sections-resolve';
 import { readSectionReports } from '../build/sections/section-reports';
 import { resolveLatestRefs } from '../build/sources/sources-git';
+import { recordEditions, resolveEditions } from '../build/sources/editions';
 import {
   assertMovedIntegrationConfig,
   movedIntegrationHint
@@ -66,13 +67,15 @@ export default function duxtConfig(_options: unknown, nuxt: Nuxt) {
   // Read here, and the reports travel with the manifest into `appConfig` — the
   // only route by which what an artefact said reaches the running server, and
   // therefore the Checks panel. See `readSectionReports`.
-  const resolvedSources = readSectionReports(
-    duxtManifest(
-      resolveLatestRefs(config?.sources ?? [{ path: 'docs' }]),
-      config?.sourceOptions ?? {},
+  const sources = resolveLatestRefs(config?.sources ?? [{ path: 'docs' }]);
+  const resolvedSources = recordEditions(
+    readSectionReports(
+      duxtManifest(sources, config?.sourceOptions ?? {}, sectionTypes),
       sectionTypes
     ),
-    sectionTypes
+    // Validated here, before anything is written: an edition naming no source
+    // fails the build rather than going missing from the switcher.
+    resolveEditions(sources, config?.editions)
   );
 
   // Written into `appConfig`, which the generated template merges LAST — behind

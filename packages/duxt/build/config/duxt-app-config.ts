@@ -20,6 +20,7 @@ import type {
   DuxtSourcesOptions
 } from '../sources/sources-resolve';
 import type { DuxtSectionTypes } from '../sections/sections-resolve';
+import type { DuxtEditions } from '../sources/editions';
 
 /** The build-time half of `app.config`'s `duxt` key. */
 export interface DuxtBuildConfig extends DuxtBuildContribution {
@@ -27,6 +28,8 @@ export interface DuxtBuildConfig extends DuxtBuildContribution {
   sources?: DuxtSource[];
   /** How those sources become URL prefixes. */
   sourceOptions?: DuxtSourcesOptions;
+  /** Sources that are alternatives of each other — see `build/sources/editions.ts`. */
+  editions?: DuxtEditions;
   /**
    * Types a source's `generated` sections may name, beyond the layer's own.
    *

@@ -634,6 +634,7 @@ export function resolveGeneratedSections(
             }`,
             prefix,
             repo: base.entry.repo,
+            ...(base.entry.slug ? { slug: base.entry.slug } : {}),
             // The SOURCE's name, not the artefact's. A generated section is
             // published by the project its source is, and the artefact has a
             // label of its own that the search caption draws beside this.

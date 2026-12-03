@@ -81,6 +81,109 @@ try {
     await fetch(`${origin}/extension-fixture/fixture-section.md`)
   ).text();
   assert.match(markdown, /Generated fixture prose from the site override/);
+  // Edition redirects (#203): an ordinary main-edition page answers its
+  // unprefixed path with a 301, but a server route in a route group or with
+  // an environment suffix keeps its URL — Nitro serves both there.
+  const install = await fetch(`${origin}/install`, { redirect: 'manual' });
+  assert.equal(install.status, 301, '/install redirects to the main edition');
+  assert.equal(
+    new URL(install.headers.get('location') ?? '', origin).pathname,
+    '/php/install'
+  );
+  // A handler bundled only for development is absent here, so its path is
+  // owed the redirect (#203, round 4).
+  const preview = await fetch(`${origin}/preview`, { redirect: 'manual' });
+  assert.equal(
+    preview.status,
+    301,
+    '/preview redirects: its handler is dev-only'
+  );
+  assert.equal(
+    new URL(preview.headers.get('location') ?? '', origin).pathname,
+    '/php/preview'
+  );
+  // So is one `nitro.ignore` excludes (#203, round 5).
+  const ignored = await fetch(`${origin}/ignored`, { redirect: 'manual' });
+  assert.equal(
+    ignored.status,
+    301,
+    '/ignored redirects: Nitro ignores its handler'
+  );
+  assert.equal(
+    new URL(ignored.headers.get('location') ?? '', origin).pathname,
+    '/php/ignored'
+  );
+  // So is a prerender-only handler nobody scheduled (#203, round 6).
+  const unscheduled = await fetch(`${origin}/unscheduled`, {
+    redirect: 'manual'
+  });
+  assert.equal(
+    unscheduled.status,
+    301,
+    '/unscheduled redirects: its prerender handler was never scheduled'
+  );
+  assert.equal(
+    new URL(unscheduled.headers.get('location') ?? '', origin).pathname,
+    '/php/unscheduled'
+  );
+  // A prerender pattern reserves only the paths it wrote, and a wildcard
+  // prerender rule writes nothing (#203, round 7).
+  for (const [path, target] of [
+    ['/catalog/two', '/php/catalog/two'],
+    ['/wild/lost', '/php/wild/lost'],
+    // Scheduled, but Nitro skips one for `prerender.ignore` and one for its
+    // `prerender: false` rule (#203, round 8).
+    ['/skipped', '/php/skipped'],
+    ['/disabled', '/php/disabled'],
+    // Seeded, then taken out of the run by a hook: nothing was written,
+    // so nothing reserved it (round 10).
+    ['/removed', '/php/removed']
+  ] as const) {
+    const response = await fetch(`${origin}${path}`, { redirect: 'manual' });
+    assert.equal(response.status, 301, `${path} redirects: nothing wrote it`);
+    assert.equal(
+      new URL(response.headers.get('location') ?? '', origin).pathname,
+      target
+    );
+  }
+  // The redirect the layer took back off `/late` leaves the module's own
+  // setting on that rule in place (#203, round 7).
+  const late = await fetch(`${origin}/late`, { redirect: 'manual' });
+  assert.equal(late.headers.get('x-module-rule'), 'edition-fixture');
+  const owned = await fetch(`${origin}/php/owned-old`, { redirect: 'manual' });
+  assert.equal(owned.headers.get('x-owned'), 'edition-fixture');
+  // A route in a relative scan directory is served, so it keeps its URL, as
+  // do a Nitro module's handler and a scheduled prerender handler's files.
+  for (const [path, body] of [
+    ['/late', 'edition-fixture-late'],
+    ['/scheduled', 'edition-fixture-scheduled'],
+    ['/catalog/one', 'edition-fixture-catalog-one'],
+    // Only a `prerender:routes` hook scheduled it (#203, round 8), and the
+    // prerenderer discovered the other mid-run (round 9).
+    ['/hooked', 'edition-fixture-hooked'],
+    ['/crawled', 'edition-fixture-crawled'],
+    // Written as `slash/index.html`: both spellings are the file (round 10).
+    ['/slash/', 'edition-fixture-slash'],
+    ['/slash', 'edition-fixture-slash'],
+    // A `redirectFrom` yields to the site's rule and route (round 9).
+    ['/php/owned-old', 'edition-fixture-owned-old'],
+    ['/health', 'edition-fixture-health'],
+    ['/status', 'edition-fixture-status'],
+    ['/metrics', 'edition-fixture-metrics']
+  ] as const) {
+    const response = await fetch(`${origin}${path}`, { redirect: 'manual' });
+    assert.equal(
+      response.status,
+      200,
+      `${path} reaches its server route, not a redirect`
+    );
+    // Plain text is the body; the one HTML fixture carries it as its text.
+    const text = (await response.text()).trim();
+    assert.ok(
+      text === body || text.includes(`>${body}<`),
+      `${path} answers ${body}, not: ${text.slice(0, 120)}`
+    );
+  }
   // Two releases whose names fold to one segment each keep a page, and the
   // timeline links to both (#184).
   const timeline = await (

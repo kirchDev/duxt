@@ -27,4 +27,5 @@ remplace l’ancien, jamais comme une modification de celui-ci.
 | [ADR-0012](/adr/0012-load-the-nuxt-seo-modules-by-name) | Charger les modules Nuxt SEO par leur nom | accepted | 2026-10-29 |
 | [ADR-0013](/adr/0013-load-content-bundles-at-runtime) | Charger les bundles de contenu à l’exécution | accepted | 2026-11-04 |
 | [ADR-0014](/adr/0014-load-integration-contributions-only-at-build-time) | Charger les contributions des intégrations uniquement à la compilation | accepted | 2026-11-07 |
+| [ADR-0015](/adr/0015-group-alternative-sources-as-editions) | Regrouper des sources alternatives en éditions | accepted | 2026-12-03 |
 | [ADR-0016](/adr/0016-draw-the-core-boundary-at-what-every-site-has) | Tracer la limite du cœur à ce que tout site possède | accepted | 2026-12-02 |
