@@ -21,7 +21,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const entry = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -30,6 +30,10 @@ const entry = join(
   'server',
   'index.mjs'
 );
+
+const signalProbe = pathToFileURL(
+  join(dirname(fileURLToPath(import.meta.url)), 'server-signal-probe.ts')
+).href;
 
 export interface BuiltServerOptions {
   port: number;
@@ -93,7 +97,8 @@ export function startBuiltServer({
   const localLibsql =
     adapter === 'libsql' && (!databaseUrl || databaseUrl.startsWith('file:'));
 
-  const child = spawn(process.execPath, [entry], {
+  // Preloaded so an unexpected shutdown says which signal ended it (#180).
+  const child = spawn(process.execPath, ['--import', signalProbe, entry], {
     env: {
       ...process.env,
       PORT: String(port),
