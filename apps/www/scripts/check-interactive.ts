@@ -126,6 +126,40 @@ try {
   console.log(
     'Wiki demo: inline contents keyboard controls, category navigation and authored German link to visible English fallback passed.'
   );
+  // #184: the overview leads the release sidebar, then every release newest
+  // first by semantic version, labelled `vX.Y.Z` whether or not CHANGELOG.md
+  // wrote the `v`.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${origin}/releases`);
+  await hydrated(page);
+  const releaseLinks = await page
+    .getByRole('navigation', { name: 'Releases', exact: true })
+    .locator('a')
+    .evaluateAll((links) =>
+      links.map((link) => ({
+        href: new URL((link as HTMLAnchorElement).href).pathname,
+        text: link.textContent?.trim() ?? ''
+      }))
+    );
+  assert.equal(releaseLinks[0]?.href, '/releases', 'the overview comes first');
+  const versions = releaseLinks.slice(1).map((link) => link.text);
+  assert.ok(versions.length > 10, 'the sidebar lists the releases');
+  assert.ok(
+    versions.every((text) => /^v\d+\.\d+\.\d+/.test(text)),
+    `every release is labelled vX.Y.Z: ${versions.join(', ')}`
+  );
+  const numbers = versions.map((text) => text.slice(1).split('.').map(Number));
+  for (let index = 1; index < numbers.length; index++) {
+    const [a, b] = [numbers[index - 1]!, numbers[index]!];
+    const newer = a[0]! - b[0]! || a[1]! - b[1]! || a[2]! - b[2]!;
+    assert.ok(
+      newer > 0,
+      `releases run newest first: ${versions[index - 1]} before ${versions[index]}`
+    );
+  }
+  console.log(
+    'Release sidebar: overview first, then every release newest first as vX.Y.Z passed.'
+  );
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${origin}/getting-started`);
   await hydrated(page);
