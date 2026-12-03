@@ -822,7 +822,9 @@ try {
     viewport: { width: 412, height: 900 }
   });
   try {
-    const operation = '/demo/openapi/demo/echoconsignment';
+    // The Bruno demo, because its `tryIt.baseUrl` is `/`: the one page kind
+    // here whose requests really go to this origin's `/demo/echo`.
+    const operation = '/demo/bruno/ping';
     await phone.goto(`${origin}${operation}`);
     await hydrated(phone);
     const drawer = phone.locator('[data-duxt-try-it-drawer]');

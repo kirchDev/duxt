@@ -681,10 +681,16 @@ const paneLabels = computed<Record<Pane, string>>(() => ({
   samples: t('duxt.openapi.client.curl')
 }));
 
+function paneId(name: Pane) {
+  return name === 'request' ? `${id}-form` : `${id}-pane-${name}`;
+}
+
 function paneAttrs(name: Pane) {
   if (!drawer.value) return {};
   return {
-    id: `${id}-pane-${name}`,
+    // The request pane IS the form, and keeps the id the footer's send
+    // button names in its `form` attribute.
+    id: paneId(name),
     role: 'tabpanel',
     'aria-labelledby': `${id}-tab-${name}`,
     hidden: pane.value !== name
@@ -853,7 +859,7 @@ function gridColumns(element: HTMLElement): number {
         type="button"
         role="tab"
         :aria-selected="pane === name"
-        :aria-controls="`${id}-pane-${name}`"
+        :aria-controls="paneId(name)"
         :tabindex="pane === name ? 0 : -1"
         class="cursor-pointer rounded-md px-3 py-1.5 text-sm transition-colors"
         :class="
