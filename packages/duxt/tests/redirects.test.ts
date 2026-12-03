@@ -9,6 +9,7 @@ import {
   pageRedirectRules,
   reservedRoutes,
   servedRoutes,
+  prerenderedBy,
   nitroEnvs,
   redirectRules
 } from '../modules/redirects';
@@ -165,14 +166,25 @@ describe('servedRoutes', () => {
           // round 5): any one of them is enough.
           { route: '/either', env: ['dev', 'prod'] },
           { route: '/neither', env: ['dev', 'cloudflare-module'] },
+          { route: '/written', env: 'prerender' },
+          { route: '/unwritten', env: 'prerender' },
           { route: '/log', middleware: true },
           { route: '/always' },
           undefined,
           {}
         ],
-        nitroEnvs(false, 'node-server')
+        nitroEnvs(false, 'node-server'),
+        prerenderedBy({
+          prerender: { routes: ['/written'] },
+          routeRules: { '/docs/**': { prerender: true } }
+        })
       )
-    ).toEqual(['/always', '/prod', '/either']);
+    ).toEqual(['/always', '/prod', '/either', '/written']);
+    expect(
+      prerenderedBy({ routeRules: { '/docs/**': { prerender: true } } })(
+        '/docs/guide'
+      )
+    ).toBe(true);
   });
 });
 
@@ -257,6 +269,7 @@ describe('reservedRoutes', () => {
       'server/routes/status.get.prod.ts',
       'server/routes/preview.get.dev.ts',
       'server/routes/sitemap.prerender.ts',
+      'server/routes/unscheduled.prerender.ts',
       'server/routes/ignored.get.ts',
       'server/routes/items/[id].ts',
       'server/routes/notes.md',
@@ -270,6 +283,9 @@ describe('reservedRoutes', () => {
         ignore: ['**/ignored.get.ts'],
         apiDir: 'backend',
         apiBaseURL: '/backend',
+        // Only a scheduled prerender handler writes a file the server then
+        // serves (review of #203, round 6): `/sitemap` is, `/unscheduled` not.
+        prerender: { routes: ['/sitemap'] },
         handlers: [
           { route: '/hot', env: 'dev', handler: 'hot.ts' },
           { route: '/edge', env: ['cloudflare-module'], handler: 'edge.ts' }
