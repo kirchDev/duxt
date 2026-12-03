@@ -8,8 +8,8 @@ O que rodeia a documentação em todas as páginas. Nenhum recebe uma prop: leem
 [`useDuxtConfig()`](/reference/composables/config-and-content/use-duxt-config),
 por isso o que desenham é o que a configuração diz.
 
-A linha de secções por baixo da barra de navegação é
-[`DuxtSections`](/reference/components/navigation/duxt-sections), arquivada com a
+A barra lateral, com as secções, a pesquisa e a versão no cabeçalho, é
+[`DuxtSidebar`](/reference/components/navigation/duxt-sidebar), arquivada com a
 navegação — nomeia as partes da árvore de documentação, o que é navegar, não
 emoldurar.
 

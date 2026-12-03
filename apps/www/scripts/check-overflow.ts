@@ -47,6 +47,10 @@ import { WIKI_DEMO_ROUTES } from './wiki-demo.ts';
  * phone still in use, and the commonest Android width. 320 is where the header
  * broke; 412 is where it did not, and a check that only ever looked at the
  * breaking width could not tell a fix from a change that moved the breakage.
+ * 1920 and 2560 are the wide screens `--duxt-container-width` is for (#200),
+ * and every width is measured with the token at both values. On a wide
+ * screen `shape` also asserts where the columns sit, since nothing overflows
+ * there whichever way the layout goes wrong.
  *
  * Run after `build:app`, beside `check:a11y`, `check:seo`, `check:images` and
  * `check:keyboard`, for the same reason — what it measures is the built site.
@@ -60,7 +64,18 @@ import { startBuiltServer } from './built-server.ts';
 const PORT = Number(process.env.OVERFLOW_CHECK_PORT ?? 3127);
 
 /** In CSS pixels, at device pixel ratio 1. */
-const WIDTHS = [320, 412];
+const WIDTHS = [320, 412, 1920, 2560];
+
+/**
+ * Both values of `--duxt-container-width` (#200): the site's own `none`, the
+ * wide layout, and the layer's default, which the check-only fixture puts back
+ * for a request. A token nothing measures at both values is a token whose
+ * other value nobody protects.
+ */
+const CONTAINERS = [
+  { name: 'wide', query: '' },
+  { name: 'default', query: 'fixture-container=default' }
+] as const;
 
 /**
  * One page of each kind that draws a different header or a different body.
@@ -237,51 +252,57 @@ async function sweep(browser: Browser) {
   const failures: string[] = [];
   const notes: string[] = [];
 
-  for (const width of WIDTHS) {
-    const context = await browser.newContext({
-      viewport: { width, height: 900 }
-    });
-    const page = await context.newPage();
-    let widest = 0;
+  for (const container of CONTAINERS)
+    for (const width of WIDTHS) {
+      const context = await browser.newContext({
+        viewport: { width, height: 900 }
+      });
+      const page = await context.newPage();
+      let widest = 0;
 
-    try {
-      for (const route of ROUTES) {
-        const response = await page.goto(url(route.path), {
-          waitUntil: 'networkidle',
-          timeout: 60_000
-        });
+      try {
+        for (const route of ROUTES) {
+          const response = await page.goto(url(route.path, container.query), {
+            waitUntil: 'networkidle',
+            timeout: 60_000
+          });
 
-        const status = response?.status() ?? 0;
+          const status = response?.status() ?? 0;
 
-        // A route that stopped existing must not pass by rendering a 404 that
-        // happens to fit — the reason it was chosen is gone either way.
-        if (status !== 200) {
+          // A route that stopped existing must not pass by rendering a 404 that
+          // happens to fit — the reason it was chosen is gone either way.
+          if (status !== 200) {
+            failures.push(
+              `  ${route.path} answered ${status} at ${width}px, so nothing ` +
+                `about it was measured.\n  It is on the list because it is ` +
+                `${route.why}; give the list a route that still is.`
+            );
+            continue;
+          }
+
+          await hydrated(page);
+          const measured: Measured = {
+            status,
+            ...(await page.evaluate(measure))
+          };
+
+          widest = Math.max(widest, measured.overflow);
           failures.push(
-            `  ${route.path} answered ${status} at ${width}px, so nothing ` +
-              `about it was measured.\n  It is on the list because it is ` +
-              `${route.why}; give the list a route that still is.`
+            ...verdict(route, `${width}px (${container.name})`, measured)
           );
-          continue;
         }
-
-        await hydrated(page);
-        const measured: Measured = {
-          status,
-          ...(await page.evaluate(measure))
-        };
-
-        widest = Math.max(widest, measured.overflow);
-        failures.push(...verdict(route, width, measured));
+      } finally {
+        await context.close();
       }
-    } finally {
-      await context.close();
-    }
 
-    notes.push(
-      `${width}px: ${ROUTES.length} pages, widest overflow ${widest}px ` +
-        '(0 is the bar)'
-    );
-  }
+      if (width >= 1920 && ROUTES.some((route) => route.path === SHAPE_ROUTE))
+        failures.push(...(await shape(browser, width, container.name)));
+
+      notes.push(
+        `${width}px ${container.name}: ${ROUTES.length} pages, widest overflow ${widest}px ` +
+          '(0 is the bar)'
+      );
+    }
 
   return { failures, notes };
 }
@@ -289,7 +310,7 @@ async function sweep(browser: Browser) {
 /** Everything wrong with one page at one width, said in the reader's terms. */
 function verdict(
   route: { path: string; why: string },
-  width: number,
+  width: string,
   measured: Measured
 ): string[] {
   const failures: string[] = [];
@@ -306,7 +327,7 @@ function verdict(
       : '      nothing inside <main> escaped, so the width comes from the shell';
 
     failures.push(
-      `  ${route.path} at ${width}px scrolls sideways by ` +
+      `  ${route.path} at ${width} scrolls sideways by ` +
         `${measured.overflow}px.\n    The container ends at ` +
         `${measured.viewport}px and these reach past it:\n${culprits}`
     );
@@ -314,7 +335,7 @@ function verdict(
 
   if (measured.headingClipped > 0) {
     failures.push(
-      `  ${route.path} at ${width}px clips its own heading by ` +
+      `  ${route.path} at ${width} clips its own heading by ` +
         `${measured.headingClipped}px — "${measured.headingText}".\n    A ` +
         'title the reader cannot finish is not a fix for a row that is too ' +
         'wide; let the row wrap instead.'
@@ -323,7 +344,7 @@ function verdict(
 
   if (measured.controlOutside > 0) {
     failures.push(
-      `  ${route.path} at ${width}px leaves the copy control ` +
+      `  ${route.path} at ${width} leaves the copy control ` +
         `${measured.controlOutside}px outside the viewport.\n    It is either ` +
         'unreachable or it is what makes the page scroll.'
     );
@@ -332,6 +353,85 @@ function verdict(
   return failures;
 }
 
-const url = (route: string) => `http://localhost:${PORT}${route}`;
+const url = (route: string, query = '') =>
+  `http://localhost:${PORT}${route}${query ? `?${query}` : ''}`;
+
+/** A written page with a sidebar and contents, for the layout's own shape. */
+const SHAPE_ROUTE = '/concepts/sources';
+
+/**
+ * Where the columns sit on a wide screen (#200). In the wide layout the sidebar
+ * touches the left edge, the contents the right one, and the text keeps its
+ * reading width; by default all three stay inside the centred 90rem block.
+ */
+async function shape(
+  browser: Browser,
+  width: number,
+  container: 'wide' | 'default'
+): Promise<string[]> {
+  const context = await browser.newContext({
+    viewport: { width, height: 900 }
+  });
+  const page = await context.newPage();
+  try {
+    await page.goto(
+      url(
+        SHAPE_ROUTE,
+        container === 'default' ? 'fixture-container=default' : ''
+      ),
+      { waitUntil: 'networkidle', timeout: 60_000 }
+    );
+    await hydrated(page);
+    const box = await page.evaluate(() => {
+      const rect = (selector: string) => {
+        const element = document.querySelector(selector);
+        if (!element) return undefined;
+        const { left, right, width } = element.getBoundingClientRect();
+        return { left, right, width };
+      };
+      return {
+        sidebar: rect('[data-duxt-sidebar-column]'),
+        text: rect('[data-duxt-page-columns] > article'),
+        contents: rect('[data-duxt-page-columns] > :last-child'),
+        viewport: document.documentElement.clientWidth,
+        divider: getComputedStyle(
+          document.querySelector('[data-duxt-sidebar-column]') ?? document.body
+        ).borderInlineEndWidth
+      };
+    });
+    const where = `  ${SHAPE_ROUTE} at ${width}px (${container})`;
+    if (!box.sidebar || !box.text || !box.contents)
+      return [`${where} draws no sidebar, text or contents column to measure.`];
+    const failures: string[] = [];
+    const block = 90 * 16;
+    if (container === 'wide') {
+      if (box.sidebar.left > 48)
+        failures.push(
+          `${where}: the sidebar starts ${box.sidebar.left}px in, not at the left edge.`
+        );
+      if (box.contents.right < box.viewport - 48)
+        failures.push(
+          `${where}: the contents end ${box.viewport - box.contents.right}px short of the right edge.`
+        );
+      if (box.divider === '0px')
+        failures.push(`${where}: the sidebar draws no divider.`);
+    } else {
+      const span = box.contents.right - box.sidebar.left;
+      if (span > block)
+        failures.push(
+          `${where}: the columns span ${span}px, past the ${block}px block.`
+        );
+      if (Math.abs(box.sidebar.left - (box.viewport - box.contents.right)) > 48)
+        failures.push(`${where}: the block is not centred.`);
+    }
+    if (box.text.width > 48 * 16 + 1)
+      failures.push(
+        `${where}: the text runs ${box.text.width}px wide, past its reading width.`
+      );
+    return failures;
+  } finally {
+    await context.close();
+  }
+}
 
 await main();

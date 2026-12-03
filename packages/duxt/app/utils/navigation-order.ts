@@ -30,8 +30,11 @@ export function orderedNavigation(
       children
     };
   });
+  // A number, not merely "not undefined": Content hands back a declared field
+  // a page left unset as `null`, so every list counted as ranked and was
+  // sorted by title — `0.9.0` before `Releases` before `v0.10.0` (#184).
   const explicit = ranked.some(
-    (item) => item.navigationRank !== undefined || item.navigationGroup
+    (item) => typeof item.navigationRank === 'number' || item.navigationGroup
   );
   if (!explicit) return ranked;
   const compare = (first: Item, second: Item) =>
