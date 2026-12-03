@@ -112,12 +112,14 @@ export function resolveEditions(
 /**
  * Record each collection's edition on the manifest.
  *
- * Matched on `repo`, the segment a source claims: a slug always gets its
- * segment (see `DuxtSource.slug`), so every collection an edition source
- * serves — each version, each language, each generated section — carries it.
+ * Matched on `slug`, the one the source DECLARED, which the resolver carries
+ * onto every collection the source serves — each version, each language, each
+ * generated section. Never on `repo`: that segment is also derived from a
+ * repository name, so `acme/php` without a slug resolves to the segment `php`
+ * as well, and is not the PHP edition (review of #203).
  * A site without editions gets back the very entries it passed in.
  */
-export function recordEditions<T extends Pick<DuxtResolvedSource, 'repo'>>(
+export function recordEditions<T extends Pick<DuxtResolvedSource, 'slug'>>(
   resolved: T[],
   slugs: readonly string[]
 ): (T & { edition?: string })[] {
@@ -125,7 +127,7 @@ export function recordEditions<T extends Pick<DuxtResolvedSource, 'repo'>>(
 
   const editions = new Set(slugs);
   for (const entry of resolved as (T & { edition?: string })[]) {
-    if (entry.repo && editions.has(entry.repo)) entry.edition = entry.repo;
+    if (entry.slug && editions.has(entry.slug)) entry.edition = entry.slug;
   }
   return resolved;
 }
@@ -144,23 +146,33 @@ type Rule = { redirect: { to: string; statusCode: 301 } };
  * Literal paths, one per page, never a pattern: `/**` would be a rule over
  * `/mcp`, `llms.txt` and every other route. A path another page is served at
  * keeps that page, and the site root stays the landing page's.
+ *
+ * ONLY URLS WITHOUT AN EDITION PREFIX. A main-edition page at
+ * `/php/go/reference` would otherwise send `/go/reference` to PHP wherever Go
+ * has no page there — and Go's prefix is Go's, sparse or empty as it may be.
+ * So `editions` is the whole group, in order, the first being the main one.
  */
 export function editionRedirectRules(
   pages: readonly { path: string; edition?: string }[],
-  main: string | undefined,
+  editions: readonly string[],
   locales: readonly string[]
 ): Record<string, Rule> {
   const rules: Record<string, Rule> = {};
+  const main = editions[0];
   if (!main) return rules;
 
   const served = new Set(pages.map((page) => page.path));
   const prefix = `/${main}`;
+  const prefixed = (path: string) =>
+    editions.some(
+      (slug) => path === `/${slug}` || path.startsWith(`/${slug}/`)
+    );
 
   for (const page of pages) {
     if (page.edition !== main || !page.path.startsWith(`${prefix}/`)) continue;
 
     const from = page.path.slice(prefix.length);
-    if (served.has(from)) continue;
+    if (served.has(from) || prefixed(from)) continue;
 
     for (const locale of ['', ...locales]) {
       const at = locale ? `/${locale}${from}` : from;

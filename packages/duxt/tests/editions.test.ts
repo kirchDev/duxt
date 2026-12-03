@@ -119,6 +119,33 @@ describe('recordEditions', () => {
     const plain = recordEditions(resolveSources([{ path: 'docs' }]), []);
     expect(plain[0]).not.toHaveProperty('edition');
   });
+
+  // Review of #203: a repository whose derived segment equals an edition's
+  // slug is not that edition. Only the source that DECLARED the slug is.
+  it('tags the source that claimed the slug, not one whose repo segment matches it', () => {
+    const declared: DuxtSource[] = [
+      { path: 'docs', slug: 'php', version: 'v1' },
+      { repo: 'acme/php', path: 'docs', version: 'v2' },
+      { repo: 'acme/go', path: 'docs', slug: 'go' }
+    ];
+    const resolved = recordEditions(
+      resolveSources(declared),
+      resolveEditions(declared, {
+        items: [
+          { source: 'php', label: 'PHP' },
+          { source: 'go', label: 'Go' }
+        ]
+      })
+    );
+
+    expect(
+      resolved.map((entry) => [entry.prefix, entry.repository, entry.edition])
+    ).toEqual([
+      ['/php', undefined, 'php'],
+      ['/php/v2', 'acme/php', undefined],
+      ['/go', 'acme/go', 'go']
+    ]);
+  });
 });
 
 describe('editionRedirectRules', () => {
@@ -130,7 +157,7 @@ describe('editionRedirectRules', () => {
   ];
 
   it('sends an unprefixed URL to the same path in the main edition', () => {
-    const rules = editionRedirectRules(pages, 'php', []);
+    const rules = editionRedirectRules(pages, ['php', 'go'], []);
 
     expect(rules).toEqual({
       '/installation': {
@@ -143,13 +170,15 @@ describe('editionRedirectRules', () => {
   });
 
   it('leaves the site root to the landing page', () => {
-    expect(editionRedirectRules(pages, 'php', [])).not.toHaveProperty('/');
+    expect(editionRedirectRules(pages, ['php', 'go'], [])).not.toHaveProperty(
+      '/'
+    );
   });
 
   it('writes one rule per locale that appears in a URL', () => {
     const rules = editionRedirectRules(
       [{ path: '/php/installation', edition: 'php' }],
-      'php',
+      ['php', 'go'],
       ['de']
     );
 
@@ -161,14 +190,33 @@ describe('editionRedirectRules', () => {
   it('never redirects a path another page is served at', () => {
     const rules = editionRedirectRules(
       [...pages, { path: '/installation', edition: undefined }],
-      'php',
+      ['php', 'go'],
       []
     );
 
     expect(rules).not.toHaveProperty('/installation');
   });
 
+  // Review of #203: a main-edition page whose path, without the main prefix,
+  // starts with another edition's slug would otherwise take that edition's
+  // URL — `/go/reference` sent to PHP because Go has no page there.
+  it("never claims a URL under another edition's prefix", () => {
+    const rules = editionRedirectRules(
+      [
+        { path: '/php/go', edition: 'php' },
+        { path: '/php/go/reference', edition: 'php' },
+        { path: '/php/rust/reference', edition: 'php' },
+        { path: '/php/gopher', edition: 'php' }
+      ],
+      // Rust has no page at all: a sparse or empty edition still owns its prefix.
+      ['php', 'go', 'rust'],
+      ['de']
+    );
+
+    expect(Object.keys(rules).sort()).toEqual(['/de/gopher', '/gopher']);
+  });
+
   it('writes nothing without a main edition', () => {
-    expect(editionRedirectRules(pages, undefined, [])).toEqual({});
+    expect(editionRedirectRules(pages, [], [])).toEqual({});
   });
 });

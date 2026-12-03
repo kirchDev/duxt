@@ -118,11 +118,13 @@ export async function duxtContentPack(
       sources,
       // The site's own `editions`, which `appConfig` does not carry at build
       // time — read the way the modules read it. Validated by the build above.
-      readDuxtBuildConfig(
-        nuxt.options._layers.flatMap((entry) =>
-          [entry.config.rootDir, entry.config.srcDir].filter(Boolean)
-        ) as string[]
-      )?.editions?.items?.[0]?.source,
+      (
+        readDuxtBuildConfig(
+          nuxt.options._layers.flatMap((entry) =>
+            [entry.config.rootDir, entry.config.srcDir].filter(Boolean)
+          ) as string[]
+        )?.editions?.items ?? []
+      ).map((item) => item.source),
       localeSegments(nuxt)
     );
     const dumps: Record<string, string> = {};

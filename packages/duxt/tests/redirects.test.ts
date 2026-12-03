@@ -102,7 +102,7 @@ describe('pageRedirectRules', () => {
         }
       ],
       sources,
-      'php',
+      ['php', 'go'],
       []
     );
 
@@ -125,7 +125,7 @@ describe('pageRedirectRules', () => {
         }
       ],
       [...sources, { collection: 'docs', prefix: '' }],
-      'php',
+      ['php', 'go'],
       []
     );
 
@@ -136,7 +136,7 @@ describe('pageRedirectRules', () => {
     const rules = pageRedirectRules(
       [{ path: '/guide', collection: 'docs', content: {} }],
       [{ collection: 'docs', prefix: '' }],
-      undefined,
+      [],
       []
     );
 

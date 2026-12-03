@@ -121,7 +121,7 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
     const rules = pageRedirectRules(
       pages,
       sources,
-      editions[0],
+      editions,
       localeSegments(nuxt)
     );
 
@@ -164,7 +164,8 @@ export function pageRedirectRules(
     content: { redirectFrom?: unknown };
   }[],
   sources: readonly { collection: string; prefix: string; edition?: string }[],
-  mainEdition: string | undefined,
+  /** The site's editions in order — the first is the main one. */
+  editions: readonly string[],
   locales: string[]
 ): Record<string, { redirect: { to: string; statusCode: 301 } }> {
   const byCollection = new Map(
@@ -177,7 +178,7 @@ export function pageRedirectRules(
         path: page.path,
         edition: byCollection.get(page.collection)?.edition
       })),
-      mainEdition,
+      editions,
       locales
     ),
     ...redirectRules(
