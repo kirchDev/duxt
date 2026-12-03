@@ -32,12 +32,15 @@
  */
 const { data: navigation } = await useDuxtNavigation();
 
-const { items } = useDuxtSection(navigation);
+const { visible } = useDuxtSidebar(navigation);
 
-// The header the sticky columns hang under — `6.5rem` with the section row,
-// less without it. Handed down as a variable so the columns here and the
-// contents column `pages/[...slug].vue` draws all read one value.
-const { headerOffset } = useDuxtSectionRow();
+// The header reads this to leave search and the version to the sidebar head.
+provide(duxtSidebarHeadKey, visible);
+
+// The header the sticky columns hang under, handed down as a variable so the
+// columns here and the contents column `pages/[...slug].vue` draws read one
+// value. One row since the sections moved into the sidebar.
+const headerOffset = '3.75rem';
 </script>
 
 <template>
@@ -57,7 +60,6 @@ const { headerOffset } = useDuxtSectionRow();
     <DuxtAnnouncements placement="above-header" />
 
     <DuxtHeader />
-    <DuxtSections />
 
     <DuxtAnnouncements placement="below-header" />
 
@@ -65,14 +67,13 @@ const { headerOffset } = useDuxtSectionRow();
       <!-- A section with one page has nothing to navigate, exactly as in the
            docs layout: the column would list the page the reader is on. That is
            the whole overview of a changelog with a single release. -->
-      <div v-if="items.length > 1" class="hidden w-56 shrink-0 lg:block">
+      <div v-if="visible" class="hidden w-56 shrink-0 lg:block">
+        <!-- A flex column rather than one scrolling box: the head stays put
+             and only the tree under it scrolls. -->
         <div
-          class="sticky top-[var(--duxt-header-offset)] max-h-[calc(100vh-var(--duxt-header-offset)-1.5rem)] overflow-y-auto py-8 pe-2"
+          class="sticky top-[var(--duxt-header-offset)] flex h-[calc(100vh-var(--duxt-header-offset))] flex-col py-8"
         >
-          <DuxtNavigation
-            :items="items"
-            :label="$t('duxt.changelog.releases')"
-          />
+          <DuxtSidebar :label="$t('duxt.changelog.releases')" />
         </div>
       </div>
 
