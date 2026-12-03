@@ -6,7 +6,7 @@
 const props = defineProps<{ label?: string }>();
 
 const duxt = useDuxtConfig();
-const localeLink = useDuxtLink();
+const path = useDuxtPath();
 const { data: navigation } = await useDuxtNavigation();
 const { items, groups, picker, current, collapsible } =
   useDuxtSidebar(navigation);
@@ -21,9 +21,11 @@ const sectionKey = (section: DuxtSection) =>
  * what they like.
  */
 const open = ref<Record<string, boolean>>({});
+// The path as well as the section: a link to another page of a group the
+// reader had folded is an arrival in that group too.
 watch(
-  () => current.value && sectionKey(current.value),
-  (key) => {
+  [() => current.value && sectionKey(current.value), path],
+  ([key]) => {
     if (key) open.value = { [key]: true };
   },
   { immediate: true }
@@ -40,64 +42,7 @@ watch(
     :aria-label="props.label || undefined"
   >
     <div data-duxt-sidebar-head class="flex shrink-0 flex-col gap-2 pe-2 pb-4">
-      <UiDropdownMenu v-if="picker.length">
-        <UiDropdownMenuTrigger as-child>
-          <button
-            type="button"
-            data-duxt-section-picker
-            class="flex w-full cursor-pointer items-center gap-2 rounded-md border p-2 text-start text-sm transition-colors hover:bg-accent"
-            :aria-label="`${$t('duxt.nav.sections')}: ${current?.label ?? ''}`"
-          >
-            <Icon
-              v-if="current?.icon"
-              :name="current.icon"
-              class="size-4 shrink-0 text-muted-foreground"
-            />
-            <span class="truncate font-medium">{{ current?.label }}</span>
-            <Icon
-              name="lucide:chevrons-up-down"
-              class="ms-auto size-3.5 shrink-0 text-muted-foreground"
-            />
-          </button>
-        </UiDropdownMenuTrigger>
-
-        <UiDropdownMenuContent
-          align="start"
-          :portal="false"
-          class="w-[var(--reka-dropdown-menu-trigger-width)]"
-        >
-          <UiDropdownMenuItem
-            v-for="section in picker"
-            :key="sectionKey(section)"
-            as-child
-          >
-            <NuxtLink
-              :to="localeLink(section.to)"
-              :aria-current="
-                current && sectionKey(current) === sectionKey(section)
-                  ? 'true'
-                  : undefined
-              "
-            >
-              <Icon
-                v-if="section.icon"
-                :name="section.icon"
-                class="size-4 text-muted-foreground"
-              />
-              <span class="truncate">{{ section.label }}</span>
-              <Icon
-                name="lucide:check"
-                class="ms-auto size-3.5"
-                :class="
-                  current && sectionKey(current) === sectionKey(section)
-                    ? ''
-                    : 'opacity-0'
-                "
-              />
-            </NuxtLink>
-          </UiDropdownMenuItem>
-        </UiDropdownMenuContent>
-      </UiDropdownMenu>
+      <DuxtSectionPicker v-if="picker.length" :sections="picker" :current />
 
       <DuxtSearch />
 
@@ -156,7 +101,7 @@ watch(
         </ul>
       </div>
 
-      <DuxtNavigation v-else :items="items" />
+      <DuxtNavigation v-else :items="items" :collapsible />
     </div>
   </nav>
 </template>

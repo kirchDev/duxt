@@ -11,10 +11,19 @@ import type { ContentNavigationItem } from '@nuxt/content';
 // failure, and a screen-reader landmark list with the same entry three times.
 // Without a label it renders the list alone, which is what a nested group and a
 // sheet that already names itself both want.
-const props = defineProps<{
-  items: ContentNavigationItem[];
-  label?: string;
-}>();
+const props = withDefaults(
+  defineProps<{
+    items: ContentNavigationItem[];
+    label?: string;
+    /**
+     * `false` draws this level's folders as open headings with nothing to
+     * fold — `duxt.sidebar.collapsible` where the folders are the groups.
+     * Folders further down still fold.
+     */
+    collapsible?: boolean;
+  }>(),
+  { collapsible: true }
+);
 
 const path = useDuxtPath();
 
@@ -58,8 +67,27 @@ function setOpen(item: ContentNavigationItem, value: boolean) {
   >
     <ul class="space-y-0.5">
       <li v-for="item in items" :key="item.path">
+        <template v-if="item.children?.length && !props.collapsible">
+          <p
+            data-duxt-navigation-heading
+            class="flex items-center gap-2 px-2 py-1.5 font-medium text-foreground"
+          >
+            <Icon
+              v-if="iconOf(item)"
+              :name="iconOf(item)!"
+              class="size-4 text-muted-foreground"
+            />
+            <span class="truncate" :title="item.title">{{ item.title }}</span>
+          </p>
+          <ul class="mt-0.5 ms-3.5 space-y-0.5 border-s ps-2.5">
+            <li v-for="child in item.children" :key="child.path">
+              <DuxtNavigationLink :item="child" />
+            </li>
+          </ul>
+        </template>
+
         <UiCollapsible
-          v-if="item.children?.length"
+          v-else-if="item.children?.length"
           :open="isOpen(item)"
           @update:open="(value) => setOpen(item, value)"
         >

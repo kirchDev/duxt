@@ -37,13 +37,12 @@ export function useDuxtSidebar(
       : []
   );
 
-  // One page and nothing to pick has nothing to navigate: the column would
-  // list the page the reader is on.
+  // A tree of one page has nothing to navigate: the column would list the
+  // page the reader is on. A picker alone does not earn a sidebar either — on
+  // a single-page section the header keeps search and the version, and holds
+  // the picker beside them (#195).
   const visible = computed(
-    () =>
-      groups.value.length > 0 ||
-      picker.value.length > 0 ||
-      items.value.length > 1
+    () => groups.value.length > 0 || items.value.length > 1
   );
 
   return { items, groups, picker, current, collapsible, visible };
