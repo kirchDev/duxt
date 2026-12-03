@@ -45,7 +45,7 @@
   },
   "devDependencies": {
     "@kirchdev/duxt": "workspace:*",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   },
   "peerDependencies": {
     "@kirchdev/duxt": ">=0.15.0 <1",
