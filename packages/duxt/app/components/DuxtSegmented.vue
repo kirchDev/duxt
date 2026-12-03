@@ -30,9 +30,14 @@ const props = withDefaults(
     tone?: DuxtPillTone;
     /** Monospaced labels, for things a reader would type: a media type, a client. */
     mono?: boolean;
+    /**
+     * Mark each button as a choice of a synced tab group, so the boot script
+     * can move the selection before hydration — see `app/utils/tab-sync.ts`.
+     */
+    restorable?: boolean;
     class?: HTMLAttributes['class'];
   }>(),
-  { size: 'md', tone: 'raised', mono: false }
+  { size: 'md', tone: 'raised', mono: false, restorable: false }
 );
 
 const model = defineModel<T>({ required: true });
@@ -49,6 +54,10 @@ const model = defineModel<T>({ required: true });
       :key="option.value"
       type="button"
       :aria-pressed="model === option.value"
+      :data-duxt-tab-choice="restorable ? option.value : undefined"
+      :data-duxt-selected="
+        restorable && model === option.value ? '' : undefined
+      "
       :class="[
         duxtPill(model === option.value, { size, tone }),
         mono && 'font-mono'
