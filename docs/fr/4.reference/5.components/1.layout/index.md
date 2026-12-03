@@ -9,8 +9,8 @@ prop : ils lisent
 [`useDuxtConfig()`](/reference/composables/config-and-content/use-duxt-config),
 donc ce qu’ils dessinent est ce que dit la configuration.
 
-La rangée de sections sous la barre de navigation est
-[`DuxtSections`](/reference/components/navigation/duxt-sections), classée avec la
+La barre latérale, avec les sections, la recherche et la version dans son en-tête, est
+[`DuxtSidebar`](/reference/components/navigation/duxt-sidebar), classée avec la
 navigation — elle nomme les parties de l’arborescence de documentation, ce qui
 est naviguer, pas encadrer.
 
