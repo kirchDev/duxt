@@ -30,7 +30,18 @@ export function useDuxtEdition() {
   const path = useDuxtPath();
   const localeLink = useDuxtLink();
 
-  const page = computed(() => counterparts[path.value]);
+  const { source } = useDuxtCollection();
+
+  // The reader's translation of a page: two translations share a path but may
+  // name different counterparts (review of #213). A page with no entry in
+  // this locale is served from another, so that one answers.
+  function entryAt(at: string) {
+    const byLocale = counterparts[at];
+    if (!byLocale) return undefined;
+    return byLocale[source.value?.locale ?? ''] ?? Object.values(byLocale)[0];
+  }
+
+  const page = computed(() => entryAt(path.value));
 
   const options = computed<DuxtEditionOption[]>(() => {
     const entry = page.value;
@@ -59,7 +70,7 @@ export function useDuxtEdition() {
 
   /** The page a reader came from, by its path, as the build knows it. */
   function pageAt(from: string) {
-    return counterparts[from];
+    return entryAt(from);
   }
 
   function labelOf(source: string) {

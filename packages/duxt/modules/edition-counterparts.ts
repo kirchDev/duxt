@@ -68,11 +68,11 @@ export default function duxtEditionCounterparts(_options: unknown, nuxt: Nuxt) {
       getContents: () =>
         [
           "declare module '#build/duxt-edition-counterparts.mjs' {",
-          '  const table: Record<string, {',
+          '  const table: Record<string, Record<string, {',
           '    edition: string;',
           '    title?: string;',
           '    targets: Record<string, { to: string; exact: boolean }>;',
-          '  }>;',
+          '  }>>;',
           '  export default table;',
           '}',
           ''

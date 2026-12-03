@@ -52,8 +52,24 @@ export interface EditionPage {
   targets: Record<string, EditionCounterpart>;
 }
 
+/**
+ * Pages by path, then by locale (`''` on a site without translations).
+ * Content gives a page and its translations the SAME path, so the locale is
+ * part of the key: two translations may name different counterparts
+ * (review of #213).
+ */
+export type EditionCounterparts = Record<string, Record<string, EditionPage>>;
+
 /** Each edition's own fallback page, a path inside the edition. */
 export type EditionFallbacks = Record<string, string | undefined>;
+
+/** The page closest to the root: fewest segments, then by name. */
+function shallowest(paths: Set<string>): string | undefined {
+  const depth = (path: string) => path.split('/').filter(Boolean).length;
+  return [...paths].sort(
+    (a, b) => depth(a) - depth(b) || a.localeCompare(b)
+  )[0];
+}
 
 const join = (root: string, path: string) => {
   const rest = path.replace(/^\/+|\/+$/g, '');
@@ -65,8 +81,8 @@ export function editionCounterparts(
   sources: readonly CounterpartSource[],
   editions: readonly string[],
   fallbacks: EditionFallbacks = {}
-): Record<string, EditionPage> {
-  const table: Record<string, EditionPage> = {};
+): EditionCounterparts {
+  const table: EditionCounterparts = {};
   if (editions.length < 2) return table;
 
   const byCollection = new Map(
@@ -175,10 +191,17 @@ export function editionCounterparts(
           `duxt: the ${edition} edition's \`fallback\` is ${fallback}, ` +
             'which is no page in that edition.'
         );
-      targets[edition] = { to: parent ?? fallback ?? tree.root, exact: false };
+      // The start page only where it IS a page: an edition with content and
+      // no index has none, and a link there is a 404 that can show no notice
+      // (review of #213). Then its shallowest page.
+      const start = tree.paths.has(tree.root)
+        ? tree.root
+        : shallowest(tree.paths);
+      const to = parent ?? fallback ?? start;
+      if (to) targets[edition] = { to, exact: false };
     }
 
-    table[page.path] = {
+    (table[page.path] ??= {})[source.locale ?? ''] = {
       edition: source.edition,
       ...(typeof page.content.title === 'string'
         ? { title: page.content.title }
