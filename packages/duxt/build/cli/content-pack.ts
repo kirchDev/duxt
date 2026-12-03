@@ -16,7 +16,11 @@ import {
   invalidateContentCache
 } from '../content/content-cache';
 import { documentationMediaDirectory } from '../sources/documentation-media';
-import { pageRedirectRules, localeSegments } from '../../modules/redirects';
+import {
+  pageRedirectRules,
+  localeSegments,
+  reservedRoutes
+} from '../../modules/redirects';
 import { readDuxtBuildConfig } from '../config/duxt-app-config';
 import type { DuxtResolvedSource } from '../sources/sources-resolve';
 
@@ -125,7 +129,8 @@ export async function duxtContentPack(
           ) as string[]
         )?.editions?.items ?? []
       ).map((item) => item.source),
-      localeSegments(nuxt)
+      localeSegments(nuxt),
+      reservedRoutes(nuxt)
     );
     const dumps: Record<string, string> = {};
     const compressed = await readFile(

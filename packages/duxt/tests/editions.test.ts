@@ -73,6 +73,42 @@ describe('resolveEditions', () => {
     ).toThrow(/source "framework-go" has no `slug`/);
   });
 
+  // Review of #203, round 2: two repositories claiming one slug are two
+  // sources, and an edition is one of them — which, the site has to say.
+  it('rejects an edition whose slug is claimed by sources from two repositories', () => {
+    expect(() =>
+      resolveEditions(
+        [
+          { repo: 'acme/php-app', path: 'docs', slug: 'php', version: 'v1' },
+          { repo: 'other/php-sdk', path: 'docs', slug: 'php', version: 'v2' }
+        ],
+        { items: [{ source: 'php', label: 'PHP' }] }
+      )
+    ).toThrow(/"php" is claimed by sources from more than one repository/);
+  });
+
+  it('accepts one repository declared once per version, and tags every collection', () => {
+    const declared: DuxtSource[] = [
+      { repo: 'acme/framework', path: 'docs/v1', slug: 'php', version: 'v1' },
+      { repo: 'acme/framework', path: 'docs/v2', slug: 'php', version: 'v2' },
+      { repo: 'acme/go', path: 'docs', slug: 'go' }
+    ];
+    const resolved = recordEditions(
+      resolveSources(declared),
+      resolveEditions(declared, {
+        items: [
+          { source: 'php', label: 'PHP' },
+          { source: 'go', label: 'Go' }
+        ]
+      })
+    );
+    expect(resolved.map((entry) => [entry.prefix, entry.edition])).toEqual([
+      ['/php', 'php'],
+      ['/php/v2', 'php'],
+      ['/go', 'go']
+    ]);
+  });
+
   it('rejects a list of groups: one group of editions per site', () => {
     expect(() =>
       resolveEditions(sources, [editions] as unknown as typeof editions)
@@ -214,6 +250,37 @@ describe('editionRedirectRules', () => {
     );
 
     expect(Object.keys(rules).sort()).toEqual(['/de/gopher', '/gopher']);
+  });
+
+  // Review of #203, round 2: a page at `/php/mcp` must not take `/mcp` from
+  // the MCP server — nor any other route the site serves.
+  it('never redirects a path a server route answers', () => {
+    const rules = editionRedirectRules(
+      [
+        '/php/mcp',
+        '/php/mcp/deeplink',
+        '/php/.well-known/mcp/x',
+        '/php/api/5',
+        '/php/api/5/more',
+        '/php/install'
+      ].map((path) => ({ path, edition: 'php' })),
+      ['php'],
+      ['de'],
+      ['/mcp', '/mcp/deeplink', '/.well-known/mcp/**', '/api/:id']
+    );
+
+    // Only the unprefixed URL is a server route; its locale variants are
+    // ordinary page URLs and still redirect.
+    expect(Object.keys(rules).sort()).toEqual([
+      '/api/5/more',
+      '/de/.well-known/mcp/x',
+      '/de/api/5',
+      '/de/api/5/more',
+      '/de/install',
+      '/de/mcp',
+      '/de/mcp/deeplink',
+      '/install'
+    ]);
   });
 
   it('writes nothing without a main edition', () => {

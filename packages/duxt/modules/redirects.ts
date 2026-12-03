@@ -1,4 +1,5 @@
-import { join } from 'node:path';
+import { existsSync, readdirSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Nuxt } from '@nuxt/schema';
 import { readDuxtBuildConfig } from '../build/config/duxt-app-config';
@@ -122,7 +123,8 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
       pages,
       sources,
       editions,
-      localeSegments(nuxt)
+      localeSegments(nuxt),
+      reservedRoutes(nuxt, nitro.handlers)
     );
 
     if (!Object.keys(rules).length) return;
@@ -166,7 +168,9 @@ export function pageRedirectRules(
   sources: readonly { collection: string; prefix: string; edition?: string }[],
   /** The site's editions in order — the first is the main one. */
   editions: readonly string[],
-  locales: string[]
+  locales: string[],
+  /** The routes the site's server answers — never claimed by an edition redirect. */
+  reserved: readonly string[] = []
 ): Record<string, { redirect: { to: string; statusCode: 301 } }> {
   const byCollection = new Map(
     sources.map((source) => [source.collection, source])
@@ -179,7 +183,8 @@ export function pageRedirectRules(
         edition: byCollection.get(page.collection)?.edition
       })),
       editions,
-      locales
+      locales,
+      reserved
     ),
     ...redirectRules(
       pages.map((page) => ({
@@ -192,6 +197,76 @@ export function pageRedirectRules(
       locales
     )
   };
+}
+
+/**
+ * The routes a set of server directories serves, as Nitro writes them: every
+ * file under `routes/` at its own path and under `api/` below `/api`, with the
+ * method suffix and `index` dropped, `[param]` as `:param` and `[...rest]` as
+ * `**`. Read off the files rather than from Nitro, because Nitro scans them
+ * after `nitro:config`, where the redirect rules are written.
+ */
+export function serverRoutes(dirs: readonly string[]): string[] {
+  const routes: string[] = [];
+
+  const walk = (root: string, dir: string, base: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        walk(root, path, base);
+        continue;
+      }
+      if (!/\.(?:[cm]?[jt]s)$/.test(entry.name)) continue;
+
+      const segments = relative(root, path)
+        .replace(/\.(?:[cm]?[jt]s)$/, '')
+        .replace(
+          /\.(?:get|post|put|patch|delete|head|options|connect|trace)$/,
+          ''
+        )
+        .split(/[\\/]/)
+        .filter((segment) => segment !== 'index')
+        .map((segment) =>
+          segment.startsWith('[...')
+            ? '**'
+            : segment.replace(/\[([^\]]+)\]/g, ':$1')
+        );
+      routes.push(`${base}/${segments.join('/')}`.replace(/\/+$/, '') || '/');
+    }
+  };
+
+  for (const dir of dirs) {
+    for (const [folder, base] of [
+      ['routes', ''],
+      ['api', '/api']
+    ] as const) {
+      const root = join(dir, folder);
+      if (existsSync(root)) walk(root, root, base);
+    }
+  }
+
+  return [...new Set(routes)];
+}
+
+/**
+ * Every route the built site's server answers: the handlers modules register
+ * (`/mcp` and its own routes come from `@nuxtjs/mcp-toolkit`) and the files in
+ * every layer's `server/` directory.
+ */
+export function reservedRoutes(
+  nuxt: Nuxt,
+  handlers: readonly { route?: string }[] = nuxt.options.serverHandlers
+): string[] {
+  return [
+    ...handlers.map((handler) => handler.route).filter(Boolean),
+    ...serverRoutes(
+      nuxt.options._layers.map(
+        (layer) =>
+          (layer.config as { serverDir?: string }).serverDir ??
+          join(layer.config.rootDir, 'server')
+      )
+    )
+  ] as string[];
 }
 
 /** Every locale that appears as a URL segment; the default one does not. */

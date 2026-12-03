@@ -1,7 +1,12 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   isLiteralPath,
   pageRedirectRules,
+  reservedRoutes,
+  serverRoutes,
   redirectRules
 } from '../modules/redirects';
 
@@ -141,5 +146,78 @@ describe('pageRedirectRules', () => {
     );
 
     expect(rules).toEqual({});
+  });
+});
+
+describe('serverRoutes', () => {
+  it("reads the routes a layer's server directory serves, as route patterns", () => {
+    const dir = mkdtempSync(join(tmpdir(), 'duxt-server-routes-'));
+    try {
+      for (const file of [
+        'routes/llms.txt.get.ts',
+        'routes/demo/echo.ts',
+        'routes/foo/index.get.ts',
+        'routes/items/[id].ts',
+        'routes/all/[...slug].ts',
+        'api/search.post.ts',
+        'api/index.ts',
+        'middleware/log.ts',
+        'routes/notes.md'
+      ]) {
+        mkdirSync(dirname(join(dir, file)), { recursive: true });
+        writeFileSync(join(dir, file), '');
+      }
+
+      expect(serverRoutes([dir, join(dir, 'missing')]).sort()).toEqual([
+        '/all/**',
+        '/api',
+        '/api/search',
+        '/demo/echo',
+        '/foo',
+        '/items/:id',
+        '/llms.txt'
+      ]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('reservedRoutes', () => {
+  // Review of #203, round 2: the MCP server survives a main-edition page at
+  // the same unprefixed path, and so does a layer's own server route.
+  it('keeps module handlers and layer server routes out of edition redirects', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'duxt-reserved-routes-'));
+    try {
+      mkdirSync(join(dir, 'server/routes'), { recursive: true });
+      writeFileSync(join(dir, 'server/routes/rss.xml.get.ts'), '');
+      const nuxt = {
+        options: {
+          // What `@nuxtjs/mcp-toolkit` registers through `addServerHandler`.
+          serverHandlers: [
+            { route: '/mcp' },
+            { route: '/mcp/deeplink' },
+            { route: '/mcp/badge.svg' }
+          ],
+          _layers: [{ config: { rootDir: dir } }]
+        }
+      } as unknown as Parameters<typeof reservedRoutes>[0];
+
+      const rules = pageRedirectRules(
+        ['/php/mcp', '/php/rss.xml', '/php/install'].map((path) => ({
+          path,
+          collection: 'docs_php',
+          content: {}
+        })),
+        [{ collection: 'docs_php', prefix: '/php', edition: 'php' }],
+        ['php'],
+        [],
+        reservedRoutes(nuxt)
+      );
+
+      expect(Object.keys(rules)).toEqual(['/install']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -88,6 +88,24 @@ export function resolveEditions(
               '`editions.items[].source` is the `slug` of an entry in `sources`.'
       );
 
+    // A slug is a claim per declaration, so two repositories can each make it
+    // — `acme/php-app` at `/php` and `other/php-sdk` at `/php/v2`. Those are
+    // two sources, and an edition is one source; guessing which one would
+    // quietly tag the other (review of #203). One repository declared once per
+    // version is one source and stays allowed.
+    const repositories = new Set(
+      sources
+        .filter((source) => source.slug === slug)
+        .map((source) => source.repo ?? '')
+    );
+    if (repositories.size > 1)
+      throw new Error(
+        `duxt: the edition "${slug}" is ambiguous: "${slug}" is claimed by ` +
+          'sources from more than one repository ' +
+          `(${[...repositories].map((repo) => repo || 'this repository').join(', ')}). ` +
+          'An edition is one source; give the others a slug of their own.'
+      );
+
     if (seen.has(slug))
       throw new Error(
         `duxt: the source "${slug}" is listed twice in \`editions.items\`. ` +
@@ -151,11 +169,17 @@ type Rule = { redirect: { to: string; statusCode: 301 } };
  * `/php/go/reference` would otherwise send `/go/reference` to PHP wherever Go
  * has no page there — and Go's prefix is Go's, sparse or empty as it may be.
  * So `editions` is the whole group, in order, the first being the main one.
+ *
+ * NOR A URL A SERVER ROUTE ANSWERS. A route rule runs before every handler, so
+ * a main-edition page at `/php/mcp` would have sent `/mcp` — the MCP server —
+ * to the page (review of #203). `reserved` is every route the site's server
+ * serves, as Nitro writes it: `/mcp`, `/api/:id`, `/.well-known/**`.
  */
 export function editionRedirectRules(
   pages: readonly { path: string; edition?: string }[],
   editions: readonly string[],
-  locales: readonly string[]
+  locales: readonly string[],
+  reserved: readonly string[] = []
 ): Record<string, Rule> {
   const rules: Record<string, Rule> = {};
   const main = editions[0];
@@ -177,9 +201,29 @@ export function editionRedirectRules(
     for (const locale of ['', ...locales]) {
       const at = locale ? `/${locale}${from}` : from;
       const to = locale ? `/${locale}${page.path}` : page.path;
+      if (reserved.some((route) => routeMatches(route, at))) continue;
       rules[at] ??= { redirect: { to, statusCode: 301 } };
     }
   }
 
   return rules;
+}
+
+/**
+ * Does a Nitro route pattern answer `path`? A `:param` or `*` segment takes
+ * any one segment, `**` the rest of the path — the two forms Nitro writes for
+ * a file's `[param]` and `[...rest]`.
+ */
+export function routeMatches(route: string, path: string): boolean {
+  const pattern = route.split('/').filter(Boolean);
+  const segments = path.split('/').filter(Boolean);
+
+  for (const [index, part] of pattern.entries()) {
+    if (part === '**' || part.startsWith('**:')) return true;
+    const segment = segments[index];
+    if (segment === undefined) return false;
+    if (part.startsWith(':') || part === '*') continue;
+    if (part !== segment) return false;
+  }
+  return pattern.length === segments.length;
 }
