@@ -255,10 +255,16 @@ export function serverRoutes(dirs: readonly string[]): string[] {
  */
 export function reservedRoutes(
   nuxt: Nuxt,
-  handlers: readonly { route?: string }[] = nuxt.options.serverHandlers
+  handlers:
+    | readonly ({ route?: string; middleware?: boolean } | undefined)[]
+    | undefined = nuxt.options.serverHandlers
 ): string[] {
   return [
-    ...handlers.map((handler) => handler.route).filter(Boolean),
+    // Middleware runs on every request and answers none of them by itself.
+    ...(handlers ?? [])
+      .filter((handler) => handler && !handler.middleware)
+      .map((handler) => handler!.route)
+      .filter(Boolean),
     ...serverRoutes(
       nuxt.options._layers.map(
         (layer) =>
