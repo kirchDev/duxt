@@ -41,7 +41,7 @@ const { headerOffset } = useDuxtSectionRow();
 
     <div
       data-wiki-layout
-      class="mx-auto flex w-full max-w-[90rem] flex-1 gap-8 px-4 lg:px-8"
+      class="mx-auto flex w-full max-w-(--duxt-container-width) flex-1 gap-8 px-4 lg:px-8"
     >
       <!-- A div, not an aside. The <nav> inside is the landmark and carries
            the label; a second, unnamed `complementary` around it only makes a
@@ -52,6 +52,7 @@ const { headerOffset } = useDuxtSectionRow();
       <div
         v-if="sidebar && items.length > 1"
         data-wiki-sidebar
+        data-duxt-sidebar-column
         class="hidden w-56 shrink-0 lg:block"
       >
         <div

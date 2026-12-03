@@ -59,7 +59,9 @@ const width = computed(() =>
       :collision-padding="16"
       class="p-3"
       :class="
-        full ? 'w-[calc(100vw-2rem)] max-w-[88rem]' : 'max-w-[calc(100vw-2rem)]'
+        full
+          ? 'w-[calc(100vw-2rem)] max-w-[calc(var(--duxt-container-width)-2rem)]'
+          : 'max-w-[calc(100vw-2rem)]'
       "
       :style="{ width }"
     >

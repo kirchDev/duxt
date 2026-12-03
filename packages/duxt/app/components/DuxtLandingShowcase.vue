@@ -59,7 +59,7 @@ const files = computed(() =>
 
 <template>
   <section
-    class="mx-auto max-w-[90rem] px-4 py-12 sm:py-16 lg:px-8"
+    class="mx-auto max-w-(--duxt-container-width) px-4 py-12 sm:py-16 lg:px-8"
     :aria-labelledby="headingId"
   >
     <!-- TWO COLUMNS, OR ONE. A demo that is a PICTURE of something — a framed

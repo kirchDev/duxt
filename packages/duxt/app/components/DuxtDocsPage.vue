@@ -41,7 +41,11 @@ const column = computed(
 </script>
 
 <template>
-  <div v-if="page" class="flex min-w-0 flex-1 justify-center gap-10">
+  <div
+    v-if="page"
+    data-duxt-page-columns
+    class="flex min-w-0 flex-1 justify-center gap-10"
+  >
     <!-- `fullWidth` removes the reading measure and NOTHING else: the header,
          the left navigation and the column beside the article all stay, and a
          page that wants those gone says so with their own controls. It is the

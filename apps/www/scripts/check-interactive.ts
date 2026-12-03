@@ -160,6 +160,216 @@ try {
   console.log(
     'Release sidebar: overview first, then every release newest first as vX.Y.Z passed.'
   );
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${origin}/getting-started`);
+  await hydrated(page);
+  await page.locator('[data-duxt-sidebar-head] button:has(kbd)').waitFor();
+  assert.equal(
+    await page
+      .locator('header button:has(kbd)')
+      .filter({ visible: true })
+      .count(),
+    0,
+    'Search leaves the header where the sidebar head carries it'
+  );
+  const group = (to: string) =>
+    page.locator(`[data-duxt-sidebar-group="${to}"]`);
+  async function opened(label: string, closed: string) {
+    await page.waitForFunction(
+      ([open, shut]) => {
+        const of = (name: string) =>
+          [...document.querySelectorAll('[data-duxt-sidebar-group] button')]
+            .find((button) => button.textContent?.trim() === name)
+            ?.getAttribute('data-state');
+        return of(open) === 'open' && of(shut) === 'closed';
+      },
+      [label, closed]
+    );
+  }
+  await opened('Get started', 'Concepts');
+  const concepts = group('/concepts').getByRole('button', {
+    name: 'Concepts',
+    exact: true
+  });
+  await concepts.click();
+  assert.equal(await concepts.getAttribute('data-state'), 'open');
+  // Arrival by a link inside another group opens that group, and only it.
+  await group('/concepts').locator('a[href^="/concepts/"]').first().click();
+  await page.waitForURL((url) => url.pathname.startsWith('/concepts/'));
+  await opened('Concepts', 'Get started');
+  // The back button is an arrival too.
+  await page.goBack();
+  await page.waitForURL((url) => url.pathname === '/getting-started');
+  await opened('Get started', 'Concepts');
+  // A reader who folded the current group and moves on inside it arrives in
+  // it again, so it opens again.
+  await group('/getting-started')
+    .getByRole('button', { name: 'Get started', exact: true })
+    .click();
+  assert.equal(
+    await group('/getting-started')
+      .getByRole('button', { name: 'Get started', exact: true })
+      .getAttribute('data-state'),
+    'closed'
+  );
+  await page
+    .getByRole('navigation', { name: 'Page navigation', exact: true })
+    .locator('a')
+    .last()
+    .click();
+  await page.waitForURL((url) => url.pathname.startsWith('/getting-started/'));
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector(
+          '[data-duxt-sidebar-group="/getting-started"] > [data-state]'
+        )
+        ?.getAttribute('data-state') === 'open'
+  );
+  // And a deep link.
+  await page.goto(`${origin}/reference/configuration`);
+  await hydrated(page);
+  await opened('Reference', 'Get started');
+  // The other two shapes, in requests of their own: duxt.app itself uses
+  // groups, and the fixture layer renders a request in another mode.
+  await page.goto(`${origin}/getting-started?fixture-sidebar=picker`);
+  await hydrated(page);
+  const picker = page.locator('[data-duxt-section-picker]');
+  await picker.waitFor();
+  assert.equal(await page.locator('[data-duxt-sidebar-group]').count(), 0);
+  await picker.click();
+  await page.getByRole('menuitem', { name: 'Concepts', exact: true }).click();
+  await page.waitForURL((url) => url.pathname.startsWith('/concepts'));
+  await page.waitForFunction(() =>
+    document
+      .querySelector('[data-duxt-section-picker]')
+      ?.textContent?.includes('Concepts')
+  );
+  await page.goto(`${origin}/reference/configuration?fixture-sidebar=fixed`);
+  await hydrated(page);
+  await page.locator('[data-duxt-sidebar-group]').first().waitFor();
+  // The group itself has no toggle; folders inside it still fold.
+  assert.equal(
+    await page.locator('[data-duxt-sidebar-group] > [data-state]').count(),
+    0,
+    'Groups that cannot fold draw no toggle'
+  );
+  assert.ok(
+    (await page.locator('[data-duxt-sidebar-group] > p').count()) > 1,
+    'Groups that cannot fold draw their label as a heading'
+  );
+  assert.ok(
+    await group('/reference').locator('a').first().isVisible(),
+    'Every group is open when groups cannot fold'
+  );
+  // Without `sections` the folders are the groups, and `collapsible: false`
+  // opens them the same way.
+  await page.goto(`${origin}/reference/configuration?fixture-sidebar=folders`);
+  await hydrated(page);
+  const top = '[data-duxt-sidebar] > div:last-child > div > ul > li';
+  await page
+    .locator(`${top} > [data-duxt-navigation-heading]`)
+    .first()
+    .waitFor();
+  assert.equal(
+    await page.locator(`${top} > [data-state]`).count(),
+    0,
+    'Folder groups that cannot fold draw no toggle'
+  );
+  assert.ok(
+    await page
+      .locator(`${top} > [data-duxt-navigation-heading] + ul a`)
+      .first()
+      .isVisible(),
+    'Folder groups that cannot fold are open'
+  );
+  // Moving from one folder to another opens the one arrived in and folds the
+  // one left, as section groups do.
+  await page.goto(
+    `${origin}/reference/composables/config-and-content/use-duxt-config?fixture-sidebar=folders-open`
+  );
+  await hydrated(page);
+  const folder = (name: string) =>
+    page.locator(top).filter({
+      has: page.getByRole('button', { name, exact: true })
+    });
+  const folderState = (name: string) =>
+    folder(name)
+      .getByRole('button', { name, exact: true })
+      .getAttribute('data-state');
+  assert.equal(await folderState('Composables'), 'open');
+  assert.equal(await folderState('Components'), 'closed');
+  await folder('Components')
+    .getByRole('button', { name: 'Components', exact: true })
+    .click();
+  await folder('Components').locator('a').first().click();
+  await page.waitForURL((url) =>
+    url.pathname.startsWith('/reference/components')
+  );
+  await page.waitForFunction(() => {
+    const state = (name: string) =>
+      [...document.querySelectorAll('[data-duxt-sidebar] button')]
+        .find((button) => button.textContent?.trim() === name)
+        ?.getAttribute('data-state');
+    return state('Components') === 'open' && state('Composables') === 'closed';
+  });
+  // A single-page section keeps search and the version in the header, in
+  // either mode; the sidebar holds only what navigates between sections.
+  for (const mode of ['single', 'single-groups']) {
+    await page.goto(
+      `${origin}/reference/configuration?fixture-sidebar=${mode}`
+    );
+    await hydrated(page);
+    await page.locator('[data-duxt-sidebar]').waitFor();
+    assert.equal(
+      await page
+        .locator('header button:has(kbd)')
+        .filter({ visible: true })
+        .count(),
+      1,
+      `${mode}: a single-page section keeps search in the header`
+    );
+    assert.equal(
+      await page.locator('[data-duxt-sidebar] button:has(kbd)').count(),
+      0,
+      `${mode}: the sidebar does not take search from a single-page section`
+    );
+  }
+  assert.ok(
+    await group('/getting-started').isVisible(),
+    'single-groups: the groups stay available'
+  );
+  await page.goto(`${origin}/reference/configuration?fixture-sidebar=single`);
+  await hydrated(page);
+  const singlePicker = page.locator(
+    '[data-duxt-sidebar] [data-duxt-section-picker]'
+  );
+  await singlePicker.click();
+  await page
+    .getByRole('menuitem', { name: 'Get started', exact: true })
+    .click();
+  await page.waitForURL((url) => url.pathname === '/getting-started');
+  await page.locator('[data-duxt-sidebar] button:has(kbd)').waitFor();
+  // A long section name wraps inside the head instead of being cut.
+  await page.goto(`${origin}/getting-started?fixture-sidebar=long`);
+  await hydrated(page);
+  const fits = await page
+    .locator('[data-duxt-sidebar] [data-duxt-section-picker]')
+    .evaluate((button) => {
+      const label = button.querySelector('[data-duxt-section-picker-label]')!;
+      const head = button.closest('[data-duxt-sidebar-head]')!;
+      return (
+        label.scrollWidth <= label.clientWidth &&
+        button.scrollWidth <= button.clientWidth &&
+        button.getBoundingClientRect().right <=
+          head.getBoundingClientRect().right + 0.5 &&
+        (label.textContent ?? '').includes('far wider than the sidebar')
+      );
+    });
+  assert.ok(fits, 'a long section label is shown whole, inside the head');
+  console.log(
+    'Sidebar head: search beside the tree, groups opening on arrival by link, back button, deep link and in-group navigation, the section picker, groups and folders that cannot fold, moving between folders, a single-page section in both modes and a long label passed.'
+  );
   await page.goto(`${origin}/demo/diagrams`);
   await hydrated(page);
   await page.waitForFunction(

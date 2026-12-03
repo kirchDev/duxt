@@ -267,3 +267,22 @@ export function resolvePageIcon(
 
   return section?.pageIcon ?? fallback;
 }
+
+/**
+ * The sidebar of `duxt.sidebar.sections: 'groups'`: every section a group of
+ * its own, in the order `sections` lists them, each holding what that
+ * section's sidebar would have held on its own.
+ *
+ * A section the tree has no node for drops out instead of drawing an empty
+ * heading — a section in another edition, or one whose pages a locale lacks.
+ */
+export function sidebarGroups<T extends { to?: string }>(
+  tree: ContentNavigationItem[],
+  sections: readonly T[]
+): { section: T; items: ContentNavigationItem[] }[] {
+  return sections.flatMap((section) =>
+    section.to && findByPath(tree, section.to)
+      ? [{ section, items: sectionItems(tree, section.to, section.to) }]
+      : []
+  );
+}

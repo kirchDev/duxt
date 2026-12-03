@@ -196,6 +196,11 @@ export default defineAppConfig({
       }
     ],
 
+    // One long tree with a bold group per section, rather than a picker:
+    // the chapters are a reading order, and a reader sees where each one
+    // sits beside the others (#196).
+    sidebar: { sections: 'groups' },
+
     // THE DOCUMENTATION SOURCE'S OWN ROW, and it is written out because the
     // layer's default row assumes the section names it ships. These are this
     // site's folders, at the root, where the source that has no slug serves
