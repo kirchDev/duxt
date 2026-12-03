@@ -1,5 +1,5 @@
 import { existsSync, readdirSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Nuxt } from '@nuxt/schema';
 import { readDuxtBuildConfig } from '../build/config/duxt-app-config';
@@ -200,11 +200,18 @@ export function pageRedirectRules(
 }
 
 /**
- * The routes a set of server directories serves, as Nitro writes them: every
- * file under `routes/` at its own path and under `api/` below `/api`, with the
- * method suffix and `index` dropped, `[param]` as `:param` and `[...rest]` as
- * `**`. Read off the files rather than from Nitro, because Nitro scans them
- * after `nitro:config`, where the redirect rules are written.
+ * The routes a set of server directories serves, as Nitro writes them. Read off
+ * the files rather than from Nitro, because Nitro scans them after
+ * `nitro:config`, where the redirect rules are written — so the file-to-route
+ * rule below is Nitro's own (`scanServerRoutes` in nitropack 2), line for
+ * line: a route group `(name)/` vanishes, `[...]` becomes `**`, `[...rest]`
+ * `**:rest`, `[param]` `:param`, then one method and one environment suffix
+ * (`.get.prod`, `.prod`) come off the end and a trailing `index` goes.
+ * Anything looser left `(system)/health.get.ts` and `status.get.prod.ts`
+ * unreserved, and an edition redirect shadowed both (review of #203).
+ *
+ * Every environment counts: a `.dev` route is absent in production, but
+ * reserving it costs at most one redirect a page could have had.
  */
 export function serverRoutes(dirs: readonly string[]): string[] {
   const routes: string[] = [];
@@ -216,28 +223,16 @@ export function serverRoutes(dirs: readonly string[]): string[] {
         walk(root, path, base);
         continue;
       }
-      if (!/\.(?:[cm]?[jt]s)$/.test(entry.name)) continue;
+      // Nitro's own glob: `**/*.{js,mjs,cjs,ts,mts,cts,tsx,jsx}`.
+      if (!/\.(?:[cm]?[jt]s|[jt]sx)$/.test(entry.name)) continue;
 
-      const segments = relative(root, path)
-        .replace(/\.(?:[cm]?[jt]s)$/, '')
-        .replace(
-          /\.(?:get|post|put|patch|delete|head|options|connect|trace)$/,
-          ''
-        )
-        .split(/[\\/]/)
-        .filter((segment) => segment !== 'index')
-        .map((segment) =>
-          segment.startsWith('[...')
-            ? '**'
-            : segment.replace(/\[([^\]]+)\]/g, ':$1')
-        );
-      routes.push(`${base}/${segments.join('/')}`.replace(/\/+$/, '') || '/');
+      routes.push(nitroRoute(relative(root, path).split(sep).join('/'), base));
     }
   };
 
   for (const dir of dirs) {
     for (const [folder, base] of [
-      ['routes', ''],
+      ['routes', '/'],
       ['api', '/api']
     ] as const) {
       const root = join(dir, folder);
@@ -246,6 +241,25 @@ export function serverRoutes(dirs: readonly string[]): string[] {
   }
 
   return [...new Set(routes)];
+}
+
+const nitroSuffix =
+  /(\.(?<method>connect|delete|get|head|options|patch|post|put|trace))?(\.(?<env>dev|prod|prerender))?$/;
+
+/** One file's route, by Nitro's rule; `file` is relative, `/`-separated. */
+export function nitroRoute(file: string, base: string): string {
+  let route = file
+    .replace(/\.[A-Za-z]+$/, '')
+    .replace(/\(([^(/\\]+)\)[/\\]/g, '')
+    .replace(/\[\.{3}]/g, '**')
+    .replace(/\[\.{3}(\w+)]/g, '**:$1')
+    .replace(/\[([^/\]]+)]/g, ':$1');
+  route = `/${base.replace(/^\/+|\/+$/g, '')}/${route}`
+    .replace(/\/{2,}/g, '/')
+    .replace(/(.)\/$/, '$1');
+  const suffix = route.match(nitroSuffix);
+  if (suffix?.index) route = route.slice(0, suffix.index);
+  return route.replace(/\/index$/, '') || '/';
 }
 
 /**

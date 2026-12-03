@@ -6,6 +6,7 @@ import {
   isLiteralPath,
   pageRedirectRules,
   reservedRoutes,
+  nitroRoute,
   serverRoutes,
   redirectRules
 } from '../modules/redirects';
@@ -149,6 +150,22 @@ describe('pageRedirectRules', () => {
   });
 });
 
+describe('nitroRoute', () => {
+  it.each([
+    ['index.ts', '/', '/'],
+    ['index.get.ts', '/', '/'],
+    ['index.ts', '/api', '/api'],
+    ['(system)/health.get.ts', '/', '/health'],
+    ['status.get.prod.ts', '/', '/status'],
+    ['status.prerender.ts', '/', '/status'],
+    ['llms.txt.get.ts', '/', '/llms.txt'],
+    ['[...].ts', '/', '/**'],
+    ['users/[id]/index.post.dev.ts', '/api', '/api/users/:id']
+  ])('%s under %s is %s, as Nitro scans it', (file, base, route) => {
+    expect(nitroRoute(file, base)).toBe(route);
+  });
+});
+
 describe('serverRoutes', () => {
   it("reads the routes a layer's server directory serves, as route patterns", () => {
     const dir = mkdtempSync(join(tmpdir(), 'duxt-server-routes-'));
@@ -162,20 +179,32 @@ describe('serverRoutes', () => {
         'api/search.post.ts',
         'api/index.ts',
         'middleware/log.ts',
-        'routes/notes.md'
+        'routes/notes.md',
+        'routes/(system)/health.get.ts',
+        'routes/status.get.prod.ts',
+        'routes/ping.prod.ts',
+        'routes/(group)/nested/(inner)/deep.tsx',
+        'routes/files/[...path].get.ts'
       ]) {
         mkdirSync(dirname(join(dir, file)), { recursive: true });
         writeFileSync(join(dir, file), '');
       }
 
+      // Nitro's own rule: route groups vanish, method and environment
+      // suffixes come off (review of #203, round 3).
       expect(serverRoutes([dir, join(dir, 'missing')]).sort()).toEqual([
-        '/all/**',
+        '/all/**:slug',
         '/api',
         '/api/search',
         '/demo/echo',
+        '/files/**:path',
         '/foo',
+        '/health',
         '/items/:id',
-        '/llms.txt'
+        '/llms.txt',
+        '/nested/deep',
+        '/ping',
+        '/status'
       ]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
