@@ -171,6 +171,26 @@ export function editionCounterparts(
   );
   const known = new Set(editions);
 
+  // Every option targets an edition's DEFAULT version. An edition on its own
+  // version axis that names none — `v2`/`v1` where the site's `defaultRef` is
+  // PHP's `13.x` — has no tree to target, and skipping it would drop it from
+  // the switcher and wave through every declared counterpart into it
+  // unchecked (review of #213). So it fails the build instead.
+  for (const edition of editions) {
+    const served = sources.filter((source) => source.edition === edition);
+    if (served.length && !served.some((source) => source.isDefault)) {
+      const versions = [
+        ...new Set(served.map((source) => source.version).filter(Boolean))
+      ];
+      throw new Error(
+        `duxt: the ${edition} edition has no default version` +
+          (versions.length ? ` among ${versions.join(', ')}` : '') +
+          '. Every edition needs one for the switcher to link to: mark it ' +
+          'with `default: true` on that source, or name it in `defaultRef`.'
+      );
+    }
+  }
+
   // One tree per edition, version and locale: its root and its paths. A
   // generated section (`/php/api`) is part of its edition's tree, so the
   // root is the shortest prefix among them.

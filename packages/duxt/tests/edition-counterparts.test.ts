@@ -487,6 +487,21 @@ describe('editionCounterparts', () => {
     ).toEqual({ to: '/go/api/models', exact: true });
   });
 
+  // Two version axes, the secondary default omitted: no silent skip, and so
+  // no unchecked `editions: { go: 'typo' }` (review of #213).
+  it('fails for an edition with versions but no default', () => {
+    const undecided = sources.map((source) =>
+      source.edition === 'go' ? { ...source, isDefault: false } : source
+    );
+    const rows = [
+      page('php', '/php/models', { editions: { go: 'typo' } }),
+      page('go_v2', '/go/v2/models')
+    ];
+    expect(() => editionCounterparts(rows, undecided, editions)).toThrow(
+      /the go edition has no default version among v2, v1.*`default: true`/
+    );
+  });
+
   it('is empty without a second edition', () => {
     expect(editionCounterparts(pages, sources, ['php'])).toEqual({});
   });
