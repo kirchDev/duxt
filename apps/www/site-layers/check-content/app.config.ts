@@ -40,7 +40,28 @@ export default defineAppConfig({
             label: 'Inherited layer section'
           }
         ]
+      },
+      // Two editions for the redirect check (#203): `/install` goes to the
+      // main edition, `/health` and `/status` stay the server routes'.
+      {
+        path: 'apps/www/fixtures/editions/php',
+        slug: 'php',
+        history: false,
+        locales: ['en-GB']
+      },
+      {
+        path: 'apps/www/fixtures/editions/go',
+        slug: 'go',
+        history: false,
+        locales: ['en-GB']
       }
-    ]
+    ],
+    editions: {
+      label: 'Language',
+      items: [
+        { source: 'php', label: 'PHP', icon: 'vscode-icons:file-type-php' },
+        { source: 'go', label: 'Go', icon: 'vscode-icons:file-type-go' }
+      ]
+    }
   }
 });

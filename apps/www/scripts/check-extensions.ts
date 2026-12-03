@@ -81,6 +81,27 @@ try {
     await fetch(`${origin}/extension-fixture/fixture-section.md`)
   ).text();
   assert.match(markdown, /Generated fixture prose from the site override/);
+  // Edition redirects (#203): an ordinary main-edition page answers its
+  // unprefixed path with a 301, but a server route in a route group or with
+  // an environment suffix keeps its URL — Nitro serves both there.
+  const install = await fetch(`${origin}/install`, { redirect: 'manual' });
+  assert.equal(install.status, 301, '/install redirects to the main edition');
+  assert.equal(
+    new URL(install.headers.get('location') ?? '', origin).pathname,
+    '/php/install'
+  );
+  for (const [path, body] of [
+    ['/health', 'edition-fixture-health'],
+    ['/status', 'edition-fixture-status']
+  ] as const) {
+    const response = await fetch(`${origin}${path}`, { redirect: 'manual' });
+    assert.equal(
+      response.status,
+      200,
+      `${path} reaches its server route, not a redirect`
+    );
+    assert.equal((await response.text()).trim(), body);
+  }
   const llms = await (await fetch(`${origin}/llms.txt`)).text();
   assert.match(llms, /extension-fixture\/fixture-section/);
   assert.match(llms, /extension-fixture\/inherited-layer-section/);
