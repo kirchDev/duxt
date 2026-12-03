@@ -14,5 +14,10 @@ dossiers, en-têtes, corps, scripts et environnements, sans schémas de réponse
 composants réutilisables. duxt publie ce que dit la collection sans inventer une
 conversion OpenAPI.
 
+::callout{type="info"}
+Nécessite l’extension [Référence d’API](/add-ons/api-reference) :
+`extends: ['@kirchdev/duxt', '@kirchdev/duxt-api-reference']`.
+::
+
 ::page-cards
 ::

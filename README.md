@@ -66,7 +66,7 @@ The local folder and every selected release or branch become collections, the UR
 - **🗂️ Sources and releases as a list** — one compact entry per source; select every release, or the newest per minor or major line, instead of maintaining one Content collection per version × repository.
 - **🧭 Version switcher and URL scheme** — `/[repo]/[version]/[...slug]`, collapsing cleanly when there is one source and no versions, with a lifecycle per version that decides the banner a reader gets.
 - **🌿 Git-native sourcing** — branches, tags, private repositories and hash-based caching come straight from Content v3's own `repository` support; `'latest'` resolves to the newest semver tag at build time.
-- **📚 Generated reference** — publish OpenAPI documents, Bruno collections and tfplugindocs trees beside authored Markdown; OpenAPI and Bruno can power the built-in request client.
+- **📚 Generated reference** — publish a changelog beside authored Markdown, and OpenAPI documents, Bruno collections (with a request client) and tfplugindocs trees through the [`duxt-api-reference`](packages/duxt-api-reference) and [`duxt-tfplugindocs`](packages/duxt-tfplugindocs) add-ons.
 - **🤖 Machine-readable by default** — `llms.txt`, the default-version corpus in `llms-full.txt`, every page as Markdown and a real MCP server at `/mcp`, all reading the same collections as the site.
 - **🎨 shadcn-vue theme, owned not vendored** — Tailwind 4 with the components in `app/components/ui/`, MDC components in `app/components/content/`.
 - **🔍 Search, TOC, breadcrumb, prev/next** — ⌘/Ctrl+K fuzzy search across every source, active-heading tracking, section landing pages, feedback and "Edit this page" links.
@@ -136,7 +136,7 @@ pnpm install   # wires the husky hooks
 pnpm check     # the CI gate — the full chain is the check script in package.json
 ```
 
-A pnpm workspace driven by Turborepo. The layer is [`packages/duxt`](packages/duxt) — `nuxt.config.ts`, `content.config.ts`, `app/`, `modules/`, `server/` and the build-time modules under `build/` — and its add-on layers sit beside it: [`duxt-typesense`](packages/duxt-typesense), [`duxt-meilisearch`](packages/duxt-meilisearch) and [`duxt-wiki`](packages/duxt-wiki). [`apps/www`](apps/www) is the site that consumes it, and the development target: it deliberately carries the awkward cases — two repositories, four refs, one version of each lifecycle. The root holds only the workspace and meta configuration, plus `docs/`, which `apps/www` publishes. It is not a template; the exemplary starting point lives in [`kirchDev/duxt-starter`](https://github.com/kirchDev/duxt-starter).
+A pnpm workspace driven by Turborepo. The layer is [`packages/duxt`](packages/duxt) — `nuxt.config.ts`, `content.config.ts`, `app/`, `modules/`, `server/` and the build-time modules under `build/` — and its add-on layers sit beside it: [`duxt-api-reference`](packages/duxt-api-reference), [`duxt-tfplugindocs`](packages/duxt-tfplugindocs), [`duxt-typesense`](packages/duxt-typesense), [`duxt-meilisearch`](packages/duxt-meilisearch) and [`duxt-wiki`](packages/duxt-wiki). [`apps/www`](apps/www) is the site that consumes it, and the development target: it deliberately carries the awkward cases — two repositories, four refs, one version of each lifecycle. The root holds only the workspace and meta configuration, plus `docs/`, which `apps/www` publishes. It is not a template; the exemplary starting point lives in [`kirchDev/duxt-starter`](https://github.com/kirchDev/duxt-starter).
 
 ## 🎨 Assets & branding
 

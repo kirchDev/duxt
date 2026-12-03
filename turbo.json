@@ -20,6 +20,8 @@
         "$TURBO_ROOT$/apps/www/site-layers/**",
         "$TURBO_ROOT$/apps/www/fixtures/**",
         "$TURBO_ROOT$/packages/duxt-wiki/**",
+        "$TURBO_ROOT$/packages/duxt-api-reference/**",
+        "$TURBO_ROOT$/packages/duxt-tfplugindocs/**",
         "$TURBO_ROOT$/packages/duxt-typesense/**",
         "$TURBO_ROOT$/packages/duxt-meilisearch/**",
         "$TURBO_ROOT$/scripts/**",
@@ -100,6 +102,18 @@
       "cache": false
     },
     "@kirchdev/duxt-wiki#test": {
+      "outputs": [],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/duxt/**",
+        "$TURBO_ROOT$/packages/duxt-api-reference/**"
+      ]
+    },
+    "@kirchdev/duxt-api-reference#test": {
+      "outputs": [],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/duxt/**"]
+    },
+    "@kirchdev/duxt-tfplugindocs#test": {
       "outputs": [],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/duxt/**"]
     },

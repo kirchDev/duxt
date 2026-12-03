@@ -13,5 +13,10 @@ As páginas são uma coleção comum, e é esse o ponto: a pesquisa encontra-as,
 `llms.txt` lista-as, o sitemap leva-as, o selector de versões move-se entre elas.
 Nada aqui é um segundo caminho de renderização.
 
+::callout{type="info"}
+Precisa da extensão [Referência de API](/add-ons/api-reference):
+`extends: ['@kirchdev/duxt', '@kirchdev/duxt-api-reference']`.
+::
+
 ::page-cards
 ::

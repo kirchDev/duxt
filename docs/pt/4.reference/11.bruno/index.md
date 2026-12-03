@@ -13,5 +13,10 @@ pastas, headers, bodies, scripts e environments, sem schemas de resposta nem
 componentes reutilizáveis. O duxt publica o que a coleção diz sem inventar uma
 conversão para OpenAPI.
 
+::callout{type="info"}
+Precisa da extensão [Referência de API](/add-ons/api-reference):
+`extends: ['@kirchdev/duxt', '@kirchdev/duxt-api-reference']`.
+::
+
 ::page-cards
 ::

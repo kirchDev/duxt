@@ -14,5 +14,10 @@ Environments, aber ohne Response-Schemas oder wiederverwendbare Komponenten.
 duxt zeigt, was die Collection sagt, und erfindet nichts durch eine versteckte
 Konvertierung zu OpenAPI.
 
+::callout{type="info"}
+Braucht das Add-on [API-Referenz](/add-ons/api-reference):
+`extends: ['@kirchdev/duxt', '@kirchdev/duxt-api-reference']`.
+::
+
 ::page-cards
 ::

@@ -49,21 +49,15 @@
   "main": "./nuxt.config.ts",
   "exports": {
     ".": "./nuxt.config.ts",
-    "./bruno-model": "./build/bruno/bruno-model.ts",
-    "./bruno-parse": "./build/bruno/bruno-parse.ts",
     "./og-image-cache": "./build/og-image/og-image-cache.ts",
-    "./openapi-model": "./build/openapi/openapi-model.ts",
-    "./openapi-parse": "./build/openapi/openapi-parse.ts",
     "./search-records": "./build/search/search-records.ts",
     "./sections": "./build/sections/sections.ts",
-    "./sections-bruno": "./build/bruno/section.ts",
-    "./sections-openapi": "./build/openapi/section.ts",
     "./sections-resolve": "./build/sections/sections-resolve.ts",
     "./sources": "./build/sources/sources.ts",
     "./sources-cache": "./build/sources/sources-cache.ts",
     "./sources-git": "./build/sources/sources-git.ts",
     "./sources-resolve": "./build/sources/sources-resolve.ts",
-    "./unstable": "./build/unstable.ts"
+    "./integration": "./build/integration.ts"
   },
   "publishConfig": {
     "access": "public"
@@ -77,17 +71,9 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@codemirror/autocomplete": "^6.20.4",
-    "@codemirror/commands": "^6.11.1",
-    "@codemirror/lang-json": "^6.0.2",
-    "@codemirror/language": "^6.13.1",
-    "@codemirror/lint": "^6.9.8",
-    "@codemirror/state": "^6.7.6",
-    "@codemirror/view": "^6.43.15",
     "@iconify-json/flag": "^1.2.15",
     "@iconify-json/lucide": "^1.2.158",
     "@iconify-json/simple-icons": "^1.2.103",
-    "@lezer/highlight": "^1.2.5",
     "@lucide/vue": "^1.77.0",
     "@nuxt/content": "^3.17.0",
     "@nuxt/icon": "^2.6.3",
