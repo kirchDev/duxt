@@ -2,14 +2,17 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { fileURLToPath } from 'node:url';
 import {
+  resolvedNitro,
   isLiteralPath,
   pageRedirectRules,
   reservedRoutes,
-  nitroRoute,
-  serverRoutes,
+  servedRoutes,
+  nitroEnvs,
   redirectRules
 } from '../modules/redirects';
+import type { DuxtNitro } from '../modules/redirects';
 
 describe('redirectRules', () => {
   it('resolves an old URL against the page own source prefix', () => {
@@ -150,87 +153,80 @@ describe('pageRedirectRules', () => {
   });
 });
 
-describe('nitroRoute', () => {
-  it.each([
-    ['index.ts', '/', '/'],
-    ['index.get.ts', '/', '/'],
-    ['index.ts', '/api', '/api'],
-    ['(system)/health.get.ts', '/', '/health'],
-    ['status.get.prod.ts', '/', '/status'],
-    ['status.prerender.ts', '/', '/status'],
-    ['llms.txt.get.ts', '/', '/llms.txt'],
-    ['[...].ts', '/', '/**'],
-    ['users/[id]/index.post.dev.ts', '/api', '/api/users/:id']
-  ])('%s under %s is %s, as Nitro scans it', (file, base, route) => {
-    expect(nitroRoute(file, base)).toBe(route);
-  });
-});
-
-describe('serverRoutes', () => {
-  it("reads the routes a layer's server directory serves, as route patterns", () => {
-    const dir = mkdtempSync(join(tmpdir(), 'duxt-server-routes-'));
-    try {
-      for (const file of [
-        'routes/llms.txt.get.ts',
-        'routes/demo/echo.ts',
-        'routes/foo/index.get.ts',
-        'routes/items/[id].ts',
-        'routes/all/[...slug].ts',
-        'api/search.post.ts',
-        'api/index.ts',
-        'middleware/log.ts',
-        'routes/notes.md',
-        'routes/(system)/health.get.ts',
-        'routes/status.get.prod.ts',
-        'routes/ping.prod.ts',
-        'routes/(group)/nested/(inner)/deep.tsx',
-        'routes/files/[...path].get.ts'
-      ]) {
-        mkdirSync(dirname(join(dir, file)), { recursive: true });
-        writeFileSync(join(dir, file), '');
-      }
-
-      // Nitro's own rule: route groups vanish, method and environment
-      // suffixes come off (review of #203, round 3).
-      expect(serverRoutes([dir, join(dir, 'missing')]).sort()).toEqual([
-        '/all/**:slug',
-        '/api',
-        '/api/search',
-        '/demo/echo',
-        '/files/**:path',
-        '/foo',
-        '/health',
-        '/items/:id',
-        '/llms.txt',
-        '/nested/deep',
-        '/ping',
-        '/status'
-      ]);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
+describe('servedRoutes', () => {
+  it("filters handlers by Nitro's environment rule", () => {
+    expect(
+      servedRoutes(
+        [
+          { route: '/always' },
+          { route: '/prod', env: 'prod' },
+          { route: '/dev', env: 'dev' },
+          // Nuxt's `ServerHandler.env` may list several (review of #203,
+          // round 5): any one of them is enough.
+          { route: '/either', env: ['dev', 'prod'] },
+          { route: '/neither', env: ['dev', 'cloudflare-module'] },
+          { route: '/log', middleware: true },
+          { route: '/always' },
+          undefined,
+          {}
+        ],
+        nitroEnvs(false, 'node-server')
+      )
+    ).toEqual(['/always', '/prod', '/either']);
   });
 });
 
 describe('reservedRoutes', () => {
+  const nuxt = (dev: boolean, serverHandlers: unknown[] = []) =>
+    ({
+      options: {
+        dev,
+        rootDir: fileURLToPath(new URL('..', import.meta.url)),
+        modulesDir: [],
+        serverHandlers
+      }
+    }) as unknown as Parameters<typeof reservedRoutes>[0];
+
+  /**
+   * Nitro's options as `createNitro` resolves them, by the `nitropack` Nuxt
+   * builds with.
+   */
+  async function nitro(
+    rootDir: string,
+    config: Record<string, unknown>
+  ): Promise<DuxtNitro> {
+    return resolvedNitro(nuxt(false), {
+      rootDir,
+      srcDir: join(rootDir, 'server'),
+      preset: 'node-server',
+      compatibilityDate: '2026-01-01',
+      ...config
+    });
+  }
+
+  function site(files: string[]) {
+    const dir = mkdtempSync(join(tmpdir(), 'duxt-reserved-routes-'));
+    for (const file of files) {
+      mkdirSync(dirname(join(dir, file)), { recursive: true });
+      writeFileSync(join(dir, file), 'export default () => null;\n');
+    }
+    return dir;
+  }
+
   // Review of #203, round 2: the MCP server survives a main-edition page at
   // the same unprefixed path, and so does a layer's own server route.
-  it('keeps module handlers and layer server routes out of edition redirects', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'duxt-reserved-routes-'));
+  it('keeps module handlers and server routes out of edition redirects', async () => {
+    const dir = site(['server/routes/rss.xml.get.ts']);
     try {
-      mkdirSync(join(dir, 'server/routes'), { recursive: true });
-      writeFileSync(join(dir, 'server/routes/rss.xml.get.ts'), '');
-      const nuxt = {
-        options: {
-          // What `@nuxtjs/mcp-toolkit` registers through `addServerHandler`.
-          serverHandlers: [
-            { route: '/mcp' },
-            { route: '/mcp/deeplink' },
-            { route: '/mcp/badge.svg' }
-          ],
-          _layers: [{ config: { rootDir: dir } }]
-        }
-      } as unknown as Parameters<typeof reservedRoutes>[0];
+      const reserved = await reservedRoutes(
+        // What `@nuxtjs/mcp-toolkit` registers through `addServerHandler`.
+        nuxt(false, [
+          { route: '/mcp' },
+          { route: '/mcp/deeplink' },
+          { route: '/mcp/badge.svg' }
+        ]),
+        await nitro(dir, {})
+      );
 
       const rules = pageRedirectRules(
         ['/php/mcp', '/php/rss.xml', '/php/install'].map((path) => ({
@@ -241,7 +237,7 @@ describe('reservedRoutes', () => {
         [{ collection: 'docs_php', prefix: '/php', edition: 'php' }],
         ['php'],
         [],
-        reservedRoutes(nuxt)
+        reserved
       );
 
       expect(Object.keys(rules)).toEqual(['/install']);
@@ -249,55 +245,74 @@ describe('reservedRoutes', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
-  // Review of #203, round 4: Nitro's own scan configuration decides what it
-  // serves, and a handler counts only where Nitro bundles it.
-  it("reserves what Nitro's scan config serves, in the environment it runs in", () => {
-    const dir = mkdtempSync(join(tmpdir(), 'duxt-reserved-config-'));
+
+  // Reviews of #203, rounds 3 to 5: whatever Nitro's resolved options make
+  // it serve is reserved, and nothing else — route groups, environment
+  // suffixes, a scan directory relative to Nitro's `srcDir`, a custom API
+  // base, and `nitro.ignore`.
+  it('reserves exactly what Nitro scans, in the environment it runs in', async () => {
+    const dir = site([
+      'server/routes/llms.txt.get.ts',
+      'server/routes/(system)/health.get.ts',
+      'server/routes/status.get.prod.ts',
+      'server/routes/preview.get.dev.ts',
+      'server/routes/sitemap.prerender.ts',
+      'server/routes/ignored.get.ts',
+      'server/routes/items/[id].ts',
+      'server/routes/notes.md',
+      'server/middleware/log.ts',
+      'server/extra/routes/metrics.get.ts',
+      'server/backend/pulse.get.ts'
+    ]);
     try {
-      for (const file of [
-        'extra/routes/metrics.get.ts',
-        'server/backend/pulse.get.ts',
-        'server/routes/preview.get.dev.ts',
-        'server/routes/sitemap.prerender.ts'
-      ]) {
-        mkdirSync(dirname(join(dir, file)), { recursive: true });
-        writeFileSync(join(dir, file), '');
-      }
-      const nuxt = (dev: boolean) =>
-        ({
-          options: {
-            dev,
-            serverHandlers: [
-              { route: '/hot', env: 'dev' },
-              { route: '/edge', env: 'cloudflare-module' }
-            ],
-            _layers: [{ config: { rootDir: dir } }]
-          }
-        }) as unknown as Parameters<typeof reservedRoutes>[0];
-      const nitro = {
-        scanDirs: [join(dir, 'extra')],
+      const config = {
+        scanDirs: ['extra'],
+        ignore: ['**/ignored.get.ts'],
         apiDir: 'backend',
-        apiBaseURL: '/backend'
+        apiBaseURL: '/backend',
+        handlers: [
+          { route: '/hot', env: 'dev', handler: 'hot.ts' },
+          { route: '/edge', env: ['cloudflare-module'], handler: 'edge.ts' }
+        ]
       };
 
-      expect(reservedRoutes(nuxt(false), nitro).sort()).toEqual([
-        '/backend/pulse',
-        '/metrics',
-        '/sitemap'
-      ]);
       expect(
-        reservedRoutes(nuxt(true), {
-          ...nitro,
-          preset: 'cloudflare-module'
-        }).sort()
+        (await reservedRoutes(nuxt(false), await nitro(dir, config))).sort()
       ).toEqual([
         '/backend/pulse',
-        '/edge',
+        '/health',
+        '/items/:id',
+        '/llms.txt',
+        '/metrics',
+        '/sitemap',
+        '/status'
+      ]);
+      // In development Nitro serves `.dev` handlers and no `.prod` ones —
+      // and always as `nitro-dev`, whatever the preset.
+      expect(
+        (
+          await reservedRoutes(
+            nuxt(true),
+            await nitro(dir, { ...config, dev: true })
+          )
+        ).sort()
+      ).toEqual([
+        '/backend/pulse',
+        '/health',
         '/hot',
+        '/items/:id',
+        '/llms.txt',
         '/metrics',
         '/preview',
         '/sitemap'
       ]);
+      // A handler conditioned on the preset counts where it is the preset.
+      expect(
+        await reservedRoutes(
+          nuxt(false),
+          await nitro(dir, { ...config, preset: 'cloudflare-module' })
+        )
+      ).toContain('/edge');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

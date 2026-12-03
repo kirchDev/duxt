@@ -19,7 +19,7 @@ import { documentationMediaDirectory } from '../sources/documentation-media';
 import {
   pageRedirectRules,
   localeSegments,
-  reservedRoutes
+  recordedReservedRoutes
 } from '../../modules/redirects';
 import { readDuxtBuildConfig } from '../config/duxt-app-config';
 import type { DuxtResolvedSource } from '../sources/sources-resolve';
@@ -130,7 +130,8 @@ export async function duxtContentPack(
         )?.editions?.items ?? []
       ).map((item) => item.source),
       localeSegments(nuxt),
-      reservedRoutes(nuxt)
+      // What `nitro:config` scanned during the build above: Nitro's own view.
+      reservedOrThrow(nuxt)
     );
     const dumps: Record<string, string> = {};
     const compressed = await readFile(
@@ -189,4 +190,14 @@ export async function duxtContentPack(
       await rm(buildDir, { recursive: true, force: true });
     }
   }
+}
+
+/** The reserved routes the build recorded; none recorded is a broken build. */
+function reservedOrThrow(nuxt: Parameters<typeof recordedReservedRoutes>[0]) {
+  const reserved = recordedReservedRoutes(nuxt);
+  if (!reserved)
+    throw new Error(
+      'duxt: Nitro was never configured, so its server routes are unknown. No bundle was published.'
+    );
+  return reserved;
 }

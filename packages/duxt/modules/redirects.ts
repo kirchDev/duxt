@@ -1,6 +1,5 @@
-import { existsSync, readdirSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { Nuxt } from '@nuxt/schema';
 import { readDuxtBuildConfig } from '../build/config/duxt-app-config';
 import {
@@ -101,9 +100,10 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
   );
 
   // `nitro:config` rather than `build:done`: route rules are read when Nitro is
-  // configured, and Content has filled the cache by then (it parses in its own
-  // `modules:done` listener, which runs earlier).
-  nuxt.hook('nitro:config', (nitro) => {
+  // configured — the prerenderer is created from this very config — and
+  // Content has filled the cache by then (it parses in its own `modules:done`
+  // listener, which runs earlier).
+  nuxt.hook('nitro:config', async (nitro) => {
     // Registered before anything can return: the readers import it whether
     // or not this site has a single redirect. Read lazily, at bundle time, so
     // what the content-bundles module adds later is in it.
@@ -117,6 +117,13 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
       sources.map((source) => source.collection)
     );
 
+    const reserved = await reservedRoutes(
+      nuxt,
+      await resolvedNitro(nuxt, nitro)
+    );
+    (nuxt as Nuxt & { _duxtReservedRoutes?: string[] })._duxtReservedRoutes =
+      reserved;
+
     if (!pages?.length) return;
 
     const rules = pageRedirectRules(
@@ -124,7 +131,7 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
       sources,
       editions,
       localeSegments(nuxt),
-      reservedRoutes(nuxt, nitro)
+      reserved
     );
 
     if (!Object.keys(rules).length) return;
@@ -199,116 +206,91 @@ export function pageRedirectRules(
   };
 }
 
-/** Where Nitro looks for handlers — the fields of its config the scan reads. */
-export interface NitroScanOptions {
-  scanDirs?: readonly string[];
-  apiDir?: string;
-  apiBaseURL?: string;
-  routesDir?: string;
-  /**
-   * The environments a handler's suffix may name and still be served: Nitro
-   * bundles a `.dev`/`.prod`/`.prerender`/`.<preset>` handler only where that
-   * condition holds. Absent, every suffix counts.
-   */
-  envs?: ReadonlySet<string>;
-}
-
 /**
- * The routes a set of server directories serves, as Nitro writes them. Read off
- * the files rather than from Nitro, because Nitro scans them after
- * `nitro:config`, where the redirect rules are written — so the scan below is
- * Nitro's own (`scanHandlers`/`scanServerRoutes` in nitropack 2): every scan
- * directory, `apiDir` under `apiBaseURL` and `routesDir` under `/`, each file
- * through `nitroHandler`. Anything looser left `(system)/health.get.ts`,
- * `status.get.prod.ts`, a route in an added scan directory and one under a
- * custom API base unreserved, and an edition redirect shadowed each (review
- * of #203).
- *
- * A handler counts only in the environments Nitro bundles it for (`envs`):
- * a `.dev` route is absent from a production server, and reserving it there
- * suppressed the redirect an old link was owed (review of #203, round 4).
+ * The slice of the Nitro instance the reservation reads: its resolved options.
+ * Structural, so the layer needs no `nitropack` types of its own.
  */
-export function serverRoutes(
-  dirs: readonly string[],
-  options: NitroScanOptions = {}
-): string[] {
-  const routes: string[] = [];
-
-  const walk = (root: string, dir: string, base: string) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const path = join(dir, entry.name);
-      if (entry.isDirectory()) {
-        walk(root, path, base);
-        continue;
-      }
-      // Nitro's own glob: `**/*.{js,mjs,cjs,ts,mts,cts,tsx,jsx}`.
-      if (!/\.(?:[cm]?[jt]s|[jt]sx)$/.test(entry.name)) continue;
-
-      const handler = nitroHandler(
-        relative(root, path).split(sep).join('/'),
-        base
-      );
-      if (handler.env && options.envs && !options.envs.has(handler.env))
-        continue;
-      routes.push(handler.route);
-    }
+export interface DuxtNitro {
+  options: {
+    dev?: boolean;
+    preset?: string;
+    scanDirs: string[];
+    ignore?: string[];
+    apiDir?: string;
+    apiBaseURL?: string;
+    routesDir?: string;
+    handlers?: readonly DuxtServerHandler[];
   };
-
-  for (const dir of new Set([...dirs, ...(options.scanDirs ?? [])])) {
-    for (const [folder, base] of [
-      [options.apiDir || 'api', options.apiBaseURL || '/api'],
-      [options.routesDir || 'routes', '/']
-    ] as const) {
-      const root = join(dir, folder);
-      if (existsSync(root)) walk(root, root, base);
-    }
-  }
-
-  return [...new Set(routes)];
+  logger?: unknown;
 }
 
-const nitroSuffix =
-  /(\.(?<method>connect|delete|get|head|options|patch|post|put|trace))?(\.(?<env>dev|prod|prerender))?$/;
+/** A handler as Nitro and Nuxt declare it: `env` is one condition or several. */
+export interface DuxtServerHandler {
+  route?: string;
+  middleware?: boolean;
+  env?: string | readonly string[];
+}
+
+/** What the reservation calls of Nitro: its option resolution and route scan. */
+export interface NitroScanner {
+  loadOptions(config: object): Promise<DuxtNitro['options']>;
+  scanServerRoutes(
+    nitro: never,
+    dir: string,
+    prefix?: string
+  ): Promise<DuxtServerHandler[]>;
+}
 
 /**
- * One file's handler, by Nitro's rule; `file` is relative, `/`-separated. A
- * route group `(name)/` vanishes, `[...]` becomes `**`, `[...rest]`
- * `**:rest`, `[param]` `:param`, then one method and one environment suffix
- * (`.get.prod`, `.prod`) come off the end and a trailing `index` goes.
+ * The `nitropack` this site's Nuxt builds with: resolved from Nuxt's own
+ * server builder (`@nuxt/nitro-server`), falling back to Nuxt itself, which
+ * carried Nitro before the builder was split out. Never the layer's own copy —
+ * it has none, and another version could scan by other rules.
  */
-export function nitroHandler(
-  file: string,
-  base: string
-): { route: string; method?: string; env?: string } {
-  let route = file
-    .replace(/\.[A-Za-z]+$/, '')
-    .replace(/\(([^(/\\]+)\)[/\\]/g, '')
-    .replace(/\[\.{3}]/g, '**')
-    .replace(/\[\.{3}(\w+)]/g, '**:$1')
-    .replace(/\[([^/\]]+)]/g, ':$1');
-  route = `/${base.replace(/^\/+|\/+$/g, '')}/${route}`
-    .replace(/\/{2,}/g, '/')
-    .replace(/(.)\/$/, '$1');
-  const suffix = route.match(nitroSuffix);
-  let method: string | undefined;
-  let env: string | undefined;
-  if (suffix?.index) {
-    route = route.slice(0, suffix.index);
-    method = suffix.groups?.method;
-    env = suffix.groups?.env;
-  }
-  return { route: route.replace(/\/index$/, '') || '/', method, env };
+export async function importNitropack(
+  nuxt: Pick<Nuxt, 'options'>
+): Promise<NitroScanner> {
+  const { importModule, tryResolveModule } = await import('nuxt/kit');
+  const nuxtEntry = await tryResolveModule('nuxt', [
+    nuxt.options.rootDir,
+    ...(nuxt.options.modulesDir ?? []),
+    fileURLToPath(import.meta.url)
+  ]);
+  const builder = nuxtEntry
+    ? await tryResolveModule('@nuxt/nitro-server', pathToFileURL(nuxtEntry))
+    : undefined;
+  return importModule<NitroScanner>('nitropack', {
+    url: [builder, nuxtEntry]
+      .filter((entry): entry is string => Boolean(entry))
+      .map((entry) => pathToFileURL(entry))
+  });
 }
 
-/** One file's route, by Nitro's rule — `nitroHandler` without the rest. */
-export const nitroRoute = (file: string, base: string) =>
-  nitroHandler(file, base).route;
+/**
+ * The Nitro options `config` resolves to — by Nitro's own `loadOptions`, the
+ * call `createNitro` makes with this same config right after `nitro:config`.
+ * The hook is the last moment a route rule can join the config (the
+ * prerenderer is built from it), and the only one before Nitro exists, so the
+ * resolution is run here rather than reimplemented: scan directories against
+ * Nitro's `srcDir`, `ignore`, the preset (review of #203, round 5).
+ */
+export async function resolvedNitro(
+  nuxt: Pick<Nuxt, 'options'>,
+  config: object,
+  scanner?: NitroScanner
+): Promise<DuxtNitro> {
+  const nitropack = scanner ?? (await importNitropack(nuxt));
+  return {
+    options: await nitropack.loadOptions({ ...config }),
+    logger: console
+  };
+}
 
 /**
  * The environments Nitro bundles a suffixed handler for, mirroring its own
- * condition set: `dev` or `prod`, the preset's name, and `prerender`. A
- * prerender handler counts in production too — its output is the static file
- * the production server then serves at that path.
+ * condition set: `dev` or `prod` and the preset's name. A `prerender` handler
+ * counts in production too — its output is the static file the production
+ * server then serves at that path.
  */
 export function nitroEnvs(dev: boolean, preset?: string): Set<string> {
   return new Set(
@@ -318,50 +300,73 @@ export function nitroEnvs(dev: boolean, preset?: string): Set<string> {
   );
 }
 
-type NitroHandlerEntry =
-  | { route?: string; middleware?: boolean; env?: string }
-  | undefined;
+/**
+ * The routes a list of handlers answers in `envs`, by Nitro's own filter: a
+ * handler with no environment always counts, one with several counts where
+ * any of them holds (review of #203, round 5). Middleware runs on every
+ * request and answers none of them by itself.
+ */
+export function servedRoutes(
+  handlers: readonly (DuxtServerHandler | undefined)[],
+  envs: ReadonlySet<string>
+): string[] {
+  const routes = handlers.flatMap((handler) => {
+    if (!handler?.route || handler.middleware) return [];
+    const conditions = (
+      Array.isArray(handler.env) ? handler.env : [handler.env]
+    ).filter(Boolean) as string[];
+    return conditions.length === 0 || conditions.some((env) => envs.has(env))
+      ? [handler.route]
+      : [];
+  });
+  return [...new Set(routes)];
+}
 
 /**
  * Every route the built site's server answers: the handlers modules and the
  * Nitro config register (`/mcp` and its own routes come from
- * `@nuxtjs/mcp-toolkit`) and the files Nitro scans — every layer's `server/`
- * directory and every `nitro.scanDirs` entry, under the configured `apiDir`,
- * `apiBaseURL` and `routesDir`. `nitro` is the config Nitro is being built
- * from: the `nitro:config` argument when there is one, the site's `nitro`
- * options otherwise.
+ * `@nuxtjs/mcp-toolkit`) and the files Nitro scans.
+ *
+ * THE SCAN IS NITRO'S OWN. `scanServerRoutes` from the `nitropack` the site
+ * builds with, over the options Nitro resolves (`resolvedNitro`), so they
+ * decide: scan directories resolved against Nitro's `srcDir`, every
+ * layer's `server/`, `apiDir` under `apiBaseURL`, `routesDir`, and
+ * `nitro.ignore`. Every hand-written copy of that scan fell short of one of
+ * them — route groups, environment suffixes, added scan directories, a custom
+ * API base, a relative scan directory, an ignored file — and an edition
+ * redirect shadowed a live handler, or a reserved dead one suppressed a
+ * redirect, each time (review of #203, rounds 2 to 5).
  */
-export function reservedRoutes(
-  nuxt: Nuxt,
-  nitro: NitroScanOptions & {
-    handlers?: readonly NitroHandlerEntry[];
-    preset?: string;
-  } = nuxt.options.nitro as never
-): string[] {
-  const envs = nitroEnvs(
-    nuxt.options.dev,
-    nitro?.preset ?? process.env.NITRO_PRESET
+export async function reservedRoutes(
+  nuxt: Pick<Nuxt, 'options'>,
+  nitro: DuxtNitro,
+  scanner?: NitroScanner
+): Promise<string[]> {
+  const { scanServerRoutes } = scanner ?? (await importNitropack(nuxt));
+  const scan = (dir: string, prefix?: string) =>
+    scanServerRoutes(nitro as never, dir, prefix);
+  const scanned = await Promise.all([
+    scan(nitro.options.apiDir || 'api', nitro.options.apiBaseURL || '/api'),
+    scan(nitro.options.routesDir || 'routes')
+  ]);
+  return servedRoutes(
+    [
+      ...scanned.flat(),
+      ...(nitro.options.handlers ?? []),
+      ...((nuxt.options.serverHandlers ?? []) as DuxtServerHandler[])
+    ],
+    nitroEnvs(nitro.options.dev ?? nuxt.options.dev, nitro.options.preset)
   );
-  return [
-    // Middleware runs on every request and answers none of them by itself.
-    ...[...(nuxt.options.serverHandlers ?? []), ...(nitro?.handlers ?? [])]
-      .filter(
-        (handler: NitroHandlerEntry) =>
-          handler &&
-          !handler.middleware &&
-          (!handler.env || envs.has(handler.env))
-      )
-      .map((handler) => handler!.route)
-      .filter(Boolean),
-    ...serverRoutes(
-      nuxt.options._layers.map(
-        (layer) =>
-          (layer.config as { serverDir?: string }).serverDir ??
-          join(layer.config.rootDir, 'server')
-      ),
-      { ...nitro, envs }
-    )
-  ] as string[];
+}
+
+/**
+ * The reserved routes `nitro:config` recorded for this Nuxt instance, for
+ * `duxt content pack`, which builds the site without bundling a server.
+ * Undefined until Nitro has been configured.
+ */
+export function recordedReservedRoutes(nuxt: Nuxt): string[] | undefined {
+  return (nuxt as Nuxt & { _duxtReservedRoutes?: string[] })
+    ._duxtReservedRoutes;
 }
 
 /** Every locale that appears as a URL segment; the default one does not. */
