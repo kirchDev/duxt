@@ -132,6 +132,43 @@ describe('the changelog type', () => {
     expect(pages[3]!.body).toContain('title: "v0.9.0"');
   });
 
+  it('orders pre-releases by SemVer precedence, numeric identifiers as numbers', () => {
+    const pages = parse(
+      [
+        '# Changelog',
+        '## 1.0.0-rc.2',
+        '## v1.0.0-rc.10',
+        '## 1.0.0',
+        '## 1.0.0-alpha',
+        '## 1.0.0-alpha.1',
+        '## 1.0.0-beta'
+      ].join('\n\n')
+    );
+
+    expect(
+      pages.slice(1).map((page) => /title: "([^"]+)"/.exec(page.body)?.[1])
+    ).toEqual([
+      'v1.0.0',
+      'v1.0.0-rc.10',
+      'v1.0.0-rc.2',
+      'v1.0.0-beta',
+      'v1.0.0-alpha.1',
+      'v1.0.0-alpha'
+    ]);
+  });
+
+  it('reads build metadata as a version, without letting it change the order', () => {
+    const pages = parse(
+      '# Changelog\n\n## 1.0.0+build.7\n\na\n\n## 2.0.0\n\nb\n'
+    );
+    const titles = pages
+      .slice(1)
+      .map((page) => /title: "([^"]+)"/.exec(page.body)?.[1]);
+
+    expect(titles).toEqual(['v2.0.0', 'v1.0.0+build.7']);
+    expect(pages[0]!.body).toContain('release: "v2.0.0"');
+  });
+
   it('keeps releases that are no semantic version as written, order and label', () => {
     const pages = parse('# Changelog\n\n## 1.2\n\nb\n\n## 1.10\n\na\n');
 

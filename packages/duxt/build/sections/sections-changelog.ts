@@ -45,11 +45,7 @@ import type {
   DuxtSectionPage,
   DuxtSectionType
 } from './sections-resolve';
-import {
-  compareVersionTags,
-  parseVersionTag,
-  slugify
-} from '../sources/sources-resolve';
+import { slugify } from '../sources/sources-resolve';
 
 /**
  * The names this type binds — PUBLIC SURFACE, so renaming one is a `feat!:`.
@@ -245,8 +241,8 @@ function parseChangelog(
   // Newest first by semantic version, whatever order the file wrote them in
   // and whether or not a heading carries the `v`. Only when every release IS a
   // version: a history of named releases keeps the order it was written in.
-  if (releases.every((entry) => parseVersionTag(entry.version))) {
-    releases.sort((a, b) => compareVersionTags(a.version, b.version));
+  if (releases.every((entry) => semver(entry.version))) {
+    releases.sort((a, b) => compareSemver(b.version, a.version));
   }
 
   const preamble = lines.slice(0, starts[0]?.line ?? lines.length);
@@ -578,9 +574,7 @@ function page(entry: Release, order: string): DuxtSectionPage {
  * semantic version (`1.2`, a calendar version).
  */
 export function label(version: string): string {
-  return /^\d/.test(version) && parseVersionTag(version)
-    ? `v${version}`
-    : version;
+  return /^\d/.test(version) && semver(version) ? `v${version}` : version;
 }
 
 /**
@@ -713,4 +707,73 @@ function component(
     ...(body ? [body] : []),
     fence
   ].join('\n');
+}
+
+/**
+ * A semantic version as SemVer 2.0.0 reads it: `MAJOR.MINOR.PATCH`, an optional
+ * pre-release and optional build metadata, with or without a leading `v`.
+ *
+ * Not the tag parser the sources use: a changelog heading may carry build
+ * metadata (`1.0.0+build.7`), and a pre-release has to be ordered by its
+ * identifiers — `rc.10` after `rc.2` — not as one string (#184).
+ */
+export function semver(
+  version: string
+): { core: [number, number, number]; pre: string[] } | undefined {
+  const match =
+    /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.exec(
+      version.trim()
+    );
+  if (!match) return undefined;
+
+  return {
+    core: [Number(match[1]), Number(match[2]), Number(match[3])],
+    pre: match[4] ? match[4].split('.') : []
+  };
+}
+
+/**
+ * SemVer precedence, ascending: a negative number when `a` is the older.
+ *
+ * Build metadata does not count, so two releases differing only in it compare
+ * equal and keep the order the file wrote them in (the sort is stable).
+ */
+export function compareSemver(a: string, b: string): number {
+  const left = semver(a)!;
+  const right = semver(b)!;
+
+  for (let index = 0; index < 3; index++) {
+    const difference = left.core[index]! - right.core[index]!;
+    if (difference) return difference;
+  }
+
+  // A release outranks its own pre-releases.
+  if (!left.pre.length || !right.pre.length) {
+    return right.pre.length - left.pre.length;
+  }
+
+  for (
+    let index = 0;
+    index < Math.max(left.pre.length, right.pre.length);
+    index++
+  ) {
+    const x = left.pre[index];
+    const y = right.pre[index];
+    // A longer set of identifiers outranks its own prefix.
+    if (x === undefined) return -1;
+    if (y === undefined) return 1;
+
+    const numeric = (value: string) => /^\d+$/.test(value);
+    if (numeric(x) && numeric(y)) {
+      const difference = Number(x) - Number(y);
+      if (difference) return difference;
+    } else if (numeric(x) !== numeric(y)) {
+      // Numeric identifiers rank below alphanumeric ones.
+      return numeric(x) ? -1 : 1;
+    } else if (x !== y) {
+      return x < y ? -1 : 1;
+    }
+  }
+
+  return 0;
 }
