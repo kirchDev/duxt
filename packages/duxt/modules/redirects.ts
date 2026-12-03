@@ -124,7 +124,7 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
       sources,
       editions,
       localeSegments(nuxt),
-      reservedRoutes(nuxt, nitro.handlers)
+      reservedRoutes(nuxt, nitro)
     );
 
     if (!Object.keys(rules).length) return;
@@ -199,21 +199,39 @@ export function pageRedirectRules(
   };
 }
 
+/** Where Nitro looks for handlers — the fields of its config the scan reads. */
+export interface NitroScanOptions {
+  scanDirs?: readonly string[];
+  apiDir?: string;
+  apiBaseURL?: string;
+  routesDir?: string;
+  /**
+   * The environments a handler's suffix may name and still be served: Nitro
+   * bundles a `.dev`/`.prod`/`.prerender`/`.<preset>` handler only where that
+   * condition holds. Absent, every suffix counts.
+   */
+  envs?: ReadonlySet<string>;
+}
+
 /**
  * The routes a set of server directories serves, as Nitro writes them. Read off
  * the files rather than from Nitro, because Nitro scans them after
- * `nitro:config`, where the redirect rules are written — so the file-to-route
- * rule below is Nitro's own (`scanServerRoutes` in nitropack 2), line for
- * line: a route group `(name)/` vanishes, `[...]` becomes `**`, `[...rest]`
- * `**:rest`, `[param]` `:param`, then one method and one environment suffix
- * (`.get.prod`, `.prod`) come off the end and a trailing `index` goes.
- * Anything looser left `(system)/health.get.ts` and `status.get.prod.ts`
- * unreserved, and an edition redirect shadowed both (review of #203).
+ * `nitro:config`, where the redirect rules are written — so the scan below is
+ * Nitro's own (`scanHandlers`/`scanServerRoutes` in nitropack 2): every scan
+ * directory, `apiDir` under `apiBaseURL` and `routesDir` under `/`, each file
+ * through `nitroHandler`. Anything looser left `(system)/health.get.ts`,
+ * `status.get.prod.ts`, a route in an added scan directory and one under a
+ * custom API base unreserved, and an edition redirect shadowed each (review
+ * of #203).
  *
- * Every environment counts: a `.dev` route is absent in production, but
- * reserving it costs at most one redirect a page could have had.
+ * A handler counts only in the environments Nitro bundles it for (`envs`):
+ * a `.dev` route is absent from a production server, and reserving it there
+ * suppressed the redirect an old link was owed (review of #203, round 4).
  */
-export function serverRoutes(dirs: readonly string[]): string[] {
+export function serverRoutes(
+  dirs: readonly string[],
+  options: NitroScanOptions = {}
+): string[] {
   const routes: string[] = [];
 
   const walk = (root: string, dir: string, base: string) => {
@@ -226,14 +244,20 @@ export function serverRoutes(dirs: readonly string[]): string[] {
       // Nitro's own glob: `**/*.{js,mjs,cjs,ts,mts,cts,tsx,jsx}`.
       if (!/\.(?:[cm]?[jt]s|[jt]sx)$/.test(entry.name)) continue;
 
-      routes.push(nitroRoute(relative(root, path).split(sep).join('/'), base));
+      const handler = nitroHandler(
+        relative(root, path).split(sep).join('/'),
+        base
+      );
+      if (handler.env && options.envs && !options.envs.has(handler.env))
+        continue;
+      routes.push(handler.route);
     }
   };
 
-  for (const dir of dirs) {
+  for (const dir of new Set([...dirs, ...(options.scanDirs ?? [])])) {
     for (const [folder, base] of [
-      ['routes', '/'],
-      ['api', '/api']
+      [options.apiDir || 'api', options.apiBaseURL || '/api'],
+      [options.routesDir || 'routes', '/']
     ] as const) {
       const root = join(dir, folder);
       if (existsSync(root)) walk(root, root, base);
@@ -246,8 +270,16 @@ export function serverRoutes(dirs: readonly string[]): string[] {
 const nitroSuffix =
   /(\.(?<method>connect|delete|get|head|options|patch|post|put|trace))?(\.(?<env>dev|prod|prerender))?$/;
 
-/** One file's route, by Nitro's rule; `file` is relative, `/`-separated. */
-export function nitroRoute(file: string, base: string): string {
+/**
+ * One file's handler, by Nitro's rule; `file` is relative, `/`-separated. A
+ * route group `(name)/` vanishes, `[...]` becomes `**`, `[...rest]`
+ * `**:rest`, `[param]` `:param`, then one method and one environment suffix
+ * (`.get.prod`, `.prod`) come off the end and a trailing `index` goes.
+ */
+export function nitroHandler(
+  file: string,
+  base: string
+): { route: string; method?: string; env?: string } {
   let route = file
     .replace(/\.[A-Za-z]+$/, '')
     .replace(/\(([^(/\\]+)\)[/\\]/g, '')
@@ -258,25 +290,67 @@ export function nitroRoute(file: string, base: string): string {
     .replace(/\/{2,}/g, '/')
     .replace(/(.)\/$/, '$1');
   const suffix = route.match(nitroSuffix);
-  if (suffix?.index) route = route.slice(0, suffix.index);
-  return route.replace(/\/index$/, '') || '/';
+  let method: string | undefined;
+  let env: string | undefined;
+  if (suffix?.index) {
+    route = route.slice(0, suffix.index);
+    method = suffix.groups?.method;
+    env = suffix.groups?.env;
+  }
+  return { route: route.replace(/\/index$/, '') || '/', method, env };
 }
 
+/** One file's route, by Nitro's rule — `nitroHandler` without the rest. */
+export const nitroRoute = (file: string, base: string) =>
+  nitroHandler(file, base).route;
+
 /**
- * Every route the built site's server answers: the handlers modules register
- * (`/mcp` and its own routes come from `@nuxtjs/mcp-toolkit`) and the files in
- * every layer's `server/` directory.
+ * The environments Nitro bundles a suffixed handler for, mirroring its own
+ * condition set: `dev` or `prod`, the preset's name, and `prerender`. A
+ * prerender handler counts in production too — its output is the static file
+ * the production server then serves at that path.
+ */
+export function nitroEnvs(dev: boolean, preset?: string): Set<string> {
+  return new Set(
+    [dev ? 'dev' : 'prod', 'prerender', preset].filter((env): env is string =>
+      Boolean(env)
+    )
+  );
+}
+
+type NitroHandlerEntry =
+  | { route?: string; middleware?: boolean; env?: string }
+  | undefined;
+
+/**
+ * Every route the built site's server answers: the handlers modules and the
+ * Nitro config register (`/mcp` and its own routes come from
+ * `@nuxtjs/mcp-toolkit`) and the files Nitro scans — every layer's `server/`
+ * directory and every `nitro.scanDirs` entry, under the configured `apiDir`,
+ * `apiBaseURL` and `routesDir`. `nitro` is the config Nitro is being built
+ * from: the `nitro:config` argument when there is one, the site's `nitro`
+ * options otherwise.
  */
 export function reservedRoutes(
   nuxt: Nuxt,
-  handlers:
-    | readonly ({ route?: string; middleware?: boolean } | undefined)[]
-    | undefined = nuxt.options.serverHandlers
+  nitro: NitroScanOptions & {
+    handlers?: readonly NitroHandlerEntry[];
+    preset?: string;
+  } = nuxt.options.nitro as never
 ): string[] {
+  const envs = nitroEnvs(
+    nuxt.options.dev,
+    nitro?.preset ?? process.env.NITRO_PRESET
+  );
   return [
     // Middleware runs on every request and answers none of them by itself.
-    ...(handlers ?? [])
-      .filter((handler) => handler && !handler.middleware)
+    ...[...(nuxt.options.serverHandlers ?? []), ...(nitro?.handlers ?? [])]
+      .filter(
+        (handler: NitroHandlerEntry) =>
+          handler &&
+          !handler.middleware &&
+          (!handler.env || envs.has(handler.env))
+      )
       .map((handler) => handler!.route)
       .filter(Boolean),
     ...serverRoutes(
@@ -284,7 +358,8 @@ export function reservedRoutes(
         (layer) =>
           (layer.config as { serverDir?: string }).serverDir ??
           join(layer.config.rootDir, 'server')
-      )
+      ),
+      { ...nitro, envs }
     )
   ] as string[];
 }

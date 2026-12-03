@@ -249,4 +249,57 @@ describe('reservedRoutes', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+  // Review of #203, round 4: Nitro's own scan configuration decides what it
+  // serves, and a handler counts only where Nitro bundles it.
+  it("reserves what Nitro's scan config serves, in the environment it runs in", () => {
+    const dir = mkdtempSync(join(tmpdir(), 'duxt-reserved-config-'));
+    try {
+      for (const file of [
+        'extra/routes/metrics.get.ts',
+        'server/backend/pulse.get.ts',
+        'server/routes/preview.get.dev.ts',
+        'server/routes/sitemap.prerender.ts'
+      ]) {
+        mkdirSync(dirname(join(dir, file)), { recursive: true });
+        writeFileSync(join(dir, file), '');
+      }
+      const nuxt = (dev: boolean) =>
+        ({
+          options: {
+            dev,
+            serverHandlers: [
+              { route: '/hot', env: 'dev' },
+              { route: '/edge', env: 'cloudflare-module' }
+            ],
+            _layers: [{ config: { rootDir: dir } }]
+          }
+        }) as unknown as Parameters<typeof reservedRoutes>[0];
+      const nitro = {
+        scanDirs: [join(dir, 'extra')],
+        apiDir: 'backend',
+        apiBaseURL: '/backend'
+      };
+
+      expect(reservedRoutes(nuxt(false), nitro).sort()).toEqual([
+        '/backend/pulse',
+        '/metrics',
+        '/sitemap'
+      ]);
+      expect(
+        reservedRoutes(nuxt(true), {
+          ...nitro,
+          preset: 'cloudflare-module'
+        }).sort()
+      ).toEqual([
+        '/backend/pulse',
+        '/edge',
+        '/hot',
+        '/metrics',
+        '/preview',
+        '/sitemap'
+      ]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
