@@ -427,7 +427,8 @@ async function closed(page: Page): Promise<boolean> {
 }
 
 /**
- * Open the dialog: the shortcut first, the header's own trigger as the fallback.
+ * Open the dialog: the shortcut first, the visible trigger as the fallback —
+ * the sidebar head's from lg up on a page with a sidebar, else the header's.
  *
  * ONE keystroke, not one per modifier. The binding accepts `metaKey || ctrlKey`
  * as the same chord and toggles, so a second chord pressed while a slow runner
@@ -443,7 +444,9 @@ async function open(page: Page) {
 
   if (!(await page.locator('[role="dialog"]').count())) {
     const trigger = page
-      .locator('header button:has(kbd)')
+      .locator(
+        'header button:has(kbd), [data-duxt-sidebar-head] button:has(kbd)'
+      )
       .filter({ visible: true })
       .first();
 

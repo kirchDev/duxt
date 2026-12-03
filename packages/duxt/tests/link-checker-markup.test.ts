@@ -122,6 +122,7 @@ function component(
     useDuxtSection: () => ({ items: vue.ref([]) }),
     useDuxtThemeToggle: () => ({ toggle: () => {} }),
     useDuxtVersion: () => ({ switchable: false }),
+    duxtSidebarHeadKey: Symbol('duxt-sidebar-head'),
     useRoute: () => ({ fullPath: '/demo/v1/guide' }),
     buildSheetNavigation: () => ({ entries: [], sections: [] }),
     sectionsInEdition: () => [],
