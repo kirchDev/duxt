@@ -39,16 +39,23 @@ const contains = (item: ContentNavigationItem): boolean =>
 
 // `default-open` is the INITIAL state of an uncontrolled collapsible: read once
 // and never again, so arriving in a collapsed group by search, a deep link or
-// the back button left it shut. The open state therefore belongs to the route —
-// but a group the reader closes by hand must stay closed, so the route only
-// forces it open when it moves into that group.
+// the back button left it shut. The open state therefore belongs to the route:
+// every arrival opens the folder holding the page and folds the others, the
+// rule section groups follow too. What the reader folds or opens by hand holds
+// until the next arrival.
 const open = ref<Record<string, boolean>>({});
 
-watchEffect(() => {
-  for (const item of props.items) {
-    if (item.path && contains(item)) open.value[item.path] = true;
-  }
-});
+watch(
+  [path, () => props.items],
+  () => {
+    open.value = Object.fromEntries(
+      props.items
+        .filter((item) => item.path && contains(item))
+        .map((item) => [item.path!, true])
+    );
+  },
+  { immediate: true }
+);
 
 function isOpen(item: ContentNavigationItem) {
   return open.value[item.path ?? ''] ?? false;

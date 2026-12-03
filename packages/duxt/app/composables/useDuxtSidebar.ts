@@ -37,13 +37,19 @@ export function useDuxtSidebar(
       : []
   );
 
-  // A tree of one page has nothing to navigate: the column would list the
-  // page the reader is on. A picker alone does not earn a sidebar either — on
-  // a single-page section the header keeps search and the version, and holds
-  // the picker beside them (#195).
+  // Something to navigate earns the column: groups, a picker, or a tree of
+  // more than one page.
   const visible = computed(
-    () => groups.value.length > 0 || items.value.length > 1
+    () =>
+      groups.value.length > 0 ||
+      picker.value.length > 0 ||
+      items.value.length > 1
   );
 
-  return { items, groups, picker, current, collapsible, visible };
+  // Search and the version move into the head only where the page's own tree
+  // has more than one page. On a single-page section the header keeps both,
+  // in either mode, and the column holds just the picker or the groups (#195).
+  const controls = computed(() => visible.value && items.value.length > 1);
+
+  return { items, groups, picker, current, collapsible, visible, controls };
 }

@@ -8,7 +8,7 @@ const props = defineProps<{ label?: string }>();
 const duxt = useDuxtConfig();
 const path = useDuxtPath();
 const { data: navigation } = await useDuxtNavigation();
-const { items, groups, picker, current, collapsible } =
+const { items, groups, picker, current, collapsible, controls } =
   useDuxtSidebar(navigation);
 
 const sectionKey = (section: DuxtSection) =>
@@ -41,15 +41,24 @@ watch(
     class="flex max-h-full min-h-0 flex-col"
     :aria-label="props.label || undefined"
   >
-    <div data-duxt-sidebar-head class="flex shrink-0 flex-col gap-2 pe-2 pb-4">
+    <div
+      v-if="picker.length || controls"
+      data-duxt-sidebar-head
+      class="flex shrink-0 flex-col gap-2 pe-2 pb-4"
+    >
       <DuxtSectionPicker v-if="picker.length" :sections="picker" :current />
 
-      <DuxtSearch />
+      <template v-if="controls">
+        <DuxtSearch />
 
-      <DuxtVersion v-if="duxt.version" variant="block" />
+        <DuxtVersion v-if="duxt.version" variant="block" />
+      </template>
     </div>
 
-    <div class="min-h-0 flex-1 overflow-y-auto border-t pt-4 pe-2">
+    <div
+      class="min-h-0 flex-1 overflow-y-auto pe-2"
+      :class="{ 'border-t pt-4': picker.length || controls }"
+    >
       <div v-if="groups.length" class="text-[13px]">
         <ul class="space-y-3">
           <li

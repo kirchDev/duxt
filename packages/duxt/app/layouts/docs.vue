@@ -1,10 +1,10 @@
 <script setup lang="ts">
 const { data: navigation } = await useDuxtNavigation();
 
-const { visible } = useDuxtSidebar(navigation);
+const { visible, controls } = useDuxtSidebar(navigation);
 
 // The header reads this to leave search and the version to the sidebar head.
-provide(duxtSidebarHeadKey, visible);
+provide(duxtSidebarHeadKey, controls);
 
 // The header the sticky columns hang under, handed down as a variable so the
 // columns here and the contents column `pages/[...slug].vue` draws read one

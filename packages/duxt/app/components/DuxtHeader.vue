@@ -92,15 +92,7 @@ const { switchable } = useDuxtVersion();
 // A layout with a sidebar head carries search and the version there from lg
 // up, beside the tree they change. Below lg the sidebar is gone, and a page
 // without one never had it, so the header keeps both in those cases.
-const head = inject(duxtSidebarHeadKey, undefined);
-const sidebarHead = computed(() => head?.value ?? false);
-
-// A docs layout whose page has no sidebar — a single-page section — still has
-// sections to switch between, so the picker moves up here beside the brand.
-// Only under a layout that provides the key: the landing page and the wiki
-// layout are not in a section the picker could name.
-const { picker, current: currentSection } = useDuxtSidebar(navigation);
-const headerPicker = computed(() => (head && !head.value ? picker.value : []));
+const sidebarHead = inject(duxtSidebarHeadKey, ref(false));
 
 const sheetOpen = ref(false);
 const route = useRoute();
@@ -339,14 +331,6 @@ function current(to?: string) {
         >
           <DuxtBrand />
         </NuxtLink>
-
-        <div v-if="headerPicker.length" class="ms-2 hidden lg:block">
-          <DuxtSectionPicker
-            :sections="headerPicker"
-            :current="currentSection"
-            variant="header"
-          />
-        </div>
       </div>
 
       <!-- One middle column, two occupants. The links go at the same width the
