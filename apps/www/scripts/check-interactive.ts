@@ -815,6 +815,85 @@ try {
   console.log(
     'Bruno: the shared request lifecycle returns a bounded response.'
   );
+
+  // Below `xl` the client is a drawer (#197): it opens, sends a real request
+  // to `/demo/echo` on this origin, closes, and closing aborts what it sent.
+  const phone = await browser.newPage({
+    viewport: { width: 412, height: 900 }
+  });
+  try {
+    const operation = '/demo/openapi/demo/echoconsignment';
+    await phone.goto(`${origin}${operation}`);
+    await hydrated(phone);
+    const drawer = phone.locator('[data-duxt-try-it-drawer]');
+    const openDrawer = async () => {
+      await phone
+        .locator('[data-duxt-try-it-bar]')
+        .getByRole('button', { name: 'Try it' })
+        .click();
+      await drawer.waitFor();
+      const credentials = drawer.locator('input[type="password"]');
+      if (await credentials.count())
+        await credentials.first().fill('ephemeral-test-token');
+    };
+    await openDrawer();
+    const echoed = phone.waitForResponse((response) =>
+      new URL(response.url()).pathname.startsWith('/demo/echo')
+    );
+    await drawer.getByRole('button', { name: 'Send', exact: true }).click();
+    const echo = await echoed;
+    assert.equal(
+      new URL(echo.url()).origin,
+      origin,
+      'The drawer sends to /demo/echo on its own origin'
+    );
+    await drawer
+      .getByRole('tab', { name: 'Response', selected: true })
+      .waitFor();
+    await drawer
+      .getByRole('status')
+      .filter({ hasText: String(echo.status()) })
+      .waitFor();
+    await phone.keyboard.press('Escape');
+    await drawer.waitFor({ state: 'detached' });
+
+    await phone.evaluate((apiOrigin) => {
+      const original = window.fetch;
+      window.fetch = (input, init) =>
+        new URL(
+          typeof input === 'string'
+            ? input
+            : input instanceof URL
+              ? input.href
+              : input.url,
+          window.location.href
+        ).pathname.includes('/demo/echo')
+          ? original(apiOrigin, init)
+          : original(input, init);
+    }, apiOrigin);
+    mode = 'stall';
+    const beforeClose = disconnected;
+    const sent = requests;
+    await openDrawer();
+    await drawer.getByRole('button', { name: 'Send', exact: true }).click();
+    assert.ok(
+      await eventually(() => requests > sent),
+      'The drawer starts a real request'
+    );
+    await drawer.getByRole('button', { name: 'Cancel', exact: true }).waitFor();
+    await phone.keyboard.press('Escape');
+    await drawer.waitFor({ state: 'detached' });
+    assert.ok(
+      await eventually(() => disconnected > beforeClose),
+      'Closing the drawer aborts its request'
+    );
+    mode = 'large';
+  } finally {
+    await phone.close();
+  }
+  console.log(
+    'Try-it drawer: opens, sends to /demo/echo, closes, and closing aborts.'
+  );
 } catch (error) {
   if (server.stderr().trim())
     console.error(server.stderr().trim().slice(-4000));
