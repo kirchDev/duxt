@@ -1,7 +1,8 @@
 <script setup lang="ts">
-// The second navbar row: top-level sections of the documentation, each an
-// entry point into a part of the tree. nuxt.com's docs read this way, and it
-// keeps the sidebar showing one section instead of everything at once.
+// A row of the top-level sections, each an entry point into a part of the
+// tree. The layer's own layouts no longer draw it — the sections live in the
+// sidebar (`duxt.sidebar.sections`) — but a layout of the site's may still
+// place it, and the wiki layout does.
 const path = useDuxtPath();
 const localeLink = useDuxtLink();
 

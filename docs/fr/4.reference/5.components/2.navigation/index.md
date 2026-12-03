@@ -1,11 +1,11 @@
 ---
 title: Navigation
-description: Se déplacer — la rangée des sections, la barre latérale, le fil d’Ariane, le sommaire et précédent/suivant.
+description: Se déplacer — la barre latérale, le fil d’Ariane, le sommaire et précédent/suivant.
 icon: lucide:compass
 ---
 
-Six composants sur un seul arbre. La rangée des sections nomme ses parties de
-premier niveau, la barre latérale parcourt la branche où se trouve le lecteur,
+Six composants sur un seul arbre. La barre latérale nomme ses parties de
+premier niveau et parcourt la branche où se trouve le lecteur,
 et les trois derniers répondent à « où suis-je » et « qu’est-ce qui vient
 ensuite ».
 

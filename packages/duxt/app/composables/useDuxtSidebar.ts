@@ -1,0 +1,55 @@
+import type { ContentNavigationItem } from '@nuxt/content';
+import type { Ref } from 'vue';
+
+/**
+ * What the sidebar shows, in the mode the site chose (`duxt.sidebar`).
+ *
+ * `groups` and `picker` only apply while the page is inside one of the area's
+ * sections. A page outside them — a folder `sections` does not list — keeps
+ * the branch it is in, as it always has, and so does a site without
+ * `sections`, whose groups are its folders.
+ */
+export function useDuxtSidebar(
+  navigation: Ref<ContentNavigationItem[] | null | undefined>
+) {
+  const duxt = useDuxtConfig();
+  const path = useDuxtPath();
+  const { items } = useDuxtSection(navigation);
+  const { sections } = useDuxtSectionRow();
+
+  const mode = computed(() => duxt.sidebar?.sections ?? 'picker');
+  const collapsible = computed(() => duxt.sidebar?.collapsible !== false);
+
+  // A section with a menu is its links: the picker and the groups list what a
+  // reader can land on.
+  const entries = computed(() => menuLinks(sections.value));
+  const current = computed(() => currentSection(entries.value, path.value));
+
+  const groups = computed(() =>
+    mode.value === 'groups' && current.value
+      ? sidebarGroups(navigation.value ?? [], entries.value)
+      : []
+  );
+
+  const picker = computed(() =>
+    mode.value === 'picker' && current.value && entries.value.length > 1
+      ? entries.value
+      : []
+  );
+
+  // Something to navigate earns the column: groups, a picker, or a tree of
+  // more than one page.
+  const visible = computed(
+    () =>
+      groups.value.length > 0 ||
+      picker.value.length > 0 ||
+      items.value.length > 1
+  );
+
+  // Search and the version move into the head only where the page's own tree
+  // has more than one page. On a single-page section the header keeps both,
+  // in either mode, and the column holds just the picker or the groups (#195).
+  const controls = computed(() => visible.value && items.value.length > 1);
+
+  return { items, groups, picker, current, collapsible, visible, controls };
+}

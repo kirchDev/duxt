@@ -9,8 +9,8 @@ prop at all: they read
 [`useDuxtConfig()`](/reference/composables/config-and-content/use-duxt-config),
 so what they draw is what the config says.
 
-The row of sections under the navbar is
-[`DuxtSections`](/reference/components/navigation/duxt-sections), filed with the
+The sidebar, with the sections, search and the version in its head, is
+[`DuxtSidebar`](/reference/components/navigation/duxt-sidebar), filed with the
 navigation — it names the parts of the documentation tree, which is navigating,
 not framing.
 
