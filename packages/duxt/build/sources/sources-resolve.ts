@@ -101,6 +101,12 @@ export interface DuxtSource {
    * prefixes at once, and the resolver says so rather than picking one.
    */
   version?: string;
+  /**
+   * Serve this `version` without a version prefix, as a ref's `default`
+   * does. For a source whose versions are its own line — an edition on its
+   * own version axis (#194) — where the list's `defaultRef` names another.
+   */
+  default?: boolean;
   /** Shown in the version switcher and used in the URL; defaults to the ref. */
   label?: string;
   /**
@@ -751,6 +757,7 @@ export function resolveSources(
     const isDefault =
       !name ||
       (ref && typeof ref === 'object' && Boolean(ref.default)) ||
+      (!effectiveRef && source.default === true) ||
       name === defaultRef;
 
     const segments: string[] = [];
