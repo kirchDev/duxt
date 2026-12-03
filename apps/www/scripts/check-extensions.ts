@@ -113,8 +113,24 @@ try {
     new URL(ignored.headers.get('location') ?? '', origin).pathname,
     '/php/ignored'
   );
-  // A route in a relative scan directory is served, so it keeps its URL.
+  // So is a prerender-only handler nobody scheduled (#203, round 6).
+  const unscheduled = await fetch(`${origin}/unscheduled`, {
+    redirect: 'manual'
+  });
+  assert.equal(
+    unscheduled.status,
+    301,
+    '/unscheduled redirects: its prerender handler was never scheduled'
+  );
+  assert.equal(
+    new URL(unscheduled.headers.get('location') ?? '', origin).pathname,
+    '/php/unscheduled'
+  );
+  // A route in a relative scan directory is served, so it keeps its URL, as
+  // do a Nitro module's handler and a scheduled prerender handler's file.
   for (const [path, body] of [
+    ['/late', 'edition-fixture-late'],
+    ['/scheduled', 'edition-fixture-scheduled'],
     ['/health', 'edition-fixture-health'],
     ['/status', 'edition-fixture-status'],
     ['/metrics', 'edition-fixture-metrics']
