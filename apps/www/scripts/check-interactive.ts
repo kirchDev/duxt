@@ -126,6 +126,86 @@ try {
   console.log(
     'Wiki demo: inline contents keyboard controls, category navigation and authored German link to visible English fallback passed.'
   );
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${origin}/getting-started`);
+  await hydrated(page);
+  await page.locator('[data-duxt-sidebar-head] button:has(kbd)').waitFor();
+  assert.equal(
+    await page
+      .locator('header button:has(kbd)')
+      .filter({ visible: true })
+      .count(),
+    0,
+    'Search leaves the header where the sidebar head carries it'
+  );
+  const group = (to: string) =>
+    page.locator(`[data-duxt-sidebar-group="${to}"]`);
+  async function opened(label: string, closed: string) {
+    await page.waitForFunction(
+      ([open, shut]) => {
+        const of = (name: string) =>
+          [...document.querySelectorAll('[data-duxt-sidebar-group] button')]
+            .find((button) => button.textContent?.trim() === name)
+            ?.getAttribute('data-state');
+        return of(open) === 'open' && of(shut) === 'closed';
+      },
+      [label, closed]
+    );
+  }
+  await opened('Get started', 'Concepts');
+  const concepts = group('/concepts').getByRole('button', {
+    name: 'Concepts',
+    exact: true
+  });
+  await concepts.click();
+  assert.equal(await concepts.getAttribute('data-state'), 'open');
+  // Arrival by a link inside another group opens that group, and only it.
+  await group('/concepts').locator('a[href^="/concepts/"]').first().click();
+  await page.waitForURL((url) => url.pathname.startsWith('/concepts/'));
+  await opened('Concepts', 'Get started');
+  // The back button is an arrival too.
+  await page.goBack();
+  await page.waitForURL((url) => url.pathname === '/getting-started');
+  await opened('Get started', 'Concepts');
+  // And a deep link.
+  await page.goto(`${origin}/reference/configuration`);
+  await hydrated(page);
+  await opened('Reference', 'Get started');
+  // The other two shapes, in requests of their own: duxt.app itself uses
+  // groups, and the fixture layer renders a request in another mode.
+  await page.goto(`${origin}/getting-started?fixture-sidebar=picker`);
+  await hydrated(page);
+  const picker = page.locator('[data-duxt-section-picker]');
+  await picker.waitFor();
+  assert.equal(await page.locator('[data-duxt-sidebar-group]').count(), 0);
+  await picker.click();
+  await page.getByRole('menuitem', { name: 'Concepts', exact: true }).click();
+  await page.waitForURL((url) => url.pathname.startsWith('/concepts'));
+  await page.waitForFunction(() =>
+    document
+      .querySelector('[data-duxt-section-picker]')
+      ?.textContent?.includes('Concepts')
+  );
+  await page.goto(`${origin}/reference/configuration?fixture-sidebar=fixed`);
+  await hydrated(page);
+  await page.locator('[data-duxt-sidebar-group]').first().waitFor();
+  // The group itself has no toggle; folders inside it still fold.
+  assert.equal(
+    await page.locator('[data-duxt-sidebar-group] > [data-state]').count(),
+    0,
+    'Groups that cannot fold draw no toggle'
+  );
+  assert.ok(
+    (await page.locator('[data-duxt-sidebar-group] > p').count()) > 1,
+    'Groups that cannot fold draw their label as a heading'
+  );
+  assert.ok(
+    await group('/reference').locator('a').first().isVisible(),
+    'Every group is open when groups cannot fold'
+  );
+  console.log(
+    'Sidebar head: search beside the tree, groups opening on arrival by link, back button and deep link, the section picker, and groups that cannot fold passed.'
+  );
   await page.goto(`${origin}/demo/diagrams`);
   await hydrated(page);
   await page.waitForFunction(
