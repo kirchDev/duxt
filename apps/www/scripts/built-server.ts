@@ -17,11 +17,11 @@
  *    server as `localhost` do, and binding them to `127.0.0.1` instead would
  *    move them off an address `localhost` may resolve past.
  */
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const entry = join(
   dirname(fileURLToPath(import.meta.url)),
@@ -31,9 +31,31 @@ const entry = join(
   'index.mjs'
 );
 
-const signalProbe = pathToFileURL(
-  join(dirname(fileURLToPath(import.meta.url)), 'server-signal-probe.ts')
-).href;
+const witnessScript = join(
+  dirname(fileURLToPath(import.meta.url)),
+  'signal-witness.py'
+);
+
+/**
+ * The command that starts the server: through `signal-witness.py` where it can
+ * run — Linux with a `python3` whose `signal` module has `sigwaitinfo` — so an
+ * unexpected shutdown names the process that signalled it (#180). Anywhere else
+ * the server starts directly, as it always did, and reports nothing.
+ */
+let witnessRuns: boolean | undefined;
+function command(witness: boolean): [string, string[]] {
+  const node: [string, string[]] = [process.execPath, [entry]];
+  if (!witness || process.platform !== 'linux') return node;
+  witnessRuns ??=
+    spawnSync(
+      'python3',
+      ['-c', 'import signal; signal.sigwaitinfo; signal.pthread_sigmask'],
+      { stdio: 'ignore', timeout: 5000 }
+    ).status === 0;
+  return witnessRuns
+    ? ['python3', [witnessScript, process.execPath, entry]]
+    : node;
+}
 
 export interface BuiltServerOptions {
   port: number;
@@ -43,6 +65,11 @@ export interface BuiltServerOptions {
   env?: NodeJS.ProcessEnv;
   /** How long the announcement may take, in milliseconds. */
   timeout?: number;
+  /**
+   * Start through `signal-witness.py` where it can run (default). `false` makes
+   * `child` the server itself, for a caller that reads its `/proc` entry.
+   */
+  witness?: boolean;
 }
 
 export interface BuiltServer {
@@ -64,7 +91,8 @@ export function startBuiltServer({
   port,
   origin,
   env = {},
-  timeout = 30_000
+  timeout = 30_000,
+  witness = true
 }: BuiltServerOptions): BuiltServer {
   // Content restores collection dumps on first use. Two checks sharing the
   // runtime SQLite file can interleave table restoration and serve false 404s.
@@ -97,8 +125,8 @@ export function startBuiltServer({
   const localLibsql =
     adapter === 'libsql' && (!databaseUrl || databaseUrl.startsWith('file:'));
 
-  // Preloaded so an unexpected shutdown says which signal ended it (#180).
-  const child = spawn(process.execPath, ['--import', signalProbe, entry], {
+  const [executable, args] = command(witness);
+  const child = spawn(executable, args, {
     env: {
       ...process.env,
       PORT: String(port),
