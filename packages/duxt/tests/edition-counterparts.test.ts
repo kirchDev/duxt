@@ -1,10 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import {
   counterpartEntry,
+  counterpartTarget,
+  type EditionPage,
   editionCounterparts,
   type EditionCounterparts,
   type CounterpartSource
 } from '../build/sources/edition-counterparts';
+
+/** Every option a page offers a reader whose chain is `chain`. */
+function resolved(
+  entry: EditionPage | undefined,
+  chain: { locale?: string }[] = [{}]
+) {
+  if (!entry) return undefined;
+  return Object.fromEntries(
+    Object.keys(entry.targets).map((edition) => [
+      edition,
+      counterpartTarget(entry, edition, chain)
+    ])
+  );
+}
 
 // PHP unversioned (the main edition), Go on `v2`/`v1`, Rust on `1.x`/`0.x`:
 // three editions on different version axes (#194).
@@ -84,30 +100,30 @@ describe('editionCounterparts', () => {
   const table = editionCounterparts(pages, sources, editions);
 
   it('takes the same path where the other edition has it', () => {
-    expect(table['/php/install']!['']!.targets).toEqual({
+    expect(resolved(table['/php/install']!['']!)).toEqual({
       go: { to: '/go/install', exact: true },
       rust: { to: '/rust/install', exact: true }
     });
   });
 
   it('takes a declared counterpart first, one way only', () => {
-    expect(table['/php/guide/models']!['']!.targets.go).toEqual({
+    expect(resolved(table['/php/guide/models']!['']!)!.go).toEqual({
       to: '/go/orm/models',
       exact: true
     });
     // Go's page declares nothing, so PHP has no page at `orm/models`.
-    expect(table['/go/orm/models']!['']!.targets.php).toEqual({
+    expect(resolved(table['/go/orm/models']!['']!)!.php).toEqual({
       to: '/php',
       exact: false
     });
   });
 
   it('falls back to the nearest parent, then the start page', () => {
-    expect(table['/php/guide/models']!['']!.targets.rust).toEqual({
+    expect(resolved(table['/php/guide/models']!['']!)!.rust).toEqual({
       to: '/rust/guide',
       exact: false
     });
-    expect(table['/php/only-php']!['']!.targets).toEqual({
+    expect(resolved(table['/php/only-php']!['']!)).toEqual({
       go: { to: '/go', exact: false },
       rust: { to: '/rust', exact: false }
     });
@@ -115,18 +131,18 @@ describe('editionCounterparts', () => {
 
   it("always targets the other edition's default version", () => {
     // From Go's old `v1`, by its path inside the edition: `guide/models`.
-    expect(table['/go/v1/guide/models']!['']!.targets).toEqual({
+    expect(resolved(table['/go/v1/guide/models']!['']!)).toEqual({
       php: { to: '/php/guide/models', exact: true },
       rust: { to: '/rust/guide', exact: false }
     });
-    expect(table['/rust/0.x']!['']!.targets.go).toEqual({
+    expect(resolved(table['/rust/0.x']!['']!)!.go).toEqual({
       to: '/go',
       exact: true
     });
   });
 
   it("reads a generated section's path inside its edition", () => {
-    expect(table['/php/api/users']!['']!.targets.go).toEqual({
+    expect(resolved(table['/php/api/users']!['']!)!.go).toEqual({
       to: '/go',
       exact: false
     });
@@ -142,9 +158,11 @@ describe('editionCounterparts', () => {
 
   it('lands on a configured fallback before the start page', () => {
     expect(
-      editionCounterparts(pages, sources, editions, { go: 'install' })[
-        '/php/only-php'
-      ]!['']!.targets.go
+      resolved(
+        editionCounterparts(pages, sources, editions, { go: 'install' })[
+          '/php/only-php'
+        ]!['']
+      )!.go
     ).toEqual({ to: '/go/install', exact: false });
   });
 
@@ -228,15 +246,17 @@ describe('editionCounterparts', () => {
       page('go_en', '/go/models'),
       page('go_fr', '/go/orm/models')
     ];
+    const en = [{ locale: 'en' }];
+    const fr = [{ locale: 'fr' }, { locale: 'en' }];
     for (const order of [rows, [...rows].reverse()]) {
       const table = editionCounterparts(order, localised, ['php', 'go']);
-      expect(table['/php/models']!.en).toMatchObject({
-        title: 'Models',
-        targets: { go: { to: '/go/models', exact: true } }
+      expect(table['/php/models']!.en!.title).toBe('Models');
+      expect(resolved(table['/php/models']!.en, en)).toEqual({
+        go: { to: '/go/models', exact: true }
       });
-      expect(table['/php/models']!.fr).toMatchObject({
-        title: 'Modèles',
-        targets: { go: { to: '/go/orm/models', exact: true } }
+      expect(table['/php/models']!.fr!.title).toBe('Modèles');
+      expect(resolved(table['/php/models']!.fr, fr)).toEqual({
+        go: { to: '/go/orm/models', exact: true }
       });
     }
   });
@@ -253,7 +273,7 @@ describe('editionCounterparts', () => {
       sources,
       ['php', 'go']
     );
-    expect(table['/php/only-php']!['']!.targets.go).toEqual({
+    expect(resolved(table['/php/only-php']!['']!)!.go).toEqual({
       to: '/go/install',
       exact: false
     });
@@ -264,7 +284,7 @@ describe('editionCounterparts', () => {
       'php',
       'go'
     ]);
-    expect(table['/php/x']!['']!.targets).toEqual({});
+    expect(resolved(table['/php/x']!['']!)).toEqual({});
   });
 
   // The locale order of the page being read: a French reader with German
@@ -274,20 +294,23 @@ describe('editionCounterparts', () => {
       '/php/models': {
         en: {
           edition: 'php',
-          targets: { go: { to: '/go/models', exact: true } }
+          targets: { go: { '': { to: '/go/models', exact: true, rank: 1 } } }
         },
         de: {
           edition: 'php',
-          targets: { go: { to: '/go/orm/models', exact: true } }
+          targets: {
+            go: { '': { to: '/go/orm/models', exact: true, rank: 1 } }
+          }
         }
       }
     };
     const chain = [{ locale: 'fr' }, { locale: 'de' }, { locale: 'en' }];
-    expect(counterpartEntry(table, '/php/models', chain)?.targets.go?.to).toBe(
-      '/go/orm/models'
-    );
     expect(
-      counterpartEntry(table, '/php/models', [{ locale: 'en' }])?.targets.go?.to
+      resolved(counterpartEntry(table, '/php/models', chain))!.go?.to
+    ).toBe('/go/orm/models');
+    expect(
+      resolved(counterpartEntry(table, '/php/models', [{ locale: 'en' }]))!.go
+        ?.to
     ).toBe('/go/models');
     expect(counterpartEntry(table, '/php/models', [{ locale: 'fr' }])).toBe(
       undefined
@@ -303,9 +326,94 @@ describe('editionCounterparts', () => {
     const started = performance.now();
     const table = editionCounterparts(rows, sources, ['php', 'go']);
     expect(performance.now() - started).toBeLessThan(2000);
-    expect(table['/php/p7/x']!['']!.targets.go).toEqual({
+    expect(resolved(table['/php/p7/x']!['']!)!.go).toEqual({
       to: '/go/g0/y',
       exact: false
+    });
+  });
+
+  // A partially translated destination: the renderer serves the original
+  // where French has no page, so the original's page is the counterpart
+  // (review of #213).
+  describe('a partially translated target edition', () => {
+    const localised: CounterpartSource[] = [
+      {
+        collection: 'php_en',
+        prefix: '/php',
+        edition: 'php',
+        isDefault: true,
+        locale: 'en',
+        isDefaultLocale: true
+      },
+      {
+        collection: 'php_fr',
+        prefix: '/php',
+        edition: 'php',
+        isDefault: true,
+        locale: 'fr'
+      },
+      {
+        collection: 'go_en',
+        prefix: '/go',
+        edition: 'go',
+        isDefault: true,
+        locale: 'en',
+        isDefaultLocale: true
+      },
+      {
+        collection: 'go_fr',
+        prefix: '/go',
+        edition: 'go',
+        isDefault: true,
+        locale: 'fr'
+      }
+    ];
+    const fr = [{ locale: 'fr' }, { locale: 'en' }];
+
+    it('finds the counterpart in an empty translation', () => {
+      const table = editionCounterparts(
+        [page('php_fr', '/php/models'), page('go_en', '/go/models')],
+        localised,
+        ['php', 'go']
+      );
+      expect(resolved(table['/php/models']!.fr, fr)).toEqual({
+        go: { to: '/go/models', exact: true }
+      });
+    });
+
+    it('prefers an exact original over a translated parent', () => {
+      const table = editionCounterparts(
+        [
+          page('php_fr', '/php/guide/models'),
+          page('go_fr', '/go/guide'),
+          page('go_fr', '/go/other'),
+          page('go_en', '/go/guide/models')
+        ],
+        localised,
+        ['php', 'go']
+      );
+      expect(resolved(table['/php/guide/models']!.fr, fr)).toEqual({
+        go: { to: '/go/guide/models', exact: true }
+      });
+      // Without the original in the chain, the translated parent answers.
+      expect(
+        resolved(table['/php/guide/models']!.fr, [{ locale: 'fr' }])
+      ).toEqual({ go: { to: '/go/guide', exact: false } });
+    });
+
+    it('accepts a declared counterpart only the original has', () => {
+      const table = editionCounterparts(
+        [
+          page('php_fr', '/php/models', { editions: { go: 'orm/models' } }),
+          page('go_fr', '/go/models'),
+          page('go_en', '/go/orm/models')
+        ],
+        localised,
+        ['php', 'go']
+      );
+      expect(resolved(table['/php/models']!.fr, fr)).toEqual({
+        go: { to: '/go/orm/models', exact: true }
+      });
     });
   });
 

@@ -1,5 +1,9 @@
 import { sourcesForRoute } from '../../build/sources/sources-resolve';
-import { counterpartEntry } from '../../build/sources/edition-counterparts';
+import {
+  counterpartEntry,
+  counterpartTarget,
+  type EditionPage
+} from '../../build/sources/edition-counterparts';
 import counterparts from '#build/duxt-edition-counterparts.mjs';
 
 /**
@@ -38,18 +42,24 @@ export function useDuxtEdition() {
   // path but may name different counterparts. Walked in the same locale order
   // `DuxtContentPage` queries, so the switcher and the notice describe the
   // page the reader sees (review of #213).
+  const chainAt = (at: string) =>
+    sourcesForRoute(
+      at,
+      locale.value,
+      duxt.resolvedSources ?? [],
+      fallbackLocale.value as string | string[] | undefined
+    );
+
   function entryAt(at: string) {
     if (!counterparts[at]) return undefined;
-    return counterpartEntry(
-      counterparts,
-      at,
-      sourcesForRoute(
-        at,
-        locale.value,
-        duxt.resolvedSources ?? [],
-        fallbackLocale.value as string | string[] | undefined
-      )
-    );
+    return counterpartEntry(counterparts, at, chainAt(at));
+  }
+
+  // The destination is served along ITS chain too: an untranslated target
+  // edition still has the original's page (review of #213).
+  function targetIn(entry: EditionPage, edition: string) {
+    const any = Object.values(entry.targets[edition] ?? {})[0];
+    return any ? counterpartTarget(entry, edition, chainAt(any.to)) : undefined;
   }
 
   const page = computed(() => entryAt(path.value));
@@ -61,7 +71,7 @@ export function useDuxtEdition() {
       const current = item.source === entry.edition;
       const target = current
         ? { to: path.value, exact: true }
-        : entry.targets[item.source];
+        : targetIn(entry, item.source);
       if (!target) return [];
       const to = localeLink(target.to) ?? target.to;
       return [

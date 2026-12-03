@@ -45,12 +45,21 @@ export interface EditionCounterpart {
   exact: boolean;
 }
 
+/** A target in one locale tree, with how good a match it is (lower wins). */
+export interface RankedCounterpart extends EditionCounterpart {
+  rank: number;
+}
+
 /** Everything the switcher and the fallback notice need about one page. */
 export interface EditionPage {
   edition: string;
   title?: string;
-  targets: Record<string, EditionCounterpart>;
+  /** By target edition, then by the locale tree that answers. */
+  targets: Record<string, Record<string, RankedCounterpart>>;
 }
+
+type Tree = { root: string; paths: Set<string> };
+const FALLBACK_RANK = 1000;
 
 /**
  * Pages by path, then by locale (`''` on a site without translations).
@@ -81,6 +90,27 @@ export function counterpartEntry(
     if (hit) return hit;
   }
   return undefined;
+}
+
+/**
+ * Where an option for `edition` goes for a reader whose locale chain is
+ * `chain` — the collections the renderer would query at the destination, in
+ * its order. The best rank over every tree the reader can be served from
+ * wins; on a tie, the earlier locale (review of #213).
+ */
+export function counterpartTarget(
+  entry: EditionPage,
+  edition: string,
+  chain: readonly { locale?: string }[]
+): EditionCounterpart | undefined {
+  const byLocale = entry.targets[edition];
+  if (!byLocale) return undefined;
+  let best: RankedCounterpart | undefined;
+  for (const link of chain) {
+    const hit = byLocale[link.locale ?? ''];
+    if (hit && (!best || hit.rank < best.rank)) best = hit;
+  }
+  return best && { to: best.to, exact: best.exact };
 }
 
 /** The page closest to the root: fewest segments, then by name. */
@@ -116,7 +146,7 @@ export function editionCounterparts(
   // its shallowest page — the same for every page landing in that tree, so
   // found once per tree, not once per page (review of #213).
   const starts = new Map<object, string | undefined>();
-  const startOf = (tree: { root: string; paths: Set<string> }) => {
+  const startOf = (tree: Tree) => {
     if (!starts.has(tree))
       starts.set(
         tree,
@@ -136,7 +166,7 @@ export function editionCounterparts(
   // root is the shortest prefix among them.
   const key = (edition: string, version: string, locale: string) =>
     `${edition}\0${version}\0${locale}`;
-  const trees = new Map<string, { root: string; paths: Set<string> }>();
+  const trees = new Map<string, Tree>();
   for (const source of sources) {
     if (!source.edition || !known.has(source.edition)) continue;
     const id = key(source.edition, source.version ?? '', source.locale ?? '');
@@ -152,19 +182,48 @@ export function editionCounterparts(
       ?.paths.add(page.path);
   }
 
-  // The tree a reader in `locale` lands in: the edition's default version,
-  // in that locale where the edition has it, else its default locale.
-  const target = (edition: string, locale: string) => {
-    const defaults = sources.filter(
-      (source) => source.edition === edition && source.isDefault
-    );
-    const source =
-      defaults.find((entry) => (entry.locale ?? '') === locale) ??
-      defaults.find((entry) => entry.isDefaultLocale) ??
-      defaults[0];
-    return source
-      ? trees.get(key(edition, source.version ?? '', source.locale ?? ''))
-      : undefined;
+  // The trees of an edition's default version, one per locale, that a
+  // reader may be served from.
+  const targetTrees = (edition: string) => {
+    const found: [string, Tree][] = [];
+    for (const entry of sources) {
+      if (entry.edition !== edition || !entry.isDefault) continue;
+      const locale = entry.locale ?? '';
+      const tree = trees.get(key(edition, entry.version ?? '', locale));
+      if (tree && !found.some(([seen]) => seen === locale))
+        found.push([locale, tree]);
+    }
+    return found;
+  };
+
+  // One tree's answer, ranked: the declared counterpart, the same path, the
+  // nearest parent (nearer ranks better), the configured fallback, the start.
+  const resolveIn = (
+    tree: Tree,
+    relative: string,
+    named: string | undefined,
+    configured: string | undefined
+  ): RankedCounterpart | undefined => {
+    if (named !== undefined) {
+      const to = join(tree.root, named);
+      if (tree.paths.has(to)) return { to, exact: true, rank: 0 };
+    }
+    const same = join(tree.root, relative);
+    if (tree.paths.has(same)) return { to: same, exact: true, rank: 1 };
+
+    const segments = relative.split('/').filter(Boolean);
+    for (let popped = 1; segments.length > 1; popped++) {
+      segments.pop();
+      const candidate = join(tree.root, segments.join('/'));
+      if (tree.paths.has(candidate))
+        return { to: candidate, exact: false, rank: 1 + popped };
+    }
+    if (configured) {
+      const to = join(tree.root, configured);
+      if (tree.paths.has(to)) return { to, exact: false, rank: FALLBACK_RANK };
+    }
+    const to = startOf(tree);
+    return to ? { to, exact: false, rank: FALLBACK_RANK + 1 } : undefined;
   };
 
   for (const page of pages) {
@@ -191,49 +250,54 @@ export function editionCounterparts(
             }. Editions: ${editions.join(', ')}.`
         );
 
-    const targets: Record<string, EditionCounterpart> = {};
+    // Resolved in EVERY locale tree of the target edition's default version,
+    // not only the reader's: the renderer serves a missing translation from
+    // the next locale of its chain, so an English page is a counterpart for a
+    // French reader whose Go edition is untranslated (review of #213). Each
+    // result carries its rank; the app takes the best along the reader's own
+    // chain (`counterpartTarget`).
+    const targets: Record<string, Record<string, RankedCounterpart>> = {};
     for (const edition of editions) {
       if (edition === source.edition) continue;
-      const tree = target(edition, source.locale ?? '');
-      if (!tree) continue;
+      const usable = targetTrees(edition);
+      if (!usable.length) continue;
 
       const named = map[edition];
-      if (named !== undefined) {
-        const to = typeof named === 'string' ? join(tree.root, named) : '';
-        if (!to || !tree.paths.has(to))
-          throw new Error(
-            `duxt: ${page.file ?? page.path} declares \`editions.${edition}: ` +
-              `${JSON.stringify(named)}\`, but the ${edition} edition has no ` +
-              `page at ${to || 'that path'}.`
-          );
-        targets[edition] = { to, exact: true };
-        continue;
-      }
-
-      const same = join(tree.root, relative);
-      if (tree.paths.has(same)) {
-        targets[edition] = { to: same, exact: true };
-        continue;
-      }
-
-      const segments = relative.split('/').filter(Boolean);
-      let parent: string | undefined;
-      while (segments.length > 1 && !parent) {
-        segments.pop();
-        const candidate = join(tree.root, segments.join('/'));
-        if (tree.paths.has(candidate)) parent = candidate;
-      }
-
-      const fallback = fallbacks[edition]
-        ? join(tree.root, fallbacks[edition]!)
-        : undefined;
-      if (fallback && !tree.paths.has(fallback))
+      if (
+        named !== undefined &&
+        (typeof named !== 'string' ||
+          !usable.some(([, tree]) => tree.paths.has(join(tree.root, named))))
+      )
         throw new Error(
-          `duxt: the ${edition} edition's \`fallback\` is ${fallback}, ` +
-            'which is no page in that edition.'
+          `duxt: ${page.file ?? page.path} declares \`editions.${edition}: ` +
+            `${JSON.stringify(named)}\`, but the ${edition} edition has no ` +
+            `page at ${
+              typeof named === 'string'
+                ? join(usable[0]![1].root, named)
+                : 'that path'
+            }.`
         );
-      const to = parent ?? fallback ?? startOf(tree);
-      if (to) targets[edition] = { to, exact: false };
+      const configured = fallbacks[edition];
+      if (
+        configured &&
+        !usable.some(([, tree]) => tree.paths.has(join(tree.root, configured)))
+      )
+        throw new Error(
+          `duxt: the ${edition} edition's \`fallback\` is ` +
+            `${join(usable[0]![1].root, configured)}, which is no page in that edition.`
+        );
+
+      const byLocale: Record<string, RankedCounterpart> = {};
+      for (const [locale, tree] of usable) {
+        const found = resolveIn(
+          tree,
+          relative,
+          named as string | undefined,
+          configured
+        );
+        if (found) byLocale[locale] = found;
+      }
+      if (Object.keys(byLocale).length) targets[edition] = byLocale;
     }
 
     (table[page.path] ??= {})[source.locale ?? ''] = {

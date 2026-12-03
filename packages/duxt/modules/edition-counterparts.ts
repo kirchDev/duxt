@@ -71,7 +71,7 @@ export default function duxtEditionCounterparts(_options: unknown, nuxt: Nuxt) {
           '  const table: Record<string, Record<string, {',
           '    edition: string;',
           '    title?: string;',
-          '    targets: Record<string, { to: string; exact: boolean }>;',
+          '    targets: Record<string, Record<string, { to: string; exact: boolean; rank: number }>>;',
           '  }>>;',
           '  export default table;',
           '}',
