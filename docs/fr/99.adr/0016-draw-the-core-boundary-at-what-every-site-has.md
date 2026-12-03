@@ -19,7 +19,7 @@ Une fonctionnalité part par les coutures qui existent déjà : les contribution
 
 Une dépendance chargée à la demande et utilisée directement par le contenu Markdown, comme Mermaid, ne compte pas contre le cœur.
 
-Au moment de la décision, la règle a gardé le changelog et la route RSS dans le cœur : la route sert toute section que le flux nomme, pas seulement un changelog. Elle a fait sortir les adaptateurs OpenAPI, Bruno et Terraform/OpenTofu (#129), là où les fournisseurs de recherche et le wiki étaient déjà partis.
+Au moment de la décision, la règle a gardé dans le cœur le changelog, la route RSS, les versions, la recherche, `llms.txt` et MCP. La route RSS sert toute section que le flux nomme, pas seulement un changelog. MCP apporte une boîte à outils propre, et la règle lit cette dépendance d’après ce qu’elle sert : les pages de chaque site, à tout agent, une capacité que tout site possède et non un format que seuls certains lisent. Elle a fait sortir les adaptateurs OpenAPI, Bruno et Terraform/OpenTofu (#129), là où les fournisseurs de recherche et le wiki étaient déjà partis.
 
 ## Conséquences
 

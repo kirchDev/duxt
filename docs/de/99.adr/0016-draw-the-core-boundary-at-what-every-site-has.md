@@ -19,7 +19,7 @@ Ein Feature geht über die Nahtstellen, die es schon gibt: die Build-Beiträge, 
 
 Eine Abhängigkeit, die bei Bedarf geladen und direkt von Markdown-Inhalten genutzt wird, wie Mermaid, zählt nicht gegen den Kern.
 
-Zum Zeitpunkt der Entscheidung behielt die Regel das Changelog und die RSS-Route im Kern: Die Route bedient jede Sektion, die der Feed nennt, nicht nur ein Changelog. Die Adapter für OpenAPI, Bruno und Terraform/OpenTofu schickte sie hinaus (#129), wohin die Suchanbieter und das Wiki schon gegangen waren.
+Zum Zeitpunkt der Entscheidung behielt die Regel das Changelog, die RSS-Route, Versionen, Suche, `llms.txt` und MCP im Kern. Die RSS-Route bedient jede Sektion, die der Feed nennt, nicht nur ein Changelog. MCP bringt ein eigenes Toolkit mit, und die Regel liest diese Abhängigkeit danach, was sie bedient: die eigenen Seiten jeder Site, für jeden Agenten – eine Fähigkeit, die jede Site hat, kein Format, das nur manche lesen. Die Adapter für OpenAPI, Bruno und Terraform/OpenTofu schickte sie hinaus (#129), wohin die Suchanbieter und das Wiki schon gegangen waren.
 
 ## Konsequenzen
 

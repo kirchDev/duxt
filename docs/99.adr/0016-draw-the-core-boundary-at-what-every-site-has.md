@@ -19,7 +19,7 @@ A feature leaves through the seams that already exist, the build contributions, 
 
 A dependency loaded on demand and used directly by Markdown content, as Mermaid is, does not count against the core.
 
-When this was decided, the rule kept the changelog and the RSS route in the core: the route serves whichever section the feed names, not only a changelog. It sent the OpenAPI, Bruno and Terraform/OpenTofu adapters out (#129), where the search providers and the wiki had already gone.
+When this was decided, the rule kept the changelog, the RSS route, versions, search, `llms.txt` and MCP in the core. The RSS route serves whichever section the feed names, not only a changelog. MCP brings a toolkit of its own, and the rule reads that dependency by what it serves: every site's own pages, to any agent, which is a capability every site has rather than a format only some read. It sent the OpenAPI, Bruno and Terraform/OpenTofu adapters out (#129), where the search providers and the wiki had already gone.
 
 ## Consequences
 

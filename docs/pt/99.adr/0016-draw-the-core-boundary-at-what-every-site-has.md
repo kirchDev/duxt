@@ -19,7 +19,7 @@ Uma funcionalidade sai pelas costuras que já existem: as contribuições de bui
 
 Uma dependência carregada a pedido e usada diretamente pelo conteúdo Markdown, como o Mermaid, não conta contra o núcleo.
 
-Quando se decidiu, a regra manteve o changelog e a rota RSS no núcleo: a rota serve qualquer secção que o feed nomeie, não só um changelog. Enviou para fora os adaptadores de OpenAPI, Bruno e Terraform/OpenTofu (#129), para onde os fornecedores de pesquisa e a wiki já tinham ido.
+Quando se decidiu, a regra manteve no núcleo o changelog, a rota RSS, as versões, a pesquisa, `llms.txt` e o MCP. A rota RSS serve qualquer secção que o feed nomeie, não só um changelog. O MCP traz um toolkit próprio, e a regra lê essa dependência pelo que ela serve: as páginas de cada site, a qualquer agente, uma capacidade que todo o site tem e não um formato que só alguns leem. Enviou para fora os adaptadores de OpenAPI, Bruno e Terraform/OpenTofu (#129), para onde os fornecedores de pesquisa e a wiki já tinham ido.
 
 ## Consequências
 
