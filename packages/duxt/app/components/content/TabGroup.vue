@@ -17,18 +17,14 @@ import type { PropType, Ref, VNode } from 'vue';
  * its fences — so the SERVER renders the strip and the first panel: a list
  * built only from children registering themselves is still empty when the
  * strip renders, and the page arrived with no tabs and every panel hidden until
- * the app hydrated. Every tab also registers through a provide/inject pair,
- * and once the app runs what registered is the list — it alone knows about a
- * `:::tab` inside a component. The strip is the UI kit's, in its `underline`
- * look.
+ * the app hydrated. Only those tabs belong to the group: a `:::tab` inside
+ * another component is plain content (#192). The strip is the UI kit's, in its
+ * `underline` look.
  *
  * Keyboard navigation, roving focus and the ARIA roles come from reka-ui — the
  * reason not to hand-roll this out of divs.
  */
 export interface DuxtTabGroupContext {
-  /** Record a tab that rendered, under the value it was handed, if any. */
-  register: (label: string, handed?: string) => string;
-  unregister: (value: string) => void;
   /** The value of the panel showing — read by each `:::tab` for its marker. */
   active?: Readonly<Ref<string | undefined>>;
 }
@@ -106,29 +102,20 @@ const Panels = () => tree().nodes;
 provide(duxtTabValueKey, undefined);
 
 /**
- * Every tab that rendered, in the order it did — the wrapped ones under the
- * value they were handed, one inside a component under a value of its own.
- * Once mounted this is the list: it holds exactly the panels that exist, so a
- * wrapper that drops its slot leaves no trigger behind, and a component that
- * draws its own tabs gets theirs. Before that — on the server and while
- * hydrating — it is not complete when the strip renders, so `declared` is.
+ * The group's tabs are exactly the declared ones (maintainer verdict on #192,
+ * option A): its own `:::tab` blocks and tabs under native elements. All of
+ * them are known before anything renders, so the server's strip, its
+ * selection and the boot script's restore agree by construction. A `:::tab`
+ * inside another component is not one of them — it renders as plain content
+ * (`Tab.vue`), because only the component knows whether it renders it.
  */
-const registered = ref<{ value: string; label: string }[]>([]);
-let nested = 0;
-const mounted = ref(false);
-onMounted(() => {
-  mounted.value = true;
-});
-const tabs = computed(() =>
-  mounted.value ? registered.value : declared.value
-);
+const tabs = declared;
 const local = ref<string>();
 const remembered = useDuxtTabSync(() => props.sync);
 
 // While a label is remembered under this group's key: that label, or the first
 // tab where the group lacks it (`duxtTabActive`). Otherwise the group's own
-// selection, which starts on the first tab to register. Without `sync` nothing
-// is stored.
+// selection, which starts on the first tab. Without `sync` nothing is stored.
 const active = computed({
   get: () => duxtTabActive(tabs.value, remembered.value, local.value),
   set: (value: string | undefined) => {
@@ -138,18 +125,7 @@ const active = computed({
   }
 });
 
-provide<DuxtTabGroupContext>('duxt-tabs', {
-  register(label: string, handed?: string) {
-    const value = handed ?? `nested-${nested++}`;
-    registered.value.push({ value, label });
-    local.value ??= value;
-    return value;
-  },
-  unregister(value: string) {
-    registered.value = registered.value.filter((tab) => tab.value !== value);
-  },
-  active
-});
+provide<DuxtTabGroupContext>('duxt-tabs', { active });
 </script>
 
 <template>

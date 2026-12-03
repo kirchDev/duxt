@@ -359,8 +359,9 @@ export function duxtTabSyncScript(): string {
  * slot renders, and the group cannot know before it does. Calling it anyway
  * declared a tab inside a wrapper that never rendered it — a trigger with no
  * panel, which shifted the real panel onto the wrong trigger (review of #202,
- * round 5). Tabs inside a component register when they render instead
- * (`TabGroup.vue`), as do tabs a component draws from its own template.
+ * round 5). So the tabs found here ARE the group's tabs: one inside a
+ * component, or drawn by a component's template, is plain content
+ * (maintainer verdict on #192, option A — `Tab.vue`).
  *
  * Wrapping is what ties a trigger to its panel: the group renders the
  * returned nodes rather than its raw slot, so each tab found here receives the
