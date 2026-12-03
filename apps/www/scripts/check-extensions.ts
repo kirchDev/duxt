@@ -102,6 +102,18 @@ try {
     new URL(preview.headers.get('location') ?? '', origin).pathname,
     '/php/preview'
   );
+  // So is one `nitro.ignore` excludes (#203, round 5).
+  const ignored = await fetch(`${origin}/ignored`, { redirect: 'manual' });
+  assert.equal(
+    ignored.status,
+    301,
+    '/ignored redirects: Nitro ignores its handler'
+  );
+  assert.equal(
+    new URL(ignored.headers.get('location') ?? '', origin).pathname,
+    '/php/ignored'
+  );
+  // A route in a relative scan directory is served, so it keeps its URL.
   for (const [path, body] of [
     ['/health', 'edition-fixture-health'],
     ['/status', 'edition-fixture-status'],
