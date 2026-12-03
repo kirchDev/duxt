@@ -1,10 +1,12 @@
 /**
- * The boot script for synced tab groups, at the end of every page's body.
+ * The boot script for synced tab groups, in the head of every page.
  *
- * At the END: it moves groups that must already have been parsed. Inline and
- * classic: it runs as the parser reaches it, before the app's module entry,
- * which is deferred — so the markup is restored before Vue hydrates it. See
- * `app/utils/tab-sync.ts` for why that is what removes the jump.
+ * In the HEAD, not at the end of the body: a browser paints what has arrived
+ * before the parser reaches a body-end script, so on a slow response the
+ * default tab showed first. From the head it watches the parser and restores
+ * each group as it arrives. Inline and classic, so it runs before the app's
+ * module entry, which is deferred — the markup is restored before Vue hydrates
+ * it. See `app/utils/tab-sync.ts` for why that is what removes the jump.
  *
  * A plugin rather than a line in `app.vue`, because `app.vue` is layer material
  * a consumer may replace, and replacing it must not quietly bring the jump back.
@@ -14,7 +16,7 @@ export default defineNuxtPlugin(() => {
     script: [
       {
         key: 'duxt-tab-sync',
-        tagPosition: 'bodyClose',
+        tagPosition: 'head',
         innerHTML: duxtTabSyncScript()
       }
     ]

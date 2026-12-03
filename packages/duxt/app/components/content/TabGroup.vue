@@ -67,14 +67,12 @@ const tabs = computed(() =>
 const local = ref<string>();
 const remembered = useDuxtTabSync(() => props.sync);
 
-// The remembered label where this group has one, otherwise its own selection,
-// which starts on the first tab to register. Without `sync` nothing is stored.
+// While a label is remembered under this group's key: that label, or the first
+// tab where the group lacks it (`duxtTabActive`). Otherwise the group's own
+// selection, which starts on the first tab to register. Without `sync` nothing
+// is stored.
 const active = computed({
-  get: () =>
-    (remembered.value !== undefined &&
-      tabs.value.find((tab) => tab.label === remembered.value)?.value) ||
-    local.value ||
-    tabs.value[0]?.value,
+  get: () => duxtTabActive(tabs.value, remembered.value, local.value),
   set: (value: string | undefined) => {
     local.value = value;
     const tab = tabs.value.find((candidate) => candidate.value === value);

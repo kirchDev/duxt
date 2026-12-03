@@ -24,7 +24,7 @@ import { TabsContent, TabsRoot } from 'reka-ui';
  *
  * `sync="os"` switches this group together with every other group synced on
  * `os`, on this page and the next, and the browser remembers the label — see
- * `app/utils/tab-sync.ts`. A group without the remembered label keeps its own.
+ * `app/utils/tab-sync.ts`. A group without the remembered label shows its first tab.
  */
 const props = defineProps<{
   /** Groups with the same key switch together; the label is remembered. */
@@ -81,16 +81,15 @@ watchEffect(() => {
   }
 });
 
-// The remembered label wins where this group has it; otherwise the group's own
-// selection, which starts on its first tab. A pick is remembered only under a
-// key — without `sync` nothing is stored, exactly as before.
+// While a label is remembered under this group's key, the group shows it, or
+// its first tab where it lacks it — never its own earlier pick, which a reload
+// would take away (`duxtTabActive`). Otherwise its own selection, starting on
+// the first tab. Without `sync` nothing is stored, exactly as before.
 const remembered = useDuxtTabSync(() => props.sync);
 
 const active = computed({
   get: () =>
-    (remembered.value !== undefined &&
-      entries.value.find((entry) => entry.label === remembered.value)?.value) ||
-    local.value,
+    duxtTabActive(entries.value, remembered.value, local.value) ?? local.value,
   set: (value: string) => {
     local.value = value;
     const entry = entries.value.find((candidate) => candidate.value === value);

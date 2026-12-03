@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  createDuxtTabStore,
+  duxtTabActive,
   duxtTabIndex,
   duxtTabSyncBoot,
   duxtTabSyncScript,
@@ -39,19 +41,30 @@ const selected = (root: ParentNode) =>
 
 describe('readDuxtTabSync', () => {
   it('keeps string labels under their keys', () => {
-    expect(readDuxtTabSync('{"os":"Windows","pm":"bun"}')).toEqual({
-      os: 'Windows',
-      pm: 'bun'
-    });
+    expect(readDuxtTabSync('{"os":"Windows","pm":"bun"}')).toEqual(
+      new Map([
+        ['os', 'Windows'],
+        ['pm', 'bun']
+      ])
+    );
   });
 
   it('drops whatever is not a string label', () => {
-    expect(readDuxtTabSync('{"os":1,"pm":"bun","x":null}')).toEqual({
-      pm: 'bun'
-    });
-    expect(readDuxtTabSync('["os"]')).toEqual({});
-    expect(readDuxtTabSync('not json')).toEqual({});
-    expect(readDuxtTabSync(null)).toEqual({});
+    expect(readDuxtTabSync('{"os":1,"pm":"bun","x":null}')).toEqual(
+      new Map([['pm', 'bun']])
+    );
+    expect(readDuxtTabSync('["os"]')).toEqual(new Map());
+    expect(readDuxtTabSync('not json')).toEqual(new Map());
+    expect(readDuxtTabSync(null)).toEqual(new Map());
+  });
+
+  it('keeps a key named like an Object.prototype member', () => {
+    expect(readDuxtTabSync('{"__proto__":"Windows","toString":"bun"}')).toEqual(
+      new Map([
+        ['__proto__', 'Windows'],
+        ['toString', 'bun']
+      ])
+    );
   });
 });
 
@@ -63,6 +76,105 @@ describe('duxtTabIndex', () => {
   it('keeps the first tab where the group lacks the remembered label', () => {
     expect(duxtTabIndex(['macOS', 'Linux'], 'Windows')).toBe(0);
     expect(duxtTabIndex(['macOS', 'Linux'], undefined)).toBe(0);
+  });
+});
+
+describe('duxtTabActive', () => {
+  const tabs = ['macOS', 'Windows', 'Linux'].map((label, index) => ({
+    value: `tab-${index}`,
+    label
+  }));
+  const withoutWindows = [tabs[0]!, tabs[2]!];
+
+  it("follows the group's own pick while nothing is remembered", () => {
+    expect(duxtTabActive(tabs, undefined, 'tab-2')).toBe('tab-2');
+    expect(duxtTabActive(tabs, undefined, undefined)).toBe('tab-0');
+  });
+
+  it('shows the remembered label where the group has it', () => {
+    expect(duxtTabActive(tabs, 'Windows', 'tab-2')).toBe('tab-1');
+  });
+
+  // The sequence from the review of #202: Linux picked in a group without
+  // Windows, then Windows picked in another group on the same key. The
+  // group's own earlier pick must not outlive the shared choice — the boot
+  // script would show macOS on the next load, so the live page must too.
+  it('falls back to the first tab, not its own earlier pick, when it lacks the label', () => {
+    expect(duxtTabActive(withoutWindows, 'Windows', 'tab-2')).toBe('tab-0');
+  });
+
+  it('agrees with the boot rule for every remembered label', () => {
+    for (const remembered of ['macOS', 'Windows', 'Linux', 'BeOS'])
+      for (const local of [undefined, 'tab-0', 'tab-2']) {
+        const labels = withoutWindows.map((tab) => tab.label);
+        expect(duxtTabActive(withoutWindows, remembered, local)).toBe(
+          withoutWindows[duxtTabIndex(labels, remembered)]!.value
+        );
+      }
+  });
+
+  it('has nothing to show without tabs', () => {
+    expect(duxtTabActive([], 'Windows', undefined)).toBeUndefined();
+  });
+});
+
+describe('createDuxtTabStore', () => {
+  function memory() {
+    const items = new Map<string, string>();
+    return {
+      items,
+      storage: {
+        getItem: (key: string) => items.get(key) ?? null,
+        setItem: (key: string, value: string) => void items.set(key, value)
+      } as unknown as Storage
+    };
+  }
+
+  it('remembers and persists a pick under its key', () => {
+    const { items, storage } = memory();
+    const store = createDuxtTabStore(() => storage);
+    store.set('os', 'Windows');
+    expect(store.get('os')).toBe('Windows');
+    expect(JSON.parse(items.get('duxt-tabs')!)).toEqual({ os: 'Windows' });
+  });
+
+  it('holds any author-chosen key, prototype names included', () => {
+    const { items, storage } = memory();
+    const store = createDuxtTabStore(() => storage);
+    for (const key of [
+      '__proto__',
+      'constructor',
+      'toString',
+      'hasOwnProperty'
+    ])
+      store.set(key, `${key}-label`);
+    for (const key of [
+      '__proto__',
+      'constructor',
+      'toString',
+      'hasOwnProperty'
+    ])
+      expect(store.get(key)).toBe(`${key}-label`);
+
+    const persisted = readDuxtTabSync(items.get('duxt-tabs'));
+    expect(persisted.get('__proto__')).toBe('__proto__-label');
+    expect(persisted.size).toBe(4);
+  });
+
+  it('reads nothing for a key nobody picked, prototype names included', () => {
+    const store = createDuxtTabStore(() => undefined);
+    for (const key of ['__proto__', 'constructor', 'toString'])
+      expect(store.get(key)).toBeUndefined();
+  });
+
+  it('loads and replaces its picks from a stored value', () => {
+    const store = createDuxtTabStore(() => undefined);
+    store.replace('{"os":"Windows","__proto__":"bun"}');
+    expect(store.get('__proto__')).toBe('bun');
+    store.replace('{"pm":"pnpm"}');
+    expect(store.get('os')).toBeUndefined();
+    expect(store.get('__proto__')).toBeUndefined();
+    expect(store.get('pm')).toBe('pnpm');
   });
 });
 
@@ -152,9 +264,9 @@ describe('duxtTabSyncBoot', () => {
     duxtTabSyncBoot(document);
 
     expect(selected(document)).toEqual(['bun', 'bun']);
-    expect(readDuxtTabSync(localStorage.getItem('duxt-tabs'))).toEqual({
-      pm: 'bun'
-    });
+    expect(readDuxtTabSync(localStorage.getItem('duxt-tabs'))).toEqual(
+      new Map([['pm', 'bun']])
+    );
     expect(document.cookie).not.toContain('duxt-package-manager');
   });
 
@@ -164,6 +276,112 @@ describe('duxtTabSyncBoot', () => {
 
     expect(() => duxtTabSyncBoot(document)).not.toThrow();
     expect(selected(document)).toEqual(['macOS', 'macOS']);
+  });
+
+  describe('while the document is still being parsed', () => {
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+    const append = (html: string) =>
+      document.body.insertAdjacentHTML('beforeend', html);
+    const pendingStyle = () =>
+      Array.from(document.head.querySelectorAll('style')).find((style) =>
+        style.textContent?.includes('data-duxt-tab-pending')
+      );
+
+    beforeEach(() => {
+      Object.defineProperty(document, 'readyState', {
+        configurable: true,
+        get: () => 'loading'
+      });
+      return () => {
+        delete (document as { readyState?: unknown }).readyState;
+        pendingStyle()?.remove();
+      };
+    });
+
+    it('restores a group as it arrives, and keeps it hidden until it is complete', async () => {
+      localStorage.setItem('duxt-tabs', '{"os":"Windows"}');
+      duxtTabSyncBoot(document);
+      expect(pendingStyle()?.textContent).toBe(
+        '[data-duxt-tab-pending]{visibility:hidden}'
+      );
+
+      // The parser has reached the group but nothing after it: it may still
+      // be missing the remembered tab, so it is not shown yet.
+      append(group(['macOS', 'Windows'], 'os'));
+      await settle();
+      const section = document.querySelector('section')!;
+      expect(selected(document)).toEqual(['Windows', 'Windows']);
+      expect(section.hasAttribute('data-duxt-tab-pending')).toBe(true);
+
+      // Anything after the group means its end tag was parsed.
+      append('<p>next</p>');
+      await settle();
+      expect(section.hasAttribute('data-duxt-tab-pending')).toBe(false);
+      expect(selected(section)).toEqual(['Windows', 'Windows']);
+    });
+
+    it('finishes the panel once it arrives after its control', async () => {
+      localStorage.setItem('duxt-tabs', '{"os":"Windows"}');
+      duxtTabSyncBoot(document);
+
+      // Controls and the first panel have arrived, the Windows panel not yet.
+      const [head, tail] = group(['macOS', 'Windows'], 'os').split(
+        '<div role="tabpanel" data-duxt-tab-panel="Windows"'
+      );
+      append(`${head}</section>`);
+      await settle();
+      const section = document.querySelector('section')!;
+      expect(section.hasAttribute('data-duxt-tab-pending')).toBe(true);
+
+      section.insertAdjacentHTML(
+        'beforeend',
+        `<div role="tabpanel" data-duxt-tab-panel="Windows"${tail!.replace('</section>', '')}`
+      );
+      append('<p>next</p>');
+      await settle();
+      expect(selected(section)).toEqual(['Windows', 'Windows']);
+      expect(section.hasAttribute('data-duxt-tab-pending')).toBe(false);
+    });
+
+    it('never hides a group whose key has nothing remembered', async () => {
+      localStorage.setItem('duxt-tabs', '{"os":"Windows"}');
+      duxtTabSyncBoot(document);
+      append(group(['pnpm', 'bun'], 'pm'));
+      await settle();
+      expect(
+        document.querySelector('section')!.hasAttribute('data-duxt-tab-pending')
+      ).toBe(false);
+    });
+
+    it('settles every group and steps aside on DOMContentLoaded', async () => {
+      localStorage.setItem('duxt-tabs', '{"os":"Windows"}');
+      duxtTabSyncBoot(document);
+      append(group(['macOS', 'Windows'], 'os'));
+      await settle();
+
+      document.dispatchEvent(new Event('DOMContentLoaded'));
+      const first = document.querySelector('section')!;
+      expect(first.hasAttribute('data-duxt-tab-pending')).toBe(false);
+      expect(pendingStyle()).toBeUndefined();
+
+      // A group the app renders later is the app's own business.
+      append(group(['macOS', 'Windows'], 'os'));
+      await settle();
+      expect(selected(document.querySelectorAll('section')[1]!)).toEqual([
+        'macOS',
+        'macOS'
+      ]);
+    });
+
+    it('does nothing at all where nothing is remembered', async () => {
+      duxtTabSyncBoot(document);
+      expect(pendingStyle()).toBeUndefined();
+      append(group(['macOS', 'Windows'], 'os'));
+      await settle();
+      expect(
+        document.querySelector('section')!.hasAttribute('data-duxt-tab-pending')
+      ).toBe(false);
+    });
   });
 
   it('serialises into a script that runs on its own', () => {

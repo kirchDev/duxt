@@ -7,8 +7,9 @@
  * sent anywhere — and a cookie would not have bought the first paint anyway:
  * a prerendered page is the same file for every reader, so the server cannot
  * render anyone's choice into it. What does buy it is `duxtTabSyncBoot`, run
- * inline at the end of the body, BEFORE the app hydrates: it moves every synced
- * group's selection in the markup itself, and the components then read the same
+ * inline in the head and watching the parser, BEFORE a group is painted and
+ * before the app hydrates: it moves every synced group's selection in the
+ * markup itself as the group arrives, and the components then read the same
  * storage while hydrating, so Vue finds exactly the DOM it would have rendered.
  * No flash of the default tab, and no hydration mismatch.
  *
@@ -26,6 +27,8 @@
  * nothing here has to know what a pill or an underline looks like.
  */
 
+import { reactive } from 'vue';
+
 /** The one storage entry: `{ "<key>": "<label>" }`. */
 export const duxtTabSyncStorageKey = 'duxt-tabs';
 
@@ -36,26 +39,75 @@ export const duxtPackageManagerSyncKey = 'pm';
  * Read the stored choices, tolerating anything a reader's storage may hold —
  * another site's value under the same origin, a hand edit, a truncated write.
  * Only string labels under string keys survive.
+ *
+ * A MAP, NOT AN OBJECT: the key is whatever the author wrote after `sync=`, and
+ * an ordinary object answers `__proto__`, `constructor` or `toString` from its
+ * prototype — assigning a label there would call a setter and keep nothing.
  */
 export function readDuxtTabSync(
   raw: string | null | undefined
-): Record<string, string> {
-  if (!raw) return {};
+): Map<string, string> {
+  const picks = new Map<string, string>();
+  if (!raw) return picks;
 
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    return {};
+    return picks;
   }
 
-  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+    return picks;
 
-  return Object.fromEntries(
-    Object.entries(parsed).filter(
-      (entry): entry is [string, string] => typeof entry[1] === 'string'
-    )
-  );
+  // `JSON.parse` makes every key an OWN property, `__proto__` included, and
+  // `Object.entries` reads own properties only.
+  for (const [key, label] of Object.entries(parsed))
+    if (typeof label === 'string') picks.set(key, label);
+  return picks;
+}
+
+/** The store `useDuxtTabSync` reads and writes: one per app, filled in the browser. */
+export interface DuxtTabStore {
+  get(key: string): string | undefined;
+  /** Remember `label` under `key` and persist every pick. */
+  set(key: string, label: string): void;
+  /** Take every pick from a stored value — the page's own on load, another window's later. */
+  replace(raw: string | null | undefined): void;
+}
+
+/**
+ * A reactive map of picks persisted as one JSON object in `storage()`.
+ *
+ * Keys are arbitrary author strings, so they live in a `Map` and are written
+ * through `Object.fromEntries`, which defines `__proto__` as an own property
+ * rather than assigning it; `JSON.stringify` then writes it like any other key.
+ */
+export function createDuxtTabStore(
+  storage: () => Storage | undefined
+): DuxtTabStore {
+  const picks = reactive(new Map<string, string>());
+
+  return {
+    get: (key) => picks.get(key),
+    set(key, label) {
+      picks.set(key, label);
+      try {
+        storage()?.setItem(
+          duxtTabSyncStorageKey,
+          JSON.stringify(Object.fromEntries(picks))
+        );
+      } catch {
+        // Storage full or refused: the choice still holds on this page.
+      }
+    },
+    replace(raw) {
+      const next = readDuxtTabSync(raw);
+      // Deleting the entry being visited is safe in a Map iteration.
+      for (const key of picks.keys()) if (!next.has(key)) picks.delete(key);
+      for (const [key, label] of next) picks.set(key, label);
+    }
+  };
 }
 
 /**
@@ -73,7 +125,53 @@ export function duxtTabIndex(
 }
 
 /**
- * Restore every synced group in `doc` to its remembered tab, before hydration.
+ * The tab a synced group shows, live: `duxtTabIndex`'s rule while a label is
+ * remembered under its key, the group's own pick only while none is.
+ *
+ * The group's own pick does NOT survive a shared choice it lacks: picking
+ * Windows elsewhere moves a macOS/Linux group to macOS, even if Linux was
+ * picked there before. The boot script would show macOS on the next load, and
+ * the page must not show something a reload takes away.
+ */
+export function duxtTabActive(
+  tabs: readonly { value: string; label: string }[],
+  remembered: string | undefined,
+  local: string | undefined
+): string | undefined {
+  if (remembered === undefined)
+    return tabs.find((tab) => tab.value === local)?.value ?? tabs[0]?.value;
+  return tabs[
+    duxtTabIndex(
+      tabs.map((tab) => tab.label),
+      remembered
+    )
+  ]?.value;
+}
+
+/**
+ * Restore every synced group in `doc` to its remembered tab, before it is
+ * first painted and before hydration.
+ *
+ * RUN FROM THE HEAD, AND WATCHING. A script at the end of the body only runs
+ * once the parser reaches it, and a browser paints whatever has arrived before
+ * that: on a slow response the first paint showed the default tab (review of
+ * #202). So the script runs in the `<head>`, before any group exists, and a
+ * `MutationObserver` restores each group as the parser inserts it. Mutation
+ * callbacks run at the microtask checkpoint after each parser task, which comes
+ * before the browser's next rendering step, so no paint sees a group the
+ * observer has not handled.
+ *
+ * A GROUP IS COMPLETE once the parser has put anything after it — a node can
+ * only follow a group whose end tag the parser has passed. Until then its tab
+ * or panel for the remembered label may not have arrived, so a group whose key
+ * has a remembered label is marked `data-duxt-tab-pending`, which an inline
+ * style keeps invisible (still laid out, so nothing shifts). Hidden while
+ * incomplete, then right: never the wrong tab. On `DOMContentLoaded` every
+ * group is final, the observer stops and the style goes, so groups rendered
+ * later by client-side navigation are untouched by it.
+ *
+ * Hydration finds the restored markup: the app's module entry runs after the
+ * document is parsed, and every mutation was delivered by then.
  *
  * SELF-CONTAINED ON PURPOSE: it is serialised with `Function#toString` into an
  * inline script (`duxtTabSyncScript`), so it may reference nothing outside its
@@ -86,6 +184,7 @@ export function duxtTabIndex(
  */
 export function duxtTabSyncBoot(doc: Document): void {
   const storageKey = 'duxt-tabs';
+  const pending = 'data-duxt-tab-pending';
   let remembered: Record<string, unknown> = {};
 
   try {
@@ -110,6 +209,21 @@ export function duxtTabSyncBoot(doc: Document): void {
     return;
   }
 
+  // Nothing remembered: every group stays on the first tab the server
+  // rendered, so there is nothing to watch and nothing to hide.
+  if (!Object.values(remembered).some((label) => typeof label === 'string'))
+    return;
+
+  // Own properties only: a key named `toString` that nobody picked must not
+  // read the prototype's function.
+  const labelOf = (group: Element) => {
+    const key = group.getAttribute('data-duxt-sync') ?? '';
+    const label = Object.prototype.hasOwnProperty.call(remembered, key)
+      ? remembered[key]
+      : undefined;
+    return typeof label === 'string' ? label : undefined;
+  };
+
   const swap = (from: Element, to: Element, names: string[]) => {
     for (const name of names) {
       const a = from.getAttribute(name);
@@ -121,10 +235,9 @@ export function duxtTabSyncBoot(doc: Document): void {
     }
   };
 
-  for (const group of Array.from(doc.querySelectorAll('[data-duxt-sync]'))) {
-    const label = remembered[group.getAttribute('data-duxt-sync') ?? ''];
-    if (typeof label !== 'string') continue;
-
+  // Idempotent: once the remembered pair is selected there is nothing to swap,
+  // so running it again on every parser batch is safe.
+  const restore = (group: Element, label: string) => {
     const own = (attribute: string) =>
       Array.from(group.querySelectorAll(`[${attribute}]`)).filter(
         (element) => element.closest('[data-duxt-tabs]') === group
@@ -157,10 +270,51 @@ export function duxtTabSyncBoot(doc: Document): void {
       if (target && current && target !== current)
         swap(current, target, [...names]);
     }
+  };
+
+  const complete = (node: Node | null) => {
+    for (; node; node = node.parentNode) if (node.nextSibling) return true;
+    return false;
+  };
+
+  const done = new WeakSet<Element>();
+  const pass = (final: boolean) => {
+    for (const group of Array.from(doc.querySelectorAll('[data-duxt-sync]'))) {
+      if (done.has(group)) continue;
+      const label = labelOf(group);
+      if (label !== undefined) restore(group, label);
+      if (final || label === undefined || complete(group)) {
+        done.add(group);
+        group.removeAttribute(pending);
+      } else group.setAttribute(pending, '');
+    }
+  };
+
+  if (doc.readyState !== 'loading') {
+    pass(true);
+    return;
   }
+
+  const style = doc.createElement('style');
+  style.textContent = `[${pending}]{visibility:hidden}`;
+  (doc.head ?? doc.documentElement).appendChild(style);
+
+  const observer = new MutationObserver(() => pass(false));
+  observer.observe(doc.documentElement, { childList: true, subtree: true });
+  pass(false);
+
+  doc.addEventListener(
+    'DOMContentLoaded',
+    () => {
+      observer.disconnect();
+      pass(true);
+      style.remove();
+    },
+    { once: true }
+  );
 }
 
-/** The inline script the layer adds at the end of every page's body. */
+/** The inline script the layer adds to the head of every page. */
 export function duxtTabSyncScript(): string {
   return `(${duxtTabSyncBoot.toString()})(document);`;
 }

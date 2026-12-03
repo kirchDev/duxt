@@ -194,6 +194,10 @@ try {
   await hydrated(page);
   assert.equal(await synced.count(), 3, 'three groups synced on os');
   assert.deepEqual(await showing(synced.nth(0)), ['macOS', 'macOS']);
+  // A pick made in the group WITHOUT Windows first: it must not outlive the
+  // shared choice of a label that group lacks (review of #202).
+  await synced.nth(2).getByRole('tab', { name: 'Linux' }).click();
+  assert.deepEqual(await showing(synced.nth(0)), ['Linux', 'Linux']);
   await synced.nth(0).getByRole('tab', { name: 'Windows' }).click();
   assert.deepEqual(await showing(synced.nth(0)), ['Windows', 'Windows']);
   assert.deepEqual(
@@ -204,7 +208,7 @@ try {
   assert.deepEqual(
     await showing(synced.nth(2)),
     ['macOS', 'macOS'],
-    'a group without the remembered label keeps its first tab'
+    'a group without the remembered label shows its first tab, not its own earlier pick'
   );
   assert.deepEqual(
     await showing(unsynced.first()),
@@ -225,6 +229,7 @@ try {
   assert.deepEqual(await showing(synced.nth(2)), ['macOS', 'macOS']);
   assert.deepEqual(await showing(managers), ['bun', 'bun']);
   await page.unroute('**/_nuxt/**');
+  await stagedFirstPaint();
   await page.reload();
   await hydrated(page);
   for (const index of [0, 1])
@@ -247,8 +252,90 @@ try {
   page.off('console', onConsole);
   assert.deepEqual(hydrationErrors, [], 'restoring tabs hydrates cleanly');
   console.log(
-    'Synced tabs: same-key groups switch together, the choice survives a reload and another page, is painted before hydration, and unsynced or label-less groups keep their own.'
+    'Synced tabs: same-key groups switch together, the choice survives a reload and another page, is painted before hydration and on a held-back response, label-less groups show their first tab, and unsynced groups keep their own.'
   );
+
+  /**
+   * What a reader sees while the response is still arriving. The page is
+   * served by a stand-in that sends the HTML up to the third synced group and
+   * holds the rest; whatever Chromium paints in that pause must already show
+   * the remembered tab, or nothing — never the default one. A check after
+   * `load` cannot see this: by then every script has run.
+   */
+  async function stagedFirstPaint() {
+    const html = await (await fetch(`${origin}/demo/synced-tabs`)).text();
+    let at = -1;
+    for (let found = 0; found < 3; found++)
+      at = html.indexOf('data-duxt-sync="os"', at + 1);
+    assert.ok(at > 0, 'the fixture page has three groups synced on os');
+    const split = html.lastIndexOf('<', at);
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    const staged = createServer(async (request, response) => {
+      if (request.url !== '/demo/synced-tabs') {
+        response.statusCode = 404;
+        response.end('<!doctype html><title>blank</title>');
+        return;
+      }
+      response.setHeader('content-type', 'text/html; charset=utf-8');
+      response.write(html.slice(0, split));
+      await released;
+      response.end(html.slice(split));
+    });
+    await new Promise<void>((resolve) =>
+      staged.listen(0, '127.0.0.1', resolve)
+    );
+    const address = staged.address();
+    assert.ok(address && typeof address !== 'string');
+    const stagedOrigin = `http://127.0.0.1:${address.port}`;
+    try {
+      // Storage is per origin: the stand-in's gets the pick the site has.
+      const stored = await page.evaluate(() =>
+        localStorage.getItem('duxt-tabs')
+      );
+      await page.goto(`${stagedOrigin}/blank`);
+      await page.evaluate(
+        (value) => localStorage.setItem('duxt-tabs', value ?? ''),
+        stored
+      );
+      await page.route(`${stagedOrigin}/_nuxt/**`, (route) => route.abort());
+      await page.goto(`${stagedOrigin}/demo/synced-tabs`, {
+        waitUntil: 'commit'
+      });
+      await synced.nth(1).waitFor({ state: 'attached' });
+      // Two frames: at least one rendering step has run on this markup.
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+          )
+      );
+      for (const index of [0, 1]) {
+        assert.deepEqual(
+          await showing(synced.nth(index)),
+          ['Windows', 'Windows'],
+          'the first paint of a slow response already shows the remembered tab'
+        );
+        assert.equal(
+          await synced
+            .nth(index)
+            .evaluate((element) => getComputedStyle(element).visibility),
+          'visible',
+          'a complete group is shown while the rest of the page is still arriving'
+        );
+      }
+      assert.equal(await synced.count(), 2, 'the tail is still held back');
+      release();
+      await page.waitForLoadState('load');
+      assert.deepEqual(await showing(synced.nth(2)), ['macOS', 'macOS']);
+    } finally {
+      release();
+      await page.unroute(`${stagedOrigin}/_nuxt/**`);
+      staged.closeAllConnections();
+      await new Promise<void>((resolve) => staged.close(() => resolve()));
+    }
+    await page.goto(`${origin}/demo/synced-tabs`);
+  }
 
   async function requestPage(path: string) {
     await page.goto(`${origin}${path}`);
