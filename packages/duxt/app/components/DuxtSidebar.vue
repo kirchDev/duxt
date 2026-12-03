@@ -31,7 +31,14 @@ watch(
 </script>
 
 <template>
-  <div data-duxt-sidebar class="flex max-h-full min-h-0 flex-col">
+  <!-- One landmark for the whole column, head included: the version and the
+       picker are navigation too, and content outside every landmark is lost
+       to a screen reader's landmark list. -->
+  <nav
+    data-duxt-sidebar
+    class="flex max-h-full min-h-0 flex-col"
+    :aria-label="props.label || undefined"
+  >
     <div data-duxt-sidebar-head class="flex shrink-0 flex-col gap-2 pe-2 pb-4">
       <UiDropdownMenu v-if="picker.length">
         <UiDropdownMenuTrigger as-child>
@@ -98,11 +105,7 @@ watch(
     </div>
 
     <div class="min-h-0 flex-1 overflow-y-auto border-t pt-4 pe-2">
-      <nav
-        v-if="groups.length"
-        class="text-[13px]"
-        :aria-label="props.label || undefined"
-      >
+      <div v-if="groups.length" class="text-[13px]">
         <ul class="space-y-3">
           <li
             v-for="group in groups"
@@ -151,9 +154,9 @@ watch(
             </template>
           </li>
         </ul>
-      </nav>
+      </div>
 
-      <DuxtNavigation v-else :items="items" :label="props.label" />
+      <DuxtNavigation v-else :items="items" />
     </div>
-  </div>
+  </nav>
 </template>
