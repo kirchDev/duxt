@@ -62,10 +62,16 @@ const { headerOffset } = useDuxtSectionRow();
 
     <DuxtAnnouncements placement="below-header" />
 
-    <div class="mx-auto flex w-full max-w-[90rem] flex-1 gap-8 px-4 lg:px-8">
+    <div
+      class="mx-auto flex w-full max-w-(--duxt-container-width) flex-1 gap-8 px-4 lg:px-8"
+    >
       <!-- A section with one page has nothing to navigate, exactly as in the
            docs layout: the column would list the page the reader is on. -->
-      <div v-if="items.length > 1" class="hidden w-64 shrink-0 lg:block">
+      <div
+        v-if="items.length > 1"
+        data-duxt-sidebar-column
+        class="hidden w-64 shrink-0 lg:block"
+      >
         <div
           class="sticky top-[var(--duxt-header-offset)] max-h-[calc(100vh-var(--duxt-header-offset)-1.5rem)] overflow-y-auto py-8 pe-2"
         >

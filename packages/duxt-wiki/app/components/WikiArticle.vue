@@ -51,7 +51,11 @@ const backlinks = computed(() => {
 </script>
 
 <template>
-  <div v-if="page" class="flex min-w-0 flex-1 justify-center gap-10">
+  <div
+    v-if="page"
+    data-duxt-page-columns
+    class="flex min-w-0 flex-1 justify-center gap-10"
+  >
     <article data-wiki-article class="min-w-0 flex-1 py-8">
       <DuxtAnnouncements placement="above-content" />
 

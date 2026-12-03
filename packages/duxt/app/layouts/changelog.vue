@@ -8,8 +8,8 @@
  * `reference` hands its page the whole column it has, because parameter tables
  * and a request client want it; a release note is prose, and prose set across
  * that column is unreadable. So the column is capped at a measure and the
- * releases take the sidebar. Both shells stop at the same 90rem the header and
- * the footer do — the difference is what each gives its page inside that.
+ * releases take the sidebar. Both shells stop at the same container width the
+ * header and the footer do — the difference is what each gives its page inside that.
  *
  * Two differences from `docs`, and both follow from what the pages ARE. The
  * sidebar is the release list rather than a prose tree — same navigation, same
@@ -61,11 +61,17 @@ const { headerOffset } = useDuxtSectionRow();
 
     <DuxtAnnouncements placement="below-header" />
 
-    <div class="mx-auto flex w-full max-w-[90rem] flex-1 gap-8 px-4 lg:px-8">
+    <div
+      class="mx-auto flex w-full max-w-(--duxt-container-width) flex-1 gap-8 px-4 lg:px-8"
+    >
       <!-- A section with one page has nothing to navigate, exactly as in the
            docs layout: the column would list the page the reader is on. That is
            the whole overview of a changelog with a single release. -->
-      <div v-if="items.length > 1" class="hidden w-56 shrink-0 lg:block">
+      <div
+        v-if="items.length > 1"
+        data-duxt-sidebar-column
+        class="hidden w-56 shrink-0 lg:block"
+      >
         <div
           class="sticky top-[var(--duxt-header-offset)] max-h-[calc(100vh-var(--duxt-header-offset)-1.5rem)] overflow-y-auto py-8 pe-2"
         >

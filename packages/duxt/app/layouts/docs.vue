@@ -35,17 +35,24 @@ const { headerOffset } = useDuxtSectionRow();
 
     <DuxtAnnouncements placement="below-header" />
 
-    <!-- Three columns inside one centred container, not a sidebar pinned to the
-         window edge: on a wide screen the docs stay a readable block instead of
-         drifting apart. -->
-    <div class="mx-auto flex w-full max-w-[90rem] flex-1 gap-8 px-4 lg:px-8">
+    <!-- Three columns inside one centred container, by default: on a wide
+         screen the docs stay a readable block instead of drifting apart. A site
+         that sets `--duxt-container-width: none` pins the sidebar and the
+         contents to the window edges instead (`duxt.css`). -->
+    <div
+      class="mx-auto flex w-full max-w-(--duxt-container-width) flex-1 gap-8 px-4 lg:px-8"
+    >
       <!-- A div, not an aside. The <nav> inside is the landmark and carries
            the label; a second, unnamed `complementary` around it only makes a
            screen reader's landmark list longer. -->
       <!-- A section with one page has nothing to navigate: the sidebar would be
            a column listing the page the reader is already on. It drops out, and
            the content takes the width. -->
-      <div v-if="items.length > 1" class="hidden w-56 shrink-0 lg:block">
+      <div
+        v-if="items.length > 1"
+        data-duxt-sidebar-column
+        class="hidden w-56 shrink-0 lg:block"
+      >
         <div
           class="sticky top-[var(--duxt-header-offset)] max-h-[calc(100vh-var(--duxt-header-offset)-1.5rem)] overflow-y-auto py-8 pe-2"
         >

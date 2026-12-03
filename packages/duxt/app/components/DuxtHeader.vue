@@ -140,7 +140,7 @@ function current(to?: string) {
     <!-- Row one: identity and global links. Row two carries the sections, the
          way nuxt.com splits them — the docs tree never reaches this far up. -->
     <div
-      class="mx-auto grid h-14 max-w-[90rem] grid-cols-[auto_1fr_auto] items-center gap-4 px-4 lg:grid-cols-[1fr_auto_1fr] lg:px-8"
+      class="mx-auto grid h-14 max-w-(--duxt-container-width) grid-cols-[auto_1fr_auto] items-center gap-4 px-4 lg:grid-cols-[1fr_auto_1fr] lg:px-8"
     >
       <div class="flex items-center gap-2">
         <UiSheet v-model:open="sheetOpen">

@@ -43,7 +43,7 @@ const legal = computed(() => duxt.footer?.legal ?? []);
        copyright, what built it, what the law asks for. -->
   <footer class="mt-16 border-t">
     <div
-      class="mx-auto flex max-w-[90rem] flex-col items-center gap-2 px-4 py-5 text-center text-sm text-muted-foreground sm:flex-row sm:justify-between sm:gap-3 sm:text-start lg:px-8"
+      class="mx-auto flex max-w-(--duxt-container-width) flex-col items-center gap-2 px-4 py-5 text-center text-sm text-muted-foreground sm:flex-row sm:justify-between sm:gap-3 sm:text-start lg:px-8"
     >
       <!-- Brand and copyright: two centered lines below `sm`, one wrapping row
            above it. Splitting them is the whole reason the stack has four lines
