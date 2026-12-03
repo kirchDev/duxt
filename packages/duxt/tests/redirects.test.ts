@@ -9,7 +9,8 @@ import {
   pageRedirectRules,
   reservedRoutes,
   servedRoutes,
-  prerenderedBy,
+  prerenderedPaths,
+  withdrawRedirects,
   nitroEnvs,
   redirectRules
 } from '../modules/redirects';
@@ -168,23 +169,69 @@ describe('servedRoutes', () => {
           { route: '/neither', env: ['dev', 'cloudflare-module'] },
           { route: '/written', env: 'prerender' },
           { route: '/unwritten', env: 'prerender' },
+          // A pattern reserves the paths written under it, never itself
+          // (review of #203, round 7): `/catalog/two` keeps its redirect.
+          { route: '/catalog/:id', env: 'prerender' },
+          { route: '/wild/**', env: 'prerender' },
           { route: '/log', middleware: true },
           { route: '/always' },
           undefined,
           {}
         ],
         nitroEnvs(false, 'node-server'),
-        prerenderedBy({
-          prerender: { routes: ['/written'] },
-          routeRules: { '/docs/**': { prerender: true } }
+        prerenderedPaths({
+          prerender: { routes: ['/written', '/catalog/one'] },
+          routeRules: { '/wild/**': { prerender: true } }
         })
       )
-    ).toEqual(['/always', '/prod', '/either', '/written']);
+    ).toEqual(['/always', '/prod', '/either', '/written', '/catalog/one']);
+  });
+});
+
+describe('prerenderedPaths', () => {
+  it('lists what Nitro seeds the prerenderer with, never a wildcard', () => {
     expect(
-      prerenderedBy({ routeRules: { '/docs/**': { prerender: true } } })(
-        '/docs/guide'
-      )
-    ).toBe(true);
+      prerenderedPaths({
+        prerender: { routes: ['/one', '/two'] },
+        routeRules: {
+          '/two': { prerender: true },
+          '/three': { prerender: true },
+          '/four': { prerender: false },
+          '/wild/**': { prerender: true },
+          '/star/*': { prerender: true }
+        }
+      })
+    ).toEqual(['/one', '/two', '/three']);
+  });
+});
+
+describe('withdrawRedirects', () => {
+  it("takes off only the layer's redirect and keeps a module's settings", () => {
+    const ours = { redirect: { to: '/php/late', statusCode: 301 as const } };
+    const options: Record<string, unknown> = {
+      '/late': { ...ours, headers: { 'x-module-rule': '1' } },
+      '/gone': { ...ours, redirect: { to: '/php/gone', statusCode: 301 } },
+      '/claimed': { redirect: { to: '/elsewhere', statusCode: 302 } },
+      '/kept': { redirect: { to: '/php/kept', statusCode: 301 } }
+    };
+    const runtime: Record<string, unknown> = {
+      '/late': { redirect: { to: '/php/late', statusCode: 301 }, cache: false }
+    };
+
+    withdrawRedirects([options, runtime, options, undefined], {
+      '/late': ours,
+      '/gone': { redirect: { to: '/php/gone', statusCode: 301 } },
+      // A module that replaced the redirect owns it now.
+      '/claimed': { redirect: { to: '/php/claimed', statusCode: 301 } },
+      '/missing': { redirect: { to: '/php/missing', statusCode: 301 } }
+    });
+
+    expect(options).toEqual({
+      '/late': { headers: { 'x-module-rule': '1' } },
+      '/claimed': { redirect: { to: '/elsewhere', statusCode: 302 } },
+      '/kept': { redirect: { to: '/php/kept', statusCode: 301 } }
+    });
+    expect(runtime).toEqual({ '/late': { cache: false } });
   });
 });
 
@@ -270,6 +317,8 @@ describe('reservedRoutes', () => {
       'server/routes/preview.get.dev.ts',
       'server/routes/sitemap.prerender.ts',
       'server/routes/unscheduled.prerender.ts',
+      'server/routes/catalog/[id].prerender.ts',
+      'server/routes/wild/[...rest].prerender.ts',
       'server/routes/ignored.get.ts',
       'server/routes/items/[id].ts',
       'server/routes/notes.md',
@@ -285,7 +334,10 @@ describe('reservedRoutes', () => {
         apiBaseURL: '/backend',
         // Only a scheduled prerender handler writes a file the server then
         // serves (review of #203, round 6): `/sitemap` is, `/unscheduled` not.
-        prerender: { routes: ['/sitemap'] },
+        // A scheduled pattern reserves its written paths only, and a
+        // wildcard prerender rule schedules nothing (round 7).
+        prerender: { routes: ['/sitemap', '/catalog/one'] },
+        routeRules: { '/wild/**': { prerender: true } },
         handlers: [
           { route: '/hot', env: 'dev', handler: 'hot.ts' },
           { route: '/edge', env: ['cloudflare-module'], handler: 'edge.ts' }
@@ -296,6 +348,7 @@ describe('reservedRoutes', () => {
         (await reservedRoutes(nuxt(false), await nitro(dir, config))).sort()
       ).toEqual([
         '/backend/pulse',
+        '/catalog/one',
         '/health',
         '/items/:id',
         '/llms.txt',
@@ -304,7 +357,8 @@ describe('reservedRoutes', () => {
         '/status'
       ]);
       // In development Nitro serves `.dev` handlers and no `.prod` ones —
-      // and always as `nitro-dev`, whatever the preset.
+      // and always as `nitro-dev`, whatever the preset. It prerenders
+      // nothing, so no `.prerender` handler reserves a path there.
       expect(
         (
           await reservedRoutes(
@@ -319,8 +373,7 @@ describe('reservedRoutes', () => {
         '/items/:id',
         '/llms.txt',
         '/metrics',
-        '/preview',
-        '/sitemap'
+        '/preview'
       ]);
       // A handler conditioned on the preset counts where it is the preset.
       expect(

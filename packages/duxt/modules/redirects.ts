@@ -164,10 +164,12 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
   });
 
   // A Nitro module registers its handlers while Nitro is created, after
-  // `nitro:config` (review of #203, round 6). Once it exists, a rule a handler
-  // registered there now answers is taken back out of everything that holds
-  // it: the route rules, their runtime copy, the config the prerenderer is
-  // created from, and the tables the server reads.
+  // `nitro:config` (review of #203, round 6). Once it exists, the redirect of
+  // a path a handler registered there now answers is taken back out of
+  // everything that holds it: the route rules, their runtime copy, the config
+  // the prerenderer is created from, and the tables the server reads. Only the
+  // redirect: the module may have put headers or cache settings on the same
+  // rule, and those are its own (round 7).
   nuxt.hook('nitro:init', (nitro) => {
     const options = nitro.options as unknown as DuxtNitro['options'] & {
       routeRules?: Record<string, unknown>;
@@ -178,7 +180,7 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
     const late = servedRoutes(
       options.handlers ?? [],
       nitroEnvs(options.dev ?? nuxt.options.dev, options.preset),
-      prerenderedBy(options)
+      (options.dev ?? nuxt.options.dev) ? [] : prerenderedPaths(options)
     ).filter((route) => !known.includes(route));
     if (!late.length) return;
 
@@ -197,17 +199,49 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
     const dropped = tables.redirects.filter((path) => !(path in rules));
     if (!dropped.length) return;
 
-    for (const holder of new Set([
-      options.routeRules,
-      options.runtimeConfig?.nitro?.routeRules,
-      options._config?.routeRules
-    ]))
-      for (const path of dropped) if (holder) delete holder[path];
+    withdrawRedirects(
+      [
+        options.routeRules,
+        options.runtimeConfig?.nitro?.routeRules,
+        options._config?.routeRules
+      ],
+      Object.fromEntries(
+        dropped.map((path) => [path, tables.imageRedirects[path]!])
+      )
+    );
     tables.redirects = tables.redirects.filter(
       (path) => !dropped.includes(path)
     );
     for (const path of dropped) delete tables.imageRedirects[path];
   });
+}
+
+/**
+ * Take the layer's redirect off each path of `owned`, in every holder of the
+ * route rules, keeping whatever else the rule carries — a module's headers,
+ * cache or CORS settings on the same path (review of #203, round 7). Only a
+ * redirect still pointing where the layer sent it is the layer's; a rule left
+ * with nothing is removed, as if the layer had never written it.
+ */
+export function withdrawRedirects(
+  holders: readonly (Record<string, unknown> | undefined)[],
+  owned: Record<string, { redirect?: { to?: string } | string }>
+): void {
+  const target = (redirect: unknown) =>
+    typeof redirect === 'string'
+      ? redirect
+      : (redirect as { to?: string } | undefined)?.to;
+  for (const holder of new Set(holders)) {
+    if (!holder) continue;
+    for (const [path, ours] of Object.entries(owned)) {
+      const rule = holder[path];
+      if (!rule || typeof rule !== 'object') continue;
+      const { redirect, ...rest } = rule as Record<string, unknown>;
+      if (target(redirect) !== target(ours.redirect)) continue;
+      if (Object.keys(rest).length) holder[path] = rest;
+      else delete holder[path];
+    }
+  }
 }
 
 /**
@@ -355,48 +389,50 @@ export function nitroEnvs(dev: boolean, preset?: string): Set<string> {
 }
 
 /**
- * Whether the prerenderer is scheduled to write a route: one of
- * `prerender.routes`, or under a route rule with `prerender`. A
- * `.prerender` handler nobody schedules produces nothing, and reserving its
- * path suppressed the redirect an old link was owed (review of #203, round 6).
+ * The concrete paths the prerenderer is scheduled to write, as Nitro seeds
+ * them: `prerender.routes`, and every route rule with `prerender` whose path
+ * has no `*`. A wildcard rule only marks what a crawl happens to reach — it
+ * enqueues nothing — and a `.prerender` handler answers in production only
+ * through the files written here (review of #203, rounds 6 and 7).
  */
-export function prerenderedBy(options: {
+export function prerenderedPaths(options: {
   prerender?: { routes?: readonly string[] };
   routeRules?: Record<string, { prerender?: boolean } | undefined>;
-}): (route: string) => boolean {
-  const scheduled = [
-    ...(options.prerender?.routes ?? []),
-    ...Object.entries(options.routeRules ?? {})
-      .filter(([, rule]) => rule?.prerender)
-      .map(([path]) => path)
+}): string[] {
+  return [
+    ...new Set([
+      ...(options.prerender?.routes ?? []),
+      ...Object.entries(options.routeRules ?? {})
+        .filter(([path, rule]) => rule?.prerender && !path.includes('*'))
+        .map(([path]) => path)
+    ])
   ];
-  return (route) =>
-    scheduled.some(
-      (path) => routeMatches(route, path) || routeMatches(path, route)
-    );
 }
 
 /**
  * The routes a list of handlers answers in `envs`, by Nitro's own filter: a
  * handler with no environment always counts, one with several counts where
- * any of them holds (review of #203, round 5), and a `prerender` one where
- * `prerendered` says its route is written. Middleware runs on every request
- * and answers none of them by itself.
+ * any of them holds (review of #203, round 5). A handler bundled only for
+ * `prerender` answers nothing itself: what it reserves is each `prerendered`
+ * path it matches — the files it writes — never its whole pattern, so
+ * `/catalog/two` keeps its redirect when only `/catalog/one` was written
+ * (round 7). Middleware runs on every request and answers none of them by
+ * itself.
  */
 export function servedRoutes(
   handlers: readonly (DuxtServerHandler | undefined)[],
   envs: ReadonlySet<string>,
-  prerendered: (route: string) => boolean = () => false
+  prerendered: readonly string[] = []
 ): string[] {
   const routes = handlers.flatMap((handler) => {
     if (!handler?.route || handler.middleware) return [];
     const conditions = (
       Array.isArray(handler.env) ? handler.env : [handler.env]
     ).filter(Boolean) as string[];
-    return conditions.length === 0 ||
-      conditions.some((env) => envs.has(env)) ||
-      (conditions.includes('prerender') && prerendered(handler.route))
-      ? [handler.route]
+    if (conditions.length === 0 || conditions.some((env) => envs.has(env)))
+      return [handler.route];
+    return conditions.includes('prerender')
+      ? prerendered.filter((path) => routeMatches(handler.route!, path))
       : [];
   });
   return [...new Set(routes)];
@@ -436,7 +472,10 @@ export async function reservedRoutes(
       ...((nuxt.options.serverHandlers ?? []) as DuxtServerHandler[])
     ],
     nitroEnvs(nitro.options.dev ?? nuxt.options.dev, nitro.options.preset),
-    prerenderedBy(nitro.options)
+    // Development prerenders nothing and bundles no `.prerender` handler.
+    (nitro.options.dev ?? nuxt.options.dev)
+      ? []
+      : prerenderedPaths(nitro.options)
   );
 }
 
