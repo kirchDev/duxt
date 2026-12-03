@@ -298,6 +298,29 @@ jobs:
           npm version --no-git-tag-version --allow-same-version \
             "${base}-dev-main.${RUN_NUMBER}-${GITHUB_SHA::7}"
 
+      # A layer's peer floor names the core release that ships what it needs,
+      # which on `main` is still unreleased: the core of this same run is
+      # `<next patch>-dev-main.<run>-<sha>` and sits below that floor. The
+      # prerelease alone also accepts that core and anything after it; the
+      # stable range stays as written, and stable artifacts are untouched.
+      - name: Accept this run's core prerelease as the peer
+        if: matrix.package.dir != 'packages/duxt'
+        working-directory: ${{ matrix.package.dir }}
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          core=$(node -p 'const [a, b, c] = require(process.env.GITHUB_WORKSPACE + "/packages/duxt/package.json").version.split("-")[0].split(".").map(Number); `${a}.${b}.${c + 1}`')
+          node -e '
+            const fs = require("node:fs");
+            const manifest = JSON.parse(fs.readFileSync("package.json", "utf8"));
+            const range = manifest.peerDependencies?.["@kirchdev/duxt"];
+            if (!range) process.exit(0);
+            manifest.peerDependencies["@kirchdev/duxt"] = `${range} || >=${process.argv[1]} <1`;
+            fs.writeFileSync("package.json", JSON.stringify(manifest, null, 2) + "\n");
+            console.log(manifest.peerDependencies["@kirchdev/duxt"]);
+          ' "${core}-dev-main.${RUN_NUMBER}-${GITHUB_SHA::7}"
+
       - name: Pack
         working-directory: ${{ matrix.package.dir }}
         run: pnpm pack --pack-destination "$RUNNER_TEMP/pack"
