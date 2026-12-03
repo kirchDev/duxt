@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
+import { Fragment, createCommentVNode, createTextVNode, h } from 'vue';
+import type { VNode } from 'vue';
 import {
   createDuxtTabStore,
+  duxtSlotChildren,
+  duxtTabNodes,
   duxtTabActive,
   duxtTabIndex,
   duxtTabSyncBoot,
@@ -409,5 +413,63 @@ describe('duxtTabSyncBoot', () => {
     new Function(duxtTabSyncScript())();
 
     expect(selected(document)).toEqual(['Windows', 'Windows']);
+  });
+});
+
+describe('duxtTabNodes', () => {
+  const Tab = { name: 'Tab', render: () => null };
+  const Group = { name: 'TabGroup', render: () => null };
+  const Callout = { name: 'Callout', render: () => null };
+  const tab = (label: string) => h(Tab, { label });
+  const labels = (nodes: VNode[]) =>
+    nodes.map((node) => (node.props as { label: string }).label);
+  const scan = (nodes: unknown[]) =>
+    labels(
+      duxtTabNodes(
+        nodes,
+        (type) => type === Tab,
+        (type) => type === Group
+      )
+    );
+
+  it('opens fragments however deep (review of #202, round 4)', () => {
+    const nodes = [
+      tab('direct'),
+      h(Fragment, [h(Fragment, [createTextVNode(' '), tab('deep')])])
+    ];
+    expect(scan(nodes)).toEqual(['direct', 'deep']);
+    expect(labels(duxtSlotChildren(nodes))).toEqual(['direct', 'deep']);
+  });
+
+  it('reads native wrappers and wrapping components in document order', () => {
+    expect(
+      scan([
+        tab('one'),
+        h('div', [tab('under a div')]),
+        h(Callout, null, {
+          default: () => [tab('callout one'), tab('callout two')]
+        }),
+        createCommentVNode('v-if'),
+        tab('last')
+      ])
+    ).toEqual(['one', 'under a div', 'callout one', 'callout two', 'last']);
+  });
+
+  it("leaves a nested group's tabs to that group", () => {
+    expect(
+      scan([tab('outer'), h(Group, null, { default: () => [tab('inner')] })])
+    ).toEqual(['outer']);
+  });
+
+  it('sees nothing in a slot that cannot render without its props', () => {
+    expect(
+      scan([
+        h(Callout, null, {
+          default: (props: { item: { label: string } }) => [
+            tab(props.item.label)
+          ]
+        })
+      ])
+    ).toEqual([]);
   });
 });

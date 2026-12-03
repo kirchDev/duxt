@@ -27,8 +27,8 @@
  * nothing here has to know what a pill or an underline looks like.
  */
 
-import { reactive } from 'vue';
-import type { InjectionKey } from 'vue';
+import { Comment, Fragment, Text, isVNode, reactive } from 'vue';
+import type { InjectionKey, VNode } from 'vue';
 
 /** The one storage entry: `{ "<key>": "<label>" }`. */
 export const duxtTabSyncStorageKey = 'duxt-tabs';
@@ -347,4 +347,66 @@ export function duxtTabSyncBoot(doc: Document): void {
 /** The inline script the layer adds to the head of every page. */
 export function duxtTabSyncScript(): string {
   return `(${duxtTabSyncBoot.toString()})(document);`;
+}
+
+/**
+ * A slot's nodes with every fragment opened, however deep, and text and
+ * comments dropped: the children a group really has. Opening one level lost
+ * a tab inside a fragment inside a fragment (review of #202, round 4).
+ */
+export function duxtSlotChildren(nodes: readonly unknown[]): VNode[] {
+  return nodes.flatMap((node): VNode[] => {
+    if (Array.isArray(node)) return duxtSlotChildren(node);
+    if (!isVNode(node) || node.type === Text || node.type === Comment)
+      return [];
+    if (node.type === Fragment)
+      return Array.isArray(node.children)
+        ? duxtSlotChildren(node.children)
+        : [];
+    return [node];
+  });
+}
+
+/**
+ * Every tab a group's slot holds, in document order: through fragments,
+ * native elements and the default slot of a component wrapping them — the
+ * order the tabs register in when they render. A nested group's tabs are its
+ * own, so the walk stops at one. A component that draws tabs from its own
+ * template rather than its slot is invisible here; the group falls back to
+ * what registers (`TabGroup.vue`).
+ *
+ * This is what lets the server render the trigger strip of a group whose tabs
+ * are not all its direct children: registration alone completes after the
+ * strip has rendered, and a synced group arrived with no triggers and no
+ * visible panel until the app hydrated (review of #202, round 4).
+ */
+export function duxtTabNodes(
+  nodes: readonly unknown[],
+  isTab: (type: unknown) => boolean,
+  isGroup: (type: unknown) => boolean
+): VNode[] {
+  const found: VNode[] = [];
+  const walk = (list: readonly unknown[]) => {
+    for (const node of duxtSlotChildren(list)) {
+      if (isTab(node.type)) found.push(node);
+      else if (isGroup(node.type)) continue;
+      else if (Array.isArray(node.children)) walk(node.children);
+      else if (
+        node.children &&
+        typeof node.children === 'object' &&
+        typeof (node.children as { default?: unknown }).default === 'function'
+      ) {
+        let inner: unknown;
+        try {
+          inner = (node.children as { default: () => unknown }).default();
+        } catch {
+          // A scoped slot that needs props it was not given: nothing to see.
+          continue;
+        }
+        if (Array.isArray(inner)) walk(inner);
+      }
+    }
+  };
+  walk(nodes);
+  return found;
 }

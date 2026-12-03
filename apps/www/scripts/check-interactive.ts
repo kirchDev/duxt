@@ -192,7 +192,7 @@ try {
   page.on('console', onConsole);
   await page.goto(`${origin}/demo/synced-tabs`);
   await hydrated(page);
-  assert.equal(await synced.count(), 3, 'three groups synced on os');
+  assert.equal(await synced.count(), 4, 'four groups synced on os');
   assert.deepEqual(await showing(synced.nth(0)), ['macOS', 'macOS']);
   // A pick made in the group WITHOUT Windows first: it must not outlive the
   // shared choice of a label that group lacks (review of #202).
@@ -204,6 +204,11 @@ try {
     await showing(synced.nth(1)),
     ['Windows', 'Windows'],
     'switching one group switches the other group on the same key'
+  );
+  assert.deepEqual(
+    await showing(synced.nth(3)),
+    ['Windows', 'Windows'],
+    'a group with a wrapped tab switches with the rest'
   );
   assert.deepEqual(
     await showing(synced.nth(2)),
@@ -296,6 +301,11 @@ try {
     'the first paint already shows the remembered tab'
   );
   assert.deepEqual(await showing(synced.nth(2)), ['macOS', 'macOS']);
+  assert.deepEqual(
+    await showing(synced.nth(3)),
+    ['Windows', 'Windows'],
+    'a group whose remembered tab sits under a div has its triggers and panel before hydration (round 4)'
+  );
   assert.deepEqual(await showing(managers), ['bun', 'bun']);
   await page.unroute('**/_nuxt/**');
   await stagedFirstPaint();

@@ -54,40 +54,48 @@ function isTab(type: unknown): boolean {
   return resolved !== undefined && isTab(resolved);
 }
 
-/**
- * The block's own children, with fragments opened and text and comments
- * dropped. Every one of them is read: a `:::tab` without a `label` still
- * renders and still registers, so skipping it put every later trigger one
- * panel off (review of #202, round 2).
- */
-function children(): VNode[] {
-  return (slots.default?.() ?? [])
-    .flatMap((node) =>
-      Array.isArray(node.children) && typeof node.type === 'symbol'
-        ? (node.children as VNode[])
-        : [node]
-    )
-    .filter((node) => typeof node.type !== 'symbol');
+const groupType = resolveComponent('TabGroup');
+
+function isGroup(type: unknown): boolean {
+  if (!type || typeof type !== 'object') return false;
+  if (type === groupType) return true;
+  const resolved = (type as { __asyncResolved?: unknown }).__asyncResolved;
+  return resolved !== undefined && isGroup(resolved);
 }
 
 /**
- * The tabs, read off the slot — ONLY when every child is a `:::tab`. Then the
- * server renders the strip and each trigger shares its panel's identity by
- * construction. Anything else among the children — a native wrapper, or a
- * component that renders tabs of its own — can hold tabs this list cannot
- * see, and reading the direct ones alone dropped the tab under a `div` and
- * gave two tabs inside one component one panel id (review of #202, round 3).
- * Such a group renders its slot as it is and every tab registers itself, in
- * document order, as on `dev`.
+ * The block's own children, every fragment opened (`duxtSlotChildren`).
+ * Every one is read: a `:::tab` without a `label` still renders and still
+ * registers, so skipping it put every later trigger one panel off (review of
+ * #202, round 2).
  */
-const declared = computed(() => {
+const children = () => duxtSlotChildren(slots.default?.() ?? []);
+
+/**
+ * Whether every child is a `:::tab`. Then each is rendered with its value
+ * handed down (`TabValue`), so trigger and panel share one identity by
+ * construction. Otherwise — a native wrapper, a component holding tabs — the
+ * slot renders as it is and every tab registers, in document order, as on
+ * `dev` (review of #202, round 3).
+ */
+const direct = computed(() => {
   const nodes = children();
-  if (!nodes.length || !nodes.every((node) => isTab(node.type))) return [];
-  return nodes.map((node, index) => ({
+  return nodes.length > 0 && nodes.every((node) => isTab(node.type));
+});
+
+/**
+ * The tabs, read off the slot in document order — direct ones and those
+ * nested in fragments, native elements and wrapping components alike
+ * (`duxtTabNodes`). Their positions are the values the tabs register under,
+ * so the SERVER renders every trigger, and a synced group can show its
+ * remembered panel before the app hydrates (review of #202, round 4).
+ */
+const declared = computed(() =>
+  duxtTabNodes(slots.default?.() ?? [], isTab, isGroup).map((node, index) => ({
     value: `tab-${index}`,
     label: String((node.props as { label?: unknown } | null)?.label ?? '')
-  }));
-});
+  }))
+);
 
 /**
  * Each child rendered with its value handed down, so a trigger and its panel
@@ -110,8 +118,12 @@ const TabValue = defineComponent({
 provide(duxtTabValueKey, undefined);
 
 const registered = ref<{ value: string; label: string }[]>([]);
+// More registered than the slot showed: a component drew tabs from its own
+// template. What registered is then the whole list, once the app runs.
 const tabs = computed(() =>
-  declared.value.length ? declared.value : registered.value
+  registered.value.length > declared.value.length
+    ? registered.value
+    : declared.value
 );
 const local = ref<string>();
 const remembered = useDuxtTabSync(() => props.sync);
@@ -169,7 +181,7 @@ provide<DuxtTabGroupContext>('duxt-tabs', {
       </UiTabsTrigger>
     </UiTabsList>
 
-    <template v-if="declared.length">
+    <template v-if="direct">
       <TabValue
         v-for="(node, index) in children()"
         :key="index"
