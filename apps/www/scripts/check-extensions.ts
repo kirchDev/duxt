@@ -99,9 +99,9 @@ try {
     );
     assert.equal(release.status, 200, `${segment} is served`);
     const html = await release.text();
-    assert.match(
-      /<h1[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1] ?? '',
-      new RegExp(title.replace(/[.+]/g, '\\$&')),
+    // Compared as text: the title is data, not a pattern (CodeQL, #184).
+    assert.ok(
+      (/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1] ?? '').includes(title),
       `${segment} is the page of ${title}`
     );
   }
