@@ -64,10 +64,16 @@ const headerOffset = '3.75rem';
 
     <DuxtAnnouncements placement="below-header" />
 
-    <div class="mx-auto flex w-full max-w-[90rem] flex-1 gap-8 px-4 lg:px-8">
+    <div
+      class="mx-auto flex w-full max-w-(--duxt-container-width) flex-1 gap-8 px-4 lg:px-8"
+    >
       <!-- A section with one page has nothing to navigate, exactly as in the
            docs layout: the column would list the page the reader is on. -->
-      <div v-if="visible" class="hidden w-64 shrink-0 lg:block">
+      <div
+        v-if="visible"
+        data-duxt-sidebar-column
+        class="hidden w-64 shrink-0 lg:block"
+      >
         <!-- A flex column rather than one scrolling box: the head stays put
              and only the tree under it scrolls. -->
         <div

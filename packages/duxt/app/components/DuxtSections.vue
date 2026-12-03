@@ -53,7 +53,7 @@ function chip(section: DuxtSection) {
     class="sticky top-[calc(3.5rem_+_1px)] z-40 hidden border-b bg-background/95 backdrop-blur-md lg:block"
   >
     <nav
-      class="mx-auto flex max-w-[90rem] items-center gap-1 overflow-x-auto px-4 lg:px-8"
+      class="mx-auto flex max-w-(--duxt-container-width) items-center gap-1 overflow-x-auto px-4 lg:px-8"
       :aria-label="$t('duxt.nav.sections')"
     >
       <template v-for="section in sections" :key="entryKey(section)">

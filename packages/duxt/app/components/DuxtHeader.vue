@@ -145,7 +145,7 @@ function current(to?: string) {
     <!-- One row: identity and site-wide controls. The sections, search and the
          version sit in the sidebar head beside the tree they change. -->
     <div
-      class="mx-auto grid h-14 max-w-[90rem] grid-cols-[auto_1fr_auto] items-center gap-4 px-4 lg:grid-cols-[1fr_auto_1fr] lg:px-8"
+      class="mx-auto grid h-14 max-w-(--duxt-container-width) grid-cols-[auto_1fr_auto] items-center gap-4 px-4 lg:grid-cols-[1fr_auto_1fr] lg:px-8"
     >
       <div class="flex items-center gap-2">
         <UiSheet v-model:open="sheetOpen">
