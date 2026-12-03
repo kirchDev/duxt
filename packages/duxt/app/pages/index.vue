@@ -328,7 +328,7 @@ defineOgImage('Duxt', {
          reader flips between the guide, the API reference and the changelog
          without leaving this page. -->
     <section
-      class="mx-auto max-w-[90rem] px-4 pb-12 sm:pb-16 lg:px-8"
+      class="mx-auto max-w-(--duxt-container-width) px-4 pb-12 sm:pb-16 lg:px-8"
       aria-labelledby="duxt-demo"
     >
       <h2 id="duxt-demo" class="sr-only">
@@ -358,7 +358,7 @@ defineOgImage('Duxt', {
 
     <section
       v-if="landing?.features?.length"
-      class="mx-auto max-w-[90rem] px-4 py-12 sm:py-16 lg:px-8"
+      class="mx-auto max-w-(--duxt-container-width) px-4 py-12 sm:py-16 lg:px-8"
       aria-labelledby="duxt-features"
     >
       <!-- The cards are h3s and the hero above them is the h1: without a
@@ -434,7 +434,9 @@ defineOgImage('Duxt', {
       class="duxt-flush-footer border-t bg-muted/20"
       :aria-labelledby="landing.highlightsTitle ? 'duxt-highlights' : undefined"
     >
-      <div class="mx-auto max-w-[90rem] px-4 py-12 sm:py-16 lg:px-8">
+      <div
+        class="mx-auto max-w-(--duxt-container-width) px-4 py-12 sm:py-16 lg:px-8"
+      >
         <h2
           v-if="landing.highlightsTitle"
           id="duxt-highlights"

@@ -7,6 +7,7 @@ import {
   navigationPagePaths,
   overlayTranslations,
   sectionItems,
+  sidebarGroups,
   trailBelowPrefix
 } from '../app/utils/navigation-tree';
 
@@ -328,5 +329,56 @@ describe('overlayTranslations', () => {
 
     expect(out[1]!.title).toBe('Concepts');
     expect(out[1]!.description).toBe('Nur die Beschreibung');
+  });
+});
+
+describe('sidebarGroups', () => {
+  const tree: ContentNavigationItem[] = [
+    {
+      title: 'Guides',
+      path: '/guides',
+      children: [
+        { title: 'Install', path: '/guides/install' },
+        { title: 'Deploy', path: '/guides/deploy' }
+      ]
+    },
+    {
+      title: 'Reference',
+      path: '/reference',
+      children: [{ title: 'Config', path: '/reference/config' }]
+    },
+    { title: 'About', path: '/about' }
+  ];
+
+  it('makes one group per section, in the order sections lists them', () => {
+    const groups = sidebarGroups(tree, [
+      { label: 'Reference', to: '/reference' },
+      { label: 'Guides', to: '/guides' }
+    ]);
+
+    expect(groups.map((group) => group.section.label)).toEqual([
+      'Reference',
+      'Guides'
+    ]);
+    expect(groups[1]!.items.map((item) => item.path)).toEqual([
+      '/guides/install',
+      '/guides/deploy'
+    ]);
+  });
+
+  it('drops a section the tree has no node for, and one without a link', () => {
+    const groups = sidebarGroups(tree, [
+      { label: 'Gone', to: '/gone' },
+      { label: 'Menu only' },
+      { label: 'Guides', to: '/guides' }
+    ]);
+
+    expect(groups.map((group) => group.section.label)).toEqual(['Guides']);
+  });
+
+  it('keeps a single-page section as a group holding that page', () => {
+    const [group] = sidebarGroups(tree, [{ label: 'About', to: '/about' }]);
+
+    expect(group!.items.map((item) => item.path)).toEqual(['/about']);
   });
 });
