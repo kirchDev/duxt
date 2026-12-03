@@ -1,4 +1,4 @@
-import type { DuxtBuildContribution } from '@kirchdev/duxt/unstable';
+import type { DuxtBuildContribution } from '@kirchdev/duxt/integration';
 
 export default {
   pageTypes: {

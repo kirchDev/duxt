@@ -29,8 +29,8 @@
  * in Bruno" clone of today's HEAD can offer.
  */
 import { stringify as stringifyYaml } from 'yaml';
-import { frontmatterBlock } from '../unstable';
-import { firstLine, pageOrder, urlSegment } from '../unstable';
+import { frontmatterBlock } from '../integration';
+import { firstLine, pageOrder, urlSegment } from '../integration';
 import type {
   DuxtBrunoCollection,
   DuxtBrunoEntry,
@@ -45,7 +45,7 @@ import type {
   DuxtSectionOptions,
   DuxtSectionPage,
   DuxtSectionType
-} from '../unstable';
+} from '../integration';
 
 /**
  * The layout this type binds — the SAME one `openapi` binds.

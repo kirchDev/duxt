@@ -1,4 +1,4 @@
-import type { DuxtBuildContribution } from '@kirchdev/duxt/unstable';
+import type { DuxtBuildContribution } from '@kirchdev/duxt/integration';
 
 export const infoboxSchema: NonNullable<DuxtBuildContribution['pageSchema']> = (
   z

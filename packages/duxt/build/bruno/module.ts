@@ -30,11 +30,11 @@ import {
   brunoZipName,
   zipStore
 } from './bruno-zip';
-import { readDuxtBuildConfig } from '../unstable';
-import { duxtManifest, duxtSectionTypes } from '../unstable';
-import { diskSectionInput, sectionArtefactExists } from '../unstable';
-import { repositoryRoot } from '../unstable';
-import { resolveLatestRefs } from '../unstable';
+import { readDuxtBuildConfig } from '../integration';
+import { duxtManifest, duxtSectionTypes } from '../integration';
+import { diskSectionInput, sectionArtefactExists } from '../integration';
+import { repositoryRoot } from '../integration';
+import { resolveLatestRefs } from '../integration';
 
 export default function duxtBruno(_options: unknown, nuxt: Nuxt) {
   const dirs = nuxt.options._layers

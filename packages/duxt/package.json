@@ -63,7 +63,7 @@
     "./sources-cache": "./build/sources/sources-cache.ts",
     "./sources-git": "./build/sources/sources-git.ts",
     "./sources-resolve": "./build/sources/sources-resolve.ts",
-    "./unstable": "./build/unstable.ts"
+    "./integration": "./build/integration.ts"
   },
   "publishConfig": {
     "access": "public"

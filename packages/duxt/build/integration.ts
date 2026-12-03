@@ -1,9 +1,11 @@
 /**
- * @kirchdev/duxt/unstable — unstable until #129 confirms the extraction boundary.
- * Integration helpers. Monorepo packages may import this path while
- * the extraction boundary is evaluated; changes are not breaking changes yet.
- * Build-only: runtime UI uses Nuxt's component/composable surface and the
- * existing pure source resolver export, never this module.
+ * @kirchdev/duxt/integration — the helpers an integration layer builds on.
+ *
+ * Stable public surface: what `@kirchdev/duxt-api-reference`,
+ * `@kirchdev/duxt-tfplugindocs` and `@kirchdev/duxt-wiki` import, and what any
+ * other layer may. Removing or changing an export is a breaking change.
+ * Build-only: runtime UI uses Nuxt's component and composable surface, never
+ * this module.
  */
 export type {
   DuxtBuildContribution,
