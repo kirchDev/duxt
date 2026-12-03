@@ -14,6 +14,7 @@ import {
   resolveEditions,
   routeMatches
 } from '../build/sources/editions';
+import { staticPathKey } from './runtime/content-bundles/static-path';
 
 /**
  * `redirectFrom` in a page's frontmatter, turned into route rules.
@@ -258,8 +259,7 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
     const known = recordedReservedRoutes(nuxt as Nuxt) ?? [];
     const late = servedRoutes(
       options.handlers ?? [],
-      nitroEnvs(dev, options.preset),
-      dev ? [] : prerenderedPaths(options)
+      nitroEnvs(dev, options.preset)
     ).filter((route) => !known.includes(route));
     if (late.length) reconcile(options, [...known, ...late]);
 
@@ -307,9 +307,23 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
     nitro.hooks.hook(
       'prerender:done',
       ({ prerenderedRoutes }: { prerenderedRoutes: { route: string }[] }) => {
-        const written = prerenderedRoutes.map((route) => route.route);
+        // Nitro's static server answers a written file at each spelling of
+        // its path, with or without the trailing slash, so both are
+        // reserved (round 10).
+        const written = [
+          ...new Set(
+            prerenderedRoutes.flatMap((route) => [
+              route.route,
+              staticPathKey(route.route)
+            ])
+          )
+        ];
         const envs = nitroEnvs(false, options.preset);
-        tables.prerendered = servedRoutes(prerenderOnly(), envs, written);
+        tables.prerendered = [
+          ...new Set(
+            servedRoutes(prerenderOnly(), envs, written).map(staticPathKey)
+          )
+        ];
         reconcile(options, servedRoutes(handlers(), envs, written));
       }
     );
@@ -440,10 +454,6 @@ export interface DuxtNitro {
     apiBaseURL?: string;
     routesDir?: string;
     handlers?: readonly DuxtServerHandler[];
-    prerender?: {
-      routes?: readonly string[];
-      ignore?: readonly PrerenderIgnore[];
-    };
     routeRules?: Record<string, { prerender?: boolean } | undefined>;
   };
   logger?: unknown;
@@ -524,75 +534,6 @@ export function nitroEnvs(dev: boolean, preset?: string): Set<string> {
   );
 }
 
-/** A `prerender.ignore` entry, as Nitro takes it. */
-export type PrerenderIgnore = string | RegExp | ((path: string) => boolean);
-
-/**
- * The concrete paths the prerenderer is scheduled to write, as Nitro seeds
- * them: `prerender.routes`, and every route rule with `prerender` whose path
- * has no `*`. A wildcard rule only marks what a crawl happens to reach — it
- * enqueues nothing — and a `.prerender` handler answers in production only
- * through the files written here (review of #203, rounds 6 and 7). Filtered
- * as Nitro filters them (`prerenderSelection`); what a `prerender:routes`
- * hook adds is only known once the prerenderer runs, and settled there.
- */
-export function prerenderedPaths(options: {
-  prerender?: {
-    routes?: readonly string[];
-    ignore?: readonly PrerenderIgnore[];
-  };
-  routeRules?: Record<string, { prerender?: boolean } | undefined>;
-}): string[] {
-  return prerenderSelection(
-    [
-      ...(options.prerender?.routes ?? []),
-      ...Object.entries(options.routeRules ?? {})
-        .filter(([path, rule]) => rule?.prerender && !path.includes('*'))
-        .map(([path]) => path)
-    ],
-    options
-  );
-}
-
-/**
- * The scheduled paths Nitro actually renders, by its own `canPrerender`:
- * none that a `prerender.ignore` entry matches (a string by prefix, a RegExp,
- * a function), and none whose route rules end at `prerender: false` — the
- * most specific rule that sets it decides (review of #203, round 8).
- */
-export function prerenderSelection(
-  scheduled: Iterable<string>,
-  options: {
-    prerender?: { ignore?: readonly PrerenderIgnore[] };
-    routeRules?: Record<string, { prerender?: boolean } | undefined>;
-  }
-): string[] {
-  const ignored = (path: string) =>
-    (options.prerender?.ignore ?? []).some((pattern) =>
-      typeof pattern === 'string'
-        ? path.startsWith(pattern)
-        : typeof pattern === 'function'
-          ? pattern(path) === true
-          : pattern instanceof RegExp && pattern.test(path)
-    );
-  const disabled = (path: string) => {
-    const deciding = Object.entries(options.routeRules ?? {})
-      .filter(
-        ([pattern, rule]) =>
-          typeof rule?.prerender === 'boolean' && routeMatches(pattern, path)
-      )
-      .sort(([a], [b]) => specificity(b, path) - specificity(a, path))[0];
-    return deciding?.[1]?.prerender === false;
-  };
-  return [...new Set(scheduled)].filter(
-    (path) => !ignored(path) && !disabled(path)
-  );
-}
-
-/** How closely a rule pattern names `path`: the exact path, then the longest. */
-const specificity = (pattern: string, path: string) =>
-  pattern === path ? Number.MAX_SAFE_INTEGER : pattern.length;
-
 /**
  * The routes a list of handlers answers in `envs`, by Nitro's own filter: a
  * handler with no environment always counts, one with several counts where
@@ -655,11 +596,11 @@ export async function reservedRoutes(
       ...(nitro.options.handlers ?? []),
       ...((nuxt.options.serverHandlers ?? []) as DuxtServerHandler[])
     ],
-    nitroEnvs(nitro.options.dev ?? nuxt.options.dev, nitro.options.preset),
-    // Development prerenders nothing and bundles no `.prerender` handler.
-    (nitro.options.dev ?? nuxt.options.dev)
-      ? []
-      : prerenderedPaths(nitro.options)
+    // Nothing prerendered is reserved here: only what the prerender WRITES
+    // is, settled after it (`prerender:done`). A build whose prerender writes
+    // nothing, or never finishes, keeps every edition redirect (review of
+    // #203, round 10).
+    nitroEnvs(nitro.options.dev ?? nuxt.options.dev, nitro.options.preset)
   );
 }
 

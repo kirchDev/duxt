@@ -10,12 +10,11 @@ import {
   pageRedirectRuleSets,
   reservedRoutes,
   servedRoutes,
-  prerenderedPaths,
-  prerenderSelection,
   withdrawRedirects,
   nitroEnvs,
   redirectRules
 } from '../modules/redirects';
+import { staticPathKey } from '../modules/runtime/content-bundles/static-path';
 import type { DuxtNitro } from '../modules/redirects';
 
 describe('redirectRules', () => {
@@ -181,32 +180,27 @@ describe('servedRoutes', () => {
           {}
         ],
         nitroEnvs(false, 'node-server'),
-        prerenderedPaths({
-          prerender: { routes: ['/written', '/catalog/one'] },
-          routeRules: { '/wild/**': { prerender: true } }
-        })
+        // What the prerender wrote (`prerender:done`).
+        ['/written', '/catalog/one']
       )
     ).toEqual(['/always', '/prod', '/either', '/written', '/catalog/one']);
   });
 });
 
-describe('prerenderedPaths', () => {
-  it('lists what Nitro seeds and keeps, never a wildcard', () => {
-    expect(
-      prerenderedPaths({
-        prerender: {
-          routes: ['/one', '/two', '/ignored'],
-          ignore: ['/ignored']
-        },
-        routeRules: {
-          '/two': { prerender: true },
-          '/three': { prerender: true },
-          '/four': { prerender: false },
-          '/wild/**': { prerender: true },
-          '/star/*': { prerender: true }
-        }
-      })
-    ).toEqual(['/one', '/two', '/three']);
+describe('staticPathKey', () => {
+  // Nitro's static server answers a written file with and without the
+  // trailing slash, so a bundle guard has to see both (review of #203,
+  // round 10).
+  it.each([
+    ['/slash/', '/slash'],
+    ['/slash', '/slash'],
+    ['/slash//', '/slash'],
+    ['/', '/'],
+    ['/caf%C3%A9/', '/café'],
+    ['/q/?a=1', '/q'],
+    ['/bad%E0', '/bad%E0']
+  ])('keys %j as %j', (path, key) => {
+    expect(staticPathKey(path)).toBe(key);
   });
 });
 
@@ -258,39 +252,6 @@ describe('pageRedirectRuleSets', () => {
         []
       ).edition
     );
-  });
-});
-
-describe('prerenderSelection', () => {
-  // Nitro's own `canPrerender`: what is scheduled is not what is written
-  // (review of #203, round 8).
-  it('drops what prerender.ignore matches, by prefix, RegExp or function', () => {
-    expect(
-      prerenderSelection(['/ignored', '/ignored-too', '/re', '/fn', '/kept'], {
-        prerender: {
-          ignore: ['/ignored', /^\/re$/, (path) => path === '/fn']
-        }
-      })
-    ).toEqual(['/kept']);
-  });
-
-  it('drops a path whose most specific rule sets prerender: false', () => {
-    expect(
-      prerenderSelection(['/disabled', '/area/off', '/area/on', '/area/x'], {
-        routeRules: {
-          '/disabled': { prerender: false },
-          '/area/**': { prerender: false },
-          '/area/on': { prerender: true }
-        }
-      })
-    ).toEqual(['/area/on']);
-  });
-
-  it('keeps what a hook added like any seed', () => {
-    expect(prerenderSelection(new Set(['/scheduled', '/hooked']), {})).toEqual([
-      '/scheduled',
-      '/hooked'
-    ]);
   });
 });
 
@@ -421,10 +382,8 @@ describe('reservedRoutes', () => {
         ignore: ['**/ignored.get.ts'],
         apiDir: 'backend',
         apiBaseURL: '/backend',
-        // Only a scheduled prerender handler writes a file the server then
-        // serves (review of #203, round 6): `/sitemap` is, `/unscheduled` not.
-        // A scheduled pattern reserves its written paths only, and a
-        // wildcard prerender rule schedules nothing (round 7).
+        // Scheduled, yet reserved by none of this: only what the prerender
+        // WRITES is, once it has run (review of #203, round 10).
         prerender: { routes: ['/sitemap', '/catalog/one'] },
         routeRules: { '/wild/**': { prerender: true } },
         handlers: [
@@ -437,12 +396,10 @@ describe('reservedRoutes', () => {
         (await reservedRoutes(nuxt(false), await nitro(dir, config))).sort()
       ).toEqual([
         '/backend/pulse',
-        '/catalog/one',
         '/health',
         '/items/:id',
         '/llms.txt',
         '/metrics',
-        '/sitemap',
         '/status'
       ]);
       // In development Nitro serves `.dev` handlers and no `.prod` ones —
