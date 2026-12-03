@@ -61,6 +61,9 @@ const aside = computed(
 
       <DuxtVersionBanner />
 
+      <!-- A switch to an edition without this page lands here (#194). -->
+      <DuxtEditionNotice />
+
       <DuxtTranslationBanner v-if="untranslated" :from="from" />
 
       <!-- THE SAME HEADER A WRITTEN PAGE GETS, for a type that draws no title

@@ -1,0 +1,77 @@
+import counterparts from '#build/duxt-edition-counterparts.mjs';
+
+/**
+ * The hash a fallback link carries: which page the reader came from, so the
+ * page they land on can say that page is missing here and link back (#194).
+ * A hash rather than a query: the server never sees it, so the prerendered
+ * page stays one file, and the crawler follows the link to the page itself.
+ */
+export const DUXT_EDITION_FROM = 'edition-from=';
+
+/** One switcher option. */
+export interface DuxtEditionOption {
+  source: string;
+  label: string;
+  icon?: string;
+  /** Where the option goes, locale prefix and fallback hash included. */
+  to: string;
+  /** The same page in that edition, rather than the closest one. */
+  exact: boolean;
+  current: boolean;
+}
+
+/**
+ * The editions the page being read is available in, and where each one
+ * takes the reader — the build's answer, `#build/duxt-edition-counterparts`.
+ * No options on a page outside every edition, or on a site with one.
+ */
+export function useDuxtEdition() {
+  const duxt = useDuxtConfig();
+  const path = useDuxtPath();
+  const localeLink = useDuxtLink();
+
+  const page = computed(() => counterparts[path.value]);
+
+  const options = computed<DuxtEditionOption[]>(() => {
+    const entry = page.value;
+    if (!entry) return [];
+    return (duxt.editions?.items ?? []).flatMap((item) => {
+      const current = item.source === entry.edition;
+      const target = current
+        ? { to: path.value, exact: true }
+        : entry.targets[item.source];
+      if (!target) return [];
+      const to = localeLink(target.to) ?? target.to;
+      return [
+        {
+          source: item.source,
+          label: asText(item.label) ?? item.source,
+          icon: item.icon,
+          to: target.exact
+            ? to
+            : `${to}#${DUXT_EDITION_FROM}${encodeURIComponent(path.value)}`,
+          exact: target.exact,
+          current
+        }
+      ];
+    });
+  });
+
+  /** The page a reader came from, by its path, as the build knows it. */
+  function pageAt(from: string) {
+    return counterparts[from];
+  }
+
+  function labelOf(source: string) {
+    const item = duxt.editions?.items?.find((entry) => entry.source === source);
+    return asText(item?.label) ?? source;
+  }
+
+  return {
+    options,
+    current: computed(() => page.value?.edition),
+    label: computed(() => asText(duxt.editions?.label)),
+    pageAt,
+    labelOf
+  };
+}

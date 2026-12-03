@@ -10,6 +10,9 @@ const path = useDuxtPath();
 const { data: navigation } = await useDuxtNavigation();
 const { items, groups, picker, current, collapsible, controls } =
   useDuxtSidebar(navigation);
+// The editions this page is in (#194), above the version: an edition has
+// versions of its own.
+const { options: editions } = useDuxtEdition();
 
 const sectionKey = (section: DuxtSection) =>
   section.to ?? asText(section.label) ?? '';
@@ -42,11 +45,13 @@ watch(
     :aria-label="props.label || undefined"
   >
     <div
-      v-if="picker.length || controls"
+      v-if="picker.length || controls || editions.length > 1"
       data-duxt-sidebar-head
       class="flex shrink-0 flex-col gap-2 pe-2 pb-4"
     >
       <DuxtSectionPicker v-if="picker.length" :sections="picker" :current />
+
+      <DuxtEditionSwitch />
 
       <template v-if="controls">
         <DuxtSearch />
@@ -57,7 +62,9 @@ watch(
 
     <div
       class="min-h-0 flex-1 overflow-y-auto pe-2"
-      :class="{ 'border-t pt-4': picker.length || controls }"
+      :class="{
+        'border-t pt-4': picker.length || controls || editions.length > 1
+      }"
     >
       <div v-if="groups.length" class="text-[13px]">
         <ul class="space-y-3">

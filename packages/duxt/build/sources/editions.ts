@@ -23,6 +23,11 @@ export interface DuxtEdition {
   label: string | Record<string, string>;
   /** An icon name; a language is part of the stack, so `vscode-icons`. */
   icon?: string;
+  /**
+   * Where a page with no counterpart here, and no parent that has one, lands:
+   * a path inside the edition. Defaults to the edition's start page (#194).
+   */
+  fallback?: string;
 }
 
 /** The site's one group of editions. */
@@ -121,6 +126,11 @@ export function resolveEditions(
     )
       throw new Error(
         `duxt: the edition "${slug}" has no \`label\` — the name the switcher shows.`
+      );
+
+    if (item.fallback !== undefined && typeof item.fallback !== 'string')
+      throw new Error(
+        `duxt: the edition "${slug}" has a \`fallback\` that is not a path.`
       );
 
     return slug;

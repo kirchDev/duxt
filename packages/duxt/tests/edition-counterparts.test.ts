@@ -1,0 +1,182 @@
+import { describe, expect, it } from 'vitest';
+import {
+  editionCounterparts,
+  type CounterpartSource
+} from '../build/sources/edition-counterparts';
+
+// PHP unversioned (the main edition), Go on `v2`/`v1`, Rust on `1.x`/`0.x`:
+// three editions on different version axes (#194).
+const sources: CounterpartSource[] = [
+  { collection: 'php', prefix: '/php', edition: 'php', isDefault: true },
+  {
+    collection: 'php_api',
+    prefix: '/php/api',
+    edition: 'php',
+    isDefault: true
+  },
+  {
+    collection: 'go_v2',
+    prefix: '/go',
+    edition: 'go',
+    version: 'v2',
+    isDefault: true
+  },
+  {
+    collection: 'go_v1',
+    prefix: '/go/v1',
+    edition: 'go',
+    version: 'v1',
+    isDefault: false
+  },
+  {
+    collection: 'rust_1',
+    prefix: '/rust',
+    edition: 'rust',
+    version: '1.x',
+    isDefault: true
+  },
+  {
+    collection: 'rust_0',
+    prefix: '/rust/0.x',
+    edition: 'rust',
+    version: '0.x',
+    isDefault: false
+  },
+  { collection: 'other', prefix: '/other', isDefault: true }
+];
+
+const page = (
+  collection: string,
+  path: string,
+  content: Record<string, unknown> = {}
+) => ({
+  collection,
+  path,
+  file: `${path}.md`,
+  content: { title: path, ...content }
+});
+
+const pages = [
+  page('php', '/php'),
+  page('php', '/php/install'),
+  page('php', '/php/guide'),
+  page('php', '/php/guide/models', { editions: { go: 'orm/models' } }),
+  page('php', '/php/only-php'),
+  page('php_api', '/php/api/users'),
+  page('go_v2', '/go'),
+  page('go_v2', '/go/install'),
+  page('go_v2', '/go/orm/models'),
+  page('go_v1', '/go/v1'),
+  page('go_v1', '/go/v1/install'),
+  page('go_v1', '/go/v1/guide/models'),
+  page('rust_1', '/rust'),
+  page('rust_1', '/rust/install'),
+  page('rust_1', '/rust/guide'),
+  page('rust_0', '/rust/0.x'),
+  page('other', '/other/install')
+];
+
+const editions = ['php', 'go', 'rust'];
+
+describe('editionCounterparts', () => {
+  const table = editionCounterparts(pages, sources, editions);
+
+  it('takes the same path where the other edition has it', () => {
+    expect(table['/php/install']!.targets).toEqual({
+      go: { to: '/go/install', exact: true },
+      rust: { to: '/rust/install', exact: true }
+    });
+  });
+
+  it('takes a declared counterpart first, one way only', () => {
+    expect(table['/php/guide/models']!.targets.go).toEqual({
+      to: '/go/orm/models',
+      exact: true
+    });
+    // Go's page declares nothing, so PHP has no page at `orm/models`.
+    expect(table['/go/orm/models']!.targets.php).toEqual({
+      to: '/php',
+      exact: false
+    });
+  });
+
+  it('falls back to the nearest parent, then the start page', () => {
+    expect(table['/php/guide/models']!.targets.rust).toEqual({
+      to: '/rust/guide',
+      exact: false
+    });
+    expect(table['/php/only-php']!.targets).toEqual({
+      go: { to: '/go', exact: false },
+      rust: { to: '/rust', exact: false }
+    });
+  });
+
+  it("always targets the other edition's default version", () => {
+    // From Go's old `v1`, by its path inside the edition: `guide/models`.
+    expect(table['/go/v1/guide/models']!.targets).toEqual({
+      php: { to: '/php/guide/models', exact: true },
+      rust: { to: '/rust/guide', exact: false }
+    });
+    expect(table['/rust/0.x']!.targets.go).toEqual({ to: '/go', exact: true });
+  });
+
+  it("reads a generated section's path inside its edition", () => {
+    expect(table['/php/api/users']!.targets.go).toEqual({
+      to: '/go',
+      exact: false
+    });
+  });
+
+  it('records the edition and title, and skips pages of no edition', () => {
+    expect(table['/php/install']).toMatchObject({
+      edition: 'php',
+      title: '/php/install'
+    });
+    expect(table['/other/install']).toBeUndefined();
+  });
+
+  it('lands on a configured fallback before the start page', () => {
+    expect(
+      editionCounterparts(pages, sources, editions, { go: 'install' })[
+        '/php/only-php'
+      ]!.targets.go
+    ).toEqual({ to: '/go/install', exact: false });
+  });
+
+  it('fails on a declared counterpart that is no page', () => {
+    expect(() =>
+      editionCounterparts(
+        [...pages, page('php', '/php/renamed', { editions: { go: 'gone' } })],
+        sources,
+        editions
+      )
+    ).toThrow(/editions\.go: "gone".*no page at \/go\/gone/);
+  });
+
+  it('fails on a counterpart for no edition, or for its own', () => {
+    expect(() =>
+      editionCounterparts(
+        [page('php', '/php/x', { editions: { java: 'x' } })],
+        sources,
+        editions
+      )
+    ).toThrow(/"java" is no edition/);
+    expect(() =>
+      editionCounterparts(
+        [page('php', '/php/x', { editions: { php: 'x' } })],
+        sources,
+        editions
+      )
+    ).toThrow(/its own edition/);
+  });
+
+  it('fails on a fallback that is no page', () => {
+    expect(() =>
+      editionCounterparts(pages, sources, editions, { go: 'missing' })
+    ).toThrow(/fallback.*\/go\/missing/);
+  });
+
+  it('is empty without a second edition', () => {
+    expect(editionCounterparts(pages, sources, ['php'])).toEqual({});
+  });
+});
