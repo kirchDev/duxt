@@ -43,6 +43,9 @@
         "$TURBO_ROOT$/.github/workflows/**"
       ]
     },
+    "check:consumer": {
+      "cache": false
+    },
     "check:previews": {
       "outputs": []
     },
