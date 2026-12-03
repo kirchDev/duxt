@@ -21,6 +21,10 @@ import { resolveWikiLink } from '../wikilink-resolution';
 it('keeps repeated explicit links through real GFM parsing, metadata and a render copy', async () => {
   const wiki = fileURLToPath(new URL('..', import.meta.url));
   const core = fileURLToPath(new URL('../../duxt', import.meta.url));
+  // The `openapi` section type is the API reference's (#129).
+  const apiReference = fileURLToPath(
+    new URL('../../duxt-api-reference', import.meta.url)
+  );
   const root = mkdtempSync(join(wiki, '.wiki-generated-test-'));
   const write = (path: string, value: string) =>
     writeFileSync(join(root, path), value);
@@ -36,7 +40,7 @@ it('keeps repeated explicit links through real GFM parsing, metadata and a rende
     write('package.json', '{"type":"module"}');
     write(
       'nuxt.config.ts',
-      `import {writeFileSync} from 'node:fs'; export default defineNuxtConfig({extends:${JSON.stringify([core, wiki])},site:{url:'https://example.com'},nitro:{prerender:{routes:[],crawlLinks:false}},modules:[(_o,nuxt)=>{nuxt.hook('app:templates',()=>writeFileSync(new URL('./sources.json',import.meta.url),JSON.stringify(nuxt.options.appConfig.duxt.resolvedSources)));nuxt.hook('components:extend',components=>writeFileSync(new URL('./components.json',import.meta.url),JSON.stringify(components.map(component=>component.pascalName))))}]})`
+      `import {writeFileSync} from 'node:fs'; export default defineNuxtConfig({extends:${JSON.stringify([core, apiReference, wiki])},site:{url:'https://example.com'},nitro:{prerender:{routes:[],crawlLinks:false}},modules:[(_o,nuxt)=>{nuxt.hook('app:templates',()=>writeFileSync(new URL('./sources.json',import.meta.url),JSON.stringify(nuxt.options.appConfig.duxt.resolvedSources)));nuxt.hook('components:extend',components=>writeFileSync(new URL('./components.json',import.meta.url),JSON.stringify(components.map(component=>component.pascalName))))}]})`
     );
     write(
       'app.config.ts',

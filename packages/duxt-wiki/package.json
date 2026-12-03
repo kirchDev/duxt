@@ -51,6 +51,7 @@
   },
   "devDependencies": {
     "@kirchdev/duxt": "workspace:*",
+    "@kirchdev/duxt-api-reference": "workspace:*",
     "vitest": "^5.1.1"
   },
   "peerDependencies": {

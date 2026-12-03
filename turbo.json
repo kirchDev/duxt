@@ -103,7 +103,11 @@
     },
     "@kirchdev/duxt-wiki#test": {
       "outputs": [],
-      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/duxt/**"]
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/duxt/**",
+        "$TURBO_ROOT$/packages/duxt-api-reference/**"
+      ]
     },
     "@kirchdev/duxt-api-reference#test": {
       "outputs": [],
