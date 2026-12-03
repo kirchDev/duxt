@@ -472,61 +472,58 @@ try {
     /The second panel/,
     'a trigger shows its own panel'
   );
-  // Direct tabs beside a tab under a native `div` and a component holding two
-  // more: five triggers, five distinct panels (review of #202, round 3).
+  // Direct tabs beside a tab under a native `div`: three triggers, three
+  // distinct panels (review of #202, round 3). The two tabs a callout holds
+  // are not the group's (maintainer verdict on #192): plain content, no
+  // trigger, shown whichever tab is selected.
   const mixed = page
     .locator('[data-duxt-tabs]:not([data-duxt-sync])')
     .filter({ has: page.getByRole('tab', { name: 'Under a div' }) });
   const mixedTabs = mixed.getByRole('tab');
-  assert.deepEqual(
-    await mixedTabs
+  const triggerNames = (group: ReturnType<typeof page.locator>) =>
+    group
+      .getByRole('tab')
       .allTextContents()
-      .then((names) => names.map((n) => n.trim())),
-    ['Direct one', 'Direct two', 'Under a div', 'Callout one', 'Callout two'],
-    'direct and nested tabs each keep a trigger'
+      .then((names) => names.map((n) => n.trim()));
+  assert.deepEqual(
+    await triggerNames(mixed),
+    ['Direct one', 'Direct two', 'Under a div'],
+    "direct tabs and a tab under a div each keep a trigger; a callout's do not"
   );
   const controls = await mixedTabs.evaluateAll((tabs) =>
     tabs.map((tab) => tab.getAttribute('aria-controls'))
   );
   assert.equal(
     new Set(controls.filter(Boolean)).size,
-    5,
-    'direct and nested tabs each control a panel of their own'
+    3,
+    'direct and div-wrapped tabs each control a panel of their own'
   );
   for (const [name, text] of [
     ['Under a div', /The panel under a div/],
-    ['Callout two', /The second callout panel/],
     ['Direct two', /The second direct panel/]
   ] as const) {
     await mixed.getByRole('tab', { name }).click();
     assert.match(await panelText(mixed), text, `"${name}" shows its own panel`);
+    assert.ok(
+      await mixed.getByText('The second callout panel').isVisible(),
+      "a callout's tab is plain content, shown whichever tab is selected"
+    );
   }
-  // A tab inside a wrapper that never renders its slot has no panel, so it
-  // must have no trigger either; a tab a component draws gets one once the
-  // app runs. Every trigger shows its own panel (review of #202, round 5).
+  // A tab inside a wrapper that never renders its slot, and one a component
+  // draws from its template, are not the group's: no trigger for either, the
+  // drawn one shown as plain content.
   const dropped = page
     .locator('[data-duxt-tabs]:not([data-duxt-sync])')
     .filter({ has: page.getByRole('tab', { name: 'Rendered' }) });
   assert.deepEqual(
-    await dropped
-      .getByRole('tab')
-      .allTextContents()
-      .then((names) => names.map((n) => n.trim())),
-    ['Rendered', 'Drawn by a component'],
-    'a dropped tab leaves no trigger, a drawn one has its own'
+    await triggerNames(dropped),
+    ['Rendered'],
+    "only the group's own tab has a trigger"
   );
   assert.match(await panelText(dropped), /The rendered panel/);
-  await dropped.getByRole('tab', { name: 'Drawn by a component' }).click();
-  assert.match(
-    await panelText(dropped),
-    /The panel a component drew/,
-    'a drawn tab shows its own panel'
-  );
-  await dropped.getByRole('tab', { name: 'Rendered' }).click();
-  assert.match(
-    await panelText(dropped),
-    /The rendered panel/,
-    'the tab after a dropped one shows its own panel'
+  assert.ok(
+    await dropped.getByText('The panel a component drew').isVisible(),
+    'a component-drawn tab is plain content'
   );
   // The first paint, with the app held back: only the server's markup and the
   // boot script run, so the remembered tab here is not Vue's doing.
@@ -544,17 +541,14 @@ try {
     'a group whose remembered tab sits under a div has its triggers and panel before hydration (round 4)'
   );
   assert.deepEqual(await showing(managers), ['bun', 'bun']);
-  // Before the app runs, the server's strip already names no dropped tab and
-  // shows the rendered one's panel.
-  assert.deepEqual(
-    await dropped
-      .getByRole('tab')
-      .allTextContents()
-      .then((names) => names.map((n) => n.trim())),
-    ['Rendered'],
-    'the server renders no trigger for a dropped tab'
-  );
+  // Before the app runs the server's markup is already the same.
+  assert.deepEqual(await triggerNames(dropped), ['Rendered']);
   assert.match(await panelText(dropped), /The rendered panel/);
+  assert.deepEqual(await triggerNames(mixed), [
+    'Direct one',
+    'Direct two',
+    'Under a div'
+  ]);
   await page.unroute('**/_nuxt/**');
   await stagedFirstPaint();
   await page.reload();
@@ -579,7 +573,7 @@ try {
   page.off('console', onConsole);
   assert.deepEqual(hydrationErrors, [], 'restoring tabs hydrates cleanly');
   console.log(
-    'Synced tabs: same-key groups switch together, the choice survives a reload and another page, is painted before hydration and on a held-back response, label-less groups show their first tab, twin labels stay selectable, an unlabelled tab keeps its own panel, a tab its wrapper drops leaves no trigger, a component-drawn tab gets one, and unsynced groups keep their own.'
+    'Synced tabs: same-key groups switch together, the choice survives a reload and another page, is painted before hydration and on a held-back response, label-less groups show their first tab, twin labels stay selectable, an unlabelled tab keeps its own panel, a tab inside another component is plain content with no trigger, and unsynced groups keep their own.'
   );
 
   /**
