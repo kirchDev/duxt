@@ -140,6 +140,42 @@ describe.runIf(runs)('signal witness (#180)', () => {
     expect(witnessed.stdout()).toContain('graceful');
   });
 
+  it('keeps a stopped server stopped until SIGCONT', async () => {
+    const ticking = `
+      setInterval(() => console.log('tick'), 50);
+      console.log('ready ' + process.pid);
+    `;
+    const child = spawn('python3', [witness, process.execPath, '-e', ticking], {
+      stdio: ['ignore', 'pipe', 'pipe']
+    });
+    started.push(child);
+    let ticks = 0;
+    const ready = new Promise<number>((resolve) =>
+      child.stdout!.on('data', (chunk: Buffer) => {
+        const text = chunk.toString();
+        ticks += text.split('tick').length - 1;
+        const match = /ready (\d+)/.exec(text);
+        if (match) resolve(Number(match[1]));
+      })
+    );
+    const pause = (ms: number) =>
+      new Promise((resolve) => setTimeout(resolve, ms));
+    const server = await ready;
+    await pause(200);
+    expect(ticks).toBeGreaterThan(0);
+
+    process.kill(server, 'SIGSTOP');
+    await pause(200);
+    const stopped = ticks;
+    await pause(600);
+    expect(ticks, 'a stopped server runs no timers').toBe(stopped);
+
+    process.kill(server, 'SIGCONT');
+    await pause(400);
+    expect(ticks, 'SIGCONT resumes it').toBeGreaterThan(stopped);
+    expect(child.exitCode).toBeNull();
+  });
+
   it('dies of the signal where the server has no handler for it', async () => {
     const witnessed = run(false);
     await witnessed.ready;

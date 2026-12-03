@@ -11,7 +11,8 @@ can, at both places a sender may aim:
 - at the server's own pid, which the witness traces (`PTRACE_SEIZE`, allowed
   for a parent under Yama's default scope). Every signal the server receives
   stops it briefly; the witness reads the sender with `PTRACE_GETSIGINFO` and
-  lets the signal through unchanged. A kernel that refuses the trace leaves
+  lets the signal through unchanged — a stopping signal still stops it, until
+  SIGCONT. A kernel that refuses the trace leaves
   this half out and says so in the report (`serverTraced: false`).
 
 The report is one `DUXT_SERVER_SIGNAL` line: the receiver, the sender's pid
@@ -36,11 +37,13 @@ import sys
 import time
 
 WATCHED = {signal.SIGTERM, signal.SIGINT}
+STOPPING = {signal.SIGSTOP, signal.SIGTSTP, signal.SIGTTIN, signal.SIGTTOU}
 CODES = {0: "SI_USER", 0x80: "SI_KERNEL", -1: "SI_QUEUE", -6: "SI_TKILL"}
 
 PTRACE_CONT = 7
 PTRACE_GETSIGINFO = 0x4202
 PTRACE_SEIZE = 0x4206
+PTRACE_LISTEN = 0x4208
 PTRACE_EVENT_STOP = 128
 WALL = 0x40000000
 
@@ -152,8 +155,12 @@ def main():
                 continue
             signo = os.WSTOPSIG(status)
             if status >> 16 == PTRACE_EVENT_STOP:
-                # A group stop under PTRACE_SEIZE: resume, deliver nothing.
-                libc.ptrace(PTRACE_CONT, pid, None, None)
+                # A group stop under PTRACE_SEIZE: the server was stopped, and
+                # stays stopped until a SIGCONT wakes it. PTRACE_CONT would
+                # resume it (review of #207, round 3). Any other event stop
+                # (the trap after that SIGCONT) is resumed with nothing.
+                request = PTRACE_LISTEN if signo in STOPPING else PTRACE_CONT
+                libc.ptrace(request, pid, None, None)
                 continue
             if signo in WATCHED:
                 siginfo = SigInfo()
