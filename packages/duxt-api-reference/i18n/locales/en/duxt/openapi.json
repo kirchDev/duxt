@@ -80,7 +80,13 @@
         "cancel": "Cancel",
         "cancelled": "Request cancelled.",
         "timeout": "The request timed out after 30 seconds.",
-        "truncated": "Response preview limited to 1 MiB."
+        "truncated": "Response preview limited to 1 MiB.",
+        "tryIt": "Try it",
+        "request": "Request",
+        "response": "Response",
+        "curl": "cURL",
+        "noResponse": "Send the request to see the response here.",
+        "sending": "Sending…"
       },
       "version": "API version",
       "operations": "Operations",

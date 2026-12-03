@@ -80,7 +80,13 @@
         "cancel": "Cancelar",
         "cancelled": "Solicitud cancelada.",
         "timeout": "La solicitud superó los 30 segundos.",
-        "truncated": "Vista previa limitada a 1 MiB."
+        "truncated": "Vista previa limitada a 1 MiB.",
+        "tryIt": "Probar",
+        "request": "Solicitud",
+        "response": "Respuesta",
+        "curl": "cURL",
+        "noResponse": "Envía la solicitud para ver aquí la respuesta.",
+        "sending": "Enviando…"
       },
       "version": "Versión de la API",
       "operations": "Operaciones",

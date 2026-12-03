@@ -49,9 +49,12 @@ const props = defineProps<{
   /**
    * `panel` — one card, which is what the 23rem column beside an endpoint has
    * room for. `split` — the form and the samples as two, for a place with the
-   * whole width and no column to be narrow in. See the template.
+   * whole width and no column to be narrow in. `drawer` — the bottom drawer a
+   * phone opens from its "Try it" bar (#197): Request, Response and cURL as
+   * tabs, the send button and the status in a footer that never scrolls away.
+   * See the template.
    */
-  layout?: 'panel' | 'split';
+  layout?: 'panel' | 'split' | 'drawer';
   /**
    * Which side the FORM takes in the first of the two split rows; the samples
    * row then takes the other one.
@@ -65,6 +68,7 @@ const props = defineProps<{
 }>();
 
 const split = computed(() => props.layout === 'split');
+const drawer = computed(() => props.layout === 'drawer');
 
 const id = useId();
 const { t } = useI18n();
@@ -660,6 +664,52 @@ function report(
   });
 }
 
+/* ----------------------------------------------------------------- drawer */
+
+/**
+ * The drawer's three panes. One component still, so the samples are written
+ * from the same state the button sends — the reason `split` is not two
+ * components either. Every pane stays in the DOM (`hidden`), so the form keeps
+ * what the reader typed while they look at the answer.
+ */
+type Pane = 'request' | 'response' | 'samples';
+const panes: Pane[] = ['request', 'response', 'samples'];
+const pane = ref<Pane>('request');
+const paneLabels = computed<Record<Pane, string>>(() => ({
+  request: t('duxt.openapi.client.request'),
+  response: t('duxt.openapi.client.response'),
+  samples: t('duxt.openapi.client.curl')
+}));
+
+function paneAttrs(name: Pane) {
+  if (!drawer.value) return {};
+  return {
+    id: `${id}-pane-${name}`,
+    role: 'tabpanel',
+    'aria-labelledby': `${id}-tab-${name}`,
+    hidden: pane.value !== name
+  };
+}
+
+// Arrow keys between the tabs, as a tablist promises.
+function paneKey(event: KeyboardEvent) {
+  const step =
+    event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+  if (!step) return;
+  const rtl = getComputedStyle(event.currentTarget as Element).direction;
+  const next =
+    panes[
+      (panes.indexOf(pane.value) + (rtl === 'rtl' ? -step : step) + 3) % 3
+    ]!;
+  pane.value = next;
+  nextTick(() => document.getElementById(`${id}-tab-${next}`)?.focus());
+}
+
+// What came back is what the reader is waiting for: the drawer shows it.
+watch([result, failure], ([value, failed]) => {
+  if (drawer.value && (value || failed)) pane.value = 'response';
+});
+
 async function send() {
   await requestState.send(request.value.url, {
     method: request.value.method,
@@ -779,7 +829,44 @@ function gridColumns(element: HTMLElement): number {
   <!-- THE ROWS SIT AS FAR APART AS TWO BANDS DO. A band is `py-12 sm:py-16`,
        so two of them stand 24 / 32 apart — half of that between these two read
        as one band with a gap in it rather than as the two sections they are. -->
-  <div :class="split ? 'space-y-24 sm:space-y-32' : 'rounded-lg border'">
+  <div
+    :class="
+      split
+        ? 'space-y-24 sm:space-y-32'
+        : drawer
+          ? 'flex min-h-0 flex-1 flex-col'
+          : 'rounded-lg border'
+    "
+  >
+    <!-- The drawer's tabs. Hand-rolled rather than `ui/tabs`: the panes are
+         parts of this one template, not children of one root. -->
+    <div
+      v-if="drawer"
+      role="tablist"
+      class="flex shrink-0 gap-1 border-b px-3 py-2"
+      @keydown="paneKey"
+    >
+      <button
+        v-for="name in panes"
+        :id="`${id}-tab-${name}`"
+        :key="name"
+        type="button"
+        role="tab"
+        :aria-selected="pane === name"
+        :aria-controls="`${id}-pane-${name}`"
+        :tabindex="pane === name ? 0 : -1"
+        class="cursor-pointer rounded-md px-3 py-1.5 text-sm transition-colors"
+        :class="
+          pane === name
+            ? 'bg-accent font-medium text-foreground'
+            : 'text-muted-foreground hover:text-foreground'
+        "
+        @click="pane = name"
+      >
+        {{ paneLabels[name] }}
+      </button>
+    </div>
+
     <div
       :class="
         split ? 'grid items-center gap-8 lg:grid-cols-2 lg:gap-16' : 'contents'
@@ -815,7 +902,7 @@ function gridColumns(element: HTMLElement): number {
             : 'contents'
         "
       >
-        <div class="border-b px-4 py-3">
+        <div v-if="!drawer" class="border-b px-4 py-3">
           <h2 class="text-sm font-semibold">
             {{ $t('duxt.openapi.client.title') }}
           </h2>
@@ -833,7 +920,10 @@ function gridColumns(element: HTMLElement): number {
              that scan for a form and the ones that scan for a field are
              different products. -->
         <form
+          :id="`${id}-form`"
+          v-bind="paneAttrs('request')"
           class="space-y-4 px-4 py-3"
+          :class="{ 'min-h-0 flex-1 overflow-y-auto': drawer }"
           autocomplete="off"
           data-form-type="other"
           data-bwignore
@@ -1173,7 +1263,12 @@ function gridColumns(element: HTMLElement): number {
             </template>
           </div>
 
-          <UiButton type="submit" :disabled="sending" class="w-full">
+          <UiButton
+            v-if="!drawer"
+            type="submit"
+            :disabled="sending"
+            class="w-full"
+          >
             <Icon
               :name="sending ? 'lucide:loader-circle' : 'lucide:send'"
               class="size-4"
@@ -1183,7 +1278,7 @@ function gridColumns(element: HTMLElement): number {
           </UiButton>
 
           <UiButton
-            v-if="sending"
+            v-if="sending && !drawer"
             type="button"
             variant="outline"
             class="w-full"
@@ -1211,16 +1306,27 @@ function gridColumns(element: HTMLElement): number {
              shorter than its content on the way. -->
         <div
           ref="responseRow"
-          class="grid motion-safe:transition-all motion-safe:duration-300 motion-safe:ease-out"
+          v-bind="paneAttrs('response')"
           :class="
-            failure || result
-              ? 'grid-rows-[1fr] border-t opacity-100'
-              : 'grid-rows-[0fr] opacity-0'
+            drawer
+              ? 'min-h-0 flex-1 overflow-y-auto'
+              : [
+                  'grid motion-safe:transition-all motion-safe:duration-300 motion-safe:ease-out',
+                  failure || result
+                    ? 'grid-rows-[1fr] border-t opacity-100'
+                    : 'grid-rows-[0fr] opacity-0'
+                ]
           "
           :aria-busy="sending || undefined"
         >
           <div class="overflow-hidden">
             <div class="px-4 py-3">
+              <p
+                v-if="drawer && !failure && !result"
+                class="text-sm text-muted-foreground"
+              >
+                {{ $t('duxt.openapi.client.noResponse') }}
+              </p>
               <p v-if="failure" class="text-sm text-destructive">
                 {{ failure }}
               </p>
@@ -1318,10 +1424,13 @@ function gridColumns(element: HTMLElement): number {
            reader just clicked — moved up under their cursor. -->
       <div
         ref="sampleColumn"
+        v-bind="paneAttrs('samples')"
         :class="
           split
             ? ['min-w-0 self-start', reverse ? 'lg:order-2' : 'lg:order-1']
-            : 'border-t px-4 py-3'
+            : drawer
+              ? 'min-h-0 flex-1 overflow-y-auto px-4 py-3'
+              : 'border-t px-4 py-3'
         "
       >
         <h2 v-if="split" class="mb-2 text-sm font-semibold">
@@ -1492,6 +1601,44 @@ function gridColumns(element: HTMLElement): number {
           </div>
         </div>
       </div>
+    </div>
+
+    <!-- The drawer's footer: what the request is doing, and the buttons, on
+         every pane. `form` ties the send button to the form in the Request
+         pane, which stays in the DOM while another pane shows. -->
+    <div
+      v-if="drawer"
+      class="flex shrink-0 items-center gap-2 border-t px-3 py-3"
+    >
+      <p
+        role="status"
+        class="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]"
+        :class="failure ? 'text-destructive' : 'text-muted-foreground'"
+      >
+        <template v-if="sending">
+          {{ $t('duxt.openapi.client.sending') }}
+        </template>
+        <template v-else-if="result">
+          <span class="font-mono font-semibold text-foreground">{{
+            result.status
+          }}</span>
+          {{ result.statusText }} · {{ result.duration }}&nbsp;ms
+        </template>
+        <template v-else-if="failure">{{ failure }}</template>
+      </p>
+
+      <UiButton v-if="sending" type="button" variant="outline" @click="cancel">
+        {{ $t('duxt.openapi.client.cancel') }}
+      </UiButton>
+
+      <UiButton type="submit" :form="`${id}-form`" :disabled="sending">
+        <Icon
+          :name="sending ? 'lucide:loader-circle' : 'lucide:send'"
+          class="size-4"
+          :class="{ 'animate-spin': sending }"
+        />
+        {{ $t('duxt.openapi.client.send') }}
+      </UiButton>
     </div>
   </div>
 </template>

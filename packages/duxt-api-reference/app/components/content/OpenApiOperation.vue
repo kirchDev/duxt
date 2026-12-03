@@ -166,9 +166,10 @@ const clientAnchor = computed(() =>
          two read as one thick line and the panel looked attached to the header
          rather than floating under it. The `max-h` gives the same rem back at
          the bottom, so the panel still ends clear of the viewport edge. -->
+    <!-- From `xl` only: narrower, the client is the drawer below (#197). -->
     <div
       :id="clientAnchor"
-      class="not-typeset min-w-0 scroll-mt-[var(--duxt-header-offset)]"
+      class="not-typeset hidden min-w-0 scroll-mt-[var(--duxt-header-offset)] xl:block"
     >
       <div
         class="xl:sticky xl:top-[calc(var(--duxt-header-offset)+1rem)] xl:max-h-[calc(100vh-var(--duxt-header-offset)-2.5rem)] xl:overflow-y-auto xl:pe-1"
@@ -181,5 +182,13 @@ const clientAnchor = computed(() =>
         />
       </div>
     </div>
+
+    <DuxtTryItDrawer
+      :operation="operation"
+      :servers="servers"
+      :security="security"
+      :security-schemes="securitySchemes"
+      :anchor="clientAnchor"
+    />
   </div>
 </template>
