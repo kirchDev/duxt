@@ -448,8 +448,8 @@ async function shape(
 }
 
 /**
- * Below `lg` the switcher is in the mobile sheet, where the sweep above never
- * looks: open it and measure it (#194).
+ * Below `lg` the switcher is in the mobile sheet's scope level, where the
+ * sweep above never looks: open it and measure it (#194).
  */
 async function editionSheet(
   browser: Browser,
@@ -466,7 +466,9 @@ async function editionSheet(
       timeout: 60_000
     });
     await hydrated(page);
-    await page.getByRole('button', { name: 'Open navigation' }).click();
+    // The switcher sits in the reader's scope with the version (#197), which
+    // the context bar opens directly.
+    await page.locator('[data-duxt-context-scope]').click();
     const sheet = page.locator('[data-slot="sheet-content"]');
     const switcher = sheet.locator('[data-duxt-edition-switch]');
     await switcher.waitFor();
