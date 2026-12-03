@@ -270,6 +270,8 @@ describe('the layer draws exactly this much text', () => {
         'search',
         'sections',
         'shortcuts',
+        // The sidebar's mode and whether groups fold: no text.
+        'sidebar',
         'toc',
         'title'
       ].sort()

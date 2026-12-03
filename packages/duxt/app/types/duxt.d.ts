@@ -1268,6 +1268,23 @@ declare global {
     navigation?: DuxtLink[];
     /** The second navbar row: top-level parts of the documentation. */
     sections?: DuxtSection[];
+    /**
+     * How the sidebar shows `sections`.
+     *
+     * `picker` keeps one section's tree in the sidebar, with a picker above it
+     * that switches between them — the closest to the section row the header
+     * used to carry, so it is the default. `groups` draws every section of the
+     * area as a bold group in one long tree; label, icon and order come from
+     * `sections`. Without `sections` the groups are the folders, in either mode.
+     *
+     * `collapsible` (default `true`) lets a reader fold the groups and opens
+     * only the one the page is in. `false` shows every group open, with
+     * nothing to fold.
+     */
+    sidebar?: {
+      sections?: 'groups' | 'picker';
+      collapsible?: boolean;
+    };
     /** Fixed links under the table of contents. */
     aside?: {
       title?: DuxtText;

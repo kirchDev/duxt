@@ -89,6 +89,11 @@ function entryActive(link: DuxtLink) {
 // where the sheet puts it, so the sheet has to ask before it renders either.
 const { switchable } = useDuxtVersion();
 
+// A layout with a sidebar head carries search and the version there from lg
+// up, beside the tree they change. Below lg the sidebar is gone, and a page
+// without one never had it, so the header keeps both in those cases.
+const sidebarHead = inject(duxtSidebarHeadKey, ref(false));
+
 const sheetOpen = ref(false);
 const route = useRoute();
 
@@ -137,10 +142,10 @@ function current(to?: string) {
   <header
     class="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur-md"
   >
-    <!-- Row one: identity and global links. Row two carries the sections, the
-         way nuxt.com splits them — the docs tree never reaches this far up. -->
+    <!-- One row: identity and site-wide controls. The sections, search and the
+         version sit in the sidebar head beside the tree they change. -->
     <div
-      class="mx-auto grid h-14 max-w-[90rem] grid-cols-[auto_1fr_auto] items-center gap-4 px-4 lg:grid-cols-[1fr_auto_1fr] lg:px-8"
+      class="mx-auto grid h-14 max-w-(--duxt-container-width) grid-cols-[auto_1fr_auto] items-center gap-4 px-4 lg:grid-cols-[1fr_auto_1fr] lg:px-8"
     >
       <div class="flex items-center gap-2">
         <UiSheet v-model:open="sheetOpen">
@@ -185,8 +190,8 @@ function current(to?: string) {
 
             <!-- Everything the desktop header holds, in one scrollable column,
                  widest first: the navbar links, then the sections, then the
-                 tree of the section you are in. On a phone the second navbar
-                 row is hidden, so without this the sections are unreachable. -->
+                 tree of the section you are in. On a phone the sidebar head
+                 is hidden, so without this the sections are unreachable. -->
             <DuxtSheetDrill ref="sheetLevels">
               <template v-if="sheet.entries.length || duxt.links?.length">
                 <p
@@ -389,10 +394,14 @@ function current(to?: string) {
              there is nothing to choose — as a badge — so the icons to its right
              keep their place. Below sm the sheet's header carries it instead;
              `v-if` here because an empty wrapper would still eat a gap. -->
-        <div v-if="duxt.version" class="hidden sm:block">
+        <div
+          v-if="duxt.version"
+          class="hidden sm:block"
+          :class="{ 'lg:hidden': sidebarHead }"
+        >
           <DuxtVersion />
         </div>
-        <div class="hidden w-56 lg:block">
+        <div v-if="!sidebarHead" class="hidden w-56 lg:block">
           <DuxtSearch />
         </div>
 

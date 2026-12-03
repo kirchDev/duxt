@@ -24,7 +24,7 @@
  *
  * THE MEASURES ARE THE REAL ONES, not a sketch: `h-14` for the header, `w-56`
  * for each of the two columns, the section row at `lg` where `DuxtSections`
- * appears, the same `gap-8` and `max-w-[90rem]` the docs layout sets. A poster
+ * appears, the same `gap-8` and `max-w-(--duxt-container-width)` the docs layout sets. A poster
  * whose columns sit somewhere else than the page's is a poster the reader
  * watches jump when the frame takes over — which is the one thing it exists to
  * prevent.
@@ -119,7 +119,7 @@ withDefaults(
     </div>
 
     <div
-      class="mx-auto flex min-h-0 w-full max-w-[90rem] flex-1 gap-8 px-4 @5xl:px-8"
+      class="mx-auto flex min-h-0 w-full max-w-(--duxt-container-width) flex-1 gap-8 px-4 @5xl:px-8"
     >
       <!-- The section's own pages, one line each — a docs sidebar lists a
            branch, not a table of contents. -->
