@@ -38,6 +38,13 @@ export default defineAppConfig({
             type: 'inherited-section',
             path: 'apps/www/fixtures/build-extension/fixture.txt',
             label: 'Inherited layer section'
+          },
+          // Two releases whose names fold alike (#184): both stay reachable.
+          {
+            type: 'changelog',
+            path: 'apps/www/fixtures/build-extension/CHANGELOG.md',
+            label: 'Release URLs',
+            slug: 'release-urls'
           }
         ]
       },

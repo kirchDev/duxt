@@ -98,6 +98,7 @@ it('includes the real www Terraform, API and release sources from getting-starte
       '/releases',
       '/extension-fixture/fixture-section',
       '/extension-fixture/inherited-layer-section',
+      '/extension-fixture/release-urls',
       '/demo/openapi',
       '/demo/bruno',
       '/demo/changelog',
