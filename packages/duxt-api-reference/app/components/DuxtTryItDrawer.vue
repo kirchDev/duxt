@@ -13,10 +13,12 @@ import type {
  * for a narrow screen. Below `xl` a fixed "Try it" bar stays at the bottom
  * instead, and opens the client as a bottom drawer.
  *
- * THE DRAWER'S CLIENT EXISTS ONLY WHILE IT IS OPEN. Closing unmounts it, and
- * `useDuxtRequest` aborts on dispose — the same rule a navigation follows, so
- * a closed drawer never leaves a request running. Nothing typed outlives it
- * either: no credential is kept anywhere, a drawer included.
+ * THE DRAWER'S CLIENT EXISTS ONLY WHILE IT IS OPEN — `v-if` on the open
+ * state, not the dialog's own unmount. The dialog keeps its content for the
+ * 300 ms exit animation, so a request ran on past the close and a drawer
+ * reopened inside that window got the same client back, typed credentials
+ * included (review of #212). Unmounted at the close itself, `useDuxtRequest`
+ * aborts on dispose, as a navigation does, and every open starts empty.
  */
 const props = defineProps<{
   operation: DuxtOpenApiOperation;
@@ -74,6 +76,7 @@ watch(
         </UiSheetHeader>
 
         <DuxtOpenApiClient
+          v-if="open"
           layout="drawer"
           :operation="operation"
           :servers="servers"
