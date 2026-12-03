@@ -85,21 +85,26 @@ const report = (stderr: string) => {
 };
 
 describe.runIf(runs)('signal witness (#180)', () => {
-  it.each([0, 1])(
-    'names the sender that signalled, not another live candidate (%i)',
-    async (which) => {
+  it.each([
+    ['the witness', 0],
+    ['the witness', 1],
+    ['the server', 0],
+    ['the server', 1]
+  ] as const)(
+    'names the sender that signalled %s, not another live candidate (%i)',
+    async (target, which) => {
       const witnessed = run(true);
-      await witnessed.ready;
-      const candidates = [
-        sender(witnessed.child.pid!),
-        sender(witnessed.child.pid!)
-      ];
+      const server = await witnessed.ready;
+      const aim = target === 'the server' ? server : witnessed.child.pid!;
+      const candidates = [sender(aim), sender(aim)];
       candidates[which]!.send('go');
 
       expect(await witnessed.exit).toEqual({ code: 0, signal: null });
       expect(witnessed.stdout()).toContain('graceful');
       const line = report(witnessed.stderr());
       expect(line).toMatchObject({
+        receiver: target === 'the server' ? 'server' : 'witness',
+        serverTraced: true,
         signal: 'SIGTERM',
         code: 'SI_USER',
         sender: { pid: candidates[which]!.pid },
@@ -141,6 +146,14 @@ describe.runIf(runs)('signal witness (#180)', () => {
     witnessed.child.kill('SIGTERM');
 
     expect(await witnessed.exit).toEqual({ code: null, signal: 'SIGTERM' });
+  });
+
+  it('mirrors a server killed outright as SIGKILL, not as an exit code', async () => {
+    const witnessed = run(true);
+    const server = await witnessed.ready;
+    process.kill(server, 'SIGKILL');
+
+    expect(await witnessed.exit).toEqual({ code: null, signal: 'SIGKILL' });
   });
 
   it('takes the server down with it when it is killed outright', async () => {
