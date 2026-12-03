@@ -40,3 +40,13 @@
   --primary-foreground: oklch(0.205 0 0);
   --ring: oklch(0.644 0.178 281);
 }
+
+/*
+ * The wide layout (#200): the sidebar at the window's left edge, the contents
+ * at its right, the text at its reading width between them. The layer's own
+ * default is the centred 90rem block; this site is the worked example of the
+ * other value.
+ */
+:root {
+  --duxt-container-width: none;
+}
