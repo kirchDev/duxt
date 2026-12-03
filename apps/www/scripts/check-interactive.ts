@@ -816,6 +816,139 @@ try {
     'Bruno: the shared request lifecycle returns a bounded response.'
   );
 
+  // Below `xl` the client is a drawer (#197): it opens, sends a real request
+  // to `/demo/echo` on this origin, closes, and closing aborts what it sent.
+  const phone = await browser.newPage({
+    viewport: { width: 412, height: 900 }
+  });
+  try {
+    // The Bruno demo, because its `tryIt.baseUrl` is `/`: the one page kind
+    // here whose requests really go to this origin's `/demo/echo`.
+    const operation = '/demo/bruno/ping';
+    await phone.goto(`${origin}${operation}`);
+    await hydrated(phone);
+    const drawer = phone.locator('[data-duxt-try-it-drawer]');
+    const openDrawer = async () => {
+      await phone
+        .locator('[data-duxt-try-it-bar]')
+        .getByRole('button', { name: 'Try it' })
+        .click();
+      await drawer.waitFor();
+      const credentials = drawer.locator('input[type="password"]');
+      if (await credentials.count())
+        await credentials.first().fill('ephemeral-test-token');
+    };
+    await openDrawer();
+    const echoed = phone.waitForResponse((response) =>
+      new URL(response.url()).pathname.startsWith('/demo/echo')
+    );
+    await drawer.getByRole('button', { name: 'Send', exact: true }).click();
+    const echo = await echoed;
+    assert.equal(
+      new URL(echo.url()).origin,
+      origin,
+      'The drawer sends to /demo/echo on its own origin'
+    );
+    await drawer
+      .getByRole('tab', { name: 'Response', selected: true })
+      .waitFor();
+    await drawer
+      .getByRole('status')
+      .filter({ hasText: String(echo.status()) })
+      .waitFor();
+    await phone.keyboard.press('Escape');
+    await drawer.waitFor({ state: 'detached' });
+
+    await phone.evaluate((apiOrigin) => {
+      const original = window.fetch;
+      window.fetch = (input, init) =>
+        new URL(
+          typeof input === 'string'
+            ? input
+            : input instanceof URL
+              ? input.href
+              : input.url,
+          window.location.href
+        ).pathname.includes('/demo/echo')
+          ? original(apiOrigin, init)
+          : original(input, init);
+    }, apiOrigin);
+    mode = 'stall';
+    const beforeClose = disconnected;
+    const sent = requests;
+    await openDrawer();
+    await drawer.getByRole('button', { name: 'Send', exact: true }).click();
+    assert.ok(
+      await eventually(() => requests > sent),
+      'The drawer starts a real request'
+    );
+    await drawer.getByRole('button', { name: 'Cancel', exact: true }).waitFor();
+    // Typed into the open drawer, to show a reopen does not get it back.
+    const typed = drawer.locator('form input').first();
+    assert.ok(await typed.count(), 'The drawer form has a field to type into');
+    await typed.fill('retained-by-the-drawer');
+    await phone.keyboard.press('Escape');
+    // The client goes at the close itself, not after the dialog's 300 ms exit
+    // animation: the drawer is still on screen while its form is already gone
+    // (review of #212).
+    await phone.waitForFunction(
+      () => !document.querySelector('[data-duxt-try-it-drawer] form'),
+      undefined,
+      { timeout: 150 }
+    );
+    assert.ok(
+      await eventually(() => disconnected > beforeClose),
+      'Closing the drawer aborts its request'
+    );
+    // Reopened inside the exit animation, the drawer starts empty.
+    await phone
+      .locator('[data-duxt-try-it-bar]')
+      .getByRole('button', { name: 'Try it' })
+      .evaluate((button: HTMLElement) => button.click());
+    await drawer.locator('form').waitFor();
+    assert.notEqual(
+      await drawer.locator('form input').first().inputValue(),
+      'retained-by-the-drawer',
+      'A reopened drawer keeps nothing typed before the close'
+    );
+    assert.equal(
+      await drawer.getByRole('button', { name: 'Cancel', exact: true }).count(),
+      0,
+      'A reopened drawer has no request running'
+    );
+    await phone.keyboard.press('Escape');
+    await drawer.waitFor({ state: 'detached' });
+
+    // Widened into the inline layout mid-request, the portalled drawer closes
+    // and its request ends; the inline client is what remains (review of #212).
+    const beforeResize = disconnected;
+    const resent = requests;
+    await openDrawer();
+    await drawer.getByRole('button', { name: 'Send', exact: true }).click();
+    assert.ok(
+      await eventually(() => requests > resent),
+      'The drawer starts a real request before the resize'
+    );
+    await phone.setViewportSize({ width: 1440, height: 900 });
+    await drawer.waitFor({ state: 'detached' });
+    assert.ok(
+      await eventually(() => disconnected > beforeResize),
+      "Widening into the inline layout aborts the drawer's request"
+    );
+    assert.equal(
+      await phone.locator('[role="dialog"]').count(),
+      0,
+      'No modal stays over the inline client'
+    );
+    await phone.setViewportSize({ width: 412, height: 900 });
+    mode = 'large';
+  } finally {
+    await phone.close();
+  }
+  console.log(
+    'Try-it drawer: opens, sends to /demo/echo, closes, and closing or widening aborts.'
+  );
+
   // The edition switcher (#194): a page Go does not have falls back to Go's
   // start page, which names the missing page and links back to it.
   await page.goto(`${origin}/php/only-php`);

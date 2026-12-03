@@ -641,3 +641,11 @@ main:has(.duxt-flush-footer) + footer {
 ::view-transition-new(root) {
   z-index: 9999;
 }
+
+/* Below `lg` the context bar (#197) pins under the header: an anchor jump
+   lands below both rather than under them. */
+@media (width < 64rem) {
+  html:has([data-duxt-context-bar]) {
+    scroll-padding-block-start: 7rem;
+  }
+}

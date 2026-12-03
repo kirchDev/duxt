@@ -303,6 +303,9 @@ async function sweep(browser: Browser) {
       }
 
       if (width < 1024 && container.name === 'wide')
+        failures.push(...(await mobile(browser, width)));
+
+      if (width < 1024 && container.name === 'wide')
         failures.push(...(await editionSheet(browser, width)));
 
       if (width >= 1920 && ROUTES.some((route) => route.path === SHAPE_ROUTE))
@@ -488,6 +491,131 @@ async function editionSheet(
   } finally {
     await context.close();
   }
+}
+
+/**
+ * The phone's own controls, open (#197): the context bar under the header,
+ * its contents menu, the sheet it opens on the reader's scope, and the try-it
+ * drawer on an OpenAPI and a Bruno page. A control the sweep above only ever
+ * sees closed is a width nothing measures.
+ */
+async function mobile(browser: Browser, width: number): Promise<string[]> {
+  const context = await browser.newContext({
+    viewport: { width, height: 900 }
+  });
+  const page = await context.newPage();
+  const failures: string[] = [];
+  const at = (path: string, what: string) => `  ${path} at ${width}px ${what}`;
+
+  // Neither the document nor the open layer scrolls sideways.
+  async function wide(layer: string) {
+    return page.evaluate((selector) => {
+      const de = document.documentElement;
+      const element = document.querySelector(selector);
+      return {
+        document: de.scrollWidth - de.clientWidth,
+        layer: element ? element.scrollWidth - element.clientWidth : -1,
+        right: element
+          ? element.getBoundingClientRect().right - de.clientWidth
+          : 0
+      };
+    }, layer);
+  }
+
+  async function expectFits(path: string, what: string, layer: string) {
+    const measured = await wide(layer);
+    if (measured.layer < 0) failures.push(at(path, `draws no ${what}.`));
+    else if (
+      measured.document > 0 ||
+      measured.layer > 0 ||
+      measured.right > 0.5
+    )
+      failures.push(
+        at(
+          path,
+          `with the ${what} open scrolls sideways (document ${measured.document}px, ` +
+            `${what} ${measured.layer}px, past the edge ${Math.round(measured.right)}px).`
+        )
+      );
+  }
+
+  try {
+    const doc = '/getting-started';
+    await page.goto(url(doc), { waitUntil: 'networkidle', timeout: 60_000 });
+    await hydrated(page);
+    const bar = page.locator('[data-duxt-context-bar]');
+    if (!(await bar.isVisible()))
+      failures.push(at(doc, 'shows no context bar.'));
+    else {
+      await expectFits(doc, 'context bar', '[data-duxt-context-bar]');
+      await page.locator('[data-duxt-context-toc]').click();
+      await page.getByRole('menu').waitFor();
+      await expectFits(doc, 'contents menu', '[role="menu"]');
+      await page.keyboard.press('Escape');
+      await page.locator('[data-duxt-context-scope]').click();
+      await page.locator('[data-duxt-sheet-scope]').waitFor();
+      await expectFits(doc, 'scope sheet', '[data-slot="sheet-content"]');
+      await page.keyboard.press('Escape');
+    }
+
+    // On an edition page the scope names the edition (review of #212).
+    const edition = '/php/install';
+    await page.goto(url(edition), {
+      waitUntil: 'networkidle',
+      timeout: 60_000
+    });
+    await hydrated(page);
+    const scope = (
+      (await page.locator('[data-duxt-context-scope]').textContent()) ?? ''
+    )
+      .replace(/\s+/g, ' ')
+      .trim();
+    // The edition first; the version after it is whatever `DuxtVersion` shows.
+    if (scope !== 'PHP' && !scope.startsWith('PHP · '))
+      failures.push(
+        at(edition, `names its scope "${scope}", not the edition "PHP" first.`)
+      );
+    else await expectFits(edition, 'context bar', '[data-duxt-context-bar]');
+
+    // A page without a scope draws no bar at all.
+    await page.goto(url('/'), { waitUntil: 'networkidle', timeout: 60_000 });
+    await hydrated(page);
+    if (await page.locator('[data-duxt-context-bar]').count())
+      failures.push(at('/', 'draws a context bar on the landing page.'));
+
+    for (const path of [
+      '/demo/openapi/demo/echoconsignment',
+      '/demo/bruno/ping'
+    ]) {
+      await page.goto(url(path), { waitUntil: 'networkidle', timeout: 60_000 });
+      await hydrated(page);
+      await expectFits(path, 'try-it bar', '[data-duxt-try-it-bar]');
+      await page
+        .locator('[data-duxt-try-it-bar]')
+        .getByRole('button', { name: 'Try it' })
+        .click();
+      await page.locator('[data-duxt-try-it-drawer]').waitFor();
+      await expectFits(path, 'try-it drawer', '[data-duxt-try-it-drawer]');
+      for (const tab of ['Response', 'cURL']) {
+        await page
+          .locator('[data-duxt-try-it-drawer]')
+          .getByRole('tab', { name: tab })
+          .click();
+        await expectFits(
+          path,
+          `try-it drawer's ${tab} tab`,
+          '[data-duxt-try-it-drawer]'
+        );
+      }
+    }
+  } catch (error) {
+    failures.push(
+      at('(mobile controls)', `could not be measured: ${String(error)}`)
+    );
+  } finally {
+    await context.close();
+  }
+  return failures;
 }
 
 await main();
