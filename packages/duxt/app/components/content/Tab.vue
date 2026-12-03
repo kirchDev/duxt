@@ -3,20 +3,22 @@ import { TabsContent } from 'reka-ui';
 import type { DuxtTabGroupContext } from './TabGroup.vue';
 
 /**
- * One panel of a `::tab-group` block. A direct child of the block is handed its
- * value by the group (`duxtTabValueKey`); one nested deeper registers its own
- * label with the parent on setup instead, which is what lets the list of
- * triggers be built from children the group cannot see.
+ * One panel of a `::tab-group` block. A tab the group can see — its own child,
+ * or one under a fragment or a native element — is handed its value by the
+ * group (`duxtTabValueKey`), the one its trigger was built with. One inside a
+ * component is handed nothing and gets a value of its own. Either way it
+ * registers while it is rendered and leaves when it is unmounted, so once the
+ * app runs the group's triggers are exactly the panels that exist.
  */
 const props = defineProps<{ label?: string }>();
 
 const parent = inject<DuxtTabGroupContext | undefined>('duxt-tabs', undefined);
-// A direct child is handed its value by the group, which built the trigger
-// from the same position; only a tab nested deeper registers to get one.
-const value =
-  inject(duxtTabValueKey, undefined) ??
-  parent?.register(props.label ?? '') ??
-  'tab-0';
+const handed = inject(duxtTabValueKey, undefined);
+// What this panel holds is not the group's to hand a value to: a tab inside
+// it (without a group between) gets its own.
+provide(duxtTabValueKey, undefined);
+const value = parent?.register(props.label ?? '', handed) ?? handed ?? 'tab-0';
+onBeforeUnmount(() => parent?.unregister(value));
 </script>
 
 <template>

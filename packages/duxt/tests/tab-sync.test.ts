@@ -4,8 +4,7 @@ import { Fragment, createCommentVNode, createTextVNode, h } from 'vue';
 import type { VNode } from 'vue';
 import {
   createDuxtTabStore,
-  duxtSlotChildren,
-  duxtTabNodes,
+  duxtTabTree,
   duxtTabActive,
   duxtTabIndex,
   duxtTabSyncBoot,
@@ -416,60 +415,73 @@ describe('duxtTabSyncBoot', () => {
   });
 });
 
-describe('duxtTabNodes', () => {
+describe('duxtTabTree', () => {
   const Tab = { name: 'Tab', render: () => null };
   const Group = { name: 'TabGroup', render: () => null };
   const Callout = { name: 'Callout', render: () => null };
+  const Wrapped = { name: 'Wrapped', render: () => null };
   const tab = (label: string) => h(Tab, { label });
   const labels = (nodes: VNode[]) =>
     nodes.map((node) => (node.props as { label: string }).label);
-  const scan = (nodes: unknown[]) =>
-    labels(
-      duxtTabNodes(
-        nodes,
-        (type) => type === Tab,
-        (type) => type === Group
-      )
+  const tree = (nodes: unknown[]) =>
+    duxtTabTree(
+      nodes,
+      (type) => type === Tab,
+      (node, index) => h(Wrapped, { index, node })
     );
+  const scan = (nodes: unknown[]) => labels(tree(nodes).tabs);
 
   it('opens fragments however deep (review of #202, round 4)', () => {
-    const nodes = [
-      tab('direct'),
-      h(Fragment, [h(Fragment, [createTextVNode(' '), tab('deep')])])
-    ];
-    expect(scan(nodes)).toEqual(['direct', 'deep']);
-    expect(labels(duxtSlotChildren(nodes))).toEqual(['direct', 'deep']);
+    expect(
+      scan([
+        tab('direct'),
+        h(Fragment, [h(Fragment, [createTextVNode(' '), tab('deep')])])
+      ])
+    ).toEqual(['direct', 'deep']);
   });
 
-  it('reads native wrappers and wrapping components in document order', () => {
+  it('reads tabs under native elements in document order', () => {
     expect(
       scan([
         tab('one'),
-        h('div', [tab('under a div')]),
-        h(Callout, null, {
-          default: () => [tab('callout one'), tab('callout two')]
-        }),
+        h('div', [h('section', [tab('under a section')])]),
         createCommentVNode('v-if'),
         tab('last')
       ])
-    ).toEqual(['one', 'under a div', 'callout one', 'callout two', 'last']);
+    ).toEqual(['one', 'under a section', 'last']);
   });
 
-  it("leaves a nested group's tabs to that group", () => {
-    expect(
-      scan([tab('outer'), h(Group, null, { default: () => [tab('inner')] })])
-    ).toEqual(['outer']);
-  });
-
-  it('sees nothing in a slot that cannot render without its props', () => {
+  it("never calls a component's slot (review of #202, round 5)", () => {
+    let called = 0;
+    const slot = () => {
+      called++;
+      return [tab('maybe never rendered')];
+    };
     expect(
       scan([
-        h(Callout, null, {
-          default: (props: { item: { label: string } }) => [
-            tab(props.item.label)
-          ]
-        })
+        h(Callout, null, { default: slot }),
+        tab('windows'),
+        h(Group, null, { default: slot })
       ])
-    ).toEqual([]);
+    ).toEqual(['windows']);
+    expect(called).toBe(0);
+  });
+
+  it('wraps each tab it found with its index, in place', () => {
+    const { nodes } = tree([
+      tab('one'),
+      h('div', { class: 'note' }, [createTextVNode('text'), tab('two')]),
+      h(Callout, null, { default: () => [tab('three')] })
+    ]);
+    const [first, div, callout] = nodes as VNode[];
+    expect(first?.type).toBe(Wrapped);
+    expect(first?.props).toMatchObject({ index: 0 });
+    expect(div?.type).toBe('div');
+    expect(div?.props).toEqual({ class: 'note' });
+    const [text, second] = (div?.children ?? []) as VNode[];
+    expect(text?.children).toBe('text');
+    expect(second?.type).toBe(Wrapped);
+    expect(second?.props).toMatchObject({ index: 1 });
+    expect(callout?.type).toBe(Callout);
   });
 });

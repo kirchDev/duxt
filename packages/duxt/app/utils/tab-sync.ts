@@ -27,7 +27,7 @@
  * nothing here has to know what a pill or an underline looks like.
  */
 
-import { Comment, Fragment, Text, isVNode, reactive } from 'vue';
+import { Fragment, cloneVNode, isVNode, reactive } from 'vue';
 import type { InjectionKey, VNode } from 'vue';
 
 /** The one storage entry: `{ "<key>": "<label>" }`. */
@@ -350,63 +350,48 @@ export function duxtTabSyncScript(): string {
 }
 
 /**
- * A slot's nodes with every fragment opened, however deep, and text and
- * comments dropped: the children a group really has. Opening one level lost
- * a tab inside a fragment inside a fragment (review of #202, round 4).
- */
-export function duxtSlotChildren(nodes: readonly unknown[]): VNode[] {
-  return nodes.flatMap((node): VNode[] => {
-    if (Array.isArray(node)) return duxtSlotChildren(node);
-    if (!isVNode(node) || node.type === Text || node.type === Comment)
-      return [];
-    if (node.type === Fragment)
-      return Array.isArray(node.children)
-        ? duxtSlotChildren(node.children)
-        : [];
-    return [node];
-  });
-}
-
-/**
- * Every tab a group's slot holds, in document order: through fragments,
- * native elements and the default slot of a component wrapping them — the
- * order the tabs register in when they render. A nested group's tabs are its
- * own, so the walk stops at one. A component that draws tabs from its own
- * template rather than its slot is invisible here; the group falls back to
- * what registers (`TabGroup.vue`).
+ * A group's slot with every tab it can see wrapped by `wrap`, and those tabs
+ * in document order.
  *
- * This is what lets the server render the trigger strip of a group whose tabs
- * are not all its direct children: registration alone completes after the
- * strip has rendered, and a synced group arrived with no triggers and no
- * visible panel until the app hydrated (review of #202, round 4).
+ * The walk opens fragments and NATIVE elements only — a `:::div` renders every
+ * child it holds, so a tab under it is the group's to see. It never calls a
+ * component's slot: the component decides whether, where and how often that
+ * slot renders, and the group cannot know before it does. Calling it anyway
+ * declared a tab inside a wrapper that never rendered it — a trigger with no
+ * panel, which shifted the real panel onto the wrong trigger (review of #202,
+ * round 5). Tabs inside a component register when they render instead
+ * (`TabGroup.vue`), as do tabs a component draws from its own template.
+ *
+ * Wrapping is what ties a trigger to its panel: the group renders the
+ * returned nodes rather than its raw slot, so each tab found here receives the
+ * value its trigger was built with, by construction rather than by counting.
+ * A nested group's tabs are its own: the walk stops at it, as at any component.
+ * Text and comments are kept — they are content, not tabs.
  */
-export function duxtTabNodes(
+export function duxtTabTree(
   nodes: readonly unknown[],
   isTab: (type: unknown) => boolean,
-  isGroup: (type: unknown) => boolean
-): VNode[] {
-  const found: VNode[] = [];
-  const walk = (list: readonly unknown[]) => {
-    for (const node of duxtSlotChildren(list)) {
-      if (isTab(node.type)) found.push(node);
-      else if (isGroup(node.type)) continue;
-      else if (Array.isArray(node.children)) walk(node.children);
-      else if (
-        node.children &&
-        typeof node.children === 'object' &&
-        typeof (node.children as { default?: unknown }).default === 'function'
-      ) {
-        let inner: unknown;
-        try {
-          inner = (node.children as { default: () => unknown }).default();
-        } catch {
-          // A scoped slot that needs props it was not given: nothing to see.
-          continue;
-        }
-        if (Array.isArray(inner)) walk(inner);
+  wrap: (node: VNode, index: number) => VNode
+): { nodes: unknown[]; tabs: VNode[] } {
+  const tabs: VNode[] = [];
+  const map = (list: readonly unknown[]): unknown[] =>
+    list.flatMap((node): unknown[] => {
+      if (Array.isArray(node)) return map(node);
+      if (!isVNode(node)) return [node];
+      if (node.type === Fragment)
+        return Array.isArray(node.children) ? map(node.children) : [node];
+      if (isTab(node.type)) {
+        tabs.push(node);
+        return [wrap(node, tabs.length - 1)];
       }
-    }
-  };
-  walk(nodes);
-  return found;
+      if (typeof node.type === 'string' && Array.isArray(node.children)) {
+        const clone = cloneVNode(node);
+        clone.children = map(node.children) as VNode[];
+        // The children changed, so no compiler-made fast path may skip them.
+        (clone as { dynamicChildren?: unknown }).dynamicChildren = null;
+        return [clone];
+      }
+      return [node];
+    });
+  return { nodes: map(nodes), tabs };
 }

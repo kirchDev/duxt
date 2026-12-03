@@ -17,15 +17,18 @@ import type { PropType, Ref, VNode } from 'vue';
  * its fences — so the SERVER renders the strip and the first panel: a list
  * built only from children registering themselves is still empty when the
  * strip renders, and the page arrived with no tabs and every panel hidden until
- * the app hydrated. Registration stays, through a provide/inject pair, for a
- * `:::tab` nested deeper than the block's own children. The strip is the UI
- * kit's, in its `underline` look.
+ * the app hydrated. Every tab also registers through a provide/inject pair,
+ * and once the app runs what registered is the list — it alone knows about a
+ * `:::tab` inside a component. The strip is the UI kit's, in its `underline`
+ * look.
  *
  * Keyboard navigation, roving focus and the ARIA roles come from reka-ui — the
  * reason not to hand-roll this out of divs.
  */
 export interface DuxtTabGroupContext {
-  register: (label: string) => string;
+  /** Record a tab that rendered, under the value it was handed, if any. */
+  register: (label: string, handed?: string) => string;
+  unregister: (value: string) => void;
   /** The value of the panel showing — read by each `:::tab` for its marker. */
   active?: Readonly<Ref<string | undefined>>;
 }
@@ -54,53 +57,35 @@ function isTab(type: unknown): boolean {
   return resolved !== undefined && isTab(resolved);
 }
 
-const groupType = resolveComponent('TabGroup');
-
-function isGroup(type: unknown): boolean {
-  if (!type || typeof type !== 'object') return false;
-  if (type === groupType) return true;
-  const resolved = (type as { __asyncResolved?: unknown }).__asyncResolved;
-  return resolved !== undefined && isGroup(resolved);
-}
-
 /**
- * The block's own children, every fragment opened (`duxtSlotChildren`).
- * Every one is read: a `:::tab` without a `label` still renders and still
- * registers, so skipping it put every later trigger one panel off (review of
- * #202, round 2).
+ * A trigger and its panel share one value BY CONSTRUCTION wherever the group
+ * can see the tab: `duxtTabTree` wraps every tab among the block's children —
+ * through fragments and native elements like a `:::div` — in `TabValue`,
+ * which hands it the value its trigger was built with. Counting
+ * registrations instead put every later trigger one panel off as soon as one
+ * tab was missing or extra (review of #202, rounds 2, 3 and 5).
  */
-const children = () => duxtSlotChildren(slots.default?.() ?? []);
+const tree = () =>
+  duxtTabTree(slots.default?.() ?? [], isTab, (node, index) =>
+    h(TabValue, { key: `tab-${index}`, value: `tab-${index}`, node })
+  );
 
 /**
- * Whether every child is a `:::tab`. Then each is rendered with its value
- * handed down (`TabValue`), so trigger and panel share one identity by
- * construction. Otherwise — a native wrapper, a component holding tabs — the
- * slot renders as it is and every tab registers, in document order, as on
- * `dev` (review of #202, round 3).
- */
-const direct = computed(() => {
-  const nodes = children();
-  return nodes.length > 0 && nodes.every((node) => isTab(node.type));
-});
-
-/**
- * The tabs, read off the slot in document order — direct ones and those
- * nested in fragments, native elements and wrapping components alike
- * (`duxtTabNodes`). Their positions are the values the tabs register under,
- * so the SERVER renders every trigger, and a synced group can show its
- * remembered panel before the app hydrates (review of #202, round 4).
+ * The tabs the slot shows, read off its VNodes, so the SERVER renders their
+ * triggers and a synced group can show its remembered panel before the app
+ * hydrates (review of #202, round 4). A tab inside a component is not among
+ * them — only the component knows whether it renders its slot (round 5).
  */
 const declared = computed(() =>
-  duxtTabNodes(slots.default?.() ?? [], isTab, isGroup).map((node, index) => ({
+  tree().tabs.map((node, index) => ({
     value: `tab-${index}`,
     label: String((node.props as { label?: unknown } | null)?.label ?? '')
   }))
 );
 
 /**
- * Each child rendered with its value handed down, so a trigger and its panel
- * share one identity by construction rather than by counting registrations.
- * Renders nothing of its own.
+ * Each wrapped tab rendered with its value handed down. Renders nothing of
+ * its own.
  */
 const TabValue = defineComponent({
   props: {
@@ -113,17 +98,29 @@ const TabValue = defineComponent({
   }
 });
 
+/** The block's content, its visible tabs wrapped (`tree`). */
+const Panels = () => tree().nodes;
+
 // A group nested inside another group's tab must not inherit the value the
 // outer group handed that tab: its own tabs answer to this group alone.
 provide(duxtTabValueKey, undefined);
 
+/**
+ * Every tab that rendered, in the order it did — the wrapped ones under the
+ * value they were handed, one inside a component under a value of its own.
+ * Once mounted this is the list: it holds exactly the panels that exist, so a
+ * wrapper that drops its slot leaves no trigger behind, and a component that
+ * draws its own tabs gets theirs. Before that — on the server and while
+ * hydrating — it is not complete when the strip renders, so `declared` is.
+ */
 const registered = ref<{ value: string; label: string }[]>([]);
-// More registered than the slot showed: a component drew tabs from its own
-// template. What registered is then the whole list, once the app runs.
+let nested = 0;
+const mounted = ref(false);
+onMounted(() => {
+  mounted.value = true;
+});
 const tabs = computed(() =>
-  registered.value.length > declared.value.length
-    ? registered.value
-    : declared.value
+  mounted.value ? registered.value : declared.value
 );
 const local = ref<string>();
 const remembered = useDuxtTabSync(() => props.sync);
@@ -142,11 +139,14 @@ const active = computed({
 });
 
 provide<DuxtTabGroupContext>('duxt-tabs', {
-  register(label: string) {
-    const value = `tab-${registered.value.length}`;
+  register(label: string, handed?: string) {
+    const value = handed ?? `nested-${nested++}`;
     registered.value.push({ value, label });
     local.value ??= value;
     return value;
+  },
+  unregister(value: string) {
+    registered.value = registered.value.filter((tab) => tab.value !== value);
   },
   active
 });
@@ -181,15 +181,6 @@ provide<DuxtTabGroupContext>('duxt-tabs', {
       </UiTabsTrigger>
     </UiTabsList>
 
-    <template v-if="direct">
-      <TabValue
-        v-for="(node, index) in children()"
-        :key="index"
-        :value="`tab-${index}`"
-        :node="node"
-      />
-    </template>
-    <!-- Not all children are tabs: every tab, direct or nested, registers. -->
-    <slot v-else />
+    <Panels />
   </TabsRoot>
 </template>
