@@ -90,9 +90,22 @@ try {
     new URL(install.headers.get('location') ?? '', origin).pathname,
     '/php/install'
   );
+  // A handler bundled only for development is absent here, so its path is
+  // owed the redirect (#203, round 4).
+  const preview = await fetch(`${origin}/preview`, { redirect: 'manual' });
+  assert.equal(
+    preview.status,
+    301,
+    '/preview redirects: its handler is dev-only'
+  );
+  assert.equal(
+    new URL(preview.headers.get('location') ?? '', origin).pathname,
+    '/php/preview'
+  );
   for (const [path, body] of [
     ['/health', 'edition-fixture-health'],
-    ['/status', 'edition-fixture-status']
+    ['/status', 'edition-fixture-status'],
+    ['/metrics', 'edition-fixture-metrics']
   ] as const) {
     const response = await fetch(`${origin}${path}`, { redirect: 'manual' });
     assert.equal(
