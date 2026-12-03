@@ -81,6 +81,30 @@ try {
     await fetch(`${origin}/extension-fixture/fixture-section.md`)
   ).text();
   assert.match(markdown, /Generated fixture prose from the site override/);
+  // Two releases whose names fold to one segment each keep a page, and the
+  // timeline links to both (#184).
+  const timeline = await (
+    await fetch(`${origin}/extension-fixture/release-urls`)
+  ).text();
+  for (const [segment, title] of [
+    ['v1.0.0-build-build.7', 'v1.0.0+build.7'],
+    ['v1.0.0-build.7', 'v1.0.0-build.7']
+  ] as const) {
+    assert.ok(
+      timeline.includes(`/extension-fixture/release-urls/${segment}"`),
+      `The release timeline links to ${segment}`
+    );
+    const release = await fetch(
+      `${origin}/extension-fixture/release-urls/${segment}`
+    );
+    assert.equal(release.status, 200, `${segment} is served`);
+    const html = await release.text();
+    assert.match(
+      /<h1[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1] ?? '',
+      new RegExp(title.replace(/[.+]/g, '\\$&')),
+      `${segment} is the page of ${title}`
+    );
+  }
   const llms = await (await fetch(`${origin}/llms.txt`)).text();
   assert.match(llms, /extension-fixture\/fixture-section/);
   assert.match(llms, /extension-fixture\/inherited-layer-section/);
@@ -258,7 +282,7 @@ try {
       /DUXT_FIXTURE_PARSER_BUILD_ONLY/
     );
   console.log(
-    'Build extensions: inherited layer parser/schema/flavor, separate site parser/schema overrides, rendered operation demo, Markdown/llms exports, browser separation, extends-only page templates, client navigation and a real content-only bundle type switch passed.'
+    'Build extensions: inherited layer parser/schema/flavor, separate site parser/schema overrides, release pages whose names fold alike, rendered operation demo, Markdown/llms exports, browser separation, extends-only page templates, client navigation and a real content-only bundle type switch passed.'
   );
 } catch (error) {
   if (server.stderr().trim()) console.error(server.stderr().trim());
