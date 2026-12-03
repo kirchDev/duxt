@@ -43,7 +43,21 @@ function follow(hash: string) {
     open.value = true;
 }
 
-onMounted(() => follow(window.location.hash));
+// Widened into the inline layout, the drawer closes. Its content is portalled
+// to the body, so hiding the bar hides only the trigger: the modal stayed over
+// the inline client with its request still running (review of #212). Closing
+// unmounts the client, which aborts it.
+let inline: MediaQueryList | undefined;
+const crossed = (event: MediaQueryListEvent) => {
+  if (event.matches) open.value = false;
+};
+
+onMounted(() => {
+  inline = window.matchMedia('(width >= 80rem)');
+  inline.addEventListener('change', crossed);
+  follow(window.location.hash);
+});
+onBeforeUnmount(() => inline?.removeEventListener('change', crossed));
 watch(
   () => route.hash,
   (hash) => follow(hash)
