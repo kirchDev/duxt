@@ -111,6 +111,34 @@ describe('the changelog type', () => {
     ).toEqual(['01.v1.0.11.md', '02.v1.0.10.md']);
   });
 
+  it('sorts by semantic version, newest first, with or without the `v`', () => {
+    const pages = parse(
+      [
+        '# Changelog',
+        '## 0.9.0',
+        '## [v0.10.0](https://example.com) (2026-02-01)',
+        '## 0.1.0',
+        '## v0.14.1'
+      ].join('\n\n')
+    );
+
+    expect(pages.slice(1).map((page) => page.file)).toEqual([
+      '1.v0.14.1.md',
+      '2.v0.10.0.md',
+      '3.v0.9.0.md',
+      '4.v0.1.0.md'
+    ]);
+    expect(pages[1]!.body).toContain('title: "v0.14.1"');
+    expect(pages[3]!.body).toContain('title: "v0.9.0"');
+  });
+
+  it('keeps releases that are no semantic version as written, order and label', () => {
+    const pages = parse('# Changelog\n\n## 1.2\n\nb\n\n## 1.10\n\na\n');
+
+    expect(pages[1]!.body).toContain('title: "1.2"');
+    expect(pages[2]!.body).toContain('title: "1.10"');
+  });
+
   it('prefixes a bare version so the ordering prefix is stripped', () => {
     // Content reads a file name of digits and dots as a version and stops
     // refining it, which would leave `1.` in the URL. See `segment`.
@@ -128,7 +156,7 @@ describe('the changelog type', () => {
   it('titles and dates each release from its own heading', () => {
     const [, first] = parse(CHANGELOG);
 
-    expect(first!.body).toContain('title: "0.2.0"');
+    expect(first!.body).toContain('title: "v0.2.0"');
     expect(first!.body).toContain('date: "2026-02-01"');
   });
 
@@ -148,7 +176,7 @@ describe('the changelog type', () => {
   it('reads a patch release written one level down', () => {
     const patch = parse(CHANGELOG)[2]!;
 
-    expect(patch.body).toContain('title: "0.1.1"');
+    expect(patch.body).toContain('title: "v0.1.1"');
     expect(patch.body).toContain('* the first fix');
   });
 });
@@ -171,7 +199,7 @@ describe('the changelog rendering', () => {
 
     expect(index!.body).toContain('title: "Releases"');
     expect(index!.body).not.toContain('# Releases');
-    expect(first!.body).toContain('title: "0.2.0"');
+    expect(first!.body).toContain('title: "v0.2.0"');
     expect(first!.body).not.toContain('# 0.2.0');
   });
 
@@ -274,7 +302,7 @@ describe('the changelog rendering', () => {
     expect(props(index!.body)).toMatchObject({
       releases: [
         {
-          version: '0.2.0',
+          version: 'v0.2.0',
           date: '2026-02-01',
           to: '/releases/v0.2.0',
           groups: [
@@ -282,8 +310,8 @@ describe('the changelog rendering', () => {
             { name: 'Bug Fixes', count: 1 }
           ]
         },
-        { version: '0.1.1', date: '2026-01-15', to: '/releases/v0.1.1' },
-        { version: '0.1.0', date: '2026-01-01', to: '/releases/v0.1.0' }
+        { version: 'v0.1.1', date: '2026-01-15', to: '/releases/v0.1.1' },
+        { version: 'v0.1.0', date: '2026-01-01', to: '/releases/v0.1.0' }
       ]
     });
   });
@@ -292,7 +320,7 @@ describe('the changelog rendering', () => {
     const [index] = parse(CHANGELOG);
 
     expect(index!.body).toMatch(
-      /^---\ntitle: "Releases"\nrelease: "0.2.0"\n---/m
+      /^---\ntitle: "Releases"\nrelease: "v0.2.0"\n---/m
     );
   });
 

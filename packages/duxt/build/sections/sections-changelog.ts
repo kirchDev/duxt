@@ -45,7 +45,11 @@ import type {
   DuxtSectionPage,
   DuxtSectionType
 } from './sections-resolve';
-import { slugify } from '../sources/sources-resolve';
+import {
+  compareVersionTags,
+  parseVersionTag,
+  slugify
+} from '../sources/sources-resolve';
 
 /**
  * The names this type binds — PUBLIC SURFACE, so renaming one is a `feat!:`.
@@ -222,7 +226,7 @@ function parseChangelog(
   const newest = starts[0] ? release(starts[0].text)?.version : undefined;
 
   if (granularityOf(context.options) === 'flat') {
-    return [flat(lines, context, newest)];
+    return [flat(lines, context, newest && label(newest))];
   }
 
   reportNearMisses(headings, starts, context);
@@ -237,6 +241,13 @@ function parseChangelog(
       body: lines.slice(heading.line + 1, end)
     };
   });
+
+  // Newest first by semantic version, whatever order the file wrote them in
+  // and whether or not a heading carries the `v`. Only when every release IS a
+  // version: a history of named releases keeps the order it was written in.
+  if (releases.every((entry) => parseVersionTag(entry.version))) {
+    releases.sort((a, b) => compareVersionTags(a.version, b.version));
+  }
 
   const preamble = lines.slice(0, starts[0]?.line ?? lines.length);
 
@@ -466,7 +477,7 @@ function index(
       const people = contributorsForVersion(contributors, entry.version);
 
       return {
-        version: entry.version,
+        version: label(entry.version),
         date: entry.date,
         to: `${context.prefix}/${segment(entry.version)}`,
         groups: groupsOf(trim(entry.body)).groups.map((group) => ({
@@ -499,7 +510,10 @@ function index(
       // props below. Keep the newest release beside the page title instead:
       // Content exposes frontmatter on the page query that `DuxtVersion` uses,
       // and parsing the file again there would make the two answers drift.
-      frontmatterBlock({ title: context.label, release: releases[0]?.version }),
+      frontmatterBlock({
+        title: context.label,
+        release: releases[0] && label(releases[0].version)
+      }),
       '',
       // NO `<h1>` OF ITS OWN. The page draws the docs header — breadcrumb,
       // title, description, the copy control beside it — for exactly the
@@ -532,7 +546,7 @@ function page(entry: Release, order: string): DuxtSectionPage {
     file: `${order}.${segment(entry.version)}.md`,
     body: [
       frontmatterBlock({
-        title: entry.version,
+        title: label(entry.version),
         date: entry.date,
         compare: entry.compare
       }),
@@ -554,6 +568,19 @@ function page(entry: Release, order: string): DuxtSectionPage {
       ])
     ].join('\n')
   };
+}
+
+/**
+ * How a release is labelled wherever the layer draws it: `vX.Y.Z`, whether
+ * the changelog wrote the `v` or not. release-please wrote `## 0.9.0` before a
+ * config change and `## [v0.10.0]` after, and one history showed both (#184).
+ * `CHANGELOG.md` itself stays as written, and so does a label that is no
+ * semantic version (`1.2`, a calendar version).
+ */
+export function label(version: string): string {
+  return /^\d/.test(version) && parseVersionTag(version)
+    ? `v${version}`
+    : version;
 }
 
 /**
