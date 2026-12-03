@@ -63,12 +63,39 @@ export type EditionCounterparts = Record<string, Record<string, EditionPage>>;
 /** Each edition's own fallback page, a path inside the edition. */
 export type EditionFallbacks = Record<string, string | undefined>;
 
+/**
+ * The entry for the translation of `path` the reader is served: the first
+ * locale of `chain` — the collections `DuxtContentPage` queries, in its order
+ * — that has one. The switcher and the notice then describe the page the
+ * reader sees, not whichever translation was recorded first (review of #213).
+ */
+export function counterpartEntry(
+  table: EditionCounterparts,
+  path: string,
+  chain: readonly { locale?: string }[]
+): EditionPage | undefined {
+  const byLocale = table[path];
+  if (!byLocale) return undefined;
+  for (const entry of chain) {
+    const hit = byLocale[entry.locale ?? ''];
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
 /** The page closest to the root: fewest segments, then by name. */
 function shallowest(paths: Set<string>): string | undefined {
   const depth = (path: string) => path.split('/').filter(Boolean).length;
-  return [...paths].sort(
-    (a, b) => depth(a) - depth(b) || a.localeCompare(b)
-  )[0];
+  let best: string | undefined;
+  let bestDepth = Infinity;
+  for (const path of paths) {
+    const at = depth(path);
+    if (at < bestDepth || (at === bestDepth && path.localeCompare(best!) < 0)) {
+      best = path;
+      bestDepth = at;
+    }
+  }
+  return best;
 }
 
 const join = (root: string, path: string) => {
@@ -83,6 +110,20 @@ export function editionCounterparts(
   fallbacks: EditionFallbacks = {}
 ): EditionCounterparts {
   const table: EditionCounterparts = {};
+
+  // The start page only where it IS a page: an edition with content and no
+  // index has none, and a link there is a 404 that can show no notice. Then
+  // its shallowest page — the same for every page landing in that tree, so
+  // found once per tree, not once per page (review of #213).
+  const starts = new Map<object, string | undefined>();
+  const startOf = (tree: { root: string; paths: Set<string> }) => {
+    if (!starts.has(tree))
+      starts.set(
+        tree,
+        tree.paths.has(tree.root) ? tree.root : shallowest(tree.paths)
+      );
+    return starts.get(tree);
+  };
   if (editions.length < 2) return table;
 
   const byCollection = new Map(
@@ -191,13 +232,7 @@ export function editionCounterparts(
           `duxt: the ${edition} edition's \`fallback\` is ${fallback}, ` +
             'which is no page in that edition.'
         );
-      // The start page only where it IS a page: an edition with content and
-      // no index has none, and a link there is a 404 that can show no notice
-      // (review of #213). Then its shallowest page.
-      const start = tree.paths.has(tree.root)
-        ? tree.root
-        : shallowest(tree.paths);
-      const to = parent ?? fallback ?? start;
+      const to = parent ?? fallback ?? startOf(tree);
       if (to) targets[edition] = { to, exact: false };
     }
 

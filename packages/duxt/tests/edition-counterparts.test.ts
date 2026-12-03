@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  counterpartEntry,
   editionCounterparts,
+  type EditionCounterparts,
   type CounterpartSource
 } from '../build/sources/edition-counterparts';
 
@@ -263,6 +265,48 @@ describe('editionCounterparts', () => {
       'go'
     ]);
     expect(table['/php/x']!['']!.targets).toEqual({});
+  });
+
+  // The locale order of the page being read: a French reader with German
+  // before English sees the German page, so its counterpart (review of #213).
+  it("answers in the served page's locale order", () => {
+    const table: EditionCounterparts = {
+      '/php/models': {
+        en: {
+          edition: 'php',
+          targets: { go: { to: '/go/models', exact: true } }
+        },
+        de: {
+          edition: 'php',
+          targets: { go: { to: '/go/orm/models', exact: true } }
+        }
+      }
+    };
+    const chain = [{ locale: 'fr' }, { locale: 'de' }, { locale: 'en' }];
+    expect(counterpartEntry(table, '/php/models', chain)?.targets.go?.to).toBe(
+      '/go/orm/models'
+    );
+    expect(
+      counterpartEntry(table, '/php/models', [{ locale: 'en' }])?.targets.go?.to
+    ).toBe('/go/models');
+    expect(counterpartEntry(table, '/php/models', [{ locale: 'fr' }])).toBe(
+      undefined
+    );
+  });
+
+  // Found once per tree: thousands of unmatched pages stay linear.
+  it('falls back across large trees without an index in linear time', () => {
+    const rows = [];
+    for (let i = 0; i < 2000; i++) {
+      rows.push(page('php', `/php/p${i}/x`), page('go_v2', `/go/g${i}/y`));
+    }
+    const started = performance.now();
+    const table = editionCounterparts(rows, sources, ['php', 'go']);
+    expect(performance.now() - started).toBeLessThan(2000);
+    expect(table['/php/p7/x']!['']!.targets.go).toEqual({
+      to: '/go/g0/y',
+      exact: false
+    });
   });
 
   it('is empty without a second edition', () => {

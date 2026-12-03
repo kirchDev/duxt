@@ -1,3 +1,5 @@
+import { sourcesForRoute } from '../../build/sources/sources-resolve';
+import { counterpartEntry } from '../../build/sources/edition-counterparts';
 import counterparts from '#build/duxt-edition-counterparts.mjs';
 
 /**
@@ -30,15 +32,24 @@ export function useDuxtEdition() {
   const path = useDuxtPath();
   const localeLink = useDuxtLink();
 
-  const { source } = useDuxtCollection();
+  const { locale, fallbackLocale } = useI18n();
 
-  // The reader's translation of a page: two translations share a path but may
-  // name different counterparts (review of #213). A page with no entry in
-  // this locale is served from another, so that one answers.
+  // The translation the page at `at` is served in: two translations share a
+  // path but may name different counterparts. Walked in the same locale order
+  // `DuxtContentPage` queries, so the switcher and the notice describe the
+  // page the reader sees (review of #213).
   function entryAt(at: string) {
-    const byLocale = counterparts[at];
-    if (!byLocale) return undefined;
-    return byLocale[source.value?.locale ?? ''] ?? Object.values(byLocale)[0];
+    if (!counterparts[at]) return undefined;
+    return counterpartEntry(
+      counterparts,
+      at,
+      sourcesForRoute(
+        at,
+        locale.value,
+        duxt.resolvedSources ?? [],
+        fallbackLocale.value as string | string[] | undefined
+      )
+    );
   }
 
   const page = computed(() => entryAt(path.value));
