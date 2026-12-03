@@ -92,8 +92,16 @@ function component(
   duxt: object = config,
   siteUrl = 'https://duxt.app'
 ) {
+  // A name is a core component; a path starting `../../` is one in a sibling
+  // integration package, rendered here because the markup rules it must keep
+  // are the core's link checker's.
   const filename = fileURLToPath(
-    new URL(`../app/components/${name}.vue`, import.meta.url)
+    new URL(
+      name.startsWith('../../')
+        ? `${name}.vue`
+        : `../app/components/${name}.vue`,
+      import.meta.url
+    )
   );
   const { descriptor } = parse(readFileSync(filename, 'utf8'), { filename });
   const script = compileScript(descriptor, {
@@ -341,8 +349,13 @@ describe('link checker markup', () => {
     }
   );
 
+  // `@kirchdev/duxt-api-reference`'s overview: the one component whose license
+  // link is optional, so it must render text rather than an empty link.
+  const openApiOverview =
+    '../../duxt-api-reference/app/components/content/OpenApiOverview';
+
   it('renders a URL-less OpenAPI license as readable text', async () => {
-    const { html, payload } = await render('content/OpenApiOverview', {
+    const { html, payload } = await render(openApiOverview, {
       license: { name: 'MIT' }
     });
     expect(html).toContain('MIT');
@@ -351,7 +364,7 @@ describe('link checker markup', () => {
   });
 
   it('keeps an OpenAPI license URL navigable', async () => {
-    const { payload } = await render('content/OpenApiOverview', {
+    const { payload } = await render(openApiOverview, {
       license: { name: 'MIT', url: 'https://opensource.org/license/mit' }
     });
     expect(payload.links).toHaveLength(1);

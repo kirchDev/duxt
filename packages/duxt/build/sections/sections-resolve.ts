@@ -32,6 +32,7 @@ import {
   duxtLayerDirectory,
   readDuxtContributions
 } from '../config/duxt-contributions';
+import { movedIntegrationHint } from '../config/moved-integrations';
 
 /**
  * One artefact beside a source's Markdown, published as pages of the site.
@@ -546,7 +547,8 @@ export function resolveGeneratedSections(
           `duxt: the generated section "${declared.label}" asks for the type ` +
             `"${declared.type}", which no type in the registry answers to ` +
             `(${Object.keys(types).sort().join(', ') || 'none'}). ` +
-            'Register it in `duxt.sectionTypes`.'
+            'Register it in `duxt.sectionTypes`.' +
+            movedIntegrationHint('sectionType', declared.type)
         );
       }
 

@@ -29,7 +29,13 @@ import { describe, expect, it } from 'vitest';
  * needs it for a runtime hint and gives up on it quietly.
  */
 const packages = fileURLToPath(new URL('../../', import.meta.url));
-const layers = ['duxt', 'duxt-wiki', 'duxt-typesense', 'duxt-meilisearch'];
+const layers = [
+  'duxt',
+  'duxt-api-reference',
+  'duxt-wiki',
+  'duxt-typesense',
+  'duxt-meilisearch'
+];
 
 registerTS(() => ts);
 

@@ -12,6 +12,7 @@ export type {
   DuxtSourceFlavorDefinition
 } from './config/duxt-contributions';
 export { readDuxtBuildConfig } from './config/duxt-app-config';
+export { addRuntimeGrammars } from './content/runtime-grammars';
 export { frontmatterBlock } from './content/frontmatter';
 export { firstLine, pageOrder, urlSegment } from './sections/section-markdown';
 export type {

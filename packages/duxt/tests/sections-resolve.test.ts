@@ -15,6 +15,14 @@ import {
   sectionPages
 } from '../build/sections/sections-resolve';
 
+// The API reference's section types live in their package (#129); these
+// suites exercise the core with stand-ins of the same shape.
+vi.mock('../build/config/duxt-contributions', async (importOriginal) =>
+  (await import('./fixtures/stand-in-sections')).withStandInSections(
+    await importOriginal()
+  )
+);
+
 /** A type that does nothing, so the policies are the only variable. */
 const stub = (over: Partial<DuxtSectionType> = {}): DuxtSectionType => ({
   parse: () => [{ file: 'index.md', body: '' }],
@@ -488,15 +496,18 @@ describe('duxtManifest', () => {
 });
 
 describe('duxtSectionTypes', () => {
-  it('ships the layer`s own types and lets a consumer add to it', () => {
-    const registry = duxtSectionTypes({ stub: stub() });
+  it('ships the layer`s own types and lets a consumer add to it', async () => {
+    // Read through the real module, not this suite's stand-ins: what the core
+    // ships is exactly the changelog (#129).
+    const { readDuxtContributions, duxtLayerDirectory } = await vi.importActual<
+      typeof import('../build/config/duxt-contributions')
+    >('../build/config/duxt-contributions');
+    const shipped = readDuxtContributions([duxtLayerDirectory]).sectionTypes;
+    expect(Object.keys(shipped ?? {})).toEqual(['changelog']);
 
-    expect(Object.keys(registry).sort()).toEqual([
-      'bruno',
-      'changelog',
-      'openapi',
-      'stub'
-    ]);
+    const registry = duxtSectionTypes({ stub: stub() });
+    expect(Object.keys(registry)).toContain('stub');
+    expect(Object.keys(registry)).toContain('changelog');
   });
 
   it('lets a consumer replace a type the layer ships', () => {

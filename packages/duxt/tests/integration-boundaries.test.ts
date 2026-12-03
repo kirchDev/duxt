@@ -1,42 +1,25 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 import ts from 'typescript';
 import { parse as parseSfc } from 'vue/compiler-sfc';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const ownedFolders = [
-  'build/openapi/',
-  'build/bruno/',
-  'build/tfplugindocs/',
-  'app/integrations/',
-  'app/components/integrations/'
+/**
+ * The integrations left the core for packages of their own (#129, ADR-0016).
+ * The one core file allowed to name them is the table that turns "unknown
+ * section type" into "add this package to `extends`" — it dispatches on
+ * nothing.
+ */
+const NAMES_THEM = new Set(['build/config/moved-integrations.ts']);
+const gone = [
+  'build/openapi',
+  'build/bruno',
+  'build/tfplugindocs',
+  'app/integrations',
+  'app/components/integrations'
 ];
-// Existing runtime implementations retain their auto-import names until package extraction.
-// These are individual integration files, never whole generic utility/type directories.
-const ownedRuntime = new Set([
-  'app/components/DuxtBrunoEntries.vue',
-  'app/components/DuxtOpenApiCallbacks.vue',
-  'app/components/DuxtOpenApiClient.vue',
-  'app/components/DuxtOpenApiMedia.vue',
-  'app/components/DuxtOpenApiMethod.vue',
-  'app/components/DuxtOpenApiParameters.vue',
-  'app/components/DuxtOpenApiResponses.vue',
-  'app/components/DuxtOpenApiSchema.vue',
-  'app/components/DuxtOpenApiSecurity.vue',
-  'app/components/content/BrunoOverview.vue',
-  'app/components/content/BrunoRequest.vue',
-  'app/components/content/BrunoRequests.vue',
-  'app/components/content/OpenApiOperation.vue',
-  'app/components/content/OpenApiOperations.vue',
-  'app/components/content/OpenApiOverview.vue',
-  'app/components/DuxtJsonEditor.vue',
-  'app/composables/useDuxtRequest.ts',
-  'app/utils/openapi.ts',
-  'app/utils/request-samples.ts',
-  'app/layouts/reference.vue'
-]);
 function files(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
@@ -48,39 +31,27 @@ function files(dir: string): string[] {
   });
 }
 it('keeps core free of integration imports and named dispatch', () => {
+  for (const dir of gone) expect(existsSync(join(root, dir)), dir).toBe(false);
   const core = ['app', 'build', 'modules', 'server']
     .flatMap((dir) => files(join(root, dir)))
     .map((path) => ({
       path: relative(root, path),
       source: readFileSync(path, 'utf8')
-    }))
-    .filter(
-      ({ path }) =>
-        !ownedFolders.some((folder) => path.startsWith(folder)) &&
-        !ownedRuntime.has(path)
-    );
+    }));
   expect(core.length).toBeGreaterThan(150);
-  const offenders = core.flatMap(({ path, source }) => {
-    return namesIntegration(path, source) ? [path] : [];
-  });
-  expect(offenders).toEqual([]);
-  const registrationEdge =
-    'app/utils/duxt-config.ts -> app/integrations/defaults.ts';
-  const edges = core.flatMap(({ path, source }) =>
-    syntax(path, source).imports.flatMap((specifier) => {
-      const target = specifier.startsWith('.')
-        ? relative(root, resolve(root, dirname(path), specifier))
-        : specifier.startsWith('@duxt/')
-          ? `app/${specifier.slice(6)}`
-          : '';
-      return ownedFolders.some((folder) => target.startsWith(folder))
-        ? [`${path} -> ${target.replace(/\.ts$/, '')}.ts`]
-        : [];
-    })
+  const offenders = core.flatMap(({ path, source }) =>
+    !NAMES_THEM.has(path) && namesIntegration(path, source) ? [path] : []
   );
-  // The aggregate is the explicit built-in registration boundary; no generic
-  // caller may reach an owned implementation through a neutral alias instead.
-  expect(edges).toEqual([registrationEdge]);
+  expect(offenders).toEqual([]);
+  // The table itself does name them — otherwise the exception is dead weight.
+  const table = core.find(({ path }) => NAMES_THEM.has(path));
+  expect(table && namesIntegration(table.path, table.source)).toBe(true);
+  const edges = core.flatMap(({ path, source }) =>
+    syntax(path, source).imports.flatMap((specifier) =>
+      integrationName.test(specifier) ? [`${path} -> ${specifier}`] : []
+    )
+  );
+  expect(edges).toEqual([]);
   // It parses every source file in the layer, which the default limit does not
   // leave room for on a machine running the other suites beside it.
 }, 30_000);
