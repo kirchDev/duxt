@@ -87,6 +87,9 @@ const CONTAINERS = [
  * answers. The reason beside each one is what makes it replaceable: swap a
  * route when its reason stops being true, not because a list grew stale.
  */
+/** A page in three editions, one of them reached by a fallback (#194). */
+const EDITION_ROUTE = '/php/guide/models';
+
 const ROUTES: { path: string; why: string }[] = [
   { path: '/', why: 'the landing layout — hero, showcase, tabs, no article' },
   {
@@ -117,7 +120,11 @@ const ROUTES: { path: string; why: string }[] = [
     path,
     why: 'the published wiki guide’s article facts and category members'
   })),
-  { path: '/demo/images', why: 'the image fixture: one picture of each shape' }
+  { path: '/demo/images', why: 'the image fixture: one picture of each shape' },
+  {
+    path: EDITION_ROUTE,
+    why: 'an edition page: the edition switcher in the sidebar head (#194)'
+  }
 ];
 
 /** What one route at one width looks like from the outside. */
@@ -295,6 +302,9 @@ async function sweep(browser: Browser) {
         await context.close();
       }
 
+      if (width < 1024 && container.name === 'wide')
+        failures.push(...(await editionSheet(browser, width)));
+
       if (width >= 1920 && ROUTES.some((route) => route.path === SHAPE_ROUTE))
         failures.push(...(await shape(browser, width, container.name)));
 
@@ -429,6 +439,52 @@ async function shape(
         `${where}: the text runs ${box.text.width}px wide, past its reading width.`
       );
     return failures;
+  } finally {
+    await context.close();
+  }
+}
+
+/**
+ * Below `lg` the switcher is in the mobile sheet, where the sweep above never
+ * looks: open it and measure it (#194).
+ */
+async function editionSheet(
+  browser: Browser,
+  width: number
+): Promise<string[]> {
+  const context = await browser.newContext({
+    viewport: { width, height: 900 }
+  });
+  const page = await context.newPage();
+  const where = `  ${EDITION_ROUTE} at ${width}px with the sheet open`;
+  try {
+    await page.goto(url(EDITION_ROUTE), {
+      waitUntil: 'networkidle',
+      timeout: 60_000
+    });
+    await hydrated(page);
+    await page.getByRole('button', { name: 'Open navigation' }).click();
+    const sheet = page.locator('[data-slot="sheet-content"]');
+    const switcher = sheet.locator('[data-duxt-edition-switch]');
+    await switcher.waitFor();
+    const measured = await sheet.evaluate((element) => {
+      const nav = element.querySelector('[data-duxt-edition-switch]')!;
+      const de = document.documentElement;
+      return {
+        document: de.scrollWidth - de.clientWidth,
+        sheet: element.scrollWidth - element.clientWidth,
+        switcher: nav.scrollWidth - nav.clientWidth,
+        right: nav.getBoundingClientRect().right - de.clientWidth
+      };
+    });
+    return Object.entries(measured)
+      .filter(([, value]) => value > 0.5)
+      .map(
+        ([part, value]) =>
+          `${where}: the ${part} overflows by ${Math.round(value)}px.`
+      );
+  } catch (error) {
+    return [`${where} could not be measured: ${String(error)}`];
   } finally {
     await context.close();
   }

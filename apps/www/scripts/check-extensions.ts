@@ -81,6 +81,35 @@ try {
     await fetch(`${origin}/extension-fixture/fixture-section.md`)
   ).text();
   assert.match(markdown, /Generated fixture prose from the site override/);
+  // The edition switcher (#194): every option is a real link in the HTML,
+  // to the counterpart page or, with the fallback hash, the closest page —
+  // and always the target edition's default version.
+  const switcher = async (path: string) => {
+    const html = await (await fetch(`${origin}${path}`)).text();
+    const nav = /<nav[^>]*data-duxt-edition-switch[^>]*>([\s\S]*?)<\/nav>/.exec(
+      html
+    );
+    assert.ok(nav, `${path} draws the edition switcher`);
+    return [...nav[1]!.matchAll(/href="([^"]+)"/g)].map((match) =>
+      match[1]!.replaceAll('&amp;', '&')
+    );
+  };
+  const from = (path: string) => `#edition-from=${encodeURIComponent(path)}`;
+  assert.deepEqual(await switcher('/php/guide/models'), [
+    '/php/guide/models',
+    '/go/orm/models',
+    `/rust/guide${from('/php/guide/models')}`
+  ]);
+  assert.deepEqual(await switcher('/php/only-php'), [
+    '/php/only-php',
+    `/go${from('/php/only-php')}`,
+    `/rust${from('/php/only-php')}`
+  ]);
+  assert.deepEqual(await switcher('/go/v1/install'), [
+    '/php/install',
+    '/go/v1/install',
+    '/rust/install'
+  ]);
   // Edition redirects (#203): an ordinary main-edition page answers its
   // unprefixed path with a 301, but a server route in a route group or with
   // an environment suffix keeps its URL — Nitro serves both there.

@@ -48,8 +48,11 @@ export default defineAppConfig({
           }
         ]
       },
-      // Two editions for the redirect check (#203): `/install` goes to the
-      // main edition, `/health` and `/status` stay the server routes'.
+      // Editions. The redirect check (#203): `/install` goes to the main
+      // edition, `/health` and `/status` stay the server routes'. The
+      // switcher (#194): PHP unversioned, Go and Rust each on a version axis
+      // of their own; `only-php` exists in one edition, `guide/models` is
+      // `orm/models` in Go and falls back to Rust's `guide`.
       {
         path: 'apps/www/fixtures/editions/php',
         slug: 'php',
@@ -57,8 +60,34 @@ export default defineAppConfig({
         locales: ['en-GB']
       },
       {
-        path: 'apps/www/fixtures/editions/go',
+        path: 'apps/www/fixtures/editions/go/v2',
         slug: 'go',
+        version: 'v2',
+        default: true,
+        history: false,
+        locales: ['en-GB']
+      },
+      {
+        path: 'apps/www/fixtures/editions/go/v1',
+        slug: 'go',
+        version: 'v1',
+        status: 'deprecated',
+        history: false,
+        locales: ['en-GB']
+      },
+      {
+        path: 'apps/www/fixtures/editions/rust/1.x',
+        slug: 'rust',
+        version: '1.x',
+        default: true,
+        history: false,
+        locales: ['en-GB']
+      },
+      {
+        path: 'apps/www/fixtures/editions/rust/0.x',
+        slug: 'rust',
+        version: '0.x',
+        status: 'eol',
         history: false,
         locales: ['en-GB']
       }
@@ -67,7 +96,12 @@ export default defineAppConfig({
       label: 'Language',
       items: [
         { source: 'php', label: 'PHP', icon: 'vscode-icons:file-type-php' },
-        { source: 'go', label: 'Go', icon: 'vscode-icons:file-type-go' }
+        { source: 'go', label: 'Go', icon: 'vscode-icons:file-type-go' },
+        {
+          source: 'rust',
+          label: 'Rust',
+          icon: 'vscode-icons:file-type-rust'
+        }
       ]
     }
   }
