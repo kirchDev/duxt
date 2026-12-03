@@ -918,12 +918,35 @@ try {
     );
     await phone.keyboard.press('Escape');
     await drawer.waitFor({ state: 'detached' });
+
+    // Widened into the inline layout mid-request, the portalled drawer closes
+    // and its request ends; the inline client is what remains (review of #212).
+    const beforeResize = disconnected;
+    const resent = requests;
+    await openDrawer();
+    await drawer.getByRole('button', { name: 'Send', exact: true }).click();
+    assert.ok(
+      await eventually(() => requests > resent),
+      'The drawer starts a real request before the resize'
+    );
+    await phone.setViewportSize({ width: 1440, height: 900 });
+    await drawer.waitFor({ state: 'detached' });
+    assert.ok(
+      await eventually(() => disconnected > beforeResize),
+      "Widening into the inline layout aborts the drawer's request"
+    );
+    assert.equal(
+      await phone.locator('[role="dialog"]').count(),
+      0,
+      'No modal stays over the inline client'
+    );
+    await phone.setViewportSize({ width: 412, height: 900 });
     mode = 'large';
   } finally {
     await phone.close();
   }
   console.log(
-    'Try-it drawer: opens, sends to /demo/echo, closes, and closing aborts.'
+    'Try-it drawer: opens, sends to /demo/echo, closes, and closing or widening aborts.'
   );
 } catch (error) {
   if (server.stderr().trim())
