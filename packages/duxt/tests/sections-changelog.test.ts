@@ -205,6 +205,35 @@ describe('the changelog type', () => {
     expect(pages[0]!.body).toContain('v1.0.0-build-build.7');
   });
 
+  // Review of #184, round 3: a fallback never takes a URL another release
+  // already holds on its own, whatever order the history lists them in.
+  it("never hands a release's own URL to another as a fallback", () => {
+    const urls = (changelog: string) =>
+      Object.fromEntries(
+        parse(changelog)
+          .slice(1)
+          .map((page) => [
+            /title: "([^"]+)"/.exec(page.body)?.[1],
+            page.file.replace(/^\d+\./, '').replace(/\.md$/, '')
+          ])
+      );
+    const before = urls(
+      '# Changelog\n\n## 1.0.0+build.7\n\na\n\n## 1.0.0+build-build.7\n\nb\n'
+    );
+    expect(before['v1.0.0+build-build.7']).toBe('v1.0.0-build-build.7');
+
+    for (const changelog of [
+      '# Changelog\n\n## 1.0.0+build.7\n\na\n\n## 1.0.0+build-build.7\n\nb\n\n## 1.0.0-build.7\n\nc\n',
+      '# Changelog\n\n## 1.0.0-build.7\n\nc\n\n## 1.0.0+build-build.7\n\nb\n\n## 1.0.0+build.7\n\na\n'
+    ]) {
+      const after = urls(changelog);
+      // The unrelated release keeps the URL it had.
+      expect(after['v1.0.0+build-build.7']).toBe('v1.0.0-build-build.7');
+      expect(after['v1.0.0-build.7']).toBe('v1.0.0-build.7');
+      expect(after['v1.0.0+build.7']).toBe('v1.0.0-build-build.7-2');
+    }
+  });
+
   it('keeps releases that are no semantic version as written, order and label', () => {
     const pages = parse('# Changelog\n\n## 1.2\n\nb\n\n## 1.10\n\na\n');
 

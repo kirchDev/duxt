@@ -607,7 +607,8 @@ function segment(version: string): string {
  * could never be reached (#184). Where segments collide, a release written
  * without build metadata keeps the plain one, so established URLs stay put; a
  * release with build metadata spells its `+` as `-build-`, and anything still
- * colliding after that is numbered in the order the history lists it.
+ * colliding after that is numbered in the order the history lists it. A
+ * segment only one release has is never handed to another as a fallback.
  */
 export function segmentsOf<T extends { version: string }>(
   releases: T[]
@@ -616,7 +617,10 @@ export function segmentsOf<T extends { version: string }>(
   const count = new Map<string, number>();
   for (const value of plain) count.set(value, (count.get(value) ?? 0) + 1);
 
-  const taken = new Set<string>();
+  // Every segment exactly one release has is that release's, reserved before
+  // any fallback is chosen: a fallback walks past it rather than taking an
+  // unrelated release's established URL (#184, review round 3).
+  const taken = new Set(plain.filter((value) => count.get(value) === 1));
   const result = new Map<T, string>();
   // Releases without build metadata first: they keep their segment.
   const ordered = releases
@@ -629,7 +633,11 @@ export function segmentsOf<T extends { version: string }>(
 
   for (const { entry, position } of ordered) {
     let value = plain[position]!;
-    if (count.get(value)! > 1 && entry.version.includes('+')) {
+    if (count.get(value) === 1) {
+      result.set(entry, value);
+      continue;
+    }
+    if (entry.version.includes('+')) {
       value = segment(entry.version.replace('+', '-build-'));
     }
     let candidate = value;
