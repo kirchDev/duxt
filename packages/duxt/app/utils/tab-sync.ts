@@ -28,9 +28,16 @@
  */
 
 import { reactive } from 'vue';
+import type { InjectionKey } from 'vue';
 
 /** The one storage entry: `{ "<key>": "<label>" }`. */
 export const duxtTabSyncStorageKey = 'duxt-tabs';
+
+/**
+ * The value `::tab-group` hands each of its own `:::tab` children, so a trigger
+ * and its panel share one identity by position — see `TabGroup.vue`.
+ */
+export const duxtTabValueKey: InjectionKey<string> = Symbol('duxt-tab-value');
 
 /** The key `::package-managers` syncs under without the author writing it. */
 export const duxtPackageManagerSyncKey = 'pm';
@@ -132,14 +139,20 @@ export function duxtTabIndex(
  * Windows elsewhere moves a macOS/Linux group to macOS, even if Linux was
  * picked there before. The boot script would show macOS on the next load, and
  * the page must not show something a reload takes away.
+ *
+ * It DOES survive among several tabs with the remembered label: two unnamed
+ * fences in one language are both `bash`, and the second has to stay
+ * selectable after a click stored `bash`. A reload shows the first of them —
+ * the label is what is remembered, not which twin.
  */
 export function duxtTabActive(
   tabs: readonly { value: string; label: string }[],
   remembered: string | undefined,
   local: string | undefined
 ): string | undefined {
-  if (remembered === undefined)
-    return tabs.find((tab) => tab.value === local)?.value ?? tabs[0]?.value;
+  const own = tabs.find((tab) => tab.value === local);
+  if (remembered === undefined) return own?.value ?? tabs[0]?.value;
+  if (own?.label === remembered) return own.value;
   return tabs[
     duxtTabIndex(
       tabs.map((tab) => tab.label),
@@ -166,7 +179,12 @@ export function duxtTabActive(
  * or panel for the remembered label may not have arrived, so a group whose key
  * has a remembered label is marked `data-duxt-tab-pending`, which an inline
  * style keeps invisible (still laid out, so nothing shifts). Hidden while
- * incomplete, then right: never the wrong tab. On `DOMContentLoaded` every
+ * incomplete, then right: never the wrong tab.
+ *
+ * `opacity`, NOT `visibility`: visibility is inherited, so a descendant that
+ * sets `visibility: visible` — any styled element in the default panel — showed
+ * through a hidden group (review of #202). Opacity hides the group's whole
+ * subtree as one layer, and nothing inside can undo it. On `DOMContentLoaded` every
  * group is final, the observer stops and the style goes, so groups rendered
  * later by client-side navigation are untouched by it.
  *
@@ -296,7 +314,7 @@ export function duxtTabSyncBoot(doc: Document): void {
   }
 
   const style = doc.createElement('style');
-  style.textContent = `[${pending}]{visibility:hidden}`;
+  style.textContent = `[${pending}]{opacity:0!important}`;
   (doc.head ?? doc.documentElement).appendChild(style);
 
   const observer = new MutationObserver(() => pass(false));

@@ -113,6 +113,20 @@ describe('duxtTabActive', () => {
       }
   });
 
+  // Review of #202, round 2: two unnamed fences in one language share a
+  // label. Clicking the second stores that label; the first match must not
+  // take the selection back from it.
+  it('keeps its own pick among several tabs with the remembered label', () => {
+    const twins = [
+      { value: 'code-0', label: 'bash' },
+      { value: 'code-1', label: 'bash' },
+      { value: 'code-2', label: 'powershell' }
+    ];
+    expect(duxtTabActive(twins, 'bash', 'code-1')).toBe('code-1');
+    expect(duxtTabActive(twins, 'bash', undefined)).toBe('code-0');
+    expect(duxtTabActive(twins, 'bash', 'code-2')).toBe('code-0');
+  });
+
   it('has nothing to show without tabs', () => {
     expect(duxtTabActive([], 'Windows', undefined)).toBeUndefined();
   });
@@ -302,7 +316,7 @@ describe('duxtTabSyncBoot', () => {
       localStorage.setItem('duxt-tabs', '{"os":"Windows"}');
       duxtTabSyncBoot(document);
       expect(pendingStyle()?.textContent).toBe(
-        '[data-duxt-tab-pending]{visibility:hidden}'
+        '[data-duxt-tab-pending]{opacity:0!important}'
       );
 
       // The parser has reached the group but nothing after it: it may still

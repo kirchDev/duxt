@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { TabsRoot } from 'reka-ui';
-import type { Ref, VNode } from 'vue';
+import type { PropType, Ref, VNode } from 'vue';
 
 /**
  * `::tab-group` with `:::tab{label="…"}` children.
@@ -40,25 +40,48 @@ const props = defineProps<{
 
 const slots = useSlots();
 
-/** The block's own `:::tab` children, known before any of them has run. */
-const declared = computed(() =>
-  (slots.default?.() ?? [])
+/**
+ * The block's own children: every COMPONENT among them is a `:::tab`, labelled
+ * or not, the way every component in `::code-group` is a fence.
+ *
+ * Not "the children with a `label` prop": a `:::tab` without one still renders
+ * and still registers, so skipping it put every later trigger one panel off —
+ * the trigger read "Second" and showed the first panel (review of #202). And
+ * not "the children whose type is `Tab`": content components are registered
+ * lazily, so the type is an async wrapper until it has loaded.
+ */
+function children(): VNode[] {
+  return (slots.default?.() ?? [])
     .flatMap((node) =>
       Array.isArray(node.children) && typeof node.type === 'symbol'
         ? (node.children as VNode[])
         : [node]
     )
-    .filter(
-      (node) =>
-        typeof node.type === 'object' &&
-        node.props !== null &&
-        'label' in node.props
-    )
-    .map((node, index) => ({
-      value: `tab-${index}`,
-      label: String((node.props as { label?: unknown }).label ?? '')
-    }))
+    .filter((node) => typeof node.type === 'object');
+}
+
+const declared = computed(() =>
+  children().map((node, index) => ({
+    value: `tab-${index}`,
+    label: String((node.props as { label?: unknown } | null)?.label ?? '')
+  }))
 );
+
+/**
+ * Each child rendered with its value handed down, so a trigger and its panel
+ * share one identity by construction rather than by counting registrations.
+ * Renders nothing of its own.
+ */
+const TabValue = defineComponent({
+  props: {
+    value: { type: String, required: true },
+    node: { type: Object as PropType<VNode>, required: true }
+  },
+  setup(props) {
+    provide(duxtTabValueKey, props.value);
+    return () => props.node;
+  }
+});
 
 const registered = ref<{ value: string; label: string }[]>([]);
 const tabs = computed(() =>
@@ -120,6 +143,15 @@ provide<DuxtTabGroupContext>('duxt-tabs', {
       </UiTabsTrigger>
     </UiTabsList>
 
-    <slot />
+    <template v-if="declared.length">
+      <TabValue
+        v-for="(node, index) in children()"
+        :key="index"
+        :value="`tab-${index}`"
+        :node="node"
+      />
+    </template>
+    <!-- No direct children: tabs nested deeper register themselves. -->
+    <slot v-else />
   </TabsRoot>
 </template>

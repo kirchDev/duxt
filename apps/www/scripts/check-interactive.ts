@@ -217,6 +217,46 @@ try {
   );
   await managers.getByRole('button', { name: 'bun' }).click();
   assert.deepEqual(await showing(managers), ['bun', 'bun']);
+  // The text of the panel a group shows — for groups whose labels repeat or
+  // are missing, where the label alone cannot tell two panels apart.
+  const panelText = (group: ReturnType<typeof page.locator>) =>
+    group.evaluate((root) =>
+      Array.from(root.querySelectorAll('[data-duxt-tab-panel]'))
+        .filter(
+          (element) =>
+            element.closest('[data-duxt-tabs]') === root &&
+            !element.hasAttribute('hidden') &&
+            element.getAttribute('data-state') !== 'inactive'
+        )
+        .map((element) => element.textContent?.trim())
+        .join(' | ')
+    );
+  // Two unnamed Bash fences share the label `bash` (review of #202, round 2):
+  // storing that label must not take the selection back to the first.
+  const twins = page.locator('[data-duxt-sync="shell"]');
+  await twins.getByRole('tab', { name: 'bash' }).nth(1).click();
+  assert.match(
+    await panelText(twins),
+    /curl/,
+    'the second of two tabs with one label stays selectable'
+  );
+  // An unlabelled first tab still has its own trigger, and "Second" shows the
+  // second panel, not the first (review of #202, round 2).
+  const unlabelled = page
+    .locator('[data-duxt-tabs]:not([data-duxt-sync])')
+    .filter({ has: page.getByRole('tab', { name: 'Second' }) });
+  assert.equal(
+    await unlabelled.getByRole('tab').count(),
+    2,
+    'an unlabelled tab keeps its trigger'
+  );
+  assert.match(await panelText(unlabelled), /Unlabelled first panel/);
+  await unlabelled.getByRole('tab', { name: 'Second' }).click();
+  assert.match(
+    await panelText(unlabelled),
+    /The second panel/,
+    'a trigger shows its own panel'
+  );
   // The first paint, with the app held back: only the server's markup and the
   // boot script run, so the remembered tab here is not Vue's doing.
   await page.route('**/_nuxt/**', (route) => route.abort());
@@ -252,23 +292,36 @@ try {
   page.off('console', onConsole);
   assert.deepEqual(hydrationErrors, [], 'restoring tabs hydrates cleanly');
   console.log(
-    'Synced tabs: same-key groups switch together, the choice survives a reload and another page, is painted before hydration and on a held-back response, label-less groups show their first tab, and unsynced groups keep their own.'
+    'Synced tabs: same-key groups switch together, the choice survives a reload and another page, is painted before hydration and on a held-back response, label-less groups show their first tab, twin labels stay selectable, an unlabelled tab keeps its own panel, and unsynced groups keep their own.'
   );
 
   /**
    * What a reader sees while the response is still arriving. The page is
-   * served by a stand-in that sends the HTML up to the third synced group and
-   * holds the rest; whatever Chromium paints in that pause must already show
-   * the remembered tab, or nothing — never the default one. A check after
-   * `load` cannot see this: by then every script has run.
+   * served by a stand-in that sends the HTML up to the second synced group's
+   * Windows panel — the remembered one — and holds the rest; whatever Chromium
+   * paints in that pause must already show the remembered tab, or nothing —
+   * never the default one. A check after `load` cannot see this: by then every
+   * script has run.
+   *
+   * The stand-in also gives every panel paragraph `visibility: visible`, which
+   * is how the default panel showed through a group hidden by inherited
+   * visibility (review of #202, round 2).
    */
   async function stagedFirstPaint() {
     const html = await (await fetch(`${origin}/demo/synced-tabs`)).text();
     let at = -1;
-    for (let found = 0; found < 3; found++)
+    for (let found = 0; found < 2; found++)
       at = html.indexOf('data-duxt-sync="os"', at + 1);
-    assert.ok(at > 0, 'the fixture page has three groups synced on os');
-    const split = html.lastIndexOf('<', at);
+    const windows = html.indexOf('data-duxt-tab-panel="Windows"', at);
+    assert.ok(
+      at > 0 && windows > at,
+      'the second os group has a Windows panel'
+    );
+    const split = html.lastIndexOf('<', windows);
+    const escape =
+      '<style>[data-duxt-tab-panel] p{visibility:visible}</style></head>';
+    const head = html.slice(0, split).replace('</head>', escape);
+    assert.ok(head.includes(escape), 'the stand-in page has a head');
     let release = () => {};
     const released = new Promise<void>((resolve) => (release = resolve));
     const staged = createServer(async (request, response) => {
@@ -278,7 +331,7 @@ try {
         return;
       }
       response.setHeader('content-type', 'text/html; charset=utf-8');
-      response.write(html.slice(0, split));
+      response.write(head);
       await released;
       response.end(html.slice(split));
     });
@@ -310,23 +363,30 @@ try {
             requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
           )
       );
-      for (const index of [0, 1]) {
-        assert.deepEqual(
-          await showing(synced.nth(index)),
-          ['Windows', 'Windows'],
-          'the first paint of a slow response already shows the remembered tab'
-        );
-        assert.equal(
-          await synced
-            .nth(index)
-            .evaluate((element) => getComputedStyle(element).visibility),
-          'visible',
-          'a complete group is shown while the rest of the page is still arriving'
-        );
-      }
+      const opacity = (index: number) =>
+        synced
+          .nth(index)
+          .evaluate((element) => getComputedStyle(element).opacity);
+      assert.deepEqual(
+        await showing(synced.nth(0)),
+        ['Windows', 'Windows'],
+        'the first paint of a slow response already shows the remembered tab'
+      );
+      assert.equal(
+        await opacity(0),
+        '1',
+        'a complete group is shown while the rest of the page is still arriving'
+      );
+      assert.equal(
+        await opacity(1),
+        '0',
+        'a group whose remembered panel has not arrived shows nothing, its default panel included'
+      );
       assert.equal(await synced.count(), 2, 'the tail is still held back');
       release();
       await page.waitForLoadState('load');
+      assert.deepEqual(await showing(synced.nth(1)), ['Windows', 'Windows']);
+      assert.equal(await opacity(1), '1', 'a completed group is shown');
       assert.deepEqual(await showing(synced.nth(2)), ['macOS', 'macOS']);
     } finally {
       release();
