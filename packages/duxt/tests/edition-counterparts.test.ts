@@ -569,6 +569,48 @@ describe('editionCounterparts', () => {
     });
   });
 
+  // A docs page under a generated section's prefix is served by the
+  // section's collection, which lacks it: never a candidate (review of #213).
+  describe('a docs page shadowed by a generated section', () => {
+    const shadowing: CounterpartSource[] = [
+      { collection: 'php', prefix: '/php', edition: 'php', isDefault: true },
+      { collection: 'go', prefix: '/go', edition: 'go', isDefault: true },
+      {
+        collection: 'go_api',
+        prefix: '/go/api',
+        edition: 'go',
+        isDefault: true,
+        generated: { slug: 'api' }
+      }
+    ];
+    const rows = [
+      page('php', '/php/api/models'),
+      page('go', '/go'),
+      page('go', '/go/api/models'),
+      page('go_api', '/go/api/reference')
+    ];
+
+    it('goes on through the fallback order', () => {
+      const table = editionCounterparts(rows, shadowing, ['php', 'go']);
+      expect(resolved(table['/php/api/models']![''])).toEqual({
+        go: { to: '/go', exact: false }
+      });
+    });
+
+    it('fails the build for a declared counterpart it shadows', () => {
+      expect(() =>
+        editionCounterparts(
+          [
+            page('php', '/php/models', { editions: { go: 'api/models' } }),
+            ...rows.slice(1)
+          ],
+          shadowing,
+          ['php', 'go']
+        )
+      ).toThrow(/the go edition has no page at \/go\/api\/models/);
+    });
+  });
+
   it('is empty without a second edition', () => {
     expect(editionCounterparts(pages, sources, ['php'])).toEqual({});
   });

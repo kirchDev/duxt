@@ -246,9 +246,23 @@ export function editionCounterparts(
     const id = key(source.edition, source.locale ?? '');
     if (!trees.has(id)) trees.set(id, { root, paths: new Set() });
   }
+  // A path is served by the source with the LONGEST prefix covering it — the
+  // one `sourcesForRoute` picks, and the renderer queries. A docs page at
+  // `/go/api/models` beside a generated `/go/api` is shadowed: the route
+  // queries the API collection, which has no such row, so linking there is a
+  // 404 (review of #213). A shadowed page is no candidate, so resolution goes
+  // on through the fallback order, and a declared counterpart naming one
+  // fails the build.
+  const prefixes = [...new Set(sources.map((source) => source.prefix))].sort(
+    (a, b) => b.length - a.length
+  );
+  const owner = (path: string) =>
+    prefixes.find((prefix) => inside(path, prefix));
+
   for (const page of pages) {
     const source = byCollection.get(page.collection);
     if (!source?.edition || !source.isDefault) continue;
+    if (owner(page.path) !== source.prefix) continue;
     (source.generated
       ? sectionTrees.get(
           sectionKey(source.edition, source.generated.slug, source.locale ?? '')
