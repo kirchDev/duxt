@@ -4,7 +4,10 @@
 // takes them explicitly.
 defineOptions({ inheritAttrs: false });
 
-import type { DuxtSearchHit } from '@duxt/composables/useDuxtSearch';
+import type {
+  DuxtSearchElsewhere,
+  DuxtSearchHit
+} from '@duxt/composables/useDuxtSearch';
 
 // Full-text search over EVERY source, not just the one being read. Content
 // builds the index at build time and queries it with SQLite's FTS, so the
@@ -20,7 +23,7 @@ const query = ref('');
 const router = useRouter();
 const localeLink = useDuxtLink();
 
-const { search, init, labelled } = useDuxtSearch();
+const { search, init, labelled, scope, scopable, edition } = useDuxtSearch();
 const analytics = useDuxtAnalytics();
 
 const results = ref<DuxtSearchHit[]>([]);
@@ -38,6 +41,9 @@ const searching = ref(false);
 /** True while the list shows near-misses rather than actual matches. */
 const approximate = ref(false);
 
+/** The other editions' hits, as one line rather than mixed in (#198). */
+const elsewhere = ref<DuxtSearchElsewhere[]>([]);
+
 let pending: ReturnType<typeof setTimeout> | undefined;
 
 // Two awaits per keystroke, so a slow answer could land after a newer one and
@@ -47,16 +53,25 @@ let run = 0;
 
 // Debounced by hand rather than through VueUse: one timer is not worth another
 // dependency in a layer a consumer installs.
-watch(query, (term) => {
+watch(query, (term) => runSearch(term));
+// Widening or narrowing the scope is a new search for the same term.
+watch(scope, () => runSearch(query.value));
+
+function runSearch(term: string) {
   clearTimeout(pending);
   const current = ++run;
   searching.value = Boolean(term.trim());
   pending = setTimeout(async () => {
-    const settle = (hits: DuxtSearchHit[], fuzzy: boolean) => {
+    const settle = (
+      hits: DuxtSearchHit[],
+      fuzzy: boolean,
+      others: DuxtSearchElsewhere[] = []
+    ) => {
       if (current !== run) return false;
       searching.value = false;
       results.value = hits;
       approximate.value = fuzzy;
+      elsewhere.value = others;
       matched.value = term;
       return true;
     };
@@ -71,7 +86,7 @@ watch(query, (term) => {
     // reader nothing — reporting it would count a search that never happened.
     // A search that found nothing is reported like any other: "no result" is
     // the finding a documentation site most needs out of this.
-    if (settle(found.hits, found.approximate)) {
+    if (settle(found.hits, found.approximate, found.elsewhere)) {
       analytics.track({
         name: 'search',
         query: term,
@@ -80,7 +95,7 @@ watch(query, (term) => {
       });
     }
   }, 120);
-});
+}
 onBeforeUnmount(() => {
   clearTimeout(pending);
   run++;
@@ -88,6 +103,25 @@ onBeforeUnmount(() => {
 
 const duxt = useDuxtConfig();
 const { recent, load } = useRecentPages(duxt.search?.recentPages);
+
+const { source: reading } = useDuxtCollection();
+
+/** The scope chip: the edition and the version being searched. */
+const scopeLabel = computed(() =>
+  [
+    asText(
+      duxt.editions?.items?.find((item) => item.source === edition.value)?.label
+    ) ?? edition.value,
+    reading.value?.version
+  ]
+    .filter(Boolean)
+    .join(' · ')
+);
+
+/** `Go (2), Rust (1)` — the other editions' hits, counted. */
+const elsewhereText = computed(() =>
+  elsewhere.value.map((entry) => `${entry.label} (${entry.count})`).join(', ')
+);
 
 const sections = computed(() => duxt.sections ?? []);
 const sources = computed(() => duxt.resolvedSources ?? []);
@@ -277,6 +311,31 @@ const searchHint = computed(() => hint('search'));
          rather than an `<input>`, is in `DuxtSearchInput`. -->
     <DuxtSearchInput ref="filter" v-model="query" />
 
+    <!-- The edition scope (#198): a search stays in the edition and version
+         being read, shown as a chip, until the reader widens it. -->
+    <div
+      v-if="scopable"
+      data-duxt-search-scope
+      class="flex flex-wrap items-center gap-2 border-b px-3 py-2 text-xs"
+    >
+      <span
+        v-if="scope === 'edition'"
+        data-duxt-search-chip
+        class="rounded-full border bg-muted px-2 py-0.5 font-medium [overflow-wrap:anywhere]"
+      >
+        {{ scopeLabel }}
+      </span>
+      <button
+        type="button"
+        data-duxt-search-all
+        :aria-pressed="scope === 'all'"
+        class="cursor-pointer rounded-full border px-2 py-0.5 text-muted-foreground transition-colors hover:bg-accent aria-pressed:bg-accent aria-pressed:text-foreground"
+        @click="scope = scope === 'all' ? 'edition' : 'all'"
+      >
+        {{ $t('duxt.search.allEditions') }}
+      </button>
+    </div>
+
     <UiCommandList :aria-busy="searching" class="max-h-[60vh]">
       <!-- An empty box is a dead end. Without a term the dialog offers the
            sections as entry points and, once there is any history, the pages
@@ -332,6 +391,25 @@ const searchHint = computed(() => hint('search'));
       >
         <Icon name="lucide:search-x" class="size-5 opacity-60" />
         {{ $t('duxt.search.empty', { query }) }}
+      </div>
+
+      <!-- Hits in the other editions: one line, not mixed into the list. -->
+      <div
+        v-if="query.trim() && scope === 'edition' && elsewhere.length"
+        data-duxt-search-elsewhere
+        class="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pt-3 pb-1 text-xs text-muted-foreground"
+      >
+        <Icon name="lucide:layers" class="size-3.5 shrink-0" />
+        <span class="[overflow-wrap:anywhere]">
+          {{ $t('duxt.search.elsewhere', { editions: elsewhereText }) }}
+        </span>
+        <button
+          type="button"
+          class="cursor-pointer font-medium text-foreground underline-offset-4 hover:underline"
+          @click="scope = 'all'"
+        >
+          {{ $t('duxt.search.showAll') }}
+        </button>
       </div>
 
       <!-- Say so when the exact search came up empty, otherwise a near-miss

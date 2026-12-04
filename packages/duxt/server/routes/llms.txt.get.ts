@@ -27,24 +27,58 @@ export default defineEventHandler(async (event) => {
 
   const origin = duxtPublicOrigin(event);
 
+  const line = (page: (typeof pages)[number]) =>
+    `- [${page.title ?? page.path}](${origin}${page.path}.md)` +
+    (page.description ? `: ${page.description}` : '');
+  const listed = pages
+    .filter((page) => page.path)
+    .sort((a, b) => a.path!.localeCompare(b.path!));
+
+  // ONE SECTION PER EDITION on a site that groups its sources as editions
+  // (#198), in the order the site declares them: a model reading this index
+  // should not take the PHP and the Go page of one topic for two answers. A
+  // page of no edition stays under "Pages", which is the whole index on every
+  // site without editions.
+  const editions = duxt.editions?.items ?? [];
+  const grouped = editions.length > 1;
+  const sections = grouped
+    ? [
+        {
+          title: 'Pages',
+          pages: listed.filter((page) => !page.duxtSource?.edition)
+        },
+        ...editions.map((item) => ({
+          title: textOf(item.label) ?? item.source,
+          pages: listed.filter(
+            (page) => page.duxtSource?.edition === item.source
+          )
+        }))
+      ]
+    : [{ title: 'Pages', pages: listed }];
+
   const lines = [
     `# ${duxt.title}`,
     '',
     `> ${duxt.landing?.description ?? 'Documentation.'}`,
     '',
-    '## Pages',
-    '',
-    ...pages
-      .filter((page) => page.path)
-      .sort((a, b) => a.path!.localeCompare(b.path!))
-      .map(
-        (page) =>
-          `- [${page.title ?? page.path}](${origin}${page.path}.md)` +
-          (page.description ? `: ${page.description}` : '')
-      ),
-    ''
+    ...sections
+      .filter(
+        (section, index) => section.pages.length || (!grouped && index === 0)
+      )
+      .flatMap((section) => [
+        `## ${section.title}`,
+        '',
+        ...section.pages.map(line),
+        ''
+      ])
   ];
 
   setHeader(event, 'content-type', 'text/plain; charset=utf-8');
   return lines.join('\n');
 });
+
+/** An edition's label, which may be one string or one per locale. */
+function textOf(label: string | Record<string, string> | undefined) {
+  if (typeof label === 'string') return label;
+  return label ? Object.values(label)[0] : undefined;
+}

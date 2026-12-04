@@ -151,11 +151,16 @@ it('returns no results with a warning on service failure, and skips empty querie
   const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
   try {
     const search = useMeilisearchSearch();
-    expect(await search.search('  ')).toEqual({ hits: [], approximate: false });
+    expect(await search.search('  ')).toEqual({
+      hits: [],
+      approximate: false,
+      elsewhere: []
+    });
     expect(fetcher).not.toHaveBeenCalled();
     expect(await search.search('needle')).toEqual({
       hits: [],
-      approximate: false
+      approximate: false,
+      elsewhere: []
     });
     expect(warning).toHaveBeenCalledWith(
       '[duxt-meilisearch] Search unavailable'

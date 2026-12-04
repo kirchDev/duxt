@@ -247,3 +247,64 @@ it('drops a page that opted out of search from both the exact and fuzzy passes',
   expect(approximate.approximate).toBe(true);
   expect(approximate.hits.map((entry) => entry.id)).toEqual(['/guide#intro']);
 });
+
+// #198: on an edition page search keeps to that edition and counts the other
+// editions' hits as one line; widening the scope searches all of them.
+it('keeps to the current edition and counts the others', async () => {
+  const { recordEditions } = await import('../build/sources/editions');
+  const manifest = recordEditions(
+    duxtManifest([
+      { path: 'php', slug: 'php' },
+      { path: 'go', slug: 'go' },
+      { path: 'shared', slug: 'shared' }
+    ]),
+    ['php', 'go']
+  );
+  const of = (prefix: string) =>
+    manifest.find((entry) => entry.prefix === prefix)!;
+  const searched = vi.fn();
+  vi.stubGlobal('computed', computed);
+  vi.stubGlobal('useDuxtConfig', () => ({
+    resolvedSources: manifest,
+    editions: {
+      items: [
+        { source: 'php', label: 'PHP' },
+        { source: 'go', label: 'Go' }
+      ]
+    }
+  }));
+  vi.stubGlobal('useDuxtCollection', () => ({ source: ref(of('/php')) }));
+  vi.stubGlobal('useI18n', () => ({
+    locale: ref('en'),
+    fallbackLocale: ref('en')
+  }));
+  vi.stubGlobal('useSearchCollection', (collection: string) => ({
+    status: ref('idle'),
+    init: async () => {},
+    search: async () => {
+      searched(collection);
+      const prefix = manifest.find((e) => e.collection === collection)!.prefix;
+      return [hit(`${prefix}/install`), hit(`${prefix}/models`)];
+    }
+  }));
+  vi.stubGlobal('useFuzzySearch', () => ({ search: async () => [] }));
+  vi.stubGlobal('queryCollection', () => ({
+    select: () => ({ all: async () => [] })
+  }));
+
+  const search = useDuxtSearch();
+  expect(search.scopable.value).toBe(true);
+
+  const scoped = await search.search('install');
+  const ids = scoped.hits.map((entry) => entry.id);
+  expect(ids).toContain('/php/install');
+  // A source of no edition stays in reach.
+  expect(ids).toContain('/shared/install');
+  expect(ids.some((id) => id.startsWith('/go/'))).toBe(false);
+  expect(scoped.elsewhere).toEqual([{ edition: 'go', label: 'Go', count: 2 }]);
+
+  search.scope.value = 'all';
+  const all = await search.search('install');
+  expect(all.hits.map((entry) => entry.id)).toContain('/go/install');
+  expect(all.elsewhere).toEqual([]);
+});

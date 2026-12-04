@@ -18,7 +18,9 @@ export function searchSources(
       byArtefact.set(key, entry);
       continue;
     }
-    if (chosen?.collection === current?.collection) continue;
+    // Only with a current source: without one, an empty slot's `undefined`
+    // collection matched `current?.collection` and skipped every entry.
+    if (current && chosen?.collection === current.collection) continue;
     if (!chosen || (entry.isDefault && !chosen.isDefault))
       byArtefact.set(key, entry);
   }
@@ -38,4 +40,19 @@ export function searchSources(
         fallbackLocale
       )
     );
+}
+
+/**
+ * The sources a search in one edition may reach (#198): that edition's and
+ * every source of no edition, such as a shared changelog. All of them when
+ * the reader widened the scope, or when the page is in no edition. Shared by
+ * the core search and the provider layers, which replace `useDuxtSearch`.
+ */
+export function editionPool<T extends { edition?: string }>(
+  sources: readonly T[],
+  edition: string | undefined,
+  widened: boolean
+): T[] {
+  if (!edition || widened) return [...sources];
+  return sources.filter((entry) => !entry.edition || entry.edition === edition);
 }

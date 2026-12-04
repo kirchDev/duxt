@@ -1,4 +1,4 @@
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import {
   useDuxtConfig,
   useDuxtCollection,
@@ -6,7 +6,7 @@ import {
   useRuntimeConfig,
   queryCollection
 } from '#imports';
-import { searchSources } from '@duxt/utils/search-scope';
+import { editionPool, searchSources } from '@duxt/utils/search-scope';
 import { sourceDisplayNames } from '@duxt/utils/search-display';
 import { asText } from '@duxt/utils/duxt-text';
 import { localeCodesOf, stripLocalePrefix } from '@duxt/utils/locale-path';
@@ -28,9 +28,18 @@ export function useTypesenseSearch() {
     entry.locale ?? defaultLocale;
   const identity = (entry: { repo?: string; generated?: { slug: string } }) =>
     `/${[entry.repo, entry.generated?.slug].filter(Boolean).join('/')}`;
+  // The edition scope (#198), the same rule as the core search: an edition
+  // page searches its edition until the reader widens it.
+  const edition = computed(() => source.value?.edition);
+  const editionsOn = (duxt.editions?.items?.length ?? 0) > 1;
+  const editionScope = ref<'edition' | 'all'>('edition');
   const active = computed(() =>
     searchSources(
-      duxt.resolvedSources ?? [],
+      editionPool(
+        duxt.resolvedSources ?? [],
+        editionsOn ? edition.value : undefined,
+        editionScope.value === 'all'
+      ),
       source.value,
       locale.value,
       fallbackLocale.value as string | string[] | undefined
@@ -61,13 +70,18 @@ export function useTypesenseSearch() {
   async function search(
     term: string,
     limit = 20
-  ): Promise<{ hits: DuxtSearchHit[]; approximate: boolean }> {
+  ): Promise<{
+    hits: DuxtSearchHit[];
+    approximate: boolean;
+    elsewhere: [];
+  }> {
     if (!term.trim() || !Number.isFinite(limit) || limit < 1)
-      return { hits: [], approximate: false };
+      return { hits: [], approximate: false, elsewhere: [] };
     const wanted = active.value;
     const scope = wanted.map((entry) => ({
       source: identity(entry),
       version: entry.version,
+      ...(entry.edition ? { edition: entry.edition } : {}),
       locale: contentLocale(entry)
     }));
     try {
@@ -132,15 +146,23 @@ export function useTypesenseSearch() {
                 }
               : {})
           });
-          if (hits.length >= limit) return { hits, approximate: false };
+          if (hits.length >= limit)
+            return { hits, approximate: false, elsewhere: [] };
         }
         if (records.length < pageSize) break;
       }
-      return { hits, approximate: false };
+      return { hits, approximate: false, elsewhere: [] };
     } catch {
       console.warn('[duxt-typesense] Search unavailable');
-      return { hits: [], approximate: false };
+      return { hits: [], approximate: false, elsewhere: [] };
     }
   }
-  return { search, init: async () => {}, labelled };
+  return {
+    search,
+    init: async () => {},
+    labelled,
+    scope: editionScope,
+    scopable: computed(() => editionsOn && Boolean(edition.value)),
+    edition
+  };
 }

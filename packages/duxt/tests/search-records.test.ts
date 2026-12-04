@@ -205,6 +205,31 @@ describe('duxtSearchRecords', () => {
       expect(record?.locale).toBe('en-GB');
     });
 
+    // #198: the edition travels in the payload, no new hook; absent without.
+    it('carries the edition on a site with editions, and nothing without', () => {
+      const [record] = duxtSearchRecords(
+        [
+          source({ collection: 'go', prefix: '/go', repo: 'go', edition: 'go' })
+        ],
+        [
+          page({
+            collection: 'go',
+            path: '/go/start',
+            content: { title: 'Start' }
+          })
+        ],
+        english
+      );
+      expect(record?.edition).toBe('go');
+
+      const [plain] = duxtSearchRecords(
+        [source()],
+        [page({ content: { title: 'Start' } })],
+        english
+      );
+      expect(plain && 'edition' in plain).toBe(false);
+    });
+
     it('names a repository segment and carries its version', () => {
       const [record] = duxtSearchRecords(
         [

@@ -93,7 +93,7 @@ export async function syncMeilisearch(
   try {
     await task(`/indexes/${staging}/settings`, 'PATCH', {
       searchableAttributes: ['title', 'content'],
-      filterableAttributes: ['source', 'version', 'locale', 'page'],
+      filterableAttributes: ['source', 'version', 'edition', 'locale', 'page'],
       displayedAttributes: [
         'id',
         'url',

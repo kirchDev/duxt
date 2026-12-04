@@ -8,6 +8,8 @@ export interface MeilisearchSearchOptions {
 export interface MeilisearchSearchScope {
   source: string;
   version?: string;
+  /** The record's edition (#198), on a site with editions. */
+  edition?: string;
   locale: string;
   /** Page URLs covered by a preferred language in this exact scope. */
   excludePages?: readonly string[];
@@ -32,6 +34,8 @@ export async function searchMeilisearch(
           ? 'version NOT EXISTS'
           : `version = ${JSON.stringify(entry.version)}`
       ];
+      if (entry.edition !== undefined)
+        parts.push(`edition = ${JSON.stringify(entry.edition)}`);
       if (entry.excludePages?.length)
         parts.push(`page NOT IN ${JSON.stringify(entry.excludePages)}`);
       return `(${parts.join(' AND ')})`;
