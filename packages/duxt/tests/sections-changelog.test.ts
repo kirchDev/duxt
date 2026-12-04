@@ -79,9 +79,11 @@ describe('the changelog type', () => {
     expect(changelogSectionType.localisation).toBe('original');
   });
 
-  it('does not need its file in every version', () => {
-    // Only the default version's CHANGELOG.md is read (#220).
-    expect(changelogSectionType.artefact ?? 'optional').toBe('optional');
+  it('requires its file where it is read, in the default version', () => {
+    // Only the default version's CHANGELOG.md is read (#220), and the retired
+    // per-version URLs redirect to what it builds — so a default without it
+    // fails the build instead of redirecting to an overview nobody built.
+    expect(changelogSectionType.artefact).toBe('required');
   });
 
   it('gives the section an index page and one page per release', () => {

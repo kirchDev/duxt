@@ -142,11 +142,18 @@ export const changelogSectionType: DuxtSectionType = {
    * version of the releases" — and copies that each stopped at their own
    * release. So it is built once, from the default version, at a URL with no
    * version in it; the picker goes by the one-version rule, and the URLs the
-   * per-version copies had answer with a 301 (`changelogRetiredRules`). A
-   * version without a CHANGELOG.md is no longer an error: only the default's is
-   * read.
+   * per-version copies had answer with a 301 (`retiredSections`). A
+   * non-default version without a CHANGELOG.md is no longer an error: only the
+   * default's is read.
    */
   versioning: 'global',
+  /**
+   * REQUIRED where it is read — in the default version, the one copy there
+   * is. The retired per-version URLs redirect to this section, so a default
+   * without its CHANGELOG.md, remote or not, fails the build rather than
+   * sending every old link to an overview nobody built.
+   */
+  artefact: 'required',
   /**
    * The original, in every language.
    *

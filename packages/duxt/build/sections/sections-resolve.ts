@@ -569,10 +569,22 @@ export function resolveGeneratedSections(
 
       // One pass where the declaration names no versions, so a section that
       // has none resolves exactly as it did.
-      const editions: (DuxtGeneratedSectionVersion | undefined)[] = declared
-        .versions?.length
-        ? declared.versions
-        : [undefined];
+      //
+      // A CHANGELOG THAT STILL NAMES VERSIONS is a declaration written while
+      // changelogs were per version (0d0eae8 to #220). It builds once, from
+      // the version it names as default, and the versions it names besides
+      // are recorded as `retired`: their old URLs answer with a 301, which is
+      // the only place a generated-only source still knows them from.
+      const legacy =
+        type.versioning === 'global' &&
+        declared.type === 'changelog' &&
+        declared.versions?.length
+          ? declared.versions
+          : undefined;
+      const legacyDefault =
+        legacy?.find((entry) => entry.default) ?? legacy?.[0];
+      const editions: (DuxtGeneratedSectionVersion | undefined)[] =
+        !legacy && declared.versions?.length ? declared.versions : [undefined];
 
       for (const base of basesFor(source, resolved, expanded, type, declared)) {
         for (const [index, edition] of editions.entries()) {
@@ -603,10 +615,16 @@ export function resolveGeneratedSections(
           const version = edition ? slugify(edition.version) : undefined;
 
           const segments = version && !editionDefault ? `/${version}` : '';
-          const artefact = edition
-            ? (artefactFor({ ...declared, ...edition }, base.entry) ??
-              base.path)
+          const named = edition ?? legacyDefault;
+          const artefact = named
+            ? (artefactFor({ ...declared, ...named }, base.entry) ?? base.path)
             : base.path;
+          const retired = legacy
+            ?.filter((entry) => entry !== legacyDefault)
+            .map(
+              (entry) =>
+                `${base.entry.prefix}/${slugify(entry.version)}/${slug}`
+            );
 
           const prefix = `${base.entry.prefix}${segments}/${slug}`;
           const claim = `${base.entry.locale ?? ''}|${prefix}`;
@@ -693,6 +711,7 @@ export function resolveGeneratedSections(
               versioning: type.versioning,
               localisation: type.localisation,
               remote: base.remote,
+              ...(retired?.length ? { retired } : {}),
               // Only when the site named some: an empty object where there was
               // `undefined` is a different value in the manifest every page
               // ships, and this one changes on no site that declares nothing.

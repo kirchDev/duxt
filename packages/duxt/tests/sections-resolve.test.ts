@@ -145,6 +145,44 @@ describe('resolveGeneratedSections', () => {
     expect(generated[0]!.isDefault).toBe(true);
   });
 
+  it('builds a changelog that still names versions once, recording the others', () => {
+    // A declaration written while changelogs were per version (#220): it is
+    // built from the version it names as default, and the rest are retired.
+    const generated = resolveGeneratedSections(
+      [
+        {
+          path: 'docs',
+          slug: 'demo',
+          content: false,
+          generated: [
+            {
+              ...section,
+              type: 'changelog',
+              slug: 'changelog',
+              versions: [
+                { version: 'main' },
+                { version: 'v3.x', default: true, path: 'v3/CHANGELOG.md' },
+                { version: 'v2.x' }
+              ]
+            }
+          ]
+        }
+      ],
+      {},
+      { changelog: changelogSectionType }
+    );
+
+    expect(generated).toHaveLength(1);
+    expect(generated[0]).toMatchObject({
+      prefix: '/demo/changelog',
+      path: 'v3/CHANGELOG.md',
+      generated: {
+        retired: ['/demo/main/changelog', '/demo/v2.x/changelog']
+      }
+    });
+    expect(generated[0]!.version).toBeUndefined();
+  });
+
   it('gives a per-version section one collection per version', () => {
     const generated = resolveGeneratedSections(
       [
@@ -841,12 +879,14 @@ describe('a section versioned by its own declaration', () => {
   });
 
   it('refuses versions on a version-neutral type', () => {
+    // Every global type but the changelog, which reads a list of versions as
+    // the per-version URLs it used to have (#220).
     const declared = [
       {
         path: 'docs',
         generated: [
           {
-            type: 'changelog',
+            type: 'status',
             label: 'Releases',
             path: 'CHANGELOG.md',
             versions: [{ version: 'v2', path: 'CHANGELOG.md' }]
@@ -856,7 +896,7 @@ describe('a section versioned by its own declaration', () => {
     ];
 
     expect(() =>
-      resolveGeneratedSections(declared, {}, { changelog: stub() })
+      resolveGeneratedSections(declared, {}, { status: stub() })
     ).toThrow(/version-neutral/);
   });
 });

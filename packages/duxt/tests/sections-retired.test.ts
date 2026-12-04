@@ -19,7 +19,11 @@ const changelog = {
   repo: 'acme/docs',
   isDefault: true,
   isDefaultLocale: true,
-  generated: { slug: 'releases', versioning: 'global' as const }
+  generated: {
+    type: 'changelog',
+    slug: 'releases',
+    versioning: 'global' as const
+  }
 };
 
 const pages = [
@@ -28,8 +32,10 @@ const pages = [
   { path: '/guide', collection: 'docs_main' }
 ];
 
-describe('retired per-version sections (#220)', () => {
-  it('lists the per-version prefixes of a version-neutral section', () => {
+const own = ['/releases', '/releases/v1-0-0'];
+
+describe('retired per-version changelogs (#220)', () => {
+  it('lists the per-version prefixes a changelog had beside versioned docs', () => {
     const retired = retiredSections(
       [
         docs('', 'main', true),
@@ -41,20 +47,71 @@ describe('retired per-version sections (#220)', () => {
     );
 
     expect(retired).toEqual([
-      {
-        from: '/v1.x/releases',
-        to: '/releases',
-        pages: ['/releases', '/releases/v1-0-0']
-      },
-      {
-        from: '/v0.x/releases',
-        to: '/releases',
-        pages: ['/releases', '/releases/v1-0-0']
-      }
+      { from: '/v1.x/releases', to: '/releases', pages: own, kept: [] },
+      { from: '/v0.x/releases', to: '/releases', pages: own, kept: [] }
     ]);
   });
 
-  it('leaves per-version sections, other repositories and other editions alone', () => {
+  it('keeps the versions a generated-only declaration recorded', () => {
+    // A `content: false` source has no docs entries to infer versions from;
+    // its changelog declaration's own `versions` are all that knew them.
+    const retired = retiredSections(
+      [
+        {
+          ...changelog,
+          prefix: '/demo/changelog',
+          slug: 'demo',
+          generated: {
+            ...changelog.generated,
+            slug: 'changelog',
+            retired: ['/demo/v2.x/changelog', '/demo/v1.x/changelog']
+          }
+        }
+      ],
+      [{ path: '/demo/changelog', collection: changelog.collection }]
+    );
+
+    expect(retired.map((entry) => [entry.from, entry.to])).toEqual([
+      ['/demo/v2.x/changelog', '/demo/changelog'],
+      ['/demo/v1.x/changelog', '/demo/changelog']
+    ]);
+  });
+
+  it('retires nothing for another global type, which never had version URLs', () => {
+    // Review of #220: a global `status` section beside a real `/v1/status`.
+    expect(
+      retiredSections(
+        [
+          docs('', 'main', true),
+          docs('/v1', 'v1', false),
+          {
+            ...changelog,
+            prefix: '/status',
+            generated: {
+              ...changelog.generated,
+              type: 'status',
+              slug: 'status'
+            }
+          }
+        ],
+        [
+          { path: '/status', collection: changelog.collection },
+          { path: '/v1/status', collection: 'docs_v1' }
+        ]
+      )
+    ).toEqual([]);
+  });
+
+  it('installs nothing where the changelog built no overview', () => {
+    expect(
+      retiredSections(
+        [docs('', 'main', true), docs('/v1.x', 'v1.x', false), changelog],
+        [{ path: '/guide', collection: 'docs_main' }]
+      )
+    ).toEqual([]);
+  });
+
+  it('leaves per-version sections, other repositories, sources and editions alone', () => {
     expect(
       retiredSections(
         [
@@ -65,7 +122,11 @@ describe('retired per-version sections (#220)', () => {
           {
             ...changelog,
             prefix: '/api',
-            generated: { slug: 'api', versioning: 'per-version' as const }
+            generated: {
+              ...changelog.generated,
+              slug: 'api',
+              versioning: 'per-version' as const
+            }
           },
           changelog
         ],
@@ -88,11 +149,21 @@ describe('retired per-version sections (#220)', () => {
     ).toEqual([]);
   });
 
+  it('records a real page under a retired prefix as kept', () => {
+    const [entry] = retiredSections(
+      [docs('', 'main', true), docs('/v1.x', 'v1.x', false), changelog],
+      [...pages, { path: '/v1.x/releases/notes', collection: 'docs_v1.x' }]
+    );
+
+    expect(entry!.kept).toEqual(['/v1.x/releases/notes']);
+  });
+
   const retired = [
     {
       from: '/v1.x/releases',
       to: '/releases',
-      pages: ['/releases', '/releases/v1-0-0']
+      pages: own,
+      kept: ['/v1.x/releases/notes']
     }
   ];
 
@@ -100,19 +171,23 @@ describe('retired per-version sections (#220)', () => {
     ['/v1.x/releases', '/releases'],
     ['/v1.x/releases/', '/releases'],
     ['/v1.x/releases/v1-0-0', '/releases/v1-0-0'],
-    // A release the section does not have lands on the overview.
+    // A release the changelog does not have lands on the overview.
     ['/v1.x/releases/v9-9-9', '/releases'],
     // The reader's locale is kept.
-    ['/de/v1.x/releases/v1-0-0', '/de/releases/v1-0-0'],
-    ['/de/v1.x/releases', '/de/releases']
+    ['/de-DE/v1.x/releases/v1-0-0', '/de-DE/releases/v1-0-0'],
+    ['/de-DE/v1.x/releases', '/de-DE/releases']
   ])('sends %s to %s', (path, target) => {
-    expect(retiredSectionRedirect(path, retired, ['de'])).toBe(target);
+    expect(retiredSectionRedirect(path, retired, ['de-DE'])).toBe(target);
   });
 
-  it.each(['/releases', '/v1.x/guide', '/v1.x/releases-notes', '/de/guide'])(
-    'leaves %s alone',
-    (path) => {
-      expect(retiredSectionRedirect(path, retired, ['de'])).toBeUndefined();
-    }
-  );
+  it.each([
+    '/releases',
+    '/v1.x/guide',
+    '/v1.x/releases-notes',
+    '/de-DE/guide',
+    // A page something still serves wins over the inferred redirect.
+    '/v1.x/releases/notes'
+  ])('leaves %s alone', (path) => {
+    expect(retiredSectionRedirect(path, retired, ['de-DE'])).toBeUndefined();
+  });
 });

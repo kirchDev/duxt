@@ -23,6 +23,11 @@ export interface DuxtRetiredSection {
   to: string;
   /** The pages the section serves, as paths under `to`. */
   pages: string[];
+  /**
+   * Pages something else still serves under `from` — never redirected. A
+   * retired prefix is inferred, and a real page there wins over the guess.
+   */
+  kept: string[];
 }
 
 interface ManifestEntry {
@@ -34,8 +39,20 @@ interface ManifestEntry {
   version?: string;
   isDefault?: boolean;
   isDefaultLocale?: boolean;
-  generated?: { slug: string; versioning: 'global' | 'per-version' };
+  generated?: {
+    type: string;
+    slug: string;
+    versioning: 'global' | 'per-version';
+    retired?: string[];
+  };
 }
+
+/**
+ * Only the CHANGELOG was ever per version and is no longer (#220). Another
+ * global type never had a URL inside a version, so nothing of its is retired,
+ * and a page at `/v1/status` stays a page.
+ */
+const MIGRATED = 'changelog';
 
 export function retiredSections(
   sources: readonly ManifestEntry[],
@@ -46,40 +63,56 @@ export function retiredSections(
   const seen = new Set<string>();
 
   for (const section of sources) {
-    if (section.generated?.versioning !== 'global') continue;
+    if (section.generated?.type !== MIGRATED) continue;
+    if (section.generated.versioning !== 'global') continue;
     if (section.isDefaultLocale === false) continue;
 
-    const slug = section.generated.slug;
-    const base = section.prefix.slice(0, -(slug.length + 1));
     const own = pages
       .filter((page) => page.collection === section.collection)
       .map((page) => page.path);
+    // Nothing built — the overview the redirects would land on does not
+    // exist, so none is installed. (The type requires its file, so a build
+    // only gets here when the artefact produced no pages at all.)
+    if (!own.includes(section.prefix)) continue;
 
-    for (const version of sources) {
-      if (
-        version.generated ||
-        !version.version ||
-        version.isDefault ||
-        version.isDefaultLocale === false ||
-        (version.repo ?? '') !== (section.repo ?? '') ||
-        // The same SOURCE, not only the same repository: duxt.app reads its
-        // documentation and its demo out of one repository, and the demo's
-        // versions never had a `/demo/v2.x/releases`.
-        (version.slug ?? '') !== (section.slug ?? '') ||
-        version.edition !== section.edition ||
-        version.prefix === base
-      ) {
-        continue;
-      }
+    const slug = section.generated.slug;
+    const base = section.prefix.slice(0, -(slug.length + 1));
 
-      const from = `${version.prefix}/${slug}`;
-      // Something still serves the prefix — a section of its own, or a
-      // second version entry already recorded — so it is not retired.
+    // The versions the source still has, where the docs beside it are
+    // versioned by refs or by sources of their own …
+    const inferred = sources
+      .filter(
+        (version) =>
+          !version.generated &&
+          version.version &&
+          !version.isDefault &&
+          version.isDefaultLocale !== false &&
+          (version.repo ?? '') === (section.repo ?? '') &&
+          // The same SOURCE, not only the same repository: duxt.app reads its
+          // documentation and its demo out of one repository, and the demo's
+          // versions never had a `/demo/v2.x/releases`.
+          (version.slug ?? '') === (section.slug ?? '') &&
+          version.edition === section.edition &&
+          version.prefix !== base
+      )
+      .map((version) => `${version.prefix}/${slug}`);
+
+    // … and the ones only the declaration knew, for a generated-only source.
+    for (const from of [...inferred, ...(section.generated.retired ?? [])]) {
+      // Something still serves the prefix — a section of its own — or an
+      // earlier entry already recorded it, so it is not retired twice.
       if (from === section.prefix || served.has(from) || seen.has(from)) {
         continue;
       }
       seen.add(from);
-      retired.push({ from, to: section.prefix, pages: own });
+      retired.push({
+        from,
+        to: section.prefix,
+        pages: own,
+        kept: pages
+          .map((page) => page.path)
+          .filter((path) => path === from || path.startsWith(`${from}/`))
+      });
     }
   }
 
@@ -88,7 +121,7 @@ export function retiredSections(
 
 /**
  * Where a request for `path` goes, or nothing where it is not under a retired
- * prefix. `locales` are the URL segments a locale adds (`de`, `fr` …); the
+ * prefix. `locales` are the URL segments a locale adds (`de-DE` …); the
  * redirect keeps the reader's.
  */
 export function retiredSectionRedirect(
@@ -104,6 +137,7 @@ export function retiredSectionRedirect(
 
   for (const section of retired) {
     if (rest !== section.from && !rest.startsWith(`${section.from}/`)) continue;
+    if (section.kept.includes(rest) || section.kept.includes(path)) return;
 
     const target = `${section.to}${rest.slice(section.from.length)}`;
     const page = section.pages.includes(target) ? target : section.to;
