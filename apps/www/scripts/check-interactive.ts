@@ -240,6 +240,22 @@ try {
     0,
     'Search leaves the header where the sidebar head carries it'
   );
+  // #221: the version picker is one line, the height of the search field
+  // above it.
+  const headHeights = await page.evaluate(() => {
+    const head = document.querySelector('[data-duxt-sidebar-head]');
+    const height = (selector: string) =>
+      head?.querySelector(selector)?.getBoundingClientRect().height;
+    return {
+      search: height('button:has(kbd)'),
+      version: height('[data-duxt-version-trigger]')
+    };
+  });
+  assert.ok(
+    headHeights.version !== undefined &&
+      headHeights.version === headHeights.search,
+    `The version picker is as tall as the search field: ${JSON.stringify(headHeights)}`
+  );
   const group = (to: string) =>
     page.locator(`[data-duxt-sidebar-group="${to}"]`);
   async function opened(label: string, closed: string) {
