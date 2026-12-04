@@ -44,7 +44,15 @@ const iconOf = (item: ContentNavigationItem) =>
             :name="iconOf(item)!"
             class="size-5 text-muted-foreground"
           />
-          <UiCardTitle class="text-base">{{ item.title }}</UiCardTitle>
+          <!-- A link's label, not a heading: the cards sit wherever the
+               author puts them, often straight under the page's `h1`, and an
+               `h3` there breaks the outline (#223). -->
+          <p
+            data-slot="card-title"
+            class="text-base leading-none font-semibold"
+          >
+            {{ item.title }}
+          </p>
           <UiCardDescription v-if="item.description">{{
             item.description
           }}</UiCardDescription>
