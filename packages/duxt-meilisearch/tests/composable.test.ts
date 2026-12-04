@@ -4,6 +4,7 @@ import { useMeilisearchSearch } from '../app/composables/useMeilisearchSearch';
 
 const edition = { prefix: '/v1', version: 'v1', isDefault: false };
 vi.mock('#imports', () => ({
+  useDuxtPath: () => ({ value: '/' }),
   useRuntimeConfig: () => ({
     public: {
       i18n: { defaultLocale: 'fr' },

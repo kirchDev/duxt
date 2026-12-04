@@ -1,4 +1,5 @@
 import {
+  isInsidePrefix,
   sourcesForRoute,
   type DuxtResolvedSource
 } from '../../build/sources/sources-resolve';
@@ -10,19 +11,26 @@ export function searchSources(
   locale?: string,
   fallbackLocale?: string | string[]
 ): DuxtResolvedSource[] {
+  // In the edition being read, a per-version artefact follows the version
+  // being read (#198): reading Go v1 docs searches Go's v1 API, not its
+  // default. Without editions the other artefacts keep their default.
+  const reading = (entry: DuxtResolvedSource) =>
+    Boolean(
+      current?.edition &&
+      entry.edition === current.edition &&
+      entry.version !== undefined &&
+      entry.version === current.version
+    );
+  // Current collection first, then the reading version, then the default.
+  const rank = (entry: DuxtResolvedSource) =>
+    (current && entry.collection === current.collection ? 4 : 0) +
+    (reading(entry) ? 2 : 0) +
+    (entry.isDefault ? 1 : 0);
   const byArtefact = new Map<string, DuxtResolvedSource>();
   for (const entry of sources) {
     const key = JSON.stringify([entry.repo, entry.generated?.declaration]);
     const chosen = byArtefact.get(key);
-    if (entry.collection === current?.collection) {
-      byArtefact.set(key, entry);
-      continue;
-    }
-    // Only with a current source: without one, an empty slot's `undefined`
-    // collection matched `current?.collection` and skipped every entry.
-    if (current && chosen?.collection === current.collection) continue;
-    if (!chosen || (entry.isDefault && !chosen.isDefault))
-      byArtefact.set(key, entry);
+    if (!chosen || rank(entry) > rank(chosen)) byArtefact.set(key, entry);
   }
   return [...byArtefact.values()]
     .sort((a, b) =>
@@ -55,4 +63,20 @@ export function editionPool<T extends { edition?: string }>(
 ): T[] {
   if (!edition || widened) return [...sources];
   return sources.filter((entry) => !entry.edition || entry.edition === edition);
+}
+
+/**
+ * The edition the reader is in, or none (#198). `sourcesForRoute` hands the
+ * landing page of a site whose every source is prefixed the FIRST source, so
+ * the header has navigation to draw; that is a fallback, not an edition, and
+ * search there stays unscoped. Only a route inside the source's prefix is.
+ */
+export function readingEdition(
+  source: { edition?: string; prefix: string } | undefined,
+  path: string
+): string | undefined {
+  if (!source?.edition) return undefined;
+  return !source.prefix || isInsidePrefix(path, source.prefix)
+    ? source.edition
+    : undefined;
 }

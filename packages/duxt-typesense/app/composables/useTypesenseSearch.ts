@@ -2,11 +2,16 @@ import { computed, ref } from 'vue';
 import {
   useDuxtConfig,
   useDuxtCollection,
+  useDuxtPath,
   useI18n,
   useRuntimeConfig,
   queryCollection
 } from '#imports';
-import { editionPool, searchSources } from '@duxt/utils/search-scope';
+import {
+  editionPool,
+  readingEdition,
+  searchSources
+} from '@duxt/utils/search-scope';
 import { sourceDisplayNames } from '@duxt/utils/search-display';
 import { asText } from '@duxt/utils/duxt-text';
 import { localeCodesOf, stripLocalePrefix } from '@duxt/utils/locale-path';
@@ -30,7 +35,8 @@ export function useTypesenseSearch() {
     `/${[entry.repo, entry.generated?.slug].filter(Boolean).join('/')}`;
   // The edition scope (#198), the same rule as the core search: an edition
   // page searches its edition until the reader widens it.
-  const edition = computed(() => source.value?.edition);
+  const path = useDuxtPath();
+  const edition = computed(() => readingEdition(source.value, path.value));
   const editionsOn = (duxt.editions?.items?.length ?? 0) > 1;
   const editionScope = ref<'edition' | 'all'>('edition');
   const active = computed(() =>

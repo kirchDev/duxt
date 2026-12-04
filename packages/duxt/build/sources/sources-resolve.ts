@@ -1183,7 +1183,7 @@ export function sourcesForRoute(
  * rather than imported: that file imports from THIS one, and a cycle between
  * them is what `app.config.ts` reading this module cannot survive.
  */
-function isInsidePrefix(path: string, prefix: string): boolean {
+export function isInsidePrefix(path: string, prefix: string): boolean {
   if (!prefix) return true;
 
   return path === prefix || path.startsWith(`${prefix}/`);

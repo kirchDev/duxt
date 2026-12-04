@@ -1,6 +1,10 @@
 import { ref } from 'vue';
 import type { DuxtResolvedSource } from '../../build/sources/sources-resolve';
-import { editionPool, searchSources } from '../utils/search-scope';
+import {
+  editionPool,
+  readingEdition,
+  searchSources
+} from '../utils/search-scope';
 // Imported rather than auto-imported, the same as `searchSources` above: this
 // composable is covered by a plain node test, which has no Nuxt globals.
 import { asText } from '../utils/duxt-text';
@@ -109,7 +113,8 @@ export function useDuxtSearch() {
    * answers; the other edition's hits are counted instead, as one line.
    * Without editions `scope` changes nothing.
    */
-  const edition = computed(() => source.value?.edition);
+  const path = useDuxtPath();
+  const edition = computed(() => readingEdition(source.value, path.value));
   const editionsOn = (duxt.editions?.items?.length ?? 0) > 1;
   const scope = ref<'edition' | 'all'>('edition');
   const scoped = computed(

@@ -24,7 +24,11 @@ const hit = (id: string, title = id) => ({
   content: title
 });
 
-afterEach(() => vi.unstubAllGlobals());
+let path = ref('/');
+afterEach(() => {
+  vi.unstubAllGlobals();
+  path = ref('/');
+});
 
 it('lazily searches selected artefacts in both passes with page-level translation precedence', async () => {
   const manifest = duxtManifest([
@@ -79,6 +83,7 @@ it('lazily searches selected artefacts in both passes with page-level translatio
   );
   vi.stubGlobal('computed', computed);
   vi.stubGlobal('useDuxtConfig', () => ({ resolvedSources: manifest }));
+  vi.stubGlobal('useDuxtPath', () => path);
   vi.stubGlobal('useDuxtCollection', () => ({ source: current }));
   vi.stubGlobal('useI18n', () => ({
     locale: ref('de'),
@@ -167,6 +172,7 @@ it('labels hits with the source display name, its artefact and its version', asy
       name: typeof entry.name === 'string' ? entry.name : entry.name?.['en-GB']
     }))
   }));
+  vi.stubGlobal('useDuxtPath', () => path);
   vi.stubGlobal('useDuxtCollection', () => ({ source: ref(docs) }));
   vi.stubGlobal('useI18n', () => ({
     locale: ref('en-GB'),
@@ -211,6 +217,7 @@ it('drops a page that opted out of search from both the exact and fuzzy passes',
 
   vi.stubGlobal('computed', computed);
   vi.stubGlobal('useDuxtConfig', () => ({ resolvedSources: manifest }));
+  vi.stubGlobal('useDuxtPath', () => path);
   vi.stubGlobal('useDuxtCollection', () => ({ source: ref(docs) }));
   vi.stubGlobal('useI18n', () => ({
     locale: ref('en'),
@@ -251,6 +258,7 @@ it('drops a page that opted out of search from both the exact and fuzzy passes',
 // #198: on an edition page search keeps to that edition and counts the other
 // editions' hits as one line; widening the scope searches all of them.
 it('keeps to the current edition and counts the others', async () => {
+  path = ref('/php/install');
   const { recordEditions } = await import('../build/sources/editions');
   const manifest = recordEditions(
     duxtManifest([
@@ -273,6 +281,7 @@ it('keeps to the current edition and counts the others', async () => {
       ]
     }
   }));
+  vi.stubGlobal('useDuxtPath', () => path);
   vi.stubGlobal('useDuxtCollection', () => ({ source: ref(of('/php')) }));
   vi.stubGlobal('useI18n', () => ({
     locale: ref('en'),
@@ -307,4 +316,56 @@ it('keeps to the current edition and counts the others', async () => {
   const all = await search.search('install');
   expect(all.hits.map((entry) => entry.id)).toContain('/go/install');
   expect(all.elsewhere).toEqual([]);
+});
+
+// #198 review: the landing page of a site whose every source is prefixed is
+// served the first source as a fallback; that is not an edition to keep to.
+it('leaves the landing page unscoped', async () => {
+  const { recordEditions } = await import('../build/sources/editions');
+  const manifest = recordEditions(
+    duxtManifest([
+      { path: 'php', slug: 'php' },
+      { path: 'go', slug: 'go' }
+    ]),
+    ['php', 'go']
+  );
+  path = ref('/');
+  vi.stubGlobal('computed', computed);
+  vi.stubGlobal('useDuxtConfig', () => ({
+    resolvedSources: manifest,
+    editions: {
+      items: [
+        { source: 'php', label: 'PHP' },
+        { source: 'go', label: 'Go' }
+      ]
+    }
+  }));
+  vi.stubGlobal('useDuxtPath', () => path);
+  vi.stubGlobal('useDuxtCollection', () => ({ source: ref(manifest[0]) }));
+  vi.stubGlobal('useI18n', () => ({
+    locale: ref('en'),
+    fallbackLocale: ref('en')
+  }));
+  vi.stubGlobal('useSearchCollection', (collection: string) => ({
+    status: ref('idle'),
+    init: async () => {},
+    search: async () => {
+      const prefix = manifest.find((e) => e.collection === collection)!.prefix;
+      return [hit(`${prefix}/install`)];
+    }
+  }));
+  vi.stubGlobal('useFuzzySearch', () => ({ search: async () => [] }));
+  vi.stubGlobal('queryCollection', () => ({
+    select: () => ({ all: async () => [] })
+  }));
+
+  const search = useDuxtSearch();
+  expect(search.scopable.value).toBe(false);
+  expect(search.edition.value).toBeUndefined();
+  const found = await search.search('install');
+  expect(found.hits.map((entry) => entry.id).sort()).toEqual([
+    '/go/install',
+    '/php/install'
+  ]);
+  expect(found.elsewhere).toEqual([]);
 });

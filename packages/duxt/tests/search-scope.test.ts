@@ -118,3 +118,54 @@ it('includes the real www Terraform, API and release sources from getting-starte
     active.find((entry) => entry.generated?.type === 'openapi')?.version
   ).toBe('v3.x');
 }, 15_000);
+
+// #198 review: in the edition being read, a per-version artefact follows the
+// version being read, the term shared by both versions finding the old one.
+describe('the reading version of an edition', () => {
+  const source = (
+    collection: string,
+    prefix: string,
+    version: string,
+    isDefault: boolean,
+    api = false,
+    edition: string | undefined
+  ) =>
+    ({
+      collection,
+      prefix,
+      version,
+      isDefault,
+      repo: 'go',
+      edition,
+      locale: undefined,
+      isDefaultLocale: true,
+      ...(api ? { generated: { declaration: 'api', slug: 'api' } } : {})
+    }) as unknown as Parameters<typeof searchSources>[0][number];
+  const go = (edition: string | undefined) => [
+    source('go_docs_v2', '/go', 'v2', true, false, edition),
+    source('go_docs_v1', '/go/v1', 'v1', false, false, edition),
+    source('go_api_v2', '/go/api', 'v2', true, true, edition),
+    source('go_api_v1', '/go/v1/api', 'v1', false, true, edition)
+  ];
+
+  it('searches the old version of every artefact from an old version page', () => {
+    const sources = go('go');
+    expect(
+      searchSources(sources, sources[1]).map((entry) => entry.collection)
+    ).toEqual(['go_docs_v1', 'go_api_v1']);
+  });
+
+  it('keeps the defaults from a default page', () => {
+    const sources = go('go');
+    expect(
+      searchSources(sources, sources[0]).map((entry) => entry.collection)
+    ).toEqual(['go_docs_v2', 'go_api_v2']);
+  });
+
+  it('changes nothing on a site without editions', () => {
+    const sources = go(undefined);
+    expect(
+      searchSources(sources, sources[1]).map((entry) => entry.collection)
+    ).toEqual(['go_docs_v1', 'go_api_v2']);
+  });
+});
