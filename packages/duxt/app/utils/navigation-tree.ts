@@ -242,6 +242,40 @@ export function titleFoldersFromIndex(
 }
 
 /**
+ * A folder wearing what its `.navigation.yml` says (#223).
+ *
+ * Content's own per-folder file — `title`, `icon` — names a sidebar group that
+ * has no index page, which is how a group becomes a plain heading. It WINS over
+ * the index page's title (`titleFoldersFromIndex`), because a file that exists
+ * only to name the folder is the more deliberate of the two; a folder without
+ * one keeps the fallback it always had.
+ *
+ * Keyed by FOLDER path, so a translation's own file (`de/3.guides/
+ * .navigation.yml`) titles the same node in the original's tree that the
+ * translated pages overlay — no English heading where a translation has its
+ * own.
+ */
+export function applyFolderMeta(
+  items: ContentNavigationItem[],
+  meta: Map<string, { title?: string; icon?: string }>
+): ContentNavigationItem[] {
+  if (!meta.size) return items;
+
+  return items.map((item) => {
+    const own = item.children?.length ? meta.get(item.path) : undefined;
+
+    return {
+      ...item,
+      ...(own?.title ? { title: own.title } : {}),
+      ...(own?.icon ? { icon: own.icon } : {}),
+      ...(item.children?.length
+        ? { children: applyFolderMeta(item.children, meta) }
+        : {})
+    };
+  });
+}
+
+/**
  * The icon a navigation entry draws, if any.
  *
  * Three levels, most specific first: the page's own frontmatter, the `pageIcon`

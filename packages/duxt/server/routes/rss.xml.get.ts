@@ -2,6 +2,7 @@ import { queryCollection } from '@nuxt/content/nitro';
 import { duxtDefaults, mergeDuxtConfig } from '../../app/utils/duxt-config';
 import { resolveServerTexts } from '../utils/duxt-server-text';
 import { duxtPublicOrigin } from '../utils/public-origin';
+import { isNavigationMeta } from '../../build/content/navigation-meta';
 
 /**
  * An RSS feed over one section — a changelog, a release log, a blog.
@@ -75,6 +76,7 @@ export default defineEventHandler(async (event) => {
 
     for (const page of pages) {
       if (!page.path?.startsWith(feed.path)) continue;
+      if (isNavigationMeta(page.path)) continue;
       if (page.path === feed.path) continue;
 
       items.push({

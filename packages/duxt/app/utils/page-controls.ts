@@ -1,3 +1,5 @@
+import { isNavigationMeta } from '../../build/content/navigation-meta';
+
 /**
  * What a PAGE gets to say about the docs shell drawn around it.
  *
@@ -172,7 +174,10 @@ export function duxtPageControls(
  * default, and that is what makes this line mean what it reads as.
  */
 export const duxtPageSearchable = (page: unknown): boolean =>
-  (page as DuxtPageControlFields | undefined | null)?.search !== false;
+  (page as DuxtPageControlFields | undefined | null)?.search !== false &&
+  // A folder's `.navigation.yml` (#223) is not a page at all; every surface
+  // above selects `path`, so it is left out here once for all of them.
+  !isNavigationMeta((page as { path?: string } | undefined | null)?.path);
 
 /** Keep the real heading hierarchy, filtered to the page's maximum depth. */
 export function duxtTocLinks(
