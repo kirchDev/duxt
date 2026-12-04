@@ -170,20 +170,32 @@ function pathIn(version: { to?: string }) {
           class="size-4 shrink-0 text-muted-foreground"
         />
 
-        <span class="truncate font-mono text-sm font-medium">
+        <!-- The NUMBER is what the reader came for, so it keeps its width and
+             the caption gives way: a consumer's caption is free text, and a
+             long one used to take the whole line, leaving the version at zero
+             width and the chevron outside the button (review of #221). The
+             caption shrinks and truncates instead, and its full text stays in
+             the accessible name and in `title`. -->
+        <span
+          data-duxt-version-label
+          class="max-w-[60%] shrink-0 truncate font-mono text-sm font-medium"
+        >
           {{ label }}
         </span>
         <UiBadge
           v-if="current && caption(current)"
+          data-duxt-version-caption
           variant="secondary"
-          class="shrink-0 px-1.5 py-0 text-[10px] font-normal"
+          :title="caption(current)"
+          class="min-w-0 shrink justify-start px-1.5 py-0 text-[10px] font-normal"
         >
-          {{ caption(current) }}
+          <span class="truncate">{{ caption(current) }}</span>
         </UiBadge>
         <span v-else class="sr-only">{{ $t('duxt.version.label') }}</span>
 
         <Icon
           name="lucide:chevrons-up-down"
+          data-duxt-version-chevron
           class="ms-auto size-4 shrink-0 text-muted-foreground"
         />
       </button>

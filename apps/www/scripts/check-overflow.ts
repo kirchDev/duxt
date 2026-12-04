@@ -570,6 +570,54 @@ async function mobile(browser: Browser, width: number): Promise<string[]> {
             `draws the sheet's version picker ${picker}px tall, not 32px.`
           )
         );
+      // A caption is free text where a consumer configures `versions`, so
+      // give the one on screen a long one: the version number keeps a width,
+      // and the chevron stays inside the button (review of #221).
+      // `/demo/v2.x` is deprecated, so its picker carries a caption to
+      // lengthen; the current version of the docs has none.
+      await page.keyboard.press('Escape');
+      const captioned = '/demo/v2.x';
+      await page.goto(url(captioned), {
+        waitUntil: 'networkidle',
+        timeout: 60_000
+      });
+      await hydrated(page);
+      await page.locator('[data-duxt-context-scope]').click();
+      await page.locator('[data-duxt-sheet-scope]').waitFor();
+      const fit = await page
+        .locator('[data-duxt-sheet-scope] [data-duxt-version-trigger]')
+        .evaluate((button) => {
+          const caption = button.querySelector(
+            '[data-duxt-version-caption] span'
+          );
+          if (caption)
+            caption.textContent =
+              'Security fixes only until the end of the maintenance window';
+          const box = button.getBoundingClientRect();
+          const part = (selector: string) =>
+            button.querySelector(selector)?.getBoundingClientRect();
+          const label = part('[data-duxt-version-label]');
+          const chevron = part('[data-duxt-version-chevron]');
+          return {
+            caption: !!caption,
+            height: box.height,
+            label: label?.width ?? 0,
+            chevron: chevron ? chevron.right - box.right : Infinity
+          };
+        })
+        .catch(() => undefined);
+      if (
+        !fit?.caption ||
+        fit.height !== 32 ||
+        fit.label < 16 ||
+        fit.chevron > 0
+      )
+        failures.push(
+          at(
+            captioned,
+            `does not keep a long version caption inside the picker: ${JSON.stringify(fit)}.`
+          )
+        );
       await page.keyboard.press('Escape');
     }
 
