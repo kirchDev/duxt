@@ -695,6 +695,15 @@ declare global {
     /** A picture of the site itself, framed as a browser window. */
     preview?: DuxtPreview;
     /**
+     * Let the landing page follow a wide site (`--duxt-container-width:
+     * none`) to the window's edges. Off by default (#222): a hero and a live
+     * preview frame stretched across a 2,560 px window read as broken rather
+     * than spacious, so the landing page keeps the layer's default container
+     * width while the docs go wide. A site whose width is a length rather than
+     * `none` is unaffected either way.
+     */
+    wide?: boolean;
+    /**
      * The claims the hero makes in numbers — "7 locales", "1 line of config".
      *
      * A row rather than a sentence, because a number read in a paragraph is a
