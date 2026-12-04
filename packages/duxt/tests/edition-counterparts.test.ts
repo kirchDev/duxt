@@ -34,7 +34,8 @@ const sources: CounterpartSource[] = [
     collection: 'php_api',
     prefix: '/php/api',
     edition: 'php',
-    isDefault: true
+    isDefault: true,
+    generated: { slug: 'api' }
   },
   {
     collection: 'go_v2',
@@ -145,7 +146,8 @@ describe('editionCounterparts', () => {
     });
   });
 
-  it("reads a generated section's path inside its edition", () => {
+  // Go has no `api` section: the landing, never a docs page (verdict).
+  it("sends a generated section's page to a landing where the target has no section", () => {
     expect(resolved(table['/php/api/users']!['']!)!.go).toEqual({
       to: '/go',
       exact: false
@@ -462,7 +464,8 @@ describe('editionCounterparts', () => {
         edition: 'go',
         isDefault: true,
         locale: 'en',
-        isDefaultLocale: true
+        isDefaultLocale: true,
+        generated: { slug: 'api' }
       }
     ];
     const table = editionCounterparts(
@@ -484,7 +487,7 @@ describe('editionCounterparts', () => {
     const first = chainFor('/go/api/models');
     expect(
       counterpartTarget(table['/php/api/models']!.fr!, 'go', () => first)
-    ).toEqual({ to: '/go/api/models', exact: true });
+    ).toEqual({ to: '/go', exact: false });
   });
 
   // Two version axes, the secondary default omitted: no silent skip, and so
@@ -500,6 +503,70 @@ describe('editionCounterparts', () => {
     expect(() => editionCounterparts(rows, undecided, editions)).toThrow(
       /the go edition has no default version among v2, v1.*`default: true`/
     );
+  });
+
+  // Unversioned docs beside a generated section versioned on its own: the
+  // section's prefix is not the edition root, so `/api` survives the switch
+  // (review of #213).
+  it('maps a generated section to the same section, never to docs', () => {
+    const sectioned: CounterpartSource[] = [
+      { collection: 'php', prefix: '/php', edition: 'php', isDefault: true },
+      {
+        collection: 'php_api_v2',
+        prefix: '/php/api',
+        edition: 'php',
+        version: 'v2',
+        isDefault: true,
+        generated: { slug: 'api' }
+      },
+      {
+        collection: 'php_api_v1',
+        prefix: '/php/v1/api',
+        edition: 'php',
+        version: 'v1',
+        isDefault: false,
+        generated: { slug: 'api' }
+      },
+      { collection: 'go', prefix: '/go', edition: 'go', isDefault: true },
+      {
+        collection: 'go_api_v3',
+        prefix: '/go/api',
+        edition: 'go',
+        version: 'v3',
+        isDefault: true,
+        generated: { slug: 'api' }
+      }
+    ];
+    const table = editionCounterparts(
+      [
+        page('php', '/php/models'),
+        page('php_api_v2', '/php/api/models'),
+        page('php_api_v1', '/php/v1/api/models'),
+        page('go', '/go/models'),
+        page('go_api_v3', '/go/api/models'),
+        page('php_api_v2', '/php/api/only'),
+        page('go', '/go'),
+        page('go', '/go/only')
+      ],
+      sectioned,
+      ['php', 'go']
+    );
+    expect(resolved(table['/php/api/models']![''])).toEqual({
+      go: { to: '/go/api/models', exact: true }
+    });
+    expect(resolved(table['/php/v1/api/models']![''])).toEqual({
+      go: { to: '/go/api/models', exact: true }
+    });
+    expect(resolved(table['/go/api/models']![''])).toEqual({
+      php: { to: '/php/api/models', exact: true }
+    });
+    expect(resolved(table['/php/models']![''])).toEqual({
+      go: { to: '/go/models', exact: true }
+    });
+    // `/go/only` is a docs page: not the counterpart of a section page.
+    expect(resolved(table['/php/api/only']![''])).toEqual({
+      go: { to: '/go', exact: false }
+    });
   });
 
   it('is empty without a second edition', () => {

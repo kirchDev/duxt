@@ -13,6 +13,13 @@
  *   3. the nearest parent path that exists there, as for versions;
  *   4. the target edition's `fallback` page, else its start page.
  *
+ * That order holds between the editions' DOCS trees. A page of a generated
+ * section (an API reference, any `sectionType`) maps to the same
+ * section-relative path in the target edition's section of the same slug
+ * where that page exists, else to the target's landing — never to a docs page
+ * as an exact match. Sections with versions or locales of their own are not
+ * reconciled beyond that (maintainer verdict on #194).
+ *
  * One-way: a counterpart declared on A for B says nothing about B's page.
  * The target is always the edition's DEFAULT version: editions keep their own
  * version axes, and `13.x` in PHP means nothing in Go.
@@ -37,6 +44,8 @@ export interface CounterpartSource {
   isDefault: boolean;
   locale?: string;
   isDefaultLocale?: boolean;
+  /** Set on a generated section's collections; its `slug` pairs sections. */
+  generated?: { slug: string };
 }
 
 /** One target: where the option goes, and whether it is the same page. */
@@ -138,6 +147,9 @@ function shallowest(paths: Set<string>): string | undefined {
   return best;
 }
 
+const inside = (path: string, prefix: string) =>
+  !prefix || prefix === '/' || path === prefix || path.startsWith(`${prefix}/`);
+
 const join = (root: string, path: string) => {
   const rest = path.replace(/^\/+|\/+$/g, '');
   return rest ? `${root.replace(/\/+$/, '')}/${rest}` : root || '/';
@@ -177,7 +189,9 @@ export function editionCounterparts(
   // the switcher and wave through every declared counterpart into it
   // unchecked (review of #213). So it fails the build instead.
   for (const edition of editions) {
-    const served = sources.filter((source) => source.edition === edition);
+    const served = sources.filter(
+      (source) => source.edition === edition && !source.generated
+    );
     if (served.length && !served.some((source) => source.isDefault)) {
       const versions = [
         ...new Set(served.map((source) => source.version).filter(Boolean))
@@ -191,39 +205,83 @@ export function editionCounterparts(
     }
   }
 
-  // One tree per edition, version and locale: its root and its paths. A
-  // generated section (`/php/api`) is part of its edition's tree, so the
-  // root is the shortest prefix among them.
-  const key = (edition: string, version: string, locale: string) =>
-    `${edition}\0${version}\0${locale}`;
-  const trees = new Map<string, Tree>();
+  // Each edition's root: where its default docs are served — `/php`, never a
+  // generated `/php/api` beside them.
+  const roots = new Map<string, string>();
   for (const source of sources) {
-    if (!source.edition || !known.has(source.edition)) continue;
-    const id = key(source.edition, source.version ?? '', source.locale ?? '');
-    const tree = trees.get(id) ?? { root: source.prefix, paths: new Set() };
-    if (source.prefix.length < tree.root.length) tree.root = source.prefix;
-    trees.set(id, tree);
+    if (
+      !source.edition ||
+      !known.has(source.edition) ||
+      !source.isDefault ||
+      source.generated
+    )
+      continue;
+    const root = roots.get(source.edition);
+    if (root === undefined || source.prefix.length < root.length)
+      roots.set(source.edition, source.prefix);
+  }
+
+  // One target tree per edition and locale: the pages of the edition's
+  // DEFAULT docs, by absolute path. Generated sections are trees of their
+  // own, per edition, section slug and locale.
+  const key = (edition: string, locale: string) => `${edition}\0${locale}`;
+  const sectionKey = (edition: string, slug: string, locale: string) =>
+    `${edition}\0${slug}\0${locale}`;
+  const trees = new Map<string, Tree>();
+  const sectionTrees = new Map<string, Tree>();
+  for (const source of sources) {
+    if (!source.edition || !source.isDefault) continue;
+    if (source.generated) {
+      const id = sectionKey(
+        source.edition,
+        source.generated.slug,
+        source.locale ?? ''
+      );
+      if (!sectionTrees.has(id))
+        sectionTrees.set(id, { root: source.prefix, paths: new Set() });
+      continue;
+    }
+    const root = roots.get(source.edition);
+    if (root === undefined) continue;
+    const id = key(source.edition, source.locale ?? '');
+    if (!trees.has(id)) trees.set(id, { root, paths: new Set() });
   }
   for (const page of pages) {
     const source = byCollection.get(page.collection);
-    if (!source?.edition || !known.has(source.edition)) continue;
-    trees
-      .get(key(source.edition, source.version ?? '', source.locale ?? ''))
-      ?.paths.add(page.path);
+    if (!source?.edition || !source.isDefault) continue;
+    (source.generated
+      ? sectionTrees.get(
+          sectionKey(source.edition, source.generated.slug, source.locale ?? '')
+        )
+      : trees.get(key(source.edition, source.locale ?? ''))
+    )?.paths.add(page.path);
   }
 
   // The trees of an edition's default version, one per locale, that a
   // reader may be served from.
-  const targetTrees = (edition: string) => {
-    const found: [string, Tree][] = [];
-    for (const entry of sources) {
-      if (entry.edition !== edition || !entry.isDefault) continue;
-      const locale = entry.locale ?? '';
-      const tree = trees.get(key(edition, entry.version ?? '', locale));
-      if (tree && !found.some(([seen]) => seen === locale))
-        found.push([locale, tree]);
+  const targetTrees = (edition: string) =>
+    [...trees.entries()]
+      .filter(([id]) => id.startsWith(`${edition}\0`))
+      .map(
+        ([id, tree]) => [id.slice(edition.length + 1), tree] as [string, Tree]
+      );
+
+  // Where a docs page sits inside its edition, version stripped: `/install`
+  // for `/go/install` and for `/go/v1/install`. An older version is the
+  // edition root plus its version segment.
+  const relativeOf = (path: string, source: CounterpartSource) => {
+    const root = roots.get(source.edition!);
+    if (root === undefined || !inside(path, root)) return undefined;
+    let base = root;
+    if (!source.isDefault) {
+      const segment = source.prefix
+        .slice(root.length)
+        .split('/')
+        .filter(Boolean)[0];
+      if (segment) base = join(root, segment);
     }
-    return found;
+    if (!inside(path, base)) return undefined;
+    return path === base ? '' : path.slice(base === '/' ? 0 : base.length);
   };
 
   // One tree's answer, ranked: the declared counterpart, the same path, the
@@ -256,15 +314,59 @@ export function editionCounterparts(
     return to ? { to, exact: false, rank: FALLBACK_RANK + 1 } : undefined;
   };
 
+  // A generated section's page: the same section-relative path in the target
+  // edition's section of the same slug, exact, where that page exists; else
+  // the target's landing. Never a docs page as an exact match.
+  const sectionTargets = (
+    path: string,
+    source: CounterpartSource,
+    slug: string
+  ) => {
+    const relative = inside(path, source.prefix)
+      ? path.slice(source.prefix.length)
+      : '';
+    const targets: Record<string, Record<string, RankedCounterpart>> = {};
+    for (const edition of editions) {
+      if (edition === source.edition) continue;
+      const byLocale: Record<string, RankedCounterpart> = {};
+      for (const [id, tree] of sectionTrees) {
+        if (!id.startsWith(`${edition}\0${slug}\0`)) continue;
+        const to = join(tree.root, relative);
+        if (tree.paths.has(to))
+          byLocale[id.slice(edition.length + slug.length + 2)] = {
+            to,
+            exact: true,
+            rank: 1
+          };
+      }
+      for (const [locale, tree] of targetTrees(edition)) {
+        const to = startOf(tree);
+        if (to && !byLocale[locale])
+          byLocale[locale] = { to, exact: false, rank: FALLBACK_RANK + 1 };
+      }
+      if (Object.keys(byLocale).length) targets[edition] = byLocale;
+    }
+    return targets;
+  };
+
   for (const page of pages) {
     const source = byCollection.get(page.collection);
     if (!source?.edition || !known.has(source.edition)) continue;
-    const own = trees.get(
-      key(source.edition, source.version ?? '', source.locale ?? '')
-    );
-    if (!own) continue;
-    const relative =
-      page.path === own.root ? '' : page.path.slice(own.root.length);
+
+    if (source.generated) {
+      const targets = sectionTargets(page.path, source, source.generated.slug);
+      (table[page.path] ??= {})[source.locale ?? ''] = {
+        edition: source.edition,
+        ...(typeof page.content.title === 'string'
+          ? { title: page.content.title }
+          : {}),
+        targets
+      };
+      continue;
+    }
+
+    const relative = relativeOf(page.path, source);
+    if (relative === undefined) continue;
 
     const declared = page.content.editions;
     const map =
