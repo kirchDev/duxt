@@ -123,7 +123,7 @@ describe('resolveGeneratedSections', () => {
     expect(generated[0]!.version).toBeUndefined();
   });
 
-  it('publishes a changelog in every version, each read at its own ref', () => {
+  it('publishes a changelog once, from the default version (#220)', () => {
     const generated = resolveGeneratedSections(
       [
         {
@@ -137,15 +137,12 @@ describe('resolveGeneratedSections', () => {
       { stub: changelogSectionType }
     );
 
-    // A route per version, analogous to the docs and the API reference beside
-    // it — and each one reads the CHANGELOG.md of the ref it was built from.
+    // The changelog is the list of the versions and append-only, so the
+    // default version's copy holds every release: one route, no version.
     expect(
       generated.map((entry) => [entry.prefix, entry.version, entry.ref])
-    ).toEqual([
-      ['/releases', 'main', 'main'],
-      ['/v1.x/releases', 'v1.x', 'v1.x']
-    ]);
-    expect(generated.map((entry) => entry.isDefault)).toEqual([true, false]);
+    ).toEqual([['/releases', undefined, 'main']]);
+    expect(generated[0]!.isDefault).toBe(true);
   });
 
   it('gives a per-version section one collection per version', () => {

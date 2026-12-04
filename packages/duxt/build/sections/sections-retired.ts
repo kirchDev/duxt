@@ -1,0 +1,115 @@
+/**
+ * The URLs a version-neutral section used to have inside each version (#220).
+ *
+ * A changelog was published per version from 0d0eae8 to #220 —
+ * `/v2.x/releases` beside `/v2.x/guides` — and is now built once, at the
+ * default version's prefix. The per-version URLs are linked from old pages,
+ * search results and bookmarks, so they answer with a 301 rather than a 404:
+ * a release page to the same release, anything else under the section to its
+ * overview. The changelog is append-only, so the default copy holds every
+ * release an older copy did; the overview fallback is for what it does not
+ * — an upcoming branch's unreleased entry, a mistyped release.
+ *
+ * Computed over data so it can be tested; `modules/redirects.ts` hands it the
+ * manifest and the content cache, `server/middleware/retired-sections.ts`
+ * answers from it.
+ */
+
+/** One retired prefix, the section that replaced it, and that section's pages. */
+export interface DuxtRetiredSection {
+  /** The per-version URL prefix that no longer serves, e.g. `/v2.x/releases`. */
+  from: string;
+  /** The version-neutral section's prefix, e.g. `/releases`. */
+  to: string;
+  /** The pages the section serves, as paths under `to`. */
+  pages: string[];
+}
+
+interface ManifestEntry {
+  prefix: string;
+  collection: string;
+  repo?: string;
+  slug?: string;
+  edition?: string;
+  version?: string;
+  isDefault?: boolean;
+  isDefaultLocale?: boolean;
+  generated?: { slug: string; versioning: 'global' | 'per-version' };
+}
+
+export function retiredSections(
+  sources: readonly ManifestEntry[],
+  pages: readonly { path: string; collection: string }[]
+): DuxtRetiredSection[] {
+  const retired: DuxtRetiredSection[] = [];
+  const served = new Set(sources.map((source) => source.prefix));
+  const seen = new Set<string>();
+
+  for (const section of sources) {
+    if (section.generated?.versioning !== 'global') continue;
+    if (section.isDefaultLocale === false) continue;
+
+    const slug = section.generated.slug;
+    const base = section.prefix.slice(0, -(slug.length + 1));
+    const own = pages
+      .filter((page) => page.collection === section.collection)
+      .map((page) => page.path);
+
+    for (const version of sources) {
+      if (
+        version.generated ||
+        !version.version ||
+        version.isDefault ||
+        version.isDefaultLocale === false ||
+        (version.repo ?? '') !== (section.repo ?? '') ||
+        // The same SOURCE, not only the same repository: duxt.app reads its
+        // documentation and its demo out of one repository, and the demo's
+        // versions never had a `/demo/v2.x/releases`.
+        (version.slug ?? '') !== (section.slug ?? '') ||
+        version.edition !== section.edition ||
+        version.prefix === base
+      ) {
+        continue;
+      }
+
+      const from = `${version.prefix}/${slug}`;
+      // Something still serves the prefix — a section of its own, or a
+      // second version entry already recorded — so it is not retired.
+      if (from === section.prefix || served.has(from) || seen.has(from)) {
+        continue;
+      }
+      seen.add(from);
+      retired.push({ from, to: section.prefix, pages: own });
+    }
+  }
+
+  return retired;
+}
+
+/**
+ * Where a request for `path` goes, or nothing where it is not under a retired
+ * prefix. `locales` are the URL segments a locale adds (`de`, `fr` …); the
+ * redirect keeps the reader's.
+ */
+export function retiredSectionRedirect(
+  path: string,
+  retired: readonly DuxtRetiredSection[],
+  locales: readonly string[]
+): string | undefined {
+  const locale = locales.find(
+    (code) => path === `/${code}` || path.startsWith(`/${code}/`)
+  );
+  const lead = locale ? `/${locale}` : '';
+  const rest = path.slice(lead.length).replace(/\/+$/, '') || '/';
+
+  for (const section of retired) {
+    if (rest !== section.from && !rest.startsWith(`${section.from}/`)) continue;
+
+    const target = `${section.to}${rest.slice(section.from.length)}`;
+    const page = section.pages.includes(target) ? target : section.to;
+
+    return `${lead}${page}` || '/';
+  }
+
+  return undefined;
+}

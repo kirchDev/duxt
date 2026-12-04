@@ -15,6 +15,10 @@ import {
   routeMatches
 } from '../build/sources/editions';
 import { staticPathKey } from './runtime/content-bundles/static-path';
+import {
+  retiredSections,
+  type DuxtRetiredSection
+} from '../build/sections/sections-retired';
 
 /**
  * `redirectFrom` in a page's frontmatter, turned into route rules.
@@ -59,6 +63,12 @@ export interface DuxtRedirectTables {
    * computed without a prerender, never takes them (review of #203, round 9).
    */
   prerendered: string[];
+  /**
+   * The per-version prefixes a version-neutral section used to have, and the
+   * locale segments a request may carry — read by
+   * `server/middleware/retired-sections.ts` (#220).
+   */
+  retiredSections: { sections: DuxtRetiredSection[]; locales: string[] };
 }
 
 export function duxtRedirectTables(nuxt: Nuxt): DuxtRedirectTables {
@@ -67,7 +77,8 @@ export function duxtRedirectTables(nuxt: Nuxt): DuxtRedirectTables {
     redirects: [],
     imageRedirects: {},
     redirectOverrides: [],
-    prerendered: []
+    prerendered: [],
+    retiredSections: { sections: [], locales: [] }
   });
 }
 
@@ -78,7 +89,7 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
     filename: 'types/duxt-redirects.d.ts',
     write: true,
     getContents: () =>
-      `declare module '#duxt/redirects' { const tables: { redirects: string[]; imageRedirects: Record<string, { redirect: { to: string; statusCode: 301 } }>; redirectOverrides: string[]; prerendered: string[] }; export default tables; }\n`
+      `declare module '#duxt/redirects' { const tables: { redirects: string[]; imageRedirects: Record<string, { redirect: { to: string; statusCode: 301 } }>; redirectOverrides: string[]; prerendered: string[]; retiredSections?: { sections: { from: string; to: string; pages: string[] }[]; locales: string[] } }; export default tables; }\n`
   });
   nuxt.hook('prepare:types', ({ references }) => {
     references.push({
@@ -146,6 +157,13 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
     );
     (nuxt as Nuxt & { _duxtReservedRoutes?: string[] })._duxtReservedRoutes =
       reserved;
+
+    // The changelog's old per-version URLs (#220), before the early return:
+    // a site with no frontmatter redirects still has them.
+    tables.retiredSections = {
+      sections: retiredSections(sources, pages ?? []),
+      locales: localeSegments(nuxt)
+    };
 
     if (!pages?.length) return;
     configured = { pages, reserved };
