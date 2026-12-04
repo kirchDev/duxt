@@ -52,7 +52,7 @@ import { startBuiltServer } from './built-server.ts';
 const PORT = Number(process.env.KEYBOARD_CHECK_PORT ?? 3126);
 
 /** A page that draws the site header, and so the search trigger. */
-const ROUTE = '/getting-started';
+const ROUTE = '/getting-started/installation';
 
 /** The term for the reported leg. Common enough to hit several sources. */
 const QUERY = 'source';

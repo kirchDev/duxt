@@ -54,7 +54,7 @@ const ADAPTER = process.env.DUXT_CONTENT_ADAPTER ?? 'sqlite (Content default)';
  * documentation page rather than the landing page, so it comes out of a
  * collection rather than out of `app.config.ts`.
  */
-const PAGE = '/getting-started';
+const PAGE = '/getting-started/installation';
 
 async function main() {
   if (

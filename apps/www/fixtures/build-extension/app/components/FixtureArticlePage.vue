@@ -9,6 +9,6 @@ defineProps<DuxtPageTemplateProps>();
     <p>Article template supplied by the extension layer.</p>
     <ContentRenderer :value="page" />
     <NuxtLink to="/page-types/category">Open category</NuxtLink>
-    <NuxtLink to="/getting-started">Open docs</NuxtLink>
+    <NuxtLink to="/getting-started/installation">Open docs</NuxtLink>
   </article>
 </template>

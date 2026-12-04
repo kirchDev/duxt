@@ -67,9 +67,9 @@ export default defineAppConfig({
     // Written out in full, both entries: `mergeDuxtConfig` REPLACES an array
     // rather than merging into it, so naming `navigation` at all means naming
     // every entry. The layer ships only the generic Docs entry; the Resources
-    // dropdown below and the Credits link after it are duxt's own — five links
-    // to duxt's tech stack and the page that thanks them, which belong to this
-    // site and not to a stranger's header.
+    // dropdown below is duxt's own — its conventions, decisions and credits,
+    // then five links to its tech stack, which belong to this site and not to
+    // a stranger's header.
     //
     // The Docs entry carries no `to` on purpose. `DuxtHeader.linkTarget`
     // resolves it to the first section, and `entryActive` lights it wherever
@@ -87,6 +87,66 @@ export default defineAppConfig({
         },
         icon: 'lucide:library',
         children: [
+          // THIS SITE'S OWN RESOURCES FIRST (#223): the rules the project
+          // keeps, the decisions behind it and the projects it stands on are
+          // appendices to the documentation rather than chapters of it, so
+          // they leave the Docs row and its sidebar for a section of their
+          // own each, reached from here. A navigation grouping only: no page
+          // moved.
+          {
+            label: {
+              'en-GB': 'Conventions',
+              'de-DE': 'Konventionen',
+              'es-ES': 'Convenciones',
+              'fr-FR': 'Conventions',
+              'pt-PT': 'Convenções'
+            },
+            to: '/conventions',
+            icon: 'lucide:ruler',
+            description: {
+              'en-GB': 'The rules this project keeps',
+              'de-DE': 'Die Regeln, die dieses Projekt einhält',
+              'es-ES': 'Las reglas que sigue este proyecto',
+              'fr-FR': 'Les règles que suit ce projet',
+              'pt-PT': 'As regras que este projeto segue'
+            }
+          },
+          {
+            label: {
+              'en-GB': 'Architecture decisions',
+              'de-DE': 'Architekturentscheidungen',
+              'es-ES': 'Decisiones de arquitectura',
+              'fr-FR': "Décisions d'architecture",
+              'pt-PT': 'Decisões de arquitetura'
+            },
+            to: '/adr',
+            icon: 'lucide:gavel',
+            description: {
+              'en-GB': 'Why it is built the way it is',
+              'de-DE': 'Warum es so gebaut ist, wie es ist',
+              'es-ES': 'Por qué está construido así',
+              'fr-FR': 'Pourquoi il est construit ainsi',
+              'pt-PT': 'Porque está construído assim'
+            }
+          },
+          {
+            label: {
+              'en-GB': 'Credits',
+              'de-DE': 'Credits',
+              'es-ES': 'Créditos',
+              'fr-FR': 'Crédits',
+              'pt-PT': 'Créditos'
+            },
+            to: '/credits',
+            icon: 'lucide:heart',
+            description: {
+              'en-GB': 'The projects duxt is built on',
+              'de-DE': 'Die Projekte, auf denen duxt aufbaut',
+              'es-ES': 'Los proyectos sobre los que se construye duxt',
+              'fr-FR': 'Les projets sur lesquels duxt repose',
+              'pt-PT': 'Os projetos em que o duxt assenta'
+            }
+          },
           {
             label: 'Nuxt',
             to: 'https://nuxt.com',
@@ -178,22 +238,7 @@ export default defineAppConfig({
       // second source starts, and its own section row — the prose and the
       // reference — takes over from there. The highlight is a prefix match, so
       // the entry stays lit across every version of the reference under it.
-      { label: 'Demo', to: '/demo', icon: 'lucide:flask-conical' },
-      // A navbar entry of its own rather than an item inside the dropdown: a
-      // link buried in a menu is a link nobody opens the menu for, and this one
-      // is a page of the site while the five above leave it. It sits after
-      // Resources and after the releases because it is the smallest thing.
-      {
-        label: {
-          'en-GB': 'Credits',
-          'de-DE': 'Credits',
-          'es-ES': 'Créditos',
-          'fr-FR': 'Crédits',
-          'pt-PT': 'Créditos'
-        },
-        to: '/credits',
-        icon: 'lucide:heart'
-      }
+      { label: 'Demo', to: '/demo', icon: 'lucide:flask-conical' }
     ],
 
     // One long tree with a bold group per section, rather than a picker:
@@ -274,40 +319,6 @@ export default defineAppConfig({
         },
         to: '/add-ons',
         icon: 'lucide:puzzle'
-      },
-      {
-        label: {
-          'en-GB': 'Conventions',
-          'de-DE': 'Konventionen',
-          'es-ES': 'Convenciones',
-          'fr-FR': 'Conventions',
-          'pt-PT': 'Convenções'
-        },
-        to: '/conventions',
-        icon: 'lucide:ruler'
-      },
-      {
-        // Last, and deliberately so: the decision log is an appendix rather
-        // than reading order — which is what `99.` encodes in the folder name.
-        // It earns a row anyway, because a section the row omits falls back to
-        // the branch it is in, and a reader who lands there has no way back up.
-        label: {
-          'en-GB': 'Architecture decisions',
-          'de-DE': 'Architekturentscheidungen',
-          'es-ES': 'Decisiones de arquitectura',
-          'fr-FR': "Décisions d'architecture",
-          'pt-PT': 'Decisões de arquitetura'
-        },
-        to: '/adr',
-        icon: 'lucide:gavel',
-        // A document, not a second gavel. An ADR's frontmatter is fixed at
-        // `title`, `description`, `status` and `date`, so the records carry no
-        // icon of their own and the log rendered as eight bare rows beside
-        // sections that all have a column of them. The section is the decision
-        // log — the gavel above says so; each row in it is one written record,
-        // and repeating the section's own symbol on every child would say
-        // nothing the heading has not already said.
-        pageIcon: 'lucide:file-text'
       },
 
       // THE SECOND SOURCE'S OWN PART, in the same list — the row is filtered by

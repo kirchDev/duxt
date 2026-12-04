@@ -131,7 +131,7 @@ test('reports the HTTP failure received by the real SEO check instead of missing
   expect(result.code).toBe(1);
   expect(result.output).toContain('HTTP 500');
   expect(result.output).toContain('text/html');
-  expect(result.output).toContain('/getting-started');
+  expect(result.output).toContain('/getting-started/installation');
   expect(result.output).not.toContain('0 og:locale:alternate');
 }, 10000);
 
@@ -149,7 +149,7 @@ test.each(['stall', 'body-stall'])(
     const result = await runCheck(mode);
     expect(result.code).toBe(1);
     expect(result.output).toContain('timed out');
-    expect(result.output).toContain('/getting-started');
+    expect(result.output).toContain('/getting-started/installation');
   },
   10000
 );

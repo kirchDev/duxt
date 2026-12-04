@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { chromium, type Browser } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
+import docsPathsBefore from '../tests/fixtures/docs-paths.json' with { type: 'json' };
 
 const executablePath = browserPath();
 if (!executablePath) throw new Error(missingBrowser('check:interactive'));
@@ -170,7 +171,7 @@ try {
   assert.equal(await versionPicker(), 0, 'No version picker on /releases');
   for (const [path, expected] of [
     ['/demo/changelog', 0],
-    ['/getting-started', 1]
+    ['/getting-started/installation', 1]
   ] as const) {
     await page.goto(`${origin}${path}`);
     await hydrated(page);
@@ -233,8 +234,68 @@ try {
   console.log(
     'Retired changelog URLs: the overview, a release, a missing release and a locale move with a 301; a live handler under them still answers.'
   );
+  // #223: folders are sidebar groups without index pages. Every page path
+  // the docs served before still serves; every former index URL — and only
+  // those — answers with a 301 into its own folder, in English and in a
+  // translation; and no sidebar links to one.
+  //
+  // The root edition is the latest RELEASE, downloaded from its tag, so a
+  // build serves the new structure only once a release carries it. Which one
+  // it serves is read off the site, never assumed: `/getting-started/
+  // introduction` exists only in the new one, and there all 23 former index
+  // URLs must redirect. On an older edition none may, and every path serves.
+  const restructured =
+    (
+      await fetch(`${origin}/getting-started/introduction`, {
+        redirect: 'manual'
+      })
+    ).status === 200;
+  const formerIndexes: string[] = [];
+  for (const path of docsPathsBefore as string[]) {
+    if (path === '/') continue;
+    for (const lead of ['', '/de-DE']) {
+      const response = await fetch(`${origin}${lead}${path}`, {
+        redirect: 'manual'
+      });
+      if (response.status === 301) {
+        const location = response.headers.get('location') ?? '';
+        assert.ok(
+          location.startsWith(`${lead}${path}/`),
+          `${lead}${path} redirects into its folder, not to ${location}`
+        );
+        if (!lead) formerIndexes.push(path);
+      } else
+        assert.equal(
+          response.status,
+          200,
+          `${lead}${path} still serves (${response.status})`
+        );
+    }
+  }
+  assert.equal(
+    formerIndexes.length,
+    restructured ? 23 : 0,
+    `the former index URLs that redirect: ${formerIndexes.join(', ') || 'none'}`
+  );
+  await page.goto(`${origin}/concepts/layers`);
+  await hydrated(page);
+  const sidebarTargets = await page
+    .locator('[data-duxt-sidebar] a')
+    .evaluateAll((links) =>
+      links.map((link) => new URL((link as HTMLAnchorElement).href).pathname)
+    );
+  assert.deepEqual(
+    sidebarTargets.filter((target) => formerIndexes.includes(target)),
+    [],
+    'no sidebar entry is a former index page'
+  );
+  console.log(
+    restructured
+      ? `Docs structure: ${formerIndexes.length} former index URLs redirect into their folders, every other page path serves, in English and German.`
+      : 'Docs structure: the served edition predates #223 — every page path serves and none redirects, in English and German.'
+  );
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto(`${origin}/getting-started`);
+  await page.goto(`${origin}/getting-started/installation`);
   await hydrated(page);
   await page.locator('[data-duxt-sidebar-head] button:has(kbd)').waitFor();
   assert.equal(
@@ -288,7 +349,9 @@ try {
   await opened('Concepts', 'Get started');
   // The back button is an arrival too.
   await page.goBack();
-  await page.waitForURL((url) => url.pathname === '/getting-started');
+  await page.waitForURL(
+    (url) => url.pathname === '/getting-started/installation'
+  );
   await opened('Get started', 'Concepts');
   // A reader who folded the current group and moves on inside it arrives in
   // it again, so it opens again.
@@ -399,7 +462,9 @@ try {
   );
   // The other two shapes, in requests of their own: duxt.app itself uses
   // groups, and the fixture layer renders a request in another mode.
-  await page.goto(`${origin}/getting-started?fixture-sidebar=picker`);
+  await page.goto(
+    `${origin}/getting-started/installation?fixture-sidebar=picker`
+  );
   await hydrated(page);
   const picker = page.locator('[data-duxt-section-picker]');
   await picker.waitFor();
@@ -515,10 +580,14 @@ try {
   await page
     .getByRole('menuitem', { name: 'Get started', exact: true })
     .click();
-  await page.waitForURL((url) => url.pathname === '/getting-started');
+  // The section's own URL: its overview page, or — once the served edition
+  // has no index pages (#223) — the redirect to its first page.
+  await page.waitForURL((url) => url.pathname.startsWith('/getting-started'));
   await page.locator('[data-duxt-sidebar] button:has(kbd)').waitFor();
   // A long section name wraps inside the head instead of being cut.
-  await page.goto(`${origin}/getting-started?fixture-sidebar=long`);
+  await page.goto(
+    `${origin}/getting-started/installation?fixture-sidebar=long`
+  );
   await hydrated(page);
   const fits = await page
     .locator('[data-duxt-sidebar] [data-duxt-section-picker]')
@@ -961,9 +1030,9 @@ try {
     await eventually(() => requests > beforeRequests),
     'Navigation test starts a real request'
   );
-  await page.goto(`${origin}/getting-started`);
+  await page.goto(`${origin}/getting-started/installation`);
   await page.waitForFunction(() =>
-    document.querySelector('h1')?.textContent?.includes('Introduction')
+    document.querySelector('h1')?.textContent?.includes('Installation')
   );
   assert.ok(
     await eventually(() => disconnected > before),
