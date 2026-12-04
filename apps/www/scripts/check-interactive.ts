@@ -161,8 +161,25 @@ try {
     wide.widest > 2400,
     `with landing.wide the landing page spans the window: ${JSON.stringify(wide)}`
   );
+  // The same on the layer's stock `90rem` token (review of #222, round 1):
+  // the setting widens the landing page on its own, not only where the site
+  // is already wide.
+  const stock = await landingWidth('?fixture-container=default');
+  assert.equal(stock.mode, 'contained');
+  assert.ok(
+    stock.widest <= 1440,
+    `on the stock token the landing page is contained: ${JSON.stringify(stock)}`
+  );
+  const stockWide = await landingWidth(
+    '?fixture-container=default&fixture-landing=wide'
+  );
+  assert.equal(stockWide.mode, 'wide');
+  assert.ok(
+    stockWide.widest > 2400,
+    `on the stock token landing.wide spans the window: ${JSON.stringify(stockWide)}`
+  );
   console.log(
-    `Landing width: ${contained.widest}px by default, ${wide.widest}px with landing.wide, on a 2560px window.`
+    `Landing width: ${contained.widest}px by default, ${wide.widest}px with landing.wide on a wide site; ${stock.widest}px and ${stockWide.widest}px on the stock token; 2560px window.`
   );
   // #184: the overview leads the release sidebar, then every release newest
   // first by semantic version, labelled `vX.Y.Z` whether or not CHANGELOG.md

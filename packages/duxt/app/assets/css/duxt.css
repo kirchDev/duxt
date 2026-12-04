@@ -227,6 +227,12 @@
   }
 }
 
+/* `duxt.landing.wide` widens the landing page on its own, whatever width the
+   docs use — the stock `90rem` included (review of #222, round 1). */
+[data-duxt-landing='wide'] body {
+  --duxt-container-width: none;
+}
+
 @container style(--duxt-container-width: none) {
   [data-duxt-sidebar-column] {
     border-inline-end: 1px solid var(--border);
