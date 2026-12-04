@@ -1,0 +1,28 @@
+diff --git a/dist/index.js b/dist/index.js
+index 688c827521fcadfe66cef5b695cfead096650831..ad0e37f85dbd43917c1e9a323f8e57b1fcacbef3 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -9806,6 +9806,9 @@ async function resolveTypescriptPaths(nuxt, options) {
+ 		paths[pkg] = [path];
+ 		nightlyResolved.add(original);
+ 	} else if (!nightlyResolved.has(pkg)) paths[pkg] = [path];
++	// Backported from Nuxt 4.6.4 for duxt (#218): one module identity for both
++	// specifiers, so augmentations of `nuxt/schema` reach every nuxt copy.
++	if (paths["@nuxt/schema"]) paths["nuxt/schema"] = paths["@nuxt/schema"];
+ 	return paths;
+ }
+ function withTrailingSlash$1(dir) {
+diff --git a/dist/index.mjs b/dist/index.mjs
+index 688c827521fcadfe66cef5b695cfead096650831..ad0e37f85dbd43917c1e9a323f8e57b1fcacbef3 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -9806,6 +9806,9 @@ async function resolveTypescriptPaths(nuxt, options) {
+ 		paths[pkg] = [path];
+ 		nightlyResolved.add(original);
+ 	} else if (!nightlyResolved.has(pkg)) paths[pkg] = [path];
++	// Backported from Nuxt 4.6.4 for duxt (#218): one module identity for both
++	// specifiers, so augmentations of `nuxt/schema` reach every nuxt copy.
++	if (paths["@nuxt/schema"]) paths["nuxt/schema"] = paths["@nuxt/schema"];
+ 	return paths;
+ }
+ function withTrailingSlash$1(dir) {

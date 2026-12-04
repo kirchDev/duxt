@@ -126,6 +126,18 @@ overrides:
   'eslint>minimatch': 11.0.9
   '@eslint/config-array>minimatch': 11.0.9
   '@typescript-eslint/typescript-estree>minimatch': 11.0.9
+  # Nuxt stays on 4.6.1 (#218): from 4.6.2 on — 4.6.4 and 4.7.1 included —
+  # `pnpm --filter www dev` runs out of heap while building the server, at
+  # 4 GB too. Pin the five packages Nuxt releases in lockstep; the `^4`
+  # selector leaves modules that still use @nuxt/kit 3 alone. Consumers of
+  # the published layer choose their own Nuxt (peer `^4.0.0`). Remove once a
+  # Nuxt release starts the dev server; Dependabot and taze ignore Nuxt
+  # until then.
+  'nuxt@^4': 4.6.1
+  '@nuxt/kit@^4': 4.6.1
+  '@nuxt/schema@^4': 4.6.1
+  '@nuxt/vite-builder@^4': 4.6.1
+  '@nuxt/nitro-server@^4': 4.6.1
   # agents uses both MCP generations; keep the v2 client/server/core aligned
   # and share the toolkit's v1 SDK so its legacy instanceof checks still work.
   'agents>@modelcontextprotocol/client': 2.3.1
@@ -165,3 +177,9 @@ patchedDependencies:
   '@rollup/plugin-inject@5.0.5': patches/@rollup__plugin-inject@5.0.5.patch
   # Keep relative internal URLs local in LinkChecker prerender requests.
   nuxt-link-checker@6.0.1: patches/nuxt-link-checker@6.0.1.patch
+  # Map `nuxt/schema` to the resolved `@nuxt/schema` in the generated
+  # tsconfig — Nuxt 4.6.4's fix, backported onto the 4.6.1 pin (#218). Every
+  # workspace package resolves its own peer variant of nuxt; without the path
+  # the layer's `declare module 'nuxt/schema'` lands on another copy than the
+  # site's, and useAppConfig().duxt types as unknown. Goes with the pin.
+  nuxt@4.6.1: patches/nuxt@4.6.1.patch

@@ -37,7 +37,7 @@
     "@kirchdev/duxt-typesense": "workspace:*",
     "@kirchdev/duxt-wiki": "workspace:*",
     "agents": "^0.33.0",
-    "nuxt": "^4.6.4"
+    "nuxt": "4.6.1"
   },
   "devDependencies": {
     "@libsql/client": "^0.18.0",

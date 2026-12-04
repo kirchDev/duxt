@@ -27,6 +27,13 @@ updates:
     ignore:
       - dependency-name: 'typescript'
         update-types: ['version-update:semver-major']
+      # Nuxt is pinned to 4.6.1 (#218): later releases exhaust the dev
+      # server's heap. Drop these once the pin in pnpm-workspace.yaml goes.
+      - dependency-name: 'nuxt'
+      - dependency-name: '@nuxt/kit'
+      - dependency-name: '@nuxt/schema'
+      - dependency-name: '@nuxt/vite-builder'
+      - dependency-name: '@nuxt/nitro-server'
     groups:
       npm-minor-patch:
         patterns:
