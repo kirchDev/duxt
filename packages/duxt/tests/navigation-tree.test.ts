@@ -249,6 +249,44 @@ describe('navigationCardItems', () => {
     ]);
   });
 
+  it('draws a folder without an index page as one card to its first page (#223)', () => {
+    const items = navigationCardItems(
+      {
+        title: 'Reference',
+        path: '/reference',
+        page: false,
+        children: [
+          { title: 'Configuration', path: '/reference/configuration' },
+          {
+            title: 'Components',
+            path: '/reference/components',
+            page: false,
+            icon: 'lucide:component',
+            children: [
+              {
+                title: 'Layout',
+                path: '/reference/components/layout',
+                page: false,
+                children: [
+                  {
+                    title: 'DuxtHeader',
+                    path: '/reference/components/layout/duxt-header'
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      } as ContentNavigationItem,
+      '/reference'
+    );
+
+    expect(items.map((item) => [item.title, item.path, item.page])).toEqual([
+      ['Configuration', '/reference/configuration', undefined],
+      ['Components', '/reference/components/layout/duxt-header', undefined]
+    ]);
+  });
+
   it('drops the branch’s own index page and keeps ordinary folders', () => {
     const items = navigationCardItems(
       {

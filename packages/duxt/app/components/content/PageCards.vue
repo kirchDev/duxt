@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { ContentNavigationItem } from '@nuxt/content';
-import { navigationCardItems } from '../../utils/navigation-tree';
+import { findByPath, navigationCardItems } from '../../utils/navigation-tree';
 // `::page-cards` on a section's index page: one card per child, taken from the
 // navigation, so a new page appears here without the index being edited.
 const props = defineProps<{ path?: string }>();
@@ -12,11 +12,15 @@ const { data: navigation } = await useDuxtNavigation();
 
 const base = computed(() => props.path ?? path.value);
 
+// Anywhere in the tree, and never the page the cards sit on: a group's
+// overview names its folder (`::page-cards{path="/reference/components"}`)
+// now that a folder has no index page to stand on (#223), and the overview
+// is one of that folder's children.
 const items = computed(() =>
   navigationCardItems(
-    navigation.value?.find((item) => item.path === base.value),
+    findByPath(navigation.value ?? [], base.value),
     base.value
-  )
+  ).filter((item) => item.path !== path.value)
 );
 
 /** `icon` comes from frontmatter, which Content types as unknown. */

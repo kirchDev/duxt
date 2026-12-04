@@ -147,6 +147,10 @@ export function trailBelowPrefix(
   );
 }
 
+/** A group made from frontmatter rather than a folder: `…/__duxt-group-0`. */
+const isSynthesisedGroup = (item: ContentNavigationItem) =>
+  /\/__duxt-[^/]*$/.test(item.path ?? '');
+
 /**
  * The children a `::page-cards` block draws for a branch.
  *
@@ -164,9 +168,19 @@ export function navigationCardItems(
   base: string
 ): ContentNavigationItem[] {
   const expand = (items: ContentNavigationItem[]): ContentNavigationItem[] =>
-    items.flatMap((item) =>
-      item.page === false ? expand(item.children ?? []) : [item]
-    );
+    items.flatMap((item) => {
+      if (item.page !== false) return [item];
+      // A REAL FOLDER without an index page (#223) — titled by its
+      // `.navigation.yml` — is still one card, as it was with an index: it
+      // links to the folder's first page, the one its old URL redirects to.
+      // Only a group synthesised from frontmatter, which is no place at all,
+      // is replaced by its members.
+      if (!isSynthesisedGroup(item)) {
+        const first = flattenedNavigationPages(item.children ?? [])[0];
+        return first ? [{ ...item, path: first.path, page: undefined }] : [];
+      }
+      return expand(item.children ?? []);
+    });
 
   return expand(branch?.children ?? []).filter((child) => child.path !== base);
 }
