@@ -36,6 +36,21 @@ const actionTarget = (action: DuxtResolved<DuxtAction>) =>
 const landing = computed(() => duxt.landing);
 
 /**
+ * CONTAINED UNLESS THE SITE SAYS WIDE (#222). A site that sets
+ * `--duxt-container-width: none` wants its docs wide, not its hero: the
+ * preview frame alone came to over 2,500 px. The attribute sits on <html> so
+ * the header, every band and the footer agree; `duxt.css` puts the layer's
+ * default width back under it, and only where the site's value is `none`.
+ */
+useHead({
+  htmlAttrs: {
+    'data-duxt-landing': computed(() =>
+      landing.value?.wide ? 'wide' : 'contained'
+    )
+  }
+});
+
+/**
  * The install command, highlighted on the SERVER for the reason the
  * package-manager block does it there: Shiki is the single biggest thing that
  * could end up in the client bundle, and a line of shell does not need it

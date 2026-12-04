@@ -127,6 +127,61 @@ try {
   console.log(
     'Wiki demo: inline contents keyboard controls, category navigation and authored German link to visible English fallback passed.'
   );
+  // #222: on a 2,560 px window the landing page keeps the default container
+  // width (90rem = 1440px) although duxt.app sets `none` — header, bands and
+  // the preview frame alike — and goes to the window's edges only with
+  // `duxt.landing.wide`, which the fixture turns on for one request.
+  await page.setViewportSize({ width: 2560, height: 1200 });
+  const landingWidth = async (query: string) => {
+    await page.goto(`${origin}/${query}`);
+    await hydrated(page);
+    return page.evaluate(() => ({
+      mode: document.documentElement.dataset.duxtLanding,
+      widest: Math.max(
+        ...[
+          ...document.querySelectorAll(
+            'header [class*="max-w-(--duxt-container-width)"], #duxt-main [class*="max-w-(--duxt-container-width)"]'
+          )
+        ].map((element) => element.getBoundingClientRect().width)
+      ),
+      bands: document.querySelectorAll(
+        '#duxt-main [class*="max-w-(--duxt-container-width)"]'
+      ).length
+    }));
+  };
+  const contained = await landingWidth('');
+  assert.equal(contained.mode, 'contained');
+  assert.ok(contained.bands > 0, 'the landing page draws its bands');
+  assert.ok(
+    contained.widest <= 1440,
+    `the landing page keeps the container width by default: ${JSON.stringify(contained)}`
+  );
+  const wide = await landingWidth('?fixture-landing=wide');
+  assert.equal(wide.mode, 'wide');
+  assert.ok(
+    wide.widest > 2400,
+    `with landing.wide the landing page spans the window: ${JSON.stringify(wide)}`
+  );
+  // The same on the layer's stock `90rem` token (review of #222, round 1):
+  // the setting widens the landing page on its own, not only where the site
+  // is already wide.
+  const stock = await landingWidth('?fixture-container=default');
+  assert.equal(stock.mode, 'contained');
+  assert.ok(
+    stock.widest <= 1440,
+    `on the stock token the landing page is contained: ${JSON.stringify(stock)}`
+  );
+  const stockWide = await landingWidth(
+    '?fixture-container=default&fixture-landing=wide'
+  );
+  assert.equal(stockWide.mode, 'wide');
+  assert.ok(
+    stockWide.widest > 2400,
+    `on the stock token landing.wide spans the window: ${JSON.stringify(stockWide)}`
+  );
+  console.log(
+    `Landing width: ${contained.widest}px by default, ${wide.widest}px with landing.wide on a wide site; ${stock.widest}px and ${stockWide.widest}px on the stock token; 2560px window.`
+  );
   // #184: the overview leads the release sidebar, then every release newest
   // first by semantic version, labelled `vX.Y.Z` whether or not CHANGELOG.md
   // wrote the `v`.
