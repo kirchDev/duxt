@@ -160,6 +160,30 @@ try {
   console.log(
     'Release sidebar: overview first, then every release newest first as vX.Y.Z passed.'
   );
+  // #220: the version picker only where choosing a version changes what is
+  // read. The releases and the demo changelog have no version to choose; the
+  // documentation has several.
+  const versionPicker = () =>
+    page
+      .locator('[data-duxt-sidebar-head] [data-duxt-sidebar-version]')
+      .count();
+  assert.equal(await versionPicker(), 0, 'No version picker on /releases');
+  for (const [path, expected] of [
+    ['/demo/changelog', 0],
+    ['/getting-started', 1]
+  ] as const) {
+    await page.goto(`${origin}${path}`);
+    await hydrated(page);
+    await page.locator('[data-duxt-sidebar-head]').waitFor();
+    assert.equal(
+      await versionPicker(),
+      expected,
+      `${path} ${expected ? 'keeps' : 'has no'} version picker`
+    );
+  }
+  console.log(
+    'Version picker: hidden on the releases and the changelog, kept on versioned docs.'
+  );
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${origin}/getting-started`);
   await hydrated(page);
