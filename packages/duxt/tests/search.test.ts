@@ -451,3 +451,82 @@ it.each(['rejected', 'pending'] as const)(
     );
   }
 );
+
+// #198 review round 5: widening while the background summary is still
+// building another edition's index joins that load instead of skipping it.
+it('widens into an edition the summary is still indexing', async () => {
+  const { recordEditions } = await import('../build/sources/editions');
+  const manifest = recordEditions(
+    duxtManifest([
+      { path: 'php', slug: 'php' },
+      { path: 'go', slug: 'go' }
+    ]),
+    ['php', 'go']
+  );
+  const go = manifest.find((entry) => entry.prefix === '/go')!;
+  let release!: () => void;
+  const indexing = new Promise<void>((done) => (release = done));
+  const ready = new Set<string>();
+  const loads = vi.fn();
+  path = ref('/php/install');
+  vi.stubGlobal('computed', computed);
+  vi.stubGlobal('useDuxtConfig', () => ({
+    resolvedSources: manifest,
+    editions: {
+      items: [
+        { source: 'php', label: 'PHP' },
+        { source: 'go', label: 'Go' }
+      ]
+    }
+  }));
+  vi.stubGlobal('useDuxtPath', () => path);
+  vi.stubGlobal('useDuxtCollection', () => ({ source: ref(manifest[0]) }));
+  vi.stubGlobal('useI18n', () => ({
+    locale: ref('en'),
+    fallbackLocale: ref('en')
+  }));
+  vi.stubGlobal('useSearchCollection', (collection: string) => {
+    const status = ref('idle');
+    return {
+      status,
+      init: async () => {
+        loads(collection);
+        status.value = 'loading';
+        if (collection === go.collection) await indexing;
+        status.value = 'ready';
+        ready.add(collection);
+      },
+      // An index not built yet answers nothing, as Content's does.
+      search: async () => {
+        if (!ready.has(collection)) return [];
+        const prefix = manifest.find(
+          (e) => e.collection === collection
+        )!.prefix;
+        return [hit(`${prefix}/install`)];
+      }
+    };
+  });
+  vi.stubGlobal('useFuzzySearch', () => ({ search: async () => [] }));
+  vi.stubGlobal('queryCollection', () => ({
+    select: () => ({ all: async () => [] })
+  }));
+
+  const search = useDuxtSearch();
+  await search.search('install');
+  // The summary starts indexing Go in the background, and stalls there.
+  const summary = search.countElsewhere('install');
+  await new Promise((done) => setTimeout(done, 0));
+  search.scope.value = 'all';
+  const widened = search.search('install');
+  // Time enough for a search that skipped Go to finish without it.
+  await new Promise((done) => setTimeout(done, 50));
+  release();
+  const ids = (await widened).hits.map((entry) => entry.id);
+  expect(ids).toContain('/go/install');
+  expect(ids).toContain('/php/install');
+  // Go was indexed once, by whichever caller came first.
+  expect(
+    loads.mock.calls.filter(([name]) => name === go.collection)
+  ).toHaveLength(1);
+  await summary;
+});

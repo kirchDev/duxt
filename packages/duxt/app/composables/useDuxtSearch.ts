@@ -252,12 +252,32 @@ export function useDuxtSearch() {
       ? { ...provenanceOf(entry), collection: entry.collection }
       : undefined;
 
+  /**
+   * One initialisation per collection, shared by every caller (#198). Status
+   * alone is not enough: a collection the background summary started is
+   * `loading`, and a widened search that skipped it would query an index not
+   * built yet and miss that edition. So a caller joins the one in flight. A
+   * failed one is forgotten, so the next search retries it.
+   */
+  const initialising = new Map<string, Promise<void>>();
   async function init(wanted = active.value) {
     await Promise.all(
       wanted
         .map((entry) => searches.find((search) => search.entry === entry)!)
-        .filter((search) => search.status.value === 'idle')
-        .map((search) => search.init())
+        .map((search) => {
+          const key = search.entry.collection;
+          let pending = initialising.get(key);
+          if (!pending) {
+            // Content's own `init` resolves at once for a ready collection
+            // and joins its own load in flight, so no status is skipped.
+            pending = Promise.resolve(search.init()).catch((error) => {
+              initialising.delete(key);
+              throw error;
+            });
+            initialising.set(key, pending);
+          }
+          return pending;
+        })
     );
   }
 
