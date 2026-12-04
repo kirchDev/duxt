@@ -1,5 +1,4 @@
 import type { ContentNavigationItem } from '@nuxt/content';
-import { isInside } from './version-paths';
 
 /** Pages in reading order, with non-page groups expanded into their members. */
 export function flattenedNavigationPages(
@@ -277,9 +276,10 @@ export function resolvePageIcon(
  * EACH PLACE ONCE (#219). The entries are every link of the row, menus
  * included, and a menu repeats links the row already has — the demo's menus
  * list its pages three times over. So an entry is skipped when another group
- * already leads there: the same link (the first keeps it), a page another
- * group lists, or a page under another group that is a link of its own — in
- * whichever order the row names them.
+ * already renders it: the same link (the first keeps it), or a page another
+ * group lists — in whichever order the row names them. A group that is only a
+ * link renders nothing below it, so a page under its prefix stays a group of
+ * its own: dropping it would leave that page with no link at all.
  *
  * A SECTION THE TREE HAS NO NODE FOR IS A LINK, not a group. The tree is the
  * one the reader's page is in, and an area beside it — a generated reference,
@@ -306,13 +306,11 @@ export function sidebarGroups<T extends { to?: string }>(
     });
   }
 
-  // Whether `outer` already leads to `inner`'s place. Asked of every other
-  // group rather than only the earlier ones: the row may list a page before
-  // the section it is in, and the order must not decide what is repeated.
+  // Whether `outer` already draws a link to `inner`'s place. Asked of every
+  // other group rather than only the earlier ones: the row may list a page
+  // before the section it is in, and the order must not decide what repeats.
   const covers = (outer: Group, inner: Group) =>
-    outer.items.length
-      ? !!findByPath(outer.items, inner.section.to)
-      : isInside(inner.section.to, outer.section.to);
+    !!findByPath(outer.items, inner.section.to);
 
   return candidates.filter(
     (group) =>

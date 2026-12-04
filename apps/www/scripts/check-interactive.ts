@@ -247,6 +247,8 @@ try {
     `The demo sidebar lists each group once: ${demoGroups.join(', ')}`
   );
   // The row's own order, its pages under the overview rather than beside it.
+  // The nested menu's endpoint stays an entry of its own: the OpenAPI group is
+  // only a link and draws nothing below it.
   assert.deepEqual(
     demoGroups,
     [
@@ -255,7 +257,8 @@ try {
       '/demo/bruno',
       '/demo/wiki',
       '/demo/changelog',
-      '/demo/terraform'
+      '/demo/terraform',
+      '/demo/openapi/demo/echoconsignment'
     ],
     'The demo sidebar is the area row, each entry once'
   );

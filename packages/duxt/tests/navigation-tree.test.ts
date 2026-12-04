@@ -396,6 +396,7 @@ describe('sidebarGroups', () => {
     expect(groups.map((group) => group.section.label)).toEqual([
       'Guides',
       'OpenAPI',
+      'Endpoint',
       'Reference'
     ]);
   });
@@ -410,9 +411,25 @@ describe('sidebarGroups', () => {
     ]);
 
     expect(groups.map((group) => group.section.label)).toEqual([
+      'Endpoint',
       'Guides',
       'OpenAPI'
     ]);
+  });
+
+  // Review round 2 of #219: a group that is only a link draws nothing below
+  // it, so a page under its prefix is not covered by it — in either order.
+  it.each([
+    ['child first', ['/openapi/ping', '/openapi']],
+    ['parent first', ['/openapi', '/openapi/ping']]
+  ])('keeps a page under a link-only group (%s)', (_, order) => {
+    const groups = sidebarGroups(
+      tree,
+      order.map((to) => ({ to }))
+    );
+
+    expect(groups.map((group) => group.section.to)).toEqual(order);
+    expect(groups.every((group) => group.items.length === 0)).toBe(true);
   });
 
   it('keeps a page beside an earlier group that is not inside it', () => {
