@@ -987,6 +987,41 @@ try {
   console.log(
     'Editions: a counterpart, a fallback with its notice, and the way back passed.'
   );
+
+  // Edition-aware search (#198): on a PHP page a search stays in PHP, says
+  // the other editions match too, and the toggle widens it to them.
+  await page.goto(`${origin}/php/install`);
+  await hydrated(page);
+  await page.locator('button:visible', { hasText: 'Search' }).first().click();
+  const dialog = page.getByRole('dialog');
+  await dialog
+    .locator('[data-duxt-search-chip]')
+    .filter({ hasText: 'PHP' })
+    .waitFor();
+  await dialog.locator('input').first().fill('install');
+  const options = dialog.getByRole('option');
+  await options.filter({ hasText: 'PHP edition install' }).first().waitFor();
+  await dialog.locator('[data-duxt-search-elsewhere]').waitFor();
+  assert.match(
+    (await dialog.locator('[data-duxt-search-elsewhere]').textContent()) ?? '',
+    /Go \(\d+\)/,
+    'The other editions are counted on one line'
+  );
+  assert.equal(
+    await options.filter({ hasText: 'Install Go' }).count(),
+    0,
+    'Another edition is not mixed into the results'
+  );
+  await dialog.locator('[data-duxt-search-all]').click();
+  await options.filter({ hasText: 'Install Go' }).first().waitFor();
+  assert.equal(
+    await dialog.locator('[data-duxt-search-all]').getAttribute('aria-pressed'),
+    'true'
+  );
+  await page.keyboard.press('Escape');
+  console.log(
+    'Edition search: scoped to PHP, others counted, the toggle finds Go.'
+  );
 } catch (error) {
   if (server.stderr().trim())
     console.error(server.stderr().trim().slice(-4000));
