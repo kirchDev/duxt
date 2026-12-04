@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import { chromium, type Browser } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
-import docsPathsBefore from '../tests/fixtures/docs-paths.json' with { type: 'json' };
+import { checkDocsStructure } from './docs-structure.ts';
 
 const executablePath = browserPath();
 if (!executablePath) throw new Error(missingBrowser('check:interactive'));
@@ -289,71 +289,8 @@ try {
   console.log(
     'Retired changelog URLs: the overview, a release, a missing release and a locale move with a 301; a live handler under them still answers.'
   );
-  // #223: folders are sidebar groups without index pages, and every former
-  // index URL answers with a 301 into its own folder — in English and in a
-  // translation — while no sidebar links to one. That no other page path
-  // moved is `tests/docs-structure.test.ts`'s, read off the files: this
-  // build serves a release, which may lack pages written since.
-  //
-  // The root edition is the latest RELEASE, downloaded from its tag, so a
-  // build serves the new structure only once a release carries it. Which one
-  // it serves is read off the site, never assumed: `/getting-started/
-  // introduction` exists only in the new one. There every former index URL
-  // must redirect; on an older edition none may.
-  const restructured =
-    (
-      await fetch(`${origin}/getting-started/introduction`, {
-        redirect: 'manual'
-      })
-    ).status === 200;
-  // A former index URL is a path some other path of the snapshot sits under.
-  const snapshot = docsPathsBefore as string[];
-  const formerIndexes = snapshot.filter(
-    (path) =>
-      path !== '/' && snapshot.some((other) => other.startsWith(`${path}/`))
-  );
-  assert.equal(formerIndexes.length, 23, 'the snapshot names 23 folders');
-  for (const path of formerIndexes) {
-    for (const lead of ['', '/de-DE']) {
-      const response = await fetch(`${origin}${lead}${path}`, {
-        redirect: 'manual'
-      });
-      if (!restructured) {
-        // Its own index page, or none if the folder is newer than it.
-        assert.notEqual(
-          response.status,
-          301,
-          `${lead}${path} redirects on an edition before #223`
-        );
-        continue;
-      }
-      assert.equal(response.status, 301, `${lead}${path} redirects`);
-      const location = response.headers.get('location') ?? '';
-      assert.ok(
-        location.startsWith(`${lead}${path}/`),
-        `${lead}${path} redirects into its folder, not to ${location}`
-      );
-    }
-  }
-  if (restructured) {
-    await page.goto(`${origin}/concepts/layers`);
-    await hydrated(page);
-    const sidebarTargets = await page
-      .locator('[data-duxt-sidebar] a')
-      .evaluateAll((links) =>
-        links.map((link) => new URL((link as HTMLAnchorElement).href).pathname)
-      );
-    assert.deepEqual(
-      sidebarTargets.filter((target) => formerIndexes.includes(target)),
-      [],
-      'no sidebar entry is a former index page'
-    );
-  }
-  console.log(
-    restructured
-      ? `Docs structure: all ${formerIndexes.length} former index URLs redirect into their folders, in English and German, and no sidebar entry is one.`
-      : `Docs structure: the served edition predates #223 — none of the ${formerIndexes.length} folder URLs redirects, in English and German.`
-  );
+  // #223: the migrated documentation as the build serves it.
+  await checkDocsStructure(page, origin);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${origin}/getting-started/installation`);
   await hydrated(page);
