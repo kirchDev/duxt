@@ -29,3 +29,4 @@ anterior, nunca como una edición de este.
 | [ADR-0014](/adr/0014-load-integration-contributions-only-at-build-time) | Cargar las contribuciones de integración solo durante la compilación | accepted | 2026-11-07 |
 | [ADR-0015](/adr/0015-group-alternative-sources-as-editions) | Agrupar fuentes alternativas como ediciones | accepted | 2026-12-03 |
 | [ADR-0016](/adr/0016-draw-the-core-boundary-at-what-every-site-has) | Trazar el límite del núcleo en lo que tiene todo sitio | accepted | 2026-12-02 |
+| [ADR-0017](/adr/0017-publish-the-changelog-once) | Publicar el registro de cambios una sola vez | accepted | 2026-12-04 |

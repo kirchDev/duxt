@@ -29,3 +29,4 @@ edição dele.
 | [ADR-0014](/adr/0014-load-integration-contributions-only-at-build-time) | Carregar contribuições de integração apenas na compilação | accepted | 2026-11-07 |
 | [ADR-0015](/adr/0015-group-alternative-sources-as-editions) | Agrupar fontes alternativas como edições | accepted | 2026-12-03 |
 | [ADR-0016](/adr/0016-draw-the-core-boundary-at-what-every-site-has) | Traçar o limite do núcleo no que todo o site tem | accepted | 2026-12-02 |
+| [ADR-0017](/adr/0017-publish-the-changelog-once) | Publicar o registo de alterações uma só vez | accepted | 2026-12-04 |

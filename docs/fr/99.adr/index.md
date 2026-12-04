@@ -29,3 +29,4 @@ remplace l’ancien, jamais comme une modification de celui-ci.
 | [ADR-0014](/adr/0014-load-integration-contributions-only-at-build-time) | Charger les contributions des intégrations uniquement à la compilation | accepted | 2026-11-07 |
 | [ADR-0015](/adr/0015-group-alternative-sources-as-editions) | Regrouper des sources alternatives en éditions | accepted | 2026-12-03 |
 | [ADR-0016](/adr/0016-draw-the-core-boundary-at-what-every-site-has) | Tracer la limite du cœur à ce que tout site possède | accepted | 2026-12-02 |
+| [ADR-0017](/adr/0017-publish-the-changelog-once) | Publier le journal des versions une seule fois | accepted | 2026-12-04 |
