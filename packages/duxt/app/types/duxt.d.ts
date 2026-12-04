@@ -178,6 +178,11 @@ declare global {
      * prefixes at once, and the resolver says so rather than picking one.
      */
     version?: string;
+    /**
+     * Serve this `version` without a version prefix, as a ref's `default`
+     * does — for a source on its own version axis, such as an edition.
+     */
+    default?: boolean;
     /** Shown in the version switcher and used in the URL; defaults to the ref. */
     label?: DuxtText;
     /**
@@ -423,6 +428,11 @@ declare global {
     label: DuxtText;
     /** An icon; a language is part of the stack, so `vscode-icons`. */
     icon?: string;
+    /**
+     * Where a page with no counterpart in this edition, and no parent that
+     * has one, lands: a path inside the edition. Defaults to its start page.
+     */
+    fallback?: string;
   }
 
   /** One entry of the resolved source manifest — see `duxtSourceManifest()`. */

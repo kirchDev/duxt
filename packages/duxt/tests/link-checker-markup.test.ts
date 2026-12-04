@@ -139,6 +139,7 @@ function component(
     useDuxtSheet: () => ({ open: vue.ref(false), atScope: vue.ref(false) }),
     useDuxtThemeToggle: () => ({ toggle: () => {} }),
     useDuxtVersion: () => ({ switchable: false }),
+    useDuxtEdition: () => ({ options: vue.ref([]) }),
     duxtSidebarHeadKey: Symbol('duxt-sidebar-head'),
     useRoute: () => ({ fullPath: '/demo/v1/guide' }),
     buildSheetNavigation: () => ({ entries: [], sections: [] }),

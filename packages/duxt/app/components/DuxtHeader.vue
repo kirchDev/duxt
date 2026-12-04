@@ -101,6 +101,8 @@ function entryActive(link: DuxtLink) {
 // Whether the version is something to pick or something to state — it decides
 // where the sheet puts it, so the sheet has to ask before it renders either.
 const { switchable } = useDuxtVersion();
+// Below lg the sidebar head is gone, so the sheet carries the editions (#194).
+const { options: editions } = useDuxtEdition();
 
 // A layout with a sidebar head carries search and the version there from lg
 // up, beside the tree they change. Below lg the sidebar is gone, and a page
@@ -206,6 +208,12 @@ function current(to?: string) {
             <!-- Its own strip under the header rather than beside the brand:
                  the close button owns that corner, and the version is a control
                  the reader operates, not part of the identity. -->
+            <!-- The editions above the version; with a scope they move into
+                 it with the version (#194, #197). -->
+            <div v-if="editions.length > 1 && !scopeLabel" class="border-b p-4">
+              <DuxtEditionSwitch />
+            </div>
+
             <!-- With a scope the version moves into it, beside the tree it
                  switches (#197). -->
             <div

@@ -116,6 +116,12 @@ export const pageSchema = z.object({
    */
   redirectFrom: z.array(z.string()).optional(),
   /**
+   * This page's counterpart in another edition, by edition slug, as a path
+   * inside that edition: `editions: { go: 'models' }`. For a page renamed
+   * there; one-way, and a path that is no page fails the build (#194).
+   */
+  editions: z.record(z.string(), z.string()).optional(),
+  /**
    * The Markdown as it was written.
    *
    * Content only stores it when the schema asks for it — the key is what the

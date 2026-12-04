@@ -1,0 +1,6 @@
+---
+title: Rust edition
+description: 'Rust edition fixture: the start page.'
+---
+
+The Rust edition.

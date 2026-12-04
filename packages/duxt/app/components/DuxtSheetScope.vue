@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { ContentNavigationItem } from '@nuxt/content';
-// The reader's scope in the mobile sheet (#197): the version to switch, then
-// the tree of the section being read — what the sidebar holds from `lg` up.
+// The reader's scope in the mobile sheet (#197): the edition and the version
+// to switch (#194), then the tree of the section being read — what the
+// sidebar holds from `lg` up.
 defineProps<{
   items: ContentNavigationItem[];
   groups: { section: DuxtSection; items: ContentNavigationItem[] }[];
@@ -9,10 +10,16 @@ defineProps<{
   collapsible: boolean;
   switchable: boolean;
 }>();
+
+const { options: editions } = useDuxtEdition();
 </script>
 
 <template>
   <div data-duxt-sheet-scope>
+    <div v-if="editions.length > 1" class="mb-4">
+      <DuxtEditionSwitch />
+    </div>
+
     <div v-if="switchable" class="mb-4">
       <DuxtVersion variant="block" />
     </div>

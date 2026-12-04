@@ -948,6 +948,45 @@ try {
   console.log(
     'Try-it drawer: opens, sends to /demo/echo, closes, and closing or widening aborts.'
   );
+
+  // The edition switcher (#194): a page Go does not have falls back to Go's
+  // start page, which names the missing page and links back to it.
+  await page.goto(`${origin}/php/only-php`);
+  await hydrated(page);
+  const editions = page.locator('[data-duxt-edition-switch]').first();
+  assert.equal(
+    await editions
+      .getByRole('link', { name: 'PHP' })
+      .getAttribute('aria-current'),
+    'page'
+  );
+  await editions.getByRole('link', { name: /^Go/ }).click();
+  await page.waitForURL((url) => url.pathname === '/go');
+  const notice = page.locator('[data-duxt-edition-notice]');
+  await notice.waitFor();
+  assert.match(
+    (await notice.textContent()) ?? '',
+    /Only in PHP does not exist in the Go edition/
+  );
+  await notice
+    .getByRole('link', { name: 'Back to Only in PHP in PHP' })
+    .click();
+  await page.waitForURL((url) => url.pathname === '/php/only-php');
+  assert.equal(await notice.count(), 0, 'The notice is gone on the way back');
+  // A real counterpart carries no notice.
+  await page.goto(`${origin}/php/guide/models`);
+  await hydrated(page);
+  await page
+    .locator('[data-duxt-edition-switch]')
+    .first()
+    .getByRole('link', { name: 'Go', exact: true })
+    .click();
+  await page.waitForURL((url) => url.pathname === '/go/orm/models');
+  await hydrated(page);
+  assert.equal(await notice.count(), 0, 'A counterpart is not a fallback');
+  console.log(
+    'Editions: a counterpart, a fallback with its notice, and the way back passed.'
+  );
 } catch (error) {
   if (server.stderr().trim())
     console.error(server.stderr().trim().slice(-4000));

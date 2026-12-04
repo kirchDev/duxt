@@ -63,6 +63,9 @@ const column = computed(
 
       <DuxtVersionBanner />
 
+      <!-- A switch to an edition without this page lands here (#194). -->
+      <DuxtEditionNotice />
+
       <DuxtTranslationBanner v-if="untranslated" :from="from" />
 
       <header class="mb-8 border-b pb-8">
