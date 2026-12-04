@@ -492,6 +492,12 @@ declare global {
       versioning: 'global' | 'per-version';
       localisation: 'original' | 'per-locale';
       remote: boolean;
+      /**
+       * The URL prefixes this section had per version before changelogs were
+       * published once (#220), where only its own declaration knew them —
+       * they answer with a 301 to this section.
+       */
+      retired?: string[];
       /** The declaration's own options, where it named any. */
       options?: Record<string, unknown>;
     };

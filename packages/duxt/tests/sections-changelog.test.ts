@@ -71,19 +71,18 @@ const HAND_KEPT = `# Changelog
 `;
 
 describe('the changelog type', () => {
-  it('is published per version, in the original language', () => {
-    // Every documentation version publishes the changelog it shipped with, at
-    // a route inside that version, so the switcher keeps a reader in the
-    // changelog when they change versions. It is still written once by the
-    // release tool, in whatever language the project commits in.
-    expect(changelogSectionType.versioning).toBe('per-version');
+  it('is published once, unversioned, in the original language', () => {
+    // A changelog is the list of the versions and append-only, so the default
+    // version's file already holds every release (#220). It is written once by
+    // the release tool, in whatever language the project commits in.
+    expect(changelogSectionType.versioning).toBe('global');
     expect(changelogSectionType.localisation).toBe('original');
   });
 
-  it('requires its file in every published version', () => {
-    // A version whose changelog is missing is a build error: leaving the
-    // version out, or showing another version's history there, would both
-    // publish something the version never shipped.
+  it('requires its file where it is read, in the default version', () => {
+    // Only the default version's CHANGELOG.md is read (#220), and the retired
+    // per-version URLs redirect to what it builds — so a default without it
+    // fails the build instead of redirecting to an overview nobody built.
     expect(changelogSectionType.artefact).toBe('required');
   });
 

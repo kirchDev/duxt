@@ -133,20 +133,25 @@ interface Group {
 export const changelogSectionType: DuxtSectionType = {
   parse: parseChangelog,
   /**
-   * PER VERSION, like the documentation and the API reference beside it.
+   * ONE HISTORY, NOT ONE PER VERSION (#220).
    *
-   * Every documentation version publishes the CHANGELOG.md it shipped with, at
-   * a route inside that version — `/v2.x/releases` beside `/v2.x/guides`. It
-   * used to be one global history at a version-neutral URL, and that is what
-   * made the switcher special: it could not keep a reader in the changelog
-   * when they chose another version. Each copy holds everything its own file
-   * holds, earlier releases included, which is exactly what that version knew.
+   * A changelog is the list OF the versions, and it is append-only: the default
+   * version's CHANGELOG.md already holds every release, each with its own page.
+   * Publishing a copy per version (`/v2.x/releases` beside `/v2.x/guides`, from
+   * 0d0eae8 to #220) gave the release list a version picker of its own — "which
+   * version of the releases" — and copies that each stopped at their own
+   * release. So it is built once, from the default version, at a URL with no
+   * version in it; the picker goes by the one-version rule, and the URLs the
+   * per-version copies had answer with a 301 (`retiredSections`). A
+   * non-default version without a CHANGELOG.md is no longer an error: only the
+   * default's is read.
    */
-  versioning: 'per-version',
+  versioning: 'global',
   /**
-   * REQUIRED in every published version. A version with no CHANGELOG.md is a
-   * build error: leaving the version out, or falling back to another version's
-   * history, would both publish something the version never shipped.
+   * REQUIRED where it is read — in the default version, the one copy there
+   * is. The retired per-version URLs redirect to this section, so a default
+   * without its CHANGELOG.md, remote or not, fails the build rather than
+   * sending every old link to an overview nobody built.
    */
   artefact: 'required',
   /**

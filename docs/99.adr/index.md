@@ -28,3 +28,4 @@ is written as a new ADR that supersedes the old one, never as an edit to it.
 | [ADR-0014](/adr/0014-load-integration-contributions-only-at-build-time) | Load integration contributions only at build time | accepted | 2026-11-07 |
 | [ADR-0015](/adr/0015-group-alternative-sources-as-editions) | Group alternative sources as editions | accepted | 2026-12-03 |
 | [ADR-0016](/adr/0016-draw-the-core-boundary-at-what-every-site-has) | Draw the core boundary at what every site has | accepted | 2026-12-02 |
+| [ADR-0017](/adr/0017-publish-the-changelog-once) | Publish the changelog once | accepted | 2026-12-04 |

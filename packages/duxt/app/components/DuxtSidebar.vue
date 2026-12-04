@@ -5,13 +5,18 @@
 // from the tree they change.
 const props = defineProps<{ label?: string }>();
 
-const duxt = useDuxtConfig();
 const { data: navigation } = await useDuxtNavigation();
 const { items, groups, picker, current, collapsible, controls } =
   useDuxtSidebar(navigation);
 // The editions this page is in (#194), above the version: an edition has
 // versions of its own.
 const { options: editions } = useDuxtEdition();
+// The version picker only where choosing one changes what is read (#220). An
+// unversioned section — the releases, a changelog, a reference with a single
+// version — showed the site's version with nothing to pick, and a picker on
+// the list of releases reads as "which version of the releases". The mobile
+// sheet already asks the same question.
+const { switchable } = useDuxtVersion();
 </script>
 
 <template>
@@ -35,7 +40,9 @@ const { options: editions } = useDuxtEdition();
       <template v-if="controls">
         <DuxtSearch />
 
-        <DuxtVersion v-if="duxt.version" variant="block" />
+        <div v-if="switchable" data-duxt-sidebar-version>
+          <DuxtVersion variant="block" />
+        </div>
       </template>
     </div>
 

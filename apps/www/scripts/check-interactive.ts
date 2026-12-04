@@ -160,6 +160,79 @@ try {
   console.log(
     'Release sidebar: overview first, then every release newest first as vX.Y.Z passed.'
   );
+  // #220: the version picker only where choosing a version changes what is
+  // read. The releases and the demo changelog have no version to choose; the
+  // documentation has several.
+  const versionPicker = () =>
+    page
+      .locator('[data-duxt-sidebar-head] [data-duxt-sidebar-version]')
+      .count();
+  assert.equal(await versionPicker(), 0, 'No version picker on /releases');
+  for (const [path, expected] of [
+    ['/demo/changelog', 0],
+    ['/getting-started', 1]
+  ] as const) {
+    await page.goto(`${origin}${path}`);
+    await hydrated(page);
+    await page.locator('[data-duxt-sidebar-head]').waitFor();
+    assert.equal(
+      await versionPicker(),
+      expected,
+      `${path} ${expected ? 'keeps' : 'has no'} version picker`
+    );
+  }
+  console.log(
+    'Version picker: hidden on the releases and the changelog, kept on versioned docs.'
+  );
+  // #220: the changelog is built once, and the URLs its per-version copies
+  // had answer with a 301 — the same release, or the overview where the
+  // changelog has no such page — keeping the reader's locale.
+  await page.goto(`${origin}/demo/changelog`);
+  await hydrated(page);
+  const release = await page
+    .locator('main a[href^="/demo/changelog/"]')
+    .first()
+    .getAttribute('href');
+  assert.ok(release, 'The demo changelog lists a release page');
+  const moved = async (from: string) => {
+    const response = await fetch(`${origin}${from}`, { redirect: 'manual' });
+    return [response.status, response.headers.get('location')];
+  };
+  const releaseSlug = release.slice('/demo/changelog'.length);
+  for (const [from, to] of [
+    ['/demo/v2.x/changelog', '/demo/changelog'],
+    [`/demo/v1.x/changelog${releaseSlug}`, release],
+    ['/demo/main/changelog/no-such-release', '/demo/changelog'],
+    [`/de-DE/demo/v2.x/changelog${releaseSlug}`, `/de-DE${release}`],
+    ['/demo/v2.x/changelog-flat', '/demo/changelog-flat'],
+    ['/main/releases', '/releases'],
+    // The whole query, a nested `?` included (review of #220, round 4).
+    [
+      '/demo/v2.x/changelog?return=/guide?tab=go&src=legacy',
+      '/demo/changelog?return=/guide?tab=go&src=legacy'
+    ]
+  ]) {
+    assert.deepEqual(await moved(from!), [301, to], `${from} moves to ${to}`);
+  }
+  assert.equal(
+    (await fetch(`${origin}/demo/v2.x`, { redirect: 'manual' })).status,
+    200,
+    'The versioned docs beside the retired changelog still serve'
+  );
+  // A live handler under a retired prefix keeps answering (review of #220,
+  // round 2), between the overview and the releases that redirect.
+  const feed = await fetch(`${origin}/demo/v2.x/changelog/feed.json`, {
+    redirect: 'manual'
+  });
+  assert.equal(
+    feed.status,
+    200,
+    'The live handler under the retired changelog prefix still answers'
+  );
+  assert.match(await feed.text(), /retired changelog prefix/);
+  console.log(
+    'Retired changelog URLs: the overview, a release, a missing release and a locale move with a 301; a live handler under them still answers.'
+  );
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${origin}/getting-started`);
   await hydrated(page);

@@ -68,10 +68,10 @@ export function versionChoices(
   current: DuxtResolvedSource | undefined,
   configured: DuxtLink[] | undefined
 ): DuxtLink[] {
-  // A GLOBAL generated section has no version of its own and serves one URL,
-  // so every entry would move the reader off it. A per-version one — the API
-  // reference, the changelog — is scoped below like any other artefact, which
-  // is what keeps a reader in it when they change versions.
+  // A GLOBAL generated section — the changelog (#220) — has no version of its
+  // own and serves one URL, so every entry would move the reader off it. A
+  // per-version one — the API reference — is scoped below like any other
+  // artefact, which is what keeps a reader in it when they change versions.
   if (current?.generated?.versioning === 'global') return [];
 
   const context = current;

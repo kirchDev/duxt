@@ -187,8 +187,8 @@ export const siteSources = [
     refs: [{ tag: 'v0.2.6', default: true }]
   },
   // Generated sections use the same default prefix but do not publish a
-  // second Markdown collection there. Their declarations own the four
-  // edition-specific artefacts, the API reference's and the changelogs'.
+  // second Markdown collection there. Their declarations own the API
+  // reference's four edition-specific artefacts and the one changelog.
   {
     path: 'apps/www/demo/docs',
     slug: 'demo',
@@ -196,10 +196,10 @@ export const siteSources = [
     content: false,
     origin: { repo: 'kirchDev/duxt', ref: 'main' },
     generated: [
-      // An OpenAPI document, published as reference pages. `per-version`
-      // like the changelogs below, but `per-locale` where they keep the
+      // An OpenAPI document, published as reference pages. `per-version`,
+      // unlike the changelogs below, and `per-locale` where they keep the
       // original language — the two policies the registry exists to make
-      // parameters, one shared and one taking opposite values.
+      // parameters, both taking opposite values here.
       //
       // No `locales` map: this site translates its prose and not its
       // (invented) API, so the reference is built once from the default
@@ -280,18 +280,9 @@ export const siteSources = [
         path: 'apps/www/demo/CHANGELOG.md',
         label: 'Changelog',
         slug: 'changelog',
-        navigation: 'sections',
-        // PER VERSION, like the OpenAPI reference above: every demo
-        // edition publishes its changelog at a route of its own, so the
-        // switcher keeps a reader in the changelog when they change
-        // versions. The editions are one fixture file, which is the demo's
-        // stand-in for a changelog per ref.
-        versions: [
-          { version: 'main', status: 'upcoming' },
-          { version: 'v3.x', default: true },
-          { version: 'v2.x', status: 'deprecated' },
-          { version: 'v1.x', status: 'eol' }
-        ]
+        navigation: 'sections'
+        // ONE HISTORY, no versions (#220): a changelog is built once, and the
+        // demo's `/demo/v2.x/changelog` and the like answer with a 301 to it.
       },
       // Keep the full-file rendering available as a second demo.
       {
@@ -300,18 +291,9 @@ export const siteSources = [
         label: 'Changelog (flat)',
         slug: 'changelog-flat',
         navigation: false,
-        options: { granularity: 'flat' },
-        // PER VERSION, like the OpenAPI reference above: every demo
-        // edition publishes its changelog at a route of its own, so the
-        // switcher keeps a reader in the changelog when they change
-        // versions. The editions are one fixture file, which is the demo's
-        // stand-in for a changelog per ref.
-        versions: [
-          { version: 'main', status: 'upcoming' },
-          { version: 'v3.x', default: true },
-          { version: 'v2.x', status: 'deprecated' },
-          { version: 'v1.x', status: 'eol' }
-        ]
+        options: { granularity: 'flat' }
+        // ONE HISTORY, no versions (#220): a changelog is built once, and the
+        // demo's `/demo/v2.x/changelog` and the like answer with a 301 to it.
       }
     ]
   }
