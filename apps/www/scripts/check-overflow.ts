@@ -557,6 +557,19 @@ async function mobile(browser: Browser, width: number): Promise<string[]> {
       await page.locator('[data-duxt-context-scope]').click();
       await page.locator('[data-duxt-sheet-scope]').waitFor();
       await expectFits(doc, 'scope sheet', '[data-slot="sheet-content"]');
+      // #221: the version picker in the sheet is one line, the height of
+      // the search field (`h-8`) beside the sidebar's on a wide screen.
+      const picker = await page
+        .locator('[data-duxt-sheet-scope] [data-duxt-version-trigger]')
+        .evaluate((element) => element.getBoundingClientRect().height)
+        .catch(() => undefined);
+      if (picker !== 32)
+        failures.push(
+          at(
+            doc,
+            `draws the sheet's version picker ${picker}px tall, not 32px.`
+          )
+        );
       await page.keyboard.press('Escape');
     }
 
