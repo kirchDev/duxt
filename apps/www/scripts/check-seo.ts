@@ -98,7 +98,8 @@ async function main() {
           ...(await checkRemovedVersionPages()),
           ...(await checkSocial()),
           ...(await checkSchemaOrg()),
-          ...(await checkWikiSeo())
+          ...(await checkWikiSeo()),
+          ...(await checkEditions())
         ];
       })()
     ]);
@@ -500,5 +501,60 @@ async function checkWikiSeo() {
       failures.push(`${route}: wiki translation indexing state`);
     document.defaultView?.close();
   }
+  return failures;
+}
+
+/**
+ * Each edition is its own content (#198): the default version of EVERY
+ * edition is in the sitemap and indexable, its canonical is its own, and an
+ * older version's canonical stays inside its edition — never across to
+ * another one. `noindex` stays a matter of versions within an edition.
+ */
+async function checkEditions(): Promise<string[]> {
+  const failures: string[] = [];
+
+  const response = await fetch(`${ORIGIN}/__sitemap__/en-GB.xml`, {
+    signal: AbortSignal.timeout(TIMEOUT)
+  });
+  if (!response.ok)
+    return [`sitemap: /__sitemap__/en-GB.xml answered HTTP ${response.status}`];
+  const sitemap = await response.text();
+  const listed = new Set(
+    [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(
+      (match) => new URL(match[1]!).pathname.replace(/\/$/, '') || '/'
+    )
+  );
+  for (const route of ['/php/install', '/go/install', '/rust/install'])
+    if (!listed.has(route))
+      failures.push(
+        `sitemap: the default version of an edition is missing: ${route}`
+      );
+  for (const route of ['/go/v1/install', '/rust/0.x'])
+    if (listed.has(route))
+      failures.push(
+        `sitemap: a non-default edition version is listed: ${route}`
+      );
+
+  for (const [route, canonical, noindex] of [
+    ['/php/install', '/php/install', false],
+    ['/go/install', '/go/install', false],
+    ['/rust/install', '/rust/install', false],
+    ['/go/v1/install', '/go/install', true]
+  ] as const) {
+    const document = await head(route);
+    const href = document
+      .querySelector('link[rel="canonical"]')
+      ?.getAttribute('href');
+    // The canonical carries the pinned production origin, not this server's.
+    if (!href || new URL(href).pathname !== canonical)
+      failures.push(
+        `${route}: an edition page's canonical must be ${canonical}, got ${href ?? '(none)'}`
+      );
+    if (Boolean(meta(document, 'robots')?.includes('noindex')) !== noindex)
+      failures.push(
+        `${route}: ${noindex ? 'an older edition version must carry noindex' : "an edition's default version must be indexable"}`
+      );
+  }
+
   return failures;
 }

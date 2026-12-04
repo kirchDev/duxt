@@ -91,6 +91,13 @@ export interface DuxtSearchRecord {
   /** The version label, where the source has versions at all. */
   version?: string;
   /**
+   * The edition this record belongs to — the `slug` of its source in
+   * `duxt.editions` — on a site that groups alternative sources as editions.
+   * Absent everywhere else, so a payload without editions reads exactly as it
+   * did. A provider filters on it to keep a search inside one edition (#198).
+   */
+  edition?: string;
+  /**
    * The language the CONTENT is in — not the interface language a reader
    * happens to be browsing in.
    *
@@ -349,6 +356,7 @@ export function duxtSearchRecords(
             content: section.content,
             source,
             ...(entry.version ? { version: entry.version } : {}),
+            ...(entry.edition ? { edition: entry.edition } : {}),
             locale
           })
         );

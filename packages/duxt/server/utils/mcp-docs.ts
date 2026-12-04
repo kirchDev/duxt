@@ -623,6 +623,44 @@ export const duxtUnknownScope = (prefix: string) => ({
   isError: true
 });
 
+/**
+ * The sources an `edition` filter leaves (#198): one edition's sources, by the
+ * `slug` it is declared under in `duxt.editions`, or every source when none
+ * was asked for. `undefined` when the site has no such edition, which the tool
+ * reports rather than answering with an empty listing.
+ */
+export function duxtEditionSources(
+  sources: DuxtResolvedSource[],
+  edition: string | undefined
+): DuxtResolvedSource[] | undefined {
+  if (edition === undefined) return sources;
+  const kept = sources.filter((source) => source.edition === edition);
+  return kept.length ? kept : undefined;
+}
+
+/** What a tool says about an edition the site does not have. */
+export const duxtUnknownEdition = (
+  edition: string,
+  sources: DuxtResolvedSource[]
+) => {
+  const known = [
+    ...new Set(sources.map((source) => source.edition).filter(Boolean))
+  ];
+  return {
+    content: [
+      {
+        type: 'text' as const,
+        text:
+          `This site has no edition "${edition}". ` +
+          (known.length
+            ? `Its editions are: ${known.join(', ')}.`
+            : 'It does not group its sources as editions; omit `edition`.')
+      }
+    ],
+    isError: true
+  };
+};
+
 /** What a listing says when handed a cursor it cannot have issued. */
 export const duxtBadCursor = (cursor: string) => ({
   content: [

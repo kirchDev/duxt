@@ -8,7 +8,9 @@ import {
   duxtPageLine,
   duxtScope,
   duxtScopedPage,
+  duxtEditionSources,
   duxtSources,
+  duxtUnknownEdition,
   duxtUnknownScope,
   duxtValidCursor
 } from '../../utils/mcp-docs';
@@ -50,18 +52,29 @@ export default defineMcpTool({
       .max(DUXT_PAGE_MAX)
       .default(DUXT_PAGE_SIZE)
       .describe(`How many pages to return, at most ${DUXT_PAGE_MAX}`),
+    edition: z
+      .string()
+      .optional()
+      .describe(
+        'On a site with editions (the same documentation for another language ' +
+          'or stack), keep to one: its slug, for example php or go. ' +
+          'Omit for every edition.'
+      ),
     cursor: z
       .string()
       .optional()
       .describe('`nextCursor` from a previous call, to continue the listing')
   },
 
-  async handler({ prefix, limit, cursor }) {
+  async handler({ prefix, limit, edition, cursor }) {
     if (cursor && !duxtValidCursor(cursor)) return duxtBadCursor(cursor);
 
     const event = duxtMcpEvent();
     const setup = duxtLocaleSetup(event);
-    const scope = duxtScope(prefix, duxtSources(), setup);
+    const all = duxtSources();
+    const pool = duxtEditionSources(all, edition);
+    if (!pool) return duxtUnknownEdition(edition!, all);
+    const scope = duxtScope(prefix, pool, setup);
     if (!scope) return duxtUnknownScope(prefix!);
 
     const { items, nextCursor } = await duxtScopedPage(

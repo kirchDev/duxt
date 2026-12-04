@@ -30,6 +30,7 @@ beforeEach(() =>
 );
 
 vi.mock('#imports', () => ({
+  useDuxtPath: () => ({ value: '/' }),
   useRuntimeConfig: () => ({
     public: {
       i18n: { defaultLocale: state.defaultLocale },
