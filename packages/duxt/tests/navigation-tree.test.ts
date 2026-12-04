@@ -366,14 +366,84 @@ describe('sidebarGroups', () => {
     ]);
   });
 
-  it('drops a section the tree has no node for, and one without a link', () => {
+  it('keeps a section the tree has no node for as a link, and drops one without a link', () => {
     const groups = sidebarGroups(tree, [
-      { label: 'Gone', to: '/gone' },
+      { label: 'OpenAPI', to: '/openapi' },
       { label: 'Menu only' },
       { label: 'Guides', to: '/guides' }
     ]);
 
-    expect(groups.map((group) => group.section.label)).toEqual(['Guides']);
+    expect(
+      groups.map((group) => [group.section.label, group.items.length])
+    ).toEqual([
+      ['OpenAPI', 0],
+      ['Guides', 2]
+    ]);
+  });
+
+  // #219: the row's menus repeat its links, and each became a group of its own.
+  it('lists each place once, however often the row links it', () => {
+    const groups = sidebarGroups(tree, [
+      { label: 'Guides', to: '/guides' },
+      { label: 'OpenAPI', to: '/openapi' },
+      { label: 'Install', to: '/guides/install' },
+      { label: 'Guides again', to: '/guides' },
+      { label: 'Endpoint', to: '/openapi/ping' },
+      { label: 'OpenAPI again', to: '/openapi' },
+      { label: 'Reference', to: '/reference' }
+    ]);
+
+    expect(groups.map((group) => group.section.label)).toEqual([
+      'Guides',
+      'OpenAPI',
+      'Endpoint',
+      'Reference'
+    ]);
+  });
+
+  // Review of #219: the order of the row must not decide what repeats.
+  it('lists a page once when the row names it before its section', () => {
+    const groups = sidebarGroups(tree, [
+      { label: 'Install', to: '/guides/install' },
+      { label: 'Endpoint', to: '/openapi/ping' },
+      { label: 'Guides', to: '/guides' },
+      { label: 'OpenAPI', to: '/openapi' }
+    ]);
+
+    expect(groups.map((group) => group.section.label)).toEqual([
+      'Endpoint',
+      'Guides',
+      'OpenAPI'
+    ]);
+  });
+
+  // Review round 2 of #219: a group that is only a link draws nothing below
+  // it, so a page under its prefix is not covered by it — in either order.
+  it.each([
+    ['child first', ['/openapi/ping', '/openapi']],
+    ['parent first', ['/openapi', '/openapi/ping']]
+  ])('keeps a page under a link-only group (%s)', (_, order) => {
+    const groups = sidebarGroups(
+      tree,
+      order.map((to) => ({ to }))
+    );
+
+    expect(groups.map((group) => group.section.to)).toEqual(order);
+    expect(groups.every((group) => group.items.length === 0)).toBe(true);
+  });
+
+  it('keeps a page beside an earlier group that is not inside it', () => {
+    const groups = sidebarGroups(tree, [
+      { label: 'Guides', to: '/guides' },
+      { label: 'Guides old', to: '/guides-old' },
+      { label: 'About', to: '/about' }
+    ]);
+
+    expect(groups.map((group) => group.section.label)).toEqual([
+      'Guides',
+      'Guides old',
+      'About'
+    ]);
   });
 
   it('keeps a single-page section as a group holding that page', () => {

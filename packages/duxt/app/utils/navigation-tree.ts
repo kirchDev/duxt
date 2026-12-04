@@ -273,16 +273,47 @@ export function resolvePageIcon(
  * its own, in the order `sections` lists them, each holding what that
  * section's sidebar would have held on its own.
  *
- * A section the tree has no node for drops out instead of drawing an empty
- * heading — a section in another edition, or one whose pages a locale lacks.
+ * EACH PLACE ONCE (#219). The entries are every link of the row, menus
+ * included, and a menu repeats links the row already has — the demo's menus
+ * list its pages three times over. So an entry is skipped when another group
+ * already renders it: the same link (the first keeps it), or a page another
+ * group lists — in whichever order the row names them. A group that is only a
+ * link renders nothing below it, so a page under its prefix stays a group of
+ * its own: dropping it would leave that page with no link at all.
+ *
+ * A SECTION THE TREE HAS NO NODE FOR IS A LINK, not a group. The tree is the
+ * one the reader's page is in, and an area beside it — a generated reference,
+ * a second source nested under the same prefix — has no node there. The row
+ * has already dropped every entry the reader's own edition lacks
+ * (`sectionsInEdition`), so what is left is a real place, and dropping it left
+ * the demo's OpenAPI, Bruno, changelog and Terraform areas unreachable from the
+ * sidebar. Such a group has no items; its heading is the link.
  */
 export function sidebarGroups<T extends { to?: string }>(
   tree: ContentNavigationItem[],
   sections: readonly T[]
 ): { section: T; items: ContentNavigationItem[] }[] {
-  return sections.flatMap((section) =>
-    section.to && findByPath(tree, section.to)
-      ? [{ section, items: sectionItems(tree, section.to, section.to) }]
-      : []
+  type Group = { section: T & { to: string }; items: ContentNavigationItem[] };
+
+  const candidates: Group[] = [];
+  for (const section of sections) {
+    const to = section.to;
+    if (!to || candidates.some((group) => group.section.to === to)) continue;
+
+    candidates.push({
+      section: section as T & { to: string },
+      items: findByPath(tree, to) ? sectionItems(tree, to, to) : []
+    });
+  }
+
+  // Whether `outer` already draws a link to `inner`'s place. Asked of every
+  // other group rather than only the earlier ones: the row may list a page
+  // before the section it is in, and the order must not decide what repeats.
+  const covers = (outer: Group, inner: Group) =>
+    !!findByPath(outer.items, inner.section.to);
+
+  return candidates.filter(
+    (group) =>
+      !candidates.some((other) => other !== group && covers(other, group))
   );
 }

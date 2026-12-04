@@ -83,16 +83,27 @@ const headerOffset = '3.75rem';
         </div>
       </div>
 
-      <main
-        id="duxt-main"
-        tabindex="-1"
-        class="mx-auto flex w-full min-w-0 max-w-5xl flex-1 outline-none"
+      <!-- The footer belongs to the content column, beside the sidebar rather
+           than under it (#219). Under it, the footer ended the row the sticky
+           sidebar hangs in, so it pushed the sidebar up the moment it scrolled
+           into view — on a short page, after a few hundred pixels. The row now
+           runs to the bottom of the page and the sidebar stays put. The row
+           already pads the column, so the footer's own inline padding goes. -->
+      <div
+        data-duxt-content-column
+        class="flex min-w-0 flex-1 flex-col [&>footer>div]:px-0"
       >
-        <slot />
-      </main>
-    </div>
+        <main
+          id="duxt-main"
+          tabindex="-1"
+          class="mx-auto flex w-full min-w-0 max-w-5xl flex-1 outline-none"
+        >
+          <slot />
+        </main>
 
-    <DuxtFooter />
+        <DuxtFooter />
+      </div>
+    </div>
 
     <!-- One toaster per layout: toast() needs a mounted target to draw into. -->
     <UiToaster position="bottom-right" />
