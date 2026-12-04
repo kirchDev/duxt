@@ -310,7 +310,14 @@ it('keeps to the current edition and counts the others', async () => {
   // A source of no edition stays in reach.
   expect(ids).toContain('/shared/install');
   expect(ids.some((id) => id.startsWith('/go/'))).toBe(false);
-  expect(scoped.elsewhere).toEqual([{ edition: 'go', label: 'Go', count: 2 }]);
+  expect(scoped.elsewhere).toEqual([
+    { edition: 'go', label: 'Go', count: 2, capped: false }
+  ]);
+  // The limit caps each collection's list: a full one is a lower bound.
+  const capped = await search.search('install', 2);
+  expect(capped.elsewhere).toEqual([
+    { edition: 'go', label: 'Go', count: 2, capped: true }
+  ]);
 
   search.scope.value = 'all';
   const all = await search.search('install');
@@ -367,5 +374,57 @@ it('leaves the landing page unscoped', async () => {
     '/go/install',
     '/php/install'
   ]);
+  expect(found.elsewhere).toEqual([]);
+});
+
+// #198 review round 3: another edition failing to answer leaves the results
+// of the edition being read intact; only the summary line is lost.
+it('keeps the scoped results when another edition fails', async () => {
+  const { recordEditions } = await import('../build/sources/editions');
+  const manifest = recordEditions(
+    duxtManifest([
+      { path: 'php', slug: 'php' },
+      { path: 'go', slug: 'go' }
+    ]),
+    ['php', 'go']
+  );
+  const go = manifest.find((entry) => entry.prefix === '/go')!;
+  path = ref('/php/install');
+  vi.stubGlobal('computed', computed);
+  vi.stubGlobal('useDuxtConfig', () => ({
+    resolvedSources: manifest,
+    editions: {
+      items: [
+        { source: 'php', label: 'PHP' },
+        { source: 'go', label: 'Go' }
+      ]
+    }
+  }));
+  vi.stubGlobal('useDuxtPath', () => path);
+  vi.stubGlobal('useDuxtCollection', () => ({ source: ref(manifest[0]) }));
+  vi.stubGlobal('useI18n', () => ({
+    locale: ref('en'),
+    fallbackLocale: ref('en')
+  }));
+  vi.stubGlobal('useSearchCollection', (collection: string) => ({
+    status: ref('idle'),
+    init: async () => {},
+    search: async () => {
+      if (collection === go.collection) throw new Error('unavailable');
+      return [hit('/php/install')];
+    }
+  }));
+  vi.stubGlobal('useFuzzySearch', () => ({ search: async () => [] }));
+  vi.stubGlobal('queryCollection', (collection: string) => ({
+    select: () => ({
+      all: async () => {
+        if (collection === go.collection) throw new Error('unavailable');
+        return [];
+      }
+    })
+  }));
+
+  const found = await useDuxtSearch().search('install');
+  expect(found.hits.map((entry) => entry.id)).toEqual(['/php/install']);
   expect(found.elsewhere).toEqual([]);
 });

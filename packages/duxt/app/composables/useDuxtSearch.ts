@@ -18,6 +18,11 @@ export interface DuxtSearchElsewhere {
   edition: string;
   label: string;
   count: number;
+  /**
+   * True when a collection filled the per-collection limit, so `count` is a
+   * lower bound ("20+"), not the total.
+   */
+  capped: boolean;
 }
 
 /** A hit, with the source it came out of. */
@@ -290,9 +295,11 @@ export function useDuxtSearch() {
     await init(wanted);
     const lists = await fullText(wanted, term, limit);
     const counts = new Map<string, number>();
+    const capped = new Set<string>();
     lists.forEach((list, index) => {
       const slug = wanted[index]!.edition!;
       counts.set(slug, (counts.get(slug) ?? 0) + list.length);
+      if (list.length >= limit) capped.add(slug);
     });
     return (duxt.editions?.items ?? []).flatMap((item) => {
       const count = counts.get(item.source) ?? 0;
@@ -301,7 +308,8 @@ export function useDuxtSearch() {
             {
               edition: item.source,
               label: asText(item.label) ?? item.source,
-              count
+              count,
+              capped: capped.has(item.source)
             }
           ]
         : [];
@@ -323,7 +331,10 @@ export function useDuxtSearch() {
     await init(active.value);
     const [found, others] = await Promise.all([
       searchIn(active.value, term, limit),
-      countElsewhere(term, limit)
+      // The summary is a courtesy: an edition that cannot be searched — a
+      // failed inventory or collection — must not take the results of the
+      // edition being read down with it.
+      countElsewhere(term, limit).catch(() => [])
     ]);
     return { ...found, elsewhere: others };
   }

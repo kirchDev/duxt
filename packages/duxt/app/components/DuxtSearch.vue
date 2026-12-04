@@ -120,7 +120,9 @@ const scopeLabel = computed(() =>
 
 /** `Go (2), Rust (1)` — the other editions' hits, counted. */
 const elsewhereText = computed(() =>
-  elsewhere.value.map((entry) => `${entry.label} (${entry.count})`).join(', ')
+  elsewhere.value
+    .map((entry) => `${entry.label} (${entry.count}${entry.capped ? '+' : ''})`)
+    .join(', ')
 );
 
 const sections = computed(() => duxt.sections ?? []);
