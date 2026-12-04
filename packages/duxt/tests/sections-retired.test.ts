@@ -180,6 +180,35 @@ describe('retired per-version changelogs (#220)', () => {
     expect(retiredSectionRedirect(path, retired, ['de-DE'])).toBe(target);
   });
 
+  it('leaves a path a live handler answers alone', () => {
+    // Review of #220, round 2: a feed under a retired prefix.
+    expect(
+      retiredSectionRedirect(
+        '/v1.x/releases/feed.json',
+        retired,
+        [],
+        ['/v1.x/releases/feed.json']
+      )
+    ).toBeUndefined();
+    expect(
+      retiredSectionRedirect(
+        '/v1.x/releases/feed/v2',
+        retired,
+        [],
+        ['/v1.x/releases/feed/**']
+      )
+    ).toBeUndefined();
+    // The handler takes only its own route: the rest still moves.
+    expect(
+      retiredSectionRedirect(
+        '/v1.x/releases/v1-0-0',
+        retired,
+        [],
+        ['/v1.x/releases/feed.json']
+      )
+    ).toBe('/releases/v1-0-0');
+  });
+
   it.each([
     '/releases',
     '/v1.x/guide',

@@ -145,6 +145,48 @@ describe('resolveGeneratedSections', () => {
     expect(generated[0]!.isDefault).toBe(true);
   });
 
+  it("records a generated-only source's other refs as retired (#220)", () => {
+    // Review of #220, round 2: with `content: false` no docs entry carries
+    // the old refs, so the changelog itself remembers where it used to be.
+    const generated = resolveGeneratedSections(
+      [
+        {
+          repo: 'acme/docs',
+          path: 'docs',
+          content: false,
+          refs: [{ branch: 'v2', default: true }, 'v1'],
+          generated: [{ ...section, type: 'changelog' }]
+        }
+      ],
+      {},
+      { changelog: changelogSectionType }
+    );
+
+    expect(generated).toHaveLength(1);
+    expect(generated[0]).toMatchObject({
+      prefix: '/releases',
+      ref: 'v2',
+      generated: { retired: ['/v1/releases'] }
+    });
+  });
+
+  it('records no retired prefix for another global type', () => {
+    const generated = resolveGeneratedSections(
+      [
+        {
+          repo: 'acme/docs',
+          path: 'docs',
+          refs: ['main', 'v1.x'],
+          generated: [section]
+        }
+      ],
+      {},
+      types()
+    );
+
+    expect(generated[0]!.generated?.retired).toBeUndefined();
+  });
+
   it('builds a changelog that still names versions once, recording the others', () => {
     // A declaration written while changelogs were per version (#220): it is
     // built from the version it names as default, and the rest are retired.

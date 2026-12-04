@@ -20,7 +20,8 @@ export default defineEventHandler((event) => {
   const target = retiredSectionRedirect(
     path,
     retired.sections,
-    retired.locales
+    retired.locales,
+    retired.reserved
   );
   if (!target) return;
 

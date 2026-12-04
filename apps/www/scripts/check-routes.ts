@@ -268,6 +268,19 @@ export const DEPLOYMENT_ROUTES: readonly DeploymentRoute[] = [
     handlers: ['/demo/echo', '/demo/echo/**:path']
   },
   {
+    route: '/demo/v2.x/changelog/feed.json',
+    method: 'ANY',
+    delivery: 'worker',
+    d1: false,
+    why:
+      'A fixture: a live handler under a prefix the per-version changelog ' +
+      'used to have, which the retired-changelog redirects (#220) must leave ' +
+      'alone. It answers a constant and reads nothing.',
+    fallback: 'None: every request runs.',
+    probes: ['demo/v2.x/changelog/feed.json'],
+    handlers: ['/demo/v2.x/changelog/feed.json']
+  },
+  {
     route: '/robots.txt',
     method: 'GET',
     delivery: 'worker',

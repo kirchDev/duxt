@@ -619,12 +619,23 @@ export function resolveGeneratedSections(
           const artefact = named
             ? (artefactFor({ ...declared, ...named }, base.entry) ?? base.path)
             : base.path;
-          const retired = legacy
-            ?.filter((entry) => entry !== legacyDefault)
-            .map(
-              (entry) =>
-                `${base.entry.prefix}/${slugify(entry.version)}/${slug}`
-            );
+          // The versions it used to be built at: the ones its declaration
+          // names, and the source's own other refs (review of #220, round 2)
+          // — for a `content: false` source those refs are in no manifest
+          // entry, so this is the only place that still knows them.
+          const retired = [
+            ...(legacy
+              ?.filter((entry) => entry !== legacyDefault)
+              .map(
+                (entry) =>
+                  `${base.entry.prefix}/${slugify(entry.version)}/${slug}`
+              ) ?? []),
+            ...(declared.type === 'changelog' && type.versioning === 'global'
+              ? retiredRefPrefixes(source, resolved, expanded).map(
+                  (prefix) => `${prefix}/${slug}`
+                )
+              : [])
+          ];
 
           const prefix = `${base.entry.prefix}${segments}/${slug}`;
           const claim = `${base.entry.locale ?? ''}|${prefix}`;
@@ -711,7 +722,7 @@ export function resolveGeneratedSections(
               versioning: type.versioning,
               localisation: type.localisation,
               remote: base.remote,
-              ...(retired?.length ? { retired } : {}),
+              ...(retired.length ? { retired: [...new Set(retired)] } : {}),
               // Only when the site named some: an empty object where there was
               // `undefined` is a different value in the manifest every page
               // ships, and this one changes on no site that declares nothing.
@@ -738,6 +749,26 @@ export function resolveGeneratedSections(
  * is one global history, an API reference genuinely is per version, and both
  * are then ordinary answers rather than special cases.
  */
+/**
+ * The prefixes a source's OTHER refs are served at, in its default language —
+ * where a changelog built once used to be built per version too (#220).
+ */
+function retiredRefPrefixes(
+  source: DuxtSource,
+  resolved: DuxtResolvedSource[],
+  expanded: ReturnType<typeof expandSources>
+): string[] {
+  return resolved
+    .filter(
+      (entry, index) =>
+        expanded[index]!.source === source &&
+        entry.isDefaultLocale &&
+        entry.version &&
+        !entry.isDefault
+    )
+    .map((entry) => entry.prefix);
+}
+
 function basesFor(
   source: DuxtSource,
   resolved: DuxtResolvedSource[],

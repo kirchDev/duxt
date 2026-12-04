@@ -214,8 +214,19 @@ try {
     200,
     'The versioned docs beside the retired changelog still serve'
   );
+  // A live handler under a retired prefix keeps answering (review of #220,
+  // round 2), between the overview and the releases that redirect.
+  const feed = await fetch(`${origin}/demo/v2.x/changelog/feed.json`, {
+    redirect: 'manual'
+  });
+  assert.equal(
+    feed.status,
+    200,
+    'The live handler under the retired changelog prefix still answers'
+  );
+  assert.match(await feed.text(), /retired changelog prefix/);
   console.log(
-    'Retired changelog URLs: the overview, a release, a missing release and a locale move with a 301.'
+    'Retired changelog URLs: the overview, a release, a missing release and a locale move with a 301; a live handler under them still answers.'
   );
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${origin}/getting-started`);

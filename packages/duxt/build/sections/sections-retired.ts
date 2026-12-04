@@ -127,8 +127,14 @@ export function retiredSections(
 export function retiredSectionRedirect(
   path: string,
   retired: readonly DuxtRetiredSection[],
-  locales: readonly string[]
+  locales: readonly string[],
+  reserved: readonly string[] = []
 ): string | undefined {
+  // A live server handler under a retired prefix answers itself — a feed at
+  // `/v1/releases/feed.json` is not a changelog page (review of #220, round
+  // 2). `reserved` is the route list the edition redirects already respect.
+  if (reserved.some((route) => routeMatches(route, path))) return undefined;
+
   const locale = locales.find(
     (code) => path === `/${code}` || path.startsWith(`/${code}/`)
   );
@@ -146,4 +152,23 @@ export function retiredSectionRedirect(
   }
 
   return undefined;
+}
+
+/**
+ * Nitro's route pattern against a path — `editions.ts`' `routeMatches`, kept
+ * here because the server middleware imports this file and must not pull the
+ * source resolver in with it.
+ */
+function routeMatches(route: string, path: string): boolean {
+  const pattern = route.split('/').filter(Boolean);
+  const segments = path.split('/').filter(Boolean);
+
+  for (const [index, part] of pattern.entries()) {
+    if (part === '**' || part.startsWith('**:')) return true;
+    const segment = segments[index];
+    if (segment === undefined) return false;
+    if (part.startsWith(':') || part === '*') continue;
+    if (part !== segment) return false;
+  }
+  return pattern.length === segments.length;
 }
