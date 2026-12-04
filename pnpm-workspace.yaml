@@ -165,3 +165,8 @@ patchedDependencies:
   '@rollup/plugin-inject@5.0.5': patches/@rollup__plugin-inject@5.0.5.patch
   # Keep relative internal URLs local in LinkChecker prerender requests.
   nuxt-link-checker@6.0.1: patches/nuxt-link-checker@6.0.1.patch
+  # Keep absolute `build.transpile` dirs as plain strings in dev (#218). Since
+  # 4.6.2 (nuxt/nuxt#36540) Nuxt turns them into node_modules-excluding RegExps,
+  # and `pnpm --filter www dev` runs out of heap while building the server.
+  # Production builds are untouched. Drop once upstream fixes it.
+  '@nuxt/nitro-server@4.6.4': patches/@nuxt__nitro-server@4.6.4.patch
