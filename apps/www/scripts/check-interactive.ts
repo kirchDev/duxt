@@ -190,7 +190,7 @@ try {
   await page.goto(`${origin}/demo/changelog`);
   await hydrated(page);
   const release = await page
-    .locator('[data-duxt-sidebar] a[href^="/demo/changelog/"]')
+    .locator('main a[href^="/demo/changelog/"]')
     .first()
     .getAttribute('href');
   assert.ok(release, 'The demo changelog lists a release page');
@@ -203,8 +203,9 @@ try {
     ['/demo/v2.x/changelog', '/demo/changelog'],
     [`/demo/v1.x/changelog${releaseSlug}`, release],
     ['/demo/main/changelog/no-such-release', '/demo/changelog'],
-    [`/de/demo/v2.x/changelog${releaseSlug}`, `/de${release}`],
-    ['/demo/v2.x/changelog-flat', '/demo/changelog-flat']
+    [`/de-DE/demo/v2.x/changelog${releaseSlug}`, `/de-DE${release}`],
+    ['/demo/v2.x/changelog-flat', '/demo/changelog-flat'],
+    ['/main/releases', '/releases']
   ]) {
     assert.deepEqual(await moved(from!), [301, to], `${from} moves to ${to}`);
   }
