@@ -77,13 +77,9 @@ export function useMeilisearchSearch() {
   async function search(
     term: string,
     limit = 20
-  ): Promise<{
-    hits: DuxtSearchHit[];
-    approximate: boolean;
-    elsewhere: [];
-  }> {
+  ): Promise<{ hits: DuxtSearchHit[]; approximate: boolean }> {
     if (!term.trim() || !Number.isFinite(limit) || limit < 1)
-      return { hits: [], approximate: false, elsewhere: [] };
+      return { hits: [], approximate: false };
     const wanted = active.value;
     try {
       // A translation covers its entire page even if this query matches only
@@ -152,10 +148,10 @@ export function useMeilisearchSearch() {
         });
         if (hits.length >= limit) break;
       }
-      return { hits, approximate: false, elsewhere: [] };
+      return { hits, approximate: false };
     } catch {
       console.warn('[duxt-meilisearch] Search unavailable');
-      return { hits: [], approximate: false, elsewhere: [] };
+      return { hits: [], approximate: false };
     }
   }
   return {

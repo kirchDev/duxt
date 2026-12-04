@@ -23,7 +23,15 @@ const query = ref('');
 const router = useRouter();
 const localeLink = useDuxtLink();
 
-const { search, init, labelled, scope, scopable, edition } = useDuxtSearch();
+// `countElsewhere` is the core search's; a provider layer replacing
+// `useDuxtSearch` may not offer it, and then there is no summary line.
+const { search, countElsewhere, init, labelled, scope, scopable, edition } =
+  useDuxtSearch() as ReturnType<typeof useDuxtSearch> & {
+    countElsewhere?: (
+      term: string,
+      limit?: number
+    ) => Promise<DuxtSearchElsewhere[]>;
+  };
 const analytics = useDuxtAnalytics();
 
 const results = ref<DuxtSearchHit[]>([]);
@@ -62,16 +70,12 @@ function runSearch(term: string) {
   const current = ++run;
   searching.value = Boolean(term.trim());
   pending = setTimeout(async () => {
-    const settle = (
-      hits: DuxtSearchHit[],
-      fuzzy: boolean,
-      others: DuxtSearchElsewhere[] = []
-    ) => {
+    const settle = (hits: DuxtSearchHit[], fuzzy: boolean) => {
       if (current !== run) return false;
       searching.value = false;
       results.value = hits;
       approximate.value = fuzzy;
-      elsewhere.value = others;
+      elsewhere.value = [];
       matched.value = term;
       return true;
     };
@@ -86,12 +90,17 @@ function runSearch(term: string) {
     // reader nothing — reporting it would count a search that never happened.
     // A search that found nothing is reported like any other: "no result" is
     // the finding a documentation site most needs out of this.
-    if (settle(found.hits, found.approximate, found.elsewhere)) {
+    if (settle(found.hits, found.approximate)) {
       analytics.track({
         name: 'search',
         query: term,
         results: found.hits.length,
         approximate: found.approximate
+      });
+      // The summary line arrives on its own, after the results: a slow or
+      // stalled other edition never holds the list back (#198).
+      void countElsewhere?.(term, 20).then((others) => {
+        if (current === run) elsewhere.value = others;
       });
     }
   }, 120);

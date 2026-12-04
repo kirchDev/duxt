@@ -154,14 +154,12 @@ it('returns no results with a warning on service failure, and skips empty querie
     const search = useMeilisearchSearch();
     expect(await search.search('  ')).toEqual({
       hits: [],
-      approximate: false,
-      elsewhere: []
+      approximate: false
     });
     expect(fetcher).not.toHaveBeenCalled();
     expect(await search.search('needle')).toEqual({
       hits: [],
-      approximate: false,
-      elsewhere: []
+      approximate: false
     });
     expect(warning).toHaveBeenCalledWith(
       '[duxt-meilisearch] Search unavailable'

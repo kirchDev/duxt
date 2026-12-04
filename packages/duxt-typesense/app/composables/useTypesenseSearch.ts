@@ -77,13 +77,9 @@ export function useTypesenseSearch() {
   async function search(
     term: string,
     limit = 20
-  ): Promise<{
-    hits: DuxtSearchHit[];
-    approximate: boolean;
-    elsewhere: [];
-  }> {
+  ): Promise<{ hits: DuxtSearchHit[]; approximate: boolean }> {
     if (!term.trim() || !Number.isFinite(limit) || limit < 1)
-      return { hits: [], approximate: false, elsewhere: [] };
+      return { hits: [], approximate: false };
     const wanted = active.value;
     const scope = wanted.map((entry) => ({
       source: identity(entry),
@@ -153,15 +149,14 @@ export function useTypesenseSearch() {
                 }
               : {})
           });
-          if (hits.length >= limit)
-            return { hits, approximate: false, elsewhere: [] };
+          if (hits.length >= limit) return { hits, approximate: false };
         }
         if (records.length < pageSize) break;
       }
-      return { hits, approximate: false, elsewhere: [] };
+      return { hits, approximate: false };
     } catch {
       console.warn('[duxt-typesense] Search unavailable');
-      return { hits: [], approximate: false, elsewhere: [] };
+      return { hits: [], approximate: false };
     }
   }
   return {

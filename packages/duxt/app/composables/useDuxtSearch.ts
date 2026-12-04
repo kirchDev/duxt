@@ -319,24 +319,26 @@ export function useDuxtSearch() {
   async function search(
     term: string,
     limit = 20
-  ): Promise<{
-    hits: DuxtSearchHit[];
-    approximate: boolean;
-    elsewhere: DuxtSearchElsewhere[];
-  }> {
-    if (!term.trim() || limit <= 0)
-      return { hits: [], approximate: false, elsewhere: [] };
+  ): Promise<{ hits: DuxtSearchHit[]; approximate: boolean }> {
+    if (!term.trim() || limit <= 0) return { hits: [], approximate: false };
 
     // A widened scope reaches collections the dialog never initialised.
     await init(active.value);
-    const [found, others] = await Promise.all([
-      searchIn(active.value, term, limit),
-      // The summary is a courtesy: an edition that cannot be searched — a
-      // failed inventory or collection — must not take the results of the
-      // edition being read down with it.
-      countElsewhere(term, limit).catch(() => [])
-    ]);
-    return { ...found, elsewhere: others };
+    return searchIn(active.value, term, limit);
+  }
+
+  /**
+   * The other editions' hits, counted (#198) — asked for SEPARATELY from
+   * `search`, so the results of the edition being read never wait on it. A
+   * courtesy: an edition that fails or stalls costs the summary line, never
+   * the results. Never rejects.
+   */
+  async function elsewhereFor(
+    term: string,
+    limit = 20
+  ): Promise<DuxtSearchElsewhere[]> {
+    if (!term.trim() || limit <= 0) return [];
+    return countElsewhere(term, limit).catch(() => []);
   }
 
   /** The full-text pass over `wanted`, one list per collection. */
@@ -442,6 +444,8 @@ export function useDuxtSearch() {
 
   return {
     search,
+    /** The other editions' hit counts; empty unless the search is scoped. */
+    countElsewhere: elsewhereFor,
     init,
     labelled,
     /** The search's edition scope; `'all'` widens it to every edition. */
