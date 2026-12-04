@@ -1,0 +1,24 @@
+diff --git a/dist/index.mjs b/dist/index.mjs
+index 8d28274a692ee22789d93a87f70ee1c46a92b186..92b674dde839292bbde0c5cdd3f666f2b2a162bb 100644
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -1192,6 +1192,10 @@ async function bundle(nuxt) {
+ 			routes: [].concat(nuxt.options.generate.routes)
+ 		},
+ 		sourceMap: nuxt.options.sourcemap.server,
++		// duxt #218: in dev, keep absolute `build.transpile` dirs as plain strings, as
++		// up to 4.6.1. The node_modules-excluding RegExp from nuxt/nuxt#36540 (4.6.2)
++		// exhausts the heap while the dev server builds the server; production
++		// builds keep it.
+ 		externals: {
+ 			inline: [
+ 				...nuxt.options.dev ? [] : [
+@@ -1199,7 +1203,7 @@ async function bundle(nuxt) {
+ 					"@nuxt/",
+ 					nuxt.options.buildDir
+ 				],
+-				...nuxt.options.build.transpile.filter((i) => typeof i === "string").map(toTranspileNoExternal),
++				...nuxt.options.build.transpile.filter((i) => typeof i === "string").map((i) => nuxt.options.dev ? i : toTranspileNoExternal(i)),
+ 				isNuxtDistId,
+ 				distDir,
+ 				...layerDirs.map((dirs) => join(dirs.app, "app.config"))
