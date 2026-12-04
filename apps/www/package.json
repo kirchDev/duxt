@@ -23,10 +23,10 @@
     "typecheck": "nuxt typecheck",
     "check:seo:static": "node scripts/check-static-seo.ts",
     "check:interactive": "node scripts/check-interactive.ts",
-    "check:extensions": "node scripts/check-extensions.ts",
-    "check:wiki": "node scripts/check-wiki.ts",
-    "check:wikilinks": "node scripts/check-wikilinks.ts",
-    "check:infobox": "node scripts/check-infobox.ts"
+    "check:extensions": "DUXT_DOCS_CHECKOUT=1 node scripts/check-extensions.ts",
+    "check:wiki": "DUXT_DOCS_CHECKOUT=1 node scripts/check-wiki.ts",
+    "check:wikilinks": "DUXT_DOCS_CHECKOUT=1 node scripts/check-wikilinks.ts",
+    "check:infobox": "DUXT_DOCS_CHECKOUT=1 node scripts/check-infobox.ts"
   },
   "dependencies": {
     "@iconify-json/vscode-icons": "^1.2.100",

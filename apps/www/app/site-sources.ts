@@ -132,8 +132,10 @@ const DUXT_DOCS_EDITIONS: DuxtSourceInput[] =
  * the last release and of the pushed `main`, and a change to `docs/` reaches no
  * built page until it is merged and released. The checks then judge pages the
  * change has not touched (#223, review round 1). `DUXT_DOCS_CHECKOUT` — set by
- * the node `build` script, which is the gate's and the adapter matrix's, and
- * by neither Workers build — adds the working tree as `/checkout`, in every
+ * the node `build` script, which is the gate's and the adapter matrix's, by
+ * the checks that pack content against that build (their sources must match
+ * its compatibility hash), and by neither Workers build — adds the working
+ * tree as `/checkout`, in every
  * language, beside the downloaded editions rather than in place of one: the
  * edition names, the release pages and the redirects of the real ones stay
  * exactly as a deploy has them.
