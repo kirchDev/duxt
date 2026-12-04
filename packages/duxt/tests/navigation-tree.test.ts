@@ -400,6 +400,21 @@ describe('sidebarGroups', () => {
     ]);
   });
 
+  // Review of #219: the order of the row must not decide what repeats.
+  it('lists a page once when the row names it before its section', () => {
+    const groups = sidebarGroups(tree, [
+      { label: 'Install', to: '/guides/install' },
+      { label: 'Endpoint', to: '/openapi/ping' },
+      { label: 'Guides', to: '/guides' },
+      { label: 'OpenAPI', to: '/openapi' }
+    ]);
+
+    expect(groups.map((group) => group.section.label)).toEqual([
+      'Guides',
+      'OpenAPI'
+    ]);
+  });
+
   it('keeps a page beside an earlier group that is not inside it', () => {
     const groups = sidebarGroups(tree, [
       { label: 'Guides', to: '/guides' },

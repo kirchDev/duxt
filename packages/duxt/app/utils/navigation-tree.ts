@@ -276,9 +276,10 @@ export function resolvePageIcon(
  *
  * EACH PLACE ONCE (#219). The entries are every link of the row, menus
  * included, and a menu repeats links the row already has — the demo's menus
- * list its pages three times over. So an entry is skipped when an earlier
- * group already leads there: the same link, a page an earlier group lists, or
- * a page under an earlier group that is a link of its own.
+ * list its pages three times over. So an entry is skipped when another group
+ * already leads there: the same link (the first keeps it), a page another
+ * group lists, or a page under another group that is a link of its own — in
+ * whichever order the row names them.
  *
  * A SECTION THE TREE HAS NO NODE FOR IS A LINK, not a group. The tree is the
  * one the reader's page is in, and an area beside it — a generated reference,
@@ -292,24 +293,29 @@ export function sidebarGroups<T extends { to?: string }>(
   tree: ContentNavigationItem[],
   sections: readonly T[]
 ): { section: T; items: ContentNavigationItem[] }[] {
-  const groups: { section: T; items: ContentNavigationItem[] }[] = [];
+  type Group = { section: T & { to: string }; items: ContentNavigationItem[] };
 
+  const candidates: Group[] = [];
   for (const section of sections) {
     const to = section.to;
-    if (!to) continue;
+    if (!to || candidates.some((group) => group.section.to === to)) continue;
 
-    const covered = groups.some((group) =>
-      group.items.length
-        ? group.section.to === to || !!findByPath(group.items, to)
-        : !!group.section.to && isInside(to, group.section.to)
-    );
-    if (covered) continue;
-
-    groups.push({
-      section,
+    candidates.push({
+      section: section as T & { to: string },
       items: findByPath(tree, to) ? sectionItems(tree, to, to) : []
     });
   }
 
-  return groups;
+  // Whether `outer` already leads to `inner`'s place. Asked of every other
+  // group rather than only the earlier ones: the row may list a page before
+  // the section it is in, and the order must not decide what is repeated.
+  const covers = (outer: Group, inner: Group) =>
+    outer.items.length
+      ? !!findByPath(outer.items, inner.section.to)
+      : isInside(inner.section.to, outer.section.to);
+
+  return candidates.filter(
+    (group) =>
+      !candidates.some((other) => other !== group && covers(other, group))
+  );
 }
