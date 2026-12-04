@@ -271,6 +271,40 @@ try {
       `The demo sidebar links ${area}`
     );
   }
+  // #219: the sidebar stays below the header however far the page scrolls —
+  // the footer sits in the content column beside it, so nothing reaches under
+  // the sticky column to push it up at the end of a short page.
+  const sidebarTop = () =>
+    page
+      .locator('[data-duxt-sidebar]')
+      .evaluate((nav) => Math.round(nav.getBoundingClientRect().top));
+  const atRest = await sidebarTop();
+  await page.evaluate(() =>
+    window.scrollTo(0, document.documentElement.scrollHeight)
+  );
+  await page.waitForFunction(
+    () =>
+      window.scrollY > 0 &&
+      Math.ceil(window.scrollY + window.innerHeight) >=
+        document.documentElement.scrollHeight - 1
+  );
+  assert.equal(
+    await sidebarTop(),
+    atRest,
+    'The demo sidebar stays in place at the end of the page'
+  );
+  const columns = await page.evaluate(() => ({
+    sidebar: document
+      .querySelector('[data-duxt-sidebar-column]')
+      ?.getBoundingClientRect().right,
+    footer: document.querySelector('footer')?.getBoundingClientRect().left
+  }));
+  assert.ok(
+    columns.sidebar !== undefined &&
+      columns.footer !== undefined &&
+      columns.footer >= columns.sidebar,
+    `The footer sits beside the sidebar, not under it: ${JSON.stringify(columns)}`
+  );
   // The other two shapes, in requests of their own: duxt.app itself uses
   // groups, and the fixture layer renders a request in another mode.
   await page.goto(`${origin}/getting-started?fixture-sidebar=picker`);
