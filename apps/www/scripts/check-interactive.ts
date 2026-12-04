@@ -234,65 +234,70 @@ try {
   console.log(
     'Retired changelog URLs: the overview, a release, a missing release and a locale move with a 301; a live handler under them still answers.'
   );
-  // #223: folders are sidebar groups without index pages. Every page path
-  // the docs served before still serves; every former index URL — and only
-  // those — answers with a 301 into its own folder, in English and in a
-  // translation; and no sidebar links to one.
+  // #223: folders are sidebar groups without index pages, and every former
+  // index URL answers with a 301 into its own folder — in English and in a
+  // translation — while no sidebar links to one. That no other page path
+  // moved is `tests/docs-structure.test.ts`'s, read off the files: this
+  // build serves a release, which may lack pages written since.
   //
   // The root edition is the latest RELEASE, downloaded from its tag, so a
   // build serves the new structure only once a release carries it. Which one
   // it serves is read off the site, never assumed: `/getting-started/
-  // introduction` exists only in the new one, and there all 23 former index
-  // URLs must redirect. On an older edition none may, and every path serves.
+  // introduction` exists only in the new one. There every former index URL
+  // must redirect; on an older edition none may.
   const restructured =
     (
       await fetch(`${origin}/getting-started/introduction`, {
         redirect: 'manual'
       })
     ).status === 200;
-  const formerIndexes: string[] = [];
-  for (const path of docsPathsBefore as string[]) {
-    if (path === '/') continue;
+  // A former index URL is a path some other path of the snapshot sits under.
+  const snapshot = docsPathsBefore as string[];
+  const formerIndexes = snapshot.filter(
+    (path) =>
+      path !== '/' && snapshot.some((other) => other.startsWith(`${path}/`))
+  );
+  assert.equal(formerIndexes.length, 23, 'the snapshot names 23 folders');
+  for (const path of formerIndexes) {
     for (const lead of ['', '/de-DE']) {
       const response = await fetch(`${origin}${lead}${path}`, {
         redirect: 'manual'
       });
-      if (response.status === 301) {
-        const location = response.headers.get('location') ?? '';
-        assert.ok(
-          location.startsWith(`${lead}${path}/`),
-          `${lead}${path} redirects into its folder, not to ${location}`
-        );
-        if (!lead) formerIndexes.push(path);
-      } else
-        assert.equal(
+      if (!restructured) {
+        // Its own index page, or none if the folder is newer than it.
+        assert.notEqual(
           response.status,
-          200,
-          `${lead}${path} still serves (${response.status})`
+          301,
+          `${lead}${path} redirects on an edition before #223`
         );
+        continue;
+      }
+      assert.equal(response.status, 301, `${lead}${path} redirects`);
+      const location = response.headers.get('location') ?? '';
+      assert.ok(
+        location.startsWith(`${lead}${path}/`),
+        `${lead}${path} redirects into its folder, not to ${location}`
+      );
     }
   }
-  assert.equal(
-    formerIndexes.length,
-    restructured ? 23 : 0,
-    `the former index URLs that redirect: ${formerIndexes.join(', ') || 'none'}`
-  );
-  await page.goto(`${origin}/concepts/layers`);
-  await hydrated(page);
-  const sidebarTargets = await page
-    .locator('[data-duxt-sidebar] a')
-    .evaluateAll((links) =>
-      links.map((link) => new URL((link as HTMLAnchorElement).href).pathname)
+  if (restructured) {
+    await page.goto(`${origin}/concepts/layers`);
+    await hydrated(page);
+    const sidebarTargets = await page
+      .locator('[data-duxt-sidebar] a')
+      .evaluateAll((links) =>
+        links.map((link) => new URL((link as HTMLAnchorElement).href).pathname)
+      );
+    assert.deepEqual(
+      sidebarTargets.filter((target) => formerIndexes.includes(target)),
+      [],
+      'no sidebar entry is a former index page'
     );
-  assert.deepEqual(
-    sidebarTargets.filter((target) => formerIndexes.includes(target)),
-    [],
-    'no sidebar entry is a former index page'
-  );
+  }
   console.log(
     restructured
-      ? `Docs structure: ${formerIndexes.length} former index URLs redirect into their folders, every other page path serves, in English and German.`
-      : 'Docs structure: the served edition predates #223 — every page path serves and none redirects, in English and German.'
+      ? `Docs structure: all ${formerIndexes.length} former index URLs redirect into their folders, in English and German, and no sidebar entry is one.`
+      : `Docs structure: the served edition predates #223 — none of the ${formerIndexes.length} folder URLs redirects, in English and German.`
   );
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${origin}/getting-started/installation`);
