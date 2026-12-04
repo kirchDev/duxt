@@ -55,14 +55,27 @@ export function searchSources(
  * every source of no edition, such as a shared changelog. All of them when
  * the reader widened the scope, or when the page is in no edition. Shared by
  * the core search and the provider layers, which replace `useDuxtSearch`.
+ *
+ * Within the edition the version being read is a FILTER, not a preference:
+ * the scope chip names it, so an artefact only the default version has — an
+ * API section Go v1 never had — is not searched from a Go v1 page.
+ * Version-neutral sources of the edition stay.
  */
-export function editionPool<T extends { edition?: string }>(
+export function editionPool<T extends { edition?: string; version?: string }>(
   sources: readonly T[],
   edition: string | undefined,
-  widened: boolean
+  widened: boolean,
+  version?: string
 ): T[] {
   if (!edition || widened) return [...sources];
-  return sources.filter((entry) => !entry.edition || entry.edition === edition);
+  return sources.filter(
+    (entry) =>
+      !entry.edition ||
+      (entry.edition === edition &&
+        (version === undefined ||
+          entry.version === undefined ||
+          entry.version === version))
+  );
 }
 
 /**

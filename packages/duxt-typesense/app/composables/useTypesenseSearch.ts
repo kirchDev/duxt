@@ -44,7 +44,8 @@ export function useTypesenseSearch() {
       editionPool(
         duxt.resolvedSources ?? [],
         editionsOn ? edition.value : undefined,
-        editionScope.value === 'all'
+        editionScope.value === 'all',
+        source.value?.version
       ),
       source.value,
       locale.value,

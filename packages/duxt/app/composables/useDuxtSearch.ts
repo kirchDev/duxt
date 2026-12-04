@@ -135,7 +135,10 @@ export function useDuxtSearch() {
   /** Selected editions, ordered by artefact and then preferred language. */
   const active = computed(() =>
     scoped.value
-      ? select(editionPool(searchable, edition.value, false), source.value)
+      ? select(
+          editionPool(searchable, edition.value, false, source.value?.version),
+          source.value
+        )
       : select(searchable, source.value)
   );
 
