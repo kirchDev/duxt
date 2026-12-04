@@ -145,6 +145,34 @@ describe('resolveGeneratedSections', () => {
     expect(generated[0]!.isDefault).toBe(true);
   });
 
+  it('retires every version the old rule prefixed, a first `default: false` included', () => {
+    // Review of #220, round 3: with no entry marked default and the first
+    // marked `default: false`, both were published under their version.
+    const generated = resolveGeneratedSections(
+      [
+        {
+          path: 'docs',
+          content: false,
+          generated: [
+            {
+              ...section,
+              type: 'changelog',
+              versions: [{ version: 'v2', default: false }, { version: 'v1' }]
+            }
+          ]
+        }
+      ],
+      {},
+      { changelog: changelogSectionType }
+    );
+
+    expect(generated).toHaveLength(1);
+    expect(generated[0]).toMatchObject({
+      prefix: '/releases',
+      generated: { retired: ['/v2/releases', '/v1/releases'] }
+    });
+  });
+
   it("records a generated-only source's other refs as retired (#220)", () => {
     // Review of #220, round 2: with `content: false` no docs entry carries
     // the old refs, so the changelog itself remembers where it used to be.

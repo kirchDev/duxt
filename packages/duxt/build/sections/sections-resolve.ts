@@ -624,8 +624,20 @@ export function resolveGeneratedSections(
           // — for a `content: false` source those refs are in no manifest
           // entry, so this is the only place that still knows them.
           const retired = [
+            // Every entry the per-version rule (`editionDefault` above, as it
+            // read for these versions) gave a prefix — independent of which
+            // file builds the overview now: a first entry marked `default:
+            // false` was `/v2/releases` too (review of #220, round 3).
             ...(legacy
-              ?.filter((entry) => entry !== legacyDefault)
+              ?.filter(
+                (entry, position) =>
+                  !(
+                    legacy.length === 1 ||
+                    (entry.default ??
+                      (!legacy.some((other) => other.default) &&
+                        position === 0))
+                  )
+              )
               .map(
                 (entry) =>
                   `${base.entry.prefix}/${slugify(entry.version)}/${slug}`
