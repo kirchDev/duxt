@@ -12,6 +12,7 @@ const props = defineProps<{
 }>();
 
 const path = useDuxtPath();
+const localeLink = useDuxtLink();
 
 const sectionKey = (section: DuxtSection) =>
   section.to ?? asText(section.label) ?? '';
@@ -42,8 +43,31 @@ watch(
         :key="sectionKey(group.section)"
         :data-duxt-sidebar-group="sectionKey(group.section)"
       >
+        <!-- An area with no node in this tree — a generated reference, a
+             second source under the same prefix — is a link of its own: there
+             is nothing to fold, and the heading is where it leads (#219). -->
+        <NuxtLink
+          v-if="!group.items.length"
+          :to="localeLink(group.section.to)"
+          :aria-current="
+            props.current &&
+            sectionKey(props.current) === sectionKey(group.section)
+              ? 'page'
+              : undefined
+          "
+          data-duxt-sidebar-group-link
+          class="flex items-center gap-2 rounded-md px-2 py-1.5 font-semibold text-foreground transition-colors hover:bg-accent"
+        >
+          <Icon
+            v-if="group.section.icon"
+            :name="group.section.icon"
+            class="size-4 text-muted-foreground"
+          />
+          <span class="truncate">{{ group.section.label }}</span>
+        </NuxtLink>
+
         <UiCollapsible
-          v-if="props.collapsible"
+          v-else-if="props.collapsible"
           :open="open[sectionKey(group.section)] ?? false"
           @update:open="(value) => (open[sectionKey(group.section)] = value)"
         >

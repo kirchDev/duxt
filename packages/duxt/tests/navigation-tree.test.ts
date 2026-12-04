@@ -366,14 +366,52 @@ describe('sidebarGroups', () => {
     ]);
   });
 
-  it('drops a section the tree has no node for, and one without a link', () => {
+  it('keeps a section the tree has no node for as a link, and drops one without a link', () => {
     const groups = sidebarGroups(tree, [
-      { label: 'Gone', to: '/gone' },
+      { label: 'OpenAPI', to: '/openapi' },
       { label: 'Menu only' },
       { label: 'Guides', to: '/guides' }
     ]);
 
-    expect(groups.map((group) => group.section.label)).toEqual(['Guides']);
+    expect(
+      groups.map((group) => [group.section.label, group.items.length])
+    ).toEqual([
+      ['OpenAPI', 0],
+      ['Guides', 2]
+    ]);
+  });
+
+  // #219: the row's menus repeat its links, and each became a group of its own.
+  it('lists each place once, however often the row links it', () => {
+    const groups = sidebarGroups(tree, [
+      { label: 'Guides', to: '/guides' },
+      { label: 'OpenAPI', to: '/openapi' },
+      { label: 'Install', to: '/guides/install' },
+      { label: 'Guides again', to: '/guides' },
+      { label: 'Endpoint', to: '/openapi/ping' },
+      { label: 'OpenAPI again', to: '/openapi' },
+      { label: 'Reference', to: '/reference' }
+    ]);
+
+    expect(groups.map((group) => group.section.label)).toEqual([
+      'Guides',
+      'OpenAPI',
+      'Reference'
+    ]);
+  });
+
+  it('keeps a page beside an earlier group that is not inside it', () => {
+    const groups = sidebarGroups(tree, [
+      { label: 'Guides', to: '/guides' },
+      { label: 'Guides old', to: '/guides-old' },
+      { label: 'About', to: '/about' }
+    ]);
+
+    expect(groups.map((group) => group.section.label)).toEqual([
+      'Guides',
+      'Guides old',
+      'About'
+    ]);
   });
 
   it('keeps a single-page section as a group holding that page', () => {

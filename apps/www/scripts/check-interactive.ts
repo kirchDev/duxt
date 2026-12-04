@@ -230,6 +230,47 @@ try {
   await page.goto(`${origin}/reference/configuration`);
   await hydrated(page);
   await opened('Reference', 'Get started');
+  // #219: the demo's row repeats its pages in menus, and its areas live in
+  // collections beside the overview's tree. Each place is one group, and every
+  // area is reachable — as a group heading that is a link.
+  await page.goto(`${origin}/demo`);
+  await hydrated(page);
+  await group('/demo').waitFor();
+  const demoGroups = await page
+    .locator('[data-duxt-sidebar-group]')
+    .evaluateAll((items) =>
+      items.map((item) => item.getAttribute('data-duxt-sidebar-group'))
+    );
+  assert.deepEqual(
+    demoGroups.filter((to, index) => demoGroups.indexOf(to) !== index),
+    [],
+    `The demo sidebar lists each group once: ${demoGroups.join(', ')}`
+  );
+  // The row's own order, its pages under the overview rather than beside it.
+  assert.deepEqual(
+    demoGroups,
+    [
+      '/demo',
+      '/demo/openapi',
+      '/demo/bruno',
+      '/demo/wiki',
+      '/demo/changelog',
+      '/demo/terraform'
+    ],
+    'The demo sidebar is the area row, each entry once'
+  );
+  for (const area of [
+    '/demo/openapi',
+    '/demo/bruno',
+    '/demo/changelog',
+    '/demo/terraform'
+  ]) {
+    assert.equal(
+      await group(area).locator(`a[href="${area}"]`).count(),
+      1,
+      `The demo sidebar links ${area}`
+    );
+  }
   // The other two shapes, in requests of their own: duxt.app itself uses
   // groups, and the fixture layer renders a request in another mode.
   await page.goto(`${origin}/getting-started?fixture-sidebar=picker`);

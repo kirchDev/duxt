@@ -1,4 +1,5 @@
 import type { ContentNavigationItem } from '@nuxt/content';
+import { isInside } from './version-paths';
 
 /** Pages in reading order, with non-page groups expanded into their members. */
 export function flattenedNavigationPages(
@@ -273,16 +274,42 @@ export function resolvePageIcon(
  * its own, in the order `sections` lists them, each holding what that
  * section's sidebar would have held on its own.
  *
- * A section the tree has no node for drops out instead of drawing an empty
- * heading — a section in another edition, or one whose pages a locale lacks.
+ * EACH PLACE ONCE (#219). The entries are every link of the row, menus
+ * included, and a menu repeats links the row already has — the demo's menus
+ * list its pages three times over. So an entry is skipped when an earlier
+ * group already leads there: the same link, a page an earlier group lists, or
+ * a page under an earlier group that is a link of its own.
+ *
+ * A SECTION THE TREE HAS NO NODE FOR IS A LINK, not a group. The tree is the
+ * one the reader's page is in, and an area beside it — a generated reference,
+ * a second source nested under the same prefix — has no node there. The row
+ * has already dropped every entry the reader's own edition lacks
+ * (`sectionsInEdition`), so what is left is a real place, and dropping it left
+ * the demo's OpenAPI, Bruno, changelog and Terraform areas unreachable from the
+ * sidebar. Such a group has no items; its heading is the link.
  */
 export function sidebarGroups<T extends { to?: string }>(
   tree: ContentNavigationItem[],
   sections: readonly T[]
 ): { section: T; items: ContentNavigationItem[] }[] {
-  return sections.flatMap((section) =>
-    section.to && findByPath(tree, section.to)
-      ? [{ section, items: sectionItems(tree, section.to, section.to) }]
-      : []
-  );
+  const groups: { section: T; items: ContentNavigationItem[] }[] = [];
+
+  for (const section of sections) {
+    const to = section.to;
+    if (!to) continue;
+
+    const covered = groups.some((group) =>
+      group.items.length
+        ? group.section.to === to || !!findByPath(group.items, to)
+        : !!group.section.to && isInside(to, group.section.to)
+    );
+    if (covered) continue;
+
+    groups.push({
+      section,
+      items: findByPath(tree, to) ? sectionItems(tree, to, to) : []
+    });
+  }
+
+  return groups;
 }
