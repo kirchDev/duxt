@@ -1,6 +1,6 @@
 import { defineEventHandler, sendRedirect } from 'h3';
 import redirectTables from '#duxt/redirects';
-import { retiredSectionRedirect } from '../../build/sections/sections-retired';
+import { retiredSectionLocation } from '../../build/sections/sections-retired';
 
 /**
  * The per-version URLs a version-neutral section used to have — the
@@ -16,14 +16,13 @@ export default defineEventHandler((event) => {
   const retired = redirectTables.retiredSections;
   if (!retired?.sections.length) return;
 
-  const [path, query] = event.path.split('?') as [string, string?];
-  const target = retiredSectionRedirect(
-    path,
+  const target = retiredSectionLocation(
+    event.path,
     retired.sections,
     retired.locales,
     retired.reserved
   );
   if (!target) return;
 
-  return sendRedirect(event, query ? `${target}?${query}` : target, 301);
+  return sendRedirect(event, target, 301);
 });

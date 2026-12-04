@@ -205,7 +205,12 @@ try {
     ['/demo/main/changelog/no-such-release', '/demo/changelog'],
     [`/de-DE/demo/v2.x/changelog${releaseSlug}`, `/de-DE${release}`],
     ['/demo/v2.x/changelog-flat', '/demo/changelog-flat'],
-    ['/main/releases', '/releases']
+    ['/main/releases', '/releases'],
+    // The whole query, a nested `?` included (review of #220, round 4).
+    [
+      '/demo/v2.x/changelog?return=/guide?tab=go&src=legacy',
+      '/demo/changelog?return=/guide?tab=go&src=legacy'
+    ]
   ]) {
     assert.deepEqual(await moved(from!), [301, to], `${from} moves to ${to}`);
   }

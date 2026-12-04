@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  retiredSectionLocation,
   retiredSectionRedirect,
   retiredSections
 } from '../build/sections/sections-retired';
@@ -178,6 +179,26 @@ describe('retired per-version changelogs (#220)', () => {
     ['/de-DE/v1.x/releases', '/de-DE/releases']
   ])('sends %s to %s', (path, target) => {
     expect(retiredSectionRedirect(path, retired, ['de-DE'])).toBe(target);
+  });
+
+  it('keeps the whole query string, a nested `?` included', () => {
+    // Review of #220, round 4.
+    expect(
+      retiredSectionLocation(
+        '/v1.x/releases/v1-0-0?return=/guide?tab=go&src=legacy',
+        retired,
+        []
+      )
+    ).toBe('/releases/v1-0-0?return=/guide?tab=go&src=legacy');
+    expect(retiredSectionLocation('/v1.x/releases?', retired, [])).toBe(
+      '/releases'
+    );
+    expect(retiredSectionLocation('/v1.x/releases', retired, [])).toBe(
+      '/releases'
+    );
+    expect(
+      retiredSectionLocation('/v1.x/guide?x=/v1.x/releases', retired, [])
+    ).toBeUndefined();
   });
 
   it('leaves a path a live handler answers alone', () => {

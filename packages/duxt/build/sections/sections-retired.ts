@@ -155,6 +155,26 @@ export function retiredSectionRedirect(
 }
 
 /**
+ * The `Location` for a request URL, query string included, or nothing where
+ * the path is not retired. Split at the FIRST `?` only: everything after it is
+ * the query, a nested `?` in a parameter's value included (review of #220,
+ * round 4).
+ */
+export function retiredSectionLocation(
+  url: string,
+  retired: readonly DuxtRetiredSection[],
+  locales: readonly string[],
+  reserved: readonly string[] = []
+): string | undefined {
+  const at = url.indexOf('?');
+  const path = at === -1 ? url : url.slice(0, at);
+  const query = at === -1 ? '' : url.slice(at);
+  const target = retiredSectionRedirect(path, retired, locales, reserved);
+
+  return target && `${target}${query === '?' ? '' : query}`;
+}
+
+/**
  * Nitro's route pattern against a path — `editions.ts`' `routeMatches`, kept
  * here because the server middleware imports this file and must not pull the
  * source resolver in with it.
