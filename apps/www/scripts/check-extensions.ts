@@ -105,6 +105,16 @@ try {
     `/go${from('/php/only-php')}`,
     `/rust${from('/php/only-php')}`
   ]);
+  // #215: a French-only Go `v0` claims no English path, so the page Go v2
+  // serves at `/go/v0/models` is offered as exact — no fallback hash.
+  assert.deepEqual(await switcher('/php/v0/models'), [
+    '/php/v0/models',
+    '/go/v0/models',
+    `/rust${from('/php/v0/models')}`
+  ]);
+  const goV0 = await fetch(`${origin}/go/v0/models`);
+  assert.equal(goV0.status, 200, '/go/v0/models is served');
+  assert.match(await goV0.text(), /Go v0 models/);
   assert.deepEqual(await switcher('/go/v1/install'), [
     '/php/install',
     '/go/v1/install',
