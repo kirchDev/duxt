@@ -86,7 +86,11 @@
           "packages__duxt>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
-          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
+          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "apps__www>nuxtseo-layer-devtools>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
         ]
       }
     ]
@@ -157,7 +161,11 @@
           "packages__duxt>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
-          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
+          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "apps__www>nuxtseo-layer-devtools>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
         ]
       }
     ]
@@ -228,7 +236,11 @@
           "packages__duxt>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
-          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
+          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "apps__www>nuxtseo-layer-devtools>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
         ]
       }
     ]
@@ -299,7 +311,11 @@
           "packages__duxt>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
-          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
+          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "apps__www>nuxtseo-layer-devtools>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
         ]
       }
     ]
@@ -370,7 +386,11 @@
           "packages__duxt>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
-          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
+          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "apps__www>nuxtseo-layer-devtools>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
         ]
       }
     ]
@@ -441,7 +461,11 @@
           "packages__duxt>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
-          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
+          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "apps__www>nuxtseo-layer-devtools>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
         ]
       }
     ]
@@ -512,7 +536,11 @@
           "packages__duxt>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
-          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
+          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "apps__www>nuxtseo-layer-devtools>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
         ]
       }
     ]
@@ -583,7 +611,11 @@
           "packages__duxt>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
-          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
+          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "apps__www>nuxtseo-layer-devtools>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
         ]
       }
     ]
@@ -654,7 +686,11 @@
           "packages__duxt>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
-          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
+          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "apps__www>nuxtseo-layer-devtools>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
         ]
       }
     ]
@@ -725,7 +761,11 @@
           "packages__duxt>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
-          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
+          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "apps__www>nuxtseo-layer-devtools>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
         ]
       }
     ]
@@ -796,7 +836,11 @@
           "packages__duxt>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
-          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
+          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "apps__www>nuxtseo-layer-devtools>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
         ]
       }
     ]
@@ -867,7 +911,11 @@
           "packages__duxt>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
-          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
+          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "apps__www>nuxtseo-layer-devtools>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
         ]
       }
     ]
@@ -938,7 +986,11 @@
           "packages__duxt>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
-          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
+          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "apps__www>nuxtseo-layer-devtools>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
         ]
       }
     ]
@@ -1009,7 +1061,11 @@
           "packages__duxt>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
-          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
+          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "apps__www>nuxtseo-layer-devtools>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
         ]
       }
     ]
@@ -1080,7 +1136,11 @@
           "packages__duxt>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
-          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
+          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "apps__www>nuxtseo-layer-devtools>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
         ]
       }
     ]
@@ -1151,7 +1211,11 @@
           "packages__duxt>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
-          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
+          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "apps__www>nuxtseo-layer-devtools>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
         ]
       }
     ]
@@ -1222,7 +1286,11 @@
           "packages__duxt>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
-          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
+          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "apps__www>nuxtseo-layer-devtools>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
         ]
       }
     ]
@@ -1293,7 +1361,11 @@
           "packages__duxt>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
-          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
+          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "apps__www>nuxtseo-layer-devtools>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
         ]
       }
     ]
@@ -1364,7 +1436,11 @@
           "packages__duxt>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
-          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
+          "packages__duxt>vue-sonner>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "apps__www>nuxtseo-layer-devtools>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
         ]
       }
     ]
@@ -1435,7 +1511,11 @@
           "packages__duxt>@nuxt/icon>@nuxt/devtools-kit>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
           "packages__duxt>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
-          "packages__duxt>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
+          "packages__duxt>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "apps__www>nuxtseo-layer-devtools>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxt-site-config>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar",
+          "packages__duxt>@nuxtjs/sitemap>nuxtseo-shared>nuxt-site-config>nuxtseo-shared>nuxt>@nuxt/nitro-server>nitropack>@vercel/nft>@mapbox/node-pre-gyp>tar"
         ],
         "dev": false,
         "optional": false,
