@@ -133,20 +133,25 @@ interface Group {
 export const changelogSectionType: DuxtSectionType = {
   parse: parseChangelog,
   /**
-   * PER VERSION, like the documentation and the API reference beside it.
+   * ONE HISTORY, NOT ONE PER VERSION (#220).
    *
-   * Every documentation version publishes the CHANGELOG.md it shipped with, at
-   * a route inside that version — `/v2.x/releases` beside `/v2.x/guides`. It
-   * used to be one global history at a version-neutral URL, and that is what
-   * made the switcher special: it could not keep a reader in the changelog
-   * when they chose another version. Each copy holds everything its own file
-   * holds, earlier releases included, which is exactly what that version knew.
+   * A changelog is the list OF the versions, and it is append-only: the default
+   * version's CHANGELOG.md already holds every release, each with its own page.
+   * Publishing a copy per version (`/v2.x/releases` beside `/v2.x/guides`, from
+   * 0d0eae8 to #220) gave the release list a version picker of its own — "which
+   * version of the releases" — and copies that each stopped at their own
+   * release. So it is built once, from the default version, at a URL with no
+   * version in it; the picker goes by the one-version rule, and the URLs the
+   * per-version copies had answer with a 301 (`retiredSections`). A
+   * non-default version without a CHANGELOG.md is no longer an error: only the
+   * default's is read.
    */
-  versioning: 'per-version',
+  versioning: 'global',
   /**
-   * REQUIRED in every published version. A version with no CHANGELOG.md is a
-   * build error: leaving the version out, or falling back to another version's
-   * history, would both publish something the version never shipped.
+   * REQUIRED where it is read — in the default version, the one copy there
+   * is. The retired per-version URLs redirect to this section, so a default
+   * without its CHANGELOG.md, remote or not, fails the build rather than
+   * sending every old link to an overview nobody built.
    */
   artefact: 'required',
   /**
@@ -222,7 +227,7 @@ function parseChangelog(
   const newest = starts[0] ? release(starts[0].text)?.version : undefined;
 
   if (granularityOf(context.options) === 'flat') {
-    return [flat(lines, context, newest)];
+    return [flat(lines, context, newest && label(newest))];
   }
 
   reportNearMisses(headings, starts, context);
@@ -238,7 +243,16 @@ function parseChangelog(
     };
   });
 
+  // Newest first by semantic version, whatever order the file wrote them in
+  // and whether or not a heading carries the `v`. Only when every release IS a
+  // version: a history of named releases keeps the order it was written in.
+  if (releases.every((entry) => semver(entry.version))) {
+    releases.sort((a, b) => compareSemver(b.version, a.version));
+  }
+
   const preamble = lines.slice(0, starts[0]?.line ?? lines.length);
+
+  const segments = segmentsOf(releases);
 
   // Zero-padded to the number of releases, so ten of them still sort the way
   // they read. Content strips the prefix from the URL, which is what makes an
@@ -252,11 +266,16 @@ function parseChangelog(
     index(
       preamble,
       releases,
+      segments,
       context,
       input.root ? releaseContributors(input.root) : undefined
     ),
     ...releases.map((entry, position) =>
-      page(entry, String(position + 1).padStart(width, '0'))
+      page(
+        entry,
+        String(position + 1).padStart(width, '0'),
+        segments.get(entry)!
+      )
     )
   ];
 }
@@ -456,6 +475,7 @@ function entries(lines: string[]): number {
 function index(
   preamble: string[],
   releases: Release[],
+  segments: Map<Release, string>,
   context: DuxtSectionContext,
   contributors?: Map<string, DuxtContributor[]>
 ): DuxtSectionPage {
@@ -466,9 +486,9 @@ function index(
       const people = contributorsForVersion(contributors, entry.version);
 
       return {
-        version: entry.version,
+        version: label(entry.version),
         date: entry.date,
-        to: `${context.prefix}/${segment(entry.version)}`,
+        to: `${context.prefix}/${segments.get(entry)!}`,
         groups: groupsOf(trim(entry.body)).groups.map((group) => ({
           name: group.name,
           count: group.count
@@ -499,7 +519,10 @@ function index(
       // props below. Keep the newest release beside the page title instead:
       // Content exposes frontmatter on the page query that `DuxtVersion` uses,
       // and parsing the file again there would make the two answers drift.
-      frontmatterBlock({ title: context.label, release: releases[0]?.version }),
+      frontmatterBlock({
+        title: context.label,
+        release: releases[0] && label(releases[0].version)
+      }),
       '',
       // NO `<h1>` OF ITS OWN. The page draws the docs header — breadcrumb,
       // title, description, the copy control beside it — for exactly the
@@ -525,14 +548,14 @@ function index(
  * belong where the site already answers that, in the column beside the contents
  * where "Edit this page" and the last commit sit. `DuxtPageInfo` draws them.
  */
-function page(entry: Release, order: string): DuxtSectionPage {
+function page(entry: Release, order: string, segment: string): DuxtSectionPage {
   const { intro, groups } = groupsOf(trim(entry.body));
 
   return {
-    file: `${order}.${segment(entry.version)}.md`,
+    file: `${order}.${segment}.md`,
     body: [
       frontmatterBlock({
-        title: entry.version,
+        title: label(entry.version),
         date: entry.date,
         compare: entry.compare
       }),
@@ -557,6 +580,17 @@ function page(entry: Release, order: string): DuxtSectionPage {
 }
 
 /**
+ * How a release is labelled wherever the layer draws it: `vX.Y.Z`, whether
+ * the changelog wrote the `v` or not. release-please wrote `## 0.9.0` before a
+ * config change and `## [v0.10.0]` after, and one history showed both (#184).
+ * `CHANGELOG.md` itself stays as written, and so does a label that is no
+ * semantic version (`1.2`, a calendar version).
+ */
+export function label(version: string): string {
+  return /^\d/.test(version) && semver(version) ? `v${version}` : version;
+}
+
+/**
  * The URL segment one release is served at.
  *
  * A `v` is added to a bare number, and that is not decoration: Content reads a
@@ -568,6 +602,56 @@ function page(entry: Release, order: string): DuxtSectionPage {
  */
 function segment(version: string): string {
   return slugify(/^\d/.test(version) ? `v${version}` : version);
+}
+
+/**
+ * Every release's segment, none shared.
+ *
+ * `segment` folds `+` and `-` alike, so `1.0.0+build.7` and `1.0.0-build.7`
+ * — two releases — would both be served at `v1.0.0-build.7`, and one of them
+ * could never be reached (#184). Where segments collide, a release written
+ * without build metadata keeps the plain one, so established URLs stay put; a
+ * release with build metadata spells its `+` as `-build-`, and anything still
+ * colliding after that is numbered in the order the history lists it. A
+ * segment only one release has is never handed to another as a fallback.
+ */
+export function segmentsOf<T extends { version: string }>(
+  releases: T[]
+): Map<T, string> {
+  const plain = releases.map((entry) => segment(entry.version));
+  const count = new Map<string, number>();
+  for (const value of plain) count.set(value, (count.get(value) ?? 0) + 1);
+
+  // Every segment exactly one release has is that release's, reserved before
+  // any fallback is chosen: a fallback walks past it rather than taking an
+  // unrelated release's established URL (#184, review round 3).
+  const taken = new Set(plain.filter((value) => count.get(value) === 1));
+  const result = new Map<T, string>();
+  // Releases without build metadata first: they keep their segment.
+  const ordered = releases
+    .map((entry, position) => ({ entry, position }))
+    .sort(
+      (a, b) =>
+        Number(a.entry.version.includes('+')) -
+          Number(b.entry.version.includes('+')) || a.position - b.position
+    );
+
+  for (const { entry, position } of ordered) {
+    let value = plain[position]!;
+    if (count.get(value) === 1) {
+      result.set(entry, value);
+      continue;
+    }
+    if (entry.version.includes('+')) {
+      value = segment(entry.version.replace('+', '-build-'));
+    }
+    let candidate = value;
+    for (let n = 2; taken.has(candidate); n++) candidate = `${value}-${n}`;
+    taken.add(candidate);
+    result.set(entry, candidate);
+  }
+
+  return result;
 }
 
 /**
@@ -687,3 +771,76 @@ function component(
     fence
   ].join('\n');
 }
+
+/**
+ * A semantic version as SemVer 2.0.0 reads it: `MAJOR.MINOR.PATCH`, an optional
+ * pre-release and optional build metadata, with or without a leading `v`.
+ *
+ * Not the tag parser the sources use: a changelog heading may carry build
+ * metadata (`1.0.0+build.7`), and a pre-release has to be ordered by its
+ * identifiers — `rc.10` after `rc.2` — not as one string (#184).
+ */
+export function semver(
+  version: string
+): { core: [bigint, bigint, bigint]; pre: string[] } | undefined {
+  const match =
+    /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?$/.exec(
+      version.trim()
+    );
+  if (!match) return undefined;
+
+  return {
+    // BigInt, not Number: SemVer puts no bound on a numeric identifier, and
+    // past 2^53 two distinct ones read as the same Number.
+    core: [BigInt(match[1]!), BigInt(match[2]!), BigInt(match[3]!)],
+    pre: match[4] ? match[4].split('.') : []
+  };
+}
+
+/**
+ * SemVer precedence, ascending: a negative number when `a` is the older.
+ *
+ * Build metadata does not count, so two releases differing only in it compare
+ * equal and keep the order the file wrote them in (the sort is stable).
+ */
+export function compareSemver(a: string, b: string): number {
+  const left = semver(a)!;
+  const right = semver(b)!;
+
+  for (let index = 0; index < 3; index++) {
+    const difference = order(left.core[index]!, right.core[index]!);
+    if (difference) return difference;
+  }
+
+  // A release outranks its own pre-releases.
+  if (!left.pre.length || !right.pre.length) {
+    return right.pre.length - left.pre.length;
+  }
+
+  for (
+    let index = 0;
+    index < Math.max(left.pre.length, right.pre.length);
+    index++
+  ) {
+    const x = left.pre[index];
+    const y = right.pre[index];
+    // A longer set of identifiers outranks its own prefix.
+    if (x === undefined) return -1;
+    if (y === undefined) return 1;
+
+    const numeric = (value: string) => /^\d+$/.test(value);
+    if (numeric(x) && numeric(y)) {
+      const difference = order(BigInt(x), BigInt(y));
+      if (difference) return difference;
+    } else if (numeric(x) !== numeric(y)) {
+      // Numeric identifiers rank below alphanumeric ones.
+      return numeric(x) ? -1 : 1;
+    } else if (x !== y) {
+      return x < y ? -1 : 1;
+    }
+  }
+
+  return 0;
+}
+
+const order = (a: bigint, b: bigint) => (a < b ? -1 : a > b ? 1 : 0);

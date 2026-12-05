@@ -101,6 +101,12 @@ export interface DuxtSource {
    * prefixes at once, and the resolver says so rather than picking one.
    */
   version?: string;
+  /**
+   * Serve this `version` without a version prefix, as a ref's `default`
+   * does. For a source whose versions are its own line — an edition on its
+   * own version axis (#194) — where the list's `defaultRef` names another.
+   */
+  default?: boolean;
   /** Shown in the version switcher and used in the URL; defaults to the ref. */
   label?: string;
   /**
@@ -395,6 +401,19 @@ export interface DuxtResolvedSource {
    * "edit this page" to link at the artefact instead of at a file per page.
    */
   generated?: DuxtGeneratedMeta;
+  /**
+   * The `slug` its source DECLARED, where it declared one — the source's
+   * identity, which `repo` is not: a repository whose derived segment happens
+   * to equal another source's slug shares the segment but is a different
+   * source. Editions match on this (`recordEditions`).
+   */
+  slug?: string;
+  /**
+   * The edition this collection belongs to — the `slug` of its source, when
+   * that source is listed in `duxt.editions`. Absent on a site without editions
+   * and on a source outside the group. See `build/sources/editions.ts`.
+   */
+  edition?: string;
 }
 
 /**
@@ -738,6 +757,7 @@ export function resolveSources(
     const isDefault =
       !name ||
       (ref && typeof ref === 'object' && Boolean(ref.default)) ||
+      (!effectiveRef && source.default === true) ||
       name === defaultRef;
 
     const segments: string[] = [];
@@ -780,6 +800,7 @@ export function resolveSources(
       collection,
       prefix,
       repo: segmented(source) ? repoSlug(source) : undefined,
+      ...(source.slug ? { slug: source.slug } : {}),
       version,
       name: source.name,
       isDefault,
@@ -1162,7 +1183,7 @@ export function sourcesForRoute(
  * rather than imported: that file imports from THIS one, and a cycle between
  * them is what `app.config.ts` reading this module cannot survive.
  */
-function isInsidePrefix(path: string, prefix: string): boolean {
+export function isInsidePrefix(path: string, prefix: string): boolean {
   if (!prefix) return true;
 
   return path === prefix || path.startsWith(`${prefix}/`);

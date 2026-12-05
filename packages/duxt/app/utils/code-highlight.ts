@@ -26,12 +26,12 @@ const grammars = generated as Record<string, () => Promise<unknown>>;
  * engine, which is what keeps the WASM out of the chunk. Loaded on demand either
  * way, and cached for the life of the process.
  *
- * THE GRAMMAR SET IS GENERATED, from the samples a site configured — see
- * `writeGrammars` in `modules/config.ts`. It used to be three names hard-coded
- * here, which was right while the samples were `curl` and `fetch` and wrong the
- * moment `duxt.requestSamples` became a list a consumer writes: a Python sample
- * needs a Python grammar, and nobody wants to ship one to a site that has no
- * Python sample. Every language in the map is bytes a reader downloads, which is
+ * THE GRAMMAR SET IS GENERATED, from what the site highlights at runtime — see
+ * `writeGrammars` in `modules/config.ts`, and `addRuntimeGrammars` for the
+ * languages an integration layer adds. It used to be three names hard-coded
+ * here, which was wrong the moment request samples became a list a consumer
+ * writes: a Python sample needs a Python grammar, and nobody wants to ship one
+ * to a site that has no Python sample. Every language in the map is bytes a reader downloads, which is
  * exactly why the map is not simply all of Shiki.
  *
  * `defaultColor: false` emits both themes as custom properties per token,

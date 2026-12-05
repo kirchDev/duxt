@@ -1,0 +1,80 @@
+{
+  "$schema": "https://www.schemastore.org/package.json",
+  "name": "@kirchdev/duxt-api-reference",
+  "version": "0.14.2",
+  "description": "API reference for duxt: OpenAPI documents and Bruno collections as pages, with a try-it client and request samples.",
+  "keywords": [
+    "bruno",
+    "docs",
+    "duxt",
+    "nuxt-layer",
+    "openapi",
+    "try-it"
+  ],
+  "homepage": "https://github.com/kirchDev/duxt/tree/main/packages/duxt-api-reference#readme",
+  "bugs": {
+    "url": "https://github.com/kirchDev/duxt/issues"
+  },
+  "license": "MIT",
+  "author": "Titus Kirch <titus.kirch@kirch.dev>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kirchDev/duxt.git",
+    "directory": "packages/duxt-api-reference"
+  },
+  "files": [
+    "app",
+    "build",
+    "i18n",
+    "duxt.build.ts",
+    "module.ts",
+    "nuxt.config.ts",
+    "CHANGELOG.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "type": "module",
+  "main": "./nuxt.config.ts",
+  "exports": {
+    ".": "./nuxt.config.ts",
+    "./bruno-model": "./build/bruno/bruno-model.ts",
+    "./bruno-parse": "./build/bruno/bruno-parse.ts",
+    "./openapi-model": "./build/openapi/openapi-model.ts",
+    "./openapi-parse": "./build/openapi/openapi-parse.ts",
+    "./sections-bruno": "./build/bruno/section.ts",
+    "./sections-openapi": "./build/openapi/section.ts"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "prepack": "node -e \"require('node:fs').copyFileSync('../../LICENSE', 'LICENSE')\"",
+    "postpack": "node -e \"require('node:fs').rmSync('LICENSE', { force: true })\"",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/lint": "^6.9.8",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.2",
+    "@lezer/highlight": "^1.2.5",
+    "@vueuse/core": "^15.1.0",
+    "reka-ui": "^2.12.0",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@kirchdev/duxt": "workspace:*",
+    "vitest": "^5.1.2"
+  },
+  "peerDependencies": {
+    "@kirchdev/duxt": ">=0.15.0 <1",
+    "nuxt": "^4.0.0",
+    "vue": "^3.5.0"
+  },
+  "engines": {
+    "node": ">=24.15.0"
+  }
+}

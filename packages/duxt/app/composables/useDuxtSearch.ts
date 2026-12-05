@@ -1,5 +1,10 @@
+import { ref } from 'vue';
 import type { DuxtResolvedSource } from '../../build/sources/sources-resolve';
-import { searchSources } from '../utils/search-scope';
+import {
+  editionPool,
+  readingEdition,
+  searchSources
+} from '../utils/search-scope';
 // Imported rather than auto-imported, the same as `searchSources` above: this
 // composable is covered by a plain node test, which has no Nuxt globals.
 import { asText } from '../utils/duxt-text';
@@ -7,6 +12,18 @@ import { duxtPageSearchable } from '../utils/page-controls';
 import { sourceDisplayNames } from '../utils/search-display';
 import type { DuxtSearchProvenance } from '../utils/search-display';
 import type { DuxtSearchSection } from '@duxt/composables/useFuzzySearch';
+
+/** Hits another edition has for the term, counted rather than listed. */
+export interface DuxtSearchElsewhere {
+  edition: string;
+  label: string;
+  count: number;
+  /**
+   * True when a collection filled the per-collection limit, so `count` is a
+   * lower bound ("20+"), not the total.
+   */
+  capped: boolean;
+}
 
 /** A hit, with the source it came out of. */
 export interface DuxtSearchHit extends DuxtSearchSection {
@@ -94,14 +111,52 @@ export function useDuxtSearch() {
     }).search
   }));
 
-  /** Selected editions, ordered by artefact and then preferred language. */
-  const active = computed(() =>
+  /**
+   * EDITIONS (#198): on a site that groups alternative sources as editions, a
+   * search stays in the edition — and so the version — being read, unless the
+   * reader widens it. The PHP and the Go page of one topic are not two
+   * answers; the other edition's hits are counted instead, as one line.
+   * Without editions `scope` changes nothing.
+   */
+  const path = useDuxtPath();
+  const edition = computed(() => readingEdition(source.value, path.value));
+  const editionsOn = (duxt.editions?.items?.length ?? 0) > 1;
+  const scope = ref<'edition' | 'all'>('edition');
+  const scoped = computed(
+    () => editionsOn && Boolean(edition.value) && scope.value === 'edition'
+  );
+
+  const select = (
+    pool: typeof searchable,
+    current: DuxtResolvedSource | undefined
+  ) =>
     searchSources(
-      searchable,
-      source.value,
+      pool,
+      current,
       locale.value,
       fallbackLocale.value as string | string[] | undefined
-    )
+    );
+
+  /** Selected editions, ordered by artefact and then preferred language. */
+  const active = computed(() =>
+    scoped.value
+      ? select(
+          editionPool(searchable, edition.value, false, source.value?.version),
+          source.value
+        )
+      : select(searchable, source.value)
+  );
+
+  /** The other editions' default versions, counted but not listed. */
+  const elsewhere = computed(() =>
+    scoped.value
+      ? select(
+          searchable.filter(
+            (entry) => entry.edition && entry.edition !== edition.value
+          ),
+          undefined
+        )
+      : []
   );
 
   /**
@@ -197,12 +252,32 @@ export function useDuxtSearch() {
       ? { ...provenanceOf(entry), collection: entry.collection }
       : undefined;
 
-  async function init() {
+  /**
+   * One initialisation per collection, shared by every caller (#198). Status
+   * alone is not enough: a collection the background summary started is
+   * `loading`, and a widened search that skipped it would query an index not
+   * built yet and miss that edition. So a caller joins the one in flight. A
+   * failed one is forgotten, so the next search retries it.
+   */
+  const initialising = new Map<string, Promise<void>>();
+  async function init(wanted = active.value) {
     await Promise.all(
-      active.value
+      wanted
         .map((entry) => searches.find((search) => search.entry === entry)!)
-        .filter((search) => search.status.value === 'idle')
-        .map((search) => search.init())
+        .map((search) => {
+          const key = search.entry.collection;
+          let pending = initialising.get(key);
+          if (!pending) {
+            // Content's own `init` resolves at once for a ready collection
+            // and joins its own load in flight, so no status is skipped.
+            pending = Promise.resolve(search.init()).catch((error) => {
+              initialising.delete(key);
+              throw error;
+            });
+            initialising.set(key, pending);
+          }
+          return pending;
+        })
     );
   }
 
@@ -230,13 +305,98 @@ export function useDuxtSearch() {
     return merged;
   }
 
+  /** Hits in the other editions, per edition, in the site's order. */
+  async function countElsewhere(
+    term: string,
+    limit: number
+  ): Promise<DuxtSearchElsewhere[]> {
+    const wanted = elsewhere.value;
+    if (!wanted.length) return [];
+    await init(wanted);
+    const lists = await fullText(wanted, term, limit);
+    const counts = new Map<string, number>();
+    const capped = new Set<string>();
+    lists.forEach((list, index) => {
+      const slug = wanted[index]!.edition!;
+      counts.set(slug, (counts.get(slug) ?? 0) + list.length);
+      if (list.length >= limit) capped.add(slug);
+    });
+    return (duxt.editions?.items ?? []).flatMap((item) => {
+      const count = counts.get(item.source) ?? 0;
+      return count
+        ? [
+            {
+              edition: item.source,
+              label: asText(item.label) ?? item.source,
+              count,
+              capped: capped.has(item.source)
+            }
+          ]
+        : [];
+    });
+  }
+
   async function search(
     term: string,
     limit = 20
   ): Promise<{ hits: DuxtSearchHit[]; approximate: boolean }> {
     if (!term.trim() || limit <= 0) return { hits: [], approximate: false };
 
-    const wanted = active.value;
+    // A widened scope reaches collections the dialog never initialised.
+    await init(active.value);
+    return searchIn(active.value, term, limit);
+  }
+
+  /**
+   * The other editions' hits, counted (#198) — asked for SEPARATELY from
+   * `search`, so the results of the edition being read never wait on it. A
+   * courtesy: an edition that fails or stalls costs the summary line, never
+   * the results. Never rejects.
+   */
+  async function elsewhereFor(
+    term: string,
+    limit = 20
+  ): Promise<DuxtSearchElsewhere[]> {
+    if (!term.trim() || limit <= 0) return [];
+    return countElsewhere(term, limit).catch(() => []);
+  }
+
+  /** The full-text pass over `wanted`, one list per collection. */
+  async function fullText(
+    wanted: DuxtResolvedSource[],
+    term: string,
+    limit: number
+  ) {
+    const hidden = await visiblePages(wanted);
+    return Promise.all(
+      wanted
+        .map((source) => searches.find((entry) => entry.entry === source)!)
+        .map(async (entry, index) => {
+          let requested = limit;
+          while (true) {
+            const hits = (await entry.search(term, {
+              limit: requested
+            })) as DuxtSearchSection[];
+            const shown = hits.filter(
+              (hit) => !hidden[index]!.has(hit.id.split('#')[0]!)
+            );
+            if (
+              shown.length >= limit ||
+              hits.length < requested ||
+              !hidden[index]!.size
+            )
+              return shown.slice(0, limit);
+            requested *= 2;
+          }
+        })
+    );
+  }
+
+  async function searchIn(
+    wanted: DuxtResolvedSource[],
+    term: string,
+    limit: number
+  ): Promise<{ hits: DuxtSearchHit[]; approximate: boolean }> {
     const hidden = await visiblePages(wanted);
     async function visible(
       query: (requested: number) => Promise<DuxtSearchSection[]>,
@@ -302,5 +462,16 @@ export function useDuxtSearch() {
     return { hits: interleave(fuzzy, limit), approximate: true };
   }
 
-  return { search, init, labelled };
+  return {
+    search,
+    /** The other editions' hit counts; empty unless the search is scoped. */
+    countElsewhere: elsewhereFor,
+    init,
+    labelled,
+    /** The search's edition scope; `'all'` widens it to every edition. */
+    scope,
+    /** Whether a scope applies at all: a site with editions, on an edition page. */
+    scopable: computed(() => editionsOn && Boolean(edition.value)),
+    edition
+  };
 }

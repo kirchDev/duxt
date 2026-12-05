@@ -9,10 +9,7 @@ import {
   readDuxtBuildConfig,
   rememberDuxtBuildDirectories
 } from '../build/config/duxt-app-config';
-import {
-  duxtDefaultRequestSamples,
-  duxtRequestSamples
-} from '../app/utils/request-samples';
+import { runtimeGrammars } from '../build/content/runtime-grammars';
 import { withSourceAreas } from '../app/utils/section-scope';
 import {
   duxtManifest,
@@ -20,6 +17,11 @@ import {
 } from '../build/sections/sections-resolve';
 import { readSectionReports } from '../build/sections/section-reports';
 import { resolveLatestRefs } from '../build/sources/sources-git';
+import { recordEditions, resolveEditions } from '../build/sources/editions';
+import {
+  assertMovedIntegrationConfig,
+  movedIntegrationHint
+} from '../build/config/moved-integrations';
 
 /**
  * The build-time half of duxt's config, read from the site's `app.config.ts`.
@@ -65,13 +67,15 @@ export default function duxtConfig(_options: unknown, nuxt: Nuxt) {
   // Read here, and the reports travel with the manifest into `appConfig` — the
   // only route by which what an artefact said reaches the running server, and
   // therefore the Checks panel. See `readSectionReports`.
-  const resolvedSources = readSectionReports(
-    duxtManifest(
-      resolveLatestRefs(config?.sources ?? [{ path: 'docs' }]),
-      config?.sourceOptions ?? {},
+  const sources = resolveLatestRefs(config?.sources ?? [{ path: 'docs' }]);
+  const resolvedSources = recordEditions(
+    readSectionReports(
+      duxtManifest(sources, config?.sourceOptions ?? {}, sectionTypes),
       sectionTypes
     ),
-    sectionTypes
+    // Validated here, before anything is written: an edition naming no source
+    // fails the build rather than going missing from the switcher.
+    resolveEditions(sources, config?.editions)
   );
 
   // Written into `appConfig`, which the generated template merges LAST — behind
@@ -111,7 +115,23 @@ export default function duxtConfig(_options: unknown, nuxt: Nuxt) {
     }
     if (source.pageType && !Object.hasOwn(pageTypes, source.pageType))
       throw new Error(`duxt: unknown source page type "${source.pageType}".`);
+    // Checked here, before anything is parsed: the flavor itself runs per page
+    // (`git-meta.ts`), and a site upgrading past the extraction should learn
+    // which package to add before the first page, not on it.
+    if (source.flavor && !config?.sourceFlavors?.[source.flavor])
+      throw new Error(
+        `duxt: unknown source flavor "${source.flavor}". Register it in duxt.build.ts.` +
+          movedIntegrationHint('sourceFlavor', source.flavor)
+      );
   }
+  // Both inputs Nuxt reads app config from: the app.config files the build
+  // config is read out of, and `appConfig` in nuxt.config (#129, review round
+  // 2). The registry decides for both.
+  for (const input of [config, nuxt.options.appConfig.duxt])
+    assertMovedIntegrationConfig({
+      ...(input as object),
+      sectionTypes: config?.sectionTypes
+    } as Parameters<typeof assertMovedIntegrationConfig>[0]);
   nuxt.options.appConfig.duxt = {
     ...nuxt.options.appConfig.duxt,
     ...layerIdentity(layerDir),
@@ -207,24 +227,22 @@ function checkSourceLocales(
  * file cannot be read — the footer then draws nothing.
  */
 /**
- * The grammars the RUNTIME highlighter loads, written from the configured
- * samples.
+ * The grammars the RUNTIME highlighter loads.
  *
- * The samples beside the try-it client are coloured in the browser, because the
- * request changes as the reader types and the server cannot re-render it. So
- * unlike a Markdown fence — whose grammar is a build-time cost and never a
- * client byte, see `highlight-langs.ts` — every language here IS bytes a reader
- * downloads: python is 9 KB gzip, php 28 KB.
+ * Code coloured in the browser — the package-manager block, a JSON body, a
+ * landing demo, an integration's samples (`addRuntimeGrammars`) — is coloured
+ * by grammars a reader downloads: python is 9 KB gzip, php 28 KB. Unlike a
+ * Markdown fence, whose grammar is a build-time cost and never a client byte
+ * (see `highlight-langs.ts`), every language here IS bytes.
  *
  * WRITTEN, NOT LOOKED UP. Shiki's own `shiki/langs` is a lazy map of all 242,
  * which would let any language load on demand for 3 KB — and make every
  * consumer's build emit 242 grammar chunks. Generating the map from the resolved
- * list instead means a site gets exactly the languages its samples name, and the
+ * list instead means a site gets exactly the languages it uses, and the
  * `import()` calls are literal, so Vite can see them.
  *
- * The three at the bottom are not samples: the package-manager block, the
- * response body and the example bodies are highlighted at runtime too, and they
- * are the same three whatever a site configures.
+ * The three base ones are the core's own: the package-manager block, and JSON
+ * and TypeScript wherever a component colours them at runtime.
  *
  * THE LANDING DEMOS TOO. A `code` demo in `landing.showcase` goes through the
  * same highlighter, and a file whose language was not in this map rendered as
@@ -233,25 +251,7 @@ function checkSourceLocales(
  * added, and a site pays for them only if its landing page uses them.
  */
 function writeGrammars(nuxt: Nuxt, config?: DuxtBuildConfig): void {
-  const shipped = new Map(
-    duxtRequestSamples.map((sample) => [sample.id, sample.language])
-  );
-
-  const wanted = config?.requestSamples ?? duxtDefaultRequestSamples;
-
-  const languages = new Set([
-    'bash',
-    'json',
-    'typescript',
-    ...(config?.sampleLanguages ?? [])
-  ]);
-
-  for (const entry of wanted) {
-    const language =
-      typeof entry === 'string' ? shipped.get(entry) : entry?.language;
-
-    if (language) languages.add(language);
-  }
+  const languages = new Set(['bash', 'json', 'typescript']);
 
   // Aliases resolve to the grammar's id: `yml` is a name Shiki answers to, not
   // a module under `shiki/langs/`.
@@ -272,13 +272,16 @@ function writeGrammars(nuxt: Nuxt, config?: DuxtBuildConfig): void {
     }
   }
 
-  const loaders = [...languages]
-    .sort()
-    .map(
-      (language) =>
-        `  ${JSON.stringify(language)}: () => import('shiki/langs/${language}.mjs')`
-    )
-    .join(',\n');
+  // Read when the template is written, after every module has set up, so an
+  // integration's `addRuntimeGrammars` counts whatever order it ran in.
+  const loaders = () =>
+    [...new Set([...languages, ...runtimeGrammars(nuxt)])]
+      .sort()
+      .map(
+        (language) =>
+          `  ${JSON.stringify(language)}: () => import('shiki/langs/${language}.mjs')`
+      )
+      .join(',\n');
 
   // `nuxt.options.build.templates` rather than `addTemplate`: `@nuxt/kit` is not
   // a dependency of this layer and none of its five modules imports one, which
@@ -287,7 +290,7 @@ function writeGrammars(nuxt: Nuxt, config?: DuxtBuildConfig): void {
   nuxt.options.build.templates.push(
     {
       filename: 'duxt-grammars.mjs',
-      getContents: () => `export const grammars = {\n${loaders}\n};\n`
+      getContents: () => `export const grammars = {\n${loaders()}\n};\n`
     },
     {
       filename: 'types/duxt-grammars.d.ts',

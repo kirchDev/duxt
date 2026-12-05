@@ -1,5 +1,6 @@
 import type Fuse from 'fuse.js';
 import type { MaybeRefOrGetter } from 'vue';
+import { isNavigationMeta } from '../../build/content/navigation-meta';
 
 /** One entry of Content's search index: a page, or a heading inside one. */
 export interface DuxtSearchSection {
@@ -47,25 +48,32 @@ export function useFuzzySearch(
       queryCollectionSearchSections(name as DuxtCollectionArg, options)
     ]);
 
-    return new Fuse(sections as DuxtSearchSection[], {
-      // A hit in the heading outranks one buried in a paragraph, and the
-      // headings above a section still say more than its body text.
-      keys: [
-        { name: 'title', weight: 3 },
-        { name: 'titles', weight: 2 },
-        { name: 'content', weight: 1 }
-      ],
+    // A folder's `.navigation.yml` is a row, not a page (#223): its title
+    // would be a hit that leads nowhere.
+    return new Fuse(
+      (sections as DuxtSearchSection[]).filter(
+        (section) => !isNavigationMeta(section.id?.split('#')[0])
+      ),
+      {
+        // A hit in the heading outranks one buried in a paragraph, and the
+        // headings above a section still say more than its body text.
+        keys: [
+          { name: 'title', weight: 3 },
+          { name: 'titles', weight: 2 },
+          { name: 'content', weight: 1 }
+        ],
 
-      // By default Fuse scores a match by how near the start of the field it
-      // sits, which says nothing about a paragraph — only the quality of the
-      // match should count here.
-      ignoreLocation: true,
+        // By default Fuse scores a match by how near the start of the field it
+        // sits, which says nothing about a paragraph — only the quality of the
+        // match should count here.
+        ignoreLocation: true,
 
-      // Loose enough to survive a transposed letter, tight enough that a short
-      // term does not drag in half the documentation.
-      threshold: options?.threshold ?? 0.35,
-      minMatchCharLength: options?.minMatchCharLength ?? 3
-    });
+        // Loose enough to survive a transposed letter, tight enough that a short
+        // term does not drag in half the documentation.
+        threshold: options?.threshold ?? 0.35,
+        minMatchCharLength: options?.minMatchCharLength ?? 3
+      }
+    );
   }
 
   async function search(term: string, limit = options?.limit ?? 20) {

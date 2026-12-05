@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { duxtManifest } from '../build/sections/sections-resolve';
+import { recordEditions } from '../build/sources/editions';
 
 /**
  * The MCP endpoint's contract, as a client sees it.
@@ -356,6 +357,14 @@ describe('list_versions', () => {
 });
 
 describe('list_pages', () => {
+  it('reports an edition filter on a site without editions', async () => {
+    const { text: answer, result } = await call('list-pages', {
+      edition: 'go'
+    });
+    expect(result.isError).toBe(true);
+    expect(answer).toContain('omit `edition`');
+  });
+
   it('lists every version when no prefix is given', async () => {
     const listing = await text('list-pages', { limit: 100 });
     expect(listing).toContain('/app/guide');
@@ -396,6 +405,73 @@ describe('list_pages', () => {
     expect(second).not.toContain('- /app/guide');
     // The listing ended: no cursor, so an agent knows it has the whole scope.
     expect(second).not.toContain('nextCursor');
+  });
+});
+
+// #198: on a site with editions, `list_pages` and `search_docs` keep to one
+// edition when asked, and name the editions when asked for one that is not.
+describe('the edition filter', () => {
+  beforeEach(() => {
+    sources = recordEditions(
+      duxtManifest(
+        [
+          { path: 'php', slug: 'php' },
+          { path: 'go', slug: 'go' }
+        ],
+        { defaultLocale: 'en' }
+      ),
+      ['php', 'go']
+    );
+    i18n = {
+      locales: ['en'],
+      defaultLocale: 'en',
+      strategy: 'prefix_except_default'
+    };
+    const of = (prefix: string) =>
+      sources.find((source) => source.prefix === prefix)!.collection;
+    database.pages = {
+      [of('/php')]: [
+        {
+          path: '/php/install',
+          title: 'Install',
+          rawbody: 'composer require acme'
+        }
+      ],
+      [of('/go')]: [
+        { path: '/go/install', title: 'Install', rawbody: 'go get acme' }
+      ]
+    };
+  });
+
+  it('lists one edition', async () => {
+    const listing = await text('list-pages', { edition: 'go', limit: 100 });
+    expect(listing).toContain('/go/install');
+    expect(listing).not.toContain('/php/install');
+
+    const all = await text('list-pages', { limit: 100 });
+    expect(all).toContain('/go/install');
+    expect(all).toContain('/php/install');
+  });
+
+  it('searches one edition', async () => {
+    const found = await text('search-docs', {
+      query: 'install',
+      edition: 'php'
+    });
+    expect(found).toContain('/php/install');
+    expect(found).not.toContain('/go/install');
+  });
+
+  it('names the editions for one the site does not have', async () => {
+    for (const name of ['list-pages', 'search-docs']) {
+      const { text: answer, result } = await call(name, {
+        query: 'install',
+        edition: 'rust'
+      });
+      expect(result.isError, name).toBe(true);
+      expect(answer, name).toContain('php');
+      expect(answer, name).toContain('go');
+    }
   });
 });
 

@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { startBuiltServer } from './built-server.ts';
 
 const origin = 'http://127.0.0.1:3138';
-const server = startBuiltServer({ port: 3138, origin });
+// The server itself, not the signal witness: its `/proc` entry is read below.
+const server = startBuiltServer({ port: 3138, origin, witness: false });
 let session: string | undefined;
 let id = 0;
 async function rpc(method: string, params?: unknown) {

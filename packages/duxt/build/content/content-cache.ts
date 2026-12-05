@@ -2,6 +2,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Nuxt } from '@nuxt/schema';
+import { isNavigationMeta } from './navigation-meta';
 
 /**
  * Every parsed page, out of Content's own cache.
@@ -148,6 +149,10 @@ export function readContentCacheAt(
 
       const path = typeof content.path === 'string' ? content.path : undefined;
       if (!path) continue;
+      // A folder's `.navigation.yml` is a row, not a page (#223): no reader
+      // of this cache — redirects, search records, validation, the report —
+      // has a use for it. Content's dumps still carry it to the database.
+      if (isNavigationMeta(path)) continue;
 
       pages.push({
         cacheId: row.id,

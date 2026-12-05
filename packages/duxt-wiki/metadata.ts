@@ -96,6 +96,10 @@ export function wikiPage(
   if (!value || typeof value !== 'object') return;
   const row = value as Record<string, unknown>;
   if (typeof row.path !== 'string') return;
+  // A folder's `.navigation.yml` is a row of the page collection, not a page
+  // (#223) — the core layer's `isNavigationMeta`, spelled here because this
+  // runs in the browser too and the integration export does not.
+  if (row.path === '/.navigation' || row.path.endsWith('/.navigation')) return;
   return {
     collection,
     path: row.path,

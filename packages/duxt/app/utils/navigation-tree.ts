@@ -147,6 +147,10 @@ export function trailBelowPrefix(
   );
 }
 
+/** A group made from frontmatter rather than a folder: `…/__duxt-group-0`. */
+const isSynthesisedGroup = (item: ContentNavigationItem) =>
+  /\/__duxt-[^/]*$/.test(item.path ?? '');
+
 /**
  * The children a `::page-cards` block draws for a branch.
  *
@@ -164,9 +168,19 @@ export function navigationCardItems(
   base: string
 ): ContentNavigationItem[] {
   const expand = (items: ContentNavigationItem[]): ContentNavigationItem[] =>
-    items.flatMap((item) =>
-      item.page === false ? expand(item.children ?? []) : [item]
-    );
+    items.flatMap((item) => {
+      if (item.page !== false) return [item];
+      // A REAL FOLDER without an index page (#223) — titled by its
+      // `.navigation.yml` — is still one card, as it was with an index: it
+      // links to the folder's first page, the one its old URL redirects to.
+      // Only a group synthesised from frontmatter, which is no place at all,
+      // is replaced by its members.
+      if (!isSynthesisedGroup(item)) {
+        const first = flattenedNavigationPages(item.children ?? [])[0];
+        return first ? [{ ...item, path: first.path, page: undefined }] : [];
+      }
+      return expand(item.children ?? []);
+    });
 
   return expand(branch?.children ?? []).filter((child) => child.path !== base);
 }
@@ -242,6 +256,40 @@ export function titleFoldersFromIndex(
 }
 
 /**
+ * A folder wearing what its `.navigation.yml` says (#223).
+ *
+ * Content's own per-folder file — `title`, `icon` — names a sidebar group that
+ * has no index page, which is how a group becomes a plain heading. It WINS over
+ * the index page's title (`titleFoldersFromIndex`), because a file that exists
+ * only to name the folder is the more deliberate of the two; a folder without
+ * one keeps the fallback it always had.
+ *
+ * Keyed by FOLDER path, so a translation's own file (`de/3.guides/
+ * .navigation.yml`) titles the same node in the original's tree that the
+ * translated pages overlay — no English heading where a translation has its
+ * own.
+ */
+export function applyFolderMeta(
+  items: ContentNavigationItem[],
+  meta: Map<string, { title?: string; icon?: string }>
+): ContentNavigationItem[] {
+  if (!meta.size) return items;
+
+  return items.map((item) => {
+    const own = item.children?.length ? meta.get(item.path) : undefined;
+
+    return {
+      ...item,
+      ...(own?.title ? { title: own.title } : {}),
+      ...(own?.icon ? { icon: own.icon } : {}),
+      ...(item.children?.length
+        ? { children: applyFolderMeta(item.children, meta) }
+        : {})
+    };
+  });
+}
+
+/**
  * The icon a navigation entry draws, if any.
  *
  * Three levels, most specific first: the page's own frontmatter, the `pageIcon`
@@ -266,4 +314,54 @@ export function resolvePageIcon(
     .sort((a, b) => (b.to?.length ?? 0) - (a.to?.length ?? 0))[0];
 
   return section?.pageIcon ?? fallback;
+}
+
+/**
+ * The sidebar of `duxt.sidebar.sections: 'groups'`: every section a group of
+ * its own, in the order `sections` lists them, each holding what that
+ * section's sidebar would have held on its own.
+ *
+ * EACH PLACE ONCE (#219). The entries are every link of the row, menus
+ * included, and a menu repeats links the row already has — the demo's menus
+ * list its pages three times over. So an entry is skipped when another group
+ * already renders it: the same link (the first keeps it), or a page another
+ * group lists — in whichever order the row names them. A group that is only a
+ * link renders nothing below it, so a page under its prefix stays a group of
+ * its own: dropping it would leave that page with no link at all.
+ *
+ * A SECTION THE TREE HAS NO NODE FOR IS A LINK, not a group. The tree is the
+ * one the reader's page is in, and an area beside it — a generated reference,
+ * a second source nested under the same prefix — has no node there. The row
+ * has already dropped every entry the reader's own edition lacks
+ * (`sectionsInEdition`), so what is left is a real place, and dropping it left
+ * the demo's OpenAPI, Bruno, changelog and Terraform areas unreachable from the
+ * sidebar. Such a group has no items; its heading is the link.
+ */
+export function sidebarGroups<T extends { to?: string }>(
+  tree: ContentNavigationItem[],
+  sections: readonly T[]
+): { section: T; items: ContentNavigationItem[] }[] {
+  type Group = { section: T & { to: string }; items: ContentNavigationItem[] };
+
+  const candidates: Group[] = [];
+  for (const section of sections) {
+    const to = section.to;
+    if (!to || candidates.some((group) => group.section.to === to)) continue;
+
+    candidates.push({
+      section: section as T & { to: string },
+      items: findByPath(tree, to) ? sectionItems(tree, to, to) : []
+    });
+  }
+
+  // Whether `outer` already draws a link to `inner`'s place. Asked of every
+  // other group rather than only the earlier ones: the row may list a page
+  // before the section it is in, and the order must not decide what repeats.
+  const covers = (outer: Group, inner: Group) =>
+    !!findByPath(outer.items, inner.section.to);
+
+  return candidates.filter(
+    (group) =>
+      !candidates.some((other) => other !== group && covers(other, group))
+  );
 }

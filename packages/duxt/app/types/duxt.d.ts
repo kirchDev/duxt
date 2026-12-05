@@ -20,70 +20,6 @@ declare global {
   type DuxtPackageManager = 'pnpm' | 'npm' | 'yarn' | 'bun';
 
   /**
-   * The request the try-it client has built, as a sample generator receives it.
-   *
-   * Declared here rather than exported from `app/utils/openapi.ts` because it is
-   * public now: `duxt.requestSamples` takes a consumer's own generator, and this
-   * is the whole of what such a generator is given. `body` is the editor's text,
-   * not parsed — a generator that wants it as data parses it itself, and gets to
-   * decide what to do when it is not JSON.
-   */
-  interface DuxtRequest {
-    method: string;
-    url: string;
-    headers: Record<string, string>;
-    body?: string;
-    /**
-     * The component name of what a successful response returns, where the
-     * document gave it one — `Widget`, or `Widget[]` for a list.
-     *
-     * This is what makes a TypeScript sample worth more than the JavaScript one
-     * it would otherwise be character for character: `$fetch<Widget>(…)` is the
-     * line somebody actually writes. Absent where the response schema is inline
-     * rather than a `$ref`, which no generator can invent a name for — a sample
-     * then simply has no type parameter.
-     */
-    responseType?: string;
-  }
-
-  /**
-   * One code sample beside the try-it client.
-   *
-   * `generate` runs in the BROWSER, on every keystroke, because the sample has to
-   * follow the request the reader is editing. It must therefore be synchronous,
-   * pure, and cheap; it must not touch the network or the DOM.
-   *
-   * `language` is a Shiki id, and it is read at BUILD time: `modules/config.ts`
-   * collects the ids of the configured samples and loads exactly those grammars
-   * into the runtime highlighter, so a site pays for the languages it shows and
-   * no others. A language Shiki does not know renders as plain text.
-   *
-   * `group` is the first level of the picker and `label` the second, so three
-   * clients for one language cost one control rather than three tabs.
-   */
-  interface DuxtRequestSample {
-    /** Stable across releases: it is also the value remembered in the cookie. */
-    id: string;
-    label: DuxtText;
-    group: DuxtText;
-    language: string;
-    /**
-     * The icon for this sample's GROUP, where the language does not answer for
-     * it.
-     *
-     * Without one the picker draws `fileIcon(language)`, and the language is the
-     * grammar rather than the tab: every JavaScript client asks for
-     * `typescript`, so the tab reading "JavaScript" wore a TypeScript logo, and
-     * `curl` wore a generic shell file. The first sample of a group that names
-     * one wins, so a group needs it on at most one member — the shipped ones set
-     * it on all of theirs, so dropping `fetch` from the list does not cost
-     * JavaScript its mark.
-     */
-    icon?: string;
-    generate: (request: DuxtRequest) => string;
-  }
-
-  /**
    * The name of a page collection, as Content generated it for THIS site.
    *
    * Was the literal `'docs'` while the layer always shipped a collection by
@@ -242,6 +178,11 @@ declare global {
      * prefixes at once, and the resolver says so rather than picking one.
      */
     version?: string;
+    /**
+     * Serve this `version` without a version prefix, as a ref's `default`
+     * does — for a source on its own version axis, such as an edition.
+     */
+    default?: boolean;
     /** Shown in the version switcher and used in the URL; defaults to the ref. */
     label?: DuxtText;
     /**
@@ -471,6 +412,29 @@ declare global {
     defaultLocale?: string;
   }
 
+  /** The site's one group of editions — see `duxt.editions`. */
+  interface DuxtEditionsInput {
+    /** What the group is called: `Language`, `Platform`. */
+    label?: DuxtText;
+    /** The editions, in switcher order. The first is the main edition. */
+    items: DuxtEditionInput[];
+  }
+
+  /** One edition: an existing source, by the `slug` it claims. */
+  interface DuxtEditionInput {
+    /** The `slug` of the source this edition is. */
+    source: string;
+    /** What the switcher calls it: `PHP`, `Go`. */
+    label: DuxtText;
+    /** An icon; a language is part of the stack, so `vscode-icons`. */
+    icon?: string;
+    /**
+     * Where a page with no counterpart in this edition, and no parent that
+     * has one, lands: a path inside the edition. Defaults to its start page.
+     */
+    fallback?: string;
+  }
+
   /** One entry of the resolved source manifest — see `duxtSourceManifest()`. */
   interface DuxtResolvedSource {
     pageType?: string;
@@ -497,6 +461,8 @@ declare global {
     history: boolean;
     /** The layer-owned Markdown dialect this collection is normalised from. */
     flavor?: string;
+    /** The edition this collection belongs to — its source's `slug`. */
+    edition?: string;
     /**
      * The documentation area this source belongs to, written by the build so
      * the section row does not recompute it on every navigation. Derived from
@@ -526,6 +492,12 @@ declare global {
       versioning: 'global' | 'per-version';
       localisation: 'original' | 'per-locale';
       remote: boolean;
+      /**
+       * The URL prefixes this section had per version before changelogs were
+       * published once (#220), where only its own declaration knew them —
+       * they answer with a 301 to this section.
+       */
+      retired?: string[];
       /** The declaration's own options, where it named any. */
       options?: Record<string, unknown>;
     };
@@ -722,6 +694,15 @@ declare global {
     command?: string;
     /** A picture of the site itself, framed as a browser window. */
     preview?: DuxtPreview;
+    /**
+     * Let the landing page span the window. Off by default (#222): under a
+     * wide site (`--duxt-container-width: none`) a hero and a live
+     * preview frame stretched across a 2,560 px window read as broken rather
+     * than spacious, so the landing page keeps the layer's default container
+     * width while the docs go wide. `true` spans the window whatever width
+     * the docs use, the stock `90rem` included.
+     */
+    wide?: boolean;
     /**
      * The claims the hero makes in numbers — "7 locales", "1 line of config".
      *
@@ -1248,6 +1229,23 @@ declare global {
     navigation?: DuxtLink[];
     /** The second navbar row: top-level parts of the documentation. */
     sections?: DuxtSection[];
+    /**
+     * How the sidebar shows `sections`.
+     *
+     * `picker` keeps one section's tree in the sidebar, with a picker above it
+     * that switches between them — the closest to the section row the header
+     * used to carry, so it is the default. `groups` draws every section of the
+     * area as a bold group in one long tree; label, icon and order come from
+     * `sections`. Without `sections` the groups are the folders, in either mode.
+     *
+     * `collapsible` (default `true`) lets a reader fold the groups and opens
+     * only the one the page is in. `false` shows every group open, with
+     * nothing to fold.
+     */
+    sidebar?: {
+      sections?: 'groups' | 'picker';
+      collapsible?: boolean;
+    };
     /** Fixed links under the table of contents. */
     aside?: {
       title?: DuxtText;
@@ -1265,31 +1263,6 @@ declare global {
      * — which is a configurable list with closed semantics, and an invitation.
      */
     packageManagers?: DuxtPackageManager[];
-    /**
-     * The code samples the try-it client offers, in display order.
-     *
-     * A string picks one the layer ships — `curl`, `fetch`, `ofetch`,
-     * `use-fetch`, `axios`, `python-requests`, `python-httpx`, `python-urllib`,
-     * `go`, `php-guzzle`, `php-laravel`, `php-curl` — and an object adds one of
-     * the site's own, or replaces a shipped one by reusing its id.
-     *
-     * Unset means the default seven. A configured list REPLACES rather than
-     * extends, like every other list in `duxtDefaults`: otherwise a site
-     * documenting a PHP API could add its clients but never drop the ones it
-     * does not want.
-     */
-    requestSamples?: (string | DuxtRequestSample)[];
-    /**
-     * Extra Shiki grammars for the runtime highlighter, beyond the ones the
-     * configured samples already name.
-     *
-     * The one case that needs it is `x-codeSamples`: a sample written into the
-     * OpenAPI document is coloured in the browser like a generated one, and its
-     * language is not visible to the build — the document may live in a
-     * repository that has not been cloned yet. A spec carrying Ruby samples
-     * names `ruby` here, and pays for that one grammar.
-     */
-    sampleLanguages?: string[];
     /** Layout a consumer can switch off. */
     breadcrumb?: boolean;
     /** Defaults for page controls; explicit frontmatter wins. */
@@ -1316,6 +1289,13 @@ declare global {
     sources?: DuxtSourceInput[];
     /** How those sources become URL prefixes. */
     sourceOptions?: DuxtSourceOptionsInput;
+    /**
+     * Sources that are the SAME documentation in another language or stack —
+     * one group per site (ADR-0015). Read at BUILD time, like `sources`: an
+     * edition naming no source, a source listed twice, or a source without a
+     * `slug` fails the build.
+     */
+    editions?: DuxtEditionsInput;
     /**
      * Types a source's `generated` sections may name, beyond `changelog`.
      *

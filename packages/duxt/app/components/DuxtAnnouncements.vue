@@ -73,7 +73,7 @@ async function close(key: string) {
         :key="entry.key"
         :class="
           edge
-            ? 'mx-auto flex max-w-[90rem] items-start gap-3 px-4 py-2.5 lg:px-8'
+            ? 'mx-auto flex max-w-(--duxt-container-width) items-start gap-3 px-4 py-2.5 lg:px-8'
             : 'flex items-start gap-3 px-3 py-2.5'
         "
       >

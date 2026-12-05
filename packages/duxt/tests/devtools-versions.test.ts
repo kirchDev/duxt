@@ -1,10 +1,18 @@
 import { JSDOM } from 'jsdom';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { duxtManifest } from '../build/sections/sections-resolve';
 import {
   renderSources,
   renderVersions
 } from '../server/devtools/render/sources';
+
+// The API reference's section types live in their package (#129); these
+// suites exercise the core with stand-ins of the same shape.
+vi.mock('../build/config/duxt-contributions', async (importOriginal) =>
+  (await import('./fixtures/stand-in-sections')).withStandInSections(
+    await importOriginal()
+  )
+);
 
 /**
  * The two source panels, over a site that publishes a generated section per

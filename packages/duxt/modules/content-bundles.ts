@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import type { Nuxt } from '@nuxt/schema';
 import { isContentComponent } from '../build/content/content-components';
 import { contentCompatibility } from '../build/content/content-compatibility';
-import { duxtRedirectTables } from './redirects';
+import { duxtRedirectTables, withdrawRedirects } from './redirects';
 
 export default function duxtContentBundles(_options: unknown, nuxt: Nuxt) {
   const config = nuxt.options.runtimeConfig as unknown as {
@@ -105,9 +105,23 @@ export default function duxtContentBundles(_options: unknown, nuxt: Nuxt) {
     // tables, even in an app that does not run the redirects module.
     nitro.options.virtual['#duxt/redirects'] ??= () =>
       `export default ${JSON.stringify(redirects)};`;
-    for (const path of redirects.redirects)
-      delete nitro.options.routeRules[path];
-    redirects.redirectOverrides = Object.keys(nitro.options.routeRules ?? {});
+    // The importer answers the layer's redirects itself, so they leave the
+    // route rules — only the redirect: a site's `prerender: false` or a
+    // module's headers that the redirect joined stay (review of #203, round
+    // 8). Such a path is still the layer's, so it is not an override; every
+    // other path a rule names is the operator's.
+    withdrawRedirects(
+      [nitro.options.routeRules],
+      Object.fromEntries(
+        redirects.redirects.map((path) => [
+          path,
+          redirects.imageRedirects[path]!
+        ])
+      )
+    );
+    redirects.redirectOverrides = Object.keys(
+      nitro.options.routeRules ?? {}
+    ).filter((path) => !redirects.redirects.includes(path));
     nitro.options.virtual['#duxt/content-bundle-caches'] = nitro.options
       .alias?.['#og-image-cache']
       ? "import { htmlPayloadCache } from '#og-image-cache'; export const clearOgPayloads = () => htmlPayloadCache.clear();"

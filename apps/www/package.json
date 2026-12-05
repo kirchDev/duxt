@@ -7,7 +7,7 @@
   "type": "module",
   "scripts": {
     "dev": "nuxt dev",
-    "build": "NODE_OPTIONS=\"${NODE_OPTIONS:-} --max-old-space-size=8192\" NUXT_PUBLIC_I18N_BASE_URL=https://duxt.app NUXT_SITE_URL=https://duxt.app nuxt build",
+    "build": "DUXT_DOCS_CHECKOUT=1 NODE_OPTIONS=\"${NODE_OPTIONS:-} --max-old-space-size=8192\" NUXT_PUBLIC_I18N_BASE_URL=https://duxt.app NUXT_SITE_URL=https://duxt.app nuxt build",
     "build:cf": "NITRO_PRESET=cloudflare-module NUXT_PUBLIC_I18N_BASE_URL=https://duxt.app NUXT_SITE_URL=https://duxt.app nuxt build && pnpm run check:routes && pnpm run check:seo:static",
     "check:a11y": "node scripts/check-a11y.ts",
     "check:adapters": "node scripts/check-adapters.ts",
@@ -23,33 +23,35 @@
     "typecheck": "nuxt typecheck",
     "check:seo:static": "node scripts/check-static-seo.ts",
     "check:interactive": "node scripts/check-interactive.ts",
-    "check:extensions": "node scripts/check-extensions.ts",
-    "check:wiki": "node scripts/check-wiki.ts",
-    "check:wikilinks": "node scripts/check-wikilinks.ts",
-    "check:infobox": "node scripts/check-infobox.ts"
+    "check:extensions": "DUXT_DOCS_CHECKOUT=1 node scripts/check-extensions.ts",
+    "check:wiki": "DUXT_DOCS_CHECKOUT=1 node scripts/check-wiki.ts",
+    "check:wikilinks": "DUXT_DOCS_CHECKOUT=1 node scripts/check-wikilinks.ts",
+    "check:infobox": "DUXT_DOCS_CHECKOUT=1 node scripts/check-infobox.ts"
   },
   "dependencies": {
-    "@iconify-json/vscode-icons": "^1.2.100",
+    "@iconify-json/vscode-icons": "^1.2.103",
     "@kirchdev/duxt": "workspace:*",
+    "@kirchdev/duxt-api-reference": "workspace:*",
     "@kirchdev/duxt-meilisearch": "workspace:*",
+    "@kirchdev/duxt-tfplugindocs": "workspace:*",
     "@kirchdev/duxt-typesense": "workspace:*",
     "@kirchdev/duxt-wiki": "workspace:*",
-    "agents": "^0.33.0",
+    "agents": "^0.34.1",
     "nuxt": "^4.6.4"
   },
   "devDependencies": {
     "@libsql/client": "^0.18.0",
     "@types/jsdom": "^30.0.0",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "axe-core": "^4.14.1",
     "jsdom": "^31.0.1",
     "nuxtseo-layer-devtools": "^6.0.2",
     "pg": "^8.23.1",
-    "playwright-core": "^1.65.1",
+    "playwright-core": "^1.65.2",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.1",
+    "vitest": "^5.1.2",
     "vue-tsc": "^3.3.14",
-    "wrangler": "^4.166.0",
+    "wrangler": "^4.170.0",
     "yaml": "^2.9.1"
   }
 }
