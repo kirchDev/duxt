@@ -118,14 +118,15 @@ overrides:
   # GHSA-37g9-w4hg-h9qr within the same 8.x line.
   'miniflare>ws': 8.23.1
   'engine.io-client>ws': 8.23.1
-  # minimatch 10 has no fix for GHSA-g3hv-75wg-m249 / GHSA-c859-jr93-m5j4.
+  # minimatch 10 has no fix for GHSA-g3hv-75wg-m249 / GHSA-c859-jr93-m5j4;
+  # 11.0.10 also fixes GHSA-3924-r96c-gp9w.
   # These parents only construct `Minimatch` and call `match()` /
   # `minimatch()` with options 11 still accepts; none uses the removed
   # makeRe(), regexp, AST or debug API.
-  'readdir-glob>minimatch': 11.0.9
-  'eslint>minimatch': 11.0.9
-  '@eslint/config-array>minimatch': 11.0.9
-  '@typescript-eslint/typescript-estree>minimatch': 11.0.9
+  'readdir-glob>minimatch': 11.0.10
+  'eslint>minimatch': 11.0.10
+  '@eslint/config-array>minimatch': 11.0.10
+  '@typescript-eslint/typescript-estree>minimatch': 11.0.10
   # agents uses both MCP generations; keep the v2 client/server/core aligned
   # and share the toolkit's v1 SDK so its legacy instanceof checks still work.
   'agents>@modelcontextprotocol/client': 2.3.1
