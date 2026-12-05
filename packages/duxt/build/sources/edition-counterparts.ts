@@ -366,6 +366,13 @@ export function editionCounterparts(
   for (const page of pages) {
     const source = byCollection.get(page.collection);
     if (!source?.edition || !known.has(source.edition)) continue;
+    // Only a row the renderer can serve writes the entry the switcher reads
+    // at its path. A French-only `/go/v1` claims nothing, so its
+    // `/go/v1/models` row is never what a reader sees there: a French reader
+    // is served the default version's page, and that page's entry — not the
+    // unreachable row's, whose version-relative path is `models` — has to be
+    // the one their chain finds (review of #238).
+    if (owner(page.path) !== source.prefix) continue;
 
     if (source.generated) {
       const targets = sectionTargets(page.path, source, source.generated.slug);

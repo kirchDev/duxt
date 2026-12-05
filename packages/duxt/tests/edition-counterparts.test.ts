@@ -686,6 +686,46 @@ describe('editionCounterparts', () => {
         )[0]?.collection
       ).toBe('go_v1_en');
     });
+
+    // Review of #238: the way back. A French reader on `/go/v1/models` is
+    // served the ENGLISH default-version page (the default version has no
+    // French translation of it, and the French-only v1 claims no path). The
+    // entry the switcher reads must be that page's, not the unreachable
+    // French v1 row whose version-relative path `models` points at
+    // `/php/models`.
+    it('offers the served page’s counterpart on the way back', () => {
+      const frenchOnly = withV1(['fr']);
+      const table = editionCounterparts(
+        [
+          page('php_en', '/php/models'),
+          page('php_en', '/php/v1/models'),
+          page('go_en', '/go'),
+          page('go_en', '/go/v1/models'),
+          page('go_v1_fr', '/go/v1/models')
+        ],
+        frenchOnly,
+        ['php', 'go']
+      );
+      const chainFor = (path: string) =>
+        sourcesForRoute(
+          path,
+          'fr',
+          frenchOnly as unknown as DuxtResolvedSource[]
+        );
+
+      const entry = counterpartEntry(
+        table,
+        '/go/v1/models',
+        chainFor('/go/v1/models')
+      );
+      expect(entry?.edition).toBe('go');
+      expect(counterpartTarget(entry!, 'php', chainFor)).toEqual({
+        to: '/php/v1/models',
+        exact: true
+      });
+      // The unreachable French v1 row writes no entry at all.
+      expect(table['/go/v1/models']?.fr).toBeUndefined();
+    });
   });
 
   it('is empty without a second edition', () => {
