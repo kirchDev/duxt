@@ -27,6 +27,8 @@
  * Plain logic, no Nuxt and no Content, so the tests read it without a build.
  */
 
+import { routePrefix } from './sources-resolve';
+
 /** A page as the parse cache holds it. */
 export interface CounterpartPage {
   path: string;
@@ -246,18 +248,16 @@ export function editionCounterparts(
     const id = key(source.edition, source.locale ?? '');
     if (!trees.has(id)) trees.set(id, { root, paths: new Set() });
   }
-  // A path is served by the source with the LONGEST prefix covering it — the
-  // one `sourcesForRoute` picks, and the renderer queries. A docs page at
-  // `/go/api/models` beside a generated `/go/api` is shadowed: the route
-  // queries the API collection, which has no such row, so linking there is a
-  // 404 (review of #213). A shadowed page is no candidate, so resolution goes
-  // on through the fallback order, and a declared counterpart naming one
-  // fails the build.
-  const prefixes = [...new Set(sources.map((source) => source.prefix))].sort(
-    (a, b) => b.length - a.length
-  );
-  const owner = (path: string) =>
-    prefixes.find((prefix) => inside(path, prefix));
+  // A path is served by the prefix `routePrefix` picks — the renderer's own
+  // rule, not a copy of it: the longest DEFAULT-LANGUAGE prefix covering it.
+  // A docs page at `/go/api/models` beside a generated `/go/api` is
+  // shadowed: the route queries the API collection, which has no such row, so
+  // linking there is a 404 (review of #213). A prefix only a translation has
+  // shadows nothing — a French-only `/go/v1` leaves the English
+  // `/go/v1/models` to `/go`, which serves it (#215). A shadowed page is no
+  // candidate, so resolution goes on through the fallback order, and a
+  // declared counterpart naming one fails the build.
+  const owner = (path: string) => routePrefix(path, sources);
 
   for (const page of pages) {
     const source = byCollection.get(page.collection);
@@ -366,6 +366,13 @@ export function editionCounterparts(
   for (const page of pages) {
     const source = byCollection.get(page.collection);
     if (!source?.edition || !known.has(source.edition)) continue;
+    // Only a row the renderer can serve writes the entry the switcher reads
+    // at its path. A French-only `/go/v1` claims nothing, so its
+    // `/go/v1/models` row is never what a reader sees there: a French reader
+    // is served the default version's page, and that page's entry — not the
+    // unreachable row's, whose version-relative path is `models` — has to be
+    // the one their chain finds (review of #238).
+    if (owner(page.path) !== source.prefix) continue;
 
     if (source.generated) {
       const targets = sectionTargets(page.path, source, source.generated.slug);
