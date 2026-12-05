@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { chromium, type Browser } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
+import { checkDocsStructure } from './docs-structure.ts';
 
 const executablePath = browserPath();
 if (!executablePath) throw new Error(missingBrowser('check:interactive'));
@@ -225,7 +226,7 @@ try {
   assert.equal(await versionPicker(), 0, 'No version picker on /releases');
   for (const [path, expected] of [
     ['/demo/changelog', 0],
-    ['/getting-started', 1]
+    ['/getting-started/installation', 1]
   ] as const) {
     await page.goto(`${origin}${path}`);
     await hydrated(page);
@@ -288,8 +289,10 @@ try {
   console.log(
     'Retired changelog URLs: the overview, a release, a missing release and a locale move with a 301; a live handler under them still answers.'
   );
+  // #223: the migrated documentation as the build serves it.
+  await checkDocsStructure(page, origin);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.goto(`${origin}/getting-started`);
+  await page.goto(`${origin}/getting-started/installation`);
   await hydrated(page);
   await page.locator('[data-duxt-sidebar-head] button:has(kbd)').waitFor();
   assert.equal(
@@ -343,7 +346,9 @@ try {
   await opened('Concepts', 'Get started');
   // The back button is an arrival too.
   await page.goBack();
-  await page.waitForURL((url) => url.pathname === '/getting-started');
+  await page.waitForURL(
+    (url) => url.pathname === '/getting-started/installation'
+  );
   await opened('Get started', 'Concepts');
   // A reader who folded the current group and moves on inside it arrives in
   // it again, so it opens again.
@@ -454,7 +459,9 @@ try {
   );
   // The other two shapes, in requests of their own: duxt.app itself uses
   // groups, and the fixture layer renders a request in another mode.
-  await page.goto(`${origin}/getting-started?fixture-sidebar=picker`);
+  await page.goto(
+    `${origin}/getting-started/installation?fixture-sidebar=picker`
+  );
   await hydrated(page);
   const picker = page.locator('[data-duxt-section-picker]');
   await picker.waitFor();
@@ -570,10 +577,14 @@ try {
   await page
     .getByRole('menuitem', { name: 'Get started', exact: true })
     .click();
-  await page.waitForURL((url) => url.pathname === '/getting-started');
+  // The section's own URL: its overview page, or — once the served edition
+  // has no index pages (#223) — the redirect to its first page.
+  await page.waitForURL((url) => url.pathname.startsWith('/getting-started'));
   await page.locator('[data-duxt-sidebar] button:has(kbd)').waitFor();
   // A long section name wraps inside the head instead of being cut.
-  await page.goto(`${origin}/getting-started?fixture-sidebar=long`);
+  await page.goto(
+    `${origin}/getting-started/installation?fixture-sidebar=long`
+  );
   await hydrated(page);
   const fits = await page
     .locator('[data-duxt-sidebar] [data-duxt-section-picker]')
@@ -1016,9 +1027,9 @@ try {
     await eventually(() => requests > beforeRequests),
     'Navigation test starts a real request'
   );
-  await page.goto(`${origin}/getting-started`);
+  await page.goto(`${origin}/getting-started/installation`);
   await page.waitForFunction(() =>
-    document.querySelector('h1')?.textContent?.includes('Introduction')
+    document.querySelector('h1')?.textContent?.includes('Installation')
   );
   assert.ok(
     await eventually(() => disconnected > before),

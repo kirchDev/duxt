@@ -124,8 +124,40 @@ const DUXT_DOCS_EDITIONS: DuxtSourceInput[] =
       ]
     : [DUXT_DOCS];
 
+/**
+ * THE CHECKOUT, AS AN EDITION OF ITS OWN — in the build the checks read, never
+ * in a deploy.
+ *
+ * Every edition above is downloaded, so a build serves the documentation of
+ * the last release and of the pushed `main`, and a change to `docs/` reaches no
+ * built page until it is merged and released. The checks then judge pages the
+ * change has not touched (#223, review round 1). `DUXT_DOCS_CHECKOUT` — set by
+ * the node `build` script, which is the gate's and the adapter matrix's, by
+ * the checks that pack content against that build (their sources must match
+ * its compatibility hash), and by neither Workers build — adds the working
+ * tree as `/checkout`, in every
+ * language, beside the downloaded editions rather than in place of one: the
+ * edition names, the release pages and the redirects of the real ones stay
+ * exactly as a deploy has them.
+ */
+const DUXT_DOCS_CHECKOUT: DuxtSourceInput[] =
+  process.env.DUXT_DOCS_CHECKOUT === '1' &&
+  process.env.NODE_ENV !== 'development'
+    ? [
+        {
+          path: DUXT_DOCS.path,
+          name: DUXT_DOCS.name,
+          locales: DUXT_DOCS.locales,
+          version: 'checkout',
+          status: 'upcoming',
+          origin: { repo: 'kirchDev/duxt', ref: 'main' }
+        }
+      ]
+    : [];
+
 export const siteSources = [
   ...DUXT_DOCS_EDITIONS,
+  ...DUXT_DOCS_CHECKOUT,
   {
     path: 'apps/www/demo/wiki',
     slug: 'demo/wiki',

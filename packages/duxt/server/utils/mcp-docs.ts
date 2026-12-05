@@ -8,6 +8,7 @@ import {
   type DuxtResolvedSource
 } from '../../build/sources/sources-resolve';
 import { stripFrontmatter } from '../../build/content/frontmatter';
+import { isNavigationMeta } from '../../build/content/navigation-meta';
 
 /**
  * What the four MCP tools know about this site's documentation.
@@ -392,8 +393,11 @@ async function paths(event: H3Event, collection: string): Promise<string[]> {
     )
       .select('path')
       .all();
+    // A folder's `.navigation.yml` is a row, not a page (#223).
     return rows.flatMap((row) =>
-      typeof row.path === 'string' ? [row.path] : []
+      typeof row.path === 'string' && !isNavigationMeta(row.path)
+        ? [row.path]
+        : []
     );
   };
   if (import.meta.dev) return load();

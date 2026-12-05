@@ -93,7 +93,7 @@ const EDITION_ROUTE = '/php/guide/models';
 const ROUTES: { path: string; why: string }[] = [
   { path: '/', why: 'the landing layout — hero, showcase, tabs, no article' },
   {
-    path: '/getting-started',
+    path: '/getting-started/installation',
     why: "#91's own page: a written page whose title is one unbreakable word"
   },
   {
@@ -542,7 +542,7 @@ async function mobile(browser: Browser, width: number): Promise<string[]> {
   }
 
   try {
-    const doc = '/getting-started';
+    const doc = '/getting-started/installation';
     await page.goto(url(doc), { waitUntil: 'networkidle', timeout: 60_000 });
     await hydrated(page);
     const bar = page.locator('[data-duxt-context-bar]');

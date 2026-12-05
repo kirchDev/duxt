@@ -48,8 +48,8 @@ const LOCALES = ['en-GB', 'en-US', 'de-DE', 'es-ES', 'fr-FR', 'pt-PT', 'pt-BR'];
 /** A page of each kind, as `check:a11y` picks them, plus one translation. */
 const PAGES = {
   landing: '/',
-  doc: '/getting-started',
-  translated: '/de-DE/getting-started',
+  doc: '/getting-started/installation',
+  translated: '/de-DE/getting-started/installation',
   missing: '/does-not-exist'
 };
 

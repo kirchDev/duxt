@@ -9,8 +9,8 @@ const locales = ['en-GB', 'en-US', 'de-DE', 'es-ES', 'fr-FR', 'pt-PT', 'pt-BR'];
 const pages = new Map(
   [
     '/',
-    '/getting-started',
-    '/de-DE/getting-started',
+    '/getting-started/installation',
+    '/de-DE/getting-started/installation',
     '/does-not-exist',
     '/wiki',
     '/wiki/category/modes',
@@ -80,7 +80,7 @@ function renderPage(route) {
 let docRequests = 0;
 const server = createServer((req, res) => {
   const route = req.url;
-  if (route === '/getting-started') docRequests++;
+  if (route === '/getting-started/installation') docRequests++;
   if (mode === 'premature-exit') return;
   if (route === '/__sitemap__/en-GB.xml') {
     res.setHeader('content-type', 'application/xml');
@@ -96,8 +96,8 @@ const server = createServer((req, res) => {
     res.end('Unknown fixture route');
     return;
   }
-  if (mode === 'stall' && route === '/getting-started') return;
-  if (mode === 'body-stall' && route === '/getting-started') {
+  if (mode === 'stall' && route === '/getting-started/installation') return;
+  if (mode === 'body-stall' && route === '/getting-started/installation') {
     res.writeHead(200, { 'content-type': 'text/html' });
     res.write('<html><head>');
     return;
@@ -108,12 +108,12 @@ const server = createServer((req, res) => {
     res.end('<html><head><title>Render failed</title></head></html>');
     return;
   }
-  if (mode === 'redirect' && route === '/getting-started') {
+  if (mode === 'redirect' && route === '/getting-started/installation') {
     res.writeHead(302, { location: '/' });
     res.end('<head><title>Redirect</title></head>');
     return;
   }
-  if (mode === 'json' && route === '/getting-started')
+  if (mode === 'json' && route === '/getting-started/installation')
     res.setHeader('content-type', 'application/json');
   res.statusCode =
     route === '/does-not-exist' && mode !== 'wrong404' ? 404 : 200;

@@ -73,7 +73,13 @@ function setOpen(item: ContentNavigationItem, value: boolean) {
     :aria-label="label || undefined"
   >
     <ul class="space-y-0.5">
-      <li v-for="item in items" :key="item.path">
+      <!-- `data-duxt-navigation-folder` and `-title` mark a folder and its
+           own label, so a check can read the tree as drawn (#223). -->
+      <li
+        v-for="item in items"
+        :key="item.path"
+        :data-duxt-navigation-folder="item.children?.length ? '' : undefined"
+      >
         <template v-if="item.children?.length && !props.collapsible">
           <p
             data-duxt-navigation-heading
@@ -84,7 +90,12 @@ function setOpen(item: ContentNavigationItem, value: boolean) {
               :name="iconOf(item)!"
               class="size-4 text-muted-foreground"
             />
-            <span class="truncate" :title="item.title">{{ item.title }}</span>
+            <span
+              data-duxt-navigation-title
+              class="truncate"
+              :title="item.title"
+              >{{ item.title }}</span
+            >
           </p>
           <ul class="mt-0.5 ms-3.5 space-y-0.5 border-s ps-2.5">
             <li v-for="child in item.children" :key="child.path">
@@ -106,7 +117,9 @@ function setOpen(item: ContentNavigationItem, value: boolean) {
               :name="iconOf(item)!"
               class="size-4 text-muted-foreground"
             />
-            <span class="truncate">{{ item.title }}</span>
+            <span data-duxt-navigation-title class="truncate">{{
+              item.title
+            }}</span>
             <Icon
               name="lucide:chevron-right"
               class="ms-auto size-3.5 text-muted-foreground transition-transform group-data-[state=open]:rotate-90"

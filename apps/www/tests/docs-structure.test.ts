@@ -1,0 +1,121 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import before from './fixtures/docs-paths.json' with { type: 'json' };
+
+/**
+ * The documentation's shape after #223, in every language: folders are
+ * sidebar groups titled by their `.navigation.yml`, never by an index page; no
+ * page moved; and every URL an index page had redirects into its folder.
+ *
+ * `fixtures/docs-paths.json` is every page path the English tree served
+ * before #223. A page may be added; one that leaves it has moved a URL,
+ * which is a decision of its own — change the fixture in that commit.
+ */
+const docs = join(import.meta.dirname, '..', '..', '..', 'docs');
+const trees = ['', 'de', 'es', 'fr', 'pt'];
+const locales = new Set(trees.filter(Boolean));
+
+const segment = (name: string) => name.replace(/^\d+\./, '');
+const urlOf = (file: string) => {
+  const parts = file.replace(/\.md$/, '').split('/').map(segment);
+  if (parts.at(-1) === 'index') parts.pop();
+  return `/${parts.join('/')}`;
+};
+
+function walk(root: string, directory = root): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name);
+    const rel = relative(root, path);
+    if (entry.isDirectory()) {
+      if (entry.name.startsWith('_')) return [];
+      if (directory === root && locales.has(entry.name)) return [];
+      return walk(root, path);
+    }
+    return entry.isFile() ? [rel] : [];
+  });
+}
+
+const frontmatter = (file: string) =>
+  /^---\n([\s\S]*?)\n---/.exec(readFileSync(file, 'utf8'))?.[1] ?? '';
+const titleOf = (yaml: string) =>
+  /^title:\s*(.+)$/m
+    .exec(yaml)?.[1]
+    ?.replace(/^["']|["']$/g, '')
+    .trim();
+const redirectsOf = (yaml: string) =>
+  [
+    ...(/^redirectFrom:\n((?:\s+- .+\n?)+)/m.exec(yaml)?.[1] ?? '').matchAll(
+      /- (.+)/g
+    )
+  ].map((match) => match[1]!.trim());
+
+describe.each(trees)('the documentation tree %s (#223)', (tree) => {
+  const root = join(docs, tree);
+  const files = walk(root);
+  const pages = files.filter((file) => file.endsWith('.md'));
+  // Every folder on the way to a page, including one that holds only
+  // folders (`6.composables/`).
+  const folders = [
+    ...new Set(
+      pages.flatMap((file) =>
+        file
+          .split('/')
+          .slice(0, -1)
+          .map((_, index, parts) => parts.slice(0, index + 1).join('/'))
+      )
+    )
+  ];
+
+  it('has no index page in any folder', () => {
+    expect(pages.filter((file) => /(^|\/)index\.md$/.test(file))).toEqual([
+      'index.md'
+    ]);
+  });
+
+  it.each(folders)('titles %s with its .navigation.yml', (folder) => {
+    const file = join(root, folder, '.navigation.yml');
+    expect(existsSync(file), `${folder}/.navigation.yml`).toBe(true);
+    const title = titleOf(readFileSync(file, 'utf8'));
+    expect(title, `${folder} has a title`).toBeTruthy();
+
+    // No entry in the group repeats the group's own title.
+    const entries = pages
+      .filter((file) => file.split('/').slice(0, -1).join('/') === folder)
+      .map((file) => titleOf(frontmatter(join(root, file))));
+    expect(entries, `${folder} lists itself`).not.toContain(title);
+  });
+
+  const served = new Set(pages.map(urlOf));
+  const claims = pages.flatMap((file) =>
+    redirectsOf(frontmatter(join(root, file))).map((from) => ({
+      from,
+      to: urlOf(file)
+    }))
+  );
+  // Every former URL that is a folder now, not a page.
+  const formerIndexes = (before as string[]).filter(
+    (path) =>
+      !served.has(path) &&
+      folders.some((folder) => urlOf(`${folder}.md`) === path)
+  );
+
+  it('keeps every page path it had', () => {
+    expect(
+      (before as string[]).filter(
+        (path) => !served.has(path) && !formerIndexes.includes(path)
+      )
+    ).toEqual([]);
+  });
+
+  it('redirects every former index URL to a page in its folder', () => {
+    expect(formerIndexes.length).toBeGreaterThan(20);
+    for (const path of formerIndexes) {
+      const owners = claims.filter((claim) => claim.from === path);
+      expect(owners.length, `${path} is claimed once`).toBe(1);
+      expect(owners[0]!.to.startsWith(`${path}/`), `${path} stays inside`).toBe(
+        true
+      );
+    }
+  });
+});

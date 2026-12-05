@@ -54,7 +54,7 @@ import { startBuiltServer } from './built-server.ts';
  */
 const ROUTES = [
   '/',
-  '/getting-started',
+  '/getting-started/installation',
   '/reference/mdc-components',
   // The one page with an iframe, so `frame-title` has something to judge.
   '/reference/devtools/sources',

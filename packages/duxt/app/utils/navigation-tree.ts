@@ -147,6 +147,10 @@ export function trailBelowPrefix(
   );
 }
 
+/** A group made from frontmatter rather than a folder: `…/__duxt-group-0`. */
+const isSynthesisedGroup = (item: ContentNavigationItem) =>
+  /\/__duxt-[^/]*$/.test(item.path ?? '');
+
 /**
  * The children a `::page-cards` block draws for a branch.
  *
@@ -164,9 +168,19 @@ export function navigationCardItems(
   base: string
 ): ContentNavigationItem[] {
   const expand = (items: ContentNavigationItem[]): ContentNavigationItem[] =>
-    items.flatMap((item) =>
-      item.page === false ? expand(item.children ?? []) : [item]
-    );
+    items.flatMap((item) => {
+      if (item.page !== false) return [item];
+      // A REAL FOLDER without an index page (#223) — titled by its
+      // `.navigation.yml` — is still one card, as it was with an index: it
+      // links to the folder's first page, the one its old URL redirects to.
+      // Only a group synthesised from frontmatter, which is no place at all,
+      // is replaced by its members.
+      if (!isSynthesisedGroup(item)) {
+        const first = flattenedNavigationPages(item.children ?? [])[0];
+        return first ? [{ ...item, path: first.path, page: undefined }] : [];
+      }
+      return expand(item.children ?? []);
+    });
 
   return expand(branch?.children ?? []).filter((child) => child.path !== base);
 }
@@ -237,6 +251,40 @@ export function titleFoldersFromIndex(
       ...item,
       ...(index?.title ? { title: index.title } : {}),
       children: titleFoldersFromIndex(item.children)
+    };
+  });
+}
+
+/**
+ * A folder wearing what its `.navigation.yml` says (#223).
+ *
+ * Content's own per-folder file — `title`, `icon` — names a sidebar group that
+ * has no index page, which is how a group becomes a plain heading. It WINS over
+ * the index page's title (`titleFoldersFromIndex`), because a file that exists
+ * only to name the folder is the more deliberate of the two; a folder without
+ * one keeps the fallback it always had.
+ *
+ * Keyed by FOLDER path, so a translation's own file (`de/3.guides/
+ * .navigation.yml`) titles the same node in the original's tree that the
+ * translated pages overlay — no English heading where a translation has its
+ * own.
+ */
+export function applyFolderMeta(
+  items: ContentNavigationItem[],
+  meta: Map<string, { title?: string; icon?: string }>
+): ContentNavigationItem[] {
+  if (!meta.size) return items;
+
+  return items.map((item) => {
+    const own = item.children?.length ? meta.get(item.path) : undefined;
+
+    return {
+      ...item,
+      ...(own?.title ? { title: own.title } : {}),
+      ...(own?.icon ? { icon: own.icon } : {}),
+      ...(item.children?.length
+        ? { children: applyFolderMeta(item.children, meta) }
+        : {})
     };
   });
 }
