@@ -1041,16 +1041,26 @@ export function newestTag(tags: string[]): string | undefined {
  * one that loses. This names the collision rather than resolving it silently:
  * for each source, the segments that any OTHER source's prefix claims one level
  * below its own.
+ *
+ * Only a prefix that can claim a route reserves anything — `routePrefix`'s
+ * rule: the default-language sources where there are any. A version only a
+ * translation has (a French-only `/go/v1`) claims no path, so the original's
+ * `v1/` folder is served, not shadowed (#215).
  */
 export function reservedSegments(
-  resolved: DuxtResolvedSource[]
+  resolved: readonly Pick<
+    DuxtResolvedSource,
+    'collection' | 'prefix' | 'isDefaultLocale'
+  >[]
 ): Map<string, Set<string>> {
   const reserved = new Map<string, Set<string>>();
+  const withDefaultLocale = resolved.filter((source) => source.isDefaultLocale);
+  const claiming = withDefaultLocale.length ? withDefaultLocale : resolved;
 
   for (const source of resolved) {
     const claimed = new Set<string>();
 
-    for (const other of resolved) {
+    for (const other of claiming) {
       if (other === source || !other.prefix) continue;
       if (other.prefix === source.prefix) continue;
 

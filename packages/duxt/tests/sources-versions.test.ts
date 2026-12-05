@@ -172,6 +172,25 @@ describe('reservedSegments', () => {
     expect([...reserved.get('docs_app')!]).toEqual(['v1']);
     expect([...reserved.get('docs_other')!]).toEqual([]);
   });
+
+  // #215: the renderer's rule. A version only a translation has claims no
+  // route, so the original's `v1/` folder is served and reserves nothing; the
+  // same version WITH the original still does.
+  it('reserves nothing for a version only a translation has', () => {
+    const at = (v1: string[]) =>
+      reservedSegments([
+        { collection: 'go', prefix: '/go', isDefaultLocale: true },
+        { collection: 'go_fr', prefix: '/go', isDefaultLocale: false },
+        ...v1.map((locale) => ({
+          collection: `go_v1_${locale}`,
+          prefix: '/go/v1',
+          isDefaultLocale: locale === 'en'
+        }))
+      ]).get('go');
+
+    expect([...at(['fr'])!]).toEqual([]);
+    expect([...at(['en', 'fr'])!]).toEqual(['v1']);
+  });
 });
 
 describe('versionRelation', () => {
