@@ -611,6 +611,83 @@ describe('editionCounterparts', () => {
     });
   });
 
+  // #215: ownership is the renderer's rule. A prefix only a translation has —
+  // an older Go `v1` in French alone — claims nothing, so the English
+  // `/go/v1/models` that `/go` serves is a counterpart, and an exact one.
+  describe('an older version only a translation has', () => {
+    const withV1 = (locales: ('en' | 'fr')[]): CounterpartSource[] => [
+      ...(['en', 'fr'] as const).flatMap((locale) => [
+        {
+          collection: `php_${locale}`,
+          prefix: '/php',
+          edition: 'php',
+          isDefault: true,
+          locale,
+          isDefaultLocale: locale === 'en'
+        },
+        {
+          collection: `go_${locale}`,
+          prefix: '/go',
+          edition: 'go',
+          version: 'v2',
+          isDefault: true,
+          locale,
+          isDefaultLocale: locale === 'en'
+        }
+      ]),
+      ...locales.map((locale) => ({
+        collection: `go_v1_${locale}`,
+        prefix: '/go/v1',
+        edition: 'go',
+        version: 'v1',
+        isDefault: false,
+        locale,
+        isDefaultLocale: locale === 'en'
+      }))
+    ];
+    const rows = [
+      page('php_en', '/php/v1/models'),
+      page('go_en', '/go'),
+      page('go_en', '/go/v1/models'),
+      page('go_v1_fr', '/go/v1/install')
+    ];
+
+    it('offers the page the site serves there as exact', () => {
+      const frenchOnly = withV1(['fr']);
+      const table = editionCounterparts(rows, frenchOnly, ['php', 'go']);
+      expect(resolved(table['/php/v1/models']!.en, [{ locale: 'en' }])).toEqual(
+        {
+          go: { to: '/go/v1/models', exact: true }
+        }
+      );
+      // The renderer agrees about who serves it.
+      expect(
+        sourcesForRoute(
+          '/go/v1/models',
+          'en',
+          frenchOnly as unknown as DuxtResolvedSource[]
+        )[0]?.collection
+      ).toBe('go_en');
+    });
+
+    it('still treats it as shadowed where the version has the original', () => {
+      const both = withV1(['en', 'fr']);
+      const table = editionCounterparts(rows, both, ['php', 'go']);
+      expect(resolved(table['/php/v1/models']!.en, [{ locale: 'en' }])).toEqual(
+        {
+          go: { to: '/go', exact: false }
+        }
+      );
+      expect(
+        sourcesForRoute(
+          '/go/v1/models',
+          'en',
+          both as unknown as DuxtResolvedSource[]
+        )[0]?.collection
+      ).toBe('go_v1_en');
+    });
+  });
+
   it('is empty without a second edition', () => {
     expect(editionCounterparts(pages, sources, ['php'])).toEqual({});
   });

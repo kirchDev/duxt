@@ -75,6 +75,17 @@ export default defineAppConfig({
         history: false,
         locales: ['en-GB']
       },
+      // An older Go version in French alone (#215): its prefix claims no
+      // English path, so Go v2's own `v0/models` is served at `/go/v0/models`
+      // and is the exact counterpart of PHP's `v0/models`.
+      {
+        path: 'apps/www/fixtures/editions/go/v0',
+        slug: 'go',
+        version: 'v0',
+        status: 'eol',
+        history: false,
+        locales: ['fr']
+      },
       {
         path: 'apps/www/fixtures/editions/rust/1.x',
         slug: 'rust',

@@ -1104,6 +1104,40 @@ export function versionRelation(
 }
 
 /**
+ * The prefix that claims a documentation path — the first half of
+ * `sourcesForRoute`, and the ONLY place that rule lives: the build decides
+ * which collection owns a path by it too (`editionCounterparts`), and a copy
+ * that disagreed offered a page the site serves as shadowed (#215).
+ *
+ * Read off the DEFAULT-language entries when there are any: every language of
+ * one source shares the prefix, so the pool only has to be free of duplicates
+ * — and a prefix only a translation has (a French-only older version) claims
+ * nothing, because the original is what every locale falls back to.
+ */
+export function routePrefix(
+  path: string,
+  sources: readonly { prefix: string; isDefaultLocale?: boolean }[]
+): string {
+  const withDefaultLocale = sources.filter((source) => source.isDefaultLocale);
+  const pool = withDefaultLocale.length ? withDefaultLocale : sources;
+
+  return (
+    (
+      [...pool]
+        .sort((a, b) => b.prefix.length - a.prefix.length)
+        .find(
+          (source) => !source.prefix || isInsidePrefix(path, source.prefix)
+        ) ??
+      pool.find((source) => !source.prefix) ??
+      // The landing page matches no prefix on a site whose every source has
+      // one. It still needs a real collection for the navigation the header
+      // draws, and a literal `docs` names one such a site does not have.
+      pool[0]
+    )?.prefix ?? ''
+  );
+}
+
+/**
  * The collections that serve one route, best first.
  *
  * Two decisions in one, because neither is complete without the other: WHICH
@@ -1128,24 +1162,7 @@ export function sourcesForRoute(
 ): DuxtResolvedSource[] {
   if (!sources.length) return [];
 
-  // Read the prefix off the DEFAULT-language entries: every language of one
-  // source shares the prefix, so the pool only has to be free of duplicates.
-  const withDefaultLocale = sources.filter((source) => source.isDefaultLocale);
-  const pool = withDefaultLocale.length ? withDefaultLocale : sources;
-
-  const prefix =
-    (
-      [...pool]
-        .sort((a, b) => b.prefix.length - a.prefix.length)
-        .find(
-          (source) => !source.prefix || isInsidePrefix(path, source.prefix)
-        ) ??
-      pool.find((source) => !source.prefix) ??
-      // The landing page matches no prefix on a site whose every source has
-      // one. It still needs a real collection for the navigation the header
-      // draws, and a literal `docs` names one such a site does not have.
-      pool[0]
-    )?.prefix ?? '';
+  const prefix = routePrefix(path, sources);
 
   const candidates = sources.filter((source) => source.prefix === prefix);
 
