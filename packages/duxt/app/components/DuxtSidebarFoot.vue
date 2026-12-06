@@ -14,9 +14,10 @@ const shown = computed(() => sidebarShowsVersion(duxt));
   <p
     v-if="shown"
     data-duxt-sidebar-foot
-    class="ms-2 me-4 shrink-0 border-t pt-3 text-xs text-muted-foreground"
+    class="ms-2 me-4 shrink-0 border-t pt-3 text-center text-xs text-muted-foreground"
   >
-    <!-- A real non-breaking space, for the footer's reason: Vue's `condense`
+    <!-- The phrase the footer uses, whole as the link for the footer's
+         reason. A real non-breaking space, for the footer's reason too: Vue's `condense`
          drops a whitespace-only text node with a newline in it, and a version
          belongs to the name it follows. -->
     <a
@@ -24,10 +25,10 @@ const shown = computed(() => sidebarShowsVersion(duxt));
       target="_blank"
       rel="noopener"
       class="transition-colors hover:text-foreground"
-      ><span class="font-medium text-foreground">duxt</span>&nbsp;<span
-        class="font-mono"
-        >v{{ duxt.layerVersion }}</span
-      ></a
+      >{{ $t('duxt.footer.poweredBy') }}&nbsp;<span
+        class="font-medium text-foreground"
+        >duxt</span
+      >&nbsp;<span class="font-mono">v{{ duxt.layerVersion }}</span></a
     >
   </p>
 </template>
