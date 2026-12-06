@@ -45,11 +45,18 @@ const indent = computed(() =>
     :aria-current="path === item.path ? 'page' : undefined"
     :style="indent"
     class="-ms-px flex items-center gap-2 border-s px-2 py-1.5 leading-5 transition-colors"
-    :class="
+    :class="[
       path === item.path
-        ? 'border-primary font-medium text-primary'
-        : 'border-transparent text-muted-foreground hover:border-primary/60 hover:text-foreground'
-    "
+        ? 'font-medium text-primary'
+        : 'text-muted-foreground hover:text-foreground',
+      // Only the first level lies on the group's line; deeper levels step in
+      // without one, and colour alone marks the current page.
+      props.depth > 1
+        ? 'border-transparent'
+        : path === item.path
+          ? 'border-primary'
+          : 'border-transparent hover:border-primary/60'
+    ]"
   >
     <Icon v-if="iconOf(item)" :name="iconOf(item)!" class="size-4 shrink-0" />
     <!-- Truncated, not wrapped, and the reason is the active state: `font-medium`

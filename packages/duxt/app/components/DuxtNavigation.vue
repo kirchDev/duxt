@@ -218,7 +218,8 @@ function setOpen(item: ContentNavigationItem, value: boolean) {
               isGroup(item)
                 ? 'rounded-md font-medium text-foreground hover:bg-accent'
                 : [
-                    '-ms-px border-s border-transparent hover:border-primary/60 hover:text-foreground',
+                    '-ms-px border-s border-transparent hover:text-foreground',
+                    { 'hover:border-primary/60': props.depth === 1 },
                     contains(item) ? 'text-foreground' : 'text-muted-foreground'
                   ]
             "

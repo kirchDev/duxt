@@ -76,7 +76,7 @@ const { headerOffset } = useDuxtSectionRow();
         <nav
           data-wiki-sidebar-nav
           :aria-label="$t('duxt.nav.docs')"
-          class="sticky top-[var(--duxt-header-offset)] flex h-[calc(100vh-var(--duxt-header-offset))] flex-col py-8"
+          class="sticky top-[var(--duxt-header-offset)] flex h-[calc(100vh-var(--duxt-header-offset))] flex-col pt-8"
         >
           <div class="min-h-0 flex-1 overflow-y-auto pe-2">
             <DuxtNavigation :items="items" />

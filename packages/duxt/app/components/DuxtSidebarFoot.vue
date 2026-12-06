@@ -10,11 +10,13 @@ const shown = computed(() => sidebarShowsVersion(duxt));
 
 <template>
   <!-- Pinned: placed outside the column's scrolling box, so a long tree never
-       scrolls it away. -->
+       scrolls it away. No rule of its own: it takes the footer row's height
+       (a transparent border and the same padding), so at the end of the page
+       it sits on the footer's line. -->
   <p
     v-if="shown"
     data-duxt-sidebar-foot
-    class="ms-2 me-4 shrink-0 border-t pt-3 text-center text-xs text-muted-foreground"
+    class="shrink-0 border-t border-transparent pe-2 py-5 text-center text-sm leading-5 text-muted-foreground"
   >
     <!-- The phrase the footer uses, whole as the link for the footer's
          reason. A real non-breaking space, for the footer's reason too: Vue's `condense`
