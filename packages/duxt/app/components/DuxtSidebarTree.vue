@@ -33,6 +33,14 @@ watch(
   },
   { immediate: true }
 );
+
+/**
+ * Opening a section folds every other one: the sections are an accordion too,
+ * so the sidebar never stacks two open areas on top of each other.
+ */
+function setOpen(key: string, value: boolean) {
+  open.value = value ? { [key]: true } : { ...open.value, [key]: false };
+}
 </script>
 
 <template>
@@ -69,7 +77,7 @@ watch(
         <UiCollapsible
           v-else-if="props.collapsible"
           :open="open[sectionKey(group.section)] ?? false"
-          @update:open="(value) => (open[sectionKey(group.section)] = value)"
+          @update:open="(value) => setOpen(sectionKey(group.section), value)"
         >
           <UiCollapsibleTrigger
             class="group flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 font-semibold text-foreground transition-colors hover:bg-accent"

@@ -47,7 +47,7 @@ const props = withDefaults(
      * The tree hangs under a group heading of the sidebar (#239): its
      * top-level entries are that group's children, drawn on the group's line,
      * and opening one of its folders folds the open sibling. Without it the
-     * top-level folders are the groups themselves and fold independently.
+     * top-level folders are the groups themselves, drawn as headings.
      */
     nested?: boolean;
   }>(),
@@ -133,12 +133,12 @@ function isOpen(item: ContentNavigationItem) {
 /**
  * Opening a folder folds its open sibling — one open folder per level, so the
  * tree does not keep growing as the reader explores (#239). The groups at the
- * top are exempt: they are the sections, and each folds on its own.
+ * top follow the same rule, like the section groups do.
  */
 function setOpen(item: ContentNavigationItem, value: boolean) {
   const folder = item.path ?? '';
   const next = { ...tree.open.value, [folder]: value };
-  if (value && !isGroup(item)) {
+  if (value) {
     const parent = tree.parent(folder);
     for (const other of Object.keys(next)) {
       if (other !== folder && tree.parent(other) === parent)
@@ -201,12 +201,12 @@ function setOpen(item: ContentNavigationItem, value: boolean) {
                its parent, on the parent's line, set apart from the heading by
                weight and colour as well (#239). -->
           <UiCollapsibleTrigger
-            class="group flex w-full cursor-pointer items-center gap-2 px-2 py-1.5 transition-colors hover:bg-accent"
+            class="group flex w-full cursor-pointer items-center gap-2 px-2 py-1.5 transition-colors"
             :class="
               isGroup(item)
-                ? 'rounded-md font-medium text-foreground'
+                ? 'rounded-md font-medium text-foreground hover:bg-accent'
                 : [
-                    '-ms-px rounded-e-md border-s border-transparent hover:text-foreground',
+                    '-ms-px border-s border-transparent hover:border-primary/60 hover:text-foreground',
                     contains(item) ? 'text-foreground' : 'text-muted-foreground'
                   ]
             "

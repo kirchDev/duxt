@@ -14,7 +14,7 @@ const shown = computed(() => sidebarShowsVersion(duxt));
   <p
     v-if="shown"
     data-duxt-sidebar-foot
-    class="shrink-0 border-t pe-2 pt-3 text-xs text-muted-foreground"
+    class="ms-2 me-4 shrink-0 border-t pt-3 text-xs text-muted-foreground"
   >
     <!-- A real non-breaking space, for the footer's reason: Vue's `condense`
          drops a whitespace-only text node with a newline in it, and a version
@@ -23,7 +23,7 @@ const shown = computed(() => sidebarShowsVersion(duxt));
       :href="duxt.layerRepository"
       target="_blank"
       rel="noopener"
-      class="px-2 transition-colors hover:text-foreground"
+      class="transition-colors hover:text-foreground"
       ><span class="font-medium text-foreground">duxt</span>&nbsp;<span
         class="font-mono"
         >v{{ duxt.layerVersion }}</span

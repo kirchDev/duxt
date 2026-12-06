@@ -466,22 +466,15 @@ try {
   await page.goto(`${origin}/reference/configuration`);
   await hydrated(page);
   await opened('Reference', 'Get started');
-  // #239: the sections fold on their own — opening one leaves the other
-  // open — while below them one folder per level stays open: opening a
-  // folder folds its open sibling.
-  const getStarted = group('/getting-started').getByRole('button', {
-    name: 'Get started',
-    exact: true
-  });
-  await getStarted.click();
-  await opened('Get started', 'Concepts');
-  assert.equal(
-    await group('/reference')
-      .getByRole('button', { name: 'Reference', exact: true })
-      .getAttribute('data-state'),
-    'open',
-    'Opening a section leaves the open section beside it open'
-  );
+  // The sections are an accordion: opening one folds the open one. Below
+  // them the same rule holds per level (#239): opening a folder folds its
+  // open sibling.
+  const sectionButton = (to: string, name: string) =>
+    group(to).getByRole('button', { name, exact: true });
+  await sectionButton('/getting-started', 'Get started').click();
+  await opened('Get started', 'Reference');
+  await sectionButton('/reference', 'Reference').click();
+  await opened('Reference', 'Get started');
   const folders = group('/reference').locator(
     ':scope [data-duxt-navigation-folder] > [data-state] > button'
   );
