@@ -68,15 +68,21 @@ const { headerOffset } = useDuxtSectionRow();
         class="hidden w-56 shrink-0 lg:block"
       >
         <!-- A flex column, as in the docs layout: the tree scrolls and the
-             layer's version stays at its foot (#239). -->
-        <div
+             layer's version stays at its foot (#239). The column is the
+             landmark, foot included, as `DuxtSidebar`'s is: a link pinned
+             outside the labelled navigation is lost to a reader moving by
+             landmarks (review of #239, round 2). The tree inside it is then a
+             plain list, not a second landmark. -->
+        <nav
+          data-wiki-sidebar-nav
+          :aria-label="$t('duxt.nav.docs')"
           class="sticky top-[var(--duxt-header-offset)] flex h-[calc(100vh-var(--duxt-header-offset))] flex-col py-8"
         >
           <div class="min-h-0 flex-1 overflow-y-auto pe-2">
-            <DuxtNavigation :items="items" :label="$t('duxt.nav.docs')" />
+            <DuxtNavigation :items="items" />
           </div>
           <DuxtSidebarFoot />
-        </div>
+        </nav>
       </div>
 
       <main

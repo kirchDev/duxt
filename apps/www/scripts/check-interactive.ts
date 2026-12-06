@@ -2,6 +2,7 @@ import { checkWikiFixtures, WIKI_ROUTES } from './wiki-fixture.ts';
 import { WIKI_DEMO_ROUTES } from './wiki-demo.ts';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
@@ -87,6 +88,54 @@ try {
         await versionPlacement(page),
         { foot: 1, footer: 0 },
         'With the wiki sidebar the version sits at its foot alone'
+      );
+      // Inside the column's one labelled navigation landmark, beside the
+      // tree it scrolls under (review of #239, round 2).
+      const landmark = await page
+        .locator('[data-wiki-sidebar] [data-duxt-sidebar-foot]')
+        .evaluate((foot) => {
+          const nav = foot.closest('nav[aria-label]');
+          return {
+            label: nav?.getAttribute('aria-label') ?? '',
+            tree: nav?.querySelectorAll('[data-duxt-navigation-folder], a')
+              .length,
+            landmarks: document.querySelectorAll('[data-wiki-sidebar] nav')
+              .length
+          };
+        });
+      assert.ok(
+        landmark.label && landmark.tree! > 1 && landmark.landmarks === 1,
+        `The wiki column's foot and tree share one labelled navigation: ${JSON.stringify(landmark)}`
+      );
+      // And axe agrees, in the state only a click reaches: nothing in the
+      // shown column sits outside a landmark.
+      await page.addScriptTag({
+        path: createRequire(import.meta.url).resolve('axe-core/axe.min.js')
+      });
+      const outside = await page.evaluate(async () => {
+        const { violations } = await (
+          window as unknown as {
+            axe: {
+              run: (
+                context: unknown,
+                options: unknown
+              ) => Promise<{
+                violations: { nodes: { target: string[] }[] }[];
+              }>;
+            };
+          }
+        ).axe.run(
+          { include: [['[data-wiki-sidebar]']] },
+          { runOnly: ['region'] }
+        );
+        return violations.flatMap((violation) =>
+          violation.nodes.map((node) => node.target.join(' '))
+        );
+      });
+      assert.deepEqual(
+        outside,
+        [],
+        'Nothing in the wiki column sits outside a landmark'
       );
       await page
         .getByRole('button', { name: 'Hide wiki sidebar', exact: true })
