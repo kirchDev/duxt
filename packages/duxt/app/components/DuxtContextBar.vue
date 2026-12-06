@@ -29,7 +29,7 @@ const flat = computed(() => {
   <div
     v-if="label"
     data-duxt-context-bar
-    class="sticky top-[calc(3.5rem+1px)] z-40 -mx-4 -mt-8 mb-6 flex items-center gap-2 border-b bg-background/95 px-4 py-2 backdrop-blur-md lg:top-[var(--duxt-header-offset)] xl:hidden"
+    class="sticky top-[calc(3.5rem+1px)] z-40 -mx-4 -mt-8 mb-6 flex items-center gap-2 border-b bg-background/95 px-4 py-2 backdrop-blur-md lg:top-[calc(var(--duxt-header-offset)-0.25rem+1px)] lg:z-30 xl:hidden"
     :class="{ 'lg:hidden': !flat.length }"
   >
     <button
