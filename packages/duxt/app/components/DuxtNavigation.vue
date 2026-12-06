@@ -64,8 +64,14 @@ const path = useDuxtPath();
 // A page's own icon, else the section's `pageIcon`, else the site's — see
 // `resolvePageIcon`.
 const duxt = useDuxtConfig();
-const iconOf = (item: ContentNavigationItem) =>
+const groupIcon = (item: ContentNavigationItem) =>
   resolvePageIcon(item, menuLinks(duxt.sections ?? []), duxt.pageIcon);
+// `sidebar.pageIcons: false` leaves the entries bare; a group heading keeps
+// its icon.
+const iconOf = (item: ContentNavigationItem) =>
+  isGroup(item) || duxt.sidebar?.pageIcons !== false
+    ? groupIcon(item)
+    : undefined;
 
 const contains = (item: ContentNavigationItem): boolean =>
   path.value === item.path ||

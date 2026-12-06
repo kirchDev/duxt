@@ -18,8 +18,11 @@ const localeLink = useDuxtLink();
 // A page's own icon, else the section's `pageIcon`, else the site's — see
 // `resolvePageIcon`.
 const duxt = useDuxtConfig();
+// `sidebar.pageIcons: false` leaves the entries bare.
 const iconOf = (item: ContentNavigationItem) =>
-  resolvePageIcon(item, menuLinks(duxt.sections ?? []), duxt.pageIcon);
+  duxt.sidebar?.pageIcons === false
+    ? undefined
+    : resolvePageIcon(item, menuLinks(duxt.sections ?? []), duxt.pageIcon);
 
 // Deeper entries step in on the same line; the step matches `DuxtNavigation`.
 const indent = computed(() =>
