@@ -12,7 +12,9 @@
  * - `?fixture-sidebar=single` — a picker whose second section is one page;
  * - `?fixture-sidebar=single-groups` — the same sections, as groups;
  * - `?fixture-sidebar=long` — a picker whose current label is far wider than
- *   the sidebar.
+ *   the sidebar;
+ * - `?fixture-sidebar=no-version` — groups without the layer's version at
+ *   the sidebar's foot (#239).
  *
  * Set before anything reads the config, on the server and again on the
  * client, so the page hydrates in the shape it was rendered in. This layer is
@@ -47,6 +49,9 @@ export default defineNuxtPlugin({
           { label: 'Get started', to: '/getting-started' },
           { label: 'Configuration', to: '/reference/configuration' }
         ];
+        break;
+      case 'no-version':
+        duxt.sidebar = { sections: 'groups', poweredBy: false };
         break;
       case 'long':
         duxt.sidebar = { sections: 'picker' };

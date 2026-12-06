@@ -146,7 +146,9 @@ try {
       ),
       bands: document.querySelectorAll(
         '#duxt-main [class*="max-w-(--duxt-container-width)"]'
-      ).length
+      ).length,
+      // #239: the footer, its rule included, stops at the container too.
+      footer: document.querySelector('footer')?.getBoundingClientRect().width
     }));
   };
   const contained = await landingWidth('');
@@ -155,6 +157,10 @@ try {
   assert.ok(
     contained.widest <= 1440,
     `the landing page keeps the container width by default: ${JSON.stringify(contained)}`
+  );
+  assert.ok(
+    contained.footer !== undefined && contained.footer <= 1440,
+    `the landing footer keeps the container width, rule included: ${JSON.stringify(contained)}`
   );
   const wide = await landingWidth('?fixture-landing=wide');
   assert.equal(wide.mode, 'wide');
@@ -188,9 +194,10 @@ try {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${origin}/releases`);
   await hydrated(page);
+  // The tree's links, not the layer's own at the sidebar's foot (#239).
   const releaseLinks = await page
     .getByRole('navigation', { name: 'Releases', exact: true })
-    .locator('a')
+    .locator('a:not([data-duxt-sidebar-foot] a)')
     .evaluateAll((links) =>
       links.map((link) => ({
         href: new URL((link as HTMLAnchorElement).href).pathname,
@@ -379,6 +386,124 @@ try {
   await page.goto(`${origin}/reference/configuration`);
   await hydrated(page);
   await opened('Reference', 'Get started');
+  // #239: the sections fold on their own — opening one leaves the other
+  // open — while below them one folder per level stays open: opening a
+  // folder folds its open sibling.
+  const getStarted = group('/getting-started').getByRole('button', {
+    name: 'Get started',
+    exact: true
+  });
+  await getStarted.click();
+  await opened('Get started', 'Concepts');
+  assert.equal(
+    await group('/reference')
+      .getByRole('button', { name: 'Reference', exact: true })
+      .getAttribute('data-state'),
+    'open',
+    'Opening a section leaves the open section beside it open'
+  );
+  const folders = group('/reference').locator(
+    ':scope [data-duxt-navigation-folder] > [data-state] > button'
+  );
+  // Found by title, not by position: opening a folder adds its own folders
+  // to the list and moves every later one.
+  const siblings = await folders.evaluateAll((buttons) => {
+    // Two folders on one level: the same list holds both entries.
+    const level = (button: Element) => button.closest('ul');
+    const first = buttons.find((button) =>
+      buttons.some(
+        (other) => other !== button && level(other) === level(button)
+      )
+    );
+    const second = buttons.find(
+      (other) => other !== first && level(other) === level(first!)
+    );
+    return [first, second].map((button) => button?.textContent?.trim() ?? '');
+  });
+  assert.ok(
+    siblings.every(Boolean),
+    'The reference section has two folders on one level'
+  );
+  const [one, two] = siblings.map((name) =>
+    group('/reference').getByRole('button', { name, exact: true })
+  );
+  if ((await one!.getAttribute('data-state')) !== 'open') await one!.click();
+  assert.equal(await one!.getAttribute('data-state'), 'open');
+  await two!.click();
+  await page.waitForFunction(([a, b]) => {
+    const state = (name: string) =>
+      [
+        ...document.querySelectorAll(
+          '[data-duxt-sidebar-group="/reference"] [data-duxt-navigation-folder] > [data-state] > button'
+        )
+      ]
+        .find((button) => button.textContent?.trim() === name)
+        ?.getAttribute('data-state');
+    return state(a!) === 'closed' && state(b!) === 'open';
+  }, siblings);
+  // #239: a nested level is a line, the current page lights its segment in
+  // `primary`, and a folder below a section reads as an entry, not as the
+  // section's heading.
+  const drawn = await page.evaluate(() => {
+    const sidebar = document.querySelector('[data-duxt-sidebar]')!;
+    const current = sidebar.querySelector('a[aria-current="page"]')!;
+    const style = (element: Element | null | undefined) =>
+      element ? getComputedStyle(element) : undefined;
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--primary)';
+    document.body.append(probe);
+    const primary = getComputedStyle(probe).color;
+    probe.remove();
+    const heading = sidebar.querySelector(
+      '[data-duxt-sidebar-group="/reference"] > [data-state] > button'
+    );
+    const folder = sidebar.querySelector(
+      '[data-duxt-sidebar-group="/reference"] [data-duxt-navigation-folder] > [data-state] > button'
+    );
+    return {
+      segment: style(current)?.borderInlineStartColor,
+      primary,
+      line: style(current.closest('ul'))?.borderInlineStartWidth,
+      heading: style(heading)?.fontWeight,
+      folder: style(folder)?.fontWeight
+    };
+  });
+  assert.equal(
+    drawn.segment,
+    drawn.primary,
+    'The current page lights its segment'
+  );
+  assert.equal(drawn.line, '1px', "The current page sits on its level's line");
+  assert.ok(
+    Number(drawn.folder) < Number(drawn.heading),
+    `A folder below a section reads as an entry: ${JSON.stringify(drawn)}`
+  );
+  // #239: the layer's version at the foot of the sidebar, and not in the
+  // footer beside it.
+  const foot = await page.evaluate(() => {
+    const at = document.querySelector('[data-duxt-sidebar-foot]');
+    const tree = document.querySelector('[data-duxt-sidebar-tree]');
+    const footer = document.querySelector('footer');
+    return {
+      text: at?.textContent?.replace(/\s+/g, ' ').trim(),
+      below:
+        at && tree
+          ? at.getBoundingClientRect().top >=
+            tree.getBoundingClientRect().bottom
+          : false,
+      footer: footer
+        ? [...footer.querySelectorAll('a')]
+            .filter((link) => link.checkVisibility())
+            .some((link) => /duxt\s+v\d/.test(link.textContent ?? ''))
+        : true
+    };
+  });
+  assert.match(foot.text ?? '', /^duxt v\d/, 'The sidebar names the layer');
+  assert.ok(foot.below, 'The version sits below the tree, outside its scroll');
+  assert.ok(!foot.footer, 'The footer leaves the version to the sidebar');
+  console.log(
+    'Sidebar (#239): sections fold on their own, one folder open per level below them, the current page lights its segment on the line, and the version sits at the foot.'
+  );
   // #219: the demo's row repeats its pages in menus, and its areas live in
   // collections beside the overview's tree. Each place is one group, and every
   // area is reachable — as a group heading that is a link.
@@ -495,7 +620,7 @@ try {
   // opens them the same way.
   await page.goto(`${origin}/reference/configuration?fixture-sidebar=folders`);
   await hydrated(page);
-  const top = '[data-duxt-sidebar] > div:last-child > div > ul > li';
+  const top = '[data-duxt-sidebar-tree] > div > ul > li';
   await page
     .locator(`${top} > [data-duxt-navigation-heading]`)
     .first()
@@ -542,6 +667,25 @@ try {
         ?.getAttribute('data-state');
     return state('Components') === 'open' && state('Composables') === 'closed';
   });
+  // #239: `sidebar.poweredBy: false` drops the version from the sidebar
+  // alone; the footer, governed by `poweredBy`, takes its line back.
+  await page.goto(
+    `${origin}/reference/configuration?fixture-sidebar=no-version`
+  );
+  await hydrated(page);
+  await page.locator('[data-duxt-sidebar]').waitFor();
+  assert.equal(
+    await page.locator('[data-duxt-sidebar-foot]').count(),
+    0,
+    'sidebar.poweredBy: false drops the version from the sidebar'
+  );
+  assert.ok(
+    await page
+      .locator('footer a')
+      .filter({ hasText: /duxt\s+v\d/ })
+      .isVisible(),
+    'Without the sidebar version the footer keeps its line'
+  );
   // A single-page section keeps search and the version in the header, in
   // either mode; the sidebar holds only what navigates between sections.
   for (const mode of ['single', 'single-groups']) {

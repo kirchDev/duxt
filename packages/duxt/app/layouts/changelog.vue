@@ -32,10 +32,16 @@
  */
 const { data: navigation } = await useDuxtNavigation();
 
-const { visible, controls } = useDuxtSidebar(navigation);
+const { visible, controls, poweredBy } = useDuxtSidebar(navigation);
 
 // The header reads this to leave search and the version to the sidebar head.
 provide(duxtSidebarHeadKey, controls);
+// The footer reads this to leave the layer's version to the sidebar's foot
+// (#239), wherever the column is drawn.
+provide(
+  duxtSidebarFootKey,
+  computed(() => visible.value && poweredBy.value)
+);
 
 // The header the sticky columns hang under, handed down as a variable so the
 // columns here and the contents column `pages/[...slug].vue` draws read one
@@ -91,7 +97,7 @@ const headerOffset = '3.75rem';
            already pads the column, so the footer's own inline padding goes. -->
       <div
         data-duxt-content-column
-        class="flex min-w-0 flex-1 flex-col [&>footer>div]:px-0"
+        class="flex min-w-0 flex-1 flex-col [&>footer]:px-0"
       >
         <main
           id="duxt-main"

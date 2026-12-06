@@ -1241,10 +1241,16 @@ declare global {
      * `collapsible` (default `true`) lets a reader fold the groups and opens
      * only the one the page is in. `false` shows every group open, with
      * nothing to fold.
+     *
+     * `poweredBy` (default `true`) pins "duxt vX" below the tree, and the
+     * footer then leaves it out wherever the sidebar is drawn. `false` drops
+     * it from the sidebar and the footer keeps its line. Independent of the
+     * top-level `poweredBy`, which governs the footer's notice alone.
      */
     sidebar?: {
       sections?: 'groups' | 'picker';
       collapsible?: boolean;
+      poweredBy?: boolean;
     };
     /** Fixed links under the table of contents. */
     aside?: {
