@@ -113,6 +113,20 @@ overrides:
   # advisories within the same 7.x line.
   'miniflare>undici': 7.30.1
   'miniflare>sharp': 0.35.5
+  # miniflare pins ws 8.21.0 and engine.io-client (socket.io-client under
+  # @nuxt/content's preview mode) declares ~8.21.0; 8.23.1 fixes
+  # GHSA-37g9-w4hg-h9qr within the same 8.x line.
+  'miniflare>ws': 8.23.1
+  'engine.io-client>ws': 8.23.1
+  # minimatch 10 has no fix for GHSA-g3hv-75wg-m249 / GHSA-c859-jr93-m5j4;
+  # 11.0.10 also fixes GHSA-3924-r96c-gp9w.
+  # These parents only construct `Minimatch` and call `match()` /
+  # `minimatch()` with options 11 still accepts; none uses the removed
+  # makeRe(), regexp, AST or debug API.
+  'readdir-glob>minimatch': 11.0.10
+  'eslint>minimatch': 11.0.10
+  '@eslint/config-array>minimatch': 11.0.10
+  '@typescript-eslint/typescript-estree>minimatch': 11.0.10
   # agents uses both MCP generations; keep the v2 client/server/core aligned
   # and share the toolkit's v1 SDK so its legacy instanceof checks still work.
   'agents>@modelcontextprotocol/client': 2.3.1
@@ -152,3 +166,8 @@ patchedDependencies:
   '@rollup/plugin-inject@5.0.5': patches/@rollup__plugin-inject@5.0.5.patch
   # Keep relative internal URLs local in LinkChecker prerender requests.
   nuxt-link-checker@6.0.1: patches/nuxt-link-checker@6.0.1.patch
+  # Keep absolute `build.transpile` dirs as plain strings in dev (#218). Since
+  # 4.6.2 (nuxt/nuxt#36540) Nuxt turns them into node_modules-excluding RegExps,
+  # and `pnpm --filter www dev` runs out of heap while building the server.
+  # Production builds are untouched. Drop once upstream fixes it.
+  '@nuxt/nitro-server@4.6.4': patches/@nuxt__nitro-server@4.6.4.patch

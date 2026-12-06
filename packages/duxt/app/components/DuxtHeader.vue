@@ -21,8 +21,21 @@ if (import.meta.prerender && useRoute().meta.prerenderNavigation !== false) {
   );
 }
 
-// The mobile sheet shows the same branch the sidebar does.
-const { items } = useDuxtSection(navigation);
+// The mobile sheet shows the same branch the sidebar does, under the scope
+// label the context bar shows (#197).
+const scope = useDuxtScope(navigation);
+const {
+  items,
+  groups,
+  current: currentSection,
+  collapsible,
+  mode,
+  label: scopeLabel
+} = scope;
+const scopeLink = computed<DuxtLink>(() => ({
+  label: scopeLabel.value,
+  icon: currentSection.value?.icon
+}));
 
 const { toggle: toggleTheme } = useDuxtThemeToggle();
 
@@ -88,9 +101,21 @@ function entryActive(link: DuxtLink) {
 // Whether the version is something to pick or something to state — it decides
 // where the sheet puts it, so the sheet has to ask before it renders either.
 const { switchable } = useDuxtVersion();
+// Below lg the sidebar head is gone, so the sheet carries the editions (#194).
+const { options: editions } = useDuxtEdition();
 
-const sheetOpen = ref(false);
+// A layout with a sidebar head carries search and the version there from lg
+// up, beside the tree they change. Below lg the sidebar is gone, and a page
+// without one never had it, so the header keeps both in those cases.
+const sidebarHead = inject(duxtSidebarHeadKey, ref(false));
+
+// Shared, so the context bar can open the sheet on the reader's scope.
+const { open: sheetOpen, atScope } = useDuxtSheet();
 const route = useRoute();
+
+watch(sheetOpen, (open) => {
+  if (!open) atScope.value = false;
+});
 
 watch(
   () => route.fullPath,
@@ -126,6 +151,10 @@ function openLevel(link: DuxtLink, event: Event) {
   sheetLevels.value?.drill(link, event);
 }
 
+function openScope(event: Event) {
+  sheetLevels.value?.drill(scopeLink.value, event, true);
+}
+
 /** `page` for the page itself, `true` for the branch holding it. */
 function current(to?: string) {
   if (path.value === to) return 'page';
@@ -137,10 +166,10 @@ function current(to?: string) {
   <header
     class="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur-md"
   >
-    <!-- Row one: identity and global links. Row two carries the sections, the
-         way nuxt.com splits them — the docs tree never reaches this far up. -->
+    <!-- One row: identity and site-wide controls. The sections, search and the
+         version sit in the sidebar head beside the tree they change. -->
     <div
-      class="mx-auto grid h-14 max-w-[90rem] grid-cols-[auto_1fr_auto] items-center gap-4 px-4 lg:grid-cols-[1fr_auto_1fr] lg:px-8"
+      class="mx-auto grid h-14 max-w-(--duxt-container-width) grid-cols-[auto_1fr_auto] items-center gap-4 px-4 lg:grid-cols-[1fr_auto_1fr] lg:px-8"
     >
       <div class="flex items-center gap-2">
         <UiSheet v-model:open="sheetOpen">
@@ -179,15 +208,69 @@ function current(to?: string) {
             <!-- Its own strip under the header rather than beside the brand:
                  the close button owns that corner, and the version is a control
                  the reader operates, not part of the identity. -->
-            <div v-if="switchable" class="border-b p-4 sm:hidden">
+            <!-- The editions above the version; with a scope they move into
+                 it with the version (#194, #197). -->
+            <div v-if="editions.length > 1 && !scopeLabel" class="border-b p-4">
+              <DuxtEditionSwitch />
+            </div>
+
+            <!-- With a scope the version moves into it, beside the tree it
+                 switches (#197). -->
+            <div
+              v-if="switchable && !scopeLabel"
+              class="border-b p-4 sm:hidden"
+            >
               <DuxtVersion variant="block" />
             </div>
 
-            <!-- Everything the desktop header holds, in one scrollable column,
-                 widest first: the navbar links, then the sections, then the
-                 tree of the section you are in. On a phone the second navbar
-                 row is hidden, so without this the sections are unreachable. -->
-            <DuxtSheetDrill ref="sheetLevels">
+            <!-- Everything the desktop header and sidebar hold, in nested
+                 levels: the navbar links and the sections, and the reader's
+                 scope — version and tree — as a level of its own. On a phone
+                 the sidebar is hidden, so without this none of it is
+                 reachable. -->
+            <!-- Picker mode opens on the site's top level, the reader's scope one
+                 step in; the context bar opens it on that step directly. Groups
+                 mode opens on the tree, the site's navigation below it (#197). -->
+            <DuxtSheetDrill
+              ref="sheetLevels"
+              :scope="
+                atScope && mode === 'picker' && scopeLabel
+                  ? scopeLink
+                  : undefined
+              "
+            >
+              <template v-if="scopeLabel && mode === 'groups'">
+                <DuxtSheetScope
+                  :items="items"
+                  :groups="groups"
+                  :current="currentSection"
+                  :collapsible="collapsible"
+                  :switchable="switchable"
+                />
+                <div class="mt-6 border-t pt-4" />
+              </template>
+
+              <button
+                v-else-if="scopeLabel"
+                type="button"
+                data-duxt-sheet-scope-trigger
+                class="mb-6 flex w-full cursor-pointer items-center gap-2 rounded-md border p-2 text-start text-sm font-medium transition-colors hover:bg-accent"
+                @click="openScope"
+              >
+                <Icon
+                  v-if="currentSection?.icon"
+                  :name="currentSection.icon"
+                  class="size-4 shrink-0 text-muted-foreground"
+                />
+                <span class="min-w-0 [overflow-wrap:anywhere]">{{
+                  scopeLabel
+                }}</span>
+                <Icon
+                  name="lucide:chevron-right"
+                  class="ms-auto size-3.5 shrink-0 rtl:rotate-180"
+                />
+              </button>
+
               <template v-if="sheet.entries.length || duxt.links?.length">
                 <p
                   class="mb-2 px-2 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
@@ -271,16 +354,14 @@ function current(to?: string) {
                 <DuxtSheetLinks :links="sheet.sections" @drill="openLevel" />
               </template>
 
-              <template v-if="path !== '/' && items.length">
-                <p
-                  class="mt-6 mb-2 border-t px-2 pt-4 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase first:mt-0 first:border-t-0 first:pt-0"
-                >
-                  {{ $t('duxt.nav.pages') }}
-                </p>
-                <!-- No `label`, so no second "Documentation" landmark: the
-                     sheet is a dialog with its own name, and the sidebar copy
-                     of this tree already carries the one on the page. -->
-                <DuxtNavigation :items="items" />
+              <template #scope>
+                <DuxtSheetScope
+                  :items="items"
+                  :groups="groups"
+                  :current="currentSection"
+                  :collapsible="collapsible"
+                  :switchable="switchable"
+                />
               </template>
             </DuxtSheetDrill>
 
@@ -389,10 +470,14 @@ function current(to?: string) {
              there is nothing to choose — as a badge — so the icons to its right
              keep their place. Below sm the sheet's header carries it instead;
              `v-if` here because an empty wrapper would still eat a gap. -->
-        <div v-if="duxt.version" class="hidden sm:block">
+        <div
+          v-if="duxt.version"
+          class="hidden sm:block"
+          :class="{ 'lg:hidden': sidebarHead }"
+        >
           <DuxtVersion />
         </div>
-        <div class="hidden w-56 lg:block">
+        <div v-if="!sidebarHead" class="hidden w-56 lg:block">
           <DuxtSearch />
         </div>
 

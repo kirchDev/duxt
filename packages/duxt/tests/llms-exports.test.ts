@@ -274,3 +274,42 @@ it('does not emit translations on a single-locale site', async () => {
   expect(text.index.match(/https:\/\/docs.example/g)).toHaveLength(1);
   expect(text.full).not.toContain('Unserved translation');
 });
+
+// #198: one section per edition, in the order the site declares them, and the
+// single "Pages" section on every site without editions.
+it('groups llms.txt by edition', async () => {
+  const { recordEditions } = await import('../build/sources/editions');
+  sources = recordEditions(
+    duxtManifest(
+      [
+        { path: 'php', slug: 'php' },
+        { path: 'go', slug: 'go' }
+      ],
+      { defaultLocale: 'en' }
+    ),
+    ['php', 'go']
+  );
+  i18n.locales = ['en-GB'];
+  const editions = {
+    items: [
+      { source: 'go', label: 'Go' },
+      { source: 'php', label: { en: 'PHP' } }
+    ]
+  };
+  vi.stubGlobal('useAppConfig', () => ({
+    duxt: { title: 'Test docs', resolvedSources: sources, editions }
+  }));
+  const of = (prefix: string) =>
+    sources.find((source) => source.prefix === prefix)!.collection;
+  database.pages[of('/php')] = [{ path: '/php/install', title: 'Install PHP' }];
+  database.pages[of('/go')] = [{ path: '/go/install', title: 'Install Go' }];
+
+  const index = await indexText();
+  expect(index).not.toContain('## Pages');
+  const go = index.indexOf('## Go');
+  const php = index.indexOf('## PHP');
+  expect(go).toBeGreaterThan(-1);
+  expect(php).toBeGreaterThan(go);
+  expect(index.slice(go, php)).toContain('/go/install.md');
+  expect(index.slice(php)).toContain('/php/install.md');
+});

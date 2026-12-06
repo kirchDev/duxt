@@ -7,6 +7,7 @@ import {
   navigationPagePaths,
   overlayTranslations,
   sectionItems,
+  sidebarGroups,
   trailBelowPrefix
 } from '../app/utils/navigation-tree';
 
@@ -248,6 +249,44 @@ describe('navigationCardItems', () => {
     ]);
   });
 
+  it('draws a folder without an index page as one card to its first page (#223)', () => {
+    const items = navigationCardItems(
+      {
+        title: 'Reference',
+        path: '/reference',
+        page: false,
+        children: [
+          { title: 'Configuration', path: '/reference/configuration' },
+          {
+            title: 'Components',
+            path: '/reference/components',
+            page: false,
+            icon: 'lucide:component',
+            children: [
+              {
+                title: 'Layout',
+                path: '/reference/components/layout',
+                page: false,
+                children: [
+                  {
+                    title: 'DuxtHeader',
+                    path: '/reference/components/layout/duxt-header'
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      } as ContentNavigationItem,
+      '/reference'
+    );
+
+    expect(items.map((item) => [item.title, item.path, item.page])).toEqual([
+      ['Configuration', '/reference/configuration', undefined],
+      ['Components', '/reference/components/layout/duxt-header', undefined]
+    ]);
+  });
+
   it('drops the branch’s own index page and keeps ordinary folders', () => {
     const items = navigationCardItems(
       {
@@ -328,5 +367,126 @@ describe('overlayTranslations', () => {
 
     expect(out[1]!.title).toBe('Concepts');
     expect(out[1]!.description).toBe('Nur die Beschreibung');
+  });
+});
+
+describe('sidebarGroups', () => {
+  const tree: ContentNavigationItem[] = [
+    {
+      title: 'Guides',
+      path: '/guides',
+      children: [
+        { title: 'Install', path: '/guides/install' },
+        { title: 'Deploy', path: '/guides/deploy' }
+      ]
+    },
+    {
+      title: 'Reference',
+      path: '/reference',
+      children: [{ title: 'Config', path: '/reference/config' }]
+    },
+    { title: 'About', path: '/about' }
+  ];
+
+  it('makes one group per section, in the order sections lists them', () => {
+    const groups = sidebarGroups(tree, [
+      { label: 'Reference', to: '/reference' },
+      { label: 'Guides', to: '/guides' }
+    ]);
+
+    expect(groups.map((group) => group.section.label)).toEqual([
+      'Reference',
+      'Guides'
+    ]);
+    expect(groups[1]!.items.map((item) => item.path)).toEqual([
+      '/guides/install',
+      '/guides/deploy'
+    ]);
+  });
+
+  it('keeps a section the tree has no node for as a link, and drops one without a link', () => {
+    const groups = sidebarGroups(tree, [
+      { label: 'OpenAPI', to: '/openapi' },
+      { label: 'Menu only' },
+      { label: 'Guides', to: '/guides' }
+    ]);
+
+    expect(
+      groups.map((group) => [group.section.label, group.items.length])
+    ).toEqual([
+      ['OpenAPI', 0],
+      ['Guides', 2]
+    ]);
+  });
+
+  // #219: the row's menus repeat its links, and each became a group of its own.
+  it('lists each place once, however often the row links it', () => {
+    const groups = sidebarGroups(tree, [
+      { label: 'Guides', to: '/guides' },
+      { label: 'OpenAPI', to: '/openapi' },
+      { label: 'Install', to: '/guides/install' },
+      { label: 'Guides again', to: '/guides' },
+      { label: 'Endpoint', to: '/openapi/ping' },
+      { label: 'OpenAPI again', to: '/openapi' },
+      { label: 'Reference', to: '/reference' }
+    ]);
+
+    expect(groups.map((group) => group.section.label)).toEqual([
+      'Guides',
+      'OpenAPI',
+      'Endpoint',
+      'Reference'
+    ]);
+  });
+
+  // Review of #219: the order of the row must not decide what repeats.
+  it('lists a page once when the row names it before its section', () => {
+    const groups = sidebarGroups(tree, [
+      { label: 'Install', to: '/guides/install' },
+      { label: 'Endpoint', to: '/openapi/ping' },
+      { label: 'Guides', to: '/guides' },
+      { label: 'OpenAPI', to: '/openapi' }
+    ]);
+
+    expect(groups.map((group) => group.section.label)).toEqual([
+      'Endpoint',
+      'Guides',
+      'OpenAPI'
+    ]);
+  });
+
+  // Review round 2 of #219: a group that is only a link draws nothing below
+  // it, so a page under its prefix is not covered by it — in either order.
+  it.each([
+    ['child first', ['/openapi/ping', '/openapi']],
+    ['parent first', ['/openapi', '/openapi/ping']]
+  ])('keeps a page under a link-only group (%s)', (_, order) => {
+    const groups = sidebarGroups(
+      tree,
+      order.map((to) => ({ to }))
+    );
+
+    expect(groups.map((group) => group.section.to)).toEqual(order);
+    expect(groups.every((group) => group.items.length === 0)).toBe(true);
+  });
+
+  it('keeps a page beside an earlier group that is not inside it', () => {
+    const groups = sidebarGroups(tree, [
+      { label: 'Guides', to: '/guides' },
+      { label: 'Guides old', to: '/guides-old' },
+      { label: 'About', to: '/about' }
+    ]);
+
+    expect(groups.map((group) => group.section.label)).toEqual([
+      'Guides',
+      'Guides old',
+      'About'
+    ]);
+  });
+
+  it('keeps a single-page section as a group holding that page', () => {
+    const [group] = sidebarGroups(tree, [{ label: 'About', to: '/about' }]);
+
+    expect(group!.items.map((item) => item.path)).toEqual(['/about']);
   });
 });

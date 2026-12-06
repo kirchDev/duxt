@@ -49,3 +49,19 @@ components:
       - path: packages/duxt-wiki/package.json
         updater: json
         key: version
+  duxt-api-reference:
+    path: packages/duxt-api-reference
+    tag-prefix: duxt-api-reference@v
+    initial-version: 0.1.0
+    files:
+      - path: packages/duxt-api-reference/package.json
+        updater: json
+        key: version
+  duxt-tfplugindocs:
+    path: packages/duxt-tfplugindocs
+    tag-prefix: duxt-tfplugindocs@v
+    initial-version: 0.1.0
+    files:
+      - path: packages/duxt-tfplugindocs/package.json
+        updater: json
+        key: version

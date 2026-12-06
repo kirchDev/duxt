@@ -172,6 +172,25 @@ describe('reservedSegments', () => {
     expect([...reserved.get('docs_app')!]).toEqual(['v1']);
     expect([...reserved.get('docs_other')!]).toEqual([]);
   });
+
+  // #215: the renderer's rule. A version only a translation has claims no
+  // route, so the original's `v1/` folder is served and reserves nothing; the
+  // same version WITH the original still does.
+  it('reserves nothing for a version only a translation has', () => {
+    const at = (v1: string[]) =>
+      reservedSegments([
+        { collection: 'go', prefix: '/go', isDefaultLocale: true },
+        { collection: 'go_fr', prefix: '/go', isDefaultLocale: false },
+        ...v1.map((locale) => ({
+          collection: `go_v1_${locale}`,
+          prefix: '/go/v1',
+          isDefaultLocale: locale === 'en'
+        }))
+      ]).get('go');
+
+    expect([...at(['fr'])!]).toEqual([]);
+    expect([...at(['en', 'fr'])!]).toEqual(['v1']);
+  });
 });
 
 describe('versionRelation', () => {
@@ -220,6 +239,25 @@ describe('a version without a ref', () => {
 
     expect(resolved.map((source) => source.prefix)).toEqual(['/v2', '']);
     expect(resolved.find((source) => source.isDefault)?.version).toBe('v1');
+  });
+
+  // An edition on its own version axis (#194): its default is not the
+  // list's `defaultRef`, which names another source's version.
+  it('lets a source name itself the default of its own line', () => {
+    const resolved = resolveSources(
+      [
+        { path: 'docs', slug: 'php', version: 'v3.x' },
+        { path: 'rust/1', slug: 'rust', version: '1.x', default: true },
+        { path: 'rust/0', slug: 'rust', version: '0.x' }
+      ],
+      { defaultRef: 'v3.x' }
+    );
+
+    expect(resolved.map((source) => source.prefix)).toEqual([
+      '/php',
+      '/rust',
+      '/rust/0.x'
+    ]);
   });
 
   it('carries the lifecycle a source declares', () => {

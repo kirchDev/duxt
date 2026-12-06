@@ -5,7 +5,9 @@
       "placeholder": "Buscar na documentação…",
       "sections": "Seções",
       "empty": "Nada encontrado para “{query}”.",
-      "approximate": "Sem correspondência exata para “{query}” — mostrando os mais próximos."
+      "approximate": "Sem correspondência exata para “{query}” — mostrando os mais próximos.",
+      "elsewhere": "Outras edições também têm resultados: {editions}.",
+      "showAll": "Buscar em todas as edições"
     }
   }
 }

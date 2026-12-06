@@ -24,6 +24,7 @@ import {
 import type { HistorySource } from '../build/git/source-history';
 import { historySourceDirectories } from '../build/git/source-history';
 import { readContentCache } from '../build/content/content-cache';
+import { movedIntegrationHint } from '../build/config/moved-integrations';
 
 /**
  * "Last updated" and the contributor list, from the git history the file
@@ -92,7 +93,8 @@ export default function duxtGitMeta(_options: unknown, nuxt: Nuxt) {
         const flavor = config?.sourceFlavors?.[source.flavor];
         if (!flavor)
           throw new Error(
-            `duxt: unknown source flavor "${source.flavor}". Register it in duxt.build.ts.`
+            `duxt: unknown source flavor "${source.flavor}". Register it in duxt.build.ts.` +
+              movedIntegrationHint('sourceFlavor', source.flavor)
           );
         flavor.normalise(content, ctx.file?.id ?? file);
       }

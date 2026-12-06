@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import type { DuxtPageTemplateProps } from '@duxt/utils/page-types';
-const props = defineProps<DuxtPageTemplateProps>();
+// The keys are spelled out rather than `defineProps<DuxtPageTemplateProps>()`:
+// the SFC compiler resolves a whole props type through tsconfig, not Vite's
+// alias, so `@duxt/…` fails in a consumer's build (#179). A value type may
+// still come from the import. See `tests/sfc-prop-types.test.ts`.
+const props = defineProps<{
+  page: DuxtPageTemplateProps['page'];
+  untranslated: DuxtPageTemplateProps['untranslated'];
+  from?: DuxtPageTemplateProps['from'];
+}>();
 const page = computed(() => props.page);
 const path = useDuxtPath();
 const duxt = useDuxtConfig();
@@ -33,7 +41,11 @@ const column = computed(
 </script>
 
 <template>
-  <div v-if="page" class="flex min-w-0 flex-1 justify-center gap-10">
+  <div
+    v-if="page"
+    data-duxt-page-columns
+    class="flex min-w-0 flex-1 justify-center gap-10"
+  >
     <!-- `fullWidth` removes the reading measure and NOTHING else: the header,
          the left navigation and the column beside the article all stay, and a
          page that wants those gone says so with their own controls. It is the
@@ -43,9 +55,16 @@ const column = computed(
       class="min-w-0 flex-1 py-8"
       :class="controls.fullWidth ? undefined : 'max-w-3xl'"
     >
+      <!-- Below `lg`: the scope and the contents, where the sidebar head
+           and this page's right column are not (#197). -->
+      <DuxtContextBar :links="outline" />
+
       <DuxtAnnouncements placement="above-content" />
 
       <DuxtVersionBanner />
+
+      <!-- A switch to an edition without this page lands here (#194). -->
+      <DuxtEditionNotice />
 
       <DuxtTranslationBanner v-if="untranslated" :from="from" />
 

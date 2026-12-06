@@ -9,8 +9,8 @@ const locales = ['en-GB', 'en-US', 'de-DE', 'es-ES', 'fr-FR', 'pt-PT', 'pt-BR'];
 const pages = new Map(
   [
     '/',
-    '/getting-started',
-    '/de-DE/getting-started',
+    '/getting-started/installation',
+    '/de-DE/getting-started/installation',
     '/does-not-exist',
     '/wiki',
     '/wiki/category/modes',
@@ -27,7 +27,12 @@ const pages = new Map(
     '/demo/v1.x/openapi',
     '/demo/v1.x/openapi/shipments',
     '/demo/v1.x/openapi/shipments/createshipment',
-    '/demo/v1.x/openapi/shipments/listshipments'
+    '/demo/v1.x/openapi/shipments/listshipments',
+    // Editions (#198): three defaults and one older version.
+    '/php/install',
+    '/go/install',
+    '/rust/install',
+    '/go/v1/install'
   ].map((route) => [route, renderPage(route)])
 );
 
@@ -37,7 +42,15 @@ function renderPage(route) {
     route === '/de-DE/demo/openapi' ||
     (route.startsWith('/de-DE/wiki') && !route.endsWith('/modes'));
   const noindex =
-    route === '/does-not-exist' || route === '/demo/v1.x/openapi' || fallback;
+    route === '/does-not-exist' ||
+    route === '/demo/v1.x/openapi' ||
+    route === '/go/v1/install' ||
+    fallback;
+  const canonical = route.startsWith('/demo/v1.x/openapi/shipments')
+    ? '/demo/openapi'
+    : route === '/go/v1/install'
+      ? '/go/install'
+      : route;
   const title =
     route === '/de-DE/wiki/category/modes'
       ? 'Spielmodi'
@@ -45,7 +58,7 @@ function renderPage(route) {
         ? 'Harbour'
         : 'Overview';
   return `<html><head>
-    <link rel="canonical" href="${origin}${route.startsWith('/demo/v1.x/openapi/shipments') ? '/demo/openapi' : route}">
+    <link rel="canonical" href="${origin}${canonical}">
     ${mode === 'missing-machine-links' ? '' : `${route.endsWith('/unpaged') ? '' : `<link rel="alternate" type="text/markdown" href="${route}.md">`}<link rel="describedby" href="/llms.txt">`}
     ${[...locales, 'x-default'].map((locale) => `<link rel="alternate" hreflang="${locale}" href="${origin}${route}">`).join('')}
     <meta name="robots" content="${noindex ? 'noindex' : 'index'}">
@@ -67,15 +80,24 @@ function renderPage(route) {
 let docRequests = 0;
 const server = createServer((req, res) => {
   const route = req.url;
-  if (route === '/getting-started') docRequests++;
+  if (route === '/getting-started/installation') docRequests++;
   if (mode === 'premature-exit') return;
+  if (route === '/__sitemap__/en-GB.xml') {
+    res.setHeader('content-type', 'application/xml');
+    res.end(
+      `<urlset>${['/', '/php/install', '/go/install', '/rust/install']
+        .map((path) => `<url><loc>${origin}${path}</loc></url>`)
+        .join('')}</urlset>`
+    );
+    return;
+  }
   if (!pages.has(route)) {
     res.writeHead(404, { 'content-type': 'text/plain' });
     res.end('Unknown fixture route');
     return;
   }
-  if (mode === 'stall' && route === '/getting-started') return;
-  if (mode === 'body-stall' && route === '/getting-started') {
+  if (mode === 'stall' && route === '/getting-started/installation') return;
+  if (mode === 'body-stall' && route === '/getting-started/installation') {
     res.writeHead(200, { 'content-type': 'text/html' });
     res.write('<html><head>');
     return;
@@ -86,12 +108,12 @@ const server = createServer((req, res) => {
     res.end('<html><head><title>Render failed</title></head></html>');
     return;
   }
-  if (mode === 'redirect' && route === '/getting-started') {
+  if (mode === 'redirect' && route === '/getting-started/installation') {
     res.writeHead(302, { location: '/' });
     res.end('<head><title>Redirect</title></head>');
     return;
   }
-  if (mode === 'json' && route === '/getting-started')
+  if (mode === 'json' && route === '/getting-started/installation')
     res.setHeader('content-type', 'application/json');
   res.statusCode =
     route === '/does-not-exist' && mode !== 'wrong404' ? 404 : 200;

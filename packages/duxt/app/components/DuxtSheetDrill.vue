@@ -7,9 +7,18 @@ interface Level {
   id: number;
   link: DuxtLink;
   origin: HTMLElement | null;
+  /** The reader's scope — the `scope` slot — rather than a menu (#197). */
+  scope?: boolean;
 }
 
-const levels = ref<Level[]>([]);
+// `scope`: open with the scope level already in place, as the context bar
+// asks for. Not animated: it is where the sheet opens, not a step taken in it.
+const props = defineProps<{ scope?: DuxtLink }>();
+
+const levels = ref<Level[]>(
+  props.scope ? [{ id: -1, link: props.scope, origin: null, scope: true }] : []
+);
+const root = useTemplateRef<HTMLElement>('root');
 const backButtons = useTemplateRef<HTMLButtonElement[]>('back');
 let nextId = 0;
 
@@ -19,11 +28,12 @@ function focus(element?: HTMLElement | null) {
   element?.focus({ preventScroll: true });
 }
 
-async function drill(link: DuxtLink, event: Event) {
+async function drill(link: DuxtLink, event: Event, scope = false) {
   levels.value.push({
     id: nextId++,
     link,
-    origin: event.currentTarget as HTMLElement | null
+    origin: event.currentTarget as HTMLElement | null,
+    scope
   });
   await nextTick();
   focus(backButtons.value?.at(-1));
@@ -34,7 +44,9 @@ async function drill(link: DuxtLink, event: Event) {
 async function back() {
   const origin = levels.value.pop()?.origin;
   await nextTick();
-  focus(origin);
+  // A level the sheet opened on has no origin: the reader lands on the top
+  // level's first control instead of nowhere.
+  focus(origin ?? root.value?.querySelector<HTMLElement>('a, button'));
 }
 
 defineExpose({ drill });
@@ -42,7 +54,11 @@ defineExpose({ drill });
 
 <template>
   <div class="relative min-h-0 flex-1 overflow-hidden">
-    <div class="h-full overflow-y-auto p-4" :inert="levels.length > 0">
+    <div
+      ref="root"
+      class="h-full overflow-y-auto p-4"
+      :inert="levels.length > 0"
+    >
       <slot />
     </div>
 
@@ -77,7 +93,10 @@ defineExpose({ drill });
           {{ level.link.label }}
         </p>
 
+        <slot v-if="level.scope" name="scope" />
+
         <DuxtSheetLinks
+          v-else
           :links="menuEntries(level.link)"
           :grouped="level.link.menu === 'mega'"
           @drill="drill"

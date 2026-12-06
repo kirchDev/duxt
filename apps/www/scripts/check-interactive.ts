@@ -2,9 +2,11 @@ import { checkWikiFixtures, WIKI_ROUTES } from './wiki-fixture.ts';
 import { WIKI_DEMO_ROUTES } from './wiki-demo.ts';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { chromium, type Browser } from 'playwright-core';
+import { createRequire } from 'node:module';
+import { chromium, type Browser, type Page } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
+import { checkDocsStructure } from './docs-structure.ts';
 
 const executablePath = browserPath();
 if (!executablePath) throw new Error(missingBrowser('check:interactive'));
@@ -16,6 +18,24 @@ let disconnected = 0;
 let requests = 0;
 // The test server observes a request or a closed stream asynchronously, after
 // the page has already redrawn, so a counter is polled rather than read once.
+/**
+ * Where the layer's version is visible (#239): at a sidebar column's foot,
+ * in the footer, or — wrongly — in both.
+ */
+async function versionPlacement(page: Page) {
+  return page.evaluate(() => {
+    const names = (element: Element) =>
+      /duxt\s+v\d/.test(element.textContent ?? '');
+    const visible = (selector: string) =>
+      [...document.querySelectorAll(selector)].filter(
+        (element) => element.checkVisibility() && names(element)
+      ).length;
+    return {
+      foot: visible('[data-duxt-sidebar-column] [data-duxt-sidebar-foot]'),
+      footer: visible('footer a')
+    };
+  });
+}
 async function eventually(condition: () => boolean) {
   const deadline = Date.now() + 5000;
   while (!condition() && Date.now() < deadline)
@@ -61,10 +81,71 @@ try {
         .getByRole('button', { name: 'Show wiki sidebar', exact: true })
         .click();
       await page.locator('[data-wiki-sidebar]').waitFor();
+      // #239: the wiki's own column carries the version at its foot, and the
+      // footer leaves it out while the column is drawn — and takes it back
+      // when the column goes.
+      assert.deepEqual(
+        await versionPlacement(page),
+        { foot: 1, footer: 0 },
+        'With the wiki sidebar the version sits at its foot alone'
+      );
+      // Inside the column's one labelled navigation landmark, beside the
+      // tree it scrolls under (review of #239, round 2).
+      const landmark = await page
+        .locator('[data-wiki-sidebar] [data-duxt-sidebar-foot]')
+        .evaluate((foot) => {
+          const nav = foot.closest('nav[aria-label]');
+          return {
+            label: nav?.getAttribute('aria-label') ?? '',
+            tree: nav?.querySelectorAll('[data-duxt-navigation-folder], a')
+              .length,
+            landmarks: document.querySelectorAll('[data-wiki-sidebar] nav')
+              .length
+          };
+        });
+      assert.ok(
+        landmark.label && landmark.tree! > 1 && landmark.landmarks === 1,
+        `The wiki column's foot and tree share one labelled navigation: ${JSON.stringify(landmark)}`
+      );
+      // And axe agrees, in the state only a click reaches: nothing in the
+      // shown column sits outside a landmark.
+      await page.addScriptTag({
+        path: createRequire(import.meta.url).resolve('axe-core/axe.min.js')
+      });
+      const outside = await page.evaluate(async () => {
+        const { violations } = await (
+          window as unknown as {
+            axe: {
+              run: (
+                context: unknown,
+                options: unknown
+              ) => Promise<{
+                violations: { nodes: { target: string[] }[] }[];
+              }>;
+            };
+          }
+        ).axe.run(
+          { include: [['[data-wiki-sidebar]']] },
+          { runOnly: ['region'] }
+        );
+        return violations.flatMap((violation) =>
+          violation.nodes.map((node) => node.target.join(' '))
+        );
+      });
+      assert.deepEqual(
+        outside,
+        [],
+        'Nothing in the wiki column sits outside a landmark'
+      );
       await page
         .getByRole('button', { name: 'Hide wiki sidebar', exact: true })
         .click();
       assert.equal(await page.locator('[data-wiki-sidebar]').count(), 0);
+      assert.deepEqual(
+        await versionPlacement(page),
+        { foot: 0, footer: 1 },
+        'Without the wiki sidebar the footer names the version'
+      );
       const contents = page.locator('[data-wiki-toc]');
       const summary = contents.locator('summary');
       await summary.focus();
@@ -126,6 +207,644 @@ try {
   console.log(
     'Wiki demo: inline contents keyboard controls, category navigation and authored German link to visible English fallback passed.'
   );
+  // #222: on a 2,560 px window the landing page keeps the default container
+  // width (90rem = 1440px) although duxt.app sets `none` — header, bands and
+  // the preview frame alike — and goes to the window's edges only with
+  // `duxt.landing.wide`, which the fixture turns on for one request.
+  await page.setViewportSize({ width: 2560, height: 1200 });
+  const landingWidth = async (query: string) => {
+    await page.goto(`${origin}/${query}`);
+    await hydrated(page);
+    return page.evaluate(() => ({
+      mode: document.documentElement.dataset.duxtLanding,
+      widest: Math.max(
+        ...[
+          ...document.querySelectorAll(
+            'header [class*="max-w-(--duxt-container-width)"], #duxt-main [class*="max-w-(--duxt-container-width)"]'
+          )
+        ].map((element) => element.getBoundingClientRect().width)
+      ),
+      bands: document.querySelectorAll(
+        '#duxt-main [class*="max-w-(--duxt-container-width)"]'
+      ).length,
+      // #239: the footer, its rule included, stops at the container too.
+      footer: document.querySelector('footer')?.getBoundingClientRect().width
+    }));
+  };
+  const contained = await landingWidth('');
+  assert.equal(contained.mode, 'contained');
+  assert.ok(contained.bands > 0, 'the landing page draws its bands');
+  assert.ok(
+    contained.widest <= 1440,
+    `the landing page keeps the container width by default: ${JSON.stringify(contained)}`
+  );
+  assert.ok(
+    contained.footer !== undefined && contained.footer <= 1440,
+    `the landing footer keeps the container width, rule included: ${JSON.stringify(contained)}`
+  );
+  const wide = await landingWidth('?fixture-landing=wide');
+  assert.equal(wide.mode, 'wide');
+  assert.ok(
+    wide.widest > 2400,
+    `with landing.wide the landing page spans the window: ${JSON.stringify(wide)}`
+  );
+  // The same on the layer's stock `90rem` token (review of #222, round 1):
+  // the setting widens the landing page on its own, not only where the site
+  // is already wide.
+  const stock = await landingWidth('?fixture-container=default');
+  assert.equal(stock.mode, 'contained');
+  assert.ok(
+    stock.widest <= 1440,
+    `on the stock token the landing page is contained: ${JSON.stringify(stock)}`
+  );
+  const stockWide = await landingWidth(
+    '?fixture-container=default&fixture-landing=wide'
+  );
+  assert.equal(stockWide.mode, 'wide');
+  assert.ok(
+    stockWide.widest > 2400,
+    `on the stock token landing.wide spans the window: ${JSON.stringify(stockWide)}`
+  );
+  console.log(
+    `Landing width: ${contained.widest}px by default, ${wide.widest}px with landing.wide on a wide site; ${stock.widest}px and ${stockWide.widest}px on the stock token; 2560px window.`
+  );
+  // #184: the overview leads the release sidebar, then every release newest
+  // first by semantic version, labelled `vX.Y.Z` whether or not CHANGELOG.md
+  // wrote the `v`.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${origin}/releases`);
+  await hydrated(page);
+  // The tree's links, not the layer's own at the sidebar's foot (#239).
+  const releaseLinks = await page
+    .getByRole('navigation', { name: 'Releases', exact: true })
+    .locator('a:not([data-duxt-sidebar-foot] a)')
+    .evaluateAll((links) =>
+      links.map((link) => ({
+        href: new URL((link as HTMLAnchorElement).href).pathname,
+        text: link.textContent?.trim() ?? ''
+      }))
+    );
+  assert.equal(releaseLinks[0]?.href, '/releases', 'the overview comes first');
+  const versions = releaseLinks.slice(1).map((link) => link.text);
+  assert.ok(versions.length > 10, 'the sidebar lists the releases');
+  assert.ok(
+    versions.every((text) => /^v\d+\.\d+\.\d+/.test(text)),
+    `every release is labelled vX.Y.Z: ${versions.join(', ')}`
+  );
+  const numbers = versions.map((text) => text.slice(1).split('.').map(Number));
+  for (let index = 1; index < numbers.length; index++) {
+    const [a, b] = [numbers[index - 1]!, numbers[index]!];
+    const newer = a[0]! - b[0]! || a[1]! - b[1]! || a[2]! - b[2]!;
+    assert.ok(
+      newer > 0,
+      `releases run newest first: ${versions[index - 1]} before ${versions[index]}`
+    );
+  }
+  console.log(
+    'Release sidebar: overview first, then every release newest first as vX.Y.Z passed.'
+  );
+  // #220: the version picker only where choosing a version changes what is
+  // read. The releases and the demo changelog have no version to choose; the
+  // documentation has several.
+  const versionPicker = () =>
+    page
+      .locator('[data-duxt-sidebar-head] [data-duxt-sidebar-version]')
+      .count();
+  assert.equal(await versionPicker(), 0, 'No version picker on /releases');
+  for (const [path, expected] of [
+    ['/demo/changelog', 0],
+    ['/getting-started/installation', 1]
+  ] as const) {
+    await page.goto(`${origin}${path}`);
+    await hydrated(page);
+    await page.locator('[data-duxt-sidebar-head]').waitFor();
+    assert.equal(
+      await versionPicker(),
+      expected,
+      `${path} ${expected ? 'keeps' : 'has no'} version picker`
+    );
+  }
+  console.log(
+    'Version picker: hidden on the releases and the changelog, kept on versioned docs.'
+  );
+  // #220: the changelog is built once, and the URLs its per-version copies
+  // had answer with a 301 — the same release, or the overview where the
+  // changelog has no such page — keeping the reader's locale.
+  await page.goto(`${origin}/demo/changelog`);
+  await hydrated(page);
+  const release = await page
+    .locator('main a[href^="/demo/changelog/"]')
+    .first()
+    .getAttribute('href');
+  assert.ok(release, 'The demo changelog lists a release page');
+  const moved = async (from: string) => {
+    const response = await fetch(`${origin}${from}`, { redirect: 'manual' });
+    return [response.status, response.headers.get('location')];
+  };
+  const releaseSlug = release.slice('/demo/changelog'.length);
+  for (const [from, to] of [
+    ['/demo/v2.x/changelog', '/demo/changelog'],
+    [`/demo/v1.x/changelog${releaseSlug}`, release],
+    ['/demo/main/changelog/no-such-release', '/demo/changelog'],
+    [`/de-DE/demo/v2.x/changelog${releaseSlug}`, `/de-DE${release}`],
+    ['/demo/v2.x/changelog-flat', '/demo/changelog-flat'],
+    ['/main/releases', '/releases'],
+    // The whole query, a nested `?` included (review of #220, round 4).
+    [
+      '/demo/v2.x/changelog?return=/guide?tab=go&src=legacy',
+      '/demo/changelog?return=/guide?tab=go&src=legacy'
+    ]
+  ]) {
+    assert.deepEqual(await moved(from!), [301, to], `${from} moves to ${to}`);
+  }
+  assert.equal(
+    (await fetch(`${origin}/demo/v2.x`, { redirect: 'manual' })).status,
+    200,
+    'The versioned docs beside the retired changelog still serve'
+  );
+  // A live handler under a retired prefix keeps answering (review of #220,
+  // round 2), between the overview and the releases that redirect.
+  const feed = await fetch(`${origin}/demo/v2.x/changelog/feed.json`, {
+    redirect: 'manual'
+  });
+  assert.equal(
+    feed.status,
+    200,
+    'The live handler under the retired changelog prefix still answers'
+  );
+  assert.match(await feed.text(), /retired changelog prefix/);
+  console.log(
+    'Retired changelog URLs: the overview, a release, a missing release and a locale move with a 301; a live handler under them still answers.'
+  );
+  // #223: the migrated documentation as the build serves it.
+  await checkDocsStructure(page, origin);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${origin}/getting-started/installation`);
+  await hydrated(page);
+  await page.locator('[data-duxt-sidebar-head] button:has(kbd)').waitFor();
+  assert.equal(
+    await page
+      .locator('header button:has(kbd)')
+      .filter({ visible: true })
+      .count(),
+    0,
+    'Search leaves the header where the sidebar head carries it'
+  );
+  // #221: the version picker is one line, the height of the search field
+  // above it.
+  const headHeights = await page.evaluate(() => {
+    const head = document.querySelector('[data-duxt-sidebar-head]');
+    const height = (selector: string) =>
+      head?.querySelector(selector)?.getBoundingClientRect().height;
+    return {
+      search: height('button:has(kbd)'),
+      version: height('[data-duxt-version-trigger]')
+    };
+  });
+  assert.ok(
+    headHeights.version !== undefined &&
+      headHeights.version === headHeights.search,
+    `The version picker is as tall as the search field: ${JSON.stringify(headHeights)}`
+  );
+  const group = (to: string) =>
+    page.locator(`[data-duxt-sidebar-group="${to}"]`);
+  async function opened(label: string, closed: string) {
+    await page.waitForFunction(
+      ([open, shut]) => {
+        const of = (name: string) =>
+          [...document.querySelectorAll('[data-duxt-sidebar-group] button')]
+            .find((button) => button.textContent?.trim() === name)
+            ?.getAttribute('data-state');
+        return of(open) === 'open' && of(shut) === 'closed';
+      },
+      [label, closed]
+    );
+  }
+  await opened('Get started', 'Concepts');
+  const concepts = group('/concepts').getByRole('button', {
+    name: 'Concepts',
+    exact: true
+  });
+  await concepts.click();
+  assert.equal(await concepts.getAttribute('data-state'), 'open');
+  // Arrival by a link inside another group opens that group, and only it.
+  await group('/concepts').locator('a[href^="/concepts/"]').first().click();
+  await page.waitForURL((url) => url.pathname.startsWith('/concepts/'));
+  await opened('Concepts', 'Get started');
+  // The back button is an arrival too.
+  await page.goBack();
+  await page.waitForURL(
+    (url) => url.pathname === '/getting-started/installation'
+  );
+  await opened('Get started', 'Concepts');
+  // A reader who folded the current group and moves on inside it arrives in
+  // it again, so it opens again.
+  await group('/getting-started')
+    .getByRole('button', { name: 'Get started', exact: true })
+    .click();
+  assert.equal(
+    await group('/getting-started')
+      .getByRole('button', { name: 'Get started', exact: true })
+      .getAttribute('data-state'),
+    'closed'
+  );
+  await page
+    .getByRole('navigation', { name: 'Page navigation', exact: true })
+    .locator('a')
+    .last()
+    .click();
+  await page.waitForURL((url) => url.pathname.startsWith('/getting-started/'));
+  await page.waitForFunction(
+    () =>
+      document
+        .querySelector(
+          '[data-duxt-sidebar-group="/getting-started"] > [data-state]'
+        )
+        ?.getAttribute('data-state') === 'open'
+  );
+  // And a deep link.
+  await page.goto(`${origin}/reference/configuration`);
+  await hydrated(page);
+  await opened('Reference', 'Get started');
+  // #239: the sections fold on their own — opening one leaves the other
+  // open — while below them one folder per level stays open: opening a
+  // folder folds its open sibling.
+  const getStarted = group('/getting-started').getByRole('button', {
+    name: 'Get started',
+    exact: true
+  });
+  await getStarted.click();
+  await opened('Get started', 'Concepts');
+  assert.equal(
+    await group('/reference')
+      .getByRole('button', { name: 'Reference', exact: true })
+      .getAttribute('data-state'),
+    'open',
+    'Opening a section leaves the open section beside it open'
+  );
+  const folders = group('/reference').locator(
+    ':scope [data-duxt-navigation-folder] > [data-state] > button'
+  );
+  // Found by title, not by position: opening a folder adds its own folders
+  // to the list and moves every later one.
+  const siblings = await folders.evaluateAll((buttons) => {
+    // Two folders on one level: the same list holds both entries.
+    const level = (button: Element) => button.closest('ul');
+    const first = buttons.find((button) =>
+      buttons.some(
+        (other) => other !== button && level(other) === level(button)
+      )
+    );
+    const second = buttons.find(
+      (other) => other !== first && level(other) === level(first!)
+    );
+    return [first, second].map((button) => button?.textContent?.trim() ?? '');
+  });
+  assert.ok(
+    siblings.every(Boolean),
+    'The reference section has two folders on one level'
+  );
+  const [one, two] = siblings.map((name) =>
+    group('/reference').getByRole('button', { name, exact: true })
+  );
+  if ((await one!.getAttribute('data-state')) !== 'open') await one!.click();
+  assert.equal(await one!.getAttribute('data-state'), 'open');
+  await two!.click();
+  await page.waitForFunction(([a, b]) => {
+    const state = (name: string) =>
+      [
+        ...document.querySelectorAll(
+          '[data-duxt-sidebar-group="/reference"] [data-duxt-navigation-folder] > [data-state] > button'
+        )
+      ]
+        .find((button) => button.textContent?.trim() === name)
+        ?.getAttribute('data-state');
+    return state(a!) === 'closed' && state(b!) === 'open';
+  }, siblings);
+  // #239: a nested level is a line, the current page lights its segment in
+  // `primary`, and a folder below a section reads as an entry, not as the
+  // section's heading.
+  const drawn = await page.evaluate(() => {
+    const sidebar = document.querySelector('[data-duxt-sidebar]')!;
+    const current = sidebar.querySelector('a[aria-current="page"]')!;
+    const style = (element: Element | null | undefined) =>
+      element ? getComputedStyle(element) : undefined;
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--primary)';
+    document.body.append(probe);
+    const primary = getComputedStyle(probe).color;
+    probe.remove();
+    const heading = sidebar.querySelector(
+      '[data-duxt-sidebar-group="/reference"] > [data-state] > button'
+    );
+    const folder = sidebar.querySelector(
+      '[data-duxt-sidebar-group="/reference"] [data-duxt-navigation-folder] > [data-state] > button'
+    );
+    return {
+      segment: style(current)?.borderInlineStartColor,
+      primary,
+      line: style(current.closest('ul'))?.borderInlineStartWidth,
+      heading: style(heading)?.fontWeight,
+      folder: style(folder)?.fontWeight
+    };
+  });
+  assert.equal(
+    drawn.segment,
+    drawn.primary,
+    'The current page lights its segment'
+  );
+  assert.equal(drawn.line, '1px', "The current page sits on its level's line");
+  assert.ok(
+    Number(drawn.folder) < Number(drawn.heading),
+    `A folder below a section reads as an entry: ${JSON.stringify(drawn)}`
+  );
+  // #239: the layer's version at the foot of the sidebar, and not in the
+  // footer beside it.
+  const foot = await page.evaluate(() => {
+    const at = document.querySelector('[data-duxt-sidebar-foot]');
+    const tree = document.querySelector('[data-duxt-sidebar-tree]');
+    const footer = document.querySelector('footer');
+    return {
+      text: at?.textContent?.replace(/\s+/g, ' ').trim(),
+      below:
+        at && tree
+          ? at.getBoundingClientRect().top >=
+            tree.getBoundingClientRect().bottom
+          : false,
+      footer: footer
+        ? [...footer.querySelectorAll('a')]
+            .filter((link) => link.checkVisibility())
+            .some((link) => /duxt\s+v\d/.test(link.textContent ?? ''))
+        : true
+    };
+  });
+  assert.match(foot.text ?? '', /^duxt v\d/, 'The sidebar names the layer');
+  assert.ok(foot.below, 'The version sits below the tree, outside its scroll');
+  assert.ok(!foot.footer, 'The footer leaves the version to the sidebar');
+  // #239, review round 1: the API reference's layout draws the same sidebar
+  // and must tell the footer so; below `lg`, where no column is drawn, the
+  // footer keeps the version.
+  await page.goto(`${origin}/demo/openapi/demo/echoconsignment`);
+  await hydrated(page);
+  await page.locator('[data-duxt-sidebar-foot]').waitFor();
+  assert.deepEqual(
+    await versionPlacement(page),
+    { foot: 1, footer: 0 },
+    'The API reference shows the version once, at the sidebar foot'
+  );
+  await page.setViewportSize({ width: 412, height: 900 });
+  assert.deepEqual(
+    await versionPlacement(page),
+    { foot: 0, footer: 1 },
+    'Below lg the API reference footer names the version'
+  );
+  await page.setViewportSize({ width: 1280, height: 800 });
+  console.log(
+    'Sidebar (#239): sections fold on their own, one folder open per level below them, the current page lights its segment on the line, and the version sits at the foot.'
+  );
+  // #219: the demo's row repeats its pages in menus, and its areas live in
+  // collections beside the overview's tree. Each place is one group, and every
+  // area is reachable — as a group heading that is a link.
+  await page.goto(`${origin}/demo`);
+  await hydrated(page);
+  await group('/demo').waitFor();
+  const demoGroups = await page
+    .locator('[data-duxt-sidebar-group]')
+    .evaluateAll((items) =>
+      items.map((item) => item.getAttribute('data-duxt-sidebar-group'))
+    );
+  assert.deepEqual(
+    demoGroups.filter((to, index) => demoGroups.indexOf(to) !== index),
+    [],
+    `The demo sidebar lists each group once: ${demoGroups.join(', ')}`
+  );
+  // The row's own order, its pages under the overview rather than beside it.
+  // The nested menu's endpoint stays an entry of its own: the OpenAPI group is
+  // only a link and draws nothing below it.
+  assert.deepEqual(
+    demoGroups,
+    [
+      '/demo',
+      '/demo/openapi',
+      '/demo/bruno',
+      '/demo/wiki',
+      '/demo/changelog',
+      '/demo/terraform',
+      '/demo/openapi/demo/echoconsignment'
+    ],
+    'The demo sidebar is the area row, each entry once'
+  );
+  for (const area of [
+    '/demo/openapi',
+    '/demo/bruno',
+    '/demo/changelog',
+    '/demo/terraform'
+  ]) {
+    assert.equal(
+      await group(area).locator(`a[href="${area}"]`).count(),
+      1,
+      `The demo sidebar links ${area}`
+    );
+  }
+  // #219: the sidebar stays below the header however far the page scrolls —
+  // the footer sits in the content column beside it, so nothing reaches under
+  // the sticky column to push it up at the end of a short page.
+  const sidebarTop = () =>
+    page
+      .locator('[data-duxt-sidebar]')
+      .evaluate((nav) => Math.round(nav.getBoundingClientRect().top));
+  const atRest = await sidebarTop();
+  await page.evaluate(() =>
+    window.scrollTo(0, document.documentElement.scrollHeight)
+  );
+  await page.waitForFunction(
+    () =>
+      window.scrollY > 0 &&
+      Math.ceil(window.scrollY + window.innerHeight) >=
+        document.documentElement.scrollHeight - 1
+  );
+  assert.equal(
+    await sidebarTop(),
+    atRest,
+    'The demo sidebar stays in place at the end of the page'
+  );
+  const columns = await page.evaluate(() => ({
+    sidebar: document
+      .querySelector('[data-duxt-sidebar-column]')
+      ?.getBoundingClientRect().right,
+    footer: document.querySelector('footer')?.getBoundingClientRect().left
+  }));
+  assert.ok(
+    columns.sidebar !== undefined &&
+      columns.footer !== undefined &&
+      columns.footer >= columns.sidebar,
+    `The footer sits beside the sidebar, not under it: ${JSON.stringify(columns)}`
+  );
+  // The other two shapes, in requests of their own: duxt.app itself uses
+  // groups, and the fixture layer renders a request in another mode.
+  await page.goto(
+    `${origin}/getting-started/installation?fixture-sidebar=picker`
+  );
+  await hydrated(page);
+  const picker = page.locator('[data-duxt-section-picker]');
+  await picker.waitFor();
+  assert.equal(await page.locator('[data-duxt-sidebar-group]').count(), 0);
+  await picker.click();
+  await page.getByRole('menuitem', { name: 'Concepts', exact: true }).click();
+  await page.waitForURL((url) => url.pathname.startsWith('/concepts'));
+  await page.waitForFunction(() =>
+    document
+      .querySelector('[data-duxt-section-picker]')
+      ?.textContent?.includes('Concepts')
+  );
+  await page.goto(`${origin}/reference/configuration?fixture-sidebar=fixed`);
+  await hydrated(page);
+  await page.locator('[data-duxt-sidebar-group]').first().waitFor();
+  // The group itself has no toggle; folders inside it still fold.
+  assert.equal(
+    await page.locator('[data-duxt-sidebar-group] > [data-state]').count(),
+    0,
+    'Groups that cannot fold draw no toggle'
+  );
+  assert.ok(
+    (await page.locator('[data-duxt-sidebar-group] > p').count()) > 1,
+    'Groups that cannot fold draw their label as a heading'
+  );
+  assert.ok(
+    await group('/reference').locator('a').first().isVisible(),
+    'Every group is open when groups cannot fold'
+  );
+  // Without `sections` the folders are the groups, and `collapsible: false`
+  // opens them the same way.
+  await page.goto(`${origin}/reference/configuration?fixture-sidebar=folders`);
+  await hydrated(page);
+  const top = '[data-duxt-sidebar-tree] > div > ul > li';
+  await page
+    .locator(`${top} > [data-duxt-navigation-heading]`)
+    .first()
+    .waitFor();
+  assert.equal(
+    await page.locator(`${top} > [data-state]`).count(),
+    0,
+    'Folder groups that cannot fold draw no toggle'
+  );
+  assert.ok(
+    await page
+      .locator(`${top} > [data-duxt-navigation-heading] + ul a`)
+      .first()
+      .isVisible(),
+    'Folder groups that cannot fold are open'
+  );
+  // Moving from one folder to another opens the one arrived in and folds the
+  // one left, as section groups do.
+  await page.goto(
+    `${origin}/reference/composables/config-and-content/use-duxt-config?fixture-sidebar=folders-open`
+  );
+  await hydrated(page);
+  const folder = (name: string) =>
+    page.locator(top).filter({
+      has: page.getByRole('button', { name, exact: true })
+    });
+  const folderState = (name: string) =>
+    folder(name)
+      .getByRole('button', { name, exact: true })
+      .getAttribute('data-state');
+  assert.equal(await folderState('Composables'), 'open');
+  assert.equal(await folderState('Components'), 'closed');
+  await folder('Components')
+    .getByRole('button', { name: 'Components', exact: true })
+    .click();
+  await folder('Components').locator('a').first().click();
+  await page.waitForURL((url) =>
+    url.pathname.startsWith('/reference/components')
+  );
+  await page.waitForFunction(() => {
+    const state = (name: string) =>
+      [...document.querySelectorAll('[data-duxt-sidebar] button')]
+        .find((button) => button.textContent?.trim() === name)
+        ?.getAttribute('data-state');
+    return state('Components') === 'open' && state('Composables') === 'closed';
+  });
+  // #239: `sidebar.poweredBy: false` drops the version from the sidebar
+  // alone; the footer, governed by `poweredBy`, takes its line back.
+  await page.goto(
+    `${origin}/reference/configuration?fixture-sidebar=no-version`
+  );
+  await hydrated(page);
+  await page.locator('[data-duxt-sidebar]').waitFor();
+  assert.equal(
+    await page.locator('[data-duxt-sidebar-foot]').count(),
+    0,
+    'sidebar.poweredBy: false drops the version from the sidebar'
+  );
+  assert.ok(
+    await page
+      .locator('footer a')
+      .filter({ hasText: /duxt\s+v\d/ })
+      .isVisible(),
+    'Without the sidebar version the footer keeps its line'
+  );
+  // A single-page section keeps search and the version in the header, in
+  // either mode; the sidebar holds only what navigates between sections.
+  for (const mode of ['single', 'single-groups']) {
+    await page.goto(
+      `${origin}/reference/configuration?fixture-sidebar=${mode}`
+    );
+    await hydrated(page);
+    await page.locator('[data-duxt-sidebar]').waitFor();
+    assert.equal(
+      await page
+        .locator('header button:has(kbd)')
+        .filter({ visible: true })
+        .count(),
+      1,
+      `${mode}: a single-page section keeps search in the header`
+    );
+    assert.equal(
+      await page.locator('[data-duxt-sidebar] button:has(kbd)').count(),
+      0,
+      `${mode}: the sidebar does not take search from a single-page section`
+    );
+  }
+  assert.ok(
+    await group('/getting-started').isVisible(),
+    'single-groups: the groups stay available'
+  );
+  await page.goto(`${origin}/reference/configuration?fixture-sidebar=single`);
+  await hydrated(page);
+  const singlePicker = page.locator(
+    '[data-duxt-sidebar] [data-duxt-section-picker]'
+  );
+  await singlePicker.click();
+  await page
+    .getByRole('menuitem', { name: 'Get started', exact: true })
+    .click();
+  // The section's own URL: its overview page, or — once the served edition
+  // has no index pages (#223) — the redirect to its first page.
+  await page.waitForURL((url) => url.pathname.startsWith('/getting-started'));
+  await page.locator('[data-duxt-sidebar] button:has(kbd)').waitFor();
+  // A long section name wraps inside the head instead of being cut.
+  await page.goto(
+    `${origin}/getting-started/installation?fixture-sidebar=long`
+  );
+  await hydrated(page);
+  const fits = await page
+    .locator('[data-duxt-sidebar] [data-duxt-section-picker]')
+    .evaluate((button) => {
+      const label = button.querySelector('[data-duxt-section-picker-label]')!;
+      const head = button.closest('[data-duxt-sidebar-head]')!;
+      return (
+        label.scrollWidth <= label.clientWidth &&
+        button.scrollWidth <= button.clientWidth &&
+        button.getBoundingClientRect().right <=
+          head.getBoundingClientRect().right + 0.5 &&
+        (label.textContent ?? '').includes('far wider than the sidebar')
+      );
+    });
+  assert.ok(fits, 'a long section label is shown whole, inside the head');
+  console.log(
+    'Sidebar head: search beside the tree, groups opening on arrival by link, back button, deep link and in-group navigation, the section picker, groups and folders that cannot fold, moving between folders, a single-page section in both modes and a long label passed.'
+  );
   await page.goto(`${origin}/demo/diagrams`);
   await hydrated(page);
   await page.waitForFunction(
@@ -157,6 +876,336 @@ try {
   console.log(
     'Mermaid: multiple instances, reactive source, overlapping themes, mathematical labels and authored error fallback passed.'
   );
+
+  // SYNCED TABS. What a group shows is read off the markup a reader sees —
+  // the control that is on and the panel that is not hidden — never off the
+  // `data-duxt-selected` marker the boot script itself moves.
+  const showing = (group: ReturnType<typeof page.locator>) =>
+    group.evaluate((root) => {
+      const own = (selector: string) =>
+        Array.from(root.querySelectorAll(selector)).filter(
+          (element) => element.closest('[data-duxt-tabs]') === root
+        );
+      const choice = own('[data-duxt-tab-choice]').find(
+        (element) =>
+          element.getAttribute('data-state') === 'active' ||
+          element.getAttribute('aria-pressed') === 'true'
+      );
+      const panel = own('[data-duxt-tab-panel]').find(
+        (element) =>
+          !element.hasAttribute('hidden') &&
+          element.getAttribute('data-state') !== 'inactive'
+      );
+      return [
+        choice?.getAttribute('data-duxt-tab-choice'),
+        panel?.getAttribute('data-duxt-tab-panel')
+      ];
+    });
+  const synced = page.locator('[data-duxt-sync="os"]');
+  const unsynced = page.locator('[data-duxt-tabs]:not([data-duxt-sync])');
+  const managers = page.locator('[data-duxt-sync="pm"]');
+  const hydrationErrors: string[] = [];
+  const onConsole = (message: { text: () => string }) => {
+    if (/hydration/i.test(message.text())) hydrationErrors.push(message.text());
+  };
+  page.on('console', onConsole);
+  await page.goto(`${origin}/demo/synced-tabs`);
+  await hydrated(page);
+  assert.equal(await synced.count(), 4, 'four groups synced on os');
+  assert.deepEqual(await showing(synced.nth(0)), ['macOS', 'macOS']);
+  // A pick made in the group WITHOUT Windows first: it must not outlive the
+  // shared choice of a label that group lacks (review of #202).
+  await synced.nth(2).getByRole('tab', { name: 'Linux' }).click();
+  assert.deepEqual(await showing(synced.nth(0)), ['Linux', 'Linux']);
+  await synced.nth(0).getByRole('tab', { name: 'Windows' }).click();
+  assert.deepEqual(await showing(synced.nth(0)), ['Windows', 'Windows']);
+  assert.deepEqual(
+    await showing(synced.nth(1)),
+    ['Windows', 'Windows'],
+    'switching one group switches the other group on the same key'
+  );
+  assert.deepEqual(
+    await showing(synced.nth(3)),
+    ['Windows', 'Windows'],
+    'a group with a wrapped tab switches with the rest'
+  );
+  assert.deepEqual(
+    await showing(synced.nth(2)),
+    ['macOS', 'macOS'],
+    'a group without the remembered label shows its first tab, not its own earlier pick'
+  );
+  assert.deepEqual(
+    await showing(unsynced.first()),
+    ['macOS', 'macOS'],
+    'a group without sync is left alone'
+  );
+  await managers.getByRole('button', { name: 'bun' }).click();
+  assert.deepEqual(await showing(managers), ['bun', 'bun']);
+  // The text of the panel a group shows — for groups whose labels repeat or
+  // are missing, where the label alone cannot tell two panels apart.
+  const panelText = (group: ReturnType<typeof page.locator>) =>
+    group.evaluate((root) =>
+      Array.from(root.querySelectorAll('[data-duxt-tab-panel]'))
+        .filter(
+          (element) =>
+            element.closest('[data-duxt-tabs]') === root &&
+            !element.hasAttribute('hidden') &&
+            element.getAttribute('data-state') !== 'inactive'
+        )
+        .map((element) => element.textContent?.trim())
+        .join(' | ')
+    );
+  // Two unnamed Bash fences share the label `bash` (review of #202, round 2):
+  // storing that label must not take the selection back to the first.
+  const twins = page.locator('[data-duxt-sync="shell"]');
+  await twins.getByRole('tab', { name: 'bash' }).nth(1).click();
+  assert.match(
+    await panelText(twins),
+    /curl/,
+    'the second of two tabs with one label stays selectable'
+  );
+  // An unlabelled first tab still has its own trigger, and "Second" shows the
+  // second panel, not the first (review of #202, round 2).
+  const unlabelled = page
+    .locator('[data-duxt-tabs]:not([data-duxt-sync])')
+    .filter({ has: page.getByRole('tab', { name: 'Second' }) });
+  assert.equal(
+    await unlabelled.getByRole('tab').count(),
+    2,
+    'an unlabelled tab keeps its trigger'
+  );
+  assert.match(await panelText(unlabelled), /Unlabelled first panel/);
+  await unlabelled.getByRole('tab', { name: 'Second' }).click();
+  assert.match(
+    await panelText(unlabelled),
+    /The second panel/,
+    'a trigger shows its own panel'
+  );
+  // Direct tabs beside a tab under a native `div`: three triggers, three
+  // distinct panels (review of #202, round 3). The two tabs a callout holds
+  // are not the group's (maintainer verdict on #192): plain content, no
+  // trigger, shown whichever tab is selected.
+  const mixed = page
+    .locator('[data-duxt-tabs]:not([data-duxt-sync])')
+    .filter({ has: page.getByRole('tab', { name: 'Under a div' }) });
+  const mixedTabs = mixed.getByRole('tab');
+  const triggerNames = (group: ReturnType<typeof page.locator>) =>
+    group
+      .getByRole('tab')
+      .allTextContents()
+      .then((names) => names.map((n) => n.trim()));
+  assert.deepEqual(
+    await triggerNames(mixed),
+    ['Direct one', 'Direct two', 'Under a div'],
+    "direct tabs and a tab under a div each keep a trigger; a callout's do not"
+  );
+  const controls = await mixedTabs.evaluateAll((tabs) =>
+    tabs.map((tab) => tab.getAttribute('aria-controls'))
+  );
+  assert.equal(
+    new Set(controls.filter(Boolean)).size,
+    3,
+    'direct and div-wrapped tabs each control a panel of their own'
+  );
+  for (const [name, text] of [
+    ['Under a div', /The panel under a div/],
+    ['Direct two', /The second direct panel/]
+  ] as const) {
+    await mixed.getByRole('tab', { name }).click();
+    assert.match(await panelText(mixed), text, `"${name}" shows its own panel`);
+    assert.ok(
+      await mixed.getByText('The second callout panel').isVisible(),
+      "a callout's tab is plain content, shown whichever tab is selected"
+    );
+  }
+  // A tab inside a wrapper that never renders its slot, and one a component
+  // draws from its template, are not the group's: no trigger for either, the
+  // drawn one shown as plain content.
+  const dropped = page
+    .locator('[data-duxt-tabs]:not([data-duxt-sync])')
+    .filter({ has: page.getByRole('tab', { name: 'Rendered' }) });
+  assert.deepEqual(
+    await triggerNames(dropped),
+    ['Rendered'],
+    "only the group's own tab has a trigger"
+  );
+  assert.match(await panelText(dropped), /The rendered panel/);
+  assert.ok(
+    await dropped.getByText('The panel a component drew').isVisible(),
+    'a component-drawn tab is plain content'
+  );
+  // The first paint, with the app held back: only the server's markup and the
+  // boot script run, so the remembered tab here is not Vue's doing.
+  await page.route('**/_nuxt/**', (route) => route.abort());
+  await page.goto(`${origin}/demo/synced-tabs`, { waitUntil: 'load' });
+  assert.deepEqual(
+    await showing(synced.nth(1)),
+    ['Windows', 'Windows'],
+    'the first paint already shows the remembered tab'
+  );
+  assert.deepEqual(await showing(synced.nth(2)), ['macOS', 'macOS']);
+  assert.deepEqual(
+    await showing(synced.nth(3)),
+    ['Windows', 'Windows'],
+    'a group whose remembered tab sits under a div has its triggers and panel before hydration (round 4)'
+  );
+  assert.deepEqual(await showing(managers), ['bun', 'bun']);
+  // Before the app runs the server's markup is already the same.
+  assert.deepEqual(await triggerNames(dropped), ['Rendered']);
+  assert.match(await panelText(dropped), /The rendered panel/);
+  assert.deepEqual(await triggerNames(mixed), [
+    'Direct one',
+    'Direct two',
+    'Under a div'
+  ]);
+  await page.unroute('**/_nuxt/**');
+  await stagedFirstPaint();
+  await page.reload();
+  await hydrated(page);
+  for (const index of [0, 1])
+    assert.deepEqual(
+      await showing(synced.nth(index)),
+      ['Windows', 'Windows'],
+      'a reload keeps the choice'
+    );
+  assert.deepEqual(await showing(unsynced.first()), ['macOS', 'macOS']);
+  await page.goto(`${origin}/demo/v2.x/synced-tabs`);
+  await hydrated(page);
+  assert.deepEqual(
+    await showing(synced.nth(1)),
+    ['Windows', 'Windows'],
+    'another page keeps the choice'
+  );
+  assert.deepEqual(await showing(managers), ['bun', 'bun']);
+  await synced.nth(1).getByRole('tab', { name: 'Linux' }).click();
+  assert.deepEqual(await showing(synced.nth(0)), ['Linux', 'Linux']);
+  page.off('console', onConsole);
+  assert.deepEqual(hydrationErrors, [], 'restoring tabs hydrates cleanly');
+  console.log(
+    'Synced tabs: same-key groups switch together, the choice survives a reload and another page, is painted before hydration and on a held-back response, label-less groups show their first tab, twin labels stay selectable, an unlabelled tab keeps its own panel, a tab inside another component is plain content with no trigger, and unsynced groups keep their own.'
+  );
+
+  /**
+   * What a reader sees while the response is still arriving. The page is
+   * served by a stand-in that sends the HTML up to the second synced group's
+   * Windows panel — the remembered one — and holds the rest; whatever Chromium
+   * paints in that pause must already show the remembered tab, or nothing —
+   * never the default one. A check after `load` cannot see this: by then every
+   * script has run.
+   *
+   * The stand-in also gives every panel paragraph `visibility: visible`, which
+   * is how the default panel showed through a group hidden by inherited
+   * visibility (review of #202, round 2).
+   */
+  async function stagedFirstPaint() {
+    const html = await (await fetch(`${origin}/demo/synced-tabs`)).text();
+    let at = -1;
+    for (let found = 0; found < 2; found++)
+      at = html.indexOf('data-duxt-sync="os"', at + 1);
+    const windows = html.indexOf('data-duxt-tab-panel="Windows"', at);
+    assert.ok(
+      at > 0 && windows > at,
+      'the second os group has a Windows panel'
+    );
+    const split = html.lastIndexOf('<', windows);
+    const escape =
+      '<style>[data-duxt-tab-panel] p{visibility:visible}</style></head>';
+    const head = html.slice(0, split).replace('</head>', escape);
+    assert.ok(head.includes(escape), 'the stand-in page has a head');
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    const staged = createServer(async (request, response) => {
+      if (request.url !== '/demo/synced-tabs') {
+        response.statusCode = 404;
+        response.end('<!doctype html><title>blank</title>');
+        return;
+      }
+      response.setHeader('content-type', 'text/html; charset=utf-8');
+      response.write(head);
+      await released;
+      response.end(html.slice(split));
+    });
+    await new Promise<void>((resolve) =>
+      staged.listen(0, '127.0.0.1', resolve)
+    );
+    const address = staged.address();
+    assert.ok(address && typeof address !== 'string');
+    const stagedOrigin = `http://127.0.0.1:${address.port}`;
+    try {
+      // Storage is per origin: the stand-in's gets the pick the site has.
+      const stored = await page.evaluate(() =>
+        localStorage.getItem('duxt-tabs')
+      );
+      await page.goto(`${stagedOrigin}/blank`);
+      await page.evaluate(
+        (value) => localStorage.setItem('duxt-tabs', value ?? ''),
+        stored
+      );
+      await page.route(`${stagedOrigin}/_nuxt/**`, (route) => route.abort());
+      await page.goto(`${stagedOrigin}/demo/synced-tabs`, {
+        waitUntil: 'commit'
+      });
+      await synced.nth(1).waitFor({ state: 'attached' });
+      // Two frames: at least one rendering step has run on this markup.
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+          )
+      );
+      const opacity = (index: number) =>
+        synced
+          .nth(index)
+          .evaluate((element) => getComputedStyle(element).opacity);
+      assert.deepEqual(
+        await showing(synced.nth(0)),
+        ['Windows', 'Windows'],
+        'the first paint of a slow response already shows the remembered tab'
+      );
+      assert.equal(
+        await opacity(0),
+        '1',
+        'a complete group is shown while the rest of the page is still arriving'
+      );
+      assert.equal(
+        await opacity(1),
+        '0',
+        'a group whose remembered panel has not arrived shows nothing, its default panel included'
+      );
+      // Invisible means unreachable too: the pending group is inert, so
+      // neither a script nor the Tab key can put focus in it (round 3).
+      const focusable = await synced.nth(1).evaluate((group) => {
+        const tab = group.querySelector<HTMLElement>('[role="tab"]');
+        tab?.focus();
+        return {
+          inert: group.hasAttribute('inert'),
+          focused: !!tab && document.activeElement === tab
+        };
+      });
+      assert.deepEqual(
+        focusable,
+        { inert: true, focused: false },
+        'a pending group is out of the focus order until it is shown'
+      );
+      assert.equal(await synced.count(), 2, 'the tail is still held back');
+      release();
+      await page.waitForLoadState('load');
+      assert.deepEqual(await showing(synced.nth(1)), ['Windows', 'Windows']);
+      assert.equal(await opacity(1), '1', 'a completed group is shown');
+      assert.equal(
+        await synced.nth(1).evaluate((group) => group.hasAttribute('inert')),
+        false,
+        'a completed group is reachable again'
+      );
+      assert.deepEqual(await showing(synced.nth(2)), ['macOS', 'macOS']);
+    } finally {
+      release();
+      await page.unroute(`${stagedOrigin}/_nuxt/**`);
+      staged.closeAllConnections();
+      await new Promise<void>((resolve) => staged.close(() => resolve()));
+    }
+    await page.goto(`${origin}/demo/synced-tabs`);
+  }
 
   async function requestPage(path: string) {
     await page.goto(`${origin}${path}`);
@@ -220,9 +1269,9 @@ try {
     await eventually(() => requests > beforeRequests),
     'Navigation test starts a real request'
   );
-  await page.goto(`${origin}/getting-started`);
+  await page.goto(`${origin}/getting-started/installation`);
   await page.waitForFunction(() =>
-    document.querySelector('h1')?.textContent?.includes('Introduction')
+    document.querySelector('h1')?.textContent?.includes('Installation')
   );
   assert.ok(
     await eventually(() => disconnected > before),
@@ -240,6 +1289,213 @@ try {
     .waitFor();
   console.log(
     'Bruno: the shared request lifecycle returns a bounded response.'
+  );
+
+  // Below `xl` the client is a drawer (#197): it opens, sends a real request
+  // to `/demo/echo` on this origin, closes, and closing aborts what it sent.
+  const phone = await browser.newPage({
+    viewport: { width: 412, height: 900 }
+  });
+  try {
+    // The Bruno demo, because its `tryIt.baseUrl` is `/`: the one page kind
+    // here whose requests really go to this origin's `/demo/echo`.
+    const operation = '/demo/bruno/ping';
+    await phone.goto(`${origin}${operation}`);
+    await hydrated(phone);
+    const drawer = phone.locator('[data-duxt-try-it-drawer]');
+    const openDrawer = async () => {
+      await phone
+        .locator('[data-duxt-try-it-bar]')
+        .getByRole('button', { name: 'Try it' })
+        .click();
+      await drawer.waitFor();
+      const credentials = drawer.locator('input[type="password"]');
+      if (await credentials.count())
+        await credentials.first().fill('ephemeral-test-token');
+    };
+    await openDrawer();
+    const echoed = phone.waitForResponse((response) =>
+      new URL(response.url()).pathname.startsWith('/demo/echo')
+    );
+    await drawer.getByRole('button', { name: 'Send', exact: true }).click();
+    const echo = await echoed;
+    assert.equal(
+      new URL(echo.url()).origin,
+      origin,
+      'The drawer sends to /demo/echo on its own origin'
+    );
+    await drawer
+      .getByRole('tab', { name: 'Response', selected: true })
+      .waitFor();
+    await drawer
+      .getByRole('status')
+      .filter({ hasText: String(echo.status()) })
+      .waitFor();
+    await phone.keyboard.press('Escape');
+    await drawer.waitFor({ state: 'detached' });
+
+    await phone.evaluate((apiOrigin) => {
+      const original = window.fetch;
+      window.fetch = (input, init) =>
+        new URL(
+          typeof input === 'string'
+            ? input
+            : input instanceof URL
+              ? input.href
+              : input.url,
+          window.location.href
+        ).pathname.includes('/demo/echo')
+          ? original(apiOrigin, init)
+          : original(input, init);
+    }, apiOrigin);
+    mode = 'stall';
+    const beforeClose = disconnected;
+    const sent = requests;
+    await openDrawer();
+    await drawer.getByRole('button', { name: 'Send', exact: true }).click();
+    assert.ok(
+      await eventually(() => requests > sent),
+      'The drawer starts a real request'
+    );
+    await drawer.getByRole('button', { name: 'Cancel', exact: true }).waitFor();
+    // Typed into the open drawer, to show a reopen does not get it back.
+    const typed = drawer.locator('form input').first();
+    assert.ok(await typed.count(), 'The drawer form has a field to type into');
+    await typed.fill('retained-by-the-drawer');
+    await phone.keyboard.press('Escape');
+    // The client goes at the close itself, not after the dialog's 300 ms exit
+    // animation: the drawer is still on screen while its form is already gone
+    // (review of #212).
+    await phone.waitForFunction(
+      () => !document.querySelector('[data-duxt-try-it-drawer] form'),
+      undefined,
+      { timeout: 150 }
+    );
+    assert.ok(
+      await eventually(() => disconnected > beforeClose),
+      'Closing the drawer aborts its request'
+    );
+    // Reopened inside the exit animation, the drawer starts empty.
+    await phone
+      .locator('[data-duxt-try-it-bar]')
+      .getByRole('button', { name: 'Try it' })
+      .evaluate((button: HTMLElement) => button.click());
+    await drawer.locator('form').waitFor();
+    assert.notEqual(
+      await drawer.locator('form input').first().inputValue(),
+      'retained-by-the-drawer',
+      'A reopened drawer keeps nothing typed before the close'
+    );
+    assert.equal(
+      await drawer.getByRole('button', { name: 'Cancel', exact: true }).count(),
+      0,
+      'A reopened drawer has no request running'
+    );
+    await phone.keyboard.press('Escape');
+    await drawer.waitFor({ state: 'detached' });
+
+    // Widened into the inline layout mid-request, the portalled drawer closes
+    // and its request ends; the inline client is what remains (review of #212).
+    const beforeResize = disconnected;
+    const resent = requests;
+    await openDrawer();
+    await drawer.getByRole('button', { name: 'Send', exact: true }).click();
+    assert.ok(
+      await eventually(() => requests > resent),
+      'The drawer starts a real request before the resize'
+    );
+    await phone.setViewportSize({ width: 1440, height: 900 });
+    await drawer.waitFor({ state: 'detached' });
+    assert.ok(
+      await eventually(() => disconnected > beforeResize),
+      "Widening into the inline layout aborts the drawer's request"
+    );
+    assert.equal(
+      await phone.locator('[role="dialog"]').count(),
+      0,
+      'No modal stays over the inline client'
+    );
+    await phone.setViewportSize({ width: 412, height: 900 });
+    mode = 'large';
+  } finally {
+    await phone.close();
+  }
+  console.log(
+    'Try-it drawer: opens, sends to /demo/echo, closes, and closing or widening aborts.'
+  );
+
+  // The edition switcher (#194): a page Go does not have falls back to Go's
+  // start page, which names the missing page and links back to it.
+  await page.goto(`${origin}/php/only-php`);
+  await hydrated(page);
+  const editions = page.locator('[data-duxt-edition-switch]').first();
+  assert.equal(
+    await editions
+      .getByRole('link', { name: 'PHP' })
+      .getAttribute('aria-current'),
+    'page'
+  );
+  await editions.getByRole('link', { name: /^Go/ }).click();
+  await page.waitForURL((url) => url.pathname === '/go');
+  const notice = page.locator('[data-duxt-edition-notice]');
+  await notice.waitFor();
+  assert.match(
+    (await notice.textContent()) ?? '',
+    /Only in PHP does not exist in the Go edition/
+  );
+  await notice
+    .getByRole('link', { name: 'Back to Only in PHP in PHP' })
+    .click();
+  await page.waitForURL((url) => url.pathname === '/php/only-php');
+  assert.equal(await notice.count(), 0, 'The notice is gone on the way back');
+  // A real counterpart carries no notice.
+  await page.goto(`${origin}/php/guide/models`);
+  await hydrated(page);
+  await page
+    .locator('[data-duxt-edition-switch]')
+    .first()
+    .getByRole('link', { name: 'Go', exact: true })
+    .click();
+  await page.waitForURL((url) => url.pathname === '/go/orm/models');
+  await hydrated(page);
+  assert.equal(await notice.count(), 0, 'A counterpart is not a fallback');
+  console.log(
+    'Editions: a counterpart, a fallback with its notice, and the way back passed.'
+  );
+
+  // Edition-aware search (#198): on a PHP page a search stays in PHP, says
+  // the other editions match too, and the toggle widens it to them.
+  await page.goto(`${origin}/php/install`);
+  await hydrated(page);
+  await page.locator('button:visible', { hasText: 'Search' }).first().click();
+  const dialog = page.getByRole('dialog');
+  await dialog
+    .locator('[data-duxt-search-chip]')
+    .filter({ hasText: 'PHP' })
+    .waitFor();
+  await dialog.locator('input').first().fill('install');
+  const options = dialog.getByRole('option');
+  await options.filter({ hasText: 'PHP edition install' }).first().waitFor();
+  await dialog.locator('[data-duxt-search-elsewhere]').waitFor();
+  assert.match(
+    (await dialog.locator('[data-duxt-search-elsewhere]').textContent()) ?? '',
+    /Go \(\d+\)/,
+    'The other editions are counted on one line'
+  );
+  assert.equal(
+    await options.filter({ hasText: 'Install Go' }).count(),
+    0,
+    'Another edition is not mixed into the results'
+  );
+  await dialog.locator('[data-duxt-search-all]').click();
+  await options.filter({ hasText: 'Install Go' }).first().waitFor();
+  assert.equal(
+    await dialog.locator('[data-duxt-search-all]').getAttribute('aria-pressed'),
+    'true'
+  );
+  await page.keyboard.press('Escape');
+  console.log(
+    'Edition search: scoped to PHP, others counted, the toggle finds Go.'
   );
 } catch (error) {
   if (server.stderr().trim())

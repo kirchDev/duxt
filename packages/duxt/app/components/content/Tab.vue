@@ -3,21 +3,29 @@ import { TabsContent } from 'reka-ui';
 import type { DuxtTabGroupContext } from './TabGroup.vue';
 
 /**
- * One panel of a `::tab-group` block. Registers its own label with the parent on
- * setup, which is what lets the list of triggers be built from children MDC
- * has not rendered yet.
+ * One panel of a `::tab-group` block — when the group handed it a value
+ * (`duxtTabValueKey`): it is the group's own block, or under a native element
+ * such as `:::div`, and its trigger was built from the same position. A tab
+ * the group did not hand a value — one inside another component, or outside
+ * any group — is plain content (maintainer verdict on #192, option A).
  */
-const props = defineProps<{ label?: string }>();
+defineProps<{ label?: string }>();
 
 const parent = inject<DuxtTabGroupContext | undefined>('duxt-tabs', undefined);
-const value = parent?.register(props.label ?? '') ?? 'tab-0';
+const value = inject(duxtTabValueKey, undefined);
+// What this panel holds is not the group's to hand a value to.
+provide(duxtTabValueKey, undefined);
 </script>
 
 <template>
   <TabsContent
+    v-if="parent && value !== undefined"
     :value="value"
+    :data-duxt-tab-panel="label ?? ''"
+    :data-duxt-selected="parent?.active?.value === value ? '' : undefined"
     class="pt-2 focus-visible:outline-none [&>*:last-child]:mb-0"
   >
     <slot />
   </TabsContent>
+  <div v-else><slot /></div>
 </template>

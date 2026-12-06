@@ -47,4 +47,18 @@ describe('page navigation metadata', () => {
     ];
     expect(orderedNavigation(ordinary)).toEqual(ordinary);
   });
+
+  it('keeps Content order when every rank is null, as Content returns an unset field', () => {
+    const tree = [
+      { title: 'Releases', path: '/releases', navigationRank: null },
+      { title: 'v0.10.0', path: '/releases/v0.10.0', navigationRank: null },
+      { title: '0.9.0', path: '/releases/v0.9.0', navigationRank: null }
+    ] as unknown as Parameters<typeof orderedNavigation>[0];
+
+    expect(orderedNavigation(tree).map((item) => item.title)).toEqual([
+      'Releases',
+      'v0.10.0',
+      '0.9.0'
+    ]);
+  });
 });

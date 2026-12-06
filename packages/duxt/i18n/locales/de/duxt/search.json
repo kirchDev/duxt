@@ -6,7 +6,10 @@
       "recent": "Zuletzt angesehen",
       "sections": "Bereiche",
       "empty": "Nichts gefunden für „{query}“.",
-      "approximate": "Keine genaue Übereinstimmung für „{query}“ — die nächstliegenden Treffer."
+      "approximate": "Keine genaue Übereinstimmung für „{query}“ — die nächstliegenden Treffer.",
+      "allEditions": "Alle Editionen",
+      "elsewhere": "Auch in anderen Editionen: {editions}.",
+      "showAll": "Alle Editionen durchsuchen"
     }
   }
 }

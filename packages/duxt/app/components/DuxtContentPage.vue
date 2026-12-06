@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isNavigationMeta } from '../../build/content/navigation-meta';
 import templates from '#build/duxt-page-templates';
 import type { DuxtLoadedPage } from '@duxt/utils/page-types';
 const props = defineProps<{
@@ -36,9 +37,13 @@ const { data: found } = await useAsyncData<DuxtLoadedPage | null>(
       : [{ collection: collection.value, locale: undefined }];
 
     for (const entry of entries) {
-      const hit = await queryCollection(entry!.collection as DuxtCollectionArg)
-        .path(path.value)
-        .first();
+      // A folder's `.navigation.yml` is a row, not a page (#223): its path
+      // is not a URL anything serves.
+      const hit = isNavigationMeta(path.value)
+        ? null
+        : await queryCollection(entry!.collection as DuxtCollectionArg)
+            .path(path.value)
+            .first();
 
       // The language actually delivered, which is what the banner compares
       // against — NOT the position in the chain. A locale the sources do not

@@ -4,6 +4,7 @@ import { useMeilisearchSearch } from '../app/composables/useMeilisearchSearch';
 
 const edition = { prefix: '/v1', version: 'v1', isDefault: false };
 vi.mock('#imports', () => ({
+  useDuxtPath: () => ({ value: '/' }),
   useRuntimeConfig: () => ({
     public: {
       i18n: { defaultLocale: 'fr' },
@@ -151,7 +152,10 @@ it('returns no results with a warning on service failure, and skips empty querie
   const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
   try {
     const search = useMeilisearchSearch();
-    expect(await search.search('  ')).toEqual({ hits: [], approximate: false });
+    expect(await search.search('  ')).toEqual({
+      hits: [],
+      approximate: false
+    });
     expect(fetcher).not.toHaveBeenCalled();
     expect(await search.search('needle')).toEqual({
       hits: [],

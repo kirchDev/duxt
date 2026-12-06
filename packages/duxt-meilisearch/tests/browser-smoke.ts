@@ -60,7 +60,7 @@ try {
       }
     }
   );
-  await page.goto('http://localhost:3138/getting-started', {
+  await page.goto('http://localhost:3138/getting-started/installation', {
     waitUntil: 'networkidle',
     timeout: 60_000
   });

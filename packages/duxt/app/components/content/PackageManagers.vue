@@ -80,9 +80,10 @@ const { data: highlighted } = await useAsyncData(
   }
 );
 
-// Shared across every block on the page and remembered between pages, so a
-// reader picks their manager once for the whole site. The value arrives with
-// the request, so the server renders the right tab and nothing jumps.
+// Synced under `pm` across every block on the page and remembered between
+// pages, so a reader picks their manager once for the whole site. The choice
+// stays in the browser; the boot script moves the markup to it before
+// hydration, so nothing jumps — see `app/utils/tab-sync.ts`.
 const stored = usePackageManager();
 
 // A block can list fewer managers than the reader's choice covers; fall back to
@@ -120,11 +121,14 @@ async function copy() {
        validator names the page. -->
   <div
     v-if="managers.length"
+    data-duxt-tabs
+    :data-duxt-sync="duxtPackageManagerSyncKey"
     class="duxt-code my-6 overflow-hidden rounded-lg border bg-card"
   >
     <DuxtCodeToolbar>
       <DuxtSegmented
         v-model="active"
+        restorable
         :options="
           managers.map((manager) => ({ value: manager, label: manager }))
         "
@@ -156,16 +160,26 @@ async function copy() {
       />
     </DuxtCodeToolbar>
 
-    <!-- eslint-disable-next-line vue/no-v-html -- Shiki output, built on the
-         server from this component's own prop, never from page content. -->
-    <div
-      v-if="highlighted?.[active]"
-      class="duxt-shell overflow-x-auto px-4 py-3 font-mono text-sm"
-      v-html="highlighted[active]"
-    />
-    <pre
-      v-else
-      class="overflow-x-auto px-4 py-3 font-mono text-sm"
-    ><code>{{ commands[active] }}</code></pre>
+    <!-- EVERY MANAGER'S COMMAND IS IN THE MARKUP, the others hidden: the boot
+         script can only move the selection to a panel that exists. -->
+    <template v-for="manager in managers" :key="manager">
+      <!-- eslint-disable-next-line vue/no-v-html -- Shiki output, built on the
+           server from this component's own prop, never from page content. -->
+      <div
+        v-if="highlighted?.[manager]"
+        :data-duxt-tab-panel="manager"
+        :data-duxt-selected="manager === active ? '' : undefined"
+        :hidden="manager !== active"
+        class="duxt-shell overflow-x-auto px-4 py-3 font-mono text-sm"
+        v-html="highlighted[manager]"
+      />
+      <pre
+        v-else
+        :data-duxt-tab-panel="manager"
+        :data-duxt-selected="manager === active ? '' : undefined"
+        :hidden="manager !== active"
+        class="overflow-x-auto px-4 py-3 font-mono text-sm"
+      ><code>{{ commands[manager] }}</code></pre>
+    </template>
   </div>
 </template>

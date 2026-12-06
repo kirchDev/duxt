@@ -36,6 +36,21 @@ const actionTarget = (action: DuxtResolved<DuxtAction>) =>
 const landing = computed(() => duxt.landing);
 
 /**
+ * CONTAINED UNLESS THE SITE SAYS WIDE (#222). A site that sets
+ * `--duxt-container-width: none` wants its docs wide, not its hero: the
+ * preview frame alone came to over 2,500 px. The attribute sits on <html> so
+ * the header, every band and the footer agree; `duxt.css` puts the layer's
+ * default width back under it, and only where the site's value is `none`.
+ */
+useHead({
+  htmlAttrs: {
+    'data-duxt-landing': computed(() =>
+      landing.value?.wide ? 'wide' : 'contained'
+    )
+  }
+});
+
+/**
  * The install command, highlighted on the SERVER for the reason the
  * package-manager block does it there: Shiki is the single biggest thing that
  * could end up in the client bundle, and a line of shell does not need it
@@ -328,7 +343,7 @@ defineOgImage('Duxt', {
          reader flips between the guide, the API reference and the changelog
          without leaving this page. -->
     <section
-      class="mx-auto max-w-[90rem] px-4 pb-12 sm:pb-16 lg:px-8"
+      class="mx-auto max-w-(--duxt-container-width) px-4 pb-12 sm:pb-16 lg:px-8"
       aria-labelledby="duxt-demo"
     >
       <h2 id="duxt-demo" class="sr-only">
@@ -358,7 +373,7 @@ defineOgImage('Duxt', {
 
     <section
       v-if="landing?.features?.length"
-      class="mx-auto max-w-[90rem] px-4 py-12 sm:py-16 lg:px-8"
+      class="mx-auto max-w-(--duxt-container-width) px-4 py-12 sm:py-16 lg:px-8"
       aria-labelledby="duxt-features"
     >
       <!-- The cards are h3s and the hero above them is the h1: without a
@@ -434,7 +449,9 @@ defineOgImage('Duxt', {
       class="duxt-flush-footer border-t bg-muted/20"
       :aria-labelledby="landing.highlightsTitle ? 'duxt-highlights' : undefined"
     >
-      <div class="mx-auto max-w-[90rem] px-4 py-12 sm:py-16 lg:px-8">
+      <div
+        class="mx-auto max-w-(--duxt-container-width) px-4 py-12 sm:py-16 lg:px-8"
+      >
         <h2
           v-if="landing.highlightsTitle"
           id="duxt-highlights"

@@ -156,22 +156,13 @@ function walk(dir: string): string[] {
  *
  * Each is a template whose tail is a value — `duxt.version.${kind}` in
  * `DuxtVersionBanner.vue`, the two `status`/`titles` maps beside it. Listed as
- * prefixes and nowhere else: a fourth entry means somebody added a computed key,
+ * prefixes and nowhere else: a new entry means somebody added a computed key,
  * and it should cost a line here saying so.
  */
 const COMPUTED = [
   'duxt.version.',
   'duxt.version.status.',
-  'duxt.version.titles.',
-  // `duxt.openapi.in.${parameter.in}` — where a parameter goes, which the
-  // document names and the interface translates.
-  'duxt.openapi.in.',
-  // `duxt.openapi.composition.${kind}` — the four JSON Schema combinators, read
-  // off the schema rather than branched on in the template.
-  'duxt.openapi.composition.',
-  // `duxt.openapi.constraints.${key}` — one key per constraint keyword, and the
-  // keywords come from the document.
-  'duxt.openapi.constraints.'
+  'duxt.version.titles.'
 ];
 
 describe('every key is reachable', () => {
@@ -265,11 +256,12 @@ describe('the layer draws exactly this much text', () => {
         'landing',
         'links',
         'navigation',
-        'openapi',
         'packageManagers',
         'search',
         'sections',
         'shortcuts',
+        // The sidebar's mode and whether groups fold: no text.
+        'sidebar',
         'toc',
         'title'
       ].sort()

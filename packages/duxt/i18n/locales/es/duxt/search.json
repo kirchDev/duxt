@@ -6,7 +6,10 @@
       "recent": "Vistos recientemente",
       "sections": "Secciones",
       "empty": "No se ha encontrado nada para «{query}».",
-      "approximate": "Sin coincidencia exacta para «{query}»: se muestran las más parecidas."
+      "approximate": "Sin coincidencia exacta para «{query}»: se muestran las más parecidas.",
+      "allEditions": "Todas las ediciones",
+      "elsewhere": "También hay resultados en otras ediciones: {editions}.",
+      "showAll": "Buscar en todas las ediciones"
     }
   }
 }

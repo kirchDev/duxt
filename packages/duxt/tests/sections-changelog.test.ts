@@ -71,19 +71,18 @@ const HAND_KEPT = `# Changelog
 `;
 
 describe('the changelog type', () => {
-  it('is published per version, in the original language', () => {
-    // Every documentation version publishes the changelog it shipped with, at
-    // a route inside that version, so the switcher keeps a reader in the
-    // changelog when they change versions. It is still written once by the
-    // release tool, in whatever language the project commits in.
-    expect(changelogSectionType.versioning).toBe('per-version');
+  it('is published once, unversioned, in the original language', () => {
+    // A changelog is the list of the versions and append-only, so the default
+    // version's file already holds every release (#220). It is written once by
+    // the release tool, in whatever language the project commits in.
+    expect(changelogSectionType.versioning).toBe('global');
     expect(changelogSectionType.localisation).toBe('original');
   });
 
-  it('requires its file in every published version', () => {
-    // A version whose changelog is missing is a build error: leaving the
-    // version out, or showing another version's history there, would both
-    // publish something the version never shipped.
+  it('requires its file where it is read, in the default version', () => {
+    // Only the default version's CHANGELOG.md is read (#220), and the retired
+    // per-version URLs redirect to what it builds — so a default without it
+    // fails the build instead of redirecting to an overview nobody built.
     expect(changelogSectionType.artefact).toBe('required');
   });
 
@@ -111,6 +110,136 @@ describe('the changelog type', () => {
     ).toEqual(['01.v1.0.11.md', '02.v1.0.10.md']);
   });
 
+  it('sorts by semantic version, newest first, with or without the `v`', () => {
+    const pages = parse(
+      [
+        '# Changelog',
+        '## 0.9.0',
+        '## [v0.10.0](https://example.com) (2026-02-01)',
+        '## 0.1.0',
+        '## v0.14.1'
+      ].join('\n\n')
+    );
+
+    expect(pages.slice(1).map((page) => page.file)).toEqual([
+      '1.v0.14.1.md',
+      '2.v0.10.0.md',
+      '3.v0.9.0.md',
+      '4.v0.1.0.md'
+    ]);
+    expect(pages[1]!.body).toContain('title: "v0.14.1"');
+    expect(pages[3]!.body).toContain('title: "v0.9.0"');
+  });
+
+  it('orders pre-releases by SemVer precedence, numeric identifiers as numbers', () => {
+    const pages = parse(
+      [
+        '# Changelog',
+        '## 1.0.0-rc.2',
+        '## v1.0.0-rc.10',
+        '## 1.0.0',
+        '## 1.0.0-alpha',
+        '## 1.0.0-alpha.1',
+        '## 1.0.0-beta'
+      ].join('\n\n')
+    );
+
+    expect(
+      pages.slice(1).map((page) => /title: "([^"]+)"/.exec(page.body)?.[1])
+    ).toEqual([
+      'v1.0.0',
+      'v1.0.0-rc.10',
+      'v1.0.0-rc.2',
+      'v1.0.0-beta',
+      'v1.0.0-alpha.1',
+      'v1.0.0-alpha'
+    ]);
+  });
+
+  it('reads build metadata as a version, without letting it change the order', () => {
+    const pages = parse(
+      '# Changelog\n\n## 1.0.0+build.7\n\na\n\n## 2.0.0\n\nb\n'
+    );
+    const titles = pages
+      .slice(1)
+      .map((page) => /title: "([^"]+)"/.exec(page.body)?.[1]);
+
+    expect(titles).toEqual(['v2.0.0', 'v1.0.0+build.7']);
+    expect(pages[0]!.body).toContain('release: "v2.0.0"');
+  });
+
+  it('orders numeric identifiers past the safe integer range exactly', () => {
+    const pages = parse(
+      [
+        '# Changelog',
+        '## 1.0.0-nightly.1733184000000000001',
+        '## 1.0.0-nightly.1733184000000000002',
+        '## 9007199254740993.0.0',
+        '## 9007199254740992.0.0'
+      ].join('\n\n')
+    );
+
+    expect(
+      pages.slice(1).map((page) => /title: "([^"]+)"/.exec(page.body)?.[1])
+    ).toEqual([
+      'v9007199254740993.0.0',
+      'v9007199254740992.0.0',
+      'v1.0.0-nightly.1733184000000000002',
+      'v1.0.0-nightly.1733184000000000001'
+    ]);
+  });
+
+  it('serves releases whose names fold alike at distinct URLs', () => {
+    const pages = parse(
+      '# Changelog\n\n## 1.0.0+build.7\n\na\n\n## 1.0.0-build.7\n\nb\n\n## 0.9.0\n\nc\n'
+    );
+    const files = pages.slice(1).map((page) => page.file);
+
+    expect(new Set(files).size).toBe(files.length);
+    // The release without build metadata keeps the URL it always had.
+    expect(files).toContain('2.v1.0.0-build.7.md');
+    expect(files).toContain('1.v1.0.0-build-build.7.md');
+    expect(files).toContain('3.v0.9.0.md');
+    // And the timeline links to each page, not twice to one.
+    expect(pages[0]!.body).toContain('v1.0.0-build-build.7');
+  });
+
+  // Review of #184, round 3: a fallback never takes a URL another release
+  // already holds on its own, whatever order the history lists them in.
+  it("never hands a release's own URL to another as a fallback", () => {
+    const urls = (changelog: string) =>
+      Object.fromEntries(
+        parse(changelog)
+          .slice(1)
+          .map((page) => [
+            /title: "([^"]+)"/.exec(page.body)?.[1],
+            page.file.replace(/^\d+\./, '').replace(/\.md$/, '')
+          ])
+      );
+    const before = urls(
+      '# Changelog\n\n## 1.0.0+build.7\n\na\n\n## 1.0.0+build-build.7\n\nb\n'
+    );
+    expect(before['v1.0.0+build-build.7']).toBe('v1.0.0-build-build.7');
+
+    for (const changelog of [
+      '# Changelog\n\n## 1.0.0+build.7\n\na\n\n## 1.0.0+build-build.7\n\nb\n\n## 1.0.0-build.7\n\nc\n',
+      '# Changelog\n\n## 1.0.0-build.7\n\nc\n\n## 1.0.0+build-build.7\n\nb\n\n## 1.0.0+build.7\n\na\n'
+    ]) {
+      const after = urls(changelog);
+      // The unrelated release keeps the URL it had.
+      expect(after['v1.0.0+build-build.7']).toBe('v1.0.0-build-build.7');
+      expect(after['v1.0.0-build.7']).toBe('v1.0.0-build.7');
+      expect(after['v1.0.0+build.7']).toBe('v1.0.0-build-build.7-2');
+    }
+  });
+
+  it('keeps releases that are no semantic version as written, order and label', () => {
+    const pages = parse('# Changelog\n\n## 1.2\n\nb\n\n## 1.10\n\na\n');
+
+    expect(pages[1]!.body).toContain('title: "1.2"');
+    expect(pages[2]!.body).toContain('title: "1.10"');
+  });
+
   it('prefixes a bare version so the ordering prefix is stripped', () => {
     // Content reads a file name of digits and dots as a version and stops
     // refining it, which would leave `1.` in the URL. See `segment`.
@@ -128,7 +257,7 @@ describe('the changelog type', () => {
   it('titles and dates each release from its own heading', () => {
     const [, first] = parse(CHANGELOG);
 
-    expect(first!.body).toContain('title: "0.2.0"');
+    expect(first!.body).toContain('title: "v0.2.0"');
     expect(first!.body).toContain('date: "2026-02-01"');
   });
 
@@ -148,7 +277,7 @@ describe('the changelog type', () => {
   it('reads a patch release written one level down', () => {
     const patch = parse(CHANGELOG)[2]!;
 
-    expect(patch.body).toContain('title: "0.1.1"');
+    expect(patch.body).toContain('title: "v0.1.1"');
     expect(patch.body).toContain('* the first fix');
   });
 });
@@ -171,7 +300,7 @@ describe('the changelog rendering', () => {
 
     expect(index!.body).toContain('title: "Releases"');
     expect(index!.body).not.toContain('# Releases');
-    expect(first!.body).toContain('title: "0.2.0"');
+    expect(first!.body).toContain('title: "v0.2.0"');
     expect(first!.body).not.toContain('# 0.2.0');
   });
 
@@ -274,7 +403,7 @@ describe('the changelog rendering', () => {
     expect(props(index!.body)).toMatchObject({
       releases: [
         {
-          version: '0.2.0',
+          version: 'v0.2.0',
           date: '2026-02-01',
           to: '/releases/v0.2.0',
           groups: [
@@ -282,8 +411,8 @@ describe('the changelog rendering', () => {
             { name: 'Bug Fixes', count: 1 }
           ]
         },
-        { version: '0.1.1', date: '2026-01-15', to: '/releases/v0.1.1' },
-        { version: '0.1.0', date: '2026-01-01', to: '/releases/v0.1.0' }
+        { version: 'v0.1.1', date: '2026-01-15', to: '/releases/v0.1.1' },
+        { version: 'v0.1.0', date: '2026-01-01', to: '/releases/v0.1.0' }
       ]
     });
   });
@@ -292,7 +421,7 @@ describe('the changelog rendering', () => {
     const [index] = parse(CHANGELOG);
 
     expect(index!.body).toMatch(
-      /^---\ntitle: "Releases"\nrelease: "0.2.0"\n---/m
+      /^---\ntitle: "Releases"\nrelease: "v0.2.0"\n---/m
     );
   });
 

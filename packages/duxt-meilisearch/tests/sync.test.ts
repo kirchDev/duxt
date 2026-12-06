@@ -52,7 +52,13 @@ it('waits for the complete staging snapshot before swapping and removes the old 
       method: 'PATCH',
       body: {
         searchableAttributes: ['title', 'content'],
-        filterableAttributes: ['source', 'version', 'locale', 'page'],
+        filterableAttributes: [
+          'source',
+          'version',
+          'edition',
+          'locale',
+          'page'
+        ],
         displayedAttributes: [
           'id',
           'url',

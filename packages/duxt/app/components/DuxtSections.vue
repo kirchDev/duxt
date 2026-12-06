@@ -1,7 +1,8 @@
 <script setup lang="ts">
-// The second navbar row: top-level sections of the documentation, each an
-// entry point into a part of the tree. nuxt.com's docs read this way, and it
-// keeps the sidebar showing one section instead of everything at once.
+// A row of the top-level sections, each an entry point into a part of the
+// tree. The layer's own layouts no longer draw it — the sections live in the
+// sidebar (`duxt.sidebar.sections`) — but a layout of the site's may still
+// place it, and the wiki layout does.
 const path = useDuxtPath();
 const localeLink = useDuxtLink();
 
@@ -52,7 +53,7 @@ function chip(section: DuxtSection) {
     class="sticky top-[calc(3.5rem_+_1px)] z-40 hidden border-b bg-background/95 backdrop-blur-md lg:block"
   >
     <nav
-      class="mx-auto flex max-w-[90rem] items-center gap-1 overflow-x-auto px-4 lg:px-8"
+      class="mx-auto flex max-w-(--duxt-container-width) items-center gap-1 overflow-x-auto px-4 lg:px-8"
       :aria-label="$t('duxt.nav.sections')"
     >
       <template v-for="section in sections" :key="entryKey(section)">

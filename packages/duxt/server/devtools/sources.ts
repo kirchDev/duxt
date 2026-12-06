@@ -5,6 +5,7 @@ import { sourcesForRoute } from '../../build/sources/sources-resolve';
 import { context, resolvedSources } from './context';
 import type { FoundPage } from './render/sources';
 import { renderPaths, renderSources, renderVersions } from './render/sources';
+import { isNavigationMeta } from '../../build/content/navigation-meta';
 
 /**
  * The queries behind the three source panels.
@@ -37,7 +38,9 @@ async function pathsByCollection(
 
         result.set(
           name,
-          pages.map((page) => page.path)
+          pages
+            .map((page) => page.path)
+            .filter((path) => !isNavigationMeta(path))
         );
       } catch {
         // A collection Content dropped is exactly what the Checks panel is for;
