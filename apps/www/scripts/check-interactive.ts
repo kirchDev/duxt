@@ -493,7 +493,7 @@ try {
   // below a group is drawn at all.
   await page.goto(`${origin}/demo/nesting/harbour/arrival`);
   await hydrated(page);
-  const nest = group('/demo/nesting');
+  const nest = group('/demo');
   const folderButton = (name: string) =>
     nest.getByRole('button', { name, exact: true });
   const folderStates = ([a, b]: [string, string]) =>
@@ -502,7 +502,7 @@ try {
         const state = (name: string) =>
           [
             ...document.querySelectorAll(
-              '[data-duxt-sidebar-group="/demo/nesting"] [data-duxt-navigation-folder] > [data-state] > button'
+              '[data-duxt-sidebar-group="/demo"] [data-duxt-navigation-folder] > [data-state] > button'
             )
           ]
             .find((button) => button.textContent?.trim() === name)
@@ -530,10 +530,10 @@ try {
     const primary = getComputedStyle(probe).color;
     probe.remove();
     const heading = sidebar.querySelector(
-      '[data-duxt-sidebar-group="/demo/nesting"] > [data-state] > button'
+      '[data-duxt-sidebar-group="/demo"] > [data-state] > button'
     );
     const folder = sidebar.querySelector(
-      '[data-duxt-sidebar-group="/demo/nesting"] [data-duxt-navigation-folder] > [data-state] > button'
+      '[data-duxt-sidebar-group="/demo"] [data-duxt-navigation-folder] > [data-state] > button'
     );
     const lines: string[] = [];
     for (
@@ -745,7 +745,7 @@ try {
   // Moving from one folder to another opens the one arrived in and folds the
   // one left, as section groups do.
   await page.goto(
-    `${origin}/composables/use-duxt-config?fixture-sidebar=folders-open`
+    `${origin}/checkout/composables/use-duxt-config?fixture-sidebar=folders-open`
   );
   await hydrated(page);
   const folder = (name: string) =>
@@ -762,7 +762,9 @@ try {
     .getByRole('button', { name: 'Components', exact: true })
     .click();
   await folder('Components').locator('a').first().click();
-  await page.waitForURL((url) => url.pathname.startsWith('/components'));
+  await page.waitForURL((url) =>
+    url.pathname.startsWith('/checkout/components')
+  );
   await page.waitForFunction(() => {
     const state = (name: string) =>
       [...document.querySelectorAll('[data-duxt-sidebar] button')]

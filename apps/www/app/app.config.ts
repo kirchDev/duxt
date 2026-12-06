@@ -608,16 +608,6 @@ export default defineAppConfig({
               },
               {
                 label: menuText(
-                  'Nested folders',
-                  'Verschachtelte Ordner',
-                  'Carpetas anidadas',
-                  'Dossiers imbriqués',
-                  'Pastas aninhadas'
-                ),
-                to: '/demo/nesting'
-              },
-              {
-                label: menuText(
                   'Versions',
                   'Versionen',
                   'Versiones',
@@ -832,17 +822,6 @@ export default defineAppConfig({
                 ),
                 to: '/demo/diagrams',
                 icon: 'lucide:workflow'
-              },
-              {
-                label: menuText(
-                  'Nested folders',
-                  'Verschachtelte Ordner',
-                  'Carpetas anidadas',
-                  'Dossiers imbriqués',
-                  'Pastas aninhadas'
-                ),
-                to: '/demo/nesting',
-                icon: 'lucide:folder-tree'
               }
             ]
           },

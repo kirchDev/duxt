@@ -8,7 +8,8 @@
  * - every former index URL answers with a 301 to its folder's FIRST page, the
  *   exact URL computed here from the files (numbered order, into the first
  *   subfolder), not taken from the `redirectFrom` that is supposed to say it;
- * - every other page path the documentation had before still serves;
+ * - every other page path the documentation had before still serves, or
+ *   answers with a 301 to the page whose `redirectFrom` claims it;
  * - the sidebar draws each folder as a heading titled by its own
  *   `.navigation.yml`, no entry repeats the heading it sits under, and no entry
  *   links to a former index URL.
@@ -85,6 +86,29 @@ function folders(root: string, directory = root, url = '') {
   return found;
 }
 
+/**
+ * Former URL → the page that claims it in `redirectFrom`, for one tree. Read
+ * from the files to know which pages moved; the redirect itself is then
+ * asked of the built site.
+ */
+function moved(root: string, directory = root, url = '') {
+  const found = new Map<string, string>();
+  for (const entry of entries(directory)) {
+    if (directory === root && entry.name in TREES) continue;
+    const path = join(directory, entry.name);
+    const next = `${url}/${segment(entry.name)}`;
+    if (entry.isDirectory()) {
+      for (const [key, value] of moved(root, path, next)) found.set(key, value);
+      continue;
+    }
+    const yaml = /^---\n([\s\S]*?)\n---/.exec(readFileSync(path, 'utf8'))?.[1];
+    const block = /^redirectFrom:\n((?:\s+- .+\n?)+)/m.exec(yaml ?? '')?.[1];
+    for (const match of (block ?? '').matchAll(/- (.+)/g))
+      found.set(match[1]!.trim(), next);
+  }
+  return found;
+}
+
 async function inBatches<T>(
   items: T[],
   size: number,
@@ -108,17 +132,26 @@ export async function checkDocsStructure(page: Page, origin: string) {
   for (const [tree, lead] of Object.entries(TREES)) {
     const root = join(docs, tree);
     const byUrl = folders(root);
+    // A former URL that moved — the reference's folders became sections of
+    // their own — is claimed by the page it moved to.
+    const movedTo = moved(root);
     assert.deepEqual(
-      [...formerIndexes].filter((path) => !byUrl.has(path)),
+      [...formerIndexes].filter(
+        (path) => !byUrl.has(path) && !movedTo.has(path)
+      ),
       [],
-      `${tree || 'en'}: every former index URL is a folder`
+      `${tree || 'en'}: every former index URL is a folder, or moved`
     );
     const base = `${origin}${lead}${EDITION}`;
 
-    // Redirects, to the exact first page.
+    // Redirects, to the exact first page — or to the page it moved to.
     await inBatches([...formerIndexes], 6, async (path) => {
       const response = await fetch(`${base}${path}`, { redirect: 'manual' });
-      const expected = `${lead}${EDITION}${firstPage(byUrl.get(path)!.directory, path)}`;
+      const expected = `${lead}${EDITION}${
+        byUrl.has(path)
+          ? firstPage(byUrl.get(path)!.directory, path)
+          : movedTo.get(path)
+      }`;
       assert.deepEqual(
         [response.status, response.headers.get('location')],
         [301, expected],
@@ -126,15 +159,18 @@ export async function checkDocsStructure(page: Page, origin: string) {
       );
     });
 
-    // Every other page, where it was.
+    // Every other page, where it was — or moved, with a 301 to its page.
     await inBatches(pages, 6, async (path) => {
       const response = await fetch(`${base}${path === '/' ? '' : path}`, {
         redirect: 'manual'
       });
-      assert.equal(
-        response.status,
-        200,
-        `${lead}${EDITION}${path} still serves (${response.status})`
+      const to = movedTo.get(path);
+      assert.deepEqual(
+        to
+          ? [response.status, response.headers.get('location')]
+          : response.status,
+        to ? [301, `${lead}${EDITION}${to}`] : 200,
+        `${lead}${EDITION}${path} still serves, or moves (${response.status})`
       );
     });
 
