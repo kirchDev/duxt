@@ -1246,11 +1246,15 @@ declare global {
      * footer then leaves it out wherever the sidebar is drawn. `false` drops
      * it from the sidebar and the footer keeps its line. Independent of the
      * top-level `poweredBy`, which governs the footer's notice alone.
+     *
+     * `pageIcons` (default `true`) draws a page's icon beside its entry in
+     * the tree. `false` leaves the entries bare; group headings keep theirs.
      */
     sidebar?: {
       sections?: 'groups' | 'picker';
       collapsible?: boolean;
       poweredBy?: boolean;
+      pageIcons?: boolean;
     };
     /** Fixed links under the table of contents. */
     aside?: {

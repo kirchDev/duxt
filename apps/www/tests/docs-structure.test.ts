@@ -10,7 +10,9 @@ import before from './fixtures/docs-paths.json' with { type: 'json' };
  *
  * `fixtures/docs-paths.json` is every page path the English tree served
  * before #223. A page may be added; one that leaves it has moved a URL,
- * which is a decision of its own — change the fixture in that commit.
+ * which is a decision of its own, and it keeps that URL working through a
+ * `redirectFrom` entry on the page it moved to — the flattening into
+ * sections with one level each moved the reference's folders that way.
  */
 const docs = join(import.meta.dirname, '..', '..', '..', 'docs');
 const trees = ['', 'de', 'es', 'fr', 'pt'];
@@ -100,16 +102,24 @@ describe.each(trees)('the documentation tree %s (#223)', (tree) => {
       folders.some((folder) => urlOf(`${folder}.md`) === path)
   );
 
-  it('keeps every page path it had', () => {
+  it('keeps every page path it had, or redirects it once', () => {
     expect(
       (before as string[]).filter(
-        (path) => !served.has(path) && !formerIndexes.includes(path)
+        (path) =>
+          !served.has(path) &&
+          !formerIndexes.includes(path) &&
+          claims.filter((claim) => claim.from === path).length !== 1
       )
     ).toEqual([]);
   });
 
+  it('never redirects a path it serves', () => {
+    expect(claims.filter((claim) => served.has(claim.from))).toEqual([]);
+  });
+
   it('redirects every former index URL to a page in its folder', () => {
-    expect(formerIndexes.length).toBeGreaterThan(20);
+    // The sections left after the reference was flattened.
+    expect(formerIndexes.length).toBeGreaterThan(5);
     for (const path of formerIndexes) {
       const owners = claims.filter((claim) => claim.from === path);
       expect(owners.length, `${path} is claimed once`).toBe(1);

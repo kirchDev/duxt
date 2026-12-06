@@ -6,7 +6,7 @@
  * — the adapter is the consuming site's deployment decision and Content owns
  * the surface. A claim like that is worth exactly as much as the last time
  * somebody checked it, which is why this script exists and why the
- * compatibility table in `docs/2.concepts/11.databases.md` marks an adapter
+ * compatibility table in `docs/02.concepts/11.databases.md` marks an adapter
  * "verified in CI" only where the matrix actually runs it.
  *
  * WHAT IS ACTUALLY BEING TESTED, because it is narrower than it looks. Content
