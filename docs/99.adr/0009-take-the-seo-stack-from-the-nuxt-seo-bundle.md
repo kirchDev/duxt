@@ -3,6 +3,7 @@ title: Take the SEO stack from the Nuxt SEO bundle
 description: The layer installs @nuxtjs/seo and hands it the head tags and structured data it used to write by hand, keeping only the rules that depend on versions and translations.
 status: accepted
 date: 2026-09-08
+navigation: false
 ---
 
 ## Context

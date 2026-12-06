@@ -3,6 +3,7 @@ title: Publicar el registro de cambios una sola vez
 description: El registro de cambios se construye una vez a partir de la versión por defecto y se sirve sin versión; las copias por versión redirigen.
 status: accepted
 date: 2026-12-04
+navigation: false
 ---
 
 # ADR-0017 — Publicar el registro de cambios una sola vez

@@ -31,6 +31,6 @@ archive is written at build time.
 > `openapi` or `bruno` section without this layer fails the build naming it.
 > The `openapi-*`, `bruno-*` and `sections-*` exports moved here unchanged.
 
-Reference: [duxt.app/add-ons/api-reference](https://duxt.app/add-ons/api-reference).
+Reference: [duxt.app/content-types/openapi](https://duxt.app/content-types/openapi).
 
 [MIT](LICENSE) © [Titus Kirch](https://github.com/TitusKirch/) / [IT-Dienstleistungen Titus Kirch](https://kirch.dev)

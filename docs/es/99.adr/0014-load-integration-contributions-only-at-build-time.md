@@ -3,6 +3,7 @@ title: Cargar las contribuciones de integración solo durante la compilación
 description: Mantener los analizadores fuera de la configuración del cliente y permitir que las capas aporten colecciones y metadatos.
 status: accepted
 date: 2026-11-07
+navigation: false
 ---
 
 # ADR-0014 — Cargar las contribuciones de integración solo durante la compilación

@@ -3,6 +3,7 @@ title: Markdown-Komponenten mit MDC rendern
 description: Für Komponenten in Markdown Contents eigene MDC-Syntax nutzen, statt MDX einzuführen.
 status: accepted
 date: 2026-09-06
+navigation: false
 ---
 
 ## Kontext

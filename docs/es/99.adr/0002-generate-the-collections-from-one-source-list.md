@@ -3,6 +3,7 @@ title: Generar las colecciones a partir de una sola lista de fuentes
 description: Calcular las colecciones de Content a partir de una lista de fuentes compacta al cargar la configuración, en vez de hacer que quien la consume las declare.
 status: accepted
 date: 2026-09-06
+navigation: false
 ---
 
 ## Contexto

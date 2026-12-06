@@ -3,6 +3,7 @@ title: Construire duxt comme une couche portant un module
 description: Distribuer le thème comme une couche Nuxt dont la racine est le paquet, plutôt que comme un modèle de départ.
 status: accepted
 date: 2026-09-06
+navigation: false
 ---
 
 ## Contexte

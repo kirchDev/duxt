@@ -3,6 +3,7 @@ title: Servir as traduções como coleções próprias
 description: Acrescentar uma dimensão de locale a uma fonte, em vez de um segmento de locale ao caminho de conteúdo.
 status: accepted
 date: 2026-09-06
+navigation: false
 ---
 
 ## Contexto

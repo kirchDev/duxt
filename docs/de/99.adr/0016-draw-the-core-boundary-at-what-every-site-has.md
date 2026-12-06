@@ -3,6 +3,7 @@ title: Die Kerngrenze bei dem ziehen, was jede Site hat
 description: Ein Feature verlässt den Kern wegen eigener Abhängigkeiten oder eines Formats, das nur manche Sites lesen, nie wegen seiner Größe.
 status: accepted
 date: 2026-12-02
+navigation: false
 ---
 
 # ADR-0016 — Die Kerngrenze bei dem ziehen, was jede Site hat

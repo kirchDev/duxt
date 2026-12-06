@@ -3,6 +3,7 @@ title: Construir o tema sobre componentes shadcn-vue próprios
 description: A camada guarda o código-fonte dos seus componentes de interface em vez de os importar de uma biblioteca de componentes ou de um tema de documentação já feito.
 status: accepted
 date: 2026-09-08
+navigation: false
 ---
 
 ## Contexto

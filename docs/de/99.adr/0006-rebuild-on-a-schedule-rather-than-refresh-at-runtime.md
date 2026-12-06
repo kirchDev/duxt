@@ -3,6 +3,7 @@ title: Nach Zeitplan neu bauen statt zur Laufzeit aktualisieren
 description: Eine Seite, die ein anderes Repository liest, übernimmt dessen Änderungen beim Bauen, und eine Aktualisierung zur Laufzeit wird nicht angeboten.
 status: accepted
 date: 2026-09-06
+navigation: false
 ---
 
 ## Kontext

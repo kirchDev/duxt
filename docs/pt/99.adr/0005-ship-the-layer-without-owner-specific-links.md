@@ -3,6 +3,7 @@ title: Entregar a camada sem ligações específicas do proprietário
 description: Toda a predefinição que nomearia um projeto concreto — repositório, gestor de issues, comunidade, aviso legal — é entregue vazia.
 status: accepted
 date: 2026-09-06
+navigation: false
 ---
 
 ## Contexto

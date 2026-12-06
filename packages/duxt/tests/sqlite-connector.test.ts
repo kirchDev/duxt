@@ -27,7 +27,7 @@ import config from '../nuxt.config';
  *
  * Why `native` in particular, and what replaces it if it ever goes: the
  * "No SQLite driver is installed" bullet in `AGENTS.md`, and
- * `docs/02.concepts/11.databases.md` for the consumer-facing version.
+ * `docs/07.operations/4.databases.md` for the consumer-facing version.
  */
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');

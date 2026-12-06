@@ -3,6 +3,7 @@ title: Rendre les composants Markdown avec MDC
 description: Utiliser la syntaxe MDC propre à Content pour les composants dans le Markdown plutôt que d’adopter MDX.
 status: accepted
 date: 2026-09-06
+navigation: false
 ---
 
 ## Contexte

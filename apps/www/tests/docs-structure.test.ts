@@ -11,8 +11,8 @@ import before from './fixtures/docs-paths.json' with { type: 'json' };
  * `fixtures/docs-paths.json` is every page path the English tree served
  * before #223. A page may be added; one that leaves it has moved a URL,
  * which is a decision of its own, and it keeps that URL working through a
- * `redirectFrom` entry on the page it moved to — the flattening into
- * sections with one level each moved the reference's folders that way.
+ * `redirectFrom` entry on the page it moved to — merging the small pages into
+ * one page per topic moved most of them that way.
  */
 const docs = join(import.meta.dirname, '..', '..', '..', 'docs');
 const trees = ['', 'de', 'es', 'fr', 'pt'];
@@ -113,13 +113,33 @@ describe.each(trees)('the documentation tree %s (#223)', (tree) => {
     ).toEqual([]);
   });
 
+  it('keeps one level below a section, and a section short enough to scan', () => {
+    expect(folders.filter((folder) => folder.includes('/'))).toEqual([]);
+    for (const folder of folders.filter((name) => name !== '99.adr'))
+      expect(
+        pages.filter((file) => file.startsWith(`${folder}/`)).length,
+        `${folder} is a list nobody scans: merge its pages by topic`
+      ).toBeLessThanOrEqual(8);
+  });
+
+  it('keeps the decision records out of the sidebar', () => {
+    // The decision log is their index; seventeen sentences in a sidebar are not.
+    expect(
+      pages.filter(
+        (file) =>
+          file.startsWith('99.adr/') &&
+          !/^navigation: false$/m.test(frontmatter(join(root, file)))
+      )
+    ).toEqual([]);
+  });
+
   it('never redirects a path it serves', () => {
     expect(claims.filter((claim) => served.has(claim.from))).toEqual([]);
   });
 
   it('redirects every former index URL to a page in its folder', () => {
-    // The sections left after the reference was flattened.
-    expect(formerIndexes.length).toBeGreaterThan(5);
+    // The section names that outlived the move to topic pages.
+    expect(formerIndexes.length).toBeGreaterThan(1);
     for (const path of formerIndexes) {
       const owners = claims.filter((claim) => claim.from === path);
       expect(owners.length, `${path} is claimed once`).toBe(1);

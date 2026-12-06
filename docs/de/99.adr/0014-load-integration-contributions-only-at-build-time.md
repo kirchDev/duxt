@@ -3,6 +3,7 @@ title: Integrationsbeiträge nur beim Build laden
 description: Parser aus der Client-Konfiguration halten und Nuxt-Layer Collections und Seitenmetadaten beitragen lassen.
 status: accepted
 date: 2026-11-07
+navigation: false
 ---
 
 # ADR-0014 — Integrationsbeiträge nur beim Build laden

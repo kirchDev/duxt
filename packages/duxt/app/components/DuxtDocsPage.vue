@@ -56,7 +56,8 @@ const column = computed(
       :class="controls.fullWidth ? undefined : 'max-w-3xl'"
     >
       <!-- Below `lg`: the scope and the contents, where the sidebar head
-           and this page's right column are not (#197). -->
+           and this page's right column are not (#197). Up to `xl`: the
+           contents alone. -->
       <DuxtContextBar :links="outline" />
 
       <DuxtAnnouncements placement="above-content" />

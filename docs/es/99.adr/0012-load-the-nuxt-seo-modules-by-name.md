@@ -3,6 +3,7 @@ title: Cargar los módulos de Nuxt SEO por nombre
 description: La capa deja el paquete @nuxtjs/seo y carga por nombre los siete módulos que usa, porque la v6 del paquete añade módulos que duplican el llms.txt, el Markdown y el MCP de la propia capa. Sustituye cómo los instala ADR-0009, no cuáles.
 status: accepted
 date: 2026-10-29
+navigation: false
 ---
 
 ## Contexto

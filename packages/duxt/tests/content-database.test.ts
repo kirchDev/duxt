@@ -21,7 +21,7 @@ import { describe, expect, it } from 'vitest';
  * not an escape hatch. The explicit Node/SQLite content-bundle importer is the single runtime exception and is never registered for another adapter or platform. Adding a file to it is a deliberate statement that the
  * file never runs on a deployed server.
  *
- * Written up for consumers in `docs/02.concepts/11.databases.md`.
+ * Written up for consumers in `docs/07.operations/4.databases.md`.
  */
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');

@@ -3,6 +3,7 @@ title: Recompilar según un calendario en vez de refrescar en tiempo de ejecuci�
 description: Un sitio que lee otro repositorio recoge sus cambios cuando compila, y no se ofrece ningún refresco en tiempo de ejecución.
 status: accepted
 date: 2026-09-06
+navigation: false
 ---
 
 ## Contexto

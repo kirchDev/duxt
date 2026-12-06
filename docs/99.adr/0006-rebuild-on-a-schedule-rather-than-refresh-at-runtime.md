@@ -3,6 +3,7 @@ title: Rebuild on a schedule rather than refresh at runtime
 description: A site reading another repository picks up its changes when it builds, and no runtime refresh is offered.
 status: accepted
 date: 2026-09-06
+navigation: false
 ---
 
 ## Context

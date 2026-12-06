@@ -745,7 +745,7 @@ try {
   // Moving from one folder to another opens the one arrived in and folds the
   // one left, as section groups do.
   await page.goto(
-    `${origin}/checkout/composables/use-duxt-config?fixture-sidebar=folders-open`
+    `${origin}/checkout/writing/pages?fixture-sidebar=folders-open`
   );
   await hydrated(page);
   const folder = (name: string) =>
@@ -756,21 +756,21 @@ try {
     folder(name)
       .getByRole('button', { name, exact: true })
       .getAttribute('data-state');
-  assert.equal(await folderState('Composables'), 'open');
-  assert.equal(await folderState('Components'), 'closed');
-  await folder('Components')
-    .getByRole('button', { name: 'Components', exact: true })
+  assert.equal(await folderState('Writing pages'), 'open');
+  assert.equal(await folderState('Reference'), 'closed');
+  await folder('Reference')
+    .getByRole('button', { name: 'Reference', exact: true })
     .click();
-  await folder('Components').locator('a').first().click();
+  await folder('Reference').locator('a').first().click();
   await page.waitForURL((url) =>
-    url.pathname.startsWith('/checkout/components')
+    url.pathname.startsWith('/checkout/reference')
   );
   await page.waitForFunction(() => {
     const state = (name: string) =>
       [...document.querySelectorAll('[data-duxt-sidebar] button')]
         .find((button) => button.textContent?.trim() === name)
         ?.getAttribute('data-state');
-    return state('Components') === 'open' && state('Composables') === 'closed';
+    return state('Reference') === 'open' && state('Writing pages') === 'closed';
   });
   // #239: `sidebar.poweredBy: false` drops the version from the sidebar
   // alone; the footer, governed by `poweredBy`, takes its line back.

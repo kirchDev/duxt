@@ -3,6 +3,7 @@ title: Die Ebene ohne betreiberspezifische Links ausliefern
 description: Jeder Standard, der ein bestimmtes Projekt benennen würde — Repository, Issue-Tracker, Community, Impressum —, wird leer ausgeliefert.
 status: accepted
 date: 2026-09-06
+navigation: false
 ---
 
 ## Kontext

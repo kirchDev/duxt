@@ -3,6 +3,7 @@ title: Host the provider layers in a Turborepo monorepo
 description: The layer moves to packages/duxt and the site to apps/www, every published package versions and tags on its own as <name>@vX.Y.Z, and the own-repository decision recorded in #74 and #75 is superseded.
 status: accepted
 date: 2026-09-15
+navigation: false
 ---
 
 ## Context
