@@ -7,10 +7,17 @@ const props = defineProps<{ path?: string }>();
 
 const path = useDuxtPath();
 const localeLink = useDuxtLink();
+const { source } = useDuxtCollection();
 
 const { data: navigation } = await useDuxtNavigation();
 
-const base = computed(() => props.path ?? path.value);
+// An authored path is relative to its own source, as a link's is (`ProseA`):
+// `/guides` in the Markdown is `/v1/guides` in the tree of that version.
+const base = computed(() =>
+  props.path
+    ? resolveDocumentationPath(props.path, source.value?.prefix ?? '')
+    : path.value
+);
 
 // Anywhere in the tree, and never the page the cards sit on: a group's
 // overview names its folder (`::page-cards{path="/components"}`)

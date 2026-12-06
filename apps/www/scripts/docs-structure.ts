@@ -195,6 +195,28 @@ export async function checkDocsStructure(page: Page, origin: string) {
       );
     });
 
+    // The overview: a card for every page of every section. This edition is
+    // served under a prefix the Markdown's `path="/…"` does not carry.
+    await page.goto(base);
+    await hydrated(page);
+    const cards = await page
+      .locator('a:has([data-slot="card-title"])')
+      .evaluateAll((anchors) =>
+        anchors.map(
+          (anchor) => new URL((anchor as HTMLAnchorElement).href).pathname
+        )
+      );
+    assert.deepEqual(
+      [...own].filter(
+        (path) =>
+          path.split('/').length > 2 &&
+          !path.startsWith('/adr/') &&
+          !cards.includes(`${lead}${EDITION}${path}`)
+      ),
+      [],
+      `${tree || 'en'}: the overview has a card for every page of a section`
+    );
+
     // The sidebar, with every group open (`fixed`) and every folder in it
     // unfolded: each folder's own title and the entries directly under it.
     await page.goto(`${base}/reference/configuration?fixture-sidebar=fixed`);
