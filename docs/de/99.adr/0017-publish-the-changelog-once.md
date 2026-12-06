@@ -3,6 +3,7 @@ title: Den Changelog einmal veröffentlichen
 description: Ein Changelog wird einmal aus der Standardversion gebaut und ohne Version ausgeliefert; die Kopien pro Version leiten weiter.
 status: accepted
 date: 2026-12-04
+navigation: false
 ---
 
 # ADR-0017 — Den Changelog einmal veröffentlichen

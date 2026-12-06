@@ -3,6 +3,7 @@ title: Carregar pacotes de conteúdo em tempo de execução
 description: Restringir a reconstrução como única via para implementações Node e SQLite que ativem esta opção, após comparar um pacote de conteúdo com uma compilação completa.
 status: accepted
 date: 2026-11-04
+navigation: false
 ---
 
 ## Contexto

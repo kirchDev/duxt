@@ -3,6 +3,7 @@ title: Decide the URL prefixes at build time
 description: Whether a repository or version segment appears is settled by the source list before the first request, never per request.
 status: accepted
 date: 2026-09-06
+navigation: false
 ---
 
 ## Context

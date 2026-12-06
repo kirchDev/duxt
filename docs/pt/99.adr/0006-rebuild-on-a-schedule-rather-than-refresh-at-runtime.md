@@ -3,6 +3,7 @@ title: Recompilar de forma agendada em vez de atualizar em tempo de execução
 description: Um site que lê outro repositório apanha as suas alterações quando compila, e não é oferecida nenhuma atualização em tempo de execução.
 status: accepted
 date: 2026-09-06
+navigation: false
 ---
 
 ## Contexto

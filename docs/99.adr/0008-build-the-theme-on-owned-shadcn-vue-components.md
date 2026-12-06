@@ -3,6 +3,7 @@ title: Build the theme on owned shadcn-vue components
 description: The layer holds the source of its interface components rather than importing them from a component library or a ready-made documentation theme.
 status: accepted
 date: 2026-09-08
+navigation: false
 ---
 
 ## Context

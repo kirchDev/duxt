@@ -87,76 +87,24 @@ export default defineAppConfig({
         },
         icon: 'lucide:library',
         children: [
-          // THIS SITE'S OWN RESOURCES FIRST (#223): the rules the project
-          // keeps, the decisions behind it and the projects it stands on are
-          // appendices to the documentation rather than chapters of it, so
-          // they leave the Docs row and its sidebar for a section of their
-          // own each, reached from here. A navigation grouping only: no page
-          // moved.
+          // What a reader of these docs reaches for next. The project's own
+          // background — credits, logo, decisions — is one page, last.
           {
             label: {
-              'en-GB': 'Conventions',
-              'de-DE': 'Konventionen',
-              'es-ES': 'Convenciones',
-              'fr-FR': 'Conventions',
-              'pt-PT': 'Convenções'
+              'en-GB': 'Starter template',
+              'de-DE': 'Starter-Vorlage',
+              'es-ES': 'Plantilla inicial',
+              'fr-FR': 'Modèle de départ',
+              'pt-PT': 'Modelo inicial'
             },
-            to: '/conventions',
-            icon: 'lucide:ruler',
+            to: 'https://github.com/kirchDev/duxt-starter',
+            icon: 'lucide:rocket',
             description: {
-              'en-GB': 'The rules this project keeps',
-              'de-DE': 'Die Regeln, die dieses Projekt einhält',
-              'es-ES': 'Las reglas que sigue este proyecto',
-              'fr-FR': 'Les règles que suit ce projet',
-              'pt-PT': 'As regras que este projeto segue'
-            }
-          },
-          {
-            label: {
-              'en-GB': 'Architecture decisions',
-              'de-DE': 'Architekturentscheidungen',
-              'es-ES': 'Decisiones de arquitectura',
-              'fr-FR': "Décisions d'architecture",
-              'pt-PT': 'Decisões de arquitetura'
-            },
-            to: '/adr',
-            icon: 'lucide:gavel',
-            description: {
-              'en-GB': 'Why it is built the way it is',
-              'de-DE': 'Warum es so gebaut ist, wie es ist',
-              'es-ES': 'Por qué está construido así',
-              'fr-FR': 'Pourquoi il est construit ainsi',
-              'pt-PT': 'Porque está construído assim'
-            }
-          },
-          {
-            label: {
-              'en-GB': 'Credits',
-              'de-DE': 'Credits',
-              'es-ES': 'Créditos',
-              'fr-FR': 'Crédits',
-              'pt-PT': 'Créditos'
-            },
-            to: '/credits',
-            icon: 'lucide:heart',
-            description: {
-              'en-GB': 'The projects duxt is built on',
-              'de-DE': 'Die Projekte, auf denen duxt aufbaut',
-              'es-ES': 'Los proyectos sobre los que se construye duxt',
-              'fr-FR': 'Les projets sur lesquels duxt repose',
-              'pt-PT': 'Os projetos em que o duxt assenta'
-            }
-          },
-          {
-            label: 'Nuxt',
-            to: 'https://nuxt.com',
-            icon: 'lucide:box',
-            description: {
-              'en-GB': 'The framework underneath',
-              'de-DE': 'Das Framework darunter',
-              'es-ES': 'El framework de base',
-              'fr-FR': 'Le framework sous-jacent',
-              'pt-PT': 'A framework subjacente'
+              'en-GB': 'A ready-to-run documentation site',
+              'de-DE': 'Eine startklare Dokumentationsseite',
+              'es-ES': 'Un sitio de documentación listo para usar',
+              'fr-FR': 'Un site de documentation prêt à l’emploi',
+              'pt-PT': 'Um site de documentação pronto a usar'
             },
             external: true
           },
@@ -174,43 +122,41 @@ export default defineAppConfig({
             external: true
           },
           {
-            label: 'shadcn-vue',
-            to: 'https://www.shadcn-vue.com',
-            icon: 'lucide:palette',
-            description: {
-              'en-GB': 'The component base',
-              'de-DE': 'Die Komponentenbasis',
-              'es-ES': 'La base de componentes',
-              'fr-FR': 'La base de composants',
-              'pt-PT': 'A base de componentes'
+            label: {
+              'en-GB': 'Markdown syntax',
+              'de-DE': 'Markdown-Syntax',
+              'es-ES': 'Sintaxis de Markdown',
+              'fr-FR': 'Syntaxe Markdown',
+              'pt-PT': 'Sintaxe Markdown'
             },
-            external: true
-          },
-          {
-            label: 'Tailwind CSS',
-            to: 'https://tailwindcss.com',
-            icon: 'lucide:paintbrush',
-            description: {
-              'en-GB': 'The styling system',
-              'de-DE': 'Das Styling-System',
-              'es-ES': 'El sistema de estilos',
-              'fr-FR': 'Le système de styles',
-              'pt-PT': 'O sistema de estilos'
-            },
-            external: true
-          },
-          {
-            label: 'MDC syntax',
             to: 'https://content.nuxt.com/docs/files/markdown',
             icon: 'lucide:code',
             description: {
-              'en-GB': 'Components inside Markdown',
-              'de-DE': 'Komponenten in Markdown',
-              'es-ES': 'Componentes dentro de Markdown',
-              'fr-FR': 'Des composants dans le Markdown',
-              'pt-PT': 'Componentes dentro do Markdown'
+              'en-GB': 'How components are written in Markdown',
+              'de-DE': 'Wie Komponenten in Markdown geschrieben werden',
+              'es-ES': 'Cómo se escriben componentes en Markdown',
+              'fr-FR': 'Comment écrire des composants en Markdown',
+              'pt-PT': 'Como se escrevem componentes em Markdown'
             },
             external: true
+          },
+          {
+            label: {
+              'en-GB': 'About duxt',
+              'de-DE': 'Über duxt',
+              'es-ES': 'Acerca de duxt',
+              'fr-FR': 'À propos de duxt',
+              'pt-PT': 'Sobre o duxt'
+            },
+            to: '/about',
+            icon: 'lucide:heart',
+            description: {
+              'en-GB': 'Credits, logo and project decisions',
+              'de-DE': 'Credits, Logo und Projektentscheidungen',
+              'es-ES': 'Créditos, logo y decisiones del proyecto',
+              'fr-FR': 'Crédits, logo et décisions du projet',
+              'pt-PT': 'Créditos, logótipo e decisões do projeto'
+            }
           }
         ]
       },
@@ -273,6 +219,9 @@ export default defineAppConfig({
         to: '/getting-started',
         icon: 'lucide:rocket'
       },
+      // THE RELEASES UP TO 0.14 have these three folders, and no edition after
+      // them does. The sidebar draws only the sections an edition has, so each
+      // reader sees one set. They go once those releases are no longer published.
       {
         label: {
           'en-GB': 'Concepts',
@@ -297,97 +246,6 @@ export default defineAppConfig({
       },
       {
         label: {
-          'en-GB': 'Reference',
-          'de-DE': 'Referenz',
-          'es-ES': 'Referencia',
-          'fr-FR': 'Référence',
-          'pt-PT': 'Referência'
-        },
-        to: '/reference',
-        icon: 'lucide:list'
-      },
-      {
-        label: {
-          'en-GB': 'Components',
-          'de-DE': 'Komponenten',
-          'es-ES': 'Componentes',
-          'fr-FR': 'Composants',
-          'pt-PT': 'Componentes'
-        },
-        to: '/components',
-        icon: 'lucide:component'
-      },
-      {
-        label: {
-          'en-GB': 'MDC components',
-          'de-DE': 'MDC-Komponenten',
-          'es-ES': 'Componentes MDC',
-          'fr-FR': 'Composants MDC',
-          'pt-PT': 'Componentes MDC'
-        },
-        to: '/mdc-components',
-        icon: 'lucide:blocks'
-      },
-      {
-        label: {
-          'en-GB': 'Composables',
-          'de-DE': 'Composables',
-          'es-ES': 'Composables',
-          'fr-FR': 'Composables',
-          'pt-PT': 'Composables'
-        },
-        to: '/composables',
-        icon: 'lucide:function-square'
-      },
-      {
-        label: {
-          'en-GB': 'Devtools',
-          'de-DE': 'Devtools',
-          'es-ES': 'Devtools',
-          'fr-FR': 'Devtools',
-          'pt-PT': 'Devtools'
-        },
-        to: '/devtools',
-        icon: 'lucide:wrench'
-      },
-      {
-        label: {
-          'en-GB': 'API reference',
-          'de-DE': 'API-Referenz',
-          'es-ES': 'Referencia de la API',
-          'fr-FR': 'Référence de l’API',
-          'pt-PT': 'Referência da API'
-        },
-        to: '/openapi',
-        icon: 'lucide:plug'
-      },
-      {
-        label: {
-          'en-GB': 'Bruno collections',
-          'de-DE': 'Bruno-Collections',
-          'es-ES': 'Colecciones Bruno',
-          'fr-FR': 'Collections Bruno',
-          'pt-PT': 'Coleções Bruno'
-        },
-        to: '/bruno',
-        icon: 'lucide:send'
-      },
-      {
-        label: {
-          'en-GB': 'Changelog',
-          'de-DE': 'Changelog',
-          'es-ES': 'Registro de cambios',
-          'fr-FR': 'Journal des versions',
-          'pt-PT': 'Registo de alterações'
-        },
-        to: '/changelog',
-        icon: 'lucide:tag'
-      },
-      {
-        // After the reference rather than among the guides: each page here
-        // installs a package of its own, and a reader who never adds one has
-        // finished the documentation of duxt itself one row earlier.
-        label: {
           'en-GB': 'Add-ons',
           'de-DE': 'Add-ons',
           'es-ES': 'Complementos',
@@ -396,6 +254,83 @@ export default defineAppConfig({
         },
         to: '/add-ons',
         icon: 'lucide:puzzle'
+      },
+      {
+        label: {
+          'en-GB': 'Writing pages',
+          'de-DE': 'Seiten schreiben',
+          'es-ES': 'Escribir páginas',
+          'fr-FR': 'Rédiger des pages',
+          'pt-PT': 'Escrever páginas'
+        },
+        to: '/writing',
+        icon: 'lucide:pen-line'
+      },
+      {
+        label: {
+          'en-GB': 'Sources and versions',
+          'de-DE': 'Quellen und Versionen',
+          'es-ES': 'Fuentes y versiones',
+          'fr-FR': 'Sources et versions',
+          'pt-PT': 'Fontes e versões'
+        },
+        to: '/sources',
+        icon: 'lucide:git-branch'
+      },
+      {
+        label: {
+          'en-GB': 'API docs and more',
+          'de-DE': 'API-Doku und mehr',
+          'es-ES': 'Documentación de API y más',
+          'fr-FR': 'Docs d’API et plus',
+          'pt-PT': 'Documentação de API e mais'
+        },
+        to: '/content-types',
+        icon: 'lucide:shapes'
+      },
+      {
+        label: {
+          'en-GB': 'Customise',
+          'de-DE': 'Anpassen',
+          'es-ES': 'Personalizar',
+          'fr-FR': 'Personnaliser',
+          'pt-PT': 'Personalizar'
+        },
+        to: '/customization',
+        icon: 'lucide:palette'
+      },
+      {
+        label: {
+          'en-GB': 'Search, SEO and AI',
+          'de-DE': 'Suche, SEO und KI',
+          'es-ES': 'Búsqueda, SEO e IA',
+          'fr-FR': 'Recherche, SEO et IA',
+          'pt-PT': 'Pesquisa, SEO e IA'
+        },
+        to: '/discovery',
+        icon: 'lucide:search'
+      },
+      {
+        label: {
+          'en-GB': 'Build and deploy',
+          'de-DE': 'Bauen und ausliefern',
+          'es-ES': 'Compilar y desplegar',
+          'fr-FR': 'Compiler et déployer',
+          'pt-PT': 'Compilar e implementar'
+        },
+        to: '/operations',
+        icon: 'lucide:server'
+      },
+      {
+        label: {
+          'en-GB': 'Reference',
+          'de-DE': 'Referenz',
+          'es-ES': 'Referencia',
+          'fr-FR': 'Référence',
+          'pt-PT': 'Referência'
+        },
+        to: '/reference',
+        icon: 'lucide:list'
       },
 
       // THE SECOND SOURCE'S OWN PART, in the same list — the row is filtered by
@@ -1426,7 +1361,7 @@ export default defineAppConfig({
               'fr-FR': 'URL et versions',
               'pt-PT': 'URLs e versões'
             },
-            to: '/concepts/urls-and-versions'
+            to: '/sources/versions#how-urls-are-built'
           },
           demo: {
             type: 'code',
@@ -1545,7 +1480,7 @@ export default defineAppConfig({
               'fr-FR': 'Comment fonctionne la référence générée',
               'pt-PT': 'Como funciona a referência gerada'
             },
-            to: '/concepts/generated-sections'
+            to: '/content-types/generated-sections'
           },
           demo: {
             type: 'code',
@@ -1678,7 +1613,7 @@ Creates and manages an Acme widget.
               'fr-FR': 'Comment le client fonctionne',
               'pt-PT': 'Como funciona o cliente'
             },
-            to: '/openapi/try-it'
+            to: '/content-types/openapi#the-try-it-client'
           },
           // THE CLIENT ITSELF, not the page it lives on. A frame of that page
           // showed the description and hid the panel — it sits beside the
@@ -1773,7 +1708,7 @@ Creates and manages an Acme widget.
                   'fr-FR': 'Exemples de requête',
                   'pt-PT': 'Exemplos de pedido'
                 },
-                to: '/openapi/request-samples'
+                to: '/content-types/openapi#request-samples'
               }
             }
           }
@@ -1861,7 +1796,7 @@ Creates and manages an Acme widget.
               'fr-FR': 'Lecteurs machine',
               'pt-PT': 'Leitores automáticos'
             },
-            to: '/concepts/machine-readers'
+            to: '/discovery/ai'
           },
           demo: {
             type: 'frame',
@@ -1924,7 +1859,7 @@ Creates and manages an Acme widget.
               'Uma declaração por fonte em vez de uma coleção por versão e repositório.'
           },
           icon: 'lucide:git-branch',
-          to: '/concepts/sources'
+          to: '/sources/overview'
         },
         {
           title: {
@@ -1947,7 +1882,7 @@ Creates and manages an Acme widget.
               'Descobre cada versão ou mantém uma por linha minor ou major; o seletor conserva a tua página.'
           },
           icon: 'lucide:layers',
-          to: '/concepts/urls-and-versions'
+          to: '/sources/versions#how-urls-are-built'
         },
         {
           title: {
@@ -1970,7 +1905,7 @@ Creates and manages an Acme widget.
               'Fallbacks de locale, hreflang e interface sensível à direção; acrescenta RTL sem fork do tema.'
           },
           icon: 'lucide:languages',
-          to: '/concepts/localisation'
+          to: '/sources/languages'
         },
         {
           title: {
@@ -1995,7 +1930,7 @@ Creates and manages an Acme widget.
               'Links mortos, âncoras ausentes e páginas sem tradução param a build ou ficam visíveis nela.'
           },
           icon: 'lucide:shield-check',
-          to: '/concepts/build-checks'
+          to: '/operations/build-checks'
         },
         {
           title: 'shadcn-vue',
@@ -2014,7 +1949,7 @@ Creates and manages an Acme widget.
               'Os componentes são copiados, não importados. Redesenhar um é editar um arquivo.'
           },
           icon: 'lucide:palette',
-          to: '/guides/override-the-theme'
+          to: '/customization/theme#override-the-theme'
         },
         {
           title: {
@@ -2060,7 +1995,7 @@ Creates and manages an Acme widget.
               'llms.txt, Markdown por página e quatro ferramentas MCP sobre o mesmo conteúdo.'
           },
           icon: 'lucide:bot',
-          to: '/concepts/machine-readers'
+          to: '/discovery/ai'
         }
       ],
 

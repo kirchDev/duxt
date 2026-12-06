@@ -3,6 +3,7 @@ title: Load integration contributions only at build time
 description: Keep parsers out of client configuration while Nuxt layers contribute collections and page metadata.
 status: accepted
 date: 2026-11-07
+navigation: false
 ---
 
 # ADR-0014 — Load integration contributions only at build time

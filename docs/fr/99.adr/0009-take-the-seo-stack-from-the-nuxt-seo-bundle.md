@@ -3,6 +3,7 @@ title: Prendre le socle SEO dans le bundle Nuxt SEO
 description: La couche installe @nuxtjs/seo et lui confie les balises de head et les données structurées qu'elle écrivait à la main, ne gardant que les règles qui dépendent des versions et des traductions.
 status: accepted
 date: 2026-09-08
+navigation: false
 ---
 
 ## Contexte

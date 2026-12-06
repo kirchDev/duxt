@@ -27,7 +27,8 @@ import { createJiti } from 'jiti';
 // is a corrupt step output, not merely noise.
 process.removeAllListeners('warning');
 
-const guide = 'https://duxt.app/guides/cache-build-work';
+const guide =
+  'https://duxt.app/operations/deployment#cache-remote-sources-and-og-images';
 const argv = process.argv.slice(2);
 
 if (argv.includes('--help') || argv.includes('-h')) {

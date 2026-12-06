@@ -3,6 +3,7 @@ title: Publicar la capa sin enlaces específicos del propietario
 description: Todo valor por defecto que nombraría un proyecto concreto — repositorio, gestor de incidencias, comunidad, aviso legal — se entrega vacío.
 status: accepted
 date: 2026-09-06
+navigation: false
 ---
 
 ## Contexto

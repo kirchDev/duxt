@@ -117,7 +117,7 @@ describe('every shortcut has a word in every language', () => {
 describe('the documentation names the keys the layer binds', () => {
   // The repository's own documentation, at the workspace root.
   const docsDir = `${root}../../docs`;
-  const page = '02.concepts/12.keyboard-shortcuts.md';
+  const page = '05.customization/4.keyboard-shortcuts.md';
 
   const locales = [
     '',

@@ -3,6 +3,7 @@ title: Die Nuxt-SEO-Module einzeln laden
 description: Die Ebene verzichtet auf das Bündel @nuxtjs/seo und lädt die sieben Module, die sie nutzt, einzeln — denn ab v6 bringt das Bündel Module mit, die llms.txt, Markdown und MCP der Ebene doppeln. Löst ab, wie ADR-0009 sie installiert, nicht welche.
 status: accepted
 date: 2026-10-29
+navigation: false
 ---
 
 ## Kontext

@@ -3,7 +3,9 @@ import type { DuxtTocLink } from '@duxt/utils/page-controls';
 // Under the header below `lg`, where the sidebar head is gone (#197): the
 // reader's scope on the left — section and version, opening the sheet on
 // them — and "On this page" on the right. A page without a scope (the
-// landing page, a page outside every section) draws no bar.
+// landing page, a page outside every section) draws no bar. From `lg` to `xl`
+// the sidebar is back but the contents column is not, so the bar stays with the
+// contents alone.
 const props = defineProps<{ links: DuxtTocLink[] }>();
 
 const { data: navigation } = await useDuxtNavigation();
@@ -27,12 +29,13 @@ const flat = computed(() => {
   <div
     v-if="label"
     data-duxt-context-bar
-    class="sticky top-[calc(3.5rem+1px)] z-40 -mx-4 -mt-8 mb-6 flex items-center gap-2 border-b bg-background/95 px-4 py-2 backdrop-blur-md lg:hidden"
+    class="sticky top-[calc(3.5rem+1px)] z-40 -mx-4 -mt-8 mb-6 flex items-center gap-2 border-b bg-background/95 px-4 py-2 backdrop-blur-md lg:top-[calc(var(--duxt-header-offset)-0.25rem+1px)] lg:z-30 xl:hidden"
+    :class="{ 'lg:hidden': !flat.length }"
   >
     <button
       type="button"
       data-duxt-context-scope
-      class="flex min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm font-medium transition-colors hover:bg-accent"
+      class="flex min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm font-medium transition-colors hover:bg-accent lg:hidden"
       :aria-label="`${$t('duxt.nav.open')}: ${label}`"
       @click="openScope"
     >

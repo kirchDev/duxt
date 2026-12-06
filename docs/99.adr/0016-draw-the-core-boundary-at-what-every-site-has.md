@@ -3,6 +3,7 @@ title: Draw the core boundary at what every site has
 description: A feature leaves the core for its own dependencies or a format only some sites read, never for its size.
 status: accepted
 date: 2026-12-02
+navigation: false
 ---
 
 # ADR-0016 — Draw the core boundary at what every site has

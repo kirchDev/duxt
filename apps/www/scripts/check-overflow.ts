@@ -97,7 +97,7 @@ const ROUTES: { path: string; why: string }[] = [
     why: "#91's own page: a written page whose title is one unbreakable word"
   },
   {
-    path: '/concepts/sources',
+    path: '/checkout/sources/overview',
     why: 'a written page carrying code fences far wider than the column'
   },
   {
@@ -370,7 +370,7 @@ const url = (route: string, query = '') =>
   `http://localhost:${PORT}${route}${query ? `?${query}` : ''}`;
 
 /** A written page with a sidebar and contents, for the layout's own shape. */
-const SHAPE_ROUTE = '/concepts/sources';
+const SHAPE_ROUTE = '/checkout/sources/overview';
 
 /**
  * Where the columns sit on a wide screen (#200). In the wide layout the sidebar

@@ -3,6 +3,7 @@ title: Conserver la recherche par collection de Content comme défaut
 description: Un index unique sur toutes les sources a été mesuré face à la recherche à un index par collection de Content et n'est pas le défaut de la couche ; le hook de build en fait plutôt une couche fournisseur.
 status: accepted
 date: 2026-09-12
+navigation: false
 ---
 
 ## Contexte

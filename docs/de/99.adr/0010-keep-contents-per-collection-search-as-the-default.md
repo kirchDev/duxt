@@ -3,6 +3,7 @@ title: Die Suche pro Collection von Content als Standard behalten
 description: Ein einziger Index über alle Quellen wurde gegen Contents Suche mit einem Index pro Collection gemessen und ist nicht der Standard der Ebene; der Build-Hook macht ihn stattdessen zu einer Provider-Ebene.
 status: accepted
 date: 2026-09-12
+navigation: false
 ---
 
 ## Kontext

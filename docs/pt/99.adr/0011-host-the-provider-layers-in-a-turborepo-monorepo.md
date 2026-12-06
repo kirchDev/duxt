@@ -3,6 +3,7 @@ title: Alojar as camadas fornecedoras num monorepo Turborepo
 description: A camada passa para packages/duxt e o site para apps/www, cada pacote publicado versiona e marca por si como <name>@vX.Y.Z, e a decisão de repositórios próprios registada em #74 e #75 fica substituída.
 status: accepted
 date: 2026-09-15
+navigation: false
 ---
 
 ## Contexto

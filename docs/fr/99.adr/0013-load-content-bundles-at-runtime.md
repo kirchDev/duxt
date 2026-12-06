@@ -3,6 +3,7 @@ title: Charger les bundles de contenu à l’exécution
 description: Restreindre le choix de la reconstruction aux déploiements Node et SQLite qui activent cette exception, après comparaison d’un paquet de contenu et d’une compilation complète.
 status: accepted
 date: 2026-11-04
+navigation: false
 ---
 
 ## Contexte

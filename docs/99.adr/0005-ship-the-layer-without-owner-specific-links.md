@@ -3,6 +3,7 @@ title: Ship the layer without owner-specific links
 description: Every default that would name a specific project — repository, issue tracker, community, imprint — ships empty.
 status: accepted
 date: 2026-09-06
+navigation: false
 ---
 
 ## Context

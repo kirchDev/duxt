@@ -3,6 +3,7 @@ title: Alternative Quellen als Editionen gruppieren
 description: Bestehende Quellen als dieselbe Dokumentation in einer anderen Sprache oder einem anderen Stack markieren, eine Gruppe pro Site.
 status: accepted
 date: 2026-12-03
+navigation: false
 ---
 
 # ADR-0015 — Alternative Quellen als Editionen gruppieren

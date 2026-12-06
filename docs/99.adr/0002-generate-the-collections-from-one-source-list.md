@@ -3,6 +3,7 @@ title: Generate the collections from one source list
 description: Compute Content collections from a compact sources list at config load time instead of having consumers declare them.
 status: accepted
 date: 2026-09-06
+navigation: false
 ---
 
 ## Context

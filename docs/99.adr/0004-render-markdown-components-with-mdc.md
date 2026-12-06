@@ -3,6 +3,7 @@ title: Render Markdown components with MDC
 description: Use Content's own MDC syntax for components inside Markdown rather than adopting MDX.
 status: accepted
 date: 2026-09-06
+navigation: false
 ---
 
 ## Context

@@ -3,6 +3,7 @@ title: Agrupar fuentes alternativas como ediciones
 description: Marcar fuentes existentes como la misma documentación en otro lenguaje o stack, un grupo por sitio.
 status: accepted
 date: 2026-12-03
+navigation: false
 ---
 
 # ADR-0015 — Agrupar fuentes alternativas como ediciones

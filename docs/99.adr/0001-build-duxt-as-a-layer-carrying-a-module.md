@@ -3,6 +3,7 @@ title: Build duxt as a layer carrying a module
 description: Distribute the theme as a Nuxt layer whose root is the package, rather than as a starter template.
 status: accepted
 date: 2026-09-06
+navigation: false
 ---
 
 ## Context

@@ -3,6 +3,7 @@ title: Cargar paquetes de contenido en tiempo de ejecución
 description: Limitar la reconstrucción como único camino para despliegues Node y SQLite que opten por ello, tras comparar un empaquetado de contenido con una compilación completa.
 status: accepted
 date: 2026-11-04
+navigation: false
 ---
 
 ## Contexto

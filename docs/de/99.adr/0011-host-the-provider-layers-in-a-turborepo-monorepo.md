@@ -3,6 +3,7 @@ title: Die Provider-Ebenen in einem Turborepo-Monorepo führen
 description: Die Ebene zieht nach packages/duxt und die Website nach apps/www, jedes veröffentlichte Paket versioniert und taggt für sich als <name>@vX.Y.Z, und die in #74 und #75 festgehaltene Entscheidung für eigene Repositories ist abgelöst.
 status: accepted
 date: 2026-09-15
+navigation: false
 ---
 
 ## Kontext

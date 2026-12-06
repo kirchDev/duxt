@@ -3,6 +3,7 @@ title: Übersetzungen als eigene Collections ausliefern
 description: Einer Quelle eine Locale-Dimension hinzufügen statt dem Content-Pfad ein Locale-Segment.
 status: accepted
 date: 2026-09-06
+navigation: false
 ---
 
 ## Kontext

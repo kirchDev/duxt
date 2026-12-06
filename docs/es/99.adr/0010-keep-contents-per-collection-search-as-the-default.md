@@ -3,6 +3,7 @@ title: Mantener la búsqueda por colección de Content como predeterminada
 description: Un único índice sobre todas las fuentes se midió frente a la búsqueda de un índice por colección de Content y no es el valor predeterminado de la capa; el hook de compilación lo convierte en una capa proveedora.
 status: accepted
 date: 2026-09-12
+navigation: false
 ---
 
 ## Contexto
