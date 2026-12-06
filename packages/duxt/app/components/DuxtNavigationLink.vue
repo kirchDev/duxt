@@ -3,7 +3,14 @@ import type { ContentNavigationItem } from '@nuxt/content';
 
 // A leaf in the docs tree. Nested groups recurse back into DuxtNavigation, so
 // a folder inside a folder keeps working without a second component.
-defineProps<{ item: ContentNavigationItem }>();
+const props = withDefaults(
+  defineProps<{
+    item: ContentNavigationItem;
+    /** Its level in the tree, `1` at the top; deeper entries step in. */
+    depth?: number;
+  }>(),
+  { depth: 1 }
+);
 
 const path = useDuxtPath();
 const localeLink = useDuxtLink();
@@ -13,24 +20,43 @@ const localeLink = useDuxtLink();
 const duxt = useDuxtConfig();
 const iconOf = (item: ContentNavigationItem) =>
   resolvePageIcon(item, menuLinks(duxt.sections ?? []), duxt.pageIcon);
+
+// Deeper entries step in on the same line; the step matches `DuxtNavigation`.
+const indent = computed(() =>
+  props.depth > 1
+    ? { paddingInlineStart: `${0.5 + (props.depth - 1) * 0.875}rem` }
+    : {}
+);
 </script>
 
 <template>
   <!-- An entry lies on its level's line with a segment of its own, the way
        the contents list draws one: transparent, so the muted line shows
        through, and `primary` on the current page (#239). -->
-  <DuxtNavigation v-if="item.children?.length" :items="[item]" />
+  <DuxtNavigation
+    v-if="item.children?.length"
+    :items="[item]"
+    :depth="props.depth"
+  />
 
   <NuxtLink
     v-else
     :to="localeLink(item.path)"
     :aria-current="path === item.path ? 'page' : undefined"
-    class="-ms-px flex items-center gap-2 rounded-e-md border-s px-2 py-1.5 leading-5 transition-colors"
-    :class="
+    :style="indent"
+    class="-ms-px flex items-center gap-2 border-s px-2 py-1.5 leading-5 transition-colors"
+    :class="[
       path === item.path
-        ? 'border-primary font-medium text-primary'
-        : 'border-transparent text-muted-foreground hover:bg-accent hover:text-foreground'
-    "
+        ? 'font-medium text-primary'
+        : 'text-muted-foreground hover:text-foreground',
+      // Only the first level lies on the group's line; deeper levels step in
+      // without one, and colour alone marks the current page.
+      props.depth > 1
+        ? 'border-transparent'
+        : path === item.path
+          ? 'border-primary'
+          : 'border-transparent hover:border-primary/60'
+    ]"
   >
     <Icon v-if="iconOf(item)" :name="iconOf(item)!" class="size-4 shrink-0" />
     <!-- Truncated, not wrapped, and the reason is the active state: `font-medium`

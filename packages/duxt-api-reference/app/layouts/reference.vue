@@ -83,7 +83,7 @@ const headerOffset = '3.75rem';
         <!-- A flex column rather than one scrolling box: the head stays put
              and only the tree under it scrolls. -->
         <div
-          class="sticky top-[var(--duxt-header-offset)] flex h-[calc(100vh-var(--duxt-header-offset))] flex-col py-8"
+          class="sticky top-[var(--duxt-header-offset)] flex h-[calc(100vh-var(--duxt-header-offset))] flex-col pt-8"
         >
           <DuxtSidebar :label="$t('duxt.openapi.endpoints')" />
         </div>

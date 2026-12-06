@@ -466,22 +466,15 @@ try {
   await page.goto(`${origin}/reference/configuration`);
   await hydrated(page);
   await opened('Reference', 'Get started');
-  // #239: the sections fold on their own — opening one leaves the other
-  // open — while below them one folder per level stays open: opening a
-  // folder folds its open sibling.
-  const getStarted = group('/getting-started').getByRole('button', {
-    name: 'Get started',
-    exact: true
-  });
-  await getStarted.click();
-  await opened('Get started', 'Concepts');
-  assert.equal(
-    await group('/reference')
-      .getByRole('button', { name: 'Reference', exact: true })
-      .getAttribute('data-state'),
-    'open',
-    'Opening a section leaves the open section beside it open'
-  );
+  // The sections are an accordion: opening one folds the open one. Below
+  // them the same rule holds per level (#239): opening a folder folds its
+  // open sibling.
+  const sectionButton = (to: string, name: string) =>
+    group(to).getByRole('button', { name, exact: true });
+  await sectionButton('/getting-started', 'Get started').click();
+  await opened('Get started', 'Reference');
+  await sectionButton('/reference', 'Reference').click();
+  await opened('Reference', 'Get started');
   const folders = group('/reference').locator(
     ':scope [data-duxt-navigation-folder] > [data-state] > button'
   );
@@ -540,10 +533,20 @@ try {
     const folder = sidebar.querySelector(
       '[data-duxt-sidebar-group="/reference"] [data-duxt-navigation-folder] > [data-state] > button'
     );
+    // One line per group, however deep the page: no list between the
+    // current page and the group draws a line of its own.
+    const lines: string[] = [];
+    for (
+      let list = current.closest('ul');
+      list && list.closest('[data-duxt-sidebar-group]');
+      list = list.parentElement?.closest('ul') ?? null
+    )
+      if (style(list)?.borderInlineStartWidth === '1px')
+        lines.push(list.className);
     return {
       segment: style(current)?.borderInlineStartColor,
       primary,
-      line: style(current.closest('ul'))?.borderInlineStartWidth,
+      lines: lines.length,
       heading: style(heading)?.fontWeight,
       folder: style(folder)?.fontWeight
     };
@@ -553,7 +556,11 @@ try {
     drawn.primary,
     'The current page lights its segment'
   );
-  assert.equal(drawn.line, '1px', "The current page sits on its level's line");
+  assert.equal(
+    drawn.lines,
+    1,
+    `The current page sits on its group's one line: ${JSON.stringify(drawn)}`
+  );
   assert.ok(
     Number(drawn.folder) < Number(drawn.heading),
     `A folder below a section reads as an entry: ${JSON.stringify(drawn)}`
@@ -578,7 +585,7 @@ try {
         : true
     };
   });
-  assert.match(foot.text ?? '', /^duxt v\d/, 'The sidebar names the layer');
+  assert.match(foot.text ?? '', /duxt v\d/, 'The sidebar names the layer');
   assert.ok(foot.below, 'The version sits below the tree, outside its scroll');
   assert.ok(!foot.footer, 'The footer leaves the version to the sidebar');
   // #239, review round 1: the API reference's layout draws the same sidebar
@@ -600,7 +607,7 @@ try {
   );
   await page.setViewportSize({ width: 1280, height: 800 });
   console.log(
-    'Sidebar (#239): sections fold on their own, one folder open per level below them, the current page lights its segment on the line, and the version sits at the foot.'
+    'Sidebar (#239): sections fold as an accordion, one folder open per level below them, the current page lights its segment on the line, and the version sits at the foot.'
   );
   // #219: the demo's row repeats its pages in menus, and its areas live in
   // collections beside the overview's tree. Each place is one group, and every

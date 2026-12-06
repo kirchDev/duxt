@@ -47,11 +47,16 @@ const props = withDefaults(
      * The tree hangs under a group heading of the sidebar (#239): its
      * top-level entries are that group's children, drawn on the group's line,
      * and opening one of its folders folds the open sibling. Without it the
-     * top-level folders are the groups themselves and fold independently.
+     * top-level folders are the groups themselves, drawn as headings.
      */
     nested?: boolean;
+    /**
+     * The level of the top entries, `1` at the top: a folder's entries are
+     * drawn one level in. Set by the tree itself as it recurses.
+     */
+    depth?: number;
   }>(),
-  { collapsible: true, nested: false }
+  { collapsible: true, nested: false, depth: 1 }
 );
 
 const path = useDuxtPath();
@@ -65,6 +70,12 @@ const iconOf = (item: ContentNavigationItem) =>
 const contains = (item: ContentNavigationItem): boolean =>
   path.value === item.path ||
   Boolean(item.children?.some((child) => contains(child)));
+
+// Every level lies on the group's one line, the way the contents list nests
+// (#239): a sub-level draws no line of its own, it only steps its entries
+// further in. `depth` is the level of this instance's top entries.
+const indent = (level: number) =>
+  level > 1 ? { paddingInlineStart: `${0.5 + (level - 1) * 0.875}rem` } : {};
 
 const inherited = inject(treeKey, null);
 const tree = inherited ?? ownTree();
@@ -133,12 +144,12 @@ function isOpen(item: ContentNavigationItem) {
 /**
  * Opening a folder folds its open sibling — one open folder per level, so the
  * tree does not keep growing as the reader explores (#239). The groups at the
- * top are exempt: they are the sections, and each folds on its own.
+ * top follow the same rule, like the section groups do.
  */
 function setOpen(item: ContentNavigationItem, value: boolean) {
   const folder = item.path ?? '';
   const next = { ...tree.open.value, [folder]: value };
-  if (value && !isGroup(item)) {
+  if (value) {
     const parent = tree.parent(folder);
     for (const other of Object.keys(next)) {
       if (other !== folder && tree.parent(other) === parent)
@@ -187,7 +198,7 @@ function setOpen(item: ContentNavigationItem, value: boolean) {
           </p>
           <ul class="mt-0.5 ms-3.5 space-y-0.5 border-s">
             <li v-for="child in item.children" :key="child.path">
-              <DuxtNavigationLink :item="child" />
+              <DuxtNavigationLink :item="child" :depth="props.depth" />
             </li>
           </ul>
         </template>
@@ -201,12 +212,14 @@ function setOpen(item: ContentNavigationItem, value: boolean) {
                its parent, on the parent's line, set apart from the heading by
                weight and colour as well (#239). -->
           <UiCollapsibleTrigger
-            class="group flex w-full cursor-pointer items-center gap-2 px-2 py-1.5 transition-colors hover:bg-accent"
+            class="group flex w-full cursor-pointer items-center gap-2 px-2 py-1.5 transition-colors"
+            :style="isGroup(item) ? undefined : indent(props.depth)"
             :class="
               isGroup(item)
-                ? 'rounded-md font-medium text-foreground'
+                ? 'rounded-md font-medium text-foreground hover:bg-accent'
                 : [
-                    '-ms-px rounded-e-md border-s border-transparent hover:text-foreground',
+                    '-ms-px border-s border-transparent hover:text-foreground',
+                    { 'hover:border-primary/60': props.depth === 1 },
                     contains(item) ? 'text-foreground' : 'text-muted-foreground'
                   ]
             "
@@ -234,15 +247,23 @@ function setOpen(item: ContentNavigationItem, value: boolean) {
           <UiCollapsibleContent
             class="-m-1 overflow-hidden p-1 data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down"
           >
-            <ul class="mt-0.5 ms-3.5 space-y-0.5 border-s">
+            <!-- A group starts the line; a folder below it stays on it. -->
+            <ul
+              class="mt-0.5 space-y-0.5"
+              :class="{ 'ms-3.5 border-s': isGroup(item) }"
+            >
               <li v-for="child in item.children" :key="child.path">
-                <DuxtNavigationLink :item="child" />
+                <!-- A group's entries start the line; a folder's step in. -->
+                <DuxtNavigationLink
+                  :item="child"
+                  :depth="isGroup(item) ? props.depth : props.depth + 1"
+                />
               </li>
             </ul>
           </UiCollapsibleContent>
         </UiCollapsible>
 
-        <DuxtNavigationLink v-else :item="item" />
+        <DuxtNavigationLink v-else :item="item" :depth="props.depth" />
       </li>
     </ul>
   </component>
