@@ -475,48 +475,50 @@ try {
   await opened('Get started', 'Reference');
   await sectionButton('/reference', 'Reference').click();
   await opened('Reference', 'Get started');
-  const folders = group('/reference').locator(
-    ':scope [data-duxt-navigation-folder] > [data-state] > button'
-  );
-  // Found by title, not by position: opening a folder adds its own folders
-  // to the list and moves every later one.
-  const siblings = await folders.evaluateAll((buttons) => {
-    // Two folders on one level: the same list holds both entries.
-    const level = (button: Element) => button.closest('ul');
-    const first = buttons.find((button) =>
-      buttons.some(
-        (other) => other !== button && level(other) === level(button)
-      )
-    );
-    const second = buttons.find(
-      (other) => other !== first && level(other) === level(first!)
-    );
-    return [first, second].map((button) => button?.textContent?.trim() ?? '');
+  // A first-level page lies on its group's line and lights its segment.
+  const lit = await page.evaluate(() => {
+    const current = document.querySelector(
+      '[data-duxt-sidebar] a[aria-current="page"]'
+    )!;
+    const probe = document.createElement('span');
+    probe.style.color = 'var(--primary)';
+    document.body.append(probe);
+    const primary = getComputedStyle(probe).color;
+    probe.remove();
+    return getComputedStyle(current).borderInlineStartColor === primary;
   });
-  assert.ok(
-    siblings.every(Boolean),
-    'The reference section has two folders on one level'
-  );
-  const [one, two] = siblings.map((name) =>
-    group('/reference').getByRole('button', { name, exact: true })
-  );
-  if ((await one!.getAttribute('data-state')) !== 'open') await one!.click();
-  assert.equal(await one!.getAttribute('data-state'), 'open');
-  await two!.click();
-  await page.waitForFunction(([a, b]) => {
-    const state = (name: string) =>
-      [
-        ...document.querySelectorAll(
-          '[data-duxt-sidebar-group="/reference"] [data-duxt-navigation-folder] > [data-state] > button'
-        )
-      ]
-        .find((button) => button.textContent?.trim() === name)
-        ?.getAttribute('data-state');
-    return state(a!) === 'closed' && state(b!) === 'open';
-  }, siblings);
-  // #239: a nested level is a line, the current page lights its segment in
-  // `primary`, and a folder below a section reads as an entry, not as the
-  // section's heading.
+  assert.ok(lit, 'A first-level page lights its segment on the line');
+  // Deeper levels live in the demo's nested-folder area: the documentation
+  // keeps one level below each section, so this fixture is where a folder
+  // below a group is drawn at all.
+  await page.goto(`${origin}/demo/nesting/harbour/arrival`);
+  await hydrated(page);
+  const nest = group('/demo/nesting');
+  const folderButton = (name: string) =>
+    nest.getByRole('button', { name, exact: true });
+  const folderStates = ([a, b]: [string, string]) =>
+    page.waitForFunction(
+      ([open, shut]) => {
+        const state = (name: string) =>
+          [
+            ...document.querySelectorAll(
+              '[data-duxt-sidebar-group="/demo/nesting"] [data-duxt-navigation-folder] > [data-state] > button'
+            )
+          ]
+            .find((button) => button.textContent?.trim() === name)
+            ?.getAttribute('data-state');
+        return state(open!) === 'open' && state(shut!) === 'closed';
+      },
+      [a, b]
+    );
+  await folderStates(['Harbour', 'Ridge']);
+  // Opening a folder folds its open sibling.
+  await folderButton('Ridge').click();
+  await folderStates(['Ridge', 'Harbour']);
+  await folderButton('Harbour').click();
+  await folderStates(['Harbour', 'Ridge']);
+  // #239: one line per group, a page below a folder steps in without a
+  // segment of its own, and a folder reads as an entry, not as the heading.
   const drawn = await page.evaluate(() => {
     const sidebar = document.querySelector('[data-duxt-sidebar]')!;
     const current = sidebar.querySelector('a[aria-current="page"]')!;
@@ -528,13 +530,11 @@ try {
     const primary = getComputedStyle(probe).color;
     probe.remove();
     const heading = sidebar.querySelector(
-      '[data-duxt-sidebar-group="/reference"] > [data-state] > button'
+      '[data-duxt-sidebar-group="/demo/nesting"] > [data-state] > button'
     );
     const folder = sidebar.querySelector(
-      '[data-duxt-sidebar-group="/reference"] [data-duxt-navigation-folder] > [data-state] > button'
+      '[data-duxt-sidebar-group="/demo/nesting"] [data-duxt-navigation-folder] > [data-state] > button'
     );
-    // One line per group, however deep the page: no list between the
-    // current page and the group draws a line of its own.
     const lines: string[] = [];
     for (
       let list = current.closest('ul');
@@ -551,15 +551,15 @@ try {
       folder: style(folder)?.fontWeight
     };
   });
-  assert.equal(
+  assert.notEqual(
     drawn.segment,
     drawn.primary,
-    'The current page lights its segment'
+    `A page below a folder has no segment: ${JSON.stringify(drawn)}`
   );
   assert.equal(
     drawn.lines,
     1,
-    `The current page sits on its group's one line: ${JSON.stringify(drawn)}`
+    `The current page sits under its group's one line: ${JSON.stringify(drawn)}`
   );
   assert.ok(
     Number(drawn.folder) < Number(drawn.heading),
@@ -745,7 +745,7 @@ try {
   // Moving from one folder to another opens the one arrived in and folds the
   // one left, as section groups do.
   await page.goto(
-    `${origin}/reference/composables/config-and-content/use-duxt-config?fixture-sidebar=folders-open`
+    `${origin}/composables/use-duxt-config?fixture-sidebar=folders-open`
   );
   await hydrated(page);
   const folder = (name: string) =>
@@ -762,9 +762,7 @@ try {
     .getByRole('button', { name: 'Components', exact: true })
     .click();
   await folder('Components').locator('a').first().click();
-  await page.waitForURL((url) =>
-    url.pathname.startsWith('/reference/components')
-  );
+  await page.waitForURL((url) => url.pathname.startsWith('/components'));
   await page.waitForFunction(() => {
     const state = (name: string) =>
       [...document.querySelectorAll('[data-duxt-sidebar] button')]

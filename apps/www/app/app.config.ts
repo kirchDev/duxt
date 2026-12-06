@@ -244,7 +244,7 @@ export default defineAppConfig({
     // One long tree with a bold group per section, rather than a picker:
     // the chapters are a reading order, and a reader sees where each one
     // sits beside the others (#196).
-    sidebar: { sections: 'groups' },
+    sidebar: { sections: 'groups', pageIcons: false },
 
     // THE DOCUMENTATION SOURCE'S OWN ROW, and it is written out because the
     // layer's default row assumes the section names it ships. These are this
@@ -305,6 +305,83 @@ export default defineAppConfig({
         },
         to: '/reference',
         icon: 'lucide:list'
+      },
+      {
+        label: {
+          'en-GB': 'Components',
+          'de-DE': 'Komponenten',
+          'es-ES': 'Componentes',
+          'fr-FR': 'Composants',
+          'pt-PT': 'Componentes'
+        },
+        to: '/components',
+        icon: 'lucide:component'
+      },
+      {
+        label: {
+          'en-GB': 'MDC components',
+          'de-DE': 'MDC-Komponenten',
+          'es-ES': 'Componentes MDC',
+          'fr-FR': 'Composants MDC',
+          'pt-PT': 'Componentes MDC'
+        },
+        to: '/mdc-components',
+        icon: 'lucide:blocks'
+      },
+      {
+        label: {
+          'en-GB': 'Composables',
+          'de-DE': 'Composables',
+          'es-ES': 'Composables',
+          'fr-FR': 'Composables',
+          'pt-PT': 'Composables'
+        },
+        to: '/composables',
+        icon: 'lucide:function-square'
+      },
+      {
+        label: {
+          'en-GB': 'Devtools',
+          'de-DE': 'Devtools',
+          'es-ES': 'Devtools',
+          'fr-FR': 'Devtools',
+          'pt-PT': 'Devtools'
+        },
+        to: '/devtools',
+        icon: 'lucide:wrench'
+      },
+      {
+        label: {
+          'en-GB': 'API reference',
+          'de-DE': 'API-Referenz',
+          'es-ES': 'Referencia de la API',
+          'fr-FR': 'Référence de l’API',
+          'pt-PT': 'Referência da API'
+        },
+        to: '/openapi',
+        icon: 'lucide:plug'
+      },
+      {
+        label: {
+          'en-GB': 'Bruno collections',
+          'de-DE': 'Bruno-Collections',
+          'es-ES': 'Colecciones Bruno',
+          'fr-FR': 'Collections Bruno',
+          'pt-PT': 'Coleções Bruno'
+        },
+        to: '/bruno',
+        icon: 'lucide:send'
+      },
+      {
+        label: {
+          'en-GB': 'Changelog',
+          'de-DE': 'Changelog',
+          'es-ES': 'Registro de cambios',
+          'fr-FR': 'Journal des versions',
+          'pt-PT': 'Registo de alterações'
+        },
+        to: '/changelog',
+        icon: 'lucide:tag'
       },
       {
         // After the reference rather than among the guides: each page here
@@ -531,6 +608,16 @@ export default defineAppConfig({
               },
               {
                 label: menuText(
+                  'Nested folders',
+                  'Verschachtelte Ordner',
+                  'Carpetas anidadas',
+                  'Dossiers imbriqués',
+                  'Pastas aninhadas'
+                ),
+                to: '/demo/nesting'
+              },
+              {
+                label: menuText(
                   'Versions',
                   'Versionen',
                   'Versiones',
@@ -745,6 +832,17 @@ export default defineAppConfig({
                 ),
                 to: '/demo/diagrams',
                 icon: 'lucide:workflow'
+              },
+              {
+                label: menuText(
+                  'Nested folders',
+                  'Verschachtelte Ordner',
+                  'Carpetas anidadas',
+                  'Dossiers imbriqués',
+                  'Pastas aninhadas'
+                ),
+                to: '/demo/nesting',
+                icon: 'lucide:folder-tree'
               }
             ]
           },
@@ -1601,7 +1699,7 @@ Creates and manages an Acme widget.
               'fr-FR': 'Comment le client fonctionne',
               'pt-PT': 'Como funciona o cliente'
             },
-            to: '/reference/openapi/try-it'
+            to: '/openapi/try-it'
           },
           // THE CLIENT ITSELF, not the page it lives on. A frame of that page
           // showed the description and hid the panel — it sits beside the
@@ -1696,7 +1794,7 @@ Creates and manages an Acme widget.
                   'fr-FR': 'Exemples de requête',
                   'pt-PT': 'Exemplos de pedido'
                 },
-                to: '/reference/openapi/request-samples'
+                to: '/openapi/request-samples'
               }
             }
           }
@@ -1960,7 +2058,7 @@ Creates and manages an Acme widget.
               'Barra lateral, breadcrumbs, índice e ligações anterior ou seguinte partilham uma árvore.'
           },
           icon: 'lucide:route',
-          to: '/reference/components/navigation'
+          to: '/components'
         },
         {
           title: {

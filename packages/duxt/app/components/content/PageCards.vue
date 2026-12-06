@@ -13,7 +13,7 @@ const { data: navigation } = await useDuxtNavigation();
 const base = computed(() => props.path ?? path.value);
 
 // Anywhere in the tree, and never the page the cards sit on: a group's
-// overview names its folder (`::page-cards{path="/reference/components"}`)
+// overview names its folder (`::page-cards{path="/components"}`)
 // now that a folder has no index page to stand on (#223), and the overview
 // is one of that folder's children.
 const items = computed(() =>
