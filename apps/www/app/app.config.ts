@@ -219,6 +219,42 @@ export default defineAppConfig({
         to: '/getting-started',
         icon: 'lucide:rocket'
       },
+      // THE RELEASES UP TO 0.14 have these three folders, and no edition after
+      // them does. The sidebar draws only the sections an edition has, so each
+      // reader sees one set. They go once those releases are no longer published.
+      {
+        label: {
+          'en-GB': 'Concepts',
+          'de-DE': 'Konzepte',
+          'es-ES': 'Conceptos',
+          'fr-FR': 'Concepts',
+          'pt-PT': 'Conceitos'
+        },
+        to: '/concepts',
+        icon: 'lucide:compass'
+      },
+      {
+        label: {
+          'en-GB': 'Guides',
+          'de-DE': 'Anleitungen',
+          'es-ES': 'Guías',
+          'fr-FR': 'Guides',
+          'pt-PT': 'Guias'
+        },
+        to: '/guides',
+        icon: 'lucide:book-open'
+      },
+      {
+        label: {
+          'en-GB': 'Add-ons',
+          'de-DE': 'Add-ons',
+          'es-ES': 'Complementos',
+          'fr-FR': 'Extensions',
+          'pt-PT': 'Extensões'
+        },
+        to: '/add-ons',
+        icon: 'lucide:puzzle'
+      },
       {
         label: {
           'en-GB': 'Writing pages',
