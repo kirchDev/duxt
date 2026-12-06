@@ -86,8 +86,12 @@ watch(
             />
           </UiCollapsibleTrigger>
 
-          <UiCollapsibleContent class="mt-0.5">
-            <DuxtNavigation :items="group.items" />
+          <!-- Animated like every folder below it (#239); see
+               `DuxtNavigation` for the clip and its margin. -->
+          <UiCollapsibleContent
+            class="-m-1 overflow-hidden p-1 data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down"
+          >
+            <DuxtNavigation class="mt-0.5" :items="group.items" nested />
           </UiCollapsibleContent>
         </UiCollapsible>
 
@@ -102,7 +106,7 @@ watch(
             />
             <span class="truncate">{{ group.section.label }}</span>
           </p>
-          <DuxtNavigation class="mt-0.5" :items="group.items" />
+          <DuxtNavigation class="mt-0.5" :items="group.items" nested />
         </template>
       </li>
     </ul>
