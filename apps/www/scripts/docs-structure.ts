@@ -7,10 +7,11 @@
  *
  * - every former index URL answers with a 301 to its folder's FIRST page, the
  *   exact URL computed here from the files (numbered order, into the first
- *   subfolder), not taken from the `redirectFrom` that is supposed to say it;
+ *   subfolder), not taken from the `redirectFrom` that is supposed to say it —
+ *   or serves, where the folder became one page at the same URL;
  * - every other page path the documentation had before still serves, or
  *   answers with a 301 to the page whose `redirectFrom` claims it;
- * - the sidebar draws each folder as a heading titled by its own
+ * - the sidebar draws each section's folder as a group titled like its own
  *   `.navigation.yml`, no entry repeats the heading it sits under, and no entry
  *   links to a former index URL.
  *
@@ -109,6 +110,17 @@ function moved(root: string, directory = root, url = '') {
   return found;
 }
 
+/** Every page URL the files of one tree serve. */
+function served(root: string, directory = root, url = ''): string[] {
+  return entries(directory).flatMap((entry) => {
+    if (directory === root && entry.name in TREES) return [];
+    const next = `${url}/${segment(entry.name)}`;
+    return entry.isDirectory()
+      ? served(root, join(directory, entry.name), next)
+      : [next];
+  });
+}
+
 async function inBatches<T>(
   items: T[],
   size: number,
@@ -132,21 +144,30 @@ export async function checkDocsStructure(page: Page, origin: string) {
   for (const [tree, lead] of Object.entries(TREES)) {
     const root = join(docs, tree);
     const byUrl = folders(root);
-    // A former URL that moved — the reference's folders became sections of
-    // their own — is claimed by the page it moved to.
+    // A former URL that moved is claimed by the page it moved to.
     const movedTo = moved(root);
+    // A folder of small pages that became one page keeps its URL.
+    const own = new Set(served(root));
     assert.deepEqual(
       [...formerIndexes].filter(
-        (path) => !byUrl.has(path) && !movedTo.has(path)
+        (path) => !byUrl.has(path) && !movedTo.has(path) && !own.has(path)
       ),
       [],
-      `${tree || 'en'}: every former index URL is a folder, or moved`
+      `${tree || 'en'}: every former index URL is a folder, a page, or moved`
     );
     const base = `${origin}${lead}${EDITION}`;
 
     // Redirects, to the exact first page — or to the page it moved to.
     await inBatches([...formerIndexes], 6, async (path) => {
       const response = await fetch(`${base}${path}`, { redirect: 'manual' });
+      if (own.has(path)) {
+        assert.equal(
+          response.status,
+          200,
+          `${lead}${EDITION}${path} serves the page its folder became`
+        );
+        return;
+      }
       const expected = `${lead}${EDITION}${
         byUrl.has(path)
           ? firstPage(byUrl.get(path)!.directory, path)
@@ -256,14 +277,16 @@ export async function checkDocsStructure(page: Page, origin: string) {
         }))
       );
     const expected = [...byUrl]
-      .filter(([url]) => url.startsWith('/reference/'))
+      // The decision records are reached from their log, not the sidebar.
+      .filter(([url]) => url !== '/adr')
       .map(([, folder]) => folder.title);
+    assert.ok(expected.length, `${tree || 'en'}: the docs have sections`);
     assert.deepEqual(
       expected.filter(
-        (title) => !drawn.some((heading) => heading.title === title)
+        (title) => !groups.some((heading) => heading.title === title)
       ),
       [],
-      `${tree || 'en'}: the sidebar draws every reference folder by its .navigation.yml title (${drawn.map((heading) => heading.title).join(', ')})`
+      `${tree || 'en'}: the sidebar draws every section by its .navigation.yml title (${groups.map((heading) => heading.title).join(', ')})`
     );
     for (const heading of [...groups, ...drawn]) {
       assert.ok(
@@ -276,9 +299,10 @@ export async function checkDocsStructure(page: Page, origin: string) {
       );
     }
     assert.deepEqual(
-      [...links].filter((link) =>
-        formerIndexes.has(link.slice(`${lead}${EDITION}`.length))
-      ),
+      [...links].filter((link) => {
+        const path = link.slice(`${lead}${EDITION}`.length);
+        return formerIndexes.has(path) && !own.has(path);
+      }),
       [],
       `${tree || 'en'}: no sidebar entry is a former index URL`
     );
