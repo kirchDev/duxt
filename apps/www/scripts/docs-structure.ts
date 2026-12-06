@@ -143,37 +143,65 @@ export async function checkDocsStructure(page: Page, origin: string) {
     await page.goto(`${base}/reference/configuration?fixture-sidebar=fixed`);
     await hydrated(page);
     await page.locator('[data-duxt-sidebar-group]').first().waitFor();
-    const closed = page.locator(
-      '[data-duxt-sidebar] [data-duxt-navigation-folder] button[data-state="closed"]'
+    // One folder at a time, in reading order: below a group only one folder
+    // per level stays open (#239), so the tree cannot be unfolded all at
+    // once. Each folder is read while it is open and marked, and the next
+    // unread one is a child of it before it is a sibling, so nothing is folded
+    // away before it has been read.
+    const unread = page.locator(
+      '[data-duxt-sidebar] [data-duxt-navigation-folder]:not([data-check-read]) > [data-state] > button'
     );
-    for (let round = 0; round < 50 && (await closed.count()); round++)
-      await closed.first().click();
+    const drawn: { title: string; entries: string[] }[] = [];
+    // Every destination the sidebar offers, gathered at each step: opening a
+    // folder folds its sibling and unmounts that folder's links, so a read
+    // after the walk would see only the last branch (review of #239).
+    const links = new Set<string>();
+    const gather = async () => {
+      for (const link of await page
+        .locator('[data-duxt-sidebar] a')
+        .evaluateAll((anchors) =>
+          anchors.map(
+            (anchor) => new URL((anchor as HTMLAnchorElement).href).pathname
+          )
+        ))
+        links.add(link);
+    };
+    await gather();
+    for (let round = 0; round < 200 && (await unread.count()); round++) {
+      const button = unread.first();
+      if ((await button.getAttribute('data-state')) !== 'open')
+        await button.click();
+      await button.locator('xpath=../..').locator('ul').first().waitFor();
+      drawn.push(
+        await button.evaluate((trigger) => {
+          const item = trigger.closest('[data-duxt-navigation-folder]')!;
+          item.setAttribute('data-check-read', '');
+          const titleOf = (element: Element) =>
+            element
+              .querySelector('[data-duxt-navigation-title]')
+              ?.textContent?.trim() ?? '';
+          return {
+            title: titleOf(item),
+            entries: [...(item.querySelector('ul')?.children ?? [])].map(
+              (child) => {
+                const folder = child.querySelector(
+                  '[data-duxt-navigation-folder]'
+                );
+                return folder
+                  ? titleOf(folder)
+                  : (child.querySelector('a')?.textContent?.trim() ?? '');
+              }
+            )
+          };
+        })
+      );
+      await gather();
+    }
     assert.equal(
-      await closed.count(),
+      await unread.count(),
       0,
       `${tree || 'en'}: every folder opens`
     );
-    const drawn = await page
-      .locator('[data-duxt-sidebar] [data-duxt-navigation-folder]')
-      .evaluateAll((items) => {
-        const titleOf = (item: Element) =>
-          item
-            .querySelector('[data-duxt-navigation-title]')
-            ?.textContent?.trim() ?? '';
-        return items.map((item) => ({
-          title: titleOf(item),
-          entries: [...(item.querySelector('ul')?.children ?? [])].map(
-            (child) => {
-              const folder = child.querySelector(
-                '[data-duxt-navigation-folder]'
-              );
-              return folder
-                ? titleOf(folder)
-                : (child.querySelector('a')?.textContent?.trim() ?? '');
-            }
-          )
-        }));
-      });
     const groups = await page
       .locator(
         '[data-duxt-sidebar-group]:not(:has([data-duxt-sidebar-group-link]))'
@@ -211,15 +239,8 @@ export async function checkDocsStructure(page: Page, origin: string) {
         `${tree || 'en'}: ${heading.title} does not list itself (${heading.entries.join(', ')})`
       );
     }
-    const links = await page
-      .locator('[data-duxt-sidebar] a')
-      .evaluateAll((anchors) =>
-        anchors.map(
-          (anchor) => new URL((anchor as HTMLAnchorElement).href).pathname
-        )
-      );
     assert.deepEqual(
-      links.filter((link) =>
+      [...links].filter((link) =>
         formerIndexes.has(link.slice(`${lead}${EDITION}`.length))
       ),
       [],

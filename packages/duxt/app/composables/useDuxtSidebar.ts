@@ -51,5 +51,18 @@ export function useDuxtSidebar(
   // in either mode, and the column holds just the picker or the groups (#195).
   const controls = computed(() => visible.value && items.value.length > 1);
 
-  return { items, groups, picker, current, collapsible, visible, controls };
+  // The layer's version at the foot of the column (#239), on unless the site
+  // turns it off. Its own switch: the footer's `poweredBy` stays the footer's.
+  const poweredBy = computed(() => sidebarShowsVersion(duxt));
+
+  return {
+    items,
+    groups,
+    picker,
+    current,
+    collapsible,
+    visible,
+    controls,
+    poweredBy
+  };
 }

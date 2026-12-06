@@ -19,6 +19,14 @@ const poweredBy = computed(() =>
 );
 
 /**
+ * Whether the sidebar beside this footer already names the layer (#239). The
+ * column is drawn from `lg` up only, so the line steps aside there and stays
+ * below it: the version is never dropped, only moved next to the navigation it
+ * describes. A layout without a sidebar provides nothing.
+ */
+const sidebarFoot = inject(duxtSidebarFootKey, undefined);
+
+/**
  * However many the consumer configured — never assumed to be two.
  *
  * Named rather than inlined because the row has to know whether it is empty:
@@ -41,9 +49,14 @@ const legal = computed(() => duxt.footer?.legal ?? []);
        aligning them reads as a ragged column rather than a composition, so the
        stack is centered and takes the order the eye wants: whose site, whose
        copyright, what built it, what the law asks for. -->
-  <footer class="mt-16 border-t">
+  <!-- THE CONTAINER'S WIDTH, RULE INCLUDED (#239). The border sits on the
+       inner row, not on the footer, so the line above it ends where the
+       content above it ends instead of running to the window's edges. -->
+  <footer
+    class="mx-auto mt-16 w-full max-w-(--duxt-container-width) px-4 lg:px-8"
+  >
     <div
-      class="mx-auto flex max-w-(--duxt-container-width) flex-col items-center gap-2 px-4 py-5 text-center text-sm text-muted-foreground sm:flex-row sm:justify-between sm:gap-3 sm:text-start lg:px-8"
+      class="flex flex-col items-center gap-2 border-t py-5 text-center text-sm text-muted-foreground sm:flex-row sm:justify-between sm:gap-3 sm:text-start"
     >
       <!-- Brand and copyright: two centered lines below `sm`, one wrapping row
            above it. Splitting them is the whole reason the stack has four lines
@@ -66,7 +79,11 @@ const legal = computed(() => duxt.footer?.legal ?? []);
            target for one destination, and in a screen reader's link list
            "Powered by duxt v0.0.0" reads as a sentence where a bare "Powered
            by" beside it would read as nothing at all. -->
-      <p v-if="poweredBy" class="sm:flex-1 sm:basis-0 sm:text-center">
+      <p
+        v-if="poweredBy"
+        class="sm:flex-1 sm:basis-0 sm:text-center"
+        :class="{ 'lg:hidden': sidebarFoot }"
+      >
         <a
           :href="poweredBy.to"
           target="_blank"

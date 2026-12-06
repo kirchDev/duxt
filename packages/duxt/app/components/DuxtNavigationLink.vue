@@ -16,17 +16,20 @@ const iconOf = (item: ContentNavigationItem) =>
 </script>
 
 <template>
+  <!-- An entry lies on its level's line with a segment of its own, the way
+       the contents list draws one: transparent, so the muted line shows
+       through, and `primary` on the current page (#239). -->
   <DuxtNavigation v-if="item.children?.length" :items="[item]" />
 
   <NuxtLink
     v-else
     :to="localeLink(item.path)"
     :aria-current="path === item.path ? 'page' : undefined"
-    class="flex items-center gap-2 rounded-md px-2 py-1.5 leading-5 transition-colors"
+    class="-ms-px flex items-center gap-2 rounded-e-md border-s px-2 py-1.5 leading-5 transition-colors"
     :class="
       path === item.path
-        ? 'bg-primary/10 font-medium text-primary'
-        : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+        ? 'border-primary font-medium text-primary'
+        : 'border-transparent text-muted-foreground hover:bg-accent hover:text-foreground'
     "
   >
     <Icon v-if="iconOf(item)" :name="iconOf(item)!" class="size-4 shrink-0" />

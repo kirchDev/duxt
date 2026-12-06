@@ -141,6 +141,7 @@ function component(
     useDuxtVersion: () => ({ switchable: false }),
     useDuxtEdition: () => ({ options: vue.ref([]) }),
     duxtSidebarHeadKey: Symbol('duxt-sidebar-head'),
+    duxtSidebarFootKey: Symbol('duxt-sidebar-foot'),
     useRoute: () => ({ fullPath: '/demo/v1/guide' }),
     buildSheetNavigation: () => ({ entries: [], sections: [] }),
     sectionsInEdition: () => [],

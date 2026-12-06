@@ -25,7 +25,7 @@ const { switchable } = useDuxtVersion();
        to a screen reader's landmark list. -->
   <nav
     data-duxt-sidebar
-    class="flex max-h-full min-h-0 flex-col"
+    class="flex h-full min-h-0 flex-col"
     :aria-label="props.label || undefined"
   >
     <div
@@ -47,6 +47,7 @@ const { switchable } = useDuxtVersion();
     </div>
 
     <div
+      data-duxt-sidebar-tree
       class="min-h-0 flex-1 overflow-y-auto pe-2"
       :class="{
         'border-t pt-4': picker.length || controls || editions.length > 1
@@ -59,5 +60,10 @@ const { switchable } = useDuxtVersion();
         :collapsible="collapsible"
       />
     </div>
+
+    <!-- The layer's version at the foot of the column (#239), at its bottom
+         because the tree above takes the rest of the height. The footer
+         leaves its own line out where this one is drawn. -->
+    <DuxtSidebarFoot />
   </nav>
 </template>
