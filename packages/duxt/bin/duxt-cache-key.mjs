@@ -25,7 +25,8 @@ import { resolve } from 'node:path';
 // not merely noise.
 process.removeAllListeners('warning');
 
-const guide = 'https://duxt.app/operations/deployment#cache-remote-sources-and-og-images';
+const guide =
+  'https://duxt.app/operations/deployment#cache-remote-sources-and-og-images';
 const argv = process.argv.slice(2);
 
 if (argv.includes('--help') || argv.includes('-h')) {
