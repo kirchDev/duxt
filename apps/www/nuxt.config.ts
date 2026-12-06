@@ -84,7 +84,7 @@ const cloudflare = (process.env.NITRO_PRESET ?? '').startsWith('cloudflare');
  * (`.github/workflows/adapters.yml`), which builds this same site against
  * `libsql` and `postgresql` and then probes the endpoints that read the
  * database at runtime. That is the whole mechanism behind the compatibility table in
- * `docs/2.concepts/11.databases.md`: the table says "verified in CI" only for
+ * `docs/02.concepts/11.databases.md`: the table says "verified in CI" only for
  * the adapters this switch is exercised with.
  *
  * It deliberately does NOT cover `d1`, which is the `cloudflare` branch below

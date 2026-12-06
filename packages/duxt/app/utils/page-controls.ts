@@ -28,7 +28,7 @@ import { isNavigationMeta } from '../../build/content/navigation-meta';
  *
  * Every name here is public API the moment it ships — Content drops an
  * undeclared field silently, so `pageSchema` in `sources.ts` is the gate, and
- * `docs/4.reference/3.frontmatter.md` is where an author reads them. Renaming
+ * `docs/04.reference/03.frontmatter.md` is where an author reads them. Renaming
  * one is a breaking change.
  */
 

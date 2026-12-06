@@ -12,7 +12,7 @@
 # as a matrix, so this is the one class of check that does NOT arrive by adding
 # a line to `package.json`.
 #
-# What it defends is the compatibility table in `docs/2.concepts/11.databases.md`
+# What it defends is the compatibility table in `docs/02.concepts/11.databases.md`
 # — the one that says "verified in CI" next to `libsql` and `postgresql`. That
 # claim is true exactly as long as this workflow runs and passes.
 name: Adapters
