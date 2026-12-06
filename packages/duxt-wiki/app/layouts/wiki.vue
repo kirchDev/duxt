@@ -7,6 +7,18 @@ const { data: navigation } = await useDuxtNavigation();
 
 const { items } = useDuxtSection(navigation);
 
+// The column is drawn only when the wiki opts in and there is more than one
+// page to list.
+const column = computed(() => sidebar.value && items.value.length > 1);
+
+// The footer reads this to leave the layer's version to the column's foot
+// (#239). Reactive, because the site can switch the column at runtime.
+const duxt = useDuxtConfig();
+provide(
+  duxtSidebarFootKey,
+  computed(() => column.value && sidebarShowsVersion(duxt))
+);
+
 // The header the sticky columns hang under — `6.5rem` with the section row,
 // less without it. Handed down as a variable so the columns here and the
 // contents column `pages/[...slug].vue` draws all read one value.
@@ -50,15 +62,20 @@ const { headerOffset } = useDuxtSectionRow();
            a column listing the page the reader is already on. It drops out, and
            the content takes the width. -->
       <div
-        v-if="sidebar && items.length > 1"
+        v-if="column"
         data-wiki-sidebar
         data-duxt-sidebar-column
         class="hidden w-56 shrink-0 lg:block"
       >
+        <!-- A flex column, as in the docs layout: the tree scrolls and the
+             layer's version stays at its foot (#239). -->
         <div
-          class="sticky top-[var(--duxt-header-offset)] max-h-[calc(100vh-var(--duxt-header-offset)-1.5rem)] overflow-y-auto py-8 pe-2"
+          class="sticky top-[var(--duxt-header-offset)] flex h-[calc(100vh-var(--duxt-header-offset))] flex-col py-8"
         >
-          <DuxtNavigation :items="items" :label="$t('duxt.nav.docs')" />
+          <div class="min-h-0 flex-1 overflow-y-auto pe-2">
+            <DuxtNavigation :items="items" :label="$t('duxt.nav.docs')" />
+          </div>
+          <DuxtSidebarFoot />
         </div>
       </div>
 

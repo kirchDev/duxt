@@ -33,10 +33,16 @@ provide(DUXT_ASIDE, false);
 
 const { data: navigation } = await useDuxtNavigation();
 
-const { visible, controls } = useDuxtSidebar(navigation);
+const { visible, controls, poweredBy } = useDuxtSidebar(navigation);
 
 // The header reads this to leave search and the version to the sidebar head.
 provide(duxtSidebarHeadKey, controls);
+// The footer reads this to leave the layer's version to the sidebar's foot
+// (#239), wherever the column is drawn.
+provide(
+  duxtSidebarFootKey,
+  computed(() => visible.value && poweredBy.value)
+);
 
 // The header the sticky columns hang under, handed down as a variable so the
 // columns here and the contents column `pages/[...slug].vue` draws read one

@@ -23,3 +23,16 @@ export const duxtSidebarHeadKey: InjectionKey<Ref<boolean>> =
  */
 export const duxtSidebarFootKey: InjectionKey<Ref<boolean>> =
   Symbol('duxt-sidebar-foot');
+
+/**
+ * Whether a sidebar draws the layer's version at its foot (#239): on unless
+ * the site sets `sidebar.poweredBy: false`, and only when the build knows the
+ * version. One rule for `DuxtSidebarFoot`, which draws it, and for the layouts
+ * that tell the footer about it, so the two never disagree.
+ */
+export function sidebarShowsVersion(duxt: {
+  sidebar?: { poweredBy?: boolean };
+  layerVersion?: string;
+}): boolean {
+  return duxt.sidebar?.poweredBy !== false && Boolean(duxt.layerVersion);
+}

@@ -6,9 +6,8 @@
 const props = defineProps<{ label?: string }>();
 
 const { data: navigation } = await useDuxtNavigation();
-const { items, groups, picker, current, collapsible, controls, poweredBy } =
+const { items, groups, picker, current, collapsible, controls } =
   useDuxtSidebar(navigation);
-const duxt = useDuxtConfig();
 // The editions this page is in (#194), above the version: an edition has
 // versions of its own.
 const { options: editions } = useDuxtEdition();
@@ -62,30 +61,9 @@ const { switchable } = useDuxtVersion();
       />
     </div>
 
-    <!-- The layer's version at the foot of the column (#239), beside the
-         navigation it describes rather than at the bottom of the page. Pinned
-         like the head: outside the scrolling box, so a long tree never scrolls
-         it away, and at the column's bottom, because the tree above takes the
-         rest of its height. The footer leaves its own line out where this one is drawn;
-         `sidebar.poweredBy: false` drops this one alone. -->
-    <p
-      v-if="poweredBy"
-      data-duxt-sidebar-foot
-      class="shrink-0 border-t pe-2 pt-3 text-xs text-muted-foreground"
-    >
-      <!-- A real non-breaking space, for the footer's reason: Vue's
-           `condense` drops a whitespace-only text node with a newline in it,
-           and a version belongs to the name it follows. -->
-      <a
-        :href="duxt.layerRepository"
-        target="_blank"
-        rel="noopener"
-        class="px-2 transition-colors hover:text-foreground"
-        ><span class="font-medium text-foreground">duxt</span>&nbsp;<span
-          class="font-mono"
-          >v{{ duxt.layerVersion }}</span
-        ></a
-      >
-    </p>
+    <!-- The layer's version at the foot of the column (#239), at its bottom
+         because the tree above takes the rest of the height. The footer
+         leaves its own line out where this one is drawn. -->
+    <DuxtSidebarFoot />
   </nav>
 </template>

@@ -152,6 +152,21 @@ export async function checkDocsStructure(page: Page, origin: string) {
       '[data-duxt-sidebar] [data-duxt-navigation-folder]:not([data-check-read]) > [data-state] > button'
     );
     const drawn: { title: string; entries: string[] }[] = [];
+    // Every destination the sidebar offers, gathered at each step: opening a
+    // folder folds its sibling and unmounts that folder's links, so a read
+    // after the walk would see only the last branch (review of #239).
+    const links = new Set<string>();
+    const gather = async () => {
+      for (const link of await page
+        .locator('[data-duxt-sidebar] a')
+        .evaluateAll((anchors) =>
+          anchors.map(
+            (anchor) => new URL((anchor as HTMLAnchorElement).href).pathname
+          )
+        ))
+        links.add(link);
+    };
+    await gather();
     for (let round = 0; round < 200 && (await unread.count()); round++) {
       const button = unread.first();
       if ((await button.getAttribute('data-state')) !== 'open')
@@ -180,6 +195,7 @@ export async function checkDocsStructure(page: Page, origin: string) {
           };
         })
       );
+      await gather();
     }
     assert.equal(
       await unread.count(),
@@ -223,15 +239,8 @@ export async function checkDocsStructure(page: Page, origin: string) {
         `${tree || 'en'}: ${heading.title} does not list itself (${heading.entries.join(', ')})`
       );
     }
-    const links = await page
-      .locator('[data-duxt-sidebar] a')
-      .evaluateAll((anchors) =>
-        anchors.map(
-          (anchor) => new URL((anchor as HTMLAnchorElement).href).pathname
-        )
-      );
     assert.deepEqual(
-      links.filter((link) =>
+      [...links].filter((link) =>
         formerIndexes.has(link.slice(`${lead}${EDITION}`.length))
       ),
       [],

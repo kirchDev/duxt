@@ -53,9 +53,7 @@ export function useDuxtSidebar(
 
   // The layer's version at the foot of the column (#239), on unless the site
   // turns it off. Its own switch: the footer's `poweredBy` stays the footer's.
-  const poweredBy = computed(
-    () => duxt.sidebar?.poweredBy !== false && Boolean(duxt.layerVersion)
-  );
+  const poweredBy = computed(() => sidebarShowsVersion(duxt));
 
   return {
     items,

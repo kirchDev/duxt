@@ -2,7 +2,7 @@ import { checkWikiFixtures, WIKI_ROUTES } from './wiki-fixture.ts';
 import { WIKI_DEMO_ROUTES } from './wiki-demo.ts';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { chromium, type Browser } from 'playwright-core';
+import { chromium, type Browser, type Page } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
 import { checkDocsStructure } from './docs-structure.ts';
@@ -17,6 +17,24 @@ let disconnected = 0;
 let requests = 0;
 // The test server observes a request or a closed stream asynchronously, after
 // the page has already redrawn, so a counter is polled rather than read once.
+/**
+ * Where the layer's version is visible (#239): at a sidebar column's foot,
+ * in the footer, or — wrongly — in both.
+ */
+async function versionPlacement(page: Page) {
+  return page.evaluate(() => {
+    const names = (element: Element) =>
+      /duxt\s+v\d/.test(element.textContent ?? '');
+    const visible = (selector: string) =>
+      [...document.querySelectorAll(selector)].filter(
+        (element) => element.checkVisibility() && names(element)
+      ).length;
+    return {
+      foot: visible('[data-duxt-sidebar-column] [data-duxt-sidebar-foot]'),
+      footer: visible('footer a')
+    };
+  });
+}
 async function eventually(condition: () => boolean) {
   const deadline = Date.now() + 5000;
   while (!condition() && Date.now() < deadline)
@@ -62,10 +80,23 @@ try {
         .getByRole('button', { name: 'Show wiki sidebar', exact: true })
         .click();
       await page.locator('[data-wiki-sidebar]').waitFor();
+      // #239: the wiki's own column carries the version at its foot, and the
+      // footer leaves it out while the column is drawn — and takes it back
+      // when the column goes.
+      assert.deepEqual(
+        await versionPlacement(page),
+        { foot: 1, footer: 0 },
+        'With the wiki sidebar the version sits at its foot alone'
+      );
       await page
         .getByRole('button', { name: 'Hide wiki sidebar', exact: true })
         .click();
       assert.equal(await page.locator('[data-wiki-sidebar]').count(), 0);
+      assert.deepEqual(
+        await versionPlacement(page),
+        { foot: 0, footer: 1 },
+        'Without the wiki sidebar the footer names the version'
+      );
       const contents = page.locator('[data-wiki-toc]');
       const summary = contents.locator('summary');
       await summary.focus();
@@ -501,6 +532,24 @@ try {
   assert.match(foot.text ?? '', /^duxt v\d/, 'The sidebar names the layer');
   assert.ok(foot.below, 'The version sits below the tree, outside its scroll');
   assert.ok(!foot.footer, 'The footer leaves the version to the sidebar');
+  // #239, review round 1: the API reference's layout draws the same sidebar
+  // and must tell the footer so; below `lg`, where no column is drawn, the
+  // footer keeps the version.
+  await page.goto(`${origin}/demo/openapi/demo/echoconsignment`);
+  await hydrated(page);
+  await page.locator('[data-duxt-sidebar-foot]').waitFor();
+  assert.deepEqual(
+    await versionPlacement(page),
+    { foot: 1, footer: 0 },
+    'The API reference shows the version once, at the sidebar foot'
+  );
+  await page.setViewportSize({ width: 412, height: 900 });
+  assert.deepEqual(
+    await versionPlacement(page),
+    { foot: 0, footer: 1 },
+    'Below lg the API reference footer names the version'
+  );
+  await page.setViewportSize({ width: 1280, height: 800 });
   console.log(
     'Sidebar (#239): sections fold on their own, one folder open per level below them, the current page lights its segment on the line, and the version sits at the foot.'
   );
