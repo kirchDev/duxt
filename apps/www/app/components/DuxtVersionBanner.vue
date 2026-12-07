@@ -46,7 +46,7 @@ const notice = computed(
 <template>
   <UiAlert
     v-if="isDemo"
-    role="status"
+    role="note"
     data-demo-notice
     class="mb-6 flex items-start gap-2.5 rounded-md border border-s-2 border-s-amber-500 bg-muted/30 px-3 py-2.5"
   >
