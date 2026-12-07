@@ -46,3 +46,8 @@ Instala o duxt, escreve Markdown e volta para a parte de que precisas. Cada tema
 
 ::page-cards{path="/reference"}
 ::
+
+## Sobre o duxt
+
+::page-cards{path="/about"}
+::

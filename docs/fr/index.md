@@ -46,3 +46,8 @@ Installez duxt, écrivez du Markdown, puis revenez pour la partie qu’il vous f
 
 ::page-cards{path="/reference"}
 ::
+
+## À propos de duxt
+
+::page-cards{path="/about"}
+::

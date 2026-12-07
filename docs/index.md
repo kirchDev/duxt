@@ -46,3 +46,8 @@ Install duxt, write Markdown, then come back for the part you need. Each topic i
 
 ::page-cards{path="/reference"}
 ::
+
+## About duxt
+
+::page-cards{path="/about"}
+::

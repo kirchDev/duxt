@@ -145,7 +145,7 @@ The mark is the package name with its first letter bracketed — `[d]uxt` — be
 > [!NOTE]
 > The wordmark is **AI-assisted placeholder artwork** — a stand-in to be replaced at some point, with no fixed timeline. No image generator was involved: it is typeset, not drawn.
 
-Every asset, the colour values, why the icon's brackets are redrawn and the font licensing are in [About duxt → Branding](https://duxt.app/about#branding).
+Every asset, the colour values, why the icon's brackets are redrawn and the font licensing are in [About duxt → Branding](https://duxt.app/about/branding).
 
 > [!IMPORTANT]
 > The layer ships **no** branding. `duxt.logo` is unset by default, so `DuxtBrand` falls back to the consumer's own `duxt.title` beside a generic icon: a site extending duxt shows its own name in the header and footer and its own icon in the tab, never this one. These assets belong to this repository and to `apps/www`, not to the published package.

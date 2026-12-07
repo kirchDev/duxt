@@ -332,16 +332,15 @@ try {
   await page.goto(`${origin}/`);
   await hydrated(page);
   await page.getByRole('button', { name: 'Resources' }).click();
-  const about = page.getByRole('menuitem', { name: /About duxt/ });
-  await about.waitFor();
+  await page.getByRole('menuitem', { name: /Starter template/ }).waitFor();
   const siteLinks = await page
     .locator('a[href^="/"]')
     .evaluateAll((links) => [
       ...new Set(links.map((link) => link.getAttribute('href')!.split('#')[0]!))
     ]);
   assert.ok(
-    siteLinks.some((href) => href.endsWith('/about')),
-    'The navbar links the about page'
+    siteLinks.includes('/sources/overview'),
+    'The landing page links a page the release does not have'
   );
   for (const href of siteLinks) {
     const { status } = await fetch(`${origin}${href}`);
@@ -350,12 +349,25 @@ try {
   // A redirect has no named route, and its link must keep the language.
   const german = await (await fetch(`${origin}/de-DE`)).text();
   assert.match(german, /href="\/de-DE\/sources\/overview"/);
-  await about.click();
-  await page.waitForURL(/\/about$/);
-  await page.getByRole('heading', { level: 1, name: 'About duxt' }).waitFor();
   console.log(
     `Site links: ${siteLinks.length} on the landing page open, unreleased pages included.`
   );
+  // The decision log and the records it links, which the sidebar does not
+  // list, are in a section like every other page: same groups, own one open.
+  for (const path of [
+    '/checkout/adr/decision-log',
+    '/checkout/adr/0001-build-duxt-as-a-layer-carrying-a-module'
+  ]) {
+    await page.goto(`${origin}${path}`);
+    await hydrated(page);
+    const group = page.locator('[data-duxt-sidebar-group$="/adr"]').first();
+    await group.getByRole('link', { name: 'Decision log' }).waitFor();
+    assert.ok(
+      (await page.locator('[data-duxt-sidebar-group$="/about"]').count()) > 0,
+      `${path} keeps the other groups`
+    );
+  }
+  console.log('Decision records: the sidebar keeps its groups on them.');
   // #220: the changelog is built once, and the URLs its per-version copies
   // had answer with a 301 — the same release, or the overview where the
   // changelog has no such page — keeping the reader's locale.
