@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { resolveSources } from '@kirchdev/duxt/sources-resolve';
 import { resolveGeneratedSections } from '@kirchdev/duxt/sections-resolve';
-import { openapiSectionType } from '@kirchdev/duxt/sections-openapi';
+import { openapiSectionType } from '@kirchdev/duxt-api-reference/sections-openapi';
 import type { WikiPage } from '../metadata';
 import { resolveWikiLink, wikiLinkCollections } from '../wikilink-resolution';
 import { wikiTokens } from '../wikilinks';

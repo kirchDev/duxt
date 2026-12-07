@@ -3,7 +3,13 @@ title: Charger les modules Nuxt SEO par leur nom
 description: La couche abandonne le paquet @nuxtjs/seo et charge par leur nom les sept modules qu'elle utilise, car la v6 du paquet ajoute des modules qui doublent le llms.txt, le Markdown et le MCP de la couche. Remplace la manière dont ADR-0009 les installe, pas leur choix.
 status: accepted
 date: 2026-10-29
+navigation: false
 ---
+
+Remplace en partie
+[ADR-0009](/adr/0009-take-the-seo-stack-from-the-nuxt-seo-bundle) : le choix des
+modules et leur configuration restent ; ils sont chargés par nom et non plus par
+le bundle.
 
 ## Contexte
 

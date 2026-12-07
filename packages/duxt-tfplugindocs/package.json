@@ -1,0 +1,58 @@
+{
+  "$schema": "https://www.schemastore.org/package.json",
+  "name": "@kirchdev/duxt-tfplugindocs",
+  "version": "0.14.2",
+  "description": "Terraform and OpenTofu provider docs for duxt: reads the Markdown tfplugindocs generates, with its categories and subcategories.",
+  "keywords": [
+    "docs",
+    "duxt",
+    "nuxt-layer",
+    "opentofu",
+    "terraform",
+    "tfplugindocs"
+  ],
+  "homepage": "https://github.com/kirchDev/duxt/tree/main/packages/duxt-tfplugindocs#readme",
+  "bugs": {
+    "url": "https://github.com/kirchDev/duxt/issues"
+  },
+  "license": "MIT",
+  "author": "Titus Kirch <titus.kirch@kirch.dev>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kirchDev/duxt.git",
+    "directory": "packages/duxt-tfplugindocs"
+  },
+  "files": [
+    "build",
+    "duxt.build.ts",
+    "nuxt.config.ts",
+    "CHANGELOG.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "type": "module",
+  "main": "./nuxt.config.ts",
+  "exports": {
+    ".": "./nuxt.config.ts"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "prepack": "node -e \"require('node:fs').copyFileSync('../../LICENSE', 'LICENSE')\"",
+    "postpack": "node -e \"require('node:fs').rmSync('LICENSE', { force: true })\"",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@kirchdev/duxt": "workspace:*",
+    "vitest": "^5.1.2"
+  },
+  "peerDependencies": {
+    "@kirchdev/duxt": ">=0.15.0 <1",
+    "nuxt": "^4.0.0",
+    "vue": "^3.5.0"
+  },
+  "engines": {
+    "node": ">=24.15.0"
+  }
+}

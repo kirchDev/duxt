@@ -3,6 +3,7 @@ title: Livrer la couche sans liens propres à un propriétaire
 description: Toute valeur par défaut qui nommerait un projet précis — dépôt, gestionnaire de tickets, communauté, mentions légales — est livrée vide.
 status: accepted
 date: 2026-09-06
+navigation: false
 ---
 
 ## Contexte

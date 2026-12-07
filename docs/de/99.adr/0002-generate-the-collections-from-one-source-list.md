@@ -3,6 +3,7 @@ title: Die Collections aus einer Quellenliste erzeugen
 description: Content-Collections zur Ladezeit der Konfiguration aus einer kompakten Quellenliste berechnen, statt Konsumenten sie deklarieren zu lassen.
 status: accepted
 date: 2026-09-06
+navigation: false
 ---
 
 ## Kontext

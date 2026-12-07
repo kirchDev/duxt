@@ -1,9 +1,22 @@
 ---
 title: Die Provider-Ebenen in einem Turborepo-Monorepo führen
-description: Die Ebene zieht nach packages/duxt und die Website nach apps/www, jedes veröffentlichte Paket versioniert und taggt für sich als <name>@vX.Y.Z, und die in #74 und #75 festgehaltene Entscheidung für eigene Repositories ist abgelöst.
+description: 'Die Ebene zieht nach packages/duxt und die Website nach apps/www, jedes veröffentlichte Paket versioniert und taggt für sich als <name>@vX.Y.Z, und die in #74 und #75 festgehaltene Entscheidung für eigene Repositories ist abgelöst.'
 status: accepted
 date: 2026-09-15
+navigation: false
 ---
+
+Löst teilweise ab:
+[ADR-0001](/adr/0001-build-duxt-as-a-layer-carrying-a-module). Die Layer bleibt
+eine Nuxt-Layer mit eigenen Modulen; sie liegt nicht mehr in der Wurzel des
+Repositorys.
+
+::callout{type="info"}
+**Teilweise abgelöst durch**
+[ADR-0018](/adr/0018-release-the-packages-on-one-version-line): Das Monorepo,
+sein Aufbau und die Komponenten-Tags bleiben; die Pakete teilen sich eine
+Versionslinie, und release-me ersetzt release-please.
+::
 
 ## Kontext
 
@@ -63,49 +76,20 @@ bestehende Tag hat die Datei dort. Ein Umzug ins Paket hätte jede frühere
 Ausgabe ohne ihre Release-Seiten gelassen. Der Changelog eines Providers liegt in
 dessen eigenem Verzeichnis; er hat keine Historie zu bewahren.
 
-**duxts eigene tag-basierte Versionierung lernt Komponenten-Tags**, und das muss
-vor dem ersten Release nach dem Umzug landen. `latest`, die Release-Erkennung
-und die Reihenfolge im Umschalter lesen `<name>@vX.Y.Z` wie `vX.Y.Z`; Label und
-URL-Segment zeigen nur die Version; und eine Quelle kann mit `tagComponent` auf
-die Tags eines Pakets eingeschränkt werden, wobei einfache Tags als dessen
-frühere Historie weiter zählen. Ohne das wäre `latest` von `apps/www` nach
-`duxt@v0.5.0` auf `v0.4.0` stehen geblieben, ohne dass ein Build scheitert.
-
-**Über eine Veröffentlichung entscheidet die Registry.** Ein Paket wird
-veröffentlicht, wenn seine Version einen `<component>@v<version>`-Tag hat und npm
-diese Version nicht kennt. Das zentrale `_publish-npm.yml` veröffentlicht die
-Repository-Wurzel und das zentrale `_release-please.yml` reicht nur die Ausgaben
-des Wurzelpakets weiter, deshalb gehören die Veröffentlichungs-Jobs dem
-Repository selbst, bis die zentralen Bodies ein Arbeitsverzeichnis annehmen.
-
 **Provider hängen als Peer von `@kirchdev/duxt` mit weitem Bereich ab,
 `>=0.4.0 <1`**, die Untergrenze dort, wo der Provider zuerst etwas braucht — nie
 `^0.x`, womit jeder Provider bei jedem Minor der Ebene releasen müsste. Das Gate
 des Monorepos beweist die Kompatibilität, und die Untergrenze steigt nur, wenn
 sich der Hook-Vertrag inkompatibel ändert.
 
-**Der Cache von Turborepo ist rein lokal** — kein Remote-Cache, kein Konto, kein
-Token. Gecacht wird eine Aufgabe nur, wo ihre deklarierten Eingaben das Ergebnis
-bestimmen: Bei den Unit-Tests ist das so, Typecheck, Build und jede Prüfung über
-einen Build lösen `latest` gegen ein Remote auf und sind es nicht.
-
 ## Konsequenzen
 
 Die in #74 und #75 festgehaltene Entscheidung für eigene Repositories ist
 abgelöst; diese Issues bauen ihre Provider-Pakete stattdessen hier.
 
-Jeder ebenen-relative Pfad ist umgezogen, und keiner löst sich so auf, wie er
-sich liest — der Umzug ist also nur so gut wie seine Prüfung: das volle Gate, ein
-Workers-Build mit der Routenklassifizierung und das gepackte Tarball, installiert
-in einen Test-Konsumenten.
-
 Eine Änderung am Hook-Vertrag und an seinen Konsumenten landet nun in einem Pull
 Request hinter einem Gate, und die Entwicklungs-Website kann einen Provider als
 Workspace-Abhängigkeit nutzen.
-
-Ein Monorepo, das mit release-please taggt, kann duxt auf seine eigenen Tags
-richten — die Unterstützung präfixierter Tags ist damit eine Funktion für
-Konsumenten, nicht nur eine Bequemlichkeit dieses Repositories.
 
 Pfade in den früheren Einträgen beschreiben die Struktur ihrer Zeit. Sie werden
 nicht umgeschrieben, denn diese Einträge werden nur ergänzt.

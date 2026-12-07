@@ -8,6 +8,7 @@ import {
   type DuxtResolvedSource
 } from '../../build/sources/sources-resolve';
 import { stripFrontmatter } from '../../build/content/frontmatter';
+import { isNavigationMeta } from '../../build/content/navigation-meta';
 
 /**
  * What the four MCP tools know about this site's documentation.
@@ -392,8 +393,11 @@ async function paths(event: H3Event, collection: string): Promise<string[]> {
     )
       .select('path')
       .all();
+    // A folder's `.navigation.yml` is a row, not a page (#223).
     return rows.flatMap((row) =>
-      typeof row.path === 'string' ? [row.path] : []
+      typeof row.path === 'string' && !isNavigationMeta(row.path)
+        ? [row.path]
+        : []
     );
   };
   if (import.meta.dev) return load();
@@ -622,6 +626,44 @@ export const duxtUnknownScope = (prefix: string) => ({
   ],
   isError: true
 });
+
+/**
+ * The sources an `edition` filter leaves (#198): one edition's sources, by the
+ * `slug` it is declared under in `duxt.editions`, or every source when none
+ * was asked for. `undefined` when the site has no such edition, which the tool
+ * reports rather than answering with an empty listing.
+ */
+export function duxtEditionSources(
+  sources: DuxtResolvedSource[],
+  edition: string | undefined
+): DuxtResolvedSource[] | undefined {
+  if (edition === undefined) return sources;
+  const kept = sources.filter((source) => source.edition === edition);
+  return kept.length ? kept : undefined;
+}
+
+/** What a tool says about an edition the site does not have. */
+export const duxtUnknownEdition = (
+  edition: string,
+  sources: DuxtResolvedSource[]
+) => {
+  const known = [
+    ...new Set(sources.map((source) => source.edition).filter(Boolean))
+  ];
+  return {
+    content: [
+      {
+        type: 'text' as const,
+        text:
+          `This site has no edition "${edition}". ` +
+          (known.length
+            ? `Its editions are: ${known.join(', ')}.`
+            : 'It does not group its sources as editions; omit `edition`.')
+      }
+    ],
+    isError: true
+  };
+};
 
 /** What a listing says when handed a cursor it cannot have issued. */
 export const duxtBadCursor = (cursor: string) => ({

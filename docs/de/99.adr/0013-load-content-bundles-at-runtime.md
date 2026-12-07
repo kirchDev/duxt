@@ -3,7 +3,13 @@ title: Content-Bundles zur Laufzeit laden
 description: Den reinen Neubau als Standard für ausdrücklich aktivierte Node- und SQLite-Deployments eingrenzen, gestützt auf den Vergleich eines Content-Packs mit einem vollständigen Build.
 status: accepted
 date: 2026-11-04
+navigation: false
 ---
+
+Löst teilweise ab:
+[ADR-0006](/adr/0006-rebuild-on-a-schedule-rather-than-refresh-at-runtime). Neu
+bauen bleibt der Standard; ein Node-Server mit SQLite darf auf Wunsch
+Content-Bundles zur Laufzeit laden.
 
 ## Kontext
 
@@ -19,58 +25,13 @@ Anwendung gepackt werden können. Der Spike vom 2026-11-04 nutzte `apps/www` bei
 `725534546886f06220f62a99525070ee63978a50`, Node 26.11.1, Nuxt 4.6.2 und
 Content 3.16.2: 96 Collections, 9.603 Dateien und 95 öffentliche Collection-Dumps.
 
-Beide Prozesse liefen aus `apps/www` auf derselben Maschine mit acht CPUs,
-denselben Quellen und installierten Abhängigkeiten. Feste öffentliche Git-Spiegel
-lieferten die entfernten Quellen über isoliertes Loopback-HTTPS; externer
-Netzwerkzugriff war ausgeschaltet. Beide starteten ohne Content-Parse-Datenbank
-oder frühere Templates und parsten alle 9.603 Dateien. Runner-Einrichtung und
-Kopieren der Eingaben lagen außerhalb der Messung. Beide endeten mit Exitcode `0`.
-
 | Messung | Nur Content packen | Vollständiger `nuxt build` |
 | :--- | ---: | ---: |
 | Laufzeit | 110.36 s | 278.54 s |
 | Anteil am vollständigen Build | 39.62% | 100% |
 | Collection-Dumps | 95 | 95 |
 
-Alle 95 komprimierten Collection-Dumps und die Literale von `checksums` und `checksumsStructure` waren byte-identisch. Auch das gesamte `database.compressed.mjs`, `manifest.ts` und `sql_dump.txt` stimmte bytegenau überein; die Manifest-Tabellen enthielten jeweils 96 Einträge.
-
-| File | Bytes | SHA-256 (both runs) |
-| :--- | ----: | :----------------- |
-| `database.compressed.mjs` | 18,747,182 | `e708db643cc47bc0cd742e910124f5cdd63586e9d06fd4c6301a35d871a2bb1f` |
-| `manifest.ts` | 104,380 | `43bd5c30c30e426a117053d9256684aa992c52a9b72493c4af2b95ee1ea8df65` |
-| `sql_dump.txt` | 76,747,454 | `eba31689710dc03ce165dfeb9770c666c7f561083336a7fc1ba85828c334fb00` |
-
-
-Die reine Content-Sequenz lautete:
-
-```js
-import { mkdtemp } from 'node:fs/promises';
-import { join } from 'node:path';
-import { loadNuxt, buildNuxt } from 'nuxt/kit';
-
-const buildDir = await mkdtemp(join(process.cwd(), '.nuxt-pack-'));
-const nuxt = await loadNuxt({
-  cwd: process.cwd(),
-  dev: false,
-  overrides: { buildDir }
-});
-try {
-  nuxt.options._prepare = true;
-  await buildNuxt(nuxt);
-  // Save buildDir/content before disposing the temporary directory.
-} finally {
-  await nuxt.close();
-}
-```
-
-Die Initialisierung der Produktionsmodule und das Parsen waren **abgeschlossen,
-bevor** `_prepare` gesetzt wurde. Früheres Setzen würde das Parsen überspringen;
-ein wiederverwendetes Build-Verzeichnis könnte alte Templates zurückgeben.
-Templates wurden ohne Vite- oder Nitro-Bündelung erzeugt. Der Vergleich führte
-`build` über die installierte Nuxt-CLI aus `apps/www` ohne Konfigurations-Overrides
-aus. Der Spike ergänzte weder einen Produktions-Packer noch einen Runtime-Loader.
-
-`cd apps/www && node node_modules/nuxt/bin/nuxt.mjs build`
+Siehe [die Messung](https://github.com/kirchDev/duxt/blob/dev/apps/www/scripts/content-pack-spike.md).
 
 ## Entscheidung
 

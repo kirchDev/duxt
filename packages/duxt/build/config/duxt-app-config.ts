@@ -20,6 +20,7 @@ import type {
   DuxtSourcesOptions
 } from '../sources/sources-resolve';
 import type { DuxtSectionTypes } from '../sections/sections-resolve';
+import type { DuxtEditions } from '../sources/editions';
 
 /** The build-time half of `app.config`'s `duxt` key. */
 export interface DuxtBuildConfig extends DuxtBuildContribution {
@@ -27,6 +28,8 @@ export interface DuxtBuildConfig extends DuxtBuildContribution {
   sources?: DuxtSource[];
   /** How those sources become URL prefixes. */
   sourceOptions?: DuxtSourcesOptions;
+  /** Sources that are alternatives of each other — see `build/sources/editions.ts`. */
+  editions?: DuxtEditions;
   /**
    * Types a source's `generated` sections may name, beyond the layer's own.
    *
@@ -48,38 +51,15 @@ export interface DuxtBuildConfig extends DuxtBuildContribution {
    */
   title?: string | Record<string, string>;
   /**
-   * The try-it client's code samples — read here for their LANGUAGES only.
-   *
-   * `modules/config.ts` turns the ids into the grammar set the runtime
-   * highlighter loads, so a site pays for the languages its samples use and no
-   * others. The generator functions are irrelevant to the build and are left
-   * alone; only `language` and `id` are looked at.
-   *
-   * Typed structurally rather than as `DuxtRequestSample[]` for the same reason
-   * `title` is not a `DuxtText`: this file is loaded by the build, outside the
-   * Nuxt runtime whose generated types carry that global.
-   */
-  requestSamples?: (string | { id?: string; language?: string })[];
-  /**
-   * Extra grammars to load into the runtime highlighter.
-   *
-   * For `x-codeSamples`: a hand-written sample in the OpenAPI document is
-   * highlighted in the browser like a generated one, but its language cannot be
-   * known here — a remote source has not been cloned yet when this runs, and
-   * `parse` is synchronous, so the samples cannot be coloured at build time
-   * either. A document carrying Ruby samples therefore names `ruby` here, and
-   * pays for that one grammar.
-   */
-  sampleLanguages?: string[];
-  /**
-   * The landing page — read here for the LANGUAGES of its code demos only.
+   * The landing page — read here for the LANGUAGES of its code demos, and for
+   * whether it has an `operation` demo, which needs an integration package.
    *
    * They are highlighted by the same runtime highlighter as the samples, so
    * `modules/config.ts` adds each named language to its grammar set. Typed
-   * structurally for the reason `requestSamples` is.
+   * structurally for the reason `title` is.
    */
   landing?: {
-    showcase?: { demo?: { files?: { language?: string }[] } }[];
+    showcase?: { demo?: { type?: string; files?: { language?: string }[] } }[];
   };
 }
 

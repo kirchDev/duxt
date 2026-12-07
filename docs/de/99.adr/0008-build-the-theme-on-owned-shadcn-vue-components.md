@@ -3,6 +3,7 @@ title: Das Theme auf eigenen shadcn-vue-Komponenten bauen
 description: Die Ebene hält den Quelltext ihrer Interface-Komponenten selbst, statt sie aus einer Komponentenbibliothek oder einem fertigen Dokumentations-Theme zu importieren.
 status: accepted
 date: 2026-09-08
+navigation: false
 ---
 
 ## Kontext

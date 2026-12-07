@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { cn } from '@duxt/lib/utils';
+import { buttonVariants } from '@duxt/components/ui/button';
 /**
  * The one place a version is shown.
  *
@@ -145,36 +147,56 @@ function pathIn(version: { to?: string }) {
          and a <span> is allowed neither — which axe reports and a screen
          reader acts on. -->
     <UiDropdownMenuTrigger as-child>
-      <!-- Built like shadcn's own large sidebar button: a square mark, then
-           two lines, then the chevrons. The VERSION LEADS and the caption sits
-           under it — the reverse of what this was, where the reader met the
-           word "Version" before the number they came to read. The caption is
-           the version's own lifecycle where it has one ("default",
-           "maintenance"), because on a switcher that is the fact worth the
-           second line; the label is what is left when it has none. -->
+      <!-- ONE LINE, THE HEIGHT OF THE SEARCH FIELD ABOVE IT (#221): the same
+           small outline button, so the two controls of the sidebar head read
+           as a pair rather than a field and a card. The VERSION LEADS; the
+           version's lifecycle ("default", "maintenance") follows as a small
+           badge where it has one. Where it has none, "Version" is still read
+           out after the number, so a screen reader hears what it always did —
+           only the eye loses the word it did not need. -->
       <button
         v-if="props.variant === 'block'"
         type="button"
-        class="flex w-full cursor-pointer items-center gap-2 rounded-md border p-2 text-start transition-colors hover:bg-accent"
+        data-duxt-version-trigger
+        :class="
+          cn(
+            buttonVariants({ variant: 'outline', size: 'sm' }),
+            'w-full justify-start font-normal'
+          )
+        "
       >
-        <span
-          class="flex aspect-square size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground"
-        >
-          <Icon name="lucide:git-branch" class="size-4" />
-        </span>
+        <Icon
+          name="lucide:git-branch"
+          class="size-4 shrink-0 text-muted-foreground"
+        />
 
-        <span class="grid min-w-0 flex-1 leading-tight">
-          <span class="truncate font-mono text-sm font-medium">
-            {{ label }}
-          </span>
-          <span class="truncate text-xs text-muted-foreground">
-            {{ (current && caption(current)) ?? $t('duxt.version.label') }}
-          </span>
+        <!-- The NUMBER is what the reader came for, so it keeps its width and
+             the caption gives way: a consumer's caption is free text, and a
+             long one used to take the whole line, leaving the version at zero
+             width and the chevron outside the button (review of #221). The
+             caption shrinks and truncates instead, and its full text stays in
+             the accessible name and in `title`. -->
+        <span
+          data-duxt-version-label
+          class="max-w-[60%] shrink-0 truncate font-mono text-sm font-medium"
+        >
+          {{ label }}
         </span>
+        <UiBadge
+          v-if="current && caption(current)"
+          data-duxt-version-caption
+          variant="secondary"
+          :title="caption(current)"
+          class="min-w-0 shrink justify-start px-1.5 py-0 text-[10px] font-normal"
+        >
+          <span class="truncate">{{ caption(current) }}</span>
+        </UiBadge>
+        <span v-else class="sr-only">{{ $t('duxt.version.label') }}</span>
 
         <Icon
           name="lucide:chevrons-up-down"
-          class="size-4 shrink-0 text-muted-foreground"
+          data-duxt-version-chevron
+          class="ms-auto size-4 shrink-0 text-muted-foreground"
         />
       </button>
 

@@ -1,9 +1,21 @@
 ---
 title: Host the provider layers in a Turborepo monorepo
-description: The layer moves to packages/duxt and the site to apps/www, every published package versions and tags on its own as <name>@vX.Y.Z, and the own-repository decision recorded in #74 and #75 is superseded.
+description: 'The layer moves to packages/duxt and the site to apps/www, every published package versions and tags on its own as <name>@vX.Y.Z, and the own-repository decision recorded in #74 and #75 is superseded.'
 status: accepted
 date: 2026-09-15
+navigation: false
 ---
+
+Partly supersedes [ADR-0001](/adr/0001-build-duxt-as-a-layer-carrying-a-module):
+the layer stays a Nuxt layer carrying its modules; it no longer sits at the
+repository root.
+
+::callout{type="info"}
+**Partly superseded by**
+[ADR-0018](/adr/0018-release-the-packages-on-one-version-line): the monorepo,
+its layout and the component tags stand; the packages share one version line,
+cut by release-me instead of release-please.
+::
 
 ## Context
 
@@ -61,48 +73,20 @@ there. Moving it into the package would have left every earlier edition without
 its release pages. A provider's changelog lives in its own directory; it has no
 history to preserve.
 
-**duxt's own tag-based versioning learns component tags**, and has to land
-before the first release after the move. `latest`, release discovery and the
-switcher's order read `<name>@vX.Y.Z` as they read `vX.Y.Z`; the label and the
-URL segment show the version alone; and a source can name a `tagComponent` to
-restrict itself to one package's tags, plain tags still counting as its earlier
-history. Without it, `apps/www`'s `latest` would have stayed on `v0.4.0` after
-`duxt@v0.5.0` with no build failing.
-
-**Publishing is decided by the registry.** A package is published when its
-version has a `<component>@v<version>` tag and npm does not have that version.
-The central `_publish-npm.yml` publishes the repository root, and the central
-`_release-please.yml` forwards only the root package's outputs, so the publish
-jobs are the repository's own until the central bodies take a working directory.
-
 **Providers peer-depend on `@kirchdev/duxt` with a wide range, `>=0.4.0 <1`**,
 the lower bound being whatever the provider first needs — never `^0.x`, under
 which every provider would have to release on every layer minor. The monorepo's
 gate is what proves compatibility, and the lower bound rises only when the hook
 contract changes incompatibly.
 
-**Turborepo's cache is local only** — no remote cache, no account, no token. A
-task is cached only where its declared inputs determine its result: the unit
-tests are, while the typecheck, the build and every check that reads a build
-resolve `latest` against a remote and are not.
-
 ## Consequences
 
 The "own repository" decision recorded in #74 and #75 is superseded; those
 issues build their provider packages here instead.
 
-Every layer-relative path moved, and none of them resolves the way it reads, so
-the move is only as good as its verification: the full gate, a Workers build
-with the route classification check, and the packed tarball installed into a
-scratch consumer.
-
 A change to the hook contract and to its consumers now lands in one pull request
 behind one gate, and the development site can take a provider as a workspace
 dependency.
-
-A monorepo that tags with release-please can point duxt at its own tags, which
-makes the prefixed-tag support a consumer feature rather than this repository's
-convenience.
 
 Paths in the earlier records describe the layout of their time. They are not
 rewritten, because these records are append-only.

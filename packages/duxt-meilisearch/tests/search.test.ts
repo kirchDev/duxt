@@ -49,3 +49,21 @@ it('uses only the browser key and exact escaped provenance filters, preserving n
   });
   expect(hits).toEqual([record]);
 });
+
+// #198: a record's edition is a filter like its version.
+it('filters on the edition where the scope names one', async () => {
+  let body: { filter?: string } = {};
+  await searchMeilisearch(
+    'install',
+    { host: 'https://search.example', index: 'docs', searchKey: 'k' },
+    [{ source: '/go', edition: 'go', locale: 'en' }],
+    20,
+    async (_input, init) => {
+      body = JSON.parse(String(init?.body));
+      return Response.json({ hits: [] });
+    }
+  );
+  expect(body.filter).toBe(
+    '(source = "/go" AND locale = "en" AND version NOT EXISTS AND edition = "go")'
+  );
+});

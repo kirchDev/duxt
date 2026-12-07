@@ -3,7 +3,15 @@ title: Build duxt as a layer carrying a module
 description: Distribute the theme as a Nuxt layer whose root is the package, rather than as a starter template.
 status: accepted
 date: 2026-09-06
+navigation: false
 ---
+
+::callout{type="info"}
+**Partly superseded by**
+[ADR-0011](/adr/0011-host-the-provider-layers-in-a-turborepo-monorepo): the
+layer stays a Nuxt layer carrying its modules; it no longer sits at the
+repository root.
+::
 
 ## Context
 

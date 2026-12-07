@@ -72,6 +72,7 @@
  */
 @layer {
   :root {
+    --duxt-container-width: 90rem;
     --radius: 0.625rem;
     --background: oklch(1 0 0);
     --foreground: oklch(0.145 0 0);
@@ -200,6 +201,49 @@
   :root:is(.dark),
   .dark {
     color-scheme: dark;
+  }
+}
+
+/* THE CONTAINER WIDTH, one token for every shell: header, section row,
+   announcements, the layouts, the landing bands and the footer all stop at it.
+   A consumer redefines it in their own stylesheet like any other token (#200).
+
+   `none` is the wide layout. The shells then span the window, which already
+   puts the sidebar at the left edge; the rules below finish it where the
+   browser supports style queries on custom properties: the sidebar gets a
+   divider, and the page's own columns move the contents to the right edge
+   while the text keeps its reading width between them. A browser without
+   style queries keeps the text and contents centred together, which is the
+   default shape inside a wider frame. The value itself sits with the other
+   tokens in the anonymous layer above, so a consumer's override wins. */
+/* The landing page stays at the layer's default width under a wide site,
+   unless `duxt.landing.wide` (#222). Queried on <body>, whose container is
+   <html>: only `none` is undone, so a site that chose a length keeps it on
+   the landing page too. A browser without style queries leaves the landing
+   page as wide as the site. `90rem` is the default in the token layer above. */
+@container style(--duxt-container-width: none) {
+  [data-duxt-landing='contained'] body {
+    --duxt-container-width: 90rem;
+  }
+}
+
+/* `duxt.landing.wide` widens the landing page on its own, whatever width the
+   docs use — the stock `90rem` included (review of #222, round 1). */
+[data-duxt-landing='wide'] body {
+  --duxt-container-width: none;
+}
+
+@container style(--duxt-container-width: none) {
+  [data-duxt-sidebar-column] {
+    border-inline-end: 1px solid var(--border);
+  }
+
+  [data-duxt-page-columns] {
+    justify-content: flex-start;
+  }
+
+  [data-duxt-page-columns] > :first-child {
+    margin-inline: auto;
   }
 }
 
@@ -613,4 +657,12 @@ main:has(.duxt-flush-footer) + footer {
 
 ::view-transition-new(root) {
   z-index: 9999;
+}
+
+/* Below `lg` the context bar (#197) pins under the header: an anchor jump
+   lands below both rather than under them. */
+@media (width < 64rem) {
+  html:has([data-duxt-context-bar]) {
+    scroll-padding-block-start: 7rem;
+  }
 }

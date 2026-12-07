@@ -1,9 +1,21 @@
 ---
 title: Héberger les couches fournisseurs dans un monorepo Turborepo
-description: La couche passe dans packages/duxt et le site dans apps/www, chaque paquet publié se versionne et s'étiquette seul en <name>@vX.Y.Z, et la décision de dépôts dédiés consignée dans #74 et #75 est remplacée.
+description: 'La couche passe dans packages/duxt et le site dans apps/www, chaque paquet publié se versionne et s''étiquette seul en <name>@vX.Y.Z, et la décision de dépôts dédiés consignée dans #74 et #75 est remplacée.'
 status: accepted
 date: 2026-09-15
+navigation: false
 ---
+
+Remplace en partie [ADR-0001](/adr/0001-build-duxt-as-a-layer-carrying-a-module)
+: la couche reste une couche Nuxt qui porte ses modules ; elle n’est plus à la
+racine du dépôt.
+
+::callout{type="info"}
+**Remplacé en partie par**
+[ADR-0018](/adr/0018-release-the-packages-on-one-version-line) : le monorepo, sa
+structure et les tags par composant restent ; les paquets partagent une seule
+ligne de versions et release-me remplace release-please.
+::
 
 ## Contexte
 
@@ -64,51 +76,20 @@ fichier à cet endroit. Le déplacer dans le paquet aurait laissé chaque éditi
 antérieure sans ses pages de versions. Le changelog d’un fournisseur vit dans son
 propre répertoire ; il n’a pas d’historique à préserver.
 
-**Le versionnage par tags de duxt apprend les tags par composant**, et doit
-arriver avant la première version qui suit le déménagement. `latest`, la
-découverte des versions et l’ordre du sélecteur lisent `<name>@vX.Y.Z` comme
-`vX.Y.Z` ; le libellé et le segment d’URL n’affichent que la version ; et une
-source peut nommer un `tagComponent` pour se limiter aux tags d’un paquet, les
-tags simples comptant comme son historique antérieur. Sans cela, `latest` dans
-`apps/www` serait resté sur `v0.4.0` après `duxt@v0.5.0` sans qu’aucun build
-n’échoue.
-
-**C’est le registre qui décide d’une publication.** Un paquet est publié quand
-sa version a un tag `<component>@v<version>` et que npm n’a pas cette version.
-Le `_publish-npm.yml` central publie la racine du dépôt et le
-`_release-please.yml` central ne transmet que les sorties du paquet racine : les
-jobs de publication appartiennent donc au dépôt jusqu’à ce que les corps centraux
-acceptent un répertoire de travail.
-
 **Les fournisseurs dépendent en peer de `@kirchdev/duxt` avec une plage large,
 `>=0.4.0 <1`**, la borne inférieure étant ce dont le fournisseur a besoin en
 premier — jamais `^0.x`, qui obligerait chaque fournisseur à publier à chaque
 mineure de la couche. La barrière du monorepo prouve la compatibilité, et la borne
 inférieure ne monte que lorsque le contrat du hook change de façon incompatible.
 
-**Le cache de Turborepo est uniquement local** — pas de cache distant, pas de
-compte, pas de jeton. Une tâche n’est mise en cache que là où ses entrées
-déclarées déterminent son résultat : c’est le cas des tests unitaires ; le
-typecheck, le build et chaque vérification d’un build résolvent `latest` auprès
-d’un distant et ne le sont pas.
-
 ## Conséquences
 
 La décision de dépôts dédiés consignée dans #74 et #75 est remplacée ; ces issues
 construisent leurs paquets fournisseurs ici.
 
-Chaque chemin relatif à la couche a bougé, et aucun ne se résout comme il se lit :
-le déménagement ne vaut donc que par sa vérification — la barrière complète, un
-build Workers avec la vérification du classement des routes, et le tarball
-empaqueté installé dans un consommateur de test.
-
 Un changement du contrat du hook et de ses consommateurs arrive désormais dans une
 seule pull request derrière une seule barrière, et le site de développement peut
 prendre un fournisseur comme dépendance du workspace.
-
-Un monorepo qui étiquette avec release-please peut pointer duxt vers ses propres
-tags, ce qui fait du support des tags préfixés une fonctionnalité pour les
-consommateurs et non une simple commodité de ce dépôt.
 
 Les chemins des enregistrements précédents décrivent la structure de leur époque.
 Ils ne sont pas réécrits, car ces enregistrements ne font que s’allonger.

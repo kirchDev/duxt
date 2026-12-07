@@ -8,6 +8,7 @@ import { walk } from '../../build/cli/validate-report';
 import { context, resolvedSources } from './context';
 import type { Doc, DocGroup, IndexedSection } from './render/content';
 import { renderChecks, renderPages, renderSearch } from './render/content';
+import { isNavigationMeta } from '../../build/content/navigation-meta';
 
 /**
  * The queries behind the three content panels.
@@ -34,7 +35,11 @@ async function docsOf(event: H3Event, fields?: string[]): Promise<DocGroup[]> {
           .order('path', 'ASC')
           .all()) as unknown as Doc[];
 
-        return { collection: source.collection, docs };
+        // A folder's `.navigation.yml` is a row, not a page (#223).
+        return {
+          collection: source.collection,
+          docs: docs.filter((doc) => !isNavigationMeta(doc.path))
+        };
       } catch {
         return { collection: source.collection, docs: [] };
       }

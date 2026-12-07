@@ -11,8 +11,7 @@
  * is Pagefind's own figure from its XKCD demo, not ours. Measure it over
  * `apps/www/`'s real content before anything else — everything below is opinion
  * until that number exists." The number now exists, it is in
- * `docs/99.adr/0010-keep-contents-per-collection-search-as-the-default.md`, and
- * this file is what it was computed by, so the next candidate is measured the
+ * `search-index-bench.md` beside this file, and this file is what it was computed by, so the next candidate is measured the
  * same way rather than argued about.
  *
  * THE REPRODUCTION IS THE POINT, not the verdict. `prerender-bench.ts` is the

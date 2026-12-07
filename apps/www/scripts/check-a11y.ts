@@ -54,10 +54,12 @@ import { startBuiltServer } from './built-server.ts';
  */
 const ROUTES = [
   '/',
-  '/getting-started',
-  '/reference/mdc-components',
+  '/getting-started/installation',
+  // The working tree's edition: the unprefixed pages are the downloaded
+  // `main`, which may not have this structure yet.
+  '/checkout/writing/components',
   // The one page with an iframe, so `frame-title` has something to judge.
-  '/reference/devtools/sources',
+  '/checkout/operations/devtools',
   // A GENERATED SECTION, which is a shape of its own: its pages are written by
   // a type's parser rather than by hand, so their heading order and their links
   // are the parser's output and nothing else here would check them. This one is

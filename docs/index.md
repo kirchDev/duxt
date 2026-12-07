@@ -5,16 +5,49 @@ icon: lucide:book-open-text
 navigation: false
 ---
 
-Everything duxt does, in four parts. Start on the left if you are new, or pick
-the part you came for.
+Install duxt, write Markdown, then come back for the part you need. Each topic is one page, with its contents on the right.
 
-::page-cards
+## Get started
+
+::page-cards{path="/getting-started"}
 ::
 
-Two things are deliberately not here. Contributing to duxt itself lives in
-[`CONTRIBUTING.md`](https://github.com/kirchDev/duxt/blob/main/CONTRIBUTING.md),
-and the decisions behind the layer are recorded in
-[Architecture decisions](/adr).
+## Writing pages
 
-What the layer is built on, and what it was built after, is in
-[Credits](/credits).
+::page-cards{path="/writing"}
+::
+
+## Sources and versions
+
+::page-cards{path="/sources"}
+::
+
+## API docs and more
+
+::page-cards{path="/content-types"}
+::
+
+## Customise
+
+::page-cards{path="/customization"}
+::
+
+## Search, SEO and AI
+
+::page-cards{path="/discovery"}
+::
+
+## Build and deploy
+
+::page-cards{path="/operations"}
+::
+
+## Reference
+
+::page-cards{path="/reference"}
+::
+
+## About duxt
+
+::page-cards{path="/about"}
+::

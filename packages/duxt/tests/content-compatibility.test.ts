@@ -3,14 +3,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Nuxt } from '@nuxt/schema';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import type { DuxtResolvedSource } from '../build/sources/sources-resolve';
 import {
   duxtSectionInput,
   resolveGeneratedSections,
   sectionPages
 } from '../build/sections/sections-resolve';
-import { openapiSectionType } from '../build/openapi/section';
+import { standInSectionTypes } from './fixtures/stand-in-sections';
 import {
   assertContentCompatibility,
   contentCompatHash
@@ -19,6 +19,14 @@ import {
   contentCompatibility,
   readContentManifest
 } from '../build/content/content-compatibility';
+
+// The API reference's section types live in their package (#129); these
+// suites exercise the core with stand-ins of the same shape.
+vi.mock('../build/config/duxt-contributions', async (importOriginal) =>
+  (await import('./fixtures/stand-in-sections')).withStandInSections(
+    await importOriginal()
+  )
+);
 const compat = {
   databaseVersion: 'v3.5.0',
   checksumsStructure: { docs: 'schema' },
@@ -319,17 +327,11 @@ it('keeps generated content changes compatible while source declarations remain 
         generated: [{ type: 'openapi', path: 'api.json', label: 'API' }]
       }
     ]);
-    const paths: Record<string, unknown> = {
-      '/one': { get: { responses: { '200': { description: 'OK' } } } }
-    };
-    const spec = {
-      openapi: '3.1.0',
-      info: { title: 'Fixture', version: '1' },
-      paths
-    };
+    const paths: Record<string, { missing?: boolean }> = { '/one': {} };
+    const spec = { paths };
     sectionPages(
       entry!,
-      openapiSectionType,
+      standInSectionTypes.openapi,
       duxtSectionInput('api.json', JSON.stringify(spec))
     );
     const initial = await hash([entry!]);
@@ -351,24 +353,11 @@ it('keeps generated content changes compatible while source declarations remain 
     ).not.toBe(initial);
     expect(await hash([{ ...entry!, pageType: 'article' }])).not.toBe(initial);
     const report = structuredClone(entry!.generated!.report);
-    paths['/two'] = { get: { responses: { '200': { description: 'Added' } } } };
-    paths['/one'] = {
-      get: {
-        responses: {
-          '200': {
-            description: 'OK',
-            content: {
-              'application/json': {
-                schema: { $ref: '#/components/schemas/Missing' }
-              }
-            }
-          }
-        }
-      }
-    };
+    paths['/two'] = {};
+    paths['/one'] = { missing: true };
     sectionPages(
       entry!,
-      openapiSectionType,
+      standInSectionTypes.openapi,
       duxtSectionInput('api.json', JSON.stringify(spec))
     );
     expect(entry!.generated!.report!.pages).toBeGreaterThan(report!.pages);

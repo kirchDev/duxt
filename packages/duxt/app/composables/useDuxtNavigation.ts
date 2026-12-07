@@ -1,5 +1,10 @@
 import type { ContentNavigationItem } from '@nuxt/content';
 import { orderedNavigation } from '../utils/navigation-order';
+import {
+  isNavigationMeta,
+  NAVIGATION_META_LIKE,
+  navigationMetaFolder
+} from '../../build/content/navigation-meta';
 
 /**
  * Which collections the navigation is being fetched from.
@@ -35,6 +40,22 @@ const useNavigationSource = () =>
  * to them at all. Structure from the original, wording from the translation;
  * see `overlayTranslations`.
  */
+/** `.navigation.yml` rows by the folder they describe. */
+function folderMeta(
+  rows: { path?: string; title?: string; icon?: string }[]
+): Map<string, { title?: string; icon?: string }> {
+  return new Map(
+    rows
+      .filter((row): row is typeof row & { path: string } =>
+        isNavigationMeta(row.path)
+      )
+      .map((row) => [
+        navigationMetaFolder(row.path),
+        { title: row.title || undefined, icon: row.icon || undefined }
+      ])
+  );
+}
+
 const handler = async (): Promise<ContentNavigationItem[]> => {
   // Read BEFORE the first await: after it, the route may have moved on — and
   // the Nuxt instance is gone. NOTHING below the first await may call a
@@ -51,21 +72,45 @@ const handler = async (): Promise<ContentNavigationItem[]> => {
   ]);
 
   // Before the overlay: a folder's title comes from its own index page, and a
-  // translated index has to be able to carry that up with it.
-  const named = titleFoldersFromIndex(tree);
+  // translated index has to be able to carry that up with it — unless the
+  // folder has a `.navigation.yml`, which names it instead (#223).
+  const folders = async (collection: string) =>
+    folderMeta(
+      await queryCollection(collection as DuxtCollectionArg)
+        .where('path', 'LIKE', NAVIGATION_META_LIKE)
+        .select('path', 'title', 'icon')
+        .all()
+    );
+  const baseFolders = await folders(base);
+  const named = applyFolderMeta(titleFoldersFromIndex(tree), baseFolders);
   const navigable = orderedNavigation(named);
 
   if (translation === base) return navigable;
 
-  const translated = await queryCollection(translation as DuxtCollectionArg)
-    .select('path', 'title', 'description')
-    .all();
+  const translated = (await queryCollection(translation as DuxtCollectionArg)
+    .select('path', 'title', 'description', 'icon')
+    .all()) as {
+    path: string;
+    title?: string;
+    description?: string;
+    icon?: string;
+  }[];
 
-  return titleFoldersFromIndex(
-    overlayTranslations(
-      navigable,
-      new Map(translated.map((page) => [page.path, page]))
-    )
+  return applyFolderMeta(
+    applyFolderMeta(
+      titleFoldersFromIndex(
+        overlayTranslations(
+          navigable,
+          new Map(
+            translated
+              .filter((page) => !isNavigationMeta(page.path))
+              .map((page) => [page.path, page])
+          )
+        )
+      ),
+      baseFolders
+    ),
+    folderMeta(translated.filter((page) => isNavigationMeta(page.path)))
   );
 };
 

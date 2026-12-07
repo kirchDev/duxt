@@ -3,6 +3,7 @@ title: Construir el tema sobre componentes shadcn-vue propios
 description: La capa guarda el código fuente de sus componentes de interfaz en lugar de importarlos de una biblioteca de componentes o de un tema de documentación ya hecho.
 status: accepted
 date: 2026-09-08
+navigation: false
 ---
 
 ## Contexto

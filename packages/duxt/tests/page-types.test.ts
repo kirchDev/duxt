@@ -1,7 +1,15 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { resolveSources } from '../build/sources/sources-resolve';
 import { duxtPageType } from '../app/utils/page-types';
 import { resolveGeneratedSections } from '../build/sections/sections-resolve';
+
+// The API reference's section types live in their package (#129); these
+// suites exercise the core with stand-ins of the same shape.
+vi.mock('../build/config/duxt-contributions', async (importOriginal) =>
+  (await import('./fixtures/stand-in-sections')).withStandInSections(
+    await importOriginal()
+  )
+);
 
 it('chooses frontmatter, then the source default, then docs for every locale and version', () => {
   const types = {

@@ -3,7 +3,13 @@ title: Carregar os módulos Nuxt SEO pelo nome
 description: A camada deixa o pacote @nuxtjs/seo e carrega pelo nome os sete módulos que usa, porque a v6 do pacote acrescenta módulos que duplicam o llms.txt, o Markdown e o MCP da própria camada. Substitui a forma como a ADR-0009 os instala, não a escolha.
 status: accepted
 date: 2026-10-29
+navigation: false
 ---
+
+Substitui em parte
+[ADR-0009](/adr/0009-take-the-seo-stack-from-the-nuxt-seo-bundle): a escolha dos
+módulos e a sua configuração mantêm-se; são carregados pelo nome em vez de
+através do pacote.
 
 ## Contexto
 

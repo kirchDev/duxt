@@ -101,6 +101,12 @@ export interface DuxtSource {
    * prefixes at once, and the resolver says so rather than picking one.
    */
   version?: string;
+  /**
+   * Serve this `version` without a version prefix, as a ref's `default`
+   * does. For a source whose versions are its own line — an edition on its
+   * own version axis (#194) — where the list's `defaultRef` names another.
+   */
+  default?: boolean;
   /** Shown in the version switcher and used in the URL; defaults to the ref. */
   label?: string;
   /**
@@ -395,6 +401,19 @@ export interface DuxtResolvedSource {
    * "edit this page" to link at the artefact instead of at a file per page.
    */
   generated?: DuxtGeneratedMeta;
+  /**
+   * The `slug` its source DECLARED, where it declared one — the source's
+   * identity, which `repo` is not: a repository whose derived segment happens
+   * to equal another source's slug shares the segment but is a different
+   * source. Editions match on this (`recordEditions`).
+   */
+  slug?: string;
+  /**
+   * The edition this collection belongs to — the `slug` of its source, when
+   * that source is listed in `duxt.editions`. Absent on a site without editions
+   * and on a source outside the group. See `build/sources/editions.ts`.
+   */
+  edition?: string;
 }
 
 /**
@@ -738,6 +757,7 @@ export function resolveSources(
     const isDefault =
       !name ||
       (ref && typeof ref === 'object' && Boolean(ref.default)) ||
+      (!effectiveRef && source.default === true) ||
       name === defaultRef;
 
     const segments: string[] = [];
@@ -780,6 +800,7 @@ export function resolveSources(
       collection,
       prefix,
       repo: segmented(source) ? repoSlug(source) : undefined,
+      ...(source.slug ? { slug: source.slug } : {}),
       version,
       name: source.name,
       isDefault,
@@ -1020,16 +1041,26 @@ export function newestTag(tags: string[]): string | undefined {
  * one that loses. This names the collision rather than resolving it silently:
  * for each source, the segments that any OTHER source's prefix claims one level
  * below its own.
+ *
+ * Only a prefix that can claim a route reserves anything — `routePrefix`'s
+ * rule: the default-language sources where there are any. A version only a
+ * translation has (a French-only `/go/v1`) claims no path, so the original's
+ * `v1/` folder is served, not shadowed (#215).
  */
 export function reservedSegments(
-  resolved: DuxtResolvedSource[]
+  resolved: readonly Pick<
+    DuxtResolvedSource,
+    'collection' | 'prefix' | 'isDefaultLocale'
+  >[]
 ): Map<string, Set<string>> {
   const reserved = new Map<string, Set<string>>();
+  const withDefaultLocale = resolved.filter((source) => source.isDefaultLocale);
+  const claiming = withDefaultLocale.length ? withDefaultLocale : resolved;
 
   for (const source of resolved) {
     const claimed = new Set<string>();
 
-    for (const other of resolved) {
+    for (const other of claiming) {
       if (other === source || !other.prefix) continue;
       if (other.prefix === source.prefix) continue;
 
@@ -1083,6 +1114,40 @@ export function versionRelation(
 }
 
 /**
+ * The prefix that claims a documentation path — the first half of
+ * `sourcesForRoute`, and the ONLY place that rule lives: the build decides
+ * which collection owns a path by it too (`editionCounterparts`), and a copy
+ * that disagreed offered a page the site serves as shadowed (#215).
+ *
+ * Read off the DEFAULT-language entries when there are any: every language of
+ * one source shares the prefix, so the pool only has to be free of duplicates
+ * — and a prefix only a translation has (a French-only older version) claims
+ * nothing, because the original is what every locale falls back to.
+ */
+export function routePrefix(
+  path: string,
+  sources: readonly { prefix: string; isDefaultLocale?: boolean }[]
+): string {
+  const withDefaultLocale = sources.filter((source) => source.isDefaultLocale);
+  const pool = withDefaultLocale.length ? withDefaultLocale : sources;
+
+  return (
+    (
+      [...pool]
+        .sort((a, b) => b.prefix.length - a.prefix.length)
+        .find(
+          (source) => !source.prefix || isInsidePrefix(path, source.prefix)
+        ) ??
+      pool.find((source) => !source.prefix) ??
+      // The landing page matches no prefix on a site whose every source has
+      // one. It still needs a real collection for the navigation the header
+      // draws, and a literal `docs` names one such a site does not have.
+      pool[0]
+    )?.prefix ?? ''
+  );
+}
+
+/**
  * The collections that serve one route, best first.
  *
  * Two decisions in one, because neither is complete without the other: WHICH
@@ -1107,24 +1172,7 @@ export function sourcesForRoute(
 ): DuxtResolvedSource[] {
   if (!sources.length) return [];
 
-  // Read the prefix off the DEFAULT-language entries: every language of one
-  // source shares the prefix, so the pool only has to be free of duplicates.
-  const withDefaultLocale = sources.filter((source) => source.isDefaultLocale);
-  const pool = withDefaultLocale.length ? withDefaultLocale : sources;
-
-  const prefix =
-    (
-      [...pool]
-        .sort((a, b) => b.prefix.length - a.prefix.length)
-        .find(
-          (source) => !source.prefix || isInsidePrefix(path, source.prefix)
-        ) ??
-      pool.find((source) => !source.prefix) ??
-      // The landing page matches no prefix on a site whose every source has
-      // one. It still needs a real collection for the navigation the header
-      // draws, and a literal `docs` names one such a site does not have.
-      pool[0]
-    )?.prefix ?? '';
+  const prefix = routePrefix(path, sources);
 
   const candidates = sources.filter((source) => source.prefix === prefix);
 
@@ -1162,7 +1210,7 @@ export function sourcesForRoute(
  * rather than imported: that file imports from THIS one, and a cycle between
  * them is what `app.config.ts` reading this module cannot survive.
  */
-function isInsidePrefix(path: string, prefix: string): boolean {
+export function isInsidePrefix(path: string, prefix: string): boolean {
   if (!prefix) return true;
 
   return path === prefix || path.startsWith(`${prefix}/`);

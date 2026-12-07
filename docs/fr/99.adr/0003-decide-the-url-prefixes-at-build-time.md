@@ -3,6 +3,7 @@ title: Décider les préfixes d’URL à la compilation
 description: L’apparition d’un segment de dépôt ou de version est tranchée par la liste des sources avant la première requête, jamais par requête.
 status: accepted
 date: 2026-09-06
+navigation: false
 ---
 
 ## Contexte

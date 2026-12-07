@@ -18,6 +18,15 @@ import {
   documentationMediaDirectory,
   publishDocumentationMedia
 } from './documentation-media';
+/**
+ * What a docs collection reads: the pages, and Content's own `.navigation.yml`
+ * per folder (#223), which names the folder's sidebar group — `title`, `icon`
+ * — where no index page does. Content keeps such a file as a row of the page
+ * collection at `<folder>/.navigation`, so every page reader leaves those rows
+ * out (`isNavigationMeta`).
+ */
+export const PAGES_INCLUDE = '**/{*.md,.navigation.yml}';
+
 export { repositoryRoot };
 export type {
   DuxtResolvedSource,
@@ -115,6 +124,12 @@ export const pageSchema = z.object({
    * alternative is the same rule written into every consumer's web server.
    */
   redirectFrom: z.array(z.string()).optional(),
+  /**
+   * This page's counterpart in another edition, by edition slug, as a path
+   * inside that edition: `editions: { go: 'models' }`. For a page renamed
+   * there; one-way, and a path that is no page fails the build (#194).
+   */
+  editions: z.record(z.string(), z.string()).optional(),
   /**
    * The Markdown as it was written.
    *
@@ -302,12 +317,12 @@ export function duxtSources(
                 ? { url: repoUrl(effective.repo), tag: refName(usedRef) }
                 : { url: repoUrl(effective.repo), branch: refName(usedRef) }
               : repoUrl(effective.repo),
-            include: `${effective.path}/**/*.md`,
+            include: `${effective.path}/${PAGES_INCLUDE}`,
             prefix: entry.prefix
           }
         : {
             exclude: [...excluded(source), ...nested],
-            include: '**/*.md',
+            include: PAGES_INCLUDE,
             cwd: join(repositoryRoot(), effective.path),
             prefix: entry.prefix
           }

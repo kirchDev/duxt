@@ -56,6 +56,7 @@ export async function syncTypesense(
         { name: 'content', type: 'string' },
         { name: 'source', type: 'string', facet: true },
         { name: 'version', type: 'string', facet: true, optional: true },
+        { name: 'edition', type: 'string', facet: true, optional: true },
         { name: 'locale', type: 'string', facet: true }
       ]
     })

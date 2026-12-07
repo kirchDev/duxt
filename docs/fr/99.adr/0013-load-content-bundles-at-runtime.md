@@ -3,7 +3,13 @@ title: Charger les bundles de contenu à l’exécution
 description: Restreindre le choix de la reconstruction aux déploiements Node et SQLite qui activent cette exception, après comparaison d’un paquet de contenu et d’une compilation complète.
 status: accepted
 date: 2026-11-04
+navigation: false
 ---
+
+Remplace en partie
+[ADR-0006](/adr/0006-rebuild-on-a-schedule-rather-than-refresh-at-runtime) :
+recompiler reste la règle par défaut ; un serveur Node sous SQLite peut choisir
+de charger des bundles de contenu à l’exécution.
 
 ## Contexte
 
@@ -19,60 +25,13 @@ l’application. L’essai du 2026-11-04 utilisait `apps/www` au commit
 `725534546886f06220f62a99525070ee63978a50`, Node 26.11.1, Nuxt 4.6.2 et
 Content 3.16.2 : 96 collections, 9 603 fichiers et 95 exports de collections publiques.
 
-Les deux processus tournaient depuis `apps/www` sur la même machine à huit CPU,
-avec les mêmes sources et dépendances installées. Des miroirs Git publics figés
-fournissaient les sources distantes par HTTPS sur une boucle locale isolée, sans
-réseau externe. Ils démarraient sans base d’analyse Content ni anciennes
-structures générées et analysaient tous les 9 603 fichiers. Préparer le runner
-et copier les entrées était exclu du chronométrage. Les deux codes de sortie
-étaient `0`.
-
 | Mesure | Contenu seul | `nuxt build` complet |
 | :--- | ---: | ---: |
 | Durée réelle | 110.36 s | 278.54 s |
 | Part de la compilation complète | 39.62% | 100% |
 | Exports de collections | 95 | 95 |
 
-Les 95 exports compressés et les littéraux de `checksums` et `checksumsStructure` étaient identiques octet par octet. Les fichiers complets `database.compressed.mjs`, `manifest.ts` et `sql_dump.txt` correspondaient aussi ; les tables du manifeste contenaient chacune 96 entrées.
-
-| File | Bytes | SHA-256 (both runs) |
-| :--- | ----: | :----------------- |
-| `database.compressed.mjs` | 18,747,182 | `e708db643cc47bc0cd742e910124f5cdd63586e9d06fd4c6301a35d871a2bb1f` |
-| `manifest.ts` | 104,380 | `43bd5c30c30e426a117053d9256684aa992c52a9b72493c4af2b95ee1ea8df65` |
-| `sql_dump.txt` | 76,747,454 | `eba31689710dc03ce165dfeb9770c666c7f561083336a7fc1ba85828c334fb00` |
-
-
-La séquence limitée au contenu était :
-
-```js
-import { mkdtemp } from 'node:fs/promises';
-import { join } from 'node:path';
-import { loadNuxt, buildNuxt } from 'nuxt/kit';
-
-const buildDir = await mkdtemp(join(process.cwd(), '.nuxt-pack-'));
-const nuxt = await loadNuxt({
-  cwd: process.cwd(),
-  dev: false,
-  overrides: { buildDir }
-});
-try {
-  nuxt.options._prepare = true;
-  await buildNuxt(nuxt);
-  // Save buildDir/content before disposing the temporary directory.
-} finally {
-  await nuxt.close();
-}
-```
-
-L’initialisation des modules de production et l’analyse étaient terminées
-**avant** d’activer `_prepare`. L’activer plus tôt aurait évité l’analyse ;
-réutiliser le répertoire aurait permis de reprendre d’anciens fichiers générés.
-Les templates ont été produits sans regrouper Vite ni Nitro. La comparaison
-exécutait `build` avec la CLI Nuxt installée depuis `apps/www`, sans surcharge de
-configuration. L’essai n’ajoutait ni empaqueteur de production ni chargeur à
-l’exécution.
-
-`cd apps/www && node node_modules/nuxt/bin/nuxt.mjs build`
+Voir [la mesure](https://github.com/kirchDev/duxt/blob/dev/apps/www/scripts/content-pack-spike.md).
 
 ## Décision
 

@@ -53,3 +53,21 @@ it('searches plaintext with a browser key and exact provenance filters while pre
     locale: 'de'
   });
 });
+
+// #198: a record's edition is a filter like its version.
+it('filters on the edition where the scope names one', async () => {
+  let requested: URL | undefined;
+  await searchTypesense(
+    'install',
+    { endpoint: 'https://search.example', collection: 'docs', searchKey: 'k' },
+    [{ source: '/go', edition: 'go', locale: 'en' }],
+    20,
+    async (input) => {
+      requested = new URL(String(input));
+      return Response.json({ hits: [] });
+    }
+  );
+  expect(requested!.searchParams.get('filter_by')).toBe(
+    '(source:=`/go` && locale:=`en` && edition:=`go`)'
+  );
+});

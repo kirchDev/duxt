@@ -5,16 +5,49 @@ icon: lucide:book-open-text
 navigation: false
 ---
 
-Todo lo que hace duxt, en cuatro partes. Empieza por la izquierda si es tu
-primera vez, o ve directamente a la parte que buscas.
+Instala duxt, escribe Markdown y vuelve por la parte que necesites. Cada tema es una página, con su índice a la derecha.
 
-::page-cards
+## Primeros pasos
+
+::page-cards{path="/getting-started"}
 ::
 
-Dos cosas no están aquí a propósito. Cómo contribuir a duxt está en
-[`CONTRIBUTING.md`](https://github.com/kirchDev/duxt/blob/main/CONTRIBUTING.md),
-y las decisiones detrás de la capa están registradas en
-[Decisiones de arquitectura](/adr).
+## Escribir páginas
 
-Sobre qué se construye la capa, y después de qué se construyó, está en
-[Créditos](/credits).
+::page-cards{path="/writing"}
+::
+
+## Fuentes y versiones
+
+::page-cards{path="/sources"}
+::
+
+## Documentación de API y más
+
+::page-cards{path="/content-types"}
+::
+
+## Personalizar
+
+::page-cards{path="/customization"}
+::
+
+## Búsqueda, SEO e IA
+
+::page-cards{path="/discovery"}
+::
+
+## Compilar y desplegar
+
+::page-cards{path="/operations"}
+::
+
+## Referencia
+
+::page-cards{path="/reference"}
+::
+
+## Acerca de duxt
+
+::page-cards{path="/about"}
+::

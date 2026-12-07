@@ -3,6 +3,7 @@ title: Mantener la búsqueda por colección de Content como predeterminada
 description: Un único índice sobre todas las fuentes se midió frente a la búsqueda de un índice por colección de Content y no es el valor predeterminado de la capa; el hook de compilación lo convierte en una capa proveedora.
 status: accepted
 date: 2026-09-12
+navigation: false
 ---
 
 ## Contexto
@@ -34,57 +35,7 @@ colecciones, 2.918 páginas, **11.937 registros** en cinco idiomas y cuatro
 versiones. `scripts/search-index-bench.ts` calculó las cifras de abajo, y
 `tests/search-index-bench.test.ts` fija la regla con la que se leyeron.
 
-### Lo que encontró la medición
-
-**Carga — Pagefind gana, y con claridad.** La primera consulta de una lectora en
-inglés cuesta hoy **1.448 KB** (1.108 KB de SQLite en WASM y su worker, 340 KB
-de volcados en las siete colecciones del ámbito) y todas las siguientes son
-gratis. La misma consulta contra un índice de Pagefind cuesta **150 KB**, y cada
-una posterior **13 KB**. Incluso descontando por completo el motor de base de
-datos — Content lo carga bajo demanda, y un `queryCollection` en cliente al
-cambiar de ruta también puede invocarlo — son 340 KB frente a 150 KB, y los 340
-KB son la mitad que crece con cada fuente que añade un consumidor, mientras que
-los 150 KB no lo hacen.
-
-**Clasificación — Pagefind gana, por idioma.** Un índice sobre todas las fuentes
-devolvió una única lista clasificada, y los filtros salieron del contrato de
-registros sin adaptación alguna: `source` contenía `/`, `/demo`, `/demo/api`,
-`/demo/changelog`, `/demo/changelog-flat`, `/demo/collection`, `/releases`,
-`/tf`, y `version` contenía `main`, `v0.1.0`, `v0.2.0`, `v0.2.6`, `v0.3.4`,
-`v1.x`, `v2.x`, `v3.x`. `interleave()` se retiraría — para las fuentes. No se
-retiraría del todo: Pagefind indexa cada idioma por separado y selecciona uno en
-tiempo de ejecución, su documentación no describe forma alguna de buscar en dos
-a la vez, y `mergeIndex` contra la misma ruta base se omite, de modo que el
-respaldo entre idiomas del que depende una página sin traducir sigue
-necesitando una segunda instancia y dos espacios de puntuación incomparables.
-
-**Tolerancia a erratas — Pagefind pierde, y se lleva el respaldo consigo.**
-Pagefind aplica lematización por idioma y no tiene coincidencia difusa.
-`collecton` se rescató por prefijo hasta 360 resultados; `verison` — una
-transposición — devolvió **tres páginas sin relación**. Eso es peor que el
-comportamiento de FTS5 al que sustituye, porque no es un resultado vacío:
-`useDuxtSearch()` recurre a Fuse precisamente cuando la pasada exacta no
-devuelve nada, así que tres respuestas equivocadas son tres razones por las que
-el respaldo nunca se dispara. Fuse tendría que quedarse, y el disparador que lo
-invoca habría de reescribirse en torno a un proveedor que responde con aplomo y
-sin acertar.
-
-**Salida — un archivo por sección indexada.** El índice emitió **12.066
-archivos** y 6,80 MiB para 11.937 registros, un fragmento por sección, frente a
-los 1.414 que escribe hoy una compilación de `www/` para Cloudflare. Cloudflare
-Workers limita una versión a 20.000 archivos estáticos en el plan gratuito. Un
-sitio de documentación cuyo índice crece en un archivo por sección, fuente,
-versión e idioma alcanza ese límite con noventa páginas de material de origen, y
-quien añadiera un idioma lo descubriría en un despliegue fallido.
-
-**El empaquetado no es un obstáculo.** `pagefind@1.5.2` es MIT, distribuye siete
-binarios precompilados como `optionalDependencies` que cubren toda plataforma
-que `engines` promete, y no necesita ni descarga en postinstall ni cadena de
-herramientas node-gyp — el listón que `better-sqlite3` no superó. Indexar 11.937
-registros tardó 6,8 segundos y a los 10,0 el índice entero estaba en memoria.
-Nada de ello entra en conflicto con
-[ADR-0006](/adr/0006-rebuild-on-a-schedule-rather-than-refresh-at-runtime):
-todo ocurre durante la compilación.
+Véase [la medición](https://github.com/kirchDev/duxt/blob/dev/apps/www/scripts/search-index-bench.md).
 
 ## Decisión
 
@@ -119,9 +70,6 @@ Los lectores conservan una búsqueda que descarga más y después responde sin
 conexión, y conservan la tolerancia a erratas que aporta Fuse. La queja sobre la
 carga queda sin resolver: quien reúna muchas fuentes sigue pagando por colección
 activa, y esa es la razón más fuerte para retomarlo.
-
-`interleave()` se queda, y con él el comentario que explica por qué no hay
-puntuaciones comparables con las que clasificar.
 
 Retomarlo es barato y los términos están escritos. Que Pagefind incorporase
 coincidencia difusa, o emitiese fragmentos en menos archivos, invertiría dos

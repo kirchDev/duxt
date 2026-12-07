@@ -15,6 +15,14 @@ import {
   sectionPages
 } from '../build/sections/sections-resolve';
 
+// The API reference's section types live in their package (#129); these
+// suites exercise the core with stand-ins of the same shape.
+vi.mock('../build/config/duxt-contributions', async (importOriginal) =>
+  (await import('./fixtures/stand-in-sections')).withStandInSections(
+    await importOriginal()
+  )
+);
+
 /** A type that does nothing, so the policies are the only variable. */
 const stub = (over: Partial<DuxtSectionType> = {}): DuxtSectionType => ({
   parse: () => [{ file: 'index.md', body: '' }],
@@ -115,7 +123,7 @@ describe('resolveGeneratedSections', () => {
     expect(generated[0]!.version).toBeUndefined();
   });
 
-  it('publishes a changelog in every version, each read at its own ref', () => {
+  it('publishes a changelog once, from the default version (#220)', () => {
     const generated = resolveGeneratedSections(
       [
         {
@@ -129,15 +137,120 @@ describe('resolveGeneratedSections', () => {
       { stub: changelogSectionType }
     );
 
-    // A route per version, analogous to the docs and the API reference beside
-    // it — and each one reads the CHANGELOG.md of the ref it was built from.
+    // The changelog is the list of the versions and append-only, so the
+    // default version's copy holds every release: one route, no version.
     expect(
       generated.map((entry) => [entry.prefix, entry.version, entry.ref])
-    ).toEqual([
-      ['/releases', 'main', 'main'],
-      ['/v1.x/releases', 'v1.x', 'v1.x']
-    ]);
-    expect(generated.map((entry) => entry.isDefault)).toEqual([true, false]);
+    ).toEqual([['/releases', undefined, 'main']]);
+    expect(generated[0]!.isDefault).toBe(true);
+  });
+
+  it('retires every version the old rule prefixed, a first `default: false` included', () => {
+    // Review of #220, round 3: with no entry marked default and the first
+    // marked `default: false`, both were published under their version.
+    const generated = resolveGeneratedSections(
+      [
+        {
+          path: 'docs',
+          content: false,
+          generated: [
+            {
+              ...section,
+              type: 'changelog',
+              versions: [{ version: 'v2', default: false }, { version: 'v1' }]
+            }
+          ]
+        }
+      ],
+      {},
+      { changelog: changelogSectionType }
+    );
+
+    expect(generated).toHaveLength(1);
+    expect(generated[0]).toMatchObject({
+      prefix: '/releases',
+      generated: { retired: ['/v2/releases', '/v1/releases'] }
+    });
+  });
+
+  it("records a generated-only source's other refs as retired (#220)", () => {
+    // Review of #220, round 2: with `content: false` no docs entry carries
+    // the old refs, so the changelog itself remembers where it used to be.
+    const generated = resolveGeneratedSections(
+      [
+        {
+          repo: 'acme/docs',
+          path: 'docs',
+          content: false,
+          refs: [{ branch: 'v2', default: true }, 'v1'],
+          generated: [{ ...section, type: 'changelog' }]
+        }
+      ],
+      {},
+      { changelog: changelogSectionType }
+    );
+
+    expect(generated).toHaveLength(1);
+    expect(generated[0]).toMatchObject({
+      prefix: '/releases',
+      ref: 'v2',
+      generated: { retired: ['/v1/releases'] }
+    });
+  });
+
+  it('records no retired prefix for another global type', () => {
+    const generated = resolveGeneratedSections(
+      [
+        {
+          repo: 'acme/docs',
+          path: 'docs',
+          refs: ['main', 'v1.x'],
+          generated: [section]
+        }
+      ],
+      {},
+      types()
+    );
+
+    expect(generated[0]!.generated?.retired).toBeUndefined();
+  });
+
+  it('builds a changelog that still names versions once, recording the others', () => {
+    // A declaration written while changelogs were per version (#220): it is
+    // built from the version it names as default, and the rest are retired.
+    const generated = resolveGeneratedSections(
+      [
+        {
+          path: 'docs',
+          slug: 'demo',
+          content: false,
+          generated: [
+            {
+              ...section,
+              type: 'changelog',
+              slug: 'changelog',
+              versions: [
+                { version: 'main' },
+                { version: 'v3.x', default: true, path: 'v3/CHANGELOG.md' },
+                { version: 'v2.x' }
+              ]
+            }
+          ]
+        }
+      ],
+      {},
+      { changelog: changelogSectionType }
+    );
+
+    expect(generated).toHaveLength(1);
+    expect(generated[0]).toMatchObject({
+      prefix: '/demo/changelog',
+      path: 'v3/CHANGELOG.md',
+      generated: {
+        retired: ['/demo/main/changelog', '/demo/v2.x/changelog']
+      }
+    });
+    expect(generated[0]!.version).toBeUndefined();
   });
 
   it('gives a per-version section one collection per version', () => {
@@ -488,15 +601,18 @@ describe('duxtManifest', () => {
 });
 
 describe('duxtSectionTypes', () => {
-  it('ships the layer`s own types and lets a consumer add to it', () => {
-    const registry = duxtSectionTypes({ stub: stub() });
+  it('ships the layer`s own types and lets a consumer add to it', async () => {
+    // Read through the real module, not this suite's stand-ins: what the core
+    // ships is exactly the changelog (#129).
+    const { readDuxtContributions, duxtLayerDirectory } = await vi.importActual<
+      typeof import('../build/config/duxt-contributions')
+    >('../build/config/duxt-contributions');
+    const shipped = readDuxtContributions([duxtLayerDirectory]).sectionTypes;
+    expect(Object.keys(shipped ?? {})).toEqual(['changelog']);
 
-    expect(Object.keys(registry).sort()).toEqual([
-      'bruno',
-      'changelog',
-      'openapi',
-      'stub'
-    ]);
+    const registry = duxtSectionTypes({ stub: stub() });
+    expect(Object.keys(registry)).toContain('stub');
+    expect(Object.keys(registry)).toContain('changelog');
   });
 
   it('lets a consumer replace a type the layer ships', () => {
@@ -833,12 +949,14 @@ describe('a section versioned by its own declaration', () => {
   });
 
   it('refuses versions on a version-neutral type', () => {
+    // Every global type but the changelog, which reads a list of versions as
+    // the per-version URLs it used to have (#220).
     const declared = [
       {
         path: 'docs',
         generated: [
           {
-            type: 'changelog',
+            type: 'status',
             label: 'Releases',
             path: 'CHANGELOG.md',
             versions: [{ version: 'v2', path: 'CHANGELOG.md' }]
@@ -848,7 +966,7 @@ describe('a section versioned by its own declaration', () => {
     ];
 
     expect(() =>
-      resolveGeneratedSections(declared, {}, { changelog: stub() })
+      resolveGeneratedSections(declared, {}, { status: stub() })
     ).toThrow(/version-neutral/);
   });
 });

@@ -47,6 +47,10 @@ import { WIKI_DEMO_ROUTES } from './wiki-demo.ts';
  * phone still in use, and the commonest Android width. 320 is where the header
  * broke; 412 is where it did not, and a check that only ever looked at the
  * breaking width could not tell a fix from a change that moved the breakage.
+ * 1920 and 2560 are the wide screens `--duxt-container-width` is for (#200),
+ * and every width is measured with the token at both values. On a wide
+ * screen `shape` also asserts where the columns sit, since nothing overflows
+ * there whichever way the layout goes wrong.
  *
  * Run after `build:app`, beside `check:a11y`, `check:seo`, `check:images` and
  * `check:keyboard`, for the same reason — what it measures is the built site.
@@ -60,7 +64,18 @@ import { startBuiltServer } from './built-server.ts';
 const PORT = Number(process.env.OVERFLOW_CHECK_PORT ?? 3127);
 
 /** In CSS pixels, at device pixel ratio 1. */
-const WIDTHS = [320, 412];
+const WIDTHS = [320, 412, 1920, 2560];
+
+/**
+ * Both values of `--duxt-container-width` (#200): the site's own `none`, the
+ * wide layout, and the layer's default, which the check-only fixture puts back
+ * for a request. A token nothing measures at both values is a token whose
+ * other value nobody protects.
+ */
+const CONTAINERS = [
+  { name: 'wide', query: '' },
+  { name: 'default', query: 'fixture-container=default' }
+] as const;
 
 /**
  * One page of each kind that draws a different header or a different body.
@@ -72,14 +87,17 @@ const WIDTHS = [320, 412];
  * answers. The reason beside each one is what makes it replaceable: swap a
  * route when its reason stops being true, not because a list grew stale.
  */
+/** A page in three editions, one of them reached by a fallback (#194). */
+const EDITION_ROUTE = '/php/guide/models';
+
 const ROUTES: { path: string; why: string }[] = [
   { path: '/', why: 'the landing layout — hero, showcase, tabs, no article' },
   {
-    path: '/getting-started',
+    path: '/getting-started/installation',
     why: "#91's own page: a written page whose title is one unbreakable word"
   },
   {
-    path: '/concepts/sources',
+    path: '/checkout/sources/overview',
     why: 'a written page carrying code fences far wider than the column'
   },
   {
@@ -102,7 +120,11 @@ const ROUTES: { path: string; why: string }[] = [
     path,
     why: 'the published wiki guide’s article facts and category members'
   })),
-  { path: '/demo/images', why: 'the image fixture: one picture of each shape' }
+  { path: '/demo/images', why: 'the image fixture: one picture of each shape' },
+  {
+    path: EDITION_ROUTE,
+    why: 'an edition page: the edition switcher in the sidebar head (#194)'
+  }
 ];
 
 /** What one route at one width looks like from the outside. */
@@ -237,51 +259,63 @@ async function sweep(browser: Browser) {
   const failures: string[] = [];
   const notes: string[] = [];
 
-  for (const width of WIDTHS) {
-    const context = await browser.newContext({
-      viewport: { width, height: 900 }
-    });
-    const page = await context.newPage();
-    let widest = 0;
+  for (const container of CONTAINERS)
+    for (const width of WIDTHS) {
+      const context = await browser.newContext({
+        viewport: { width, height: 900 }
+      });
+      const page = await context.newPage();
+      let widest = 0;
 
-    try {
-      for (const route of ROUTES) {
-        const response = await page.goto(url(route.path), {
-          waitUntil: 'networkidle',
-          timeout: 60_000
-        });
+      try {
+        for (const route of ROUTES) {
+          const response = await page.goto(url(route.path, container.query), {
+            waitUntil: 'networkidle',
+            timeout: 60_000
+          });
 
-        const status = response?.status() ?? 0;
+          const status = response?.status() ?? 0;
 
-        // A route that stopped existing must not pass by rendering a 404 that
-        // happens to fit — the reason it was chosen is gone either way.
-        if (status !== 200) {
+          // A route that stopped existing must not pass by rendering a 404 that
+          // happens to fit — the reason it was chosen is gone either way.
+          if (status !== 200) {
+            failures.push(
+              `  ${route.path} answered ${status} at ${width}px, so nothing ` +
+                `about it was measured.\n  It is on the list because it is ` +
+                `${route.why}; give the list a route that still is.`
+            );
+            continue;
+          }
+
+          await hydrated(page);
+          const measured: Measured = {
+            status,
+            ...(await page.evaluate(measure))
+          };
+
+          widest = Math.max(widest, measured.overflow);
           failures.push(
-            `  ${route.path} answered ${status} at ${width}px, so nothing ` +
-              `about it was measured.\n  It is on the list because it is ` +
-              `${route.why}; give the list a route that still is.`
+            ...verdict(route, `${width}px (${container.name})`, measured)
           );
-          continue;
         }
-
-        await hydrated(page);
-        const measured: Measured = {
-          status,
-          ...(await page.evaluate(measure))
-        };
-
-        widest = Math.max(widest, measured.overflow);
-        failures.push(...verdict(route, width, measured));
+      } finally {
+        await context.close();
       }
-    } finally {
-      await context.close();
-    }
 
-    notes.push(
-      `${width}px: ${ROUTES.length} pages, widest overflow ${widest}px ` +
-        '(0 is the bar)'
-    );
-  }
+      if (width < 1024 && container.name === 'wide')
+        failures.push(...(await mobile(browser, width)));
+
+      if (width < 1024 && container.name === 'wide')
+        failures.push(...(await editionSheet(browser, width)));
+
+      if (width >= 1920 && ROUTES.some((route) => route.path === SHAPE_ROUTE))
+        failures.push(...(await shape(browser, width, container.name)));
+
+      notes.push(
+        `${width}px ${container.name}: ${ROUTES.length} pages, widest overflow ${widest}px ` +
+          '(0 is the bar)'
+      );
+    }
 
   return { failures, notes };
 }
@@ -289,7 +323,7 @@ async function sweep(browser: Browser) {
 /** Everything wrong with one page at one width, said in the reader's terms. */
 function verdict(
   route: { path: string; why: string },
-  width: number,
+  width: string,
   measured: Measured
 ): string[] {
   const failures: string[] = [];
@@ -306,7 +340,7 @@ function verdict(
       : '      nothing inside <main> escaped, so the width comes from the shell';
 
     failures.push(
-      `  ${route.path} at ${width}px scrolls sideways by ` +
+      `  ${route.path} at ${width} scrolls sideways by ` +
         `${measured.overflow}px.\n    The container ends at ` +
         `${measured.viewport}px and these reach past it:\n${culprits}`
     );
@@ -314,7 +348,7 @@ function verdict(
 
   if (measured.headingClipped > 0) {
     failures.push(
-      `  ${route.path} at ${width}px clips its own heading by ` +
+      `  ${route.path} at ${width} clips its own heading by ` +
         `${measured.headingClipped}px — "${measured.headingText}".\n    A ` +
         'title the reader cannot finish is not a fix for a row that is too ' +
         'wide; let the row wrap instead.'
@@ -323,7 +357,7 @@ function verdict(
 
   if (measured.controlOutside > 0) {
     failures.push(
-      `  ${route.path} at ${width}px leaves the copy control ` +
+      `  ${route.path} at ${width} leaves the copy control ` +
         `${measured.controlOutside}px outside the viewport.\n    It is either ` +
         'unreachable or it is what makes the page scroll.'
     );
@@ -332,6 +366,319 @@ function verdict(
   return failures;
 }
 
-const url = (route: string) => `http://localhost:${PORT}${route}`;
+const url = (route: string, query = '') =>
+  `http://localhost:${PORT}${route}${query ? `?${query}` : ''}`;
+
+/** A written page with a sidebar and contents, for the layout's own shape. */
+const SHAPE_ROUTE = '/checkout/sources/overview';
+
+/**
+ * Where the columns sit on a wide screen (#200). In the wide layout the sidebar
+ * touches the left edge, the contents the right one, and the text keeps its
+ * reading width; by default all three stay inside the centred 90rem block.
+ */
+async function shape(
+  browser: Browser,
+  width: number,
+  container: 'wide' | 'default'
+): Promise<string[]> {
+  const context = await browser.newContext({
+    viewport: { width, height: 900 }
+  });
+  const page = await context.newPage();
+  try {
+    await page.goto(
+      url(
+        SHAPE_ROUTE,
+        container === 'default' ? 'fixture-container=default' : ''
+      ),
+      { waitUntil: 'networkidle', timeout: 60_000 }
+    );
+    await hydrated(page);
+    const box = await page.evaluate(() => {
+      const rect = (selector: string) => {
+        const element = document.querySelector(selector);
+        if (!element) return undefined;
+        const { left, right, width } = element.getBoundingClientRect();
+        return { left, right, width };
+      };
+      return {
+        sidebar: rect('[data-duxt-sidebar-column]'),
+        text: rect('[data-duxt-page-columns] > article'),
+        contents: rect('[data-duxt-page-columns] > :last-child'),
+        viewport: document.documentElement.clientWidth,
+        divider: getComputedStyle(
+          document.querySelector('[data-duxt-sidebar-column]') ?? document.body
+        ).borderInlineEndWidth
+      };
+    });
+    const where = `  ${SHAPE_ROUTE} at ${width}px (${container})`;
+    if (!box.sidebar || !box.text || !box.contents)
+      return [`${where} draws no sidebar, text or contents column to measure.`];
+    const failures: string[] = [];
+    const block = 90 * 16;
+    if (container === 'wide') {
+      if (box.sidebar.left > 48)
+        failures.push(
+          `${where}: the sidebar starts ${box.sidebar.left}px in, not at the left edge.`
+        );
+      if (box.contents.right < box.viewport - 48)
+        failures.push(
+          `${where}: the contents end ${box.viewport - box.contents.right}px short of the right edge.`
+        );
+      if (box.divider === '0px')
+        failures.push(`${where}: the sidebar draws no divider.`);
+    } else {
+      const span = box.contents.right - box.sidebar.left;
+      if (span > block)
+        failures.push(
+          `${where}: the columns span ${span}px, past the ${block}px block.`
+        );
+      if (Math.abs(box.sidebar.left - (box.viewport - box.contents.right)) > 48)
+        failures.push(`${where}: the block is not centred.`);
+    }
+    if (box.text.width > 48 * 16 + 1)
+      failures.push(
+        `${where}: the text runs ${box.text.width}px wide, past its reading width.`
+      );
+    return failures;
+  } finally {
+    await context.close();
+  }
+}
+
+/**
+ * Below `lg` the switcher is in the mobile sheet's scope level, where the
+ * sweep above never looks: open it and measure it (#194).
+ */
+async function editionSheet(
+  browser: Browser,
+  width: number
+): Promise<string[]> {
+  const context = await browser.newContext({
+    viewport: { width, height: 900 }
+  });
+  const page = await context.newPage();
+  const where = `  ${EDITION_ROUTE} at ${width}px with the sheet open`;
+  try {
+    await page.goto(url(EDITION_ROUTE), {
+      waitUntil: 'networkidle',
+      timeout: 60_000
+    });
+    await hydrated(page);
+    // The switcher sits in the reader's scope with the version (#197), which
+    // the context bar opens directly.
+    await page.locator('[data-duxt-context-scope]').click();
+    const sheet = page.locator('[data-slot="sheet-content"]');
+    const switcher = sheet.locator('[data-duxt-edition-switch]');
+    await switcher.waitFor();
+    const measured = await sheet.evaluate((element) => {
+      const nav = element.querySelector('[data-duxt-edition-switch]')!;
+      const de = document.documentElement;
+      return {
+        document: de.scrollWidth - de.clientWidth,
+        sheet: element.scrollWidth - element.clientWidth,
+        switcher: nav.scrollWidth - nav.clientWidth,
+        right: nav.getBoundingClientRect().right - de.clientWidth
+      };
+    });
+    return Object.entries(measured)
+      .filter(([, value]) => value > 0.5)
+      .map(
+        ([part, value]) =>
+          `${where}: the ${part} overflows by ${Math.round(value)}px.`
+      );
+  } catch (error) {
+    return [`${where} could not be measured: ${String(error)}`];
+  } finally {
+    await context.close();
+  }
+}
+
+/**
+ * The phone's own controls, open (#197): the context bar under the header,
+ * its contents menu, the sheet it opens on the reader's scope, and the try-it
+ * drawer on an OpenAPI and a Bruno page. A control the sweep above only ever
+ * sees closed is a width nothing measures.
+ */
+async function mobile(browser: Browser, width: number): Promise<string[]> {
+  const context = await browser.newContext({
+    viewport: { width, height: 900 }
+  });
+  const page = await context.newPage();
+  const failures: string[] = [];
+  const at = (path: string, what: string) => `  ${path} at ${width}px ${what}`;
+
+  // Neither the document nor the open layer scrolls sideways.
+  async function wide(layer: string) {
+    return page.evaluate((selector) => {
+      const de = document.documentElement;
+      const element = document.querySelector(selector);
+      return {
+        document: de.scrollWidth - de.clientWidth,
+        layer: element ? element.scrollWidth - element.clientWidth : -1,
+        right: element
+          ? element.getBoundingClientRect().right - de.clientWidth
+          : 0
+      };
+    }, layer);
+  }
+
+  async function expectFits(path: string, what: string, layer: string) {
+    const measured = await wide(layer);
+    if (measured.layer < 0) failures.push(at(path, `draws no ${what}.`));
+    else if (
+      measured.document > 0 ||
+      measured.layer > 0 ||
+      measured.right > 0.5
+    )
+      failures.push(
+        at(
+          path,
+          `with the ${what} open scrolls sideways (document ${measured.document}px, ` +
+            `${what} ${measured.layer}px, past the edge ${Math.round(measured.right)}px).`
+        )
+      );
+  }
+
+  try {
+    const doc = '/getting-started/installation';
+    await page.goto(url(doc), { waitUntil: 'networkidle', timeout: 60_000 });
+    await hydrated(page);
+    const bar = page.locator('[data-duxt-context-bar]');
+    if (!(await bar.isVisible()))
+      failures.push(at(doc, 'shows no context bar.'));
+    else {
+      await expectFits(doc, 'context bar', '[data-duxt-context-bar]');
+      await page.locator('[data-duxt-context-toc]').click();
+      await page.getByRole('menu').waitFor();
+      await expectFits(doc, 'contents menu', '[role="menu"]');
+      await page.keyboard.press('Escape');
+      await page.locator('[data-duxt-context-scope]').click();
+      await page.locator('[data-duxt-sheet-scope]').waitFor();
+      await expectFits(doc, 'scope sheet', '[data-slot="sheet-content"]');
+      // #221: the version picker in the sheet is one line, the height of
+      // the search field (`h-8`) beside the sidebar's on a wide screen.
+      const picker = await page
+        .locator('[data-duxt-sheet-scope] [data-duxt-version-trigger]')
+        .evaluate((element) => element.getBoundingClientRect().height)
+        .catch(() => undefined);
+      if (picker !== 32)
+        failures.push(
+          at(
+            doc,
+            `draws the sheet's version picker ${picker}px tall, not 32px.`
+          )
+        );
+      // A caption is free text where a consumer configures `versions`, so
+      // give the one on screen a long one: the version number keeps a width,
+      // and the chevron stays inside the button (review of #221).
+      // `/demo/v2.x` is deprecated, so its picker carries a caption to
+      // lengthen; the current version of the docs has none.
+      await page.keyboard.press('Escape');
+      const captioned = '/demo/v2.x';
+      await page.goto(url(captioned), {
+        waitUntil: 'networkidle',
+        timeout: 60_000
+      });
+      await hydrated(page);
+      await page.locator('[data-duxt-context-scope]').click();
+      await page.locator('[data-duxt-sheet-scope]').waitFor();
+      const fit = await page
+        .locator('[data-duxt-sheet-scope] [data-duxt-version-trigger]')
+        .evaluate((button) => {
+          const caption = button.querySelector(
+            '[data-duxt-version-caption] span'
+          );
+          if (caption)
+            caption.textContent =
+              'Security fixes only until the end of the maintenance window';
+          const box = button.getBoundingClientRect();
+          const part = (selector: string) =>
+            button.querySelector(selector)?.getBoundingClientRect();
+          const label = part('[data-duxt-version-label]');
+          const chevron = part('[data-duxt-version-chevron]');
+          return {
+            caption: !!caption,
+            height: box.height,
+            label: label?.width ?? 0,
+            chevron: chevron ? chevron.right - box.right : Infinity
+          };
+        })
+        .catch(() => undefined);
+      if (
+        !fit?.caption ||
+        fit.height !== 32 ||
+        fit.label < 16 ||
+        fit.chevron > 0
+      )
+        failures.push(
+          at(
+            captioned,
+            `does not keep a long version caption inside the picker: ${JSON.stringify(fit)}.`
+          )
+        );
+      await page.keyboard.press('Escape');
+    }
+
+    // On an edition page the scope names the edition (review of #212).
+    const edition = '/php/install';
+    await page.goto(url(edition), {
+      waitUntil: 'networkidle',
+      timeout: 60_000
+    });
+    await hydrated(page);
+    const scope = (
+      (await page.locator('[data-duxt-context-scope]').textContent()) ?? ''
+    )
+      .replace(/\s+/g, ' ')
+      .trim();
+    // The edition first; the version after it is whatever `DuxtVersion` shows.
+    if (scope !== 'PHP' && !scope.startsWith('PHP · '))
+      failures.push(
+        at(edition, `names its scope "${scope}", not the edition "PHP" first.`)
+      );
+    else await expectFits(edition, 'context bar', '[data-duxt-context-bar]');
+
+    // A page without a scope draws no bar at all.
+    await page.goto(url('/'), { waitUntil: 'networkidle', timeout: 60_000 });
+    await hydrated(page);
+    if (await page.locator('[data-duxt-context-bar]').count())
+      failures.push(at('/', 'draws a context bar on the landing page.'));
+
+    for (const path of [
+      '/demo/openapi/demo/echoconsignment',
+      '/demo/bruno/ping'
+    ]) {
+      await page.goto(url(path), { waitUntil: 'networkidle', timeout: 60_000 });
+      await hydrated(page);
+      await expectFits(path, 'try-it bar', '[data-duxt-try-it-bar]');
+      await page
+        .locator('[data-duxt-try-it-bar]')
+        .getByRole('button', { name: 'Try it' })
+        .click();
+      await page.locator('[data-duxt-try-it-drawer]').waitFor();
+      await expectFits(path, 'try-it drawer', '[data-duxt-try-it-drawer]');
+      for (const tab of ['Response', 'cURL']) {
+        await page
+          .locator('[data-duxt-try-it-drawer]')
+          .getByRole('tab', { name: tab })
+          .click();
+        await expectFits(
+          path,
+          `try-it drawer's ${tab} tab`,
+          '[data-duxt-try-it-drawer]'
+        );
+      }
+    }
+  } catch (error) {
+    failures.push(
+      at('(mobile controls)', `could not be measured: ${String(error)}`)
+    );
+  } finally {
+    await context.close();
+  }
+  return failures;
+}
 
 await main();

@@ -3,7 +3,14 @@ title: Recompiler de façon planifiée plutôt que rafraîchir à l’exécution
 description: Un site qui lit un autre dépôt en récupère les changements quand il compile, et aucun rafraîchissement à l’exécution n’est proposé.
 status: accepted
 date: 2026-09-06
+navigation: false
 ---
+
+::callout{type="info"}
+**Remplacé en partie par** [ADR-0013](/adr/0013-load-content-bundles-at-runtime)
+: recompiler reste la règle par défaut ; un serveur Node sous SQLite peut
+choisir de charger des bundles de contenu à l’exécution.
+::
 
 ## Contexte
 

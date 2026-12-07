@@ -6,7 +6,10 @@
       "recent": "Recently viewed",
       "sections": "Sections",
       "empty": "Nothing found for “{query}”.",
-      "approximate": "No exact match for “{query}” — showing the closest."
+      "approximate": "No exact match for “{query}” — showing the closest.",
+      "allEditions": "All editions",
+      "elsewhere": "Other editions also match: {editions}.",
+      "showAll": "Search all editions"
     }
   }
 }

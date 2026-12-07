@@ -1,5 +1,3 @@
-import { integrationDefaults } from '../integrations/defaults';
-
 /**
  * The layer's defaults, and how a consumer's config is merged over them.
  *
@@ -41,7 +39,6 @@ export const duxtDefaults: DuxtConfig = {
     fuzzy: { threshold: 0.35, minMatchCharLength: 3, limit: 20 },
     recentPages: 5
   },
-  ...integrationDefaults,
   // A policy, not a binding table. WHICH keys duxt listens to is the layer's
   // and lives in `duxtShortcuts`; whether the unmodified ones are live at all
   // is the site's, because only a site knows what else its pages put under a
@@ -101,6 +98,8 @@ export const duxtDefaults: DuxtConfig = {
    * sections at all. duxt's own sections live in `apps/www/app/app.config.ts`.
    */
   sections: [],
+
+  sidebar: { sections: 'picker', collapsible: true },
 
   /**
    * Empty, like `footer.legal`.

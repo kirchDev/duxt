@@ -3,7 +3,15 @@ title: Nach Zeitplan neu bauen statt zur Laufzeit aktualisieren
 description: Eine Seite, die ein anderes Repository liest, übernimmt dessen Änderungen beim Bauen, und eine Aktualisierung zur Laufzeit wird nicht angeboten.
 status: accepted
 date: 2026-09-06
+navigation: false
 ---
+
+::callout{type="info"}
+**Teilweise abgelöst durch**
+[ADR-0013](/adr/0013-load-content-bundles-at-runtime): Neu bauen bleibt der
+Standard; ein Node-Server mit SQLite darf auf Wunsch Content-Bundles zur
+Laufzeit laden.
+::
 
 ## Kontext
 

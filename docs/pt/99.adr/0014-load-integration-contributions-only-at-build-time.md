@@ -3,9 +3,8 @@ title: Carregar contribuições de integração apenas na compilação
 description: Manter os analisadores fora da configuração do cliente enquanto as camadas contribuem coleções e metadados.
 status: accepted
 date: 2026-11-07
+navigation: false
 ---
-
-# ADR-0014 — Carregar contribuições de integração apenas na compilação
 
 ## Contexto
 

@@ -1,22 +1,33 @@
 <script setup lang="ts">
 import type { ContentNavigationItem } from '@nuxt/content';
-import { navigationCardItems } from '../../utils/navigation-tree';
+import { findByPath, navigationCardItems } from '../../utils/navigation-tree';
 // `::page-cards` on a section's index page: one card per child, taken from the
 // navigation, so a new page appears here without the index being edited.
 const props = defineProps<{ path?: string }>();
 
 const path = useDuxtPath();
 const localeLink = useDuxtLink();
+const { source } = useDuxtCollection();
 
 const { data: navigation } = await useDuxtNavigation();
 
-const base = computed(() => props.path ?? path.value);
+// An authored path is relative to its own source, as a link's is (`ProseA`):
+// `/guides` in the Markdown is `/v1/guides` in the tree of that version.
+const base = computed(() =>
+  props.path
+    ? resolveDocumentationPath(props.path, source.value?.prefix ?? '')
+    : path.value
+);
 
+// Anywhere in the tree, and never the page the cards sit on: a group's
+// overview names its folder (`::page-cards{path="/components"}`)
+// now that a folder has no index page to stand on (#223), and the overview
+// is one of that folder's children.
 const items = computed(() =>
   navigationCardItems(
-    navigation.value?.find((item) => item.path === base.value),
+    findByPath(navigation.value ?? [], base.value),
     base.value
-  )
+  ).filter((item) => item.path !== path.value)
 );
 
 /** `icon` comes from frontmatter, which Content types as unknown. */
@@ -40,7 +51,15 @@ const iconOf = (item: ContentNavigationItem) =>
             :name="iconOf(item)!"
             class="size-5 text-muted-foreground"
           />
-          <UiCardTitle class="text-base">{{ item.title }}</UiCardTitle>
+          <!-- A link's label, not a heading: the cards sit wherever the
+               author puts them, often straight under the page's `h1`, and an
+               `h3` there breaks the outline (#223). -->
+          <p
+            data-slot="card-title"
+            class="text-base leading-none font-semibold"
+          >
+            {{ item.title }}
+          </p>
           <UiCardDescription v-if="item.description">{{
             item.description
           }}</UiCardDescription>

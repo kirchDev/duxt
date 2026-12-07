@@ -8,6 +8,8 @@ export interface TypesenseSearchOptions {
 export interface TypesenseSearchScope {
   source: string;
   version?: string;
+  /** The record's edition (#198), on a site with editions. */
+  edition?: string;
   locale: string;
 }
 
@@ -37,6 +39,8 @@ export async function searchTypesense(
       ];
       if (entry.version !== undefined)
         parts.push(`version:=${literal(entry.version)}`);
+      if (entry.edition !== undefined)
+        parts.push(`edition:=${literal(entry.edition)}`);
       return `(${parts.join(' && ')})`;
     })
     .join(' || ');

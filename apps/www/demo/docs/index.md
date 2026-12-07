@@ -2,6 +2,10 @@
 title: Overview
 description: Explore an invented freight API, a Bruno collection, a sample changelog and a Terraform provider reference, all in one demo area.
 icon: lucide:book-open-text
+# The area's home, as `docs/index.md` is the documentation's: the section row
+# and the navbar lead here, and the sidebar group below is its pages rather
+# than a second Overview inside Overview (#223).
+navigation: false
 ---
 
 This area shows how duxt turns different source files into pages. The OpenAPI

@@ -8,6 +8,14 @@ const computed = <T>(read: () => T) => ({
 import { duxtManifest } from '../build/sections/sections-resolve';
 import { useDuxtSearch } from '../app/composables/useDuxtSearch';
 
+// The API reference's section types live in their package (#129); these
+// suites exercise the core with stand-ins of the same shape.
+vi.mock('../build/config/duxt-contributions', async (importOriginal) =>
+  (await import('./fixtures/stand-in-sections')).withStandInSections(
+    await importOriginal()
+  )
+);
+
 const hit = (id: string, title = id) => ({
   id,
   title,
@@ -16,7 +24,11 @@ const hit = (id: string, title = id) => ({
   content: title
 });
 
-afterEach(() => vi.unstubAllGlobals());
+let path = ref('/');
+afterEach(() => {
+  vi.unstubAllGlobals();
+  path = ref('/');
+});
 
 it('lazily searches selected artefacts in both passes with page-level translation precedence', async () => {
   const manifest = duxtManifest([
@@ -71,6 +83,7 @@ it('lazily searches selected artefacts in both passes with page-level translatio
   );
   vi.stubGlobal('computed', computed);
   vi.stubGlobal('useDuxtConfig', () => ({ resolvedSources: manifest }));
+  vi.stubGlobal('useDuxtPath', () => path);
   vi.stubGlobal('useDuxtCollection', () => ({ source: current }));
   vi.stubGlobal('useI18n', () => ({
     locale: ref('de'),
@@ -159,6 +172,7 @@ it('labels hits with the source display name, its artefact and its version', asy
       name: typeof entry.name === 'string' ? entry.name : entry.name?.['en-GB']
     }))
   }));
+  vi.stubGlobal('useDuxtPath', () => path);
   vi.stubGlobal('useDuxtCollection', () => ({ source: ref(docs) }));
   vi.stubGlobal('useI18n', () => ({
     locale: ref('en-GB'),
@@ -203,6 +217,7 @@ it('drops a page that opted out of search from both the exact and fuzzy passes',
 
   vi.stubGlobal('computed', computed);
   vi.stubGlobal('useDuxtConfig', () => ({ resolvedSources: manifest }));
+  vi.stubGlobal('useDuxtPath', () => path);
   vi.stubGlobal('useDuxtCollection', () => ({ source: ref(docs) }));
   vi.stubGlobal('useI18n', () => ({
     locale: ref('en'),
@@ -238,4 +253,280 @@ it('drops a page that opted out of search from both the exact and fuzzy passes',
   const approximate = await search.search('trms');
   expect(approximate.approximate).toBe(true);
   expect(approximate.hits.map((entry) => entry.id)).toEqual(['/guide#intro']);
+});
+
+// #198: on an edition page search keeps to that edition and counts the other
+// editions' hits as one line; widening the scope searches all of them.
+it('keeps to the current edition and counts the others', async () => {
+  path = ref('/php/install');
+  const { recordEditions } = await import('../build/sources/editions');
+  const manifest = recordEditions(
+    duxtManifest([
+      { path: 'php', slug: 'php' },
+      { path: 'go', slug: 'go' },
+      { path: 'shared', slug: 'shared' }
+    ]),
+    ['php', 'go']
+  );
+  const of = (prefix: string) =>
+    manifest.find((entry) => entry.prefix === prefix)!;
+  const searched = vi.fn();
+  vi.stubGlobal('computed', computed);
+  vi.stubGlobal('useDuxtConfig', () => ({
+    resolvedSources: manifest,
+    editions: {
+      items: [
+        { source: 'php', label: 'PHP' },
+        { source: 'go', label: 'Go' }
+      ]
+    }
+  }));
+  vi.stubGlobal('useDuxtPath', () => path);
+  vi.stubGlobal('useDuxtCollection', () => ({ source: ref(of('/php')) }));
+  vi.stubGlobal('useI18n', () => ({
+    locale: ref('en'),
+    fallbackLocale: ref('en')
+  }));
+  vi.stubGlobal('useSearchCollection', (collection: string) => ({
+    status: ref('idle'),
+    init: async () => {},
+    search: async () => {
+      searched(collection);
+      const prefix = manifest.find((e) => e.collection === collection)!.prefix;
+      return [hit(`${prefix}/install`), hit(`${prefix}/models`)];
+    }
+  }));
+  vi.stubGlobal('useFuzzySearch', () => ({ search: async () => [] }));
+  vi.stubGlobal('queryCollection', () => ({
+    select: () => ({ all: async () => [] })
+  }));
+
+  const search = useDuxtSearch();
+  expect(search.scopable.value).toBe(true);
+
+  const scoped = await search.search('install');
+  const ids = scoped.hits.map((entry) => entry.id);
+  expect(ids).toContain('/php/install');
+  // A source of no edition stays in reach.
+  expect(ids).toContain('/shared/install');
+  expect(ids.some((id) => id.startsWith('/go/'))).toBe(false);
+  expect(await search.countElsewhere('install')).toEqual([
+    { edition: 'go', label: 'Go', count: 2, capped: false }
+  ]);
+  // The limit caps each collection's list: a full one is a lower bound.
+  expect(await search.countElsewhere('install', 2)).toEqual([
+    { edition: 'go', label: 'Go', count: 2, capped: true }
+  ]);
+
+  search.scope.value = 'all';
+  const all = await search.search('install');
+  expect(all.hits.map((entry) => entry.id)).toContain('/go/install');
+  expect(await search.countElsewhere('install')).toEqual([]);
+});
+
+// #198 review: the landing page of a site whose every source is prefixed is
+// served the first source as a fallback; that is not an edition to keep to.
+it('leaves the landing page unscoped', async () => {
+  const { recordEditions } = await import('../build/sources/editions');
+  const manifest = recordEditions(
+    duxtManifest([
+      { path: 'php', slug: 'php' },
+      { path: 'go', slug: 'go' }
+    ]),
+    ['php', 'go']
+  );
+  path = ref('/');
+  vi.stubGlobal('computed', computed);
+  vi.stubGlobal('useDuxtConfig', () => ({
+    resolvedSources: manifest,
+    editions: {
+      items: [
+        { source: 'php', label: 'PHP' },
+        { source: 'go', label: 'Go' }
+      ]
+    }
+  }));
+  vi.stubGlobal('useDuxtPath', () => path);
+  vi.stubGlobal('useDuxtCollection', () => ({ source: ref(manifest[0]) }));
+  vi.stubGlobal('useI18n', () => ({
+    locale: ref('en'),
+    fallbackLocale: ref('en')
+  }));
+  vi.stubGlobal('useSearchCollection', (collection: string) => ({
+    status: ref('idle'),
+    init: async () => {},
+    search: async () => {
+      const prefix = manifest.find((e) => e.collection === collection)!.prefix;
+      return [hit(`${prefix}/install`)];
+    }
+  }));
+  vi.stubGlobal('useFuzzySearch', () => ({ search: async () => [] }));
+  vi.stubGlobal('queryCollection', () => ({
+    select: () => ({ all: async () => [] })
+  }));
+
+  const search = useDuxtSearch();
+  expect(search.scopable.value).toBe(false);
+  expect(search.edition.value).toBeUndefined();
+  const found = await search.search('install');
+  expect(found.hits.map((entry) => entry.id).sort()).toEqual([
+    '/go/install',
+    '/php/install'
+  ]);
+  expect(await search.countElsewhere('install')).toEqual([]);
+});
+
+// #198 review rounds 3 and 4: another edition failing or stalling leaves the
+// results of the edition being read intact and on time; only the summary
+// line is lost or late.
+it.each(['rejected', 'pending'] as const)(
+  'keeps the scoped results when another edition is %s',
+  async (mode) => {
+    const unavailable = () =>
+      mode === 'rejected'
+        ? Promise.reject(new Error('unavailable'))
+        : new Promise<never>(() => {});
+    const { recordEditions } = await import('../build/sources/editions');
+    const manifest = recordEditions(
+      duxtManifest([
+        { path: 'php', slug: 'php' },
+        { path: 'go', slug: 'go' }
+      ]),
+      ['php', 'go']
+    );
+    const go = manifest.find((entry) => entry.prefix === '/go')!;
+    path = ref('/php/install');
+    vi.stubGlobal('computed', computed);
+    vi.stubGlobal('useDuxtConfig', () => ({
+      resolvedSources: manifest,
+      editions: {
+        items: [
+          { source: 'php', label: 'PHP' },
+          { source: 'go', label: 'Go' }
+        ]
+      }
+    }));
+    vi.stubGlobal('useDuxtPath', () => path);
+    vi.stubGlobal('useDuxtCollection', () => ({ source: ref(manifest[0]) }));
+    vi.stubGlobal('useI18n', () => ({
+      locale: ref('en'),
+      fallbackLocale: ref('en')
+    }));
+    vi.stubGlobal('useSearchCollection', (collection: string) => ({
+      status: ref('idle'),
+      init: async () => {},
+      search: async () => {
+        if (collection === go.collection) return unavailable();
+        return [hit('/php/install')];
+      }
+    }));
+    vi.stubGlobal('useFuzzySearch', () => ({ search: async () => [] }));
+    vi.stubGlobal('queryCollection', (collection: string) => ({
+      select: () => ({
+        all: async () => {
+          if (collection === go.collection) return unavailable();
+          return [];
+        }
+      })
+    }));
+
+    const late = Symbol('late');
+    const inTime = <T>(promise: Promise<T>) =>
+      Promise.race([
+        promise,
+        new Promise<typeof late>((done) => setTimeout(() => done(late), 200))
+      ]);
+    const search = useDuxtSearch();
+    const found = await inTime(search.search('install'));
+    expect(found).not.toBe(late);
+    expect(
+      (found as Awaited<ReturnType<typeof search.search>>).hits.map(
+        (entry) => entry.id
+      )
+    ).toEqual(['/php/install']);
+    // The summary never rejects: empty when the edition failed, still out
+    // when it stalls — and the results above did not wait for it.
+    expect(await inTime(search.countElsewhere('install'))).toEqual(
+      mode === 'rejected' ? [] : late
+    );
+  }
+);
+
+// #198 review round 5: widening while the background summary is still
+// building another edition's index joins that load instead of skipping it.
+it('widens into an edition the summary is still indexing', async () => {
+  const { recordEditions } = await import('../build/sources/editions');
+  const manifest = recordEditions(
+    duxtManifest([
+      { path: 'php', slug: 'php' },
+      { path: 'go', slug: 'go' }
+    ]),
+    ['php', 'go']
+  );
+  const go = manifest.find((entry) => entry.prefix === '/go')!;
+  let release!: () => void;
+  const indexing = new Promise<void>((done) => (release = done));
+  const ready = new Set<string>();
+  const loads = vi.fn();
+  path = ref('/php/install');
+  vi.stubGlobal('computed', computed);
+  vi.stubGlobal('useDuxtConfig', () => ({
+    resolvedSources: manifest,
+    editions: {
+      items: [
+        { source: 'php', label: 'PHP' },
+        { source: 'go', label: 'Go' }
+      ]
+    }
+  }));
+  vi.stubGlobal('useDuxtPath', () => path);
+  vi.stubGlobal('useDuxtCollection', () => ({ source: ref(manifest[0]) }));
+  vi.stubGlobal('useI18n', () => ({
+    locale: ref('en'),
+    fallbackLocale: ref('en')
+  }));
+  vi.stubGlobal('useSearchCollection', (collection: string) => {
+    const status = ref('idle');
+    return {
+      status,
+      init: async () => {
+        loads(collection);
+        status.value = 'loading';
+        if (collection === go.collection) await indexing;
+        status.value = 'ready';
+        ready.add(collection);
+      },
+      // An index not built yet answers nothing, as Content's does.
+      search: async () => {
+        if (!ready.has(collection)) return [];
+        const prefix = manifest.find(
+          (e) => e.collection === collection
+        )!.prefix;
+        return [hit(`${prefix}/install`)];
+      }
+    };
+  });
+  vi.stubGlobal('useFuzzySearch', () => ({ search: async () => [] }));
+  vi.stubGlobal('queryCollection', () => ({
+    select: () => ({ all: async () => [] })
+  }));
+
+  const search = useDuxtSearch();
+  await search.search('install');
+  // The summary starts indexing Go in the background, and stalls there.
+  const summary = search.countElsewhere('install');
+  await new Promise((done) => setTimeout(done, 0));
+  search.scope.value = 'all';
+  const widened = search.search('install');
+  // Time enough for a search that skipped Go to finish without it.
+  await new Promise((done) => setTimeout(done, 50));
+  release();
+  const ids = (await widened).hits.map((entry) => entry.id);
+  expect(ids).toContain('/go/install');
+  expect(ids).toContain('/php/install');
+  // Go was indexed once, by whichever caller came first.
+  expect(
+    loads.mock.calls.filter(([name]) => name === go.collection)
+  ).toHaveLength(1);
+  await summary;
 });

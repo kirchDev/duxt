@@ -1,3 +1,5 @@
+import { isNavigationMeta } from '../../build/content/navigation-meta';
+
 /**
  * What a PAGE gets to say about the docs shell drawn around it.
  *
@@ -26,7 +28,7 @@
  *
  * Every name here is public API the moment it ships — Content drops an
  * undeclared field silently, so `pageSchema` in `sources.ts` is the gate, and
- * `docs/4.reference/3.frontmatter.md` is where an author reads them. Renaming
+ * `docs/02.writing/1.pages.md` is where an author reads them. Renaming
  * one is a breaking change.
  */
 
@@ -172,7 +174,10 @@ export function duxtPageControls(
  * default, and that is what makes this line mean what it reads as.
  */
 export const duxtPageSearchable = (page: unknown): boolean =>
-  (page as DuxtPageControlFields | undefined | null)?.search !== false;
+  (page as DuxtPageControlFields | undefined | null)?.search !== false &&
+  // A folder's `.navigation.yml` (#223) is not a page at all; every surface
+  // above selects `path`, so it is left out here once for all of them.
+  !isNavigationMeta((page as { path?: string } | undefined | null)?.path);
 
 /** Keep the real heading hierarchy, filtered to the page's maximum depth. */
 export function duxtTocLinks(

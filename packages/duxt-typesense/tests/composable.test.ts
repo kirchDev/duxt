@@ -1,7 +1,13 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import { useTypesenseSearch } from '../app/composables/useTypesenseSearch';
-import { duxtManifest } from '../../duxt/build/sections/sections-resolve';
+import {
+  duxtManifest,
+  duxtSectionTypes
+} from '../../duxt/build/sections/sections-resolve';
+// The API reference's types live in their package (#129); the core suite's
+// stand-ins have the same shape.
+import { standInSectionTypes } from '../../duxt/tests/fixtures/stand-in-sections';
 
 const state = vi.hoisted(() => ({
   sources: [] as ReturnType<typeof duxtManifest>,
@@ -24,6 +30,7 @@ beforeEach(() =>
 );
 
 vi.mock('#imports', () => ({
+  useDuxtPath: () => ({ value: '/' }),
   useRuntimeConfig: () => ({
     public: {
       i18n: { defaultLocale: state.defaultLocale },
@@ -266,23 +273,27 @@ it('finds visible fallback pages after more than one Typesense result page of su
 });
 
 it('keeps other sources and generated artefacts at their default editions with provenance', async () => {
-  state.sources = duxtManifest([
-    { path: 'docs', name: 'Handbook' },
-    {
-      path: 'demo/docs',
-      slug: 'demo',
-      name: 'Demo',
-      generated: [
-        {
-          type: 'openapi',
-          path: 'api.yaml',
-          label: 'API',
-          versions: [{ version: 'v3' }, { version: 'v2' }]
-        },
-        { type: 'changelog', path: 'CHANGELOG.md', label: 'Releases' }
-      ]
-    }
-  ]);
+  state.sources = duxtManifest(
+    [
+      { path: 'docs', name: 'Handbook' },
+      {
+        path: 'demo/docs',
+        slug: 'demo',
+        name: 'Demo',
+        generated: [
+          {
+            type: 'openapi',
+            path: 'api.yaml',
+            label: 'API',
+            versions: [{ version: 'v3' }, { version: 'v2' }]
+          },
+          { type: 'changelog', path: 'CHANGELOG.md', label: 'Releases' }
+        ]
+      }
+    ],
+    {},
+    duxtSectionTypes(standInSectionTypes)
+  );
   state.current = state.sources.find((entry) => entry.prefix === '');
   let filter = '';
   vi.stubGlobal('fetch', async (input: string) => {

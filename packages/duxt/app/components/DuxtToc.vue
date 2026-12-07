@@ -17,11 +17,34 @@ const headingIds = (links: TocLink[]): string[] =>
 const ids = computed(() => headingIds(props.links));
 
 const active = useActiveHeading(ids, duxt.toc?.scrollOffset);
+
+// A long page has a list taller than its column. The column follows the reader:
+// when the marked entry leaves it, it scrolls that entry back to the middle.
+// `scrollTop` rather than `scrollIntoView`, which would move the page as well.
+const list = useTemplateRef<HTMLElement>('list');
+watch(
+  active,
+  (id) => {
+    const link =
+      id && list.value?.querySelector(`a[href="#${CSS.escape(id)}"]`);
+    if (!link) return;
+    let box = list.value!.parentElement;
+    while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY))
+      box = box.parentElement;
+    if (!box || box === document.documentElement || box === document.body)
+      return;
+    const view = box.getBoundingClientRect();
+    const entry = link.getBoundingClientRect();
+    if (entry.top < view.top + 32 || entry.bottom > view.bottom - 32)
+      box.scrollTop += entry.top - view.top - (view.height - entry.height) / 2;
+  },
+  { flush: 'post' }
+);
 </script>
 
 <template>
   <div class="space-y-8 text-sm">
-    <nav v-if="links?.length" :aria-label="$t('duxt.toc.title')">
+    <nav v-if="links?.length" ref="list" :aria-label="$t('duxt.toc.title')">
       <p class="mb-3 font-medium">{{ $t('duxt.toc.title') }}</p>
       <DuxtTocList :links="links" :active="active" />
     </nav>
