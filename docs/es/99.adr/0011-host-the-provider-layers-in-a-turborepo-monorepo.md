@@ -1,6 +1,6 @@
 ---
 title: Alojar las capas proveedoras en un monorepo de Turborepo
-description: La capa pasa a packages/duxt y el sitio a apps/www, cada paquete publicado versiona y etiqueta por su cuenta como <name>@vX.Y.Z, y la decisión de repositorios propios recogida en #74 y #75 queda sustituida.
+description: 'La capa pasa a packages/duxt y el sitio a apps/www, cada paquete publicado versiona y etiqueta por su cuenta como <name>@vX.Y.Z, y la decisión de repositorios propios recogida en #74 y #75 queda sustituida.'
 status: accepted
 date: 2026-09-15
 navigation: false
@@ -10,11 +10,12 @@ Reemplaza en parte
 [ADR-0001](/adr/0001-build-duxt-as-a-layer-carrying-a-module): la capa sigue
 siendo una capa de Nuxt con sus módulos; ya no está en la raíz del repositorio.
 
-> [!NOTE]
-> **Reemplazado en parte por**
-> [ADR-0018](/adr/0018-release-the-packages-on-one-version-line): el monorepo, su
-> estructura y las etiquetas por componente se mantienen; los paquetes comparten
-> una línea de versiones y release-me sustituye a release-please.
+::callout{type="info"}
+**Reemplazado en parte por**
+[ADR-0018](/adr/0018-release-the-packages-on-one-version-line): el monorepo, su
+estructura y las etiquetas por componente se mantienen; los paquetes comparten
+una línea de versiones y release-me sustituye a release-please.
+::
 
 ## Contexto
 

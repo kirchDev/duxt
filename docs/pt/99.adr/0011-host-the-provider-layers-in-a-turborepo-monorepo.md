@@ -1,6 +1,6 @@
 ---
 title: Alojar as camadas fornecedoras num monorepo Turborepo
-description: A camada passa para packages/duxt e o site para apps/www, cada pacote publicado versiona e marca por si como <name>@vX.Y.Z, e a decisão de repositórios próprios registada em #74 e #75 fica substituída.
+description: 'A camada passa para packages/duxt e o site para apps/www, cada pacote publicado versiona e marca por si como <name>@vX.Y.Z, e a decisão de repositórios próprios registada em #74 e #75 fica substituída.'
 status: accepted
 date: 2026-09-15
 navigation: false
@@ -10,11 +10,12 @@ Substitui em parte
 [ADR-0001](/adr/0001-build-duxt-as-a-layer-carrying-a-module): a camada continua
 a ser uma camada Nuxt com os seus módulos; já não está na raiz do repositório.
 
-> [!NOTE]
-> **Substituído em parte por**
-> [ADR-0018](/adr/0018-release-the-packages-on-one-version-line): o monorepo, a
-> sua estrutura e as etiquetas por componente mantêm-se; os pacotes partilham uma
-> linha de versões e o release-me substitui o release-please.
+::callout{type="info"}
+**Substituído em parte por**
+[ADR-0018](/adr/0018-release-the-packages-on-one-version-line): o monorepo, a
+sua estrutura e as etiquetas por componente mantêm-se; os pacotes partilham uma
+linha de versões e o release-me substitui o release-please.
+::
 
 ## Contexto
 

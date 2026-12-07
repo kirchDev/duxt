@@ -6,10 +6,11 @@ date: 2026-09-06
 navigation: false
 ---
 
-> [!NOTE]
-> **Partly superseded by** [ADR-0013](/adr/0013-load-content-bundles-at-runtime):
-> rebuilding stays the default; a Node server on SQLite may opt into loading
-> content bundles at runtime.
+::callout{type="info"}
+**Partly superseded by** [ADR-0013](/adr/0013-load-content-bundles-at-runtime):
+rebuilding stays the default; a Node server on SQLite may opt into loading
+content bundles at runtime.
+::
 
 ## Context
 

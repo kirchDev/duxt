@@ -6,11 +6,12 @@ date: 2026-09-06
 navigation: false
 ---
 
-> [!NOTE]
-> **Teilweise abgelöst durch**
-> [ADR-0011](/adr/0011-host-the-provider-layers-in-a-turborepo-monorepo): Die
-> Layer bleibt eine Nuxt-Layer mit eigenen Modulen; sie liegt nicht mehr in der
-> Wurzel des Repositorys.
+::callout{type="info"}
+**Teilweise abgelöst durch**
+[ADR-0011](/adr/0011-host-the-provider-layers-in-a-turborepo-monorepo): Die
+Layer bleibt eine Nuxt-Layer mit eigenen Modulen; sie liegt nicht mehr in der
+Wurzel des Repositorys.
+::
 
 ## Kontext
 

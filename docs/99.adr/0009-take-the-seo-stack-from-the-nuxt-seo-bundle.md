@@ -6,11 +6,12 @@ date: 2026-09-08
 navigation: false
 ---
 
-> [!NOTE]
-> **Partly superseded by**
-> [ADR-0012](/adr/0012-load-the-nuxt-seo-modules-by-name): which modules and how
-> they are configured stands; they are loaded by name instead of through the
-> bundle.
+::callout{type="info"}
+**Partly superseded by**
+[ADR-0012](/adr/0012-load-the-nuxt-seo-modules-by-name): which modules and how
+they are configured stands; they are loaded by name instead of through the
+bundle.
+::
 
 ## Context
 

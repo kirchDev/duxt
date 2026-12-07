@@ -6,11 +6,12 @@ date: 2026-09-08
 navigation: false
 ---
 
-> [!NOTE]
-> **Teilweise abgelöst durch**
-> [ADR-0012](/adr/0012-load-the-nuxt-seo-modules-by-name): Welche Module es sind
-> und wie sie eingestellt sind, bleibt; sie werden einzeln statt über das Bündel
-> geladen.
+::callout{type="info"}
+**Teilweise abgelöst durch**
+[ADR-0012](/adr/0012-load-the-nuxt-seo-modules-by-name): Welche Module es sind
+und wie sie eingestellt sind, bleibt; sie werden einzeln statt über das Bündel
+geladen.
+::
 
 ## Kontext
 

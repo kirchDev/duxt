@@ -6,11 +6,12 @@ date: 2026-09-08
 navigation: false
 ---
 
-> [!NOTE]
-> **Remplacé en partie par**
-> [ADR-0012](/adr/0012-load-the-nuxt-seo-modules-by-name) : le choix des modules
-> et leur configuration restent ; ils sont chargés par nom et non plus par le
-> bundle.
+::callout{type="info"}
+**Remplacé en partie par**
+[ADR-0012](/adr/0012-load-the-nuxt-seo-modules-by-name) : le choix des modules
+et leur configuration restent ; ils sont chargés par nom et non plus par le
+bundle.
+::
 
 ## Contexte
 

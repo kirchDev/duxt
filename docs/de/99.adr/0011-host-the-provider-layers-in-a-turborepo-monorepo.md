@@ -1,6 +1,6 @@
 ---
 title: Die Provider-Ebenen in einem Turborepo-Monorepo führen
-description: Die Ebene zieht nach packages/duxt und die Website nach apps/www, jedes veröffentlichte Paket versioniert und taggt für sich als <name>@vX.Y.Z, und die in #74 und #75 festgehaltene Entscheidung für eigene Repositories ist abgelöst.
+description: 'Die Ebene zieht nach packages/duxt und die Website nach apps/www, jedes veröffentlichte Paket versioniert und taggt für sich als <name>@vX.Y.Z, und die in #74 und #75 festgehaltene Entscheidung für eigene Repositories ist abgelöst.'
 status: accepted
 date: 2026-09-15
 navigation: false
@@ -11,11 +11,12 @@ Löst teilweise ab:
 eine Nuxt-Layer mit eigenen Modulen; sie liegt nicht mehr in der Wurzel des
 Repositorys.
 
-> [!NOTE]
-> **Teilweise abgelöst durch**
-> [ADR-0018](/adr/0018-release-the-packages-on-one-version-line): Das Monorepo,
-> sein Aufbau und die Komponenten-Tags bleiben; die Pakete teilen sich eine
-> Versionslinie, und release-me ersetzt release-please.
+::callout{type="info"}
+**Teilweise abgelöst durch**
+[ADR-0018](/adr/0018-release-the-packages-on-one-version-line): Das Monorepo,
+sein Aufbau und die Komponenten-Tags bleiben; die Pakete teilen sich eine
+Versionslinie, und release-me ersetzt release-please.
+::
 
 ## Kontext
 

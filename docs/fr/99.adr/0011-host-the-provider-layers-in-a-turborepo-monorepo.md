@@ -1,6 +1,6 @@
 ---
 title: Héberger les couches fournisseurs dans un monorepo Turborepo
-description: La couche passe dans packages/duxt et le site dans apps/www, chaque paquet publié se versionne et s'étiquette seul en <name>@vX.Y.Z, et la décision de dépôts dédiés consignée dans #74 et #75 est remplacée.
+description: 'La couche passe dans packages/duxt et le site dans apps/www, chaque paquet publié se versionne et s''étiquette seul en <name>@vX.Y.Z, et la décision de dépôts dédiés consignée dans #74 et #75 est remplacée.'
 status: accepted
 date: 2026-09-15
 navigation: false
@@ -10,11 +10,12 @@ Remplace en partie [ADR-0001](/adr/0001-build-duxt-as-a-layer-carrying-a-module)
 : la couche reste une couche Nuxt qui porte ses modules ; elle n’est plus à la
 racine du dépôt.
 
-> [!NOTE]
-> **Remplacé en partie par**
-> [ADR-0018](/adr/0018-release-the-packages-on-one-version-line) : le monorepo, sa
-> structure et les tags par composant restent ; les paquets partagent une seule
-> ligne de versions et release-me remplace release-please.
+::callout{type="info"}
+**Remplacé en partie par**
+[ADR-0018](/adr/0018-release-the-packages-on-one-version-line) : le monorepo, sa
+structure et les tags par composant restent ; les paquets partagent une seule
+ligne de versions et release-me remplace release-please.
+::
 
 ## Contexte
 
