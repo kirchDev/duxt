@@ -345,19 +345,6 @@ export const DEPLOYMENT_ROUTES: readonly DeploymentRoute[] = [
     handlers: ['/__sitemap__/**:sitemap']
   },
   {
-    route: '/__sitemap__/style.xsl',
-    method: 'GET',
-    delivery: 'worker',
-    d1: false,
-    why:
-      'The stylesheet that makes a sitemap readable in a browser. It is composed ' +
-      'per request — from the `Referer`, so that the document it decorates can put ' +
-      'its own name in the heading — which is precisely why it cannot be a file.',
-    fallback: 'None: every request runs.',
-    probes: ['__sitemap__/style.xsl'],
-    handlers: ['/__sitemap__/style.xsl']
-  },
-  {
     route: '/__sitemap__/nuxt-content-urls.json',
     method: 'GET',
     delivery: 'worker',
