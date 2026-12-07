@@ -127,10 +127,38 @@ describe.each(trees)('the documentation tree %s (#223)', (tree) => {
     expect(
       pages.filter(
         (file) =>
-          file.startsWith('99.adr/') &&
+          /^99\.adr\/\d{4}-/.test(file) &&
           !/^navigation: false$/m.test(frontmatter(join(root, file)))
       )
     ).toEqual([]);
+  });
+
+  it.each([
+    ['04.content-types/1.openapi.md', 'api-reference', 'app/app.config.ts'],
+    ['04.content-types/2.bruno.md', 'api-reference', 'app/app.config.ts'],
+    ['04.content-types/4.terraform.md', 'tfplugindocs', 'app/app.config.ts'],
+    ['04.content-types/5.wiki.md', 'wiki', 'app/app.config.ts'],
+    ['06.discovery/3.typesense.md', 'typesense', 'nuxt.config.ts'],
+    ['06.discovery/4.meilisearch.md', 'meilisearch', 'nuxt.config.ts']
+  ])('opens %s like every add-on page', (file, name, config) => {
+    // One paragraph, then the layer (a sentence, the command, `extends`), then
+    // the setup (a sentence, its config). Details come after.
+    const body = readFileSync(join(root, file), 'utf8').replace(
+      /^---\n[\s\S]*?\n---\n/,
+      ''
+    );
+    const [intro, layer, setup] = body.split(/^## .+\n/m);
+    const pack = `@kirchdev/duxt-${name}`;
+    expect(intro!.trim()).not.toContain('\n\n');
+    expect(intro).not.toContain('::');
+    const blocks = layer!.trim().split('\n\n');
+    expect(blocks[0]).toContain(`\`${pack}\``);
+    expect(blocks[0]).toMatch(/:$/);
+    expect(blocks[1]).toBe(`::package-managers{command="add -D ${pack}"}\n::`);
+    expect(blocks[2]).toMatch(/^```ts \[nuxt\.config\.ts\]/);
+    const steps = setup!.trim().split('\n\n');
+    expect(steps[0]).toMatch(/:$/);
+    expect(steps[1]!.startsWith(`\`\`\`ts [${config}]`)).toBe(true);
   });
 
   it('never redirects a path it serves', () => {

@@ -67,9 +67,8 @@ export default defineAppConfig({
     // Written out in full, both entries: `mergeDuxtConfig` REPLACES an array
     // rather than merging into it, so naming `navigation` at all means naming
     // every entry. The layer ships only the generic Docs entry; the Resources
-    // dropdown below is duxt's own — its conventions, decisions and credits,
-    // then five links to its tech stack, which belong to this site and not to
-    // a stranger's header.
+    // dropdown below is duxt's own: links that leave the site, which belong to
+    // this site and not to a stranger's header.
     //
     // The Docs entry carries no `to` on purpose. `DuxtHeader.linkTarget`
     // resolves it to the first section, and `entryActive` lights it wherever
@@ -87,8 +86,8 @@ export default defineAppConfig({
         },
         icon: 'lucide:library',
         children: [
-          // What a reader of these docs reaches for next. The project's own
-          // background — credits, logo, decisions — is one page, last.
+          // What a reader of these docs reaches for next, all of it elsewhere.
+          // The project's own background is in the documentation's sidebar.
           {
             label: {
               'en-GB': 'Starter template',
@@ -139,24 +138,6 @@ export default defineAppConfig({
               'pt-PT': 'Como se escrevem componentes em Markdown'
             },
             external: true
-          },
-          {
-            label: {
-              'en-GB': 'About duxt',
-              'de-DE': 'Über duxt',
-              'es-ES': 'Acerca de duxt',
-              'fr-FR': 'À propos de duxt',
-              'pt-PT': 'Sobre o duxt'
-            },
-            to: '/about',
-            icon: 'lucide:heart',
-            description: {
-              'en-GB': 'Credits, logo and project decisions',
-              'de-DE': 'Credits, Logo und Projektentscheidungen',
-              'es-ES': 'Créditos, logo y decisiones del proyecto',
-              'fr-FR': 'Crédits, logo et décisions du projet',
-              'pt-PT': 'Créditos, logótipo e decisões do projeto'
-            }
           }
         ]
       },
@@ -332,8 +313,8 @@ export default defineAppConfig({
         to: '/reference',
         icon: 'lucide:list'
       },
-      // One page, and the last entry on every page: outside the row it was
-      // missing from the sidebar until the reader had opened it.
+      // The project itself comes last. Both are listed because a page outside
+      // every section loses the groups, the breadcrumb and the lit Docs entry.
       {
         label: {
           'en-GB': 'About duxt',
@@ -344,6 +325,17 @@ export default defineAppConfig({
         },
         to: '/about',
         icon: 'lucide:heart'
+      },
+      {
+        label: {
+          'en-GB': 'Decisions',
+          'de-DE': 'Entscheidungen',
+          'es-ES': 'Decisiones',
+          'fr-FR': 'Décisions',
+          'pt-PT': 'Decisões'
+        },
+        to: '/adr',
+        icon: 'lucide:gavel'
       },
 
       // THE SECOND SOURCE'S OWN PART, in the same list — the row is filtered by
