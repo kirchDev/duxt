@@ -63,45 +63,6 @@ const total = computed(
     <slot />
 
     <div class="not-typeset">
-      <!-- ACQUISITION FIRST. Everything below is the table of contents, and a
-           reader who came for the collection itself should not have to scroll
-           past it. -->
-      <section v-if="download || fetch" class="mt-8">
-        <h2 class="duxt-label">{{ $t('duxt.bruno.getIt') }}</h2>
-
-        <div class="mt-3 flex flex-wrap items-center gap-3">
-          <UiButton v-if="download" as-child variant="default">
-            <a :href="download" download>
-              <Icon name="lucide:download" aria-hidden="true" class="size-4" />
-              {{ $t('duxt.bruno.download') }}
-            </a>
-          </UiButton>
-
-          <!-- `simple-icons`, and the repository's icon rule says exactly why:
-               this is a third party AS ITSELF — the button hands the collection
-               to Bruno — where the section's own navbar entry, which names a
-               part of the documentation, is `lucide`. -->
-          <UiButton v-if="fetch" as-child variant="outline">
-            <a :href="fetch" rel="noopener noreferrer" target="_blank">
-              <Icon
-                name="simple-icons:bruno"
-                aria-hidden="true"
-                class="size-4"
-              />
-              {{ $t('duxt.bruno.fetch') }}
-            </a>
-          </UiButton>
-        </div>
-
-        <p v-if="download" class="mt-2 text-sm text-muted-foreground">
-          {{ $t('duxt.bruno.downloadHint') }}
-        </p>
-
-        <p v-if="fetch" class="mt-1 text-sm text-muted-foreground">
-          {{ $t('duxt.bruno.fetchHint') }}
-        </p>
-      </section>
-
       <dl
         v-if="version || groups?.length || environments"
         class="mt-8 grid grid-cols-2 gap-x-6 gap-y-7 border-b pb-5 sm:grid-cols-4"
@@ -162,6 +123,45 @@ const total = computed(
           </dt>
         </div>
       </dl>
+
+      <!-- BEFORE THE TABLE OF CONTENTS, so a reader who came for the collection
+           itself need not scroll past it — and after the figures, so the page
+           opens the way the OpenAPI reference does. -->
+      <section v-if="download || fetch" class="mt-8">
+        <h2 class="duxt-label">{{ $t('duxt.bruno.getIt') }}</h2>
+
+        <div class="mt-3 flex flex-wrap items-center gap-3">
+          <UiButton v-if="download" as-child variant="default">
+            <a :href="download" download>
+              <Icon name="lucide:download" aria-hidden="true" class="size-4" />
+              {{ $t('duxt.bruno.download') }}
+            </a>
+          </UiButton>
+
+          <!-- `simple-icons`, and the repository's icon rule says exactly why:
+               this is a third party AS ITSELF — the button hands the collection
+               to Bruno — where the section's own navbar entry, which names a
+               part of the documentation, is `lucide`. -->
+          <UiButton v-if="fetch" as-child variant="outline">
+            <a :href="fetch" rel="noopener noreferrer" target="_blank">
+              <Icon
+                name="simple-icons:bruno"
+                aria-hidden="true"
+                class="size-4"
+              />
+              {{ $t('duxt.bruno.fetch') }}
+            </a>
+          </UiButton>
+        </div>
+
+        <p v-if="download" class="mt-2 text-sm text-muted-foreground">
+          {{ $t('duxt.bruno.downloadHint') }}
+        </p>
+
+        <p v-if="fetch" class="mt-1 text-sm text-muted-foreground">
+          {{ $t('duxt.bruno.fetchHint') }}
+        </p>
+      </section>
 
       <section v-if="groups?.length" class="mt-8">
         <h2 class="duxt-label">{{ $t('duxt.bruno.folders') }}</h2>

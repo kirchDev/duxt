@@ -106,6 +106,24 @@ describe('the pages a collection becomes', () => {
     ]);
   });
 
+  it('opens the overview with the first paragraph as its lead, once', () => {
+    const overview = (docs: string) =>
+      page(
+        parse({}, { ...FILES, 'collection.bru': `docs {\n${docs}\n}\n` }),
+        'index.md'
+      )!.body;
+
+    const plain = overview('  What it is.\n\n  How it is used.');
+    expect(plain).toMatch(/^description: "?What it is\."?$/m);
+    expect(plain.match(/What it is\./g)).toHaveLength(1);
+    expect(plain).toContain('How it is used.');
+
+    // Markup would be lost in the header, so that paragraph stays.
+    expect(overview('  See [the guide](/guide).')).toContain(
+      'See [the guide](/guide).'
+    );
+  });
+
   it('titles a request page with its name and its method and path', () => {
     const request = page(parse(), '1.shipments/1.list-shipments.md')!;
 

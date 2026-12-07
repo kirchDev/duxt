@@ -1,4 +1,5 @@
 import type { ContentNavigationItem } from '@nuxt/content';
+import { isInside } from './version-paths';
 
 /** Pages in reading order, with non-page groups expanded into their members. */
 export function flattenedNavigationPages(
@@ -336,10 +337,17 @@ export function resolvePageIcon(
  * (`sectionsInEdition`), so what is left is a real place, and dropping it left
  * the demo's OpenAPI, Bruno, changelog and Terraform areas unreachable from the
  * sidebar. Such a group has no items; its heading is the link.
+ *
+ * NEITHER IS ONE ABOVE THE READER'S OWN SOURCE. Content wraps a source at
+ * `/demo/openapi` in a bare `/demo` folder, so the tree has a node for the
+ * area's overview that holds nothing but the reference. Taken for the
+ * overview's group, it swallowed the section being read. `prefix` is where
+ * the reader's source starts; a section outside it is another place.
  */
 export function sidebarGroups<T extends { to?: string }>(
   tree: ContentNavigationItem[],
-  sections: readonly T[]
+  sections: readonly T[],
+  prefix = ''
 ): { section: T; items: ContentNavigationItem[] }[] {
   type Group = { section: T & { to: string }; items: ContentNavigationItem[] };
 
@@ -350,7 +358,10 @@ export function sidebarGroups<T extends { to?: string }>(
 
     candidates.push({
       section: section as T & { to: string },
-      items: findByPath(tree, to) ? sectionItems(tree, to, to) : []
+      items:
+        isInside(to, prefix) && findByPath(tree, to)
+          ? sectionItems(tree, to, to)
+          : []
     });
   }
 
