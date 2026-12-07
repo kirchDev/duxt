@@ -484,6 +484,41 @@ describe('sidebarGroups', () => {
     ]);
   });
 
+  // A source at `/demo/openapi` arrives wrapped in a bare `/demo` folder,
+  // which is not the overview's tree.
+  it('keeps the section being read beside the area it is nested under', () => {
+    const groups = sidebarGroups(
+      [
+        {
+          title: 'Demo',
+          path: '/demo',
+          children: [
+            {
+              title: 'OpenAPI',
+              path: '/demo/openapi',
+              children: [
+                { title: 'OpenAPI', path: '/demo/openapi' },
+                { title: 'Ping', path: '/demo/openapi/ping' }
+              ]
+            }
+          ]
+        }
+      ],
+      [{ to: '/demo' }, { to: '/demo/openapi' }, { to: '/demo/bruno' }],
+      '/demo/openapi'
+    );
+
+    expect(groups.map((group) => group.section.to)).toEqual([
+      '/demo',
+      '/demo/openapi',
+      '/demo/bruno'
+    ]);
+    expect(groups[0]!.items).toEqual([]);
+    expect(groups[1]!.items.map((item) => item.path)).toContain(
+      '/demo/openapi/ping'
+    );
+  });
+
   it('keeps a single-page section as a group holding that page', () => {
     const [group] = sidebarGroups(tree, [{ label: 'About', to: '/about' }]);
 

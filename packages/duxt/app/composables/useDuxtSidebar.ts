@@ -27,7 +27,11 @@ export function useDuxtSidebar(
 
   const groups = computed(() =>
     mode.value === 'groups' && current.value
-      ? sidebarGroups(navigation.value ?? [], entries.value)
+      ? sidebarGroups(
+          navigation.value ?? [],
+          entries.value,
+          sourceForPath(path.value, duxt.resolvedSources ?? [])?.prefix
+        )
       : []
   );
 

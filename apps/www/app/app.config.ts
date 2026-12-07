@@ -1972,7 +1972,7 @@ Creates and manages an Acme widget.
               'Barra lateral, breadcrumbs, índice e ligações anterior ou seguinte partilham uma árvore.'
           },
           icon: 'lucide:route',
-          to: '/components'
+          to: '/customization/navigation'
         },
         {
           title: {

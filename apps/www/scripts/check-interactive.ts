@@ -327,6 +327,35 @@ try {
   console.log(
     'Version picker: hidden on the releases and the changelog, kept on versioned docs.'
   );
+  // The navbar and the landing page are ahead of the release: a page it does
+  // not have yet opens in an upcoming edition instead of a 404.
+  await page.goto(`${origin}/`);
+  await hydrated(page);
+  await page.getByRole('button', { name: 'Resources' }).click();
+  const about = page.getByRole('menuitem', { name: /About duxt/ });
+  await about.waitFor();
+  const siteLinks = await page
+    .locator('a[href^="/"]')
+    .evaluateAll((links) => [
+      ...new Set(links.map((link) => link.getAttribute('href')!.split('#')[0]!))
+    ]);
+  assert.ok(
+    siteLinks.some((href) => href.endsWith('/about')),
+    'The navbar links the about page'
+  );
+  for (const href of siteLinks) {
+    const { status } = await fetch(`${origin}${href}`);
+    assert.equal(status, 200, `The landing page links ${href}`);
+  }
+  // A redirect has no named route, and its link must keep the language.
+  const german = await (await fetch(`${origin}/de-DE`)).text();
+  assert.match(german, /href="\/de-DE\/sources\/overview"/);
+  await about.click();
+  await page.waitForURL(/\/about$/);
+  await page.getByRole('heading', { level: 1, name: 'About duxt' }).waitFor();
+  console.log(
+    `Site links: ${siteLinks.length} on the landing page open, unreleased pages included.`
+  );
   // #220: the changelog is built once, and the URLs its per-version copies
   // had answer with a 301 — the same release, or the overview where the
   // changelog has no such page — keeping the reader's locale.
@@ -653,6 +682,23 @@ try {
       `The demo sidebar links ${area}`
     );
   }
+  // On a generated section's own pages the area row is the same, and the
+  // section being read is an open group, not folded into the overview.
+  for (const [area, child] of [
+    ['/demo/openapi', '/demo/openapi/consignments'],
+    ['/demo/bruno', '/demo/bruno/consignments']
+  ]) {
+    await page.goto(`${origin}${area}`);
+    await hydrated(page);
+    await group('/demo').waitFor();
+    assert.ok(
+      await group(area!).locator(`a[href^="${child}"]`).first().isVisible(),
+      `The sidebar on ${area} lists its pages`
+    );
+  }
+  await page.goto(`${origin}/demo`);
+  await hydrated(page);
+  await group('/demo').waitFor();
   // #219: the sidebar stays below the header however far the page scrolls —
   // the footer sits in the content column beside it, so nothing reaches under
   // the sticky column to push it up at the end of a short page.

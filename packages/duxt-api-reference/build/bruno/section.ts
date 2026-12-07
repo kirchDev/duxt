@@ -231,9 +231,26 @@ function overview(
         title: collection.name,
         description: firstLine(collection.docs) ?? collection.name
       },
-      [component('bruno-overview', props, collection.docs)]
+      [component('bruno-overview', props, belowLead(collection.docs))]
     )
   };
+}
+
+/**
+ * The collection's docs without the paragraph the page header shows.
+ *
+ * An OpenAPI document has a `summary` beside its description; a collection has
+ * one text. Its first paragraph is the page's description, and the header
+ * hides a description the body opens with, so the overview had no lead at
+ * all. Only a paragraph of plain prose moves up: one with a link or emphasis
+ * would lose it there, and stays in the body.
+ */
+function belowLead(docs?: string): string | undefined {
+  const [lead = '', ...rest] = (docs ?? '').trim().split(/\n\s*\n/);
+  const prose =
+    /^\p{L}/u.test(lead) && firstLine(lead) === lead.replace(/\s+/g, ' ');
+
+  return prose ? rest.join('\n\n') || undefined : docs;
 }
 
 /** A folder's index page, and a page for everything under it. */

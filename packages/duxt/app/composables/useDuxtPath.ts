@@ -44,6 +44,21 @@ export function useDuxtRouterPath() {
  */
 export function useDuxtLink() {
   const localePath = useLocalePath();
+  const router = useRouter();
+
+  /**
+   * Nuxt gives every redirect rule a route without a name, and `localePath`
+   * returns such a path as it got it: a German link to a moved page opened the
+   * English one. The rules exist per locale, so the locale's root goes in
+   * front, as it does for every other page.
+   */
+  const localise = (path: string) => {
+    const localised = localePath(path);
+    const root = localePath('/').replace(/\/$/, '');
+    if (localised !== path || !root || isInside(path, root)) return localised;
+
+    return router.resolve(`${root}${path}`).name ? path : `${root}${path}`;
+  };
 
   return (to?: string) => {
     if (!to?.startsWith('/')) return to;
@@ -54,7 +69,7 @@ export function useDuxtLink() {
     // Split it off and put it back, so a sidebar entry pointing at a heading
     // keeps pointing at that heading.
     const [path, hash] = to.split('#');
-    const localised = localePath(path!);
+    const localised = localise(path!);
 
     return hash ? `${localised}#${hash}` : localised;
   };
