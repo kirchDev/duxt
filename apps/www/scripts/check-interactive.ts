@@ -478,23 +478,23 @@ try {
       [label, closed]
     );
   }
-  await opened('Get started', 'Concepts');
-  const concepts = group('/concepts').getByRole('button', {
-    name: 'Concepts',
+  await opened('Get started', 'Writing pages');
+  const writing = group('/writing').getByRole('button', {
+    name: 'Writing pages',
     exact: true
   });
-  await concepts.click();
-  assert.equal(await concepts.getAttribute('data-state'), 'open');
+  await writing.click();
+  assert.equal(await writing.getAttribute('data-state'), 'open');
   // Arrival by a link inside another group opens that group, and only it.
-  await group('/concepts').locator('a[href^="/concepts/"]').first().click();
-  await page.waitForURL((url) => url.pathname.startsWith('/concepts/'));
-  await opened('Concepts', 'Get started');
+  await group('/writing').locator('a[href^="/writing/"]').first().click();
+  await page.waitForURL((url) => url.pathname.startsWith('/writing/'));
+  await opened('Writing pages', 'Get started');
   // The back button is an arrival too.
   await page.goBack();
   await page.waitForURL(
     (url) => url.pathname === '/getting-started/installation'
   );
-  await opened('Get started', 'Concepts');
+  await opened('Get started', 'Writing pages');
   // A reader who folded the current group and moves on inside it arrives in
   // it again, so it opens again.
   await group('/getting-started')
@@ -772,12 +772,20 @@ try {
   await picker.waitFor();
   assert.equal(await page.locator('[data-duxt-sidebar-group]').count(), 0);
   await picker.click();
-  await page.getByRole('menuitem', { name: 'Concepts', exact: true }).click();
-  await page.waitForURL((url) => url.pathname.startsWith('/concepts'));
+  await page
+    .getByRole('menuitem', { name: 'Writing pages', exact: true })
+    .click();
+  // The section's URL is a redirect to its first page, so the server answers
+  // and the fixture's mode has to be asked for again.
+  await page.waitForURL((url) => url.pathname.startsWith('/writing/'));
+  await page.goto(
+    `${origin}${new URL(page.url()).pathname}?fixture-sidebar=picker`
+  );
+  await hydrated(page);
   await page.waitForFunction(() =>
     document
       .querySelector('[data-duxt-section-picker]')
-      ?.textContent?.includes('Concepts')
+      ?.textContent?.includes('Writing pages')
   );
   await page.goto(`${origin}/reference/configuration?fixture-sidebar=fixed`);
   await hydrated(page);
@@ -798,7 +806,9 @@ try {
   );
   // Without `sections` the folders are the groups, and `collapsible: false`
   // opens them the same way.
-  await page.goto(`${origin}/reference/configuration?fixture-sidebar=folders`);
+  await page.goto(
+    `${origin}/checkout/reference/configuration?fixture-sidebar=folders`
+  );
   await hydrated(page);
   const top = '[data-duxt-sidebar-tree] > div > ul > li';
   await page

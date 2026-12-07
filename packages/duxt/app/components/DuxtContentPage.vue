@@ -12,6 +12,8 @@ const duxt = useDuxtConfig();
 const localeLink = useDuxtLink();
 const { absolute } = useDuxtSiteUrl();
 const { locale } = useI18n();
+// Read before the first await: a server-rendered page is already the answer.
+const navigated = import.meta.client && !useNuxtApp().isHydrating;
 
 /**
  * The page, in the best language this site has it in.
@@ -93,6 +95,15 @@ const untranslated = computed(() => {
 });
 
 if (!page.value) {
+  // The browser does not know every redirect: a Node server answers
+  // `redirectFrom` itself, because a content bundle may change it. A link to a
+  // moved page ended in a 404 here that a reload would have resolved, so the
+  // server decides: it redirects, or it renders the 404.
+  if (navigated) {
+    window.location.reload();
+    await new Promise(() => {});
+  }
+
   throw createError({
     statusCode: 404,
     statusMessage: 'Page not found',

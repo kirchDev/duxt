@@ -61,7 +61,7 @@ export default defineNuxtPlugin({
               'A section whose name runs far wider than the sidebar it sits in',
             to: '/getting-started'
           },
-          { label: 'Concepts', to: '/concepts' }
+          { label: 'Writing pages', to: '/writing' }
         ];
         break;
     }
