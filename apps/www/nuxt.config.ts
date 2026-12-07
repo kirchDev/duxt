@@ -388,9 +388,9 @@ export default defineNuxtConfig({
    * The short of it: documentation pages are files, and `llms.txt`,
    * `llms-full.txt`, `rss.xml`, every `…/page.md`, `/mcp` and
    * `/demo/echo` are not — nor are `robots.txt`, `/mcp/deeplink`,
-   * `/mcp/badge.svg` and the sitemap's `style.xsl` and
-   * `nuxt-content-urls.json`. A page nobody links to is served by the Worker
-   * and is still correct — just slower, and that is the right failure.
+   * `/mcp/badge.svg` and the sitemap's `nuxt-content-urls.json`. A page nobody
+   * links to is served by the Worker and is still correct — just slower, and
+   * that is the right failure.
    *
    * That is a summary and not a list to count: the table classifies every
    * handler the build registers, and a new one with no row there fails the
@@ -400,8 +400,7 @@ export default defineNuxtConfig({
     ...movedDemoRoutes,
     ...(cloudflare
       ? {
-          '/**': { prerender: true },
-          '/__sitemap__/style.xsl': { prerender: false }
+          '/**': { prerender: true }
         }
       : {})
   },
