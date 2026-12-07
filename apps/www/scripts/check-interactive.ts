@@ -684,16 +684,16 @@ try {
   }
   // On a generated section's own pages the area row is the same, and the
   // section being read is an open group, not folded into the overview.
-  for (const [area, child] of [
-    ['/demo/openapi', '/demo/openapi/consignments'],
-    ['/demo/bruno', '/demo/bruno/consignments']
-  ]) {
+  for (const area of ['/demo/openapi', '/demo/bruno']) {
     await page.goto(`${origin}${area}`);
     await hydrated(page);
     await group('/demo').waitFor();
     assert.ok(
-      await group(area!).locator(`a[href^="${child}"]`).first().isVisible(),
-      `The sidebar on ${area} lists its pages`
+      await group(area)
+        .getByRole('button', { name: 'Consignments' })
+        .first()
+        .isVisible(),
+      `The sidebar on ${area} lists its folders`
     );
   }
   await page.goto(`${origin}/demo`);
