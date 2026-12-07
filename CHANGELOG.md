@@ -1,5 +1,38 @@
 # Changelog
 
+## [v0.15.0](https://github.com/kirchDev/duxt/compare/duxt@v0.14.2...duxt@v0.15.0) (2026-12-07)
+
+### Breaking Changes
+
+- **toc:** one docs page per topic, contents follow the reader (#246) ([73a2df1](https://github.com/kirchDev/duxt/commit/73a2df128b040a9d083ecb4541be98334bf9a346))
+- **changelog:** publish the changelog once and drop its version picker (#227) ([e017bff](https://github.com/kirchDev/duxt/commit/e017bff200a13686bfe8237c05db8b6cacbe7374))
+- move OpenAPI, Bruno and Terraform/OpenTofu into adapter packages (#210) ([24e8ca0](https://github.com/kirchDev/duxt/commit/24e8ca09256fb0477b2764744a36af0166f60d09))
+
+### Features
+
+- **sidebar:** version at the foot, child lines and smoother groups (#242) ([86cb51a](https://github.com/kirchDev/duxt/commit/86cb51aa57a2ed1fe6cceed8545a3c3153315c16))
+- **docs:** sidebar-first structure without folder index pages (#231) ([1294a4a](https://github.com/kirchDev/duxt/commit/1294a4a9ca8fab7658522c3218f4db49cfabd317))
+- **landing:** keep the landing page at container width unless duxt.landing.wide (#230) ([76631fb](https://github.com/kirchDev/duxt/commit/76631fbf4afa613ffd2ca69bb95f861fe512c3b9))
+- **version:** one-line version picker the height of the search field (#228) ([540a128](https://github.com/kirchDev/duxt/commit/540a128db23d08f39819d8ea9f6c354436959307))
+- edition-aware search, MCP, llms.txt and SEO (#216) ([4de2051](https://github.com/kirchDev/duxt/commit/4de205138fae3ffd7d27e7f48b61eea80659bd28))
+- edition switcher and counterpart pages (#213) ([8ac39d9](https://github.com/kirchDev/duxt/commit/8ac39d9e1dcf521b643fd54aba35a3dc199654a9))
+- mobile context bar and try-it drawer (#212) ([ca45976](https://github.com/kirchDev/duxt/commit/ca45976206f1564ffa8b326cd76666b2adbc1078))
+- **content:** group alternative sources as editions (#203) ([77105bf](https://github.com/kirchDev/duxt/commit/77105bf3a716e6ee4ba8fd0d17ca92c7a45e447b))
+- **content:** sync tab groups under a shared key and remember the pick (#202) ([0479996](https://github.com/kirchDev/duxt/commit/0479996643e898fd9c75e260e9326ebce1d5d461))
+- **theme:** container width token with a wide layout (#209) ([433d850](https://github.com/kirchDev/duxt/commit/433d85088455833be400a86c4baed418fdfa8452))
+- **navigation:** move sections, search and the version into a sidebar head (#205) ([166a270](https://github.com/kirchDev/duxt/commit/166a2706fd69c4826413de3fe84c0c50d00fda88))
+
+### Bug Fixes
+
+- **sidebar:** one-page sections are links, and every add-on page starts the same way (#248) ([7713303](https://github.com/kirchDev/duxt/commit/771330317d784905122611c1aa12a6bd2da7a172))
+- links to unreleased pages, sidebar on generated sections, Bruno overview header (#247) ([1e36ab3](https://github.com/kirchDev/duxt/commit/1e36ab34930700e5f719031928a94ec69f0300d1))
+- **sidebar:** hover on the line, inset version foot, sections fold as an accordion (#243) ([4353538](https://github.com/kirchDev/duxt/commit/4353538ada990df2884c91f5dea8b830e4e62a29))
+- **editions:** decide counterpart ownership by the renderer's prefix rule (#238) ([5f24783](https://github.com/kirchDev/duxt/commit/5f2478316765c997164a49626db9b86efdb29a69))
+- **deps:** bump the npm-minor-patch group across 1 directory with 32 updates (#236) ([9c7d602](https://github.com/kirchDev/duxt/commit/9c7d6020c2591932bc258dbe76349863d9ad2236))
+- demo sidebar lists each place once and stays in place (#224) ([52518a9](https://github.com/kirchDev/duxt/commit/52518a9f802314340654085a13675cf994eab269))
+- **navigation:** order the release sidebar newest first and label releases vX.Y.Z (#206) ([38bb11d](https://github.com/kirchDev/duxt/commit/38bb11de23774b505b6a6414ff4c6431f344b070))
+- spell out page template props so consumer builds resolve them (#204) ([99c7aee](https://github.com/kirchDev/duxt/commit/99c7aee9df4a5b79a496ce63c7737a7e71597186))
+
 ## [v0.14.2](https://github.com/kirchDev/duxt/compare/duxt@v0.14.1...duxt@v0.14.2) (2026-11-25)
 
 ### Bug Fixes

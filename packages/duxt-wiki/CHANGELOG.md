@@ -1,5 +1,23 @@
 # Changelog
 
+## [v0.15.0](https://github.com/kirchDev/duxt/compare/duxt-wiki@v0.14.2...duxt-wiki@v0.15.0) (2026-12-07)
+
+### Breaking Changes
+
+- move OpenAPI, Bruno and Terraform/OpenTofu into adapter packages (#210) ([24e8ca0](https://github.com/kirchDev/duxt/commit/24e8ca09256fb0477b2764744a36af0166f60d09))
+
+### Features
+
+- **sidebar:** version at the foot, child lines and smoother groups (#242) ([86cb51a](https://github.com/kirchDev/duxt/commit/86cb51aa57a2ed1fe6cceed8545a3c3153315c16))
+- **docs:** sidebar-first structure without folder index pages (#231) ([1294a4a](https://github.com/kirchDev/duxt/commit/1294a4a9ca8fab7658522c3218f4db49cfabd317))
+- **theme:** container width token with a wide layout (#209) ([433d850](https://github.com/kirchDev/duxt/commit/433d85088455833be400a86c4baed418fdfa8452))
+
+### Bug Fixes
+
+- **sidebar:** hover on the line, inset version foot, sections fold as an accordion (#243) ([4353538](https://github.com/kirchDev/duxt/commit/4353538ada990df2884c91f5dea8b830e4e62a29))
+- **deps:** bump the npm-minor-patch group across 1 directory with 32 updates (#236) ([9c7d602](https://github.com/kirchDev/duxt/commit/9c7d6020c2591932bc258dbe76349863d9ad2236))
+- spell out page template props so consumer builds resolve them (#204) ([99c7aee](https://github.com/kirchDev/duxt/commit/99c7aee9df4a5b79a496ce63c7737a7e71597186))
+
 ## [v0.14.2](https://github.com/kirchDev/duxt/compare/duxt-wiki@v0.14.1...duxt-wiki@v0.14.2) (2026-11-25)
 
 ### Bug Fixes
