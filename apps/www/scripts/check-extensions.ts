@@ -307,10 +307,12 @@ try {
   await page.locator('[data-page-type-template="category"]').waitFor();
   await page.getByRole('link', { name: 'Open article', exact: true }).click();
   await page.locator('[data-page-type-template="article"]').waitFor();
+  // A moved page: only the server knows where `/getting-started` went.
   await page.getByRole('link', { name: 'Open docs', exact: true }).click();
   await page
     .getByRole('heading', { name: 'Introduction', exact: true })
     .waitFor();
+  assert.equal(new URL(page.url()).pathname, '/getting-started/introduction');
   assert.equal(
     await page.locator('[data-page-type-layout="fixture"]').count(),
     0
