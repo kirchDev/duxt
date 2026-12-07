@@ -1,7 +1,7 @@
 {
   "$schema": "https://www.schemastore.org/package.json",
   "name": "@kirchdev/duxt-tfplugindocs",
-  "version": "0.14.2",
+  "version": "0.15.0",
   "description": "Terraform and OpenTofu provider docs for duxt: reads the Markdown tfplugindocs generates, with its categories and subcategories.",
   "keywords": [
     "docs",

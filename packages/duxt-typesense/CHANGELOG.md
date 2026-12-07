@@ -1,5 +1,19 @@
 # Changelog
 
+## [v0.15.0](https://github.com/kirchDev/duxt/compare/duxt-typesense@v0.14.2...duxt-typesense@v0.15.0) (2026-12-07)
+
+### Breaking Changes
+
+- move OpenAPI, Bruno and Terraform/OpenTofu into adapter packages (#210) ([24e8ca0](https://github.com/kirchDev/duxt/commit/24e8ca09256fb0477b2764744a36af0166f60d09))
+
+### Features
+
+- edition-aware search, MCP, llms.txt and SEO (#216) ([4de2051](https://github.com/kirchDev/duxt/commit/4de205138fae3ffd7d27e7f48b61eea80659bd28))
+
+### Bug Fixes
+
+- **deps:** bump the npm-minor-patch group across 1 directory with 32 updates (#236) ([9c7d602](https://github.com/kirchDev/duxt/commit/9c7d6020c2591932bc258dbe76349863d9ad2236))
+
 ## [v0.14.2](https://github.com/kirchDev/duxt/compare/duxt-typesense@v0.14.1...duxt-typesense@v0.14.2) (2026-11-25)
 
 ### Bug Fixes
