@@ -186,8 +186,6 @@ function slugsFor(
   return { slugs, width: folders.length + requests.length };
 }
 
-/* ------------------------------------------------------------------ pages */
-
 /** The collection's own page: what it is, what is in it, how to get it. */
 function overview(
   collection: DuxtBrunoCollection,
@@ -346,8 +344,6 @@ function requestPage(
   };
 }
 
-/* ----------------------------------------------------------------- try-it */
-
 /**
  * The request as the existing try-it client takes it — or nothing at all.
  *
@@ -493,8 +489,6 @@ function example(text: string): unknown {
     return text;
   }
 }
-
-/* ---------------------------------------------------------------- helpers */
 
 function readOptions(options: DuxtSectionOptions): BrunoOptions {
   const tryItOption = options.tryIt;
