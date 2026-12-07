@@ -25,6 +25,6 @@ Build-time only: the layer adds nothing to the browser.
 > Up to duxt 0.14 the flavor was part of `@kirchdev/duxt`. A source with
 > `flavor: 'tfplugindocs'` and no layer fails the build naming this package.
 
-Guide: [Publish Terraform provider docs](https://duxt.app/content-types/terraform).
+Guide: [Publish Terraform/OpenTofu provider docs](https://duxt.app/content-types/terraform).
 
 [MIT](LICENSE) © [Titus Kirch](https://github.com/TitusKirch/) / [IT-Dienstleistungen Titus Kirch](https://kirch.dev)

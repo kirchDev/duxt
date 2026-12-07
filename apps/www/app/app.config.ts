@@ -332,6 +332,19 @@ export default defineAppConfig({
         to: '/reference',
         icon: 'lucide:list'
       },
+      // One page, and the last entry on every page: outside the row it was
+      // missing from the sidebar until the reader had opened it.
+      {
+        label: {
+          'en-GB': 'About duxt',
+          'de-DE': 'Über duxt',
+          'es-ES': 'Acerca de duxt',
+          'fr-FR': 'À propos de duxt',
+          'pt-PT': 'Sobre o duxt'
+        },
+        to: '/about',
+        icon: 'lucide:heart'
+      },
 
       // THE SECOND SOURCE'S OWN PART, in the same list — the row is filtered by
       // the area the reader is in, so this one is invisible on every page of
@@ -370,7 +383,7 @@ export default defineAppConfig({
       // A source dialect remains ordinary documentation: a second source
       // nested under `/demo`, not a generated section.
       {
-        label: 'Terraform',
+        label: 'Terraform/OpenTofu',
         to: '/demo/terraform',
         icon: 'vscode-icons:file-type-terraform'
       },
@@ -509,7 +522,7 @@ export default defineAppConfig({
             children: [
               { label: 'Wiki', to: '/demo/wiki' },
               { label: 'Changelog', to: '/demo/changelog' },
-              { label: 'Terraform', to: '/demo/terraform' }
+              { label: 'Terraform/OpenTofu', to: '/demo/terraform' }
             ]
           },
           {
@@ -607,7 +620,7 @@ export default defineAppConfig({
             )
           },
           {
-            label: 'Terraform',
+            label: 'Terraform/OpenTofu',
             to: '/demo/terraform',
             icon: 'lucide:boxes',
             display: 'feature',
@@ -764,7 +777,7 @@ export default defineAppConfig({
             label: 'Infra',
             children: [
               {
-                label: 'Terraform',
+                label: 'Terraform/OpenTofu',
                 to: '/demo/terraform',
                 icon: 'vscode-icons:file-type-terraform'
               },
@@ -853,7 +866,7 @@ export default defineAppConfig({
             label: 'Infra',
             image: '/demo/screenshot-dark.png',
             children: [
-              { label: 'Terraform', to: '/demo/terraform' },
+              { label: 'Terraform/OpenTofu', to: '/demo/terraform' },
               {
                 label: menuText(
                   'Versions',

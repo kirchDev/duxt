@@ -51,9 +51,12 @@ export function useDuxtSidebar(
   );
 
   // Search and the version move into the head only where the page's own tree
-  // has more than one page. On a single-page section the header keeps both,
-  // in either mode, and the column holds just the picker or the groups (#195).
-  const controls = computed(() => visible.value && items.value.length > 1);
+  // has more than one page. With a picker, a single-page section has no tree,
+  // and the header keeps both (#195). With groups the tree is every section,
+  // the same on each of their pages, so the head must not come and go.
+  const controls = computed(
+    () => groups.value.length > 1 || items.value.length > 1
+  );
 
   // The layer's version at the foot of the column (#239), on unless the site
   // turns it off. Its own switch: the footer's `poweredBy` stays the footer's.

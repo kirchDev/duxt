@@ -94,7 +94,7 @@ The local folder and every selected release or branch become collections, the UR
 
 - **📄 OpenAPI** — turn a specification into navigable operation and schema pages, with an optional request client.
 - **🧰 Bruno** — publish a request collection as reference pages and a downloadable redacted collection, with opt-in try-it controls.
-- **🔌 tfplugindocs** — read a Terraform provider's generated documentation as a structured source with provider-aware navigation.
+- **🔌 tfplugindocs** — read a Terraform/OpenTofu provider's generated documentation as a structured source with provider-aware navigation.
 - **📜 Changelogs** — render a global or version-aligned release history, including the contributors in each release.
 
 ### Machine-readable & SEO
