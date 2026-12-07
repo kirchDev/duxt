@@ -52,7 +52,8 @@ async function mediaFiles(
   return files;
 }
 
-/** Production parsing first, then template preparation only (ADR-0013). */
+/** Production parsing first, then template preparation only: setting
+ * `_prepare` earlier would skip the parsing. */
 export async function duxtContentPack(
   options: ContentPackOptions = {}
 ): Promise<ContentPackResult> {

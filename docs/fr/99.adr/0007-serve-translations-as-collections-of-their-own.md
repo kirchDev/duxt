@@ -58,18 +58,8 @@ sélecteur de langue continuent tous de fonctionner sur un chemin qui n’a jama
 porté de locale. Le repli est une requête de plus pour le même chemin plutôt
 qu’une redirection ou un second schéma de résolution.
 
-`useDuxtNavigation` et la recherche suivent `useDuxtCollection` : les deux sont
-donc devenus sensibles à la locale sans être modifiés.
-
 Un site qui ne règle rien obtient exactement ce qu’il avait : une collection
 nommée `docs`, une entrée dans le manifeste, une requête par page.
-
-Deux configurations peuvent désormais diverger d’une manière qui produit une
-page vide plutôt qu’une erreur — `content.config.ts` résout la locale par défaut
-sans accès à la configuration Nuxt. Le module duxt vérifie donc
-`sourceOptions.defaultLocale` contre `i18n.defaultLocale` et fait échouer la
-compilation lorsqu’elles diffèrent, au lieu d’injecter l’une dans l’autre et de
-laisser Content calculer l’autre réponse.
 
 Les traductions multiplient les collections, et la compilation paie chacune
 linéairement. Le chiffre a sa place dans la documentation, parce que c’est le
@@ -81,13 +71,6 @@ nommée comme les collections de pages — `duxt_partials` pour l’original,
 que la page. Ce doit être la même chaîne : qu’une page et les blocs qu’elle
 inclut se replient sur des langues différentes, c’est exactement ainsi qu’on
 obtient une page à moitié traduite sans que rien ne le signale.
-
-La première version de cette décision partageait UNE collection de fragments non
-traduits entre toutes les langues. C’était défendable tant que rien ne traduisait
-un fragment, et cela a cessé de l’être au moment où une passe de traduction a
-produit `docs/de/_partials/` — des fichiers qu’aucune collection ne lisait, et
-une page allemande affichant une note d’installation en anglais sans que rien
-n’indique que cela s’était produit.
 
 ## Alternatives envisagées
 

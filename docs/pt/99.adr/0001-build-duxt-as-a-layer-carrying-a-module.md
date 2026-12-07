@@ -6,6 +6,12 @@ date: 2026-09-06
 navigation: false
 ---
 
+> [!NOTE]
+> **Substituído em parte por**
+> [ADR-0011](/adr/0011-host-the-provider-layers-in-a-turborepo-monorepo): a camada
+> continua a ser uma camada Nuxt com os seus módulos; já não está na raiz do
+> repositório.
+
 ## Contexto
 
 Um tema de documentação pode ser distribuído de duas maneiras. Um **modelo

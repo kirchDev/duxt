@@ -6,8 +6,6 @@ date: 2026-12-04
 navigation: false
 ---
 
-# ADR-0017 — Publicar el registro de cambios una sola vez
-
 ## Contexto
 
 Desde septiembre de 2026, una sección de registro de cambios se publicaba por versión de la documentación: cada versión leía su propio `CHANGELOG.md` y lo servía dentro de esa versión, así que `/v2.x/releases` estaba junto a `/v2.x/guides`, y cada versión tenía que traer el fichero. El objetivo era que quien cambia de versión se quedara en el registro. En la práctica, la lista de versiones publicadas llevaba su propio selector de versión, que pregunta «¿qué versión de las versiones?» en la página que es la lista de versiones (#220).

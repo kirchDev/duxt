@@ -6,6 +6,12 @@ date: 2026-09-08
 navigation: false
 ---
 
+> [!NOTE]
+> **Teilweise abgelöst durch**
+> [ADR-0012](/adr/0012-load-the-nuxt-seo-modules-by-name): Welche Module es sind
+> und wie sie eingestellt sind, bleibt; sie werden einzeln statt über das Bündel
+> geladen.
+
 ## Kontext
 
 Die Ebene lieferte bereits drei Module aus Nuxt SEO aus — robots, sitemap und
@@ -40,39 +46,15 @@ Canonical und die abgeleiteten Social-Tags, `nuxt-link-checker` sowie
 `nuxt-site-config` als die eine Stelle, aus der `site.url` gelesen wird — dazu
 das gemeinsame Devtools-Panel, das über die jeweils installierten berichtet.
 
-Drei Vorgaben von `nuxt-seo-utils` werden abgeschaltet, jede aus einem Grund, den
-die Ebene nicht wegkonstruieren kann: `canonicalLowercase`, weil ein
-Locale-Präfix Groß- und Kleinschreibung unterscheidet und `/de-DE/` nicht
-`/de-de/` ist; `fallbackTitle`, weil ein aus einem Slug erfundener Titel den
-Build-Validator verdecken würde, der über eine Seite ohne Titel fehlschlägt; und
-`mergeWithSiteConfig`, weil `app.vue` das Titel-Template besitzt.
-
 Handgeschrieben bleibt, was die Module nicht wissen können: Der Canonical einer
 versionierten Seite zeigt auf die aktuelle Version statt auf die gerade
 gerenderte Seite, und `noindex` folgt daraus, dass eine Version alt ist oder eine
 Seite in einer Sprache ausgeliefert wird, in die sie nicht übersetzt wurde.
 
-Die Link-Prüfung berichtet, statt fehlzuschlagen. `modules/validate.ts` lässt
-einen Build bereits über einen ins Leere zeigenden Link scheitern, und es ist
-diejenige Prüfung, die Versionen und Sprach-Rückfälle versteht.
-
 ## Konsequenzen
 
 Jeder Konsument der Ebene installiert sieben Module statt drei. Das ist der Preis
 der Entscheidung, und ihn zahlen auch Sites, die keines der vier neuen nutzen.
-
-Die Regeln, die bisher Behauptungen in einem Kommentar waren, sind jetzt
-Zusicherungen in `scripts/check-seo.ts`: Das Skript liest die gebauten Seiten und
-schlägt über einen zweiten Canonical fehl, über ein fehlendes `hreflang`, über
-eine indexierbare Fehlerseite oder über einen Graphen, der nicht parst. Es läuft
-in `check` neben `check:a11y`, aus demselben Grund — die Tags existieren nur im
-gerenderten HTML.
-
-Zwei dieser Regeln waren vorher überhaupt nicht prüfbar, weil sie erst
-existieren, wenn die Site ihre eigene Herkunft kennt, und `www` bewusst keine
-Domain nennt. Die Prüfung übergibt dem gebauten Server dafür seine eigene Adresse
-über die Umgebungsvariablen, die die Module ohnehin lesen — statt einer Domain in
-einer Konfiguration, die ein Konsument abschreiben würde.
 
 Eine `Organization` zu veröffentlichen braucht eine Tatsache, die die Ebene nicht
 erfinden darf, also wartet sie auf einen neuen Schlüssel `duxt.organization` und

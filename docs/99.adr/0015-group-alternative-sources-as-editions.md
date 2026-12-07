@@ -6,8 +6,6 @@ date: 2026-12-03
 navigation: false
 ---
 
-# ADR-0015 — Group alternative sources as editions
-
 ## Context
 
 A framework documented in several languages (PHP, Go, Rust) needs one site where each language is its own tree, with its own versions and navigation, and where a reader can move to the matching page in another language. duxt serves several repositories and versions, but nothing says that two sources are the same documentation for a different stack. A switcher, counterpart pages and edition-scoped search all need that fact. "Language" already means the locale in duxt, and `flavor` is taken on a source.

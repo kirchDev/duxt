@@ -6,8 +6,6 @@ date: 2026-12-04
 navigation: false
 ---
 
-# ADR-0017 — Den Changelog einmal veröffentlichen
-
 ## Kontext
 
 Seit September 2026 wurde eine Changelog-Sektion pro Dokumentationsversion veröffentlicht: Jede Version las ihre eigene `CHANGELOG.md` und lieferte sie innerhalb dieser Version aus, sodass `/v2.x/releases` neben `/v2.x/guides` lag, und jede Version musste die Datei mitbringen. Ziel war, dass ein Leser, der die Version wechselt, im Changelog bleibt. In der Praxis trug die Liste der Releases eine eigene Versionsauswahl, die auf der Seite, die die Liste der Versionen ist, fragt: „Welche Version der Releases?“ (#220).

@@ -6,6 +6,11 @@ date: 2026-11-04
 navigation: false
 ---
 
+Substitui em parte
+[ADR-0006](/adr/0006-rebuild-on-a-schedule-rather-than-refresh-at-runtime):
+recompilar continua a ser a predefinição; um servidor Node com SQLite pode optar
+por carregar bundles de conteúdo em execução.
+
 ## Contexto
 
 Uma wiki pode alterar o Markdown mais frequentemente do que o código. Reconstruir
@@ -20,58 +25,13 @@ aplicação. A experiência de 2026-11-04 usou `apps/www` no commit
 `725534546886f06220f62a99525070ee63978a50`, Node 26.11.1, Nuxt 4.6.2 e
 Content 3.16.2: 96 coleções, 9.603 ficheiros e 95 exportações de coleções públicas.
 
-Ambos os processos correram a partir de `apps/www`, na mesma máquina com oito
-CPU, as mesmas fontes e dependências instaladas. Espelhos Git públicos fixados
-forneceram as fontes remotas por HTTPS numa rede de loopback isolada, sem rede
-externa. Ambos começaram sem base de análise Content nem modelos anteriores e
-analisaram os 9.603 ficheiros. Preparar o ambiente e copiar as entradas ficou
-fora do tempo medido. Ambos terminaram com código `0`.
-
 | Medição | Apenas conteúdo | `nuxt build` completo |
 | :--- | ---: | ---: |
 | Tempo real | 110.36 s | 278.54 s |
 | Fração da compilação completa | 39.62% | 100% |
 | Exportações de coleções | 95 | 95 |
 
-As 95 exportações comprimidas e os literais de `checksums` e `checksumsStructure` foram idênticos byte a byte. Também coincidiram integralmente `database.compressed.mjs`, `manifest.ts` e `sql_dump.txt`; as tabelas do manifesto tinham 96 entradas em ambos os casos.
-
-| File | Bytes | SHA-256 (both runs) |
-| :--- | ----: | :----------------- |
-| `database.compressed.mjs` | 18,747,182 | `e708db643cc47bc0cd742e910124f5cdd63586e9d06fd4c6301a35d871a2bb1f` |
-| `manifest.ts` | 104,380 | `43bd5c30c30e426a117053d9256684aa992c52a9b72493c4af2b95ee1ea8df65` |
-| `sql_dump.txt` | 76,747,454 | `eba31689710dc03ce165dfeb9770c666c7f561083336a7fc1ba85828c334fb00` |
-
-
-A sequência apenas de conteúdo foi:
-
-```js
-import { mkdtemp } from 'node:fs/promises';
-import { join } from 'node:path';
-import { loadNuxt, buildNuxt } from 'nuxt/kit';
-
-const buildDir = await mkdtemp(join(process.cwd(), '.nuxt-pack-'));
-const nuxt = await loadNuxt({
-  cwd: process.cwd(),
-  dev: false,
-  overrides: { buildDir }
-});
-try {
-  nuxt.options._prepare = true;
-  await buildNuxt(nuxt);
-  // Save buildDir/content before disposing the temporary directory.
-} finally {
-  await nuxt.close();
-}
-```
-
-A inicialização dos módulos de produção e a análise terminaram **antes** de
-ativar `_prepare`. Ativá-lo mais cedo omitiria a análise; reutilizar o diretório
-permitiria devolver modelos antigos. Foram gerados modelos sem empacotar Vite
-ou Nitro. A comparação executou `build` com a CLI Nuxt instalada a partir de
-`apps/www`, sem substituir a configuração. A experiência não acrescentou um
-empacotador de produção nem um carregador em execução.
-
-`cd apps/www && node node_modules/nuxt/bin/nuxt.mjs build`
+Ver [a medição](https://github.com/kirchDev/duxt/blob/dev/apps/www/scripts/content-pack-spike.md).
 
 ## Decisão
 

@@ -6,8 +6,6 @@ date: 2026-12-02
 navigation: false
 ---
 
-# ADR-0016 — Draw the core boundary at what every site has
-
 ## Context
 
 Several section types and providers had left `@kirchdev/duxt` for packages of their own, and each extraction was argued from scratch. The changelog raised the question again (#158). It is sizeable, but it brings no dependency of its own, and it leans on parts of the core every versioned site uses: git contributors, component tags, the version switcher, the lifecycle banner and the feed. Without a stated rule, every new section type would reopen the same argument, and size alone kept suggesting extractions that would cost more seams than they saved.

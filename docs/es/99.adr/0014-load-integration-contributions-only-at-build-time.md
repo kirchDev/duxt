@@ -6,8 +6,6 @@ date: 2026-11-07
 navigation: false
 ---
 
-# ADR-0014 — Cargar las contribuciones de integración solo durante la compilación
-
 ## Contexto
 
 Los analizadores y metadatos deben llegar tanto a la configuración de Content como a los módulos de Nuxt. Las contribuciones ejecutables en la configuración de ejecución acoplan el navegador a dependencias de compilación. La navegación específica de un proveedor también vincula un dialecto al tema.

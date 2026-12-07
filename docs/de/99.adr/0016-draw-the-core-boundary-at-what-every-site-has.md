@@ -6,8 +6,6 @@ date: 2026-12-02
 navigation: false
 ---
 
-# ADR-0016 — Die Kerngrenze bei dem ziehen, was jede Site hat
-
 ## Kontext
 
 Mehrere Sektionstypen und Anbieter hatten `@kirchdev/duxt` für eigene Pakete verlassen, und jede Auslagerung wurde von vorn begründet. Das Changelog warf die Frage erneut auf (#158). Es ist umfangreich, bringt aber keine eigene Abhängigkeit mit und stützt sich auf Teile des Kerns, die jede versionierte Site nutzt: Git-Mitwirkende, Komponenten-Tags, den Versionswechsler, das Lebenszyklus-Banner und den Feed. Ohne festgehaltene Regel hätte jeder neue Sektionstyp denselben Streit neu eröffnet, und die Größe allein legte immer wieder Auslagerungen nahe, die mehr Nahtstellen gekostet hätten, als sie sparten.

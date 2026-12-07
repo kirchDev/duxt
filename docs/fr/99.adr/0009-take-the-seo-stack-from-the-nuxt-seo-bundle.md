@@ -6,6 +6,12 @@ date: 2026-09-08
 navigation: false
 ---
 
+> [!NOTE]
+> **Remplacé en partie par**
+> [ADR-0012](/adr/0012-load-the-nuxt-seo-modules-by-name) : le choix des modules
+> et leur configuration restent ; ils sont chargés par nom et non plus par le
+> bundle.
+
 ## Contexte
 
 La couche embarquait déjà trois des modules de Nuxt SEO — robots, sitemap et
@@ -39,40 +45,16 @@ canonique automatique et les balises sociales dérivées, `nuxt-link-checker`, e
 `nuxt-site-config` comme unique endroit d'où `site.url` est lu — ainsi que le
 panneau devtools partagé, qui rend compte de ceux qui sont installés.
 
-Trois valeurs par défaut de `nuxt-seo-utils` sont désactivées, chacune pour une
-raison que la couche ne peut pas contourner par conception :
-`canonicalLowercase`, parce qu'un préfixe de langue est sensible à la casse et que
-`/de-DE/` n'est pas `/de-de/` ; `fallbackTitle`, parce qu'un titre inventé à
-partir d'un slug masquerait le validateur de build qui échoue sur une page sans
-titre ; et `mergeWithSiteConfig`, parce que `app.vue` est propriétaire du gabarit
-de titre.
-
 Reste écrit à la main ce que les modules ne peuvent pas savoir : le canonique
 d'une page versionnée pointe vers la version courante et non vers la page en
 cours de rendu, et `noindex` découle du fait qu'une version est ancienne ou qu'une
 page est servie dans une langue vers laquelle elle n'a pas été traduite.
-
-La vérification des liens signale au lieu d'échouer. `modules/validate.ts` fait
-déjà échouer un build sur un lien qui ne mène nulle part, et c'est la
-vérification qui comprend les versions et les replis de langue.
 
 ## Conséquences
 
 Chaque consommateur de la couche installe sept modules là où il en installait
 trois. C'est le prix de la décision, et il est payé aussi par les sites qui
 n'utiliseront aucun des quatre nouveaux.
-
-Les règles qui n'étaient que des affirmations dans un commentaire sont désormais
-des assertions dans `scripts/check-seo.ts`, qui lit les pages construites et
-échoue sur un second canonique, un `hreflang` absent, une page d'erreur
-indexable, ou un graphe qui ne s'analyse pas. Il tourne dans `check` à côté de
-`check:a11y`, pour la même raison : ces balises n'existent que dans le HTML rendu.
-
-Deux de ces règles n'étaient pas vérifiables auparavant, car elles n'existent que
-lorsque le site connaît sa propre origine, et `www` ne déclare volontairement
-aucun domaine. La vérification remet donc au serveur construit sa propre adresse,
-via les variables d'environnement que les modules lisent déjà, plutôt qu'un
-domaine figé dans une configuration qu'un consommateur recopierait.
 
 Publier une `Organization` exige un fait que la couche ne doit pas inventer :
 elle attend donc une nouvelle clé `duxt.organization` et reste absente tant qu'un

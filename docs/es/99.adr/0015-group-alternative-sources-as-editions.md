@@ -6,8 +6,6 @@ date: 2026-12-03
 navigation: false
 ---
 
-# ADR-0015 — Agrupar fuentes alternativas como ediciones
-
 ## Contexto
 
 Un framework documentado en varios lenguajes (PHP, Go, Rust) necesita un sitio en el que cada lenguaje sea su propio árbol, con sus propias versiones y navegación, y en el que un lector pueda pasar a la página equivalente en otro lenguaje. duxt sirve varios repositorios y versiones, pero nada indica que dos fuentes sean la misma documentación para otro stack. Un selector, las páginas equivalentes y la búsqueda limitada a una edición necesitan ese dato. En duxt, «idioma» ya significa la locale, y `flavor` ya está ocupado en una fuente.

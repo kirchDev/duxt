@@ -6,8 +6,6 @@ date: 2026-12-03
 navigation: false
 ---
 
-# ADR-0015 — Alternative Quellen als Editionen gruppieren
-
 ## Kontext
 
 Ein Framework, das in mehreren Sprachen dokumentiert ist (PHP, Go, Rust), braucht eine Site, auf der jede Sprache ein eigener Baum mit eigenen Versionen und eigener Navigation ist und auf der ein Leser zur passenden Seite in einer anderen Sprache wechseln kann. duxt bedient mehrere Repositories und Versionen, aber nichts sagt, dass zwei Quellen dieselbe Dokumentation für einen anderen Stack sind. Ein Umschalter, Gegenstückseiten und eine nach Edition eingegrenzte Suche brauchen genau diese Angabe. „Sprache“ bedeutet in duxt bereits die Locale, und `flavor` ist an einer Quelle schon vergeben.

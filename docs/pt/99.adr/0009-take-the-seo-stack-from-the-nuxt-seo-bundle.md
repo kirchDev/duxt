@@ -6,6 +6,12 @@ date: 2026-09-08
 navigation: false
 ---
 
+> [!NOTE]
+> **Substituído em parte por**
+> [ADR-0012](/adr/0012-load-the-nuxt-seo-modules-by-name): a escolha dos módulos e
+> a sua configuração mantêm-se; são carregados pelo nome em vez de através do
+> pacote.
+
 ## Contexto
 
 A camada já distribuía três dos módulos do Nuxt SEO — robots, sitemap e imagem OG
@@ -38,38 +44,15 @@ etiquetas sociais derivadas, `nuxt-link-checker`, e `nuxt-site-config` como o
 único sítio de onde se lê `site.url` — mais o painel partilhado de devtools, que
 dá conta dos que estiverem instalados.
 
-Três predefinições do `nuxt-seo-utils` ficam desligadas, cada uma por uma razão
-que a camada não consegue contornar por desenho: `canonicalLowercase`, porque um
-prefixo de idioma distingue maiúsculas e `/de-DE/` não é `/de-de/`;
-`fallbackTitle`, porque um título inventado a partir de um slug taparia o
-validador de compilação que falha perante uma página sem título; e
-`mergeWithSiteConfig`, porque o `app.vue` é dono do modelo do título.
-
 Continua escrito à mão aquilo que os módulos não podem saber: a canónica de uma
 página versionada aponta para a versão atual e não para a página que está a ser
 renderizada, e `noindex` decorre de uma versão ser antiga ou de uma página ser
 servida num idioma para o qual não foi traduzida.
 
-A verificação de ligações relata em vez de falhar. O `modules/validate.ts` já faz
-uma compilação falhar perante uma ligação que não leva a lado nenhum, e é a
-verificação que percebe versões e recuos de idioma.
-
 ## Consequências
 
 Cada consumidor da camada instala sete módulos onde instalava três. É o preço da
 decisão, e é pago também por sítios que não usem nenhum dos quatro novos.
-
-As regras que antes eram afirmações num comentário são agora asserções em
-`scripts/check-seo.ts`, que lê as páginas construídas e falha perante uma segunda
-canónica, um `hreflang` em falta, uma página de erro indexável ou um grafo que
-não se analisa. Corre no `check` ao lado do `check:a11y`, pela mesma razão: estas
-etiquetas só existem no HTML renderizado.
-
-Duas dessas regras não eram sequer verificáveis antes, porque só existem quando o
-sítio conhece a sua própria origem, e o `www` não declara domínio nenhum de
-propósito. A verificação entrega então ao servidor construído o seu próprio
-endereço, através das variáveis de ambiente que os módulos já leem, em vez de um
-domínio fixado numa configuração que um consumidor copiaria.
 
 Publicar uma `Organization` exige um facto que a camada não deve inventar, pelo
 que fica à espera de uma nova chave `duxt.organization` e permanece ausente até

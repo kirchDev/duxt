@@ -6,8 +6,6 @@ date: 2026-12-04
 navigation: false
 ---
 
-# ADR-0017 — Publier le journal des versions une seule fois
-
 ## Contexte
 
 Depuis septembre 2026, une section de journal des versions était publiée par version de la documentation : chaque version lisait son propre `CHANGELOG.md` et le servait à l’intérieur de cette version, si bien que `/v2.x/releases` se trouvait à côté de `/v2.x/guides`, et chaque version devait fournir le fichier. Le but était qu’un lecteur qui change de version reste dans le journal. En pratique, la liste des versions publiées portait son propre sélecteur de version, qui demande « quelle version des versions ? » sur la page qui est la liste des versions (#220).

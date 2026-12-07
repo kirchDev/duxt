@@ -6,6 +6,11 @@ date: 2026-09-06
 navigation: false
 ---
 
+> [!NOTE]
+> **Remplacé en partie par** [ADR-0013](/adr/0013-load-content-bundles-at-runtime)
+> : recompiler reste la règle par défaut ; un serveur Node sous SQLite peut
+> choisir de charger des bundles de contenu à l’exécution.
+
 ## Contexte
 
 Un site qui lit sa documentation dans d’autres dépôts a un souhait évident :

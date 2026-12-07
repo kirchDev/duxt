@@ -57,18 +57,8 @@ seletor de idioma continuam todos a funcionar sobre um caminho que nunca
 transportou um locale. O recurso é mais uma consulta ao mesmo caminho, e não um
 redirecionamento ou um segundo esquema de resolução.
 
-`useDuxtNavigation` e a pesquisa seguem `useDuxtCollection`, por isso ambos
-passaram a conhecer o locale sem serem alterados.
-
 Um site que não define nada obtém exatamente o que tinha: uma coleção chamada
 `docs`, uma entrada no manifesto, uma consulta por página.
-
-Duas configurações podem agora divergir de uma maneira que produz uma página
-vazia em vez de um erro — `content.config.ts` resolve o locale por omissão sem
-acesso à configuração do Nuxt. O módulo duxt verifica por isso
-`sourceOptions.defaultLocale` contra `i18n.defaultLocale` e faz falhar a
-compilação quando divergem, em vez de injetar um no outro e deixar o Content a
-calcular a outra resposta.
 
 As traduções multiplicam as coleções, e a compilação paga por cada uma
 linearmente. O número pertence à documentação, porque é quem a consome que decide
@@ -80,13 +70,6 @@ ao lado — e `:partial{name}` percorre a mesma cadeia de recurso que a página
 percorreu. Tem de ser a mesma cadeia: uma página e os blocos que ela inclui a
 recorrerem a idiomas diferentes é exatamente como se chega a uma página meio
 traduzida sem que nada o diga.
-
-A primeira versão desta decisão partilhava UMA coleção de partials por traduzir
-entre todos os idiomas. Era defensável enquanto nada traduzia um partial, e
-deixou de o ser no momento em que uma passagem de tradução produziu
-`docs/de/_partials/` — ficheiros que nenhuma coleção lia, e uma página alemã a
-apresentar uma nota de instalação em inglês sem sinal nenhum de que tal tinha
-acontecido.
 
 ## Alternativas consideradas
 

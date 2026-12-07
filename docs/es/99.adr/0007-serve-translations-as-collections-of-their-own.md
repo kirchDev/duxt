@@ -56,18 +56,8 @@ idioma siguen funcionando sobre una ruta que nunca llevó locale. El recurso es
 una consulta más para la misma ruta, en lugar de una redirección o un segundo
 esquema de resolución.
 
-`useDuxtNavigation` y la búsqueda siguen a `useDuxtCollection`, así que ambos
-pasaron a tener en cuenta el locale sin que hubiera que cambiarlos.
-
 Un sitio que no define nada obtiene exactamente lo que tenía: una colección
 llamada `docs`, una entrada en el manifiesto, una consulta por página.
-
-Ahora dos configuraciones pueden discrepar de una forma que produce una página
-vacía en lugar de un error — `content.config.ts` resuelve el locale por defecto
-sin acceso a la configuración de Nuxt. Por eso el módulo duxt comprueba
-`sourceOptions.defaultLocale` contra `i18n.defaultLocale` y falla la compilación
-cuando difieren, en lugar de inyectar uno en el otro y dejar a Content
-calculando la otra respuesta.
 
 Las traducciones multiplican colecciones, y la compilación paga por cada una de
 forma lineal. La cifra pertenece a la documentación, porque quien la consume
@@ -79,13 +69,6 @@ nombrada como las colecciones de páginas — `duxt_partials` para el original,
 respaldo que recorrió la página. Tiene que ser la misma cadena: que una página y
 los bloques que incluye caigan en idiomas distintos es justo como se acaba con
 una página traducida a medias sin que nada lo indique.
-
-La primera versión de esta decisión compartía UNA colección de fragmentos sin
-traducir entre todos los idiomas. Era defendible mientras nada traducía un
-fragmento, y dejó de serlo en el momento en que una pasada de traducción produjo
-`docs/de/_partials/`: archivos que ninguna colección leía, y una página alemana
-que representaba una nota de instalación en inglés sin señal alguna de que
-hubiera ocurrido.
 
 ## Alternativas consideradas
 

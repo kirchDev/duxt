@@ -6,8 +6,6 @@ date: 2026-11-07
 navigation: false
 ---
 
-# ADR-0014 — Load integration contributions only at build time
-
 ## Context
 
 Parsers and generated page metadata must reach both Content configuration and Nuxt modules. Putting executable build contributions in runtime configuration couples a browser bundle to build dependencies. Provider-specific navigation also makes a source dialect depend on the theme.
