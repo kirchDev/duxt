@@ -519,9 +519,11 @@ describe('sidebarGroups', () => {
     );
   });
 
-  it('keeps a single-page section as a group holding that page', () => {
-    const [group] = sidebarGroups(tree, [{ label: 'About', to: '/about' }]);
+  it('makes a section that is one page a link', () => {
+    const groups = sidebarGroups(tree, [{ label: 'About', to: '/about' }]);
 
-    expect(group!.items.map((item) => item.path)).toEqual(['/about']);
+    expect(groups).toEqual([
+      { section: { label: 'About', to: '/about' }, items: [] }
+    ]);
   });
 });

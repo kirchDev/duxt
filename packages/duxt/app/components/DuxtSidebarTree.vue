@@ -64,7 +64,10 @@ function setOpen(key: string, value: boolean) {
               : undefined
           "
           data-duxt-sidebar-group-link
-          class="flex items-center gap-2 rounded-md px-2 py-1.5 font-semibold text-foreground transition-colors hover:bg-accent"
+          class="flex items-center gap-2 rounded-md px-2 py-1.5 font-semibold transition-colors hover:bg-accent"
+          :class="
+            path === group.section.to ? 'text-primary' : 'text-foreground'
+          "
         >
           <Icon
             v-if="group.section.icon"

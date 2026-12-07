@@ -837,9 +837,12 @@ try {
       .isVisible(),
     'Without the sidebar version the footer keeps its line'
   );
-  // A single-page section keeps search and the version in the header, in
-  // either mode; the sidebar holds only what navigates between sections.
-  for (const mode of ['single', 'single-groups']) {
+  // With a picker, a single-page section keeps search and the version in the
+  // header. With groups the tree is the same on every page, and so is its head.
+  for (const [mode, inHeader] of [
+    ['single', 1],
+    ['single-groups', 0]
+  ] as const) {
     await page.goto(
       `${origin}/reference/configuration?fixture-sidebar=${mode}`
     );
@@ -850,13 +853,13 @@ try {
         .locator('header button:has(kbd)')
         .filter({ visible: true })
         .count(),
-      1,
-      `${mode}: a single-page section keeps search in the header`
+      inHeader,
+      `${mode}: where a single-page section has search, in the header`
     );
     assert.equal(
       await page.locator('[data-duxt-sidebar] button:has(kbd)').count(),
-      0,
-      `${mode}: the sidebar does not take search from a single-page section`
+      1 - inHeader,
+      `${mode}: where a single-page section has search, in the sidebar`
     );
   }
   assert.ok(

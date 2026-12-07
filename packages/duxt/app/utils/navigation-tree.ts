@@ -343,6 +343,8 @@ export function resolvePageIcon(
  * area's overview that holds nothing but the reference. Taken for the
  * overview's group, it swallowed the section being read. `prefix` is where
  * the reader's source starts; a section outside it is another place.
+ *
+ * NOR IS A SECTION THAT IS ONE PAGE: folding it open showed its own name again.
  */
 export function sidebarGroups<T extends { to?: string }>(
   tree: ContentNavigationItem[],
@@ -356,12 +358,18 @@ export function sidebarGroups<T extends { to?: string }>(
     const to = section.to;
     if (!to || candidates.some((group) => group.section.to === to)) continue;
 
+    const items =
+      isInside(to, prefix) && findByPath(tree, to)
+        ? sectionItems(tree, to, to)
+        : [];
+    const onePage =
+      items.length === 1 &&
+      items[0]!.path === to &&
+      !items[0]!.children?.length;
+
     candidates.push({
       section: section as T & { to: string },
-      items:
-        isInside(to, prefix) && findByPath(tree, to)
-          ? sectionItems(tree, to, to)
-          : []
+      items: onePage ? [] : items
     });
   }
 
