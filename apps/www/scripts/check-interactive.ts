@@ -368,6 +368,23 @@ try {
     );
   }
   console.log('Decision records: the sidebar keeps its groups on them.');
+  // Every page template under /demo says the demo is being rebuilt (#232), and
+  // nothing outside it does.
+  for (const [path, expected] of [
+    ['/demo', 1],
+    ['/de-DE/demo/openapi', 1],
+    ['/demo/changelog', 1],
+    ['/demo/wiki', 1],
+    ['/getting-started/installation', 0]
+  ] as const) {
+    const html = await (await fetch(`${origin}${path}`)).text();
+    assert.equal(
+      html.match(/<[a-z]+[^>]* data-demo-notice/g)?.length ?? 0,
+      expected,
+      `${path} ${expected ? 'has' : 'has no'} demo notice`
+    );
+  }
+  console.log('Demo notice: on every kind of demo page, nowhere else.');
   // #220: the changelog is built once, and the URLs its per-version copies
   // had answer with a 301 — the same release, or the overview where the
   // changelog has no such page — keeping the reader's locale.

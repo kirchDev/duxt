@@ -6,6 +6,13 @@ date: 2026-09-06
 navigation: false
 ---
 
+::callout{type="info"}
+**Reemplazado en parte por**
+[ADR-0013](/adr/0013-load-content-bundles-at-runtime): recompilar sigue siendo
+lo predeterminado; un servidor Node con SQLite puede optar por cargar bundles de
+contenido en ejecución.
+::
+
 ## Contexto
 
 Un sitio que lee documentación de otros repositorios tiene un deseo evidente:

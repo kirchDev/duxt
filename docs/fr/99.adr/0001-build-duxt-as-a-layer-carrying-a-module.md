@@ -6,6 +6,13 @@ date: 2026-09-06
 navigation: false
 ---
 
+::callout{type="info"}
+**Remplacé en partie par**
+[ADR-0011](/adr/0011-host-the-provider-layers-in-a-turborepo-monorepo) : la
+couche reste une couche Nuxt qui porte ses modules ; elle n’est plus à la racine
+du dépôt.
+::
+
 ## Contexte
 
 Un thème de documentation se distribue de deux manières. Un **modèle de départ**

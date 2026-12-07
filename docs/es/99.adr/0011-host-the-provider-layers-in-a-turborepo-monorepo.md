@@ -1,10 +1,21 @@
 ---
 title: Alojar las capas proveedoras en un monorepo de Turborepo
-description: La capa pasa a packages/duxt y el sitio a apps/www, cada paquete publicado versiona y etiqueta por su cuenta como <name>@vX.Y.Z, y la decisión de repositorios propios recogida en #74 y #75 queda sustituida.
+description: 'La capa pasa a packages/duxt y el sitio a apps/www, cada paquete publicado versiona y etiqueta por su cuenta como <name>@vX.Y.Z, y la decisión de repositorios propios recogida en #74 y #75 queda sustituida.'
 status: accepted
 date: 2026-09-15
 navigation: false
 ---
+
+Reemplaza en parte
+[ADR-0001](/adr/0001-build-duxt-as-a-layer-carrying-a-module): la capa sigue
+siendo una capa de Nuxt con sus módulos; ya no está en la raíz del repositorio.
+
+::callout{type="info"}
+**Reemplazado en parte por**
+[ADR-0018](/adr/0018-release-the-packages-on-one-version-line): el monorepo, su
+estructura y las etiquetas por componente se mantienen; los paquetes comparten
+una línea de versiones y release-me sustituye a release-please.
+::
 
 ## Contexto
 
@@ -63,50 +74,20 @@ tienen el archivo ahí. Moverlo al paquete habría dejado a cada edición anteri
 sin sus páginas de versiones. El changelog de un proveedor vive en su propio
 directorio; no tiene historial que conservar.
 
-**El versionado por etiquetas de duxt aprende las etiquetas por componente**, y
-tiene que llegar antes de la primera versión tras la mudanza. `latest`, el
-descubrimiento de versiones y el orden del selector leen `<name>@vX.Y.Z` como
-`vX.Y.Z`; la etiqueta y el segmento de URL muestran solo la versión; y una fuente
-puede nombrar un `tagComponent` para limitarse a las etiquetas de un paquete,
-contando las etiquetas simples como su historial anterior. Sin esto, `latest` en
-`apps/www` se habría quedado en `v0.4.0` tras `duxt@v0.5.0` sin que fallara
-ninguna compilación.
-
-**Una publicación la decide el registro.** Un paquete se publica cuando su
-versión tiene una etiqueta `<component>@v<version>` y npm no tiene esa versión.
-El `_publish-npm.yml` central publica la raíz del repositorio y el
-`_release-please.yml` central solo reenvía las salidas del paquete raíz, así que
-los jobs de publicación son del propio repositorio hasta que los cuerpos
-centrales acepten un directorio de trabajo.
-
 **Los proveedores dependen como peer de `@kirchdev/duxt` con un rango amplio,
 `>=0.4.0 <1`**, con el límite inferior en lo que el proveedor necesite primero —
 nunca `^0.x`, que obligaría a cada proveedor a publicar con cada minor de la
 capa. La puerta del monorepo es lo que demuestra la compatibilidad, y el límite
 inferior solo sube cuando el contrato del hook cambia de forma incompatible.
 
-**La caché de Turborepo es solo local** — sin caché remota, sin cuenta, sin
-token. Una tarea se cachea solo donde sus entradas declaradas determinan su
-resultado: las pruebas unitarias sí; el typecheck, la compilación y cada
-comprobación sobre una compilación resuelven `latest` contra un remoto y no.
-
 ## Consecuencias
 
 La decisión de repositorio propio recogida en #74 y #75 queda sustituida; esas
 issues construyen sus paquetes proveedores aquí.
 
-Cada ruta relativa a la capa se movió, y ninguna se resuelve como se lee, así que
-la mudanza vale lo que su verificación: la puerta completa, una compilación para
-Workers con la comprobación de clasificación de rutas y el tarball empaquetado
-instalado en un consumidor de prueba.
-
 Un cambio en el contrato del hook y en sus consumidores llega ahora en una pull
 request tras una sola puerta, y el sitio de desarrollo puede usar un proveedor
 como dependencia del workspace.
-
-Un monorepo que etiqueta con release-please puede apuntar duxt a sus propias
-etiquetas, lo que convierte el soporte de etiquetas con prefijo en una función
-para consumidores y no solo en una comodidad de este repositorio.
 
 Las rutas de los registros anteriores describen la estructura de su momento. No
 se reescriben, porque estos registros solo se amplían.

@@ -6,6 +6,13 @@ date: 2026-09-06
 navigation: false
 ---
 
+::callout{type="info"}
+**Reemplazado en parte por**
+[ADR-0011](/adr/0011-host-the-provider-layers-in-a-turborepo-monorepo): la capa
+sigue siendo una capa de Nuxt con sus módulos; ya no está en la raíz del
+repositorio.
+::
+
 ## Contexto
 
 Un tema de documentación se puede distribuir de dos maneras. Una **plantilla de

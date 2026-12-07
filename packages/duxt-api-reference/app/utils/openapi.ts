@@ -20,7 +20,6 @@ import type {
   DuxtOpenApiServer
 } from '../../build/openapi/openapi-model';
 
-/** How deep an example is derived before it is called recursive enough. */
 /**
  * A schema's type, as the one word a table cell has room for.
  *

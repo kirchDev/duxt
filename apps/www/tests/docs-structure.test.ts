@@ -161,6 +161,18 @@ describe.each(trees)('the documentation tree %s (#223)', (tree) => {
     expect(steps[1]!.startsWith(`\`\`\`ts [${config}]`)).toBe(true);
   });
 
+  it('writes what the site renders', () => {
+    for (const file of pages) {
+      const source = readFileSync(join(root, file), 'utf8');
+      // GitHub's alert syntax prints as text here; the site has `::callout`.
+      expect(source, file).not.toMatch(/^> \[!\w+\]/m);
+      // YAML reads ` #` in a plain value as a comment and drops the rest.
+      expect(frontmatter(join(root, file)), file).not.toMatch(
+        /^(title|description): [^"'].* #/m
+      );
+    }
+  });
+
   it('never redirects a path it serves', () => {
     expect(claims.filter((claim) => served.has(claim.from))).toEqual([]);
   });

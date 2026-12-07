@@ -6,8 +6,6 @@ date: 2026-11-07
 navigation: false
 ---
 
-# ADR-0014 — Charger les contributions des intégrations uniquement à la compilation
-
 ## Contexte
 
 Les analyseurs et métadonnées doivent atteindre la configuration de Content et les modules Nuxt. Des contributions exécutables dans la configuration cliente lient le navigateur aux dépendances de compilation. Une navigation propre à un fournisseur lie aussi son dialecte au thème.

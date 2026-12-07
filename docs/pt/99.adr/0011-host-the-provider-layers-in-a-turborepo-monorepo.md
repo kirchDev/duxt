@@ -1,10 +1,21 @@
 ---
 title: Alojar as camadas fornecedoras num monorepo Turborepo
-description: A camada passa para packages/duxt e o site para apps/www, cada pacote publicado versiona e marca por si como <name>@vX.Y.Z, e a decisão de repositórios próprios registada em #74 e #75 fica substituída.
+description: 'A camada passa para packages/duxt e o site para apps/www, cada pacote publicado versiona e marca por si como <name>@vX.Y.Z, e a decisão de repositórios próprios registada em #74 e #75 fica substituída.'
 status: accepted
 date: 2026-09-15
 navigation: false
 ---
+
+Substitui em parte
+[ADR-0001](/adr/0001-build-duxt-as-a-layer-carrying-a-module): a camada continua
+a ser uma camada Nuxt com os seus módulos; já não está na raiz do repositório.
+
+::callout{type="info"}
+**Substituído em parte por**
+[ADR-0018](/adr/0018-release-the-packages-on-one-version-line): o monorepo, a
+sua estrutura e as etiquetas por componente mantêm-se; os pacotes partilham uma
+linha de versões e o release-me substitui o release-please.
+::
 
 ## Contexto
 
@@ -62,49 +73,20 @@ aí. Mudá-lo para o pacote teria deixado cada edição anterior sem as suas pá
 de versões. O changelog de um fornecedor vive no seu próprio diretório; não tem
 histórico a preservar.
 
-**O versionamento por tags do duxt aprende as tags por componente**, e tem de
-chegar antes da primeira versão após a mudança. `latest`, a descoberta de versões
-e a ordem do seletor leem `<name>@vX.Y.Z` como `vX.Y.Z`; a etiqueta e o segmento
-de URL mostram apenas a versão; e uma fonte pode nomear um `tagComponent` para se
-limitar às tags de um pacote, com as tags simples a contar como o seu histórico
-anterior. Sem isto, `latest` em `apps/www` teria ficado em `v0.4.0` depois de
-`duxt@v0.5.0` sem que nenhuma compilação falhasse.
-
-**Quem decide uma publicação é o registo.** Um pacote é publicado quando a sua
-versão tem uma tag `<component>@v<version>` e o npm não tem essa versão. O
-`_publish-npm.yml` central publica a raiz do repositório e o
-`_release-please.yml` central só reencaminha as saídas do pacote raiz, por isso
-os jobs de publicação são do próprio repositório até os corpos centrais aceitarem
-um diretório de trabalho.
-
 **Os fornecedores dependem como peer de `@kirchdev/duxt` com um intervalo largo,
 `>=0.4.0 <1`**, com o limite inferior no que o fornecedor precisar primeiro —
 nunca `^0.x`, que obrigaria cada fornecedor a publicar a cada minor da camada. A
 barreira do monorepo é o que prova a compatibilidade, e o limite inferior só sobe
 quando o contrato do hook muda de forma incompatível.
 
-**A cache do Turborepo é apenas local** — sem cache remota, sem conta, sem token.
-Uma tarefa só é guardada em cache onde as suas entradas declaradas determinam o
-resultado: os testes unitários sim; o typecheck, a compilação e cada verificação
-sobre uma compilação resolvem `latest` contra um remoto e não.
-
 ## Consequências
 
 A decisão de repositórios próprios registada em #74 e #75 fica substituída; essas
 issues constroem aqui os seus pacotes fornecedores.
 
-Cada caminho relativo à camada mudou, e nenhum se resolve como se lê, pelo que a
-mudança vale o que valer a sua verificação: a barreira completa, uma compilação
-para Workers com a verificação da classificação de rotas e o tarball empacotado
-instalado num consumidor de teste.
-
 Uma alteração ao contrato do hook e aos seus consumidores chega agora num único
 pull request atrás de uma única barreira, e o site de desenvolvimento pode usar um
 fornecedor como dependência do workspace.
-
-Um monorepo que marca com release-please pode apontar o duxt às suas próprias
-tags, o que torna o suporte a tags com prefixo uma funcionalidade para
-consumidores e não apenas uma comodidade deste repositório.
 
 Os caminhos dos registos anteriores descrevem a estrutura do seu tempo. Não são
 reescritos, porque estes registos só se acrescentam.

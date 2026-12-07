@@ -6,8 +6,6 @@ date: 2026-11-07
 navigation: false
 ---
 
-# ADR-0014 — Integrationsbeiträge nur beim Build laden
-
 ## Kontext
 
 Parser und erzeugte Seitenmetadaten müssen sowohl die Content-Konfiguration als auch Nuxt-Module erreichen. Ausführbare Build-Beiträge in der Laufzeitkonfiguration koppeln den Browser an Build-Abhängigkeiten. Anbieterspezifische Navigation bindet außerdem einen Quelldialekt an das Theme.

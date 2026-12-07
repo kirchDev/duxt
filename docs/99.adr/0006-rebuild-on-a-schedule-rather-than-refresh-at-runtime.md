@@ -6,6 +6,12 @@ date: 2026-09-06
 navigation: false
 ---
 
+::callout{type="info"}
+**Partly superseded by** [ADR-0013](/adr/0013-load-content-bundles-at-runtime):
+rebuilding stays the default; a Node server on SQLite may opt into loading
+content bundles at runtime.
+::
+
 ## Context
 
 A site that reads documentation out of other repositories has an obvious wish:

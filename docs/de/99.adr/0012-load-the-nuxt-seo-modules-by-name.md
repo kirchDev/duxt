@@ -6,6 +6,11 @@ date: 2026-10-29
 navigation: false
 ---
 
+Löst teilweise ab:
+[ADR-0009](/adr/0009-take-the-seo-stack-from-the-nuxt-seo-bundle). Welche Module
+es sind und wie sie eingestellt sind, bleibt; sie werden einzeln statt über das
+Bündel geladen.
+
 ## Kontext
 
 ADR-0009 nahm den SEO-Unterbau aus `@nuxtjs/seo`: robots, sitemap, OG-Image,

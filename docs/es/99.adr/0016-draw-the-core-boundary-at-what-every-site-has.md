@@ -6,8 +6,6 @@ date: 2026-12-02
 navigation: false
 ---
 
-# ADR-0016 — Trazar el límite del núcleo en lo que tiene todo sitio
-
 ## Contexto
 
 Varios tipos de sección y proveedores habían salido de `@kirchdev/duxt` hacia paquetes propios, y cada extracción se argumentó desde cero. El changelog volvió a plantear la pregunta (#158). Es extenso, pero no trae ninguna dependencia propia y se apoya en partes del núcleo que usa todo sitio versionado: los colaboradores de git, las etiquetas de componente, el selector de versión, el aviso de ciclo de vida y el feed. Sin una regla escrita, cada nuevo tipo de sección habría reabierto la misma discusión, y el tamaño por sí solo seguía sugiriendo extracciones que habrían costado más costuras de las que ahorraban.

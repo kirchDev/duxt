@@ -52,17 +52,8 @@ breadcrumb, the 404's nearest-page scoring and the language switcher all keep
 working on a path that never carried a locale. The fallback is one more query
 for the same path rather than a redirect or a second resolution scheme.
 
-`useDuxtNavigation` and the search follow `useDuxtCollection`, so both became
-locale-aware without being changed.
-
 A site that sets nothing gets exactly what it had: one collection named `docs`,
 one entry in the manifest, one query per page.
-
-Two configurations can now disagree in a way that produces an empty page rather
-than an error — `content.config.ts` resolves the default locale without access
-to the Nuxt config. The duxt module therefore checks `sourceOptions.defaultLocale`
-against `i18n.defaultLocale` and fails the build when they differ, instead of
-injecting one into the other and leaving Content computing the other answer.
 
 Translations multiply collections, and the build pays for each linearly. The
 figure belongs in the documentation, because a consumer decides the matrix.
@@ -73,12 +64,6 @@ the way the page collections are — `duxt_partials` for the original,
 chain the page did. It has to be the same chain: a page and the blocks it
 includes falling back to different languages is how a page ends up half
 translated, and nothing on it says so.
-
-The first version of this decision shared ONE untranslated partials collection
-across every language. It was defensible while nothing translated a partial,
-and it stopped being defensible the moment a translation pass produced
-`docs/de/_partials/` — files no collection read, and a German page rendering an
-English install note with no sign that it had happened.
 
 ## Alternatives considered
 

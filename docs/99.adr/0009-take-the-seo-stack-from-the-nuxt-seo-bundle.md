@@ -6,6 +6,13 @@ date: 2026-09-08
 navigation: false
 ---
 
+::callout{type="info"}
+**Partly superseded by**
+[ADR-0012](/adr/0012-load-the-nuxt-seo-modules-by-name): which modules and how
+they are configured stands; they are loaded by name instead of through the
+bundle.
+::
+
 ## Context
 
 The layer already shipped three of Nuxt SEO's modules — robots, sitemap and OG
@@ -37,39 +44,16 @@ the derived social tags, `nuxt-link-checker`, and `nuxt-site-config` as the one
 place `site.url` is read from — plus the shared devtools panel, which reports on
 whichever of them are installed.
 
-Three of `nuxt-seo-utils`' defaults are switched off, each for a reason the layer
-cannot design away: `canonicalLowercase`, because a locale prefix is
-case-sensitive and `/de-DE/` is not `/de-de/`; `fallbackTitle`, because a title
-invented from a slug would mask the build validator that fails over a page
-without one; and `mergeWithSiteConfig`, because `app.vue` owns the title
-template.
-
 What stays hand-written is what the modules cannot know: the canonical on a
 versioned page points at the current version rather than at the page being
 rendered, and `noindex` follows from a version being old or a page being served
 in a language it was not translated into.
-
-The link check reports rather than fails. `modules/validate.ts` already fails a
-build over a link pointing nowhere, and it is the one that understands versions
-and locale fallbacks.
 
 ## Consequences
 
 Every consumer of the layer installs seven modules where it installed three. That
 is the price of the decision and it is paid by sites that may use none of the
 four new ones.
-
-The rules that used to be claims in a comment are now assertions in
-`scripts/check-seo.ts`, which reads the built pages and fails over a second
-canonical, a missing `hreflang`, an indexable error page, or a graph that does
-not parse. It runs in `check` beside `check:a11y`, for the same reason: the tags
-exist only in rendered HTML.
-
-Two of those rules could not be checked at all before, because they only exist
-when the site knows its own origin, and `www` deliberately states no domain. The
-check hands the built server its own address through the environment variables
-the modules already read, rather than a domain committed to a config a consumer
-would copy.
 
 Publishing an `Organization` needs a fact the layer must not invent, so it waits
 on a new `duxt.organization` key and stays absent until a consumer fills it in —

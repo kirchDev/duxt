@@ -6,6 +6,13 @@ date: 2026-09-06
 navigation: false
 ---
 
+::callout{type="info"}
+**Partly superseded by**
+[ADR-0011](/adr/0011-host-the-provider-layers-in-a-turborepo-monorepo): the
+layer stays a Nuxt layer carrying its modules; it no longer sits at the
+repository root.
+::
+
 ## Context
 
 A documentation theme can be distributed two ways. A **starter template** is

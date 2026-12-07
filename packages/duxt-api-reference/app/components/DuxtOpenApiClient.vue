@@ -77,8 +77,6 @@ const analytics = useDuxtAnalytics();
 const parameters = computed(() => props.operation.parameters ?? []);
 const bodies = computed(() => props.operation.requestBody?.content ?? []);
 
-/* ---------------------------------------------------------------- servers */
-
 const servers = computed(() => props.servers ?? []);
 const serverIndex = ref(0);
 const server = computed(() => servers.value[serverIndex.value]);
@@ -108,8 +106,6 @@ const base = computed(() => openApiServerUrl(server.value, variables.value));
 // every operation page that renders the client answered a 500 with
 // "Cannot access 'duxt' before initialization".
 const duxt = useDuxtConfig();
-
-/* ------------------------------------------------------------- parameters */
 
 /**
  * The boxes, prefilled from the document.
@@ -144,8 +140,6 @@ const values = ref<Record<string, string>>(
       })
   )
 );
-
-/* ------------------------------------------------------------------- body */
 
 const bodyIndex = ref(0);
 const media = computed(() => bodies.value[bodyIndex.value]);
@@ -268,8 +262,6 @@ const body = ref(
     : ''
 );
 
-/* ------------------------------------------------------------------- auth */
-
 /**
  * The schemes this operation actually accepts.
  *
@@ -322,8 +314,6 @@ const isClientCertificate = (scheme: DuxtOpenApiSecurityScheme) =>
 /** The other one: a page cannot set a cookie, so it is said rather than drawn. */
 const isCookieKey = (scheme: DuxtOpenApiSecurityScheme) =>
   scheme.type === 'apiKey' && scheme.in === 'cookie';
-
-/* ---------------------------------------------------------------- request */
 
 /** What the credentials add to the request, per the scheme that asked for them. */
 function authFor(): { headers: Record<string, string>; query: string[] } {
@@ -610,8 +600,6 @@ async function copySample() {
   });
 }
 
-/* ------------------------------------------------------------------- send */
-
 const requestState = useDuxtRequest({
   settled: (outcome, duration, status) =>
     report(
@@ -663,8 +651,6 @@ function report(
     duration
   });
 }
-
-/* ----------------------------------------------------------------- drawer */
 
 /**
  * The drawer's three panes. One component still, so the samples are written
@@ -811,8 +797,6 @@ function gridColumns(element: HTMLElement): number {
     .gridTemplateColumns.split(' ')
     .filter(Boolean).length;
 }
-
-/** A JSON body, indented; anything else exactly as it arrived. */
 </script>
 
 <template>
@@ -937,7 +921,6 @@ function gridColumns(element: HTMLElement): number {
           data-lpignore="true"
           @submit.prevent="send"
         >
-          <!-- server -->
           <div v-if="servers.length">
             <label
               :for="`${id}-server`"
@@ -992,7 +975,6 @@ function gridColumns(element: HTMLElement): number {
             </div>
           </div>
 
-          <!-- authentication -->
           <fieldset v-if="schemes.length" class="space-y-2">
             <legend class="mb-1 text-xs font-medium text-muted-foreground">
               {{ $t('duxt.openapi.client.auth') }}
@@ -1059,7 +1041,6 @@ function gridColumns(element: HTMLElement): number {
             </p>
           </fieldset>
 
-          <!-- parameters -->
           <fieldset v-if="parameters.length" class="space-y-2">
             <legend class="mb-1 text-xs font-medium text-muted-foreground">
               {{ $t('duxt.openapi.parameters') }}
@@ -1128,7 +1109,6 @@ function gridColumns(element: HTMLElement): number {
             </div>
           </fieldset>
 
-          <!-- body -->
           <div v-if="bodies.length">
             <div class="mb-1 flex items-center gap-2">
               <label

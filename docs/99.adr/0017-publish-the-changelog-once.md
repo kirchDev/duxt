@@ -6,8 +6,6 @@ date: 2026-12-04
 navigation: false
 ---
 
-# ADR-0017 — Publish the changelog once
-
 ## Context
 
 Since September 2026 a changelog section was published per documentation version: each version read its own `CHANGELOG.md` and served it inside that version, so `/v2.x/releases` sat beside `/v2.x/guides`, and every version had to ship the file. The aim was that a reader who changes versions stays in the changelog. In practice the release list carried a version picker of its own, which asks "which version of the releases" on the page that is the list of versions (#220).

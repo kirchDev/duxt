@@ -57,18 +57,8 @@ arbeiten allesamt weiter auf einem Pfad, der nie eine Locale trug. Der Rückfall
 ist eine weitere Abfrage auf denselben Pfad statt einer Weiterleitung oder eines
 zweiten Auflösungsschemas.
 
-`useDuxtNavigation` und die Suche folgen `useDuxtCollection`, beide wurden also
-locale-bewusst, ohne geändert zu werden.
-
 Eine Seite, die nichts setzt, bekommt genau das, was sie hatte: eine Collection
 namens `docs`, einen Eintrag im Manifest, eine Abfrage je Seite.
-
-Zwei Konfigurationen können nun so auseinandergehen, dass eine leere Seite dabei
-herauskommt statt eines Fehlers — `content.config.ts` löst die Standard-Locale
-ohne Zugriff auf die Nuxt-Konfiguration auf. Das duxt-Modul prüft deshalb
-`sourceOptions.defaultLocale` gegen `i18n.defaultLocale` und lässt den Build
-scheitern, wenn sie abweichen, statt das eine in das andere zu injizieren und
-Content die andere Antwort ausrechnen zu lassen.
 
 Übersetzungen vervielfachen Collections, und der Build zahlt für jede linear.
 Die Zahl gehört in die Dokumentation, denn über die Matrix entscheidet ein
@@ -80,13 +70,6 @@ daneben —, und `:partial{name}` durchläuft dieselbe Fallback-Kette wie die Se
 Es muss dieselbe Kette sein: Dass eine Seite und die Blöcke, die sie einbindet,
 auf unterschiedliche Sprachen zurückfallen, ist genau der Weg zu einer halb
 übersetzten Seite, auf der nichts davon erzählt.
-
-Die erste Fassung dieser Entscheidung teilte EINE unübersetzte Partials-Collection
-über alle Sprachen hinweg. Das war vertretbar, solange nichts ein Partial
-übersetzte, und hörte in dem Moment auf vertretbar zu sein, in dem ein
-Übersetzungsdurchlauf `docs/de/_partials/` erzeugte — Dateien, die keine
-Collection las, und eine deutsche Seite, die einen englischen Installationshinweis
-rendert, ohne dass irgendetwas darauf hinweist.
 
 ## Erwogene Alternativen
 

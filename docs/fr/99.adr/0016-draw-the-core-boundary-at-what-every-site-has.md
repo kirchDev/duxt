@@ -6,8 +6,6 @@ date: 2026-12-02
 navigation: false
 ---
 
-# ADR-0016 — Tracer la limite du cœur à ce que tout site possède
-
 ## Contexte
 
 Plusieurs types de section et fournisseurs avaient quitté `@kirchdev/duxt` pour des paquets à eux, et chaque extraction était plaidée depuis zéro. Le changelog a reposé la question (#158). Il est volumineux, mais n’apporte aucune dépendance propre et s’appuie sur des parties du cœur que tout site versionné utilise : les contributeurs git, les tags de composant, le sélecteur de version, la bannière de cycle de vie et le flux. Sans règle écrite, chaque nouveau type de section aurait rouvert le même débat, et la taille seule continuait de suggérer des extractions qui auraient coûté plus de coutures qu’elles n’en épargnaient.

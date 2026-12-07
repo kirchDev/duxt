@@ -6,8 +6,6 @@ date: 2026-12-04
 navigation: false
 ---
 
-# ADR-0017 — Publicar o registo de alterações uma só vez
-
 ## Contexto
 
 Desde setembro de 2026, uma secção de registo de alterações era publicada por versão da documentação: cada versão lia o seu próprio `CHANGELOG.md` e servia-o dentro dessa versão, de modo que `/v2.x/releases` ficava ao lado de `/v2.x/guides`, e cada versão tinha de trazer o ficheiro. O objetivo era que quem muda de versão ficasse no registo. Na prática, a lista de versões publicadas tinha o seu próprio seletor de versão, que pergunta «que versão das versões?» na página que é a lista de versões (#220).
