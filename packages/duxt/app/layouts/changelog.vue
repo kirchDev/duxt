@@ -14,14 +14,9 @@
  * Two differences from `docs`, and both follow from what the pages ARE. The
  * sidebar is the release list rather than a prose tree — same navigation, same
  * collection, because a generated section is an ordinary collection and its
- * pages are the releases. And the reading column is capped inside a window that
- * still leaves room for the contents on the right, which is why `main` carries
- * a width rather than the page: a layout owns how wide its prose is set, and
- * `pages/[...slug].vue` draws the same column for every generated section.
- *
- * The contents column IS there, and its links are not the ones Content found:
- * a release page's headings are drawn by `ChangelogGroup` from a prop, so the
- * outline is read back off the page's own AST — see `generated-toc.ts`.
+ * pages are the releases. And there is no column on the right (#270): a release
+ * has a handful of groups and no edit link, so `main` is capped at the measure
+ * a docs page is read at.
  *
  * Bound only by the SPLIT granularity. A changelog asked for as the one file it
  * was written as is an ordinary docs page and renders in the docs shell — see
@@ -43,9 +38,8 @@ provide(
   computed(() => visible.value && poweredBy.value)
 );
 
-// The header the sticky columns hang under, handed down as a variable so the
-// columns here and the contents column `pages/[...slug].vue` draws read one
-// value. One row since the sections moved into the sidebar.
+// The header the sticky sidebar and the context bar hang under. One row since
+// the sections moved into the sidebar.
 const headerOffset = '3.75rem';
 </script>
 
@@ -102,7 +96,7 @@ const headerOffset = '3.75rem';
         <main
           id="duxt-main"
           tabindex="-1"
-          class="mx-auto flex w-full min-w-0 max-w-5xl flex-1 outline-none"
+          class="mx-auto flex w-full min-w-0 max-w-3xl flex-1 outline-none"
         >
           <slot />
         </main>

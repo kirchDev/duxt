@@ -9,6 +9,7 @@ import { startBuiltServer } from './built-server.ts';
 import { checkDecisionLog } from './decision-log.ts';
 import { checkDocsStructure } from './docs-structure.ts';
 import { checkHeaderVersion } from './header-version.ts';
+import { checkReleasePages } from './release-pages.ts';
 import { checkPostHog } from './posthog.ts';
 
 const executablePath = browserPath();
@@ -438,6 +439,7 @@ try {
   );
   // #223: the migrated documentation as the build serves it.
   await checkDocsStructure(page, origin);
+  await checkReleasePages(page, origin);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${origin}/getting-started/installation`);
   await hydrated(page);
