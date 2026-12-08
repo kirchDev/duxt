@@ -28,7 +28,9 @@ const css = readFileSync(
 
 /** The tokens of one block — `:root` for light, `.dark` for dark. */
 function palette(selector: string): Record<string, [number, number, number]> {
-  const block = new RegExp(`${selector}\\s*\\{([\\s\\S]*?)\\n\\}`).exec(css);
+  const block = new RegExp(`${selector}\\s*\\{([\\s\\S]*?)\\n\\s*\\}`).exec(
+    css
+  );
   if (!block) throw new Error(`no ${selector} block in duxt.css`);
 
   const tokens: Record<string, [number, number, number]> = {};
@@ -83,6 +85,8 @@ function contrast(
 const PAIRS: [string, string][] = [
   ['foreground', 'background'],
   ['foreground', 'card'],
+  // The highlighted column of `::comparison`.
+  ['foreground', 'muted'],
   ['muted-foreground', 'background'],
   ['muted-foreground', 'muted'],
   ['muted-foreground', 'accent'],
