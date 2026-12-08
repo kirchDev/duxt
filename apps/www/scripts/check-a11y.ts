@@ -97,6 +97,8 @@ const ROUTES = [
   // shape axe has an opinion about: the button's name, the image's
   // alternative, and whether the indicator is hidden from the tree.
   '/demo/images',
+  // The video embeds, each a frame that needs a title.
+  '/page-types/videos',
   // The actual three-level outline and footnote/backlink, rather than fenced examples.
   '/demo/wiki-foundations',
   ...WIKI_ROUTES,
