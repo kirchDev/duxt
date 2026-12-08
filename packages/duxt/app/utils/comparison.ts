@@ -70,6 +70,32 @@ export function duxtComparisonTable(
   return head && { head, rows: rows('tbody') };
 }
 
+export interface DuxtComparisonSection {
+  title?: DuxtComparisonCell;
+  rows: DuxtComparisonCell[][];
+}
+
+const blank = ({ nodes }: DuxtComparisonCell) =>
+  nodes.every((node) => node.type === Text && !String(node.children).trim());
+
+/**
+ * The rows under the section they belong to. A row that names a feature and
+ * says nothing about any product is the title of the rows below it.
+ */
+export function duxtComparisonSections(
+  rows: DuxtComparisonCell[][]
+): DuxtComparisonSection[] {
+  const sections: DuxtComparisonSection[] = [];
+  for (const row of rows) {
+    const [title, ...products] = row;
+    if (title?.text && products.length && products.every(blank))
+      sections.push({ title, rows: [] });
+    else if (sections.length) sections.at(-1)!.rows.push(row);
+    else sections.push({ rows: [row] });
+  }
+  return sections;
+}
+
 /** The highlighted product's column, or -1. The feature names are not one. */
 export function duxtComparisonHighlight(
   head: readonly Pick<DuxtComparisonCell, 'text'>[],

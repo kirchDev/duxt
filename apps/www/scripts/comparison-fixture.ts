@@ -41,10 +41,26 @@ export async function checkComparison(origin: string, page: Page) {
           )
         )
       ),
-    Array.from({ length: 5 }, () => [1])
+    Array.from({ length: 6 }, () => [1])
   );
   assert.equal(await tables.nth(1).getByRole('cell').count(), 3);
   assert.equal(await tables.nth(1).locator('[data-highlighted]').count(), 0);
+
+  // A row that names no product is the title of the rows below it.
+  assert.deepEqual(
+    await table
+      .locator('tbody')
+      .evaluateAll((groups) =>
+        groups.map((group) => [
+          group.querySelector('th[scope=rowgroup]')?.textContent?.trim(),
+          group.querySelectorAll('th[scope=row]').length
+        ])
+      ),
+    [
+      [undefined, 2],
+      ['Details', 2]
+    ]
+  );
 
   // A product's link holds its logo, which is no zoomable figure.
   const product = table.getByRole('link', { name: 'acme', exact: true });

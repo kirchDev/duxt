@@ -42,7 +42,7 @@ const alignment = (column: number, align?: 'end') =>
 // In view while the products scroll under it, so it needs the surface the table
 // stands on: the page, or the card of a `::preview`.
 const feature =
-  'sticky start-0 z-10 border-e bg-(--duxt-surface,var(--background)) text-start font-medium';
+  'sticky start-0 z-10 border-e bg-(--duxt-surface,var(--background)) text-start';
 </script>
 
 <template>
@@ -77,8 +77,28 @@ const feature =
               </component>
             </tr>
           </thead>
-          <tbody>
-            <tr v-for="(row, index) in table.rows" :key="index">
+          <tbody
+            v-for="({ title, rows }, section) in duxtComparisonSections(
+              table.rows
+            )"
+            :key="section"
+          >
+            <!-- Empty cells rather than one wide one, so that the highlighted
+                 column runs through. -->
+            <tr v-if="title">
+              <th scope="rowgroup" class="pt-8 font-semibold" :class="feature">
+                <div class="max-w-28 wrap-anywhere hyphens-auto sm:max-w-56">
+                  <Nodes :nodes="title.nodes" />
+                </div>
+              </th>
+              <td
+                v-for="column in table.head.length - 1"
+                :key="column"
+                :data-highlighted="column === highlighted || undefined"
+                :class="column === highlighted && 'bg-muted'"
+              />
+            </tr>
+            <tr v-for="(row, index) in rows" :key="index">
               <component
                 :is="column === 0 ? 'th' : 'td'"
                 v-for="(cell, column) in row"
