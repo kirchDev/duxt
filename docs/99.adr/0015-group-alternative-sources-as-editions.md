@@ -3,7 +3,6 @@ title: Group alternative sources as editions
 description: Mark existing sources as the same documentation in another language or stack, one group per site.
 status: accepted
 date: 2026-12-03
-navigation: false
 ---
 
 ## Context

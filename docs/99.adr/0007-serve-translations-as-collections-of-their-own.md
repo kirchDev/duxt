@@ -3,7 +3,6 @@ title: Serve translations as collections of their own
 description: Add a locale dimension to a source rather than a locale segment to the content path.
 status: accepted
 date: 2026-09-06
-navigation: false
 ---
 
 ## Context

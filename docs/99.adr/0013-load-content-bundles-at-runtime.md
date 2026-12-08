@@ -3,7 +3,6 @@ title: Load content bundles at runtime
 description: Narrow the rebuild-only default for opt-in Node and SQLite deployments, after measuring a content-only pack against a full build.
 status: accepted
 date: 2026-11-04
-navigation: false
 ---
 
 Partly supersedes

@@ -3,7 +3,6 @@ title: Decidir os prefixos de URL em tempo de compilação
 description: Se um segmento de repositório ou de versão aparece é decidido pela lista de fontes antes do primeiro pedido, nunca por pedido.
 status: accepted
 date: 2026-09-06
-navigation: false
 ---
 
 ## Contexto

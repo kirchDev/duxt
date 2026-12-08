@@ -3,7 +3,6 @@ title: Regrouper des sources alternatives en éditions
 description: Marquer des sources existantes comme la même documentation dans un autre langage ou une autre stack, un groupe par site.
 status: accepted
 date: 2026-12-03
-navigation: false
 ---
 
 ## Contexte

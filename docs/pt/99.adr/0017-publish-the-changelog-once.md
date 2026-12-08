@@ -3,7 +3,6 @@ title: Publicar o registo de alterações uma só vez
 description: O registo de alterações é construído uma vez a partir da versão predefinida e servido sem versão; as cópias por versão redirecionam.
 status: accepted
 date: 2026-12-04
-navigation: false
 ---
 
 ## Contexto

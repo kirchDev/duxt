@@ -3,7 +3,6 @@ title: Publicar los paquetes en una sola línea de versiones
 description: La capa y sus capas complementarias comparten una línea de versiones enlazada y un pull request de publicación; solo se publican los paquetes modificados.
 status: accepted
 date: 2026-12-07
-navigation: false
 ---
 
 Reemplaza en parte

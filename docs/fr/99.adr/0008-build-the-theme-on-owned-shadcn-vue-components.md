@@ -3,7 +3,6 @@ title: Bâtir le thème sur des composants shadcn-vue possédés
 description: La couche détient le code source de ses composants d'interface plutôt que de les importer d'une bibliothèque de composants ou d'un thème de documentation tout fait.
 status: accepted
 date: 2026-09-08
-navigation: false
 ---
 
 ## Contexte

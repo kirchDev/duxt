@@ -6,7 +6,8 @@ import before from './fixtures/docs-paths.json' with { type: 'json' };
 /**
  * The documentation's shape after #223, in every language: folders are
  * sidebar groups titled by their `.navigation.yml`, never by an index page; no
- * page moved; and every URL an index page had redirects into its folder.
+ * page moved; and every URL an index page had redirects into its folder. The
+ * decision log is the exception (#265): its folder is one entry, its `index.md`.
  *
  * `fixtures/docs-paths.json` is every page path the English tree served
  * before #223. A page may be added; one that leaves it has moved a URL,
@@ -69,13 +70,15 @@ describe.each(trees)('the documentation tree %s (#223)', (tree) => {
     )
   ];
 
-  it('has no index page in any folder', () => {
-    expect(pages.filter((file) => /(^|\/)index\.md$/.test(file))).toEqual([
-      'index.md'
-    ]);
+  it('has no index page in any folder but the decision log', () => {
+    expect(
+      pages.filter((file) => /(^|\/)index\.md$/.test(file)).sort()
+    ).toEqual(['99.adr/index.md', 'index.md']);
   });
 
-  it.each(folders)('titles %s with its .navigation.yml', (folder) => {
+  const groups = folders.filter((folder) => folder !== '99.adr');
+
+  it.each(groups)('titles %s with its .navigation.yml', (folder) => {
     const file = join(root, folder, '.navigation.yml');
     expect(existsSync(file), `${folder}/.navigation.yml`).toBe(true);
     const title = titleOf(readFileSync(file, 'utf8'));
@@ -115,22 +118,26 @@ describe.each(trees)('the documentation tree %s (#223)', (tree) => {
 
   it('keeps one level below a section, and a section short enough to scan', () => {
     expect(folders.filter((folder) => folder.includes('/'))).toEqual([]);
-    for (const folder of folders.filter((name) => name !== '99.adr'))
+    for (const folder of groups)
       expect(
         pages.filter((file) => file.startsWith(`${folder}/`)).length,
         `${folder} is a list nobody scans: merge its pages by topic`
       ).toBeLessThanOrEqual(8);
   });
 
-  it('keeps the decision records out of the sidebar', () => {
-    // The decision log is their index; seventeen sentences in a sidebar are not.
+  it('leaves the decision log to the default (#265)', () => {
+    // The log names its entry, and no record needs a setting of its own.
+    expect(existsSync(join(root, '99.adr/.navigation.yml'))).toBe(false);
     expect(
       pages.filter(
         (file) =>
-          /^99\.adr\/\d{4}-/.test(file) &&
-          !/^navigation: false$/m.test(frontmatter(join(root, file)))
+          file.startsWith('99.adr/') &&
+          /^navigation:/m.test(frontmatter(join(root, file)))
       )
     ).toEqual([]);
+    expect(claims.filter((claim) => claim.to === '/adr')).toEqual([
+      { from: '/adr/decision-log', to: '/adr' }
+    ]);
   });
 
   it.each([
