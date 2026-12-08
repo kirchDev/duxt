@@ -20,6 +20,10 @@ function eventsIn(body: string | null): Sent[] {
   return Array.isArray(parsed) ? parsed : (parsed.batch ?? [parsed]);
 }
 
+/** A cookie or a storage key PostHog's client would set. */
+const isPostHogKey = (key: string) =>
+  key.startsWith('ph_') || key.startsWith('__ph_') || key.includes('posthog');
+
 /**
  * `@kirchdev/duxt-posthog` (#250) with the real client against a path this
  * check answers: nothing without a key, then page views and duxt's events,
@@ -34,10 +38,13 @@ export async function checkPostHog(browser: Browser, origin: string) {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('request', (request) => {
-      if (/posthog/.test(new URL(request.url()).host + request.url()))
-        if (!request.isNavigationRequest()) requests.push(request.url());
+      if (request.url().includes('posthog') && !request.isNavigationRequest())
+        requests.push(request.url());
     });
-    await context.route(/posthog\.com/, (route) => route.abort());
+    await context.route(
+      ({ hostname }) => hostname.endsWith('.posthog.com'),
+      (route) => route.abort()
+    );
     await context.route('**/posthog-fixture/**', async (route) => {
       sent.push(...eventsIn(route.request().postData()));
       await route.fulfill({ status, json: { status: 1 } });
@@ -117,18 +124,17 @@ export async function checkPostHog(browser: Browser, origin: string) {
     'Nothing is loaded from PostHog'
   );
   assert.deepEqual(
-    (await on.context.cookies()).filter(({ name }) =>
-      /^ph_|posthog/.test(name)
-    ),
+    (await on.context.cookies()).filter(({ name }) => isPostHogKey(name)),
     [],
     'The cookieless mode sets no cookie'
   );
   assert.deepEqual(
-    await on.page.evaluate(() =>
-      [...Object.keys(localStorage), ...Object.keys(sessionStorage)].filter(
-        (key) => /^(__)?ph_|posthog/.test(key)
-      )
-    ),
+    (
+      await on.page.evaluate(() => [
+        ...Object.keys(localStorage),
+        ...Object.keys(sessionStorage)
+      ])
+    ).filter(isPostHogKey),
     [],
     'The cookieless mode stores nothing'
   );
