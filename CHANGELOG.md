@@ -1,5 +1,31 @@
 # Changelog
 
+## [v0.16.0](https://github.com/kirchDev/duxt/compare/duxt@v0.15.0...duxt@v0.16.0) (2026-12-08)
+
+### Breaking Changes
+
+- **theme:** use the full width and section groups by default (#272) ([26b19a3](https://github.com/kirchDev/duxt/commit/26b19a378f4cb5253d571f7639cdb2b98eca1598))
+
+### Features
+
+- **navigation:** show a decision log without an index page as one entry (#282) ([bc23cd3](https://github.com/kirchDev/duxt/commit/bc23cd3140284c07d52951db270524b8a70e330c))
+- **consent:** ask before PostHog and videos load (#277) ([7006042](https://github.com/kirchDev/duxt/commit/7006042125ed8941779d126e6d08bf160682b112))
+- **landing:** show a terminal session on the landing page and in docs (#281) ([f553fb8](https://github.com/kirchDev/duxt/commit/f553fb82840879b2b30bab4bdcf920c07d85b7ca))
+- **landing:** let readers choose the install command (#280) ([f4f6817](https://github.com/kirchDev/duxt/commit/f4f6817b7f3d5d3a39432b5b00b84225df38cf09))
+- **tabs:** show icons for common tools and let authors set one (#278) ([6eff818](https://github.com/kirchDev/duxt/commit/6eff818d6345a4897fb6d3360805a082c290fac6))
+- **navigation:** show an ADR folder as one decision log entry (#276) ([73bd1de](https://github.com/kirchDev/duxt/commit/73bd1de9d176ccfa84a29b830587ede120d01603))
+- **content:** add a comparison table (#275) ([0889cec](https://github.com/kirchDev/duxt/commit/0889cec26888187c88c86bc0ecf095bad7cb9a7c))
+- **changelog:** simplify release pages (#274) ([fe41b4a](https://github.com/kirchDev/duxt/commit/fe41b4a1295bb8d3056fd19209fe31c70269e10d))
+- **header:** show the version only in the sidebar and the menu (#273) ([bdfea8c](https://github.com/kirchDev/duxt/commit/bdfea8c8ce4379c36338207a772fb90b87fae3d1))
+- **posthog:** add the PostHog companion layer (#264) ([1cfaa72](https://github.com/kirchDev/duxt/commit/1cfaa72c3376edf528015bb39b5fab9c8fe1c065))
+- **content:** embed YouTube and Vimeo videos (#262) ([f7fea68](https://github.com/kirchDev/duxt/commit/f7fea68df2fe141d1d45e0c4415bdce61078999f))
+- **footer:** link the imprint, privacy policy and terms by name (#261) ([a188b7c](https://github.com/kirchDev/duxt/commit/a188b7c1fe0fd1327f37825871b4744fa0565eac))
+
+### Bug Fixes
+
+- **content:** let a content update finish after a 404 (#279) ([e6445fd](https://github.com/kirchDev/duxt/commit/e6445fd3403afab90c479869ad6e17ffbd958fc5))
+- **redirects:** let the server answer a link to a moved page (#256) ([7df4bec](https://github.com/kirchDev/duxt/commit/7df4bece50851d22136ea3ac5115355c6db9d201))
+
 ## [v0.15.0](https://github.com/kirchDev/duxt/compare/duxt@v0.14.2...duxt@v0.15.0) (2026-12-07)
 
 ### Breaking Changes
