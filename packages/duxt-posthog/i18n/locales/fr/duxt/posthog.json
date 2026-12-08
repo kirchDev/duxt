@@ -1,0 +1,14 @@
+{
+  "duxt": {
+    "posthog": {
+      "provider": {
+        "self": "L’exploitant de ce site"
+      },
+      "description": {
+        "eu": "Compte les pages vues et l’usage de la documentation, par exemple les recherches et le code copié, et vous reconnaît à votre prochaine visite. Les données sont stockées dans l’UE.",
+        "us": "Compte les pages vues et l’usage de la documentation, par exemple les recherches et le code copié, et vous reconnaît à votre prochaine visite. Les données sont stockées aux États-Unis.",
+        "self": "Compte les pages vues et l’usage de la documentation, par exemple les recherches et le code copié, et vous reconnaît à votre prochaine visite. Les données restent sur le propre serveur de ce site."
+      }
+    }
+  }
+}

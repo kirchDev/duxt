@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import type { Browser } from 'playwright-core';
 import { hydrated } from './browser.ts';
 
-interface Sent {
+export interface Sent {
   event: string;
   properties: Record<string, unknown>;
 }
 
 /** The events in a request body: one, a list, or a batch, as JSON or as a form. */
-function eventsIn(body: string | null): Sent[] {
+export function eventsIn(body: string | null): Sent[] {
   if (!body) return [];
   const text = body.startsWith('data=')
     ? (new URLSearchParams(body).get('data') ?? '')
@@ -21,7 +21,7 @@ function eventsIn(body: string | null): Sent[] {
 }
 
 /** A cookie or a storage key PostHog's client would set. */
-const isPostHogKey = (key: string) =>
+export const isPostHogKey = (key: string) =>
   key.startsWith('ph_') || key.startsWith('__ph_') || key.includes('posthog');
 
 /**

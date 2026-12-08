@@ -1,0 +1,14 @@
+{
+  "duxt": {
+    "posthog": {
+      "provider": {
+        "self": "El responsable de este sitio"
+      },
+      "description": {
+        "eu": "Cuenta las páginas vistas y cómo se usa la documentación, por ejemplo las búsquedas y el código copiado, y te reconoce en tu próxima visita. Los datos se guardan en la UE.",
+        "us": "Cuenta las páginas vistas y cómo se usa la documentación, por ejemplo las búsquedas y el código copiado, y te reconoce en tu próxima visita. Los datos se guardan en EE. UU.",
+        "self": "Cuenta las páginas vistas y cómo se usa la documentación, por ejemplo las búsquedas y el código copiado, y te reconoce en tu próxima visita. Los datos se quedan en el propio servidor de este sitio."
+      }
+    }
+  }
+}

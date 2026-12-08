@@ -1,3 +1,4 @@
+import type { PostHog } from 'posthog-js';
 import { sourcesForRoute } from '@kirchdev/duxt/sources-resolve';
 import { duxtAnalyticsContext, emitDuxtAnalytics } from '@duxt/utils/analytics';
 import { localeCodesOf, stripLocalePrefix } from '@duxt/utils/locale-path';
@@ -5,7 +6,9 @@ import {
   duxtPostHogConfig,
   duxtPostHogContext,
   duxtPostHogEvent,
-  duxtPostHogProblem
+  duxtPostHogProblem,
+  duxtPostHogService,
+  forgetDuxtPostHog
 } from '../utils/posthog';
 
 /**
@@ -29,14 +32,48 @@ export default defineNuxtPlugin({
       return;
     }
 
-    const { proxy } = useScriptPostHog({
-      apiKey: options.key,
-      region: options.region,
-      apiHost: options.apiHost,
-      config: duxtPostHogConfig(options, window.location.origin)
-    });
-    const capture = (name: string, properties: Record<string, unknown>) =>
-      proxy.posthog.capture(name, properties);
+    const load = () =>
+      useScriptPostHog({
+        apiKey: options.key!,
+        region: options.region,
+        apiHost: options.apiHost,
+        config: duxtPostHogConfig(options, window.location.origin)
+      });
+
+    const consent = useDuxtConsent();
+    const allowed = () =>
+      options.mode !== 'consent' || consent.allowed('posthog') === true;
+    let script: ReturnType<typeof load> | undefined;
+
+    // Nuxt Scripts queues calls until PostHog has loaded, so nothing may reach
+    // it before the reader agreed: what happened until then is dropped.
+    const capture = (name: string, properties: Record<string, unknown>) => {
+      if (allowed()) script?.proxy.posthog.capture(name, properties);
+    };
+
+    if (options.mode === 'consent') {
+      consent.register(duxtPostHogService(options));
+      watch(
+        () => consent.allowed('posthog'),
+        (answer) => {
+          if (answer) {
+            void nuxtApp.runWithContext(() => (script ??= load()));
+            return;
+          }
+          // Loaded code cannot be unloaded. It is told to stop and to store
+          // nothing, so that leaving the page writes nothing back, and the
+          // reload is rid of it.
+          if (script)
+            (window as { posthog?: PostHog }).posthog?.set_config({
+              disable_persistence: true,
+              opt_out_capturing_by_default: true
+            });
+          if (script || answer === false) forgetDuxtPostHog(options);
+          if (script) window.location.reload();
+        },
+        { immediate: true }
+      );
+    } else script = load();
 
     const own = duxt.analytics?.track;
     duxt.analytics = {

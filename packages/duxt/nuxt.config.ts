@@ -224,6 +224,7 @@ const locales = [
       'pt/duxt/toc.json',
       'pt/duxt/version.json',
       'pt-BR/duxt/error.json',
+      'pt-BR/duxt/footer.json',
       'pt-BR/duxt/nav.json',
       'pt-BR/duxt/page.json',
       'pt-BR/duxt/search.json',

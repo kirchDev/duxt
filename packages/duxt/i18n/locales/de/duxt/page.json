@@ -44,7 +44,12 @@
         "title": "Diese Seite ist noch nicht in deiner Sprache verfügbar",
         "description": "Du liest sie auf {language}."
       },
-      "anchor": "Link zu diesem Abschnitt"
+      "anchor": "Link zu diesem Abschnitt",
+      "video": {
+        "notice": "{provider} erhält Daten über dich, zum Beispiel deine IP-Adresse, sobald das Video lädt.",
+        "load": "Dieses Video laden",
+        "allow": "{provider} immer erlauben"
+      }
     }
   }
 }

@@ -10,11 +10,19 @@ withDefaults(
     id: string | number;
     title?: string;
     start?: string | number;
+    /** An image of your own, shown while the video waits for consent. */
+    poster?: string;
   }>(),
-  { title: 'YouTube', start: undefined }
+  { title: 'YouTube', start: undefined, poster: undefined }
 );
 </script>
 
 <template>
-  <DuxtVideo :id="id" provider="youtube" :title="title" :start="start" />
+  <DuxtVideo
+    :id="id"
+    provider="youtube"
+    :title="title"
+    :start="start"
+    :poster="poster"
+  />
 </template>

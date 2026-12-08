@@ -6,7 +6,8 @@
         "imprint": "Impressum",
         "privacyPolicy": "Datenschutz",
         "terms": "Nutzungsbedingungen"
-      }
+      },
+      "consent": "Datenschutzeinstellungen"
     }
   }
 }

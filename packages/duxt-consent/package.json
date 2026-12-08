@@ -1,0 +1,50 @@
+{
+  "$schema": "https://www.schemastore.org/package.json",
+  "name": "@kirchdev/duxt-consent",
+  "version": "0.15.0",
+  "description": "Opt-in consent banner for duxt: holds analytics and video embeds back until the reader agrees.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kirchDev/duxt.git",
+    "directory": "packages/duxt-consent"
+  },
+  "files": [
+    "nuxt.config.ts",
+    "module.ts",
+    "app",
+    "i18n",
+    "CHANGELOG.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "type": "module",
+  "main": "./nuxt.config.ts",
+  "exports": {
+    ".": "./nuxt.config.ts"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "prepack": "node -e \"require('node:fs').copyFileSync('../../LICENSE', 'LICENSE')\"",
+    "postpack": "node -e \"require('node:fs').rmSync('LICENSE', { force: true })\""
+  },
+  "dependencies": {
+    "@vueuse/core": "^15.1.0",
+    "reka-ui": "^2.12.0"
+  },
+  "devDependencies": {
+    "@kirchdev/duxt": "workspace:*",
+    "vitest": "^5.1.2"
+  },
+  "peerDependencies": {
+    "@kirchdev/duxt": ">=0.16.0 <1",
+    "nuxt": "^4.0.0",
+    "vue": "^3.5.0"
+  },
+  "engines": {
+    "node": ">=24.15.0"
+  }
+}

@@ -101,6 +101,8 @@ const ROUTES = [
   '/demo/images',
   // The video embeds, each a frame that needs a title.
   '/page-types/videos',
+  // The same page with the placeholders of `@kirchdev/duxt-consent`.
+  '/page-types/videos?fixture-consent',
   // Terminal sessions, in a page and in the landing page's windows.
   TERMINAL_ROUTE,
   TERMINAL_LANDING,
