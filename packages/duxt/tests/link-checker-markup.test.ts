@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { resolveDocumentationPath } from '../app/utils/documentation-link';
+import { duxtLegalLinks } from '../app/utils/legal-links';
 import {
   relativeSiteLink,
   isAbsoluteHttpLink
@@ -147,6 +148,7 @@ function component(
     sectionsInEdition: () => [],
     useDuxtCollection: () => ({ source: vue.ref({ prefix: '/demo/v1' }) }),
     resolveDocumentationPath,
+    duxtLegalLinks,
     relativeSiteLink,
     isAbsoluteHttpLink,
     useSiteConfig: () => ({ url: siteUrl }),

@@ -2338,35 +2338,13 @@ Creates and manages an Acme widget.
       ]
     },
 
+    legal: {
+      imprint: 'https://kirch.dev/impressum',
+      privacyPolicy: 'https://kirch.dev/datenschutz'
+    },
+
     footer: {
-      copyright: `© ${new Date().getFullYear()} IT-Dienstleistungen Titus Kirch`,
-      // The footer is where the record form earns its keep: two labels a
-      // German company must show, needed in every language the site serves,
-      // and not worth a locale file each.
-      legal: [
-        {
-          label: {
-            'en-GB': 'Legal notice',
-            'de-DE': 'Impressum',
-            'es-ES': 'Aviso legal',
-            'fr-FR': 'Mentions légales',
-            'pt-PT': 'Informação legal'
-          },
-          to: 'https://kirch.dev/impressum',
-          external: true
-        },
-        {
-          label: {
-            'en-GB': 'Privacy',
-            'de-DE': 'Datenschutz',
-            'es-ES': 'Privacidad',
-            'fr-FR': 'Confidentialité',
-            'pt-PT': 'Privacidade'
-          },
-          to: 'https://kirch.dev/datenschutz',
-          external: true
-        }
-      ]
+      copyright: `© ${new Date().getFullYear()} IT-Dienstleistungen Titus Kirch`
     }
   }
 });

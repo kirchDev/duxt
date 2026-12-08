@@ -48,7 +48,8 @@ declare global {
    * can never actually receive.
    */
   type DuxtResolved<T> = [NonNullable<T>] extends [DuxtText]
-    ? [Record<string, string>] extends [NonNullable<T>]
+    ? // Both halves: an object of optional strings, `legal`, takes a record too.
+      [DuxtText] extends [NonNullable<T>]
       ? undefined extends T
         ? string | undefined
         : string
@@ -1333,8 +1334,13 @@ declare global {
     poweredBy?: boolean;
     /** Overrides the versions derived from `sources`, when they need labels. */
     versions?: { label: DuxtText; to?: string; description?: DuxtText }[];
+    /**
+     * The legal pages most sites have: a path on the site or an absolute URL.
+     * The footer links the ones that are set, labelled in the reader's language.
+     */
+    legal?: { imprint?: string; privacyPolicy?: string; terms?: string };
     footer?: {
-      /** The consumer's own legal links — imprint, privacy policy. */
+      /** Further legal links, after the ones `legal` names. */
       legal?: DuxtLink[];
       copyright?: DuxtText;
     };
