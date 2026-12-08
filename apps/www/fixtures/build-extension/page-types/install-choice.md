@@ -21,3 +21,8 @@ cargo install acme
 ```
 
 ::
+
+The landing page of duxt.app shares its pick with this block:
+
+::package-managers{command="add acme"}
+::

@@ -1,12 +1,20 @@
 /**
- * `?fixture-landing=install` gives the landing page several install commands
- * for one request (#266); duxt.app has one. Check builds only, like
+ * The landing page's install command in two other shapes, for one request
+ * (#266); duxt.app offers one per package manager. Check builds only, like
  * `landing-wide.ts`.
+ *
+ * - `?fixture-landing=install`: choices for several systems;
+ * - `?fixture-landing=command`: a plain string.
  */
 export default defineNuxtPlugin(() => {
   const route = useRoute();
-  if (route.query['fixture-landing'] !== 'install') return;
+  const shape = route.query['fixture-landing'];
+  if (shape !== 'install' && shape !== 'command') return;
   const duxt = useAppConfig().duxt as DuxtConfig;
+  if (shape === 'command') {
+    duxt.landing = { ...duxt.landing, command: 'npx acme init' };
+    return;
+  }
   duxt.landing = {
     ...duxt.landing,
     command: {

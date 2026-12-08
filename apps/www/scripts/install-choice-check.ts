@@ -137,14 +137,48 @@ export async function checkInstallChoice(browser: Browser, origin: string) {
   assert.deepEqual(errors, [], 'A remembered choice hydrates cleanly');
 
   // A plain string has no select and is copied as before.
-  await page.goto(origin);
+  await page.goto(`${origin}/?fixture-landing=command`);
   await hydrated(page);
   const plain = page.getByRole('button', { name: 'Copy command' }).first();
-  assert.equal(await group(page).count(), 0);
+  assert.equal(
+    await page.getByRole('combobox', { name: 'Install with' }).count(),
+    0
+  );
   const text = (await plain.locator('pre').innerText()).trim();
   await plain.click();
   await page.getByRole('button', { name: 'Copied' }).first().waitFor();
-  assert.match(text, /^npx nuxi/);
+  assert.equal(text, 'npx acme init');
   assert.equal(await copied(), text);
+
+  // duxt.app's own: one per package manager, sharing the docs' pick.
+  await page.goto(origin);
+  await hydrated(page);
+  const own = page.locator('[data-duxt-sync="pm"]').first();
+  assert.equal(
+    await page.getByRole('combobox', { name: 'Install with' }).count(),
+    1
+  );
+  assert.equal((await own.getByRole('combobox').innerText()).trim(), 'pnpm');
+  await own.getByRole('combobox').click();
+  assert.deepEqual(
+    (await page.getByRole('option').allInnerTexts()).map((name) => name.trim()),
+    ['pnpm', 'npm', 'yarn', 'bun']
+  );
+  await page.getByRole('option', { name: 'bun', exact: true }).click();
+  assert.match(
+    await own.locator('[data-duxt-tab-panel]:visible').innerText(),
+    /^bunx nuxi@latest init/
+  );
+  await page.goto(docs);
+  await hydrated(page);
+  assert.equal(
+    (
+      await page
+        .locator('[data-duxt-sync="pm"] [data-duxt-tab-panel]:visible')
+        .innerText()
+    ).trim(),
+    'bun add acme',
+    'The manager picked on the landing page holds in the docs'
+  );
   await context.close();
 }
