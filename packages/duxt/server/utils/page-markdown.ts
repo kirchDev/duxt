@@ -1,6 +1,7 @@
 import type { H3Event } from 'h3';
 import type { DuxtResolvedSource } from '../../build/sources/sources-resolve';
 import { stripFrontmatter } from '../../build/content/frontmatter';
+import { terminalText } from '../../build/content/terminal-markdown';
 import { comparisonTables } from '../../build/content/comparison-markdown';
 import { videoLinks } from '../../build/content/video-markdown';
 
@@ -32,7 +33,7 @@ export async function duxtPageMarkdown(
   page: Omit<DuxtMarkdownPage, 'markdown'> & { rawbody?: string }
 ): Promise<string> {
   const markdown = comparisonTables(
-    videoLinks(stripFrontmatter(page.rawbody ?? '').trim()),
+    terminalText(videoLinks(stripFrontmatter(page.rawbody ?? '').trim())),
     () => page.source.locale ?? page.locale ?? defaultLocale(event)
   );
   return event.context.duxtMarkdown

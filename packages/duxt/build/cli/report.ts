@@ -81,7 +81,8 @@ export async function duxtReport(
     const collected: Collected = {
       anchors: new Set<string>(),
       links: [],
-      commands: []
+      commands: [],
+      untitled: []
     };
     walk(entry.content.body, collected);
 
@@ -99,6 +100,7 @@ export async function duxtReport(
       anchors: collected.anchors,
       links: collected.links,
       commands: collected.commands,
+      untitled: collected.untitled,
       lastUpdated: text('lastUpdated')
     } satisfies PageRecord;
   });

@@ -2,9 +2,8 @@ import {
   duxtVideoPageUrl,
   type DuxtVideoProvider
 } from '../../app/utils/video-embed';
-import { replaceMdcBlocks } from './mdc-blocks';
+import { linkText, mdcAttributes, replaceMdcBlocks } from './mdc-blocks';
 
-const ATTRIBUTE = /(?:^|\s):?([\w-]+)=(?:"([^"]*)"|'([^']*)'|([^\s"'}]+))/g;
 const YAML = /^\s*([\w-]+):\s*(.*?)\s*$/;
 
 const unquote = (value: string) => value.replace(/^(["'])(.*)\1$/, '$2');
@@ -20,10 +19,7 @@ export function videoLinks(markdown: string): string {
       const entry = YAML.exec(line);
       if (entry) attributes[entry[1]!] = unquote(entry[2]!);
     }
-    for (const [, name, double, single, bare] of block.attributes.matchAll(
-      ATTRIBUTE
-    ))
-      attributes[name!] = double ?? single ?? bare ?? '';
+    Object.assign(attributes, mdcAttributes(block.attributes));
 
     const { id, start, hash } = attributes;
     if (!id) return undefined;
@@ -32,7 +28,7 @@ export function videoLinks(markdown: string): string {
     const title =
       attributes.title || (provider === 'youtube' ? 'YouTube' : 'Vimeo');
     return [
-      `${block.indent}[${title.replace(/[\\[\]]/g, '\\$&')}](${duxtVideoPageUrl(provider, { id, start, hash })})`
+      `${block.indent}[${linkText(title)}](${duxtVideoPageUrl(provider, { id, start, hash })})`
     ];
   });
 }

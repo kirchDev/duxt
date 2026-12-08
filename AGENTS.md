@@ -61,7 +61,7 @@ The root `package.json` is the authoritative list; every package task delegates 
 - **Runtime:** Node 26.13.1 (`.nvmrc`, CI), pnpm 12 (`packageManager`), TypeScript 6. Published packages keep `engines.node >=24.15.0`. `pnpm-workspace.yaml` enforces `minimumReleaseAge` (3 days) and the isolated linker — don't loosen. **TypeScript stays on 6** until Volar supports 7: `vue-tsc` cannot run on it. Leave `pmOnFail` unset — its default is the strictest.
 - **No build step for meta scripts:** `.ts` run directly on Node; the root `tsconfig.json` is `erasableSyntaxOnly`, so no enums or parameter properties.
 - **oxc, not eslint/prettier** (`.oxlintrc.json`, `.oxfmtrc.json`). `docs/**/*.md`, `README.md`, `AGENTS.md` and changelogs are excluded from oxfmt — it breaks MDC blocks. `lint-staged.config.ts` repeats that list and must stay in step.
-- **Heavy browser dependencies are `import()`ed on demand, never bundled** (mermaid, CodeMirror). That is why the body editor is not Monaco.
+- **Heavy browser dependencies are `import()`ed on demand, never bundled** (mermaid, CodeMirror, asciinema-player). That is why the body editor is not Monaco.
 - **Turborepo cache is local only** — no remote cache, no token. Cache a task only where its declared inputs (`turbo.json`) determine its result; build-reading checks are `cache: false`. `envMode` stays `loose` — the checks read `DUXT_*`, `NITRO_PRESET` and runner variables.
 - **Hoisting:** every layer dependency the site has to reach must be in `publicHoistPattern` (`pnpm-workspace.yaml`). Missing ones break `nuxt typecheck` (Content queries type as `never`) and the Workers build (`shiki`'s `onig.wasm`).
 - **Husky** runs `lint-staged` and `commitlint`. **Conventional Commits.** Never `--no-verify` unless explicitly asked.

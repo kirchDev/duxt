@@ -1,4 +1,5 @@
 const FENCE = /^\s*(`{3,}|~{3,})(.*)$/;
+const ATTRIBUTE = /(?:^|\s):?([\w-]+)=(?:"([^"]*)"|'([^']*)'|([^\s"'}]+))/g;
 
 export interface MdcBlock {
   indent: string;
@@ -67,3 +68,14 @@ export function replaceMdcBlocks(
 
   return result.join('\n');
 }
+
+/** The attributes between a block's braces, by name. */
+export function mdcAttributes(written: string): Record<string, string> {
+  const attributes: Record<string, string> = {};
+  for (const [, name, double, single, bare] of written.matchAll(ATTRIBUTE))
+    attributes[name!] = double ?? single ?? bare ?? '';
+  return attributes;
+}
+
+/** Text that is safe between the brackets of a Markdown link. */
+export const linkText = (value: string) => value.replace(/[\\[\]]/g, '\\$&');

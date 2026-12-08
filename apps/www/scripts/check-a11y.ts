@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { TERMINAL_LANDING, TERMINAL_ROUTE } from './terminal-fixture.ts';
 import { COMPARISON_ROUTE } from './comparison-fixture.ts';
 import { checkWikiFixtures, WIKI_ROUTES } from './wiki-fixture.ts';
 import { checkInfoboxFixtures, INFOBOX_ROUTES } from './infobox-fixture.ts';
@@ -100,6 +101,9 @@ const ROUTES = [
   '/demo/images',
   // The video embeds, each a frame that needs a title.
   '/page-types/videos',
+  // Terminal sessions, in a page and in the landing page's windows.
+  TERMINAL_ROUTE,
+  TERMINAL_LANDING,
   '/page-types/tab-icons',
   // The select in front of the install command; duxt.app has a plain one.
   '/?fixture-landing=install',
