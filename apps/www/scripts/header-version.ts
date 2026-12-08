@@ -24,7 +24,9 @@ export async function checkHeaderVersion(browser: Browser, origin: string) {
         assert.doesNotMatch(header, VERSION, `${where}: version in the header`);
         if (width >= 1024) continue;
 
-        await page.getByRole('button', { name: 'Open navigation' }).click();
+        await page
+          .getByRole('button', { name: 'Open navigation', exact: true })
+          .click();
         const sheet = page.locator('[data-slot="sheet-content"]');
         await sheet.waitFor();
         const trigger = sheet
