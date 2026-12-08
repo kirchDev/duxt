@@ -72,17 +72,17 @@
   },
   "dependencies": {
     "@iconify-json/flag": "^1.2.16",
-    "@iconify-json/lucide": "^1.2.163",
+    "@iconify-json/lucide": "^1.2.164",
     "@iconify-json/simple-icons": "^1.2.105",
-    "@lucide/vue": "^1.85.0",
+    "@lucide/vue": "^1.88.0",
     "@nuxt/content": "^3.17.0",
-    "@nuxt/icon": "^2.6.4",
+    "@nuxt/icon": "^2.6.5",
     "@nuxt/image": "^2.2.1",
-    "@nuxtjs/color-mode": "^4.1.0",
-    "@nuxtjs/i18n": "^10.7.0",
+    "@nuxtjs/color-mode": "^4.2.0",
+    "@nuxtjs/i18n": "^10.8.0",
     "@nuxtjs/mcp-toolkit": "^0.24.5",
     "@nuxtjs/robots": "^7.1.0",
-    "@nuxtjs/sitemap": "^9.2.1",
+    "@nuxtjs/sitemap": "^9.3.0",
     "@resvg/resvg-js": "^2.6.2",
     "@shikijs/transformers": "^4.6.0",
     "@tailwindcss/vite": "^4.3.5",
@@ -117,7 +117,7 @@
     "nuxt": "^4.6.4",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2",
-    "vue": "^3.5.46"
+    "vue": "^3.5.47"
   },
   "peerDependencies": {
     "nuxt": "^4.0.0",
