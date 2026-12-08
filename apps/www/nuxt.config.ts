@@ -282,7 +282,8 @@ export default defineNuxtConfig({
       : [
           './site-layers/check-content',
           './fixtures/wiki-fixture',
-          './fixtures/build-extension'
+          './fixtures/build-extension',
+          '@kirchdev/duxt-posthog'
         ]),
     ...(process.env.DUXT_SEARCH_PROVIDER === 'typesense'
       ? ['@kirchdev/duxt-typesense']

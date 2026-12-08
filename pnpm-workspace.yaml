@@ -147,6 +147,9 @@ overrides:
 # .sqliteConnector: 'native'), so nothing here needs the addon.
 allowBuilds:
   better-sqlite3: false
+  # Arrives with posthog-js (`@kirchdev/duxt-posthog`). Like core-js-pure below,
+  # its postinstall only prints a funding banner.
+  core-js: false
   # Arrives transitively with `agents` (the Cloudflare MCP handler). Its
   # postinstall only prints a funding banner — nothing is compiled and nothing
   # is placed, so the package works exactly the same without it.
