@@ -25,6 +25,7 @@
         "$TURBO_ROOT$/packages/duxt-typesense/**",
         "$TURBO_ROOT$/packages/duxt-meilisearch/**",
         "$TURBO_ROOT$/packages/duxt-posthog/**",
+        "$TURBO_ROOT$/packages/duxt-consent/**",
         "$TURBO_ROOT$/scripts/**",
         "$TURBO_ROOT$/docs/**"
       ]
@@ -119,6 +120,10 @@
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/duxt/**"]
     },
     "@kirchdev/duxt-posthog#test": {
+      "outputs": [],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/duxt/**"]
+    },
+    "@kirchdev/duxt-consent#test": {
       "outputs": [],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/duxt/**"]
     },

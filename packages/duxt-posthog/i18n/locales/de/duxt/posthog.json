@@ -1,0 +1,14 @@
+{
+  "duxt": {
+    "posthog": {
+      "provider": {
+        "self": "Der Betreiber dieser Seite"
+      },
+      "description": {
+        "eu": "Zählt Seitenaufrufe und wie die Dokumentation genutzt wird, zum Beispiel Suchen und kopierten Code, und erkennt dich beim nächsten Besuch wieder. Die Daten werden in der EU gespeichert.",
+        "us": "Zählt Seitenaufrufe und wie die Dokumentation genutzt wird, zum Beispiel Suchen und kopierten Code, und erkennt dich beim nächsten Besuch wieder. Die Daten werden in den USA gespeichert.",
+        "self": "Zählt Seitenaufrufe und wie die Dokumentation genutzt wird, zum Beispiel Suchen und kopierten Code, und erkennt dich beim nächsten Besuch wieder. Die Daten bleiben auf dem eigenen Server dieser Seite."
+      }
+    }
+  }
+}

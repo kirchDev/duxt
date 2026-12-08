@@ -1,0 +1,14 @@
+{
+  "duxt": {
+    "consent": {
+      "banner": "Com o seu consentimento, este site usa {services}. Eles podem armazenar dados no seu navegador e receber dados sobre a sua visita. Você pode mudar sua escolha a qualquer momento em “{settings}”, no final da página.",
+      "dialog": "Escolha quais serviços podem ser carregados. Sua escolha fica salva apenas neste navegador.",
+      "save": "Salvar escolha",
+      "cookies": "Armazenado no seu navegador",
+      "lifetime": {
+        "session": "até você fechar o navegador",
+        "unlimited": "até você apagar"
+      }
+    }
+  }
+}

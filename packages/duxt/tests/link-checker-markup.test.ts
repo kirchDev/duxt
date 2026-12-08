@@ -137,6 +137,7 @@ function component(
       mode: vue.ref('picker'),
       label: vue.ref('')
     }),
+    useDuxtConsent: () => ({ connected: vue.ref(false) }),
     useDuxtSheet: () => ({ open: vue.ref(false), atScope: vue.ref(false) }),
     useDuxtThemeToggle: () => ({ toggle: () => {} }),
     useDuxtVersion: () => ({ switchable: false }),

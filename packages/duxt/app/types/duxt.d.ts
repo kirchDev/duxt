@@ -1346,6 +1346,35 @@ declare global {
     };
   }
 
+  /** Something a service keeps in the reader's browser. */
+  interface DuxtConsentCookie {
+    name: string;
+    type: 'cookie' | 'storage';
+    /** In seconds, until the browser closes, or until somebody deletes it. */
+    lifetime: number | 'session' | 'unlimited';
+  }
+
+  /** A service that may only load once the reader agreed. */
+  interface DuxtConsentService {
+    id: string;
+    name: string;
+    purpose: 'analytics' | 'media';
+    /** The company that receives the data. */
+    provider: DuxtText;
+    description: DuxtText;
+    cookies: DuxtConsentCookie[];
+    /** It asks in its own place on the page, so no banner opens for it. */
+    inPlace?: boolean;
+  }
+
+  /** What asks the reader: `@kirchdev/duxt-consent`, or another consent tool. */
+  interface DuxtConsentTool {
+    /** Show the reader their choice for every service, to change it. */
+    open: () => void;
+    /** The reader allowed a service in its own place: keep it, then `set`. */
+    allow: (id: string) => void;
+  }
+
   // Typing the config is what makes a consumer's override checkable — without
   // this it is inferred structurally from the layer's own literal, and every
   // optional key the layer happens not to use becomes a type error downstream.

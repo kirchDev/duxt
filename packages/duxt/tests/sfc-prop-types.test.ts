@@ -35,7 +35,8 @@ const layers = [
   'duxt-wiki',
   'duxt-typesense',
   'duxt-meilisearch',
-  'duxt-posthog'
+  'duxt-posthog',
+  'duxt-consent'
 ];
 
 registerTS(() => ts);

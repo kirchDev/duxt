@@ -4,6 +4,9 @@
       "lastUpdated": "Última atualização em {date}",
       "untranslated": {
         "description": "Você está lendo em {language}."
+      },
+      "video": {
+        "notice": "{provider} recebe dados sobre você, como seu endereço IP, assim que o vídeo é carregado."
       }
     }
   }

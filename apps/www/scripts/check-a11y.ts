@@ -99,6 +99,8 @@ const ROUTES = [
   '/demo/images',
   // The video embeds, each a frame that needs a title.
   '/page-types/videos',
+  // The same page with the placeholders of `@kirchdev/duxt-consent`.
+  '/page-types/videos?fixture-consent',
   // The actual three-level outline and footnote/backlink, rather than fenced examples.
   '/demo/wiki-foundations',
   ...WIKI_ROUTES,

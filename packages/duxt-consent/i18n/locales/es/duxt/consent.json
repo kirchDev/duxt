@@ -1,0 +1,27 @@
+{
+  "duxt": {
+    "consent": {
+      "banner": "Con tu consentimiento, este sitio usa {services}. Pueden guardar datos en tu navegador y recibir datos sobre tu visita. Puedes cambiar tu elección en cualquier momento en «{settings}», al final de la página.",
+      "dialog": "Elige qué servicios pueden cargarse. Tu elección se guarda solo en este navegador.",
+      "acceptAll": "Aceptar todo",
+      "onlyNecessary": "Solo lo necesario",
+      "choose": "Elegir",
+      "save": "Guardar elección",
+      "close": "Cerrar",
+      "purpose": {
+        "analytics": "Estadísticas",
+        "media": "Contenido externo"
+      },
+      "provider": "Proveedor",
+      "cookies": "Se guarda en tu navegador",
+      "cookie": "cookie",
+      "storage": "almacenamiento del navegador",
+      "lifetime": {
+        "session": "hasta que cierres el navegador",
+        "unlimited": "hasta que lo borres"
+      },
+      "youtube": "Reproduce vídeos de YouTube en la página. YouTube recibe tu dirección IP y la dirección de este sitio en cuanto se carga un vídeo.",
+      "vimeo": "Reproduce vídeos de Vimeo en la página. Vimeo recibe tu dirección IP y la dirección de este sitio en cuanto se carga un vídeo."
+    }
+  }
+}

@@ -37,7 +37,12 @@
         "title": "This page is not available in your language yet",
         "description": "You are reading it in {language}."
       },
-      "anchor": "Link to this section"
+      "anchor": "Link to this section",
+      "video": {
+        "notice": "{provider} receives data about you, such as your IP address, as soon as the video loads.",
+        "load": "Load this video",
+        "allow": "Always allow {provider}"
+      }
     }
   }
 }

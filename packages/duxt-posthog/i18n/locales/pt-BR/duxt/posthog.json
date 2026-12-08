@@ -1,0 +1,11 @@
+{
+  "duxt": {
+    "posthog": {
+      "description": {
+        "eu": "Conta as páginas vistas e como a documentação é usada, por exemplo buscas e código copiado, e reconhece você na próxima visita. Os dados são armazenados na UE.",
+        "us": "Conta as páginas vistas e como a documentação é usada, por exemplo buscas e código copiado, e reconhece você na próxima visita. Os dados são armazenados nos EUA.",
+        "self": "Conta as páginas vistas e como a documentação é usada, por exemplo buscas e código copiado, e reconhece você na próxima visita. Os dados ficam no próprio servidor deste site."
+      }
+    }
+  }
+}

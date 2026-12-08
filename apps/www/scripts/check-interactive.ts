@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
+import { checkConsent } from './consent.ts';
 import { checkDocsStructure } from './docs-structure.ts';
 import { checkPostHog } from './posthog.ts';
 
@@ -1610,6 +1611,7 @@ try {
   );
 
   await checkPostHog(browser, origin);
+  await checkConsent(browser, origin);
 } catch (error) {
   if (server.stderr().trim())
     console.error(server.stderr().trim().slice(-4000));

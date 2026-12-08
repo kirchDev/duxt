@@ -37,7 +37,12 @@
         "title": "Esta página aún no está disponible en tu idioma",
         "description": "La estás leyendo en {language}."
       },
-      "anchor": "Enlace a esta sección"
+      "anchor": "Enlace a esta sección",
+      "video": {
+        "notice": "{provider} recibe datos sobre ti, como tu dirección IP, en cuanto se carga el vídeo.",
+        "load": "Cargar este vídeo",
+        "allow": "Permitir siempre {provider}"
+      }
     }
   }
 }

@@ -1,0 +1,14 @@
+{
+  "duxt": {
+    "posthog": {
+      "provider": {
+        "self": "The operator of this site"
+      },
+      "description": {
+        "eu": "Counts page views and how the documentation is used, such as searches and copied code, and recognises you on your next visit. The data is stored in the EU.",
+        "us": "Counts page views and how the documentation is used, such as searches and copied code, and recognises you on your next visit. The data is stored in the USA.",
+        "self": "Counts page views and how the documentation is used, such as searches and copied code, and recognises you on your next visit. The data stays on this site’s own server."
+      }
+    }
+  }
+}
