@@ -3,7 +3,7 @@ import {
   terminalLineText,
   terminalTimeline
 } from '../../app/utils/terminal-timeline';
-import { linkText, replaceMdcBlocks } from './mdc-blocks';
+import { linkText, mdcAttributes, replaceMdcBlocks } from './mdc-blocks';
 
 function properties(body: string[]): Record<string, unknown> {
   const start = body.findIndex((line) => line.trim());
@@ -25,7 +25,7 @@ export function terminalText(markdown: string): string {
   return replaceMdcBlocks(markdown, ['terminal'], (block) => {
     let data: Record<string, unknown>;
     try {
-      data = { ...properties(block.body), ...block.attributes };
+      data = { ...properties(block.lines), ...mdcAttributes(block.attributes) };
       if (typeof data.steps === 'string') data.steps = parse(data.steps);
     } catch {
       return undefined;
@@ -33,7 +33,9 @@ export function terminalText(markdown: string): string {
 
     const title = data.title ? String(data.title) : '';
     if (data.cast)
-      return `[${linkText(title || String(data.cast))}](${String(data.cast)})`;
+      return [
+        `${block.indent}[${linkText(title || String(data.cast))}](${String(data.cast)})`
+      ];
     if (!Array.isArray(data.steps)) return undefined;
 
     const text = terminalTimeline(data.steps)
@@ -45,6 +47,10 @@ export function terminalText(markdown: string): string {
     );
     const fence = '`'.repeat(longest + 1);
 
-    return `${fence}console${title ? ` [${title}]` : ''}\n${text}\n${fence}`;
+    return [
+      `${fence}console${title ? ` [${title}]` : ''}`,
+      ...text.split('\n'),
+      fence
+    ].map((line) => (line ? block.indent + line : line));
   });
 }

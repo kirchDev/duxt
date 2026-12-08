@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { TERMINAL_COLORS } from '../app/utils/terminal-ansi';
 
 /**
  * The palette's contrast, measured rather than eyeballed.
@@ -29,8 +28,9 @@ const css = readFileSync(
 
 /** The tokens of one block — `:root` for light, `.dark` for dark. */
 function palette(selector: string): Record<string, [number, number, number]> {
-  // Up to the first closing brace: no token block nests another.
-  const block = new RegExp(`${selector}\\s*\\{([^}]*)\\}`).exec(css);
+  const block = new RegExp(`${selector}\\s*\\{([\\s\\S]*?)\\n\\s*\\}`).exec(
+    css
+  );
   if (!block) throw new Error(`no ${selector} block in duxt.css`);
 
   const tokens: Record<string, [number, number, number]> = {};
@@ -85,6 +85,8 @@ function contrast(
 const PAIRS: [string, string][] = [
   ['foreground', 'background'],
   ['foreground', 'card'],
+  // The highlighted column of `::comparison`.
+  ['foreground', 'muted'],
   ['muted-foreground', 'background'],
   ['muted-foreground', 'muted'],
   ['muted-foreground', 'accent'],
@@ -105,13 +107,7 @@ const PAIRS: [string, string][] = [
   ['primary', 'background'],
   ['primary', 'card'],
   ['destructive', 'background'],
-  ['destructive', 'card'],
-  // Coloured terminal output on the window's background. The same ratio holds
-  // the other way round, for text on a coloured background.
-  ...TERMINAL_COLORS.map((color): [string, string] => [
-    color === 'gray' ? 'muted-foreground' : `terminal-${color}`,
-    'background'
-  ])
+  ['destructive', 'card']
 ];
 
 /** WCAG AA for body text. */

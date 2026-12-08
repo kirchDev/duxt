@@ -115,8 +115,15 @@ const { t } = useI18n();
 
 const open = ref(false);
 
+/** Inside `::comparison` an image is a product's logo, set in its line. */
+const logo = inject(duxtLogoImagesKey, false);
+
 const zoomable = computed(
-  () => Boolean(props.src) && props.zoom !== false && props.zoom !== 'false'
+  () =>
+    !logo &&
+    Boolean(props.src) &&
+    props.zoom !== false &&
+    props.zoom !== 'false'
 );
 
 const pageSizes = computed(() => proseImageSizes(props.sizes));
@@ -473,7 +480,17 @@ if (import.meta.server && import.meta.prerender) {
 </script>
 
 <template>
-  <span class="my-6 block">
+  <span v-if="logo" class="me-1.5 inline-flex align-middle">
+    <img
+      v-for="variant in variants"
+      :key="variant.src"
+      :src="variant.src"
+      :alt="alt ?? ''"
+      class="m-0 h-5 w-auto max-w-24 object-contain"
+      :class="variant.theme"
+    />
+  </span>
+  <span v-else class="my-6 block">
     <component
       :is="zoomable ? 'button' : 'span'"
       :type="zoomable ? 'button' : undefined"

@@ -1,27 +1,28 @@
 const FENCE = /^\s*(`{3,}|~{3,})(.*)$/;
-const OPEN = /^(\s*)(:{2,})([\w-]+)(?:\{(.*)\})?\s*$/;
 const ATTRIBUTE = /(?:^|\s):?([\w-]+)=(?:"([^"]*)"|'([^']*)'|([^\s"'}]+))/g;
 
 export interface MdcBlock {
+  indent: string;
   name: string;
-  /** The ones in braces. */
-  attributes: Record<string, string>;
+  /** What stands between the braces, as written. */
+  attributes: string;
   /** The lines between the opening and the closing one. */
-  body: string[];
+  lines: string[];
 }
 
 /**
- * Markdown with the named MDC blocks replaced by what `replace` returns, at the
- * block's own indentation. A block it returns nothing for stays, and so does
- * one inside a code fence: that is an example.
+ * Replace `::name` blocks in Markdown, for a reader who gets the source. A
+ * block inside a code fence is an example and stays as written, and so does
+ * one without its closing line or for which `replace` returns nothing.
  */
 export function replaceMdcBlocks(
   markdown: string,
   names: readonly string[],
-  replace: (block: MdcBlock) => string | undefined
+  replace: (block: MdcBlock) => string[] | undefined
 ): string {
-  if (!names.some((name) => markdown.includes(`::${name}`))) return markdown;
-
+  const open = new RegExp(
+    `^(\\s*)(:{2,})(${names.join('|')})(?:\\{(.*)\\})?\\s*$`
+  );
   const lines = markdown.split('\n');
   const result: string[] = [];
   let fence: string | undefined;
@@ -41,41 +42,39 @@ export function replaceMdcBlocks(
       continue;
     }
 
-    const open = OPEN.exec(line);
-    const end =
-      open && names.includes(open[3]!)
-        ? lines.findIndex(
-            (candidate, at) => at > index && candidate.trim() === open[2]
-          )
-        : -1;
-    if (!open || end < 0) {
+    const match = open.exec(line);
+    const end = match
+      ? lines.findIndex(
+          (candidate, at) => at > index && candidate.trim() === match[2]
+        )
+      : -1;
+    const replaced =
+      match && end >= 0
+        ? replace({
+            indent: match[1]!,
+            name: match[3]!,
+            attributes: match[4] ?? '',
+            lines: lines.slice(index + 1, end)
+          })
+        : undefined;
+    if (!replaced) {
       result.push(line);
       continue;
     }
 
-    const attributes: Record<string, string> = {};
-    for (const [, name, double, single, bare] of (open[4] ?? '').matchAll(
-      ATTRIBUTE
-    ))
-      attributes[name!] = double ?? single ?? bare ?? '';
-
-    const replacement = replace({
-      name: open[3]!,
-      attributes,
-      body: lines.slice(index + 1, end)
-    });
-    if (replacement === undefined) {
-      result.push(line);
-      continue;
-    }
-
-    result.push(
-      ...replacement.split('\n').map((row) => (row ? open[1] + row : row))
-    );
+    result.push(...replaced);
     index = end;
   }
 
   return result.join('\n');
+}
+
+/** The attributes between a block's braces, by name. */
+export function mdcAttributes(written: string): Record<string, string> {
+  const attributes: Record<string, string> = {};
+  for (const [, name, double, single, bare] of written.matchAll(ATTRIBUTE))
+    attributes[name!] = double ?? single ?? bare ?? '';
+  return attributes;
 }
 
 /** Text that is safe between the brackets of a Markdown link. */
