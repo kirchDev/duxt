@@ -60,10 +60,10 @@ const suggestions = computed(() => {
 
   return nearestPages(
     path.value,
-    flattenedNavigationPages(navigation.value ?? []).map((item) => ({
-      path: item.path,
-      title: item.title
-    }))
+    flattenedNavigationPages(navigation.value ?? [])
+      // A decision record is a page the navigation lists only through its log.
+      .flatMap((item) => [item, ...(recordsOf(item) ?? [])])
+      .map((item) => ({ path: item.path, title: item.title }))
   );
 });
 

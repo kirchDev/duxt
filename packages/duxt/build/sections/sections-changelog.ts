@@ -544,9 +544,8 @@ function index(
  * `date` and `compare` are FRONTMATTER rather than a row the body opens on, and
  * that is the difference between a release page and a dashboard: a release note
  * is Markdown and should read as the rest of the site's Markdown does. Both
- * facts are provenance — when this was cut, and what went into it — so they
- * belong where the site already answers that, in the column beside the contents
- * where "Edit this page" and the last commit sit. `DuxtPageInfo` draws them.
+ * are about the release rather than in it, so `DuxtGeneratedPage` draws them
+ * below the title.
  */
 function page(entry: Release, order: string, segment: string): DuxtSectionPage {
   const { intro, groups } = groupsOf(trim(entry.body));

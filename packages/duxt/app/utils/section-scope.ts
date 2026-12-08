@@ -262,6 +262,8 @@ export function sectionsForPath<T extends MenuEntry>(
 interface NavigationNode {
   path: string;
   children?: NavigationNode[];
+  /** A decision log's records, see `recordsOf`. */
+  records?: unknown;
 }
 
 /**
@@ -297,6 +299,7 @@ export function sectionsInEdition<T extends MenuEntry>(
     for (const node of nodes) {
       pages.push(node.path);
       if (node.children) walk(node.children);
+      if (node.records) walk(node.records as NavigationNode[]);
     }
   };
   walk(navigation);

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { checkComparison } from './comparison-fixture.ts';
 import { checkWikiFixtures, WIKI_ROUTES } from './wiki-fixture.ts';
 import {
   readFileSync,
@@ -360,6 +361,7 @@ try {
   assert.doesNotMatch(videoMarkdown, /::(?:youtube|vimeo)/);
   await checkTabIcons(browser, origin);
   await checkInstallChoice(browser, origin);
+  await checkComparison(origin, page);
   await browser.close();
   browser = undefined;
 

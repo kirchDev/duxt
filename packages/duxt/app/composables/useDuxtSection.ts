@@ -36,24 +36,32 @@ export function useDuxtSection(
    * tree, every section at once, on every other version. `sectionsForPath`
    * moves them to the edition being read, the same list the section row shows.
    */
-  const section = computed(() =>
-    // Every link rather than the top-level entries: the sidebar shows the tree
-    // under the page a link names, and a menu names none of its own.
-    currentSection(
-      menuLinks([
-        ...sectionsForPath(
-          duxt.sections ?? [],
-          duxt.resolvedSources ?? [],
-          path.value
-        ),
-        ...(duxt.navigation ?? [])
-      ]),
-      path.value
-    )
+  // A decision log placed in another section is read there (#265).
+  const lookup = computed(() =>
+    sectionLookupPath(navigation.value, path.value)
   );
 
+  const section = computed(() => {
+    const sections = sectionsForPath(
+      duxt.sections ?? [],
+      duxt.resolvedSources ?? [],
+      path.value
+    );
+
+    // Every link rather than the top-level entries: the sidebar shows the tree
+    // under the page a link names, and a menu names none of its own.
+    return currentSection(
+      menuLinks([
+        ...sections,
+        ...decisionLogSections(sections, navigation.value),
+        ...(duxt.navigation ?? [])
+      ]),
+      lookup.value
+    );
+  });
+
   const items = computed(() =>
-    sectionItems(navigation.value ?? [], section.value?.to, path.value)
+    sectionItems(navigation.value ?? [], section.value?.to, lookup.value)
   );
 
   return { section, items };

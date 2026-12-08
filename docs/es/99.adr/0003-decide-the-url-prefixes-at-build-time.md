@@ -3,7 +3,6 @@ title: Decidir los prefijos de URL en tiempo de compilación
 description: Que aparezca un segmento de repositorio o de versión lo decide la lista de fuentes antes de la primera petición, nunca por petición.
 status: accepted
 date: 2026-09-06
-navigation: false
 ---
 
 ## Contexto

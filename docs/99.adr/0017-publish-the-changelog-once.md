@@ -3,7 +3,6 @@ title: Publish the changelog once
 description: A changelog is built once from the default version and served unversioned; the per-version copies redirect.
 status: accepted
 date: 2026-12-04
-navigation: false
 ---
 
 ## Context

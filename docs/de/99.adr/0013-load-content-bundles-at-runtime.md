@@ -3,7 +3,6 @@ title: Content-Bundles zur Laufzeit laden
 description: Den reinen Neubau als Standard für ausdrücklich aktivierte Node- und SQLite-Deployments eingrenzen, gestützt auf den Vergleich eines Content-Packs mit einem vollständigen Build.
 status: accepted
 date: 2026-11-04
-navigation: false
 ---
 
 Löst teilweise ab:

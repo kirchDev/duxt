@@ -3,7 +3,6 @@ title: duxt als Ebene bauen, die ein Modul trägt
 description: Das Theme als Nuxt-Ebene ausliefern, deren Wurzel das Paket ist, statt als Starter-Vorlage.
 status: accepted
 date: 2026-09-06
-navigation: false
 ---
 
 ::callout{type="info"}

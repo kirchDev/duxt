@@ -3,7 +3,6 @@ title: Alojar las capas proveedoras en un monorepo de Turborepo
 description: 'La capa pasa a packages/duxt y el sitio a apps/www, cada paquete publicado versiona y etiqueta por su cuenta como <name>@vX.Y.Z, y la decisión de repositorios propios recogida en #74 y #75 queda sustituida.'
 status: accepted
 date: 2026-09-15
-navigation: false
 ---
 
 Reemplaza en parte

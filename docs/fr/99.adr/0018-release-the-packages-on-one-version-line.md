@@ -3,7 +3,6 @@ title: Publier les paquets sur une seule ligne de versions
 description: La couche et ses couches compagnes partagent une ligne de versions liée et une seule pull request de publication ; seuls les paquets modifiés sont publiés.
 status: accepted
 date: 2026-12-07
-navigation: false
 ---
 
 Remplace en partie
