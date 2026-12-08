@@ -83,7 +83,13 @@ export async function checkPostHog(browser: Browser, origin: string) {
   const found = named(on.sent, 'duxt_search')[0]!.properties;
   assert.ok(Number(found.results) > 0, 'The number of results is sent');
   assert.ok(!('query' in found), 'The search term is not sent');
-  await on.page.getByRole('dialog').getByRole('option').first().click();
+  // Not the first hit: that is the page the reader is already on.
+  await on.page
+    .getByRole('dialog')
+    .getByRole('option')
+    .filter({ hasText: '/getting-started/installation' })
+    .first()
+    .click();
   await until('A client navigation is a page view', () =>
     Boolean(
       named(on.sent, '$pageview').length === 2 &&
