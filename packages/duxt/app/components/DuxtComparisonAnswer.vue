@@ -76,9 +76,19 @@ function dismiss(value: boolean) {
   if (!value) pinned.value = false;
 }
 
-/** Pointing at a mark must not take the focus from where the reader is. */
-function keepFocus(event: Event) {
+/**
+ * Pointing at a mark must not take the focus from where the reader is, so the
+ * mark gets it back only after the focus was in the explanation.
+ */
+let entered = false;
+
+function focusIn(event: Event) {
   if (!pinned.value) event.preventDefault();
+}
+
+function focusBack(event: Event) {
+  if (!entered) event.preventDefault();
+  entered = false;
 }
 
 onBeforeUnmount(() => clearTimeout(timer));
@@ -111,8 +121,9 @@ onBeforeUnmount(() => clearTimeout(timer));
         :collision-padding="16"
         :side-offset="10"
         class="max-h-(--reka-popover-content-available-height) w-fit max-w-[min(18rem,calc(100vw-2rem))] overflow-y-auto p-3 text-start text-sm"
-        @open-auto-focus="keepFocus"
-        @close-auto-focus="keepFocus"
+        @focusin="entered = true"
+        @open-auto-focus="focusIn"
+        @close-auto-focus="focusBack"
         @pointerenter="point($event, true)"
         @pointerleave="point($event, false)"
       >
