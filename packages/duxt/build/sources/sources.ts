@@ -13,6 +13,7 @@ import { resolveLatestRefs } from './sources-git';
 // Re-exported under the name it has always had here: it moved out so a Nuxt
 // module could reach it without this file's imports coming with it.
 import { repositoryRoot } from './repository-root';
+import { refreshMovedBranches } from './source-checkout';
 import { resolvesInside } from '../sections/section-input';
 import {
   documentationMediaDirectory,
@@ -328,6 +329,7 @@ export function duxtSources(
           }
     });
 
+    refreshMovedBranches(collection);
     containedKeys(collection);
 
     const base = source.path ?? 'docs';
@@ -513,6 +515,7 @@ function definePartials(
     schema
   });
 
+  refreshMovedBranches(collection);
   containedKeys(collection);
   for (const [index, contentSource] of (collection.source ?? []).entries()) {
     const folder = folders[index]!;
