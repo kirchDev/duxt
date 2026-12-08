@@ -12,7 +12,8 @@
       "pagination": "Navigation entre les pages",
       "breadcrumb": "Fil d’Ariane",
       "menu": "Navigation",
-      "pages": "Pages"
+      "pages": "Pages",
+      "overview": "Vue d’ensemble"
     }
   }
 }

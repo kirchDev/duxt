@@ -8,7 +8,8 @@ import {
   overlayTranslations,
   sectionItems,
   sidebarGroups,
-  trailBelowPrefix
+  trailBelowPrefix,
+  nameOverviews
 } from '../app/utils/navigation-tree';
 
 describe('flattenedNavigationPages', () => {
@@ -525,5 +526,47 @@ describe('sidebarGroups', () => {
     expect(groups).toEqual([
       { section: { label: 'About', to: '/about' }, items: [] }
     ]);
+  });
+});
+
+describe('nameOverviews', () => {
+  const tree = [
+    { title: 'Guide', path: '/guide' },
+    { title: 'Install', path: '/guide/install' },
+    {
+      title: 'Advanced',
+      path: '/guide/advanced',
+      children: [
+        { title: 'Advanced', path: '/guide/advanced' },
+        { title: 'Advanced', path: '/guide/advanced/more' }
+      ]
+    }
+  ];
+
+  it("renames a folder's own page where it repeats the heading", () => {
+    const [own, install, advanced] = nameOverviews(tree, 'Overview', {
+      path: '/guide',
+      title: 'Guide'
+    });
+    expect(own!.title).toBe('Overview');
+    expect(install!.title).toBe('Install');
+    expect(advanced!.title).toBe('Advanced');
+    expect(advanced!.children!.map((child) => child.title)).toEqual([
+      'Overview',
+      'Advanced'
+    ]);
+  });
+
+  it('keeps the name of a decision log', () => {
+    const log = { title: 'Decisions', path: '/adr', records: [] };
+    expect(nameOverviews([log], 'Overview', log)).toEqual([log]);
+  });
+
+  it('keeps a title of its own, and a page with no heading above it', () => {
+    expect(
+      nameOverviews(tree, 'Overview', { path: '/guide', title: 'Guides' })[0]!
+        .title
+    ).toBe('Guide');
+    expect(nameOverviews(tree, 'Overview')[0]!.title).toBe('Guide');
   });
 });
