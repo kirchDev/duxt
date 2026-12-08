@@ -493,6 +493,11 @@ try {
   // Arrival by a link inside another group opens that group, and only it.
   await group('/writing').locator('a[href^="/writing/"]').first().click();
   await page.waitForURL((url) => url.pathname.startsWith('/writing/'));
+  // The URL moves before the page has loaded, and the click above already
+  // opened this group: only the marked entry says the reader has arrived.
+  await group('/writing')
+    .locator('a[aria-current="page"][href^="/writing/"]')
+    .waitFor();
   await opened('Writing pages', 'Get started');
   // The back button is an arrival too.
   await page.goBack();
