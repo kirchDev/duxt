@@ -112,6 +112,42 @@ export async function checkComparison(origin: string, page: Page) {
     `A focused button is clear of the sticky column: ${JSON.stringify({ target, column })}`
   );
 
+  // Pointing opens an explanation and leaving closes it, unless a click kept it.
+  await page.setViewportSize({ width: 1440, height: 800 });
+  const away = () => page.mouse.move(2, 2);
+  await explain.hover();
+  await dialog.waitFor();
+  assert.ok(
+    await button.evaluate((element) => element === document.activeElement),
+    'Pointing leaves the focus where it is'
+  );
+  await dialog.hover();
+  await page.waitForTimeout(400);
+  assert.equal(await dialog.count(), 1, 'The pointer can enter the text');
+  await away();
+  await dialog.waitFor({ state: 'detached' });
+  await explain.hover();
+  await dialog.waitFor();
+  await explain.click();
+  await away();
+  await page.waitForTimeout(400);
+  assert.equal(await dialog.count(), 1, 'A click keeps the explanation open');
+  await explain.click();
+  await away();
+  await dialog.waitFor({ state: 'detached' });
+
+  // A product's column is centred, and `--:` moves it to the end.
+  assert.deepEqual(
+    await table
+      .getByRole('row')
+      .nth(1)
+      .locator('th, td')
+      .evaluateAll((cells) =>
+        cells.map((element) => getComputedStyle(element).textAlign)
+      ),
+    ['start', 'center', 'center', 'center', 'end']
+  );
+
   // And by touch, where there is no hover.
   const browser = page.context().browser()!;
   const phone = await browser.newContext({

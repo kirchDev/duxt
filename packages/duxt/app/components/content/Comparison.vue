@@ -35,11 +35,14 @@ const blocks = () =>
 const Nodes: FunctionalComponent<{ nodes: VNode[] }> = ({ nodes }) => nodes;
 Nodes.props = ['nodes'];
 
-const alignment = { center: 'text-center', end: 'text-end' };
+// Centred under its product, because most cells are a single mark.
+const alignment = (column: number, align?: 'end') =>
+  column === 0 ? undefined : align === 'end' ? 'text-end' : 'text-center';
 
-// In view while the products scroll under it, so it needs a surface.
+// In view while the products scroll under it, so it needs the surface the table
+// stands on: the page, or the card of a `::preview`.
 const feature =
-  'sticky start-0 z-10 border-e bg-background text-start font-medium';
+  'sticky start-0 z-10 border-e bg-(--duxt-surface,var(--background)) text-start font-medium';
 </script>
 
 <template>
@@ -52,7 +55,7 @@ const feature =
         role="group"
         tabindex="0"
         :aria-label="$t('duxt.page.comparison.label') as string"
-        class="typeset-scroll scroll-ps-32 rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:scroll-ps-60"
+        class="typeset-scroll scroll-ps-32 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:scroll-ps-60"
       >
         <table class="min-w-full">
           <thead>
@@ -66,8 +69,8 @@ const feature =
                 class="[&_a:has(img)]:inline-flex [&_a:has(img)]:items-center"
                 :class="[
                   column === 0 && feature,
-                  column === highlighted && 'rounded-t-md bg-muted',
-                  cell.align && alignment[cell.align]
+                  column === highlighted && 'bg-muted',
+                  alignment(column, cell.align)
                 ]"
               >
                 <Nodes :nodes="cell.nodes" />
@@ -85,14 +88,17 @@ const feature =
                 :class="[
                   column === 0 && feature,
                   column === highlighted && 'bg-muted',
-                  cell.align && alignment[cell.align]
+                  alignment(column, cell.align)
                 ]"
               >
                 <div
                   :class="
                     column === 0
                       ? 'max-w-28 wrap-anywhere hyphens-auto sm:max-w-56'
-                      : 'max-w-64'
+                      : [
+                          'max-w-64',
+                          cell.align === 'end' ? 'ms-auto' : 'mx-auto'
+                        ]
                   "
                 >
                   <Nodes :nodes="cell.nodes" />

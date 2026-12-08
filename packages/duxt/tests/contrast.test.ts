@@ -61,18 +61,50 @@ function linear([L, C, H]: [number, number, number]) {
   ] as const;
 }
 
-function contrast(
-  foreground: [number, number, number],
-  background: [number, number, number]
-) {
+/** The contrast of two linear sRGB colours. */
+function ratio(foreground: readonly number[], background: readonly number[]) {
   const luminance = (colour: readonly number[]) =>
     0.2126 * colour[0]! + 0.7152 * colour[1]! + 0.0722 * colour[2]!;
 
-  const a = luminance(linear(foreground));
-  const b = luminance(linear(background));
+  const a = luminance(foreground);
+  const b = luminance(background);
   const [high, low] = a > b ? [a, b] : [b, a];
 
   return (high + 0.05) / (low + 0.05);
+}
+
+const contrast = (
+  foreground: [number, number, number],
+  background: [number, number, number]
+) => ratio(linear(foreground), linear(background));
+
+/** oklch → the sRGB values a browser blends a translucent colour in. */
+const gamma = (colour: [number, number, number]) =>
+  linear(colour).map((value) => {
+    const inside = Math.min(1, Math.max(0, value));
+    return inside <= 0.0031308
+      ? inside * 12.92
+      : 1.055 * inside ** (1 / 2.4) - 0.055;
+  });
+
+const ungamma = (value: number) =>
+  value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+
+/** `color-mix(in oklab, from, to share)`. */
+function mix(
+  from: [number, number, number],
+  to: [number, number, number],
+  share: number
+): [number, number, number] {
+  const lab = ([l, c, h]: [number, number, number]) => [
+    l,
+    c * Math.cos((h * Math.PI) / 180),
+    c * Math.sin((h * Math.PI) / 180)
+  ];
+  const [l, a, b] = lab(from).map(
+    (value, at) => value * (1 - share) + lab(to)[at]! * share
+  ) as [number, number, number];
+  return [l, Math.hypot(a, b), (Math.atan2(b, a) * 180) / Math.PI];
 }
 
 /**
@@ -110,6 +142,30 @@ const PAIRS: [string, string][] = [
   ['destructive', 'card']
 ];
 
+/** The tint and the share of the text colour in each mark of `::comparison`. */
+const MARKS = [
+  ...readFileSync(
+    fileURLToPath(
+      new URL('../app/components/DuxtComparisonAnswer.vue', import.meta.url)
+    ),
+    'utf8'
+  ).matchAll(
+    /bg-(\w+)\/(\d+) text-\[color-mix\(in_oklab,var\(--\1\),var\(--foreground\)_(\d+)%\)\]/g
+  )
+].map(([, token, tint, text]) => ({
+  token: token!,
+  tint: Number(tint) / 100,
+  text: Number(text) / 100
+}));
+
+it('finds the three comparison marks', () => {
+  expect(MARKS.map((mark) => mark.token)).toEqual([
+    'success',
+    'destructive',
+    'warning'
+  ]);
+});
+
 /** WCAG AA for body text. */
 const AA = 4.5;
 
@@ -128,5 +184,25 @@ describe.each([
     expect(back, `--${background} missing`).toBeDefined();
 
     expect(contrast(front!, back!)).toBeGreaterThanOrEqual(AA);
+  });
+
+  // The marks of `::comparison` mix their colours in the component, so they are
+  // read from there. An icon needs 3:1 (WCAG 1.4.11); its shape is the answer.
+  it.each(
+    MARKS.flatMap((mark) =>
+      ['background', 'muted'].map((surface) => ({ ...mark, surface }))
+    )
+  )('the $token mark is readable on $surface', (mark) => {
+    const colour = tokens[mark.token]!;
+    const tint = gamma(colour);
+    const surface = gamma(tokens[mark.surface]!);
+    const disc = tint.map(
+      (value, at) => value * mark.tint + surface[at]! * (1 - mark.tint)
+    );
+    const icon = gamma(mix(colour, tokens.foreground!, mark.text));
+
+    expect(ratio(icon.map(ungamma), disc.map(ungamma))).toBeGreaterThanOrEqual(
+      3
+    );
   });
 });

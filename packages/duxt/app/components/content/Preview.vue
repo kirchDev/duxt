@@ -93,7 +93,7 @@ const tabs = computed(() => [
   <TabsRoot
     v-else
     v-model="active"
-    class="my-6 overflow-hidden rounded-lg border bg-card"
+    class="my-6 overflow-hidden rounded-lg border bg-card [--duxt-surface:var(--card)]"
   >
     <!-- The header row is the flex container, and the strip is one child of
          it: a `tablist` may hold tabs and nothing else, and a button inside one

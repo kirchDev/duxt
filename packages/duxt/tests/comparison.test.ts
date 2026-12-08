@@ -226,7 +226,7 @@ describe('the table read off the slot', () => {
     expect(rows.map((row) => row.map(({ text }) => text))).toEqual([
       ['Licence', 'MIT', 'GPL']
     ]);
-    expect(rows[0]![2]!.align).toBe('center');
+    expect(rows[0]![2]!.align).toBeUndefined();
   });
 
   it('is nothing for another block', () => {

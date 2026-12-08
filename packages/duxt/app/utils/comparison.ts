@@ -9,7 +9,8 @@ export interface DuxtComparisonCell {
   nodes: VNode[];
   /** The words in the cell, or a lone logo's alternative text. */
   text: string;
-  align?: 'center' | 'end';
+  /** Only `--:` is kept: a product's column is centred otherwise. */
+  align?: 'end';
 }
 
 export interface DuxtComparisonTable {
@@ -41,11 +42,10 @@ const alternatives = (node: VNode): string =>
 
 function cell(node: VNode): DuxtComparisonCell {
   const nodes = children(node);
-  const align = node.props?.align;
   return {
     nodes,
     text: words(node).trim() || nodes.map(alternatives).join('').trim(),
-    align: align === 'center' ? 'center' : align === 'right' ? 'end' : undefined
+    align: node.props?.align === 'right' ? 'end' : undefined
   };
 }
 
