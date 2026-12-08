@@ -13,6 +13,18 @@ const DEMO_NAME = {
   pt: 'Documentação de demonstração'
 };
 
+/**
+ * The released editions `DUXT_DOCS_RELEASES=few` keeps beside `latest`, for a
+ * pull request into `dev`. A release never changes, yet every one of them is
+ * parsed, indexed and dumped again by each build, in five languages.
+ *
+ * One recent edition and one from before the monorepo, because a check needs a
+ * deprecated version, another page tree and both spellings of a tag — not
+ * every release there has been. A pull request into `main` and every deploy
+ * build all of them.
+ */
+const FEW_RELEASES = ['duxt@v0.15.0', 'v0.5.0'];
+
 // This repository's documentation at its release lines and the unreleased
 // branch. `repo` deliberately makes Content fetch each ref: a versioned source
 // cannot read several revisions from this checkout.
@@ -44,8 +56,18 @@ const DUXT_DOCS = {
   // released last. A version they share is one release, read from the layer's
   // tag. The plain `v0.1.0`…`v0.5.0` tags cut before the monorepo still count.
   tagComponent: ['duxt', 'duxt-typesense', 'duxt-meilisearch'],
-  releases: { select: 'minor' },
-  refs: [{ branch: 'main' }, { tag: 'latest', default: true }],
+  ...(process.env.DUXT_DOCS_RELEASES === 'few'
+    ? {
+        refs: [
+          { branch: 'main' },
+          { tag: 'latest', default: true },
+          ...FEW_RELEASES.map((tag) => ({ tag }))
+        ]
+      }
+    : {
+        releases: { select: 'minor' as const },
+        refs: [{ branch: 'main' }, { tag: 'latest', default: true }]
+      }),
 
   // FOUR languages over one tree, named by LANGUAGE rather than locale.
   // `docs/pt/` serves both `pt-PT` and `pt-BR`, and `en-US` reads the
