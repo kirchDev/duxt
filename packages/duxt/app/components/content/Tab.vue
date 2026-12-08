@@ -9,7 +9,11 @@ import type { DuxtTabGroupContext } from './TabGroup.vue';
  * the group did not hand a value — one inside another component, or outside
  * any group — is plain content (maintainer verdict on #192, option A).
  */
-defineProps<{ label?: string }>();
+defineProps<{
+  label?: string;
+  /** The trigger's icon, read by the group; the label decides without one. */
+  icon?: string;
+}>();
 
 const parent = inject<DuxtTabGroupContext | undefined>('duxt-tabs', undefined);
 const value = inject(duxtTabValueKey, undefined);

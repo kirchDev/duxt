@@ -31,6 +31,10 @@ describe('fileIcon', () => {
     expect(fileIcon('notes.xyz', 'lucide:terminal')).toBe('lucide:terminal');
     expect(fileIcon(undefined)).toBe('lucide:file');
   });
+
+  it('does not answer from the object prototype', () => {
+    expect(fileIcon('Constructor')).toBe('lucide:file');
+  });
 });
 
 describe('folderIcon', () => {

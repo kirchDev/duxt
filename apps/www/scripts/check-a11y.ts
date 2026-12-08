@@ -100,6 +100,7 @@ const ROUTES = [
   '/demo/images',
   // The video embeds, each a frame that needs a title.
   '/page-types/videos',
+  '/page-types/tab-icons',
   // A table drawn by a component, its row headers and buttons included.
   COMPARISON_ROUTE,
   // The actual three-level outline and footnote/backlink, rather than fenced examples.

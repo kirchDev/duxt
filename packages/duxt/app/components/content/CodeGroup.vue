@@ -8,6 +8,9 @@ import { TabsContent, TabsRoot } from 'reka-ui';
  * fence's own filename — ```ts [nuxt.config.ts] — because that is what a reader
  * is choosing between, and it is already written.
  *
+ * The icon is the fence's `icon=…`, then what the label names: a file, a
+ * language or a common tool — see `app/utils/tab-icons.ts`.
+ *
  * The children are read from the default slot's VNodes rather than registered
  * by a child component: a fence is a `ProsePre`, not something this block can
  * ask to announce itself, and its filename is a prop on that VNode.
@@ -57,15 +60,16 @@ const entries = computed<Entry[]>(() => {
         filename?: string;
         language?: string;
         code?: string;
+        meta?: string;
       };
 
       return {
         value: `code-${index}`,
         label: props.filename ?? props.language ?? `${index + 1}`,
-        icon: fileIcon(
-          props.filename ?? props.language,
-          props.language ? 'lucide:terminal' : 'lucide:file'
-        ),
+        icon:
+          duxtFenceIcon(props.meta) ??
+          duxtLabelIcon(props.filename ?? props.language) ??
+          (props.language ? 'lucide:terminal' : 'lucide:file'),
         code: props.code ?? '',
         language: props.language,
         node
@@ -164,7 +168,7 @@ async function copy() {
           variant="pill"
           class="font-mono"
         >
-          <Icon :name="entry.icon" class="size-3.5" />
+          <DuxtTabIcon :name="entry.icon" />
           {{ entry.label }}
         </UiTabsTrigger>
       </UiTabsList>
