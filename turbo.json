@@ -24,6 +24,7 @@
         "$TURBO_ROOT$/packages/duxt-tfplugindocs/**",
         "$TURBO_ROOT$/packages/duxt-typesense/**",
         "$TURBO_ROOT$/packages/duxt-meilisearch/**",
+        "$TURBO_ROOT$/packages/duxt-posthog/**",
         "$TURBO_ROOT$/scripts/**",
         "$TURBO_ROOT$/docs/**"
       ]
@@ -114,6 +115,10 @@
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/duxt/**"]
     },
     "@kirchdev/duxt-tfplugindocs#test": {
+      "outputs": [],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/duxt/**"]
+    },
+    "@kirchdev/duxt-posthog#test": {
       "outputs": [],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/packages/duxt/**"]
     },
