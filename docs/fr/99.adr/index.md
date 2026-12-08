@@ -1,9 +1,9 @@
 ---
-title: Journal des décisions
+title: Décisions
 description: Le journal des décisions — chaque décision d’architecture consignée pour duxt.
 icon: lucide:gavel
 redirectFrom:
-  - /adr
+  - /adr/decision-log
 ---
 
 Une décision mérite un ADR lorsqu’elle contraint le travail qui vient ensuite et

@@ -3,7 +3,6 @@ title: Servir les traductions comme des collections à part
 description: Ajouter une dimension de locale à une source plutôt qu’un segment de locale au chemin de contenu.
 status: accepted
 date: 2026-09-06
-navigation: false
 ---
 
 ## Contexte

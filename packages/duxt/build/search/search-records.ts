@@ -45,6 +45,10 @@ import { createHash } from 'node:crypto';
 import type { CachedPage } from '../content/content-cache';
 import type { DuxtResolvedSource } from '../sources/sources-resolve';
 import { duxtPageSearchable } from '../../app/utils/page-controls';
+import {
+  comparisonWords,
+  type ComparisonWords
+} from '../content/comparison-words';
 
 /**
  * One entry of an external search index, as duxt hands it over.
@@ -153,12 +157,23 @@ const HEADING = /^h[1-6]$/;
  * separator between BLOCKS is a space, added by the caller, which is the level
  * at which two paragraphs are two things.
  */
-function text(node: unknown): string {
+function text(node: unknown, answers: ComparisonWords): string {
   if (typeof node === 'string') return node;
   if (typeof node === 'number') return String(node);
   if (!Array.isArray(node)) return '';
 
-  return node.slice(2).map(text).join('');
+  const inner = node
+    .slice(2)
+    .map((child) => text(child, answers))
+    .join('');
+  const tag = node[0] as string;
+
+  // Table cells are separate things, and an answer in one is a component whose
+  // word is in no text node.
+  if (tag === 'td' || tag === 'th') return ` ${inner} `;
+  if (tag === 'yes' || tag === 'no' || tag === 'partly')
+    return ` ${answers[tag]} ${inner} `;
+  return inner;
 }
 
 /** Runs of whitespace, including the newlines a Markdown body is full of. */
@@ -184,7 +199,11 @@ const normalise = (value: string) => value.replace(/\s+/g, ' ').trim();
  * the page's own id. Its words fold into the section above it instead, where
  * they are still findable.
  */
-export function duxtSearchSections(page: Record<string, unknown>): Section[] {
+export function duxtSearchSections(
+  page: Record<string, unknown>,
+  locale?: string
+): Section[] {
+  const answers = comparisonWords(locale);
   const title = typeof page.title === 'string' ? page.title : '';
   const description =
     typeof page.description === 'string' ? page.description : '';
@@ -209,12 +228,16 @@ export function duxtSearchSections(page: Record<string, unknown>): Section[] {
       typeof anchor === 'string' &&
       anchor
     ) {
-      sections.push({ anchor, title: normalise(text(node)), content: '' });
+      sections.push({
+        anchor,
+        title: normalise(text(node, answers)),
+        content: ''
+      });
       continue;
     }
 
     const current = sections.at(-1)!;
-    const words = normalise(text(node));
+    const words = normalise(text(node, answers));
     if (!words) continue;
     current.content = current.content ? `${current.content} ${words}` : words;
   }
@@ -339,7 +362,7 @@ export function duxtSearchRecords(
       // external index is exactly the surface it meant.
       if (!duxtPageSearchable(page.content)) continue;
 
-      for (const section of duxtSearchSections(page.content)) {
+      for (const section of duxtSearchSections(page.content, locale)) {
         // Nothing to match on and nothing to show — an empty row in somebody
         // else's index, charged for and never returned.
         if (!section.title && !section.content) continue;

@@ -24,6 +24,9 @@ const iconOf = (item: ContentNavigationItem) =>
     ? undefined
     : resolvePageIcon(item, menuLinks(duxt.sections ?? []), duxt.pageIcon);
 
+// A decision record is read under its log, which stays the marked entry (#265).
+const active = computed(() => isCurrentEntry(props.item, path.value));
+
 // Deeper entries step in on the same line; the step matches `DuxtNavigation`.
 const indent = computed(() =>
   props.depth > 1
@@ -45,18 +48,18 @@ const indent = computed(() =>
   <NuxtLink
     v-else
     :to="localeLink(item.path)"
-    :aria-current="path === item.path ? 'page' : undefined"
+    :aria-current="path === item.path ? 'page' : active ? 'true' : undefined"
     :style="indent"
     class="-ms-px flex items-center gap-2 border-s px-2 py-1.5 leading-5 transition-colors"
     :class="[
-      path === item.path
+      active
         ? 'font-medium text-primary'
         : 'text-muted-foreground hover:text-foreground',
       // Only the first level lies on the group's line; deeper levels step in
       // without one, and colour alone marks the current page.
       props.depth > 1
         ? 'border-transparent'
-        : path === item.path
+        : active
           ? 'border-primary'
           : 'border-transparent hover:border-primary/60'
     ]"

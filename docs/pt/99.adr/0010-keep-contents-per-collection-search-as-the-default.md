@@ -3,7 +3,6 @@ title: Manter a pesquisa por coleção do Content como padrão
 description: Um único índice sobre todas as fontes foi medido contra a pesquisa de um índice por coleção do Content e não é o padrão da camada; o hook de compilação transforma-o antes numa camada fornecedora.
 status: accepted
 date: 2026-09-12
-navigation: false
 ---
 
 ## Contexto

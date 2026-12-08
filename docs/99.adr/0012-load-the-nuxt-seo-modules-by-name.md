@@ -3,7 +3,6 @@ title: Load the Nuxt SEO modules by name
 description: The layer drops the @nuxtjs/seo bundle and loads the seven modules it uses by name, because the bundle's v6 adds modules that duplicate the layer's own llms.txt, Markdown and MCP surface. Supersedes how ADR-0009 installs them, not which.
 status: accepted
 date: 2026-10-29
-navigation: false
 ---
 
 Partly supersedes

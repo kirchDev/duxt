@@ -3,7 +3,6 @@ title: Publier le journal des versions une seule fois
 description: Le journal des versions est construit une fois à partir de la version par défaut et servi sans version ; les copies par version redirigent.
 status: accepted
 date: 2026-12-04
-navigation: false
 ---
 
 ## Contexte

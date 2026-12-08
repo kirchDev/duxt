@@ -3,7 +3,6 @@ title: Die Pakete auf einer Versionslinie veröffentlichen
 description: Die Layer und ihre Begleit-Layer teilen sich eine verknüpfte Versionslinie und einen Release-PR; nur geänderte Pakete werden veröffentlicht.
 status: accepted
 date: 2026-12-07
-navigation: false
 ---
 
 Löst teilweise ab:

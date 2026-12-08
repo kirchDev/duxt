@@ -3,7 +3,6 @@ title: Tirar a base de SEO do pacote Nuxt SEO
 description: A camada instala o @nuxtjs/seo e entrega-lhe as etiquetas de head e os dados estruturados que antes escrevia à mão, guardando apenas as regras que dependem de versões e traduções.
 status: accepted
 date: 2026-09-08
-navigation: false
 ---
 
 ::callout{type="info"}

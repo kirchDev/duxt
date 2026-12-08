@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { COMPARISON_ROUTE } from './comparison-fixture.ts';
 import { checkWikiFixtures, WIKI_ROUTES } from './wiki-fixture.ts';
 import { checkInfoboxFixtures, INFOBOX_ROUTES } from './infobox-fixture.ts';
 import { assertWikiDemo, WIKI_DEMO_SHOWCASE_ROUTES } from './wiki-demo.ts';
@@ -100,6 +101,8 @@ const ROUTES = [
   // The video embeds, each a frame that needs a title.
   '/page-types/videos',
   '/page-types/tab-icons',
+  // A table drawn by a component, its row headers and buttons included.
+  COMPARISON_ROUTE,
   // The actual three-level outline and footnote/backlink, rather than fenced examples.
   '/demo/wiki-foundations',
   ...WIKI_ROUTES,

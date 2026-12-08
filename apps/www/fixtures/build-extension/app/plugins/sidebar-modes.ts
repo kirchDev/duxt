@@ -14,7 +14,11 @@
  * - `?fixture-sidebar=long` — a picker whose current label is far wider than
  *   the sidebar;
  * - `?fixture-sidebar=no-version` — groups without the layer's version at
- *   the sidebar's foot (#239).
+ *   the sidebar's foot (#239);
+ * - `?fixture-sidebar=log-unlisted` — groups, no section names the decision
+ *   log (#265);
+ * - `?fixture-sidebar=log-section` — the same, the log placed in "About duxt";
+ * - `?fixture-sidebar=log-off` — every decision record listed.
  *
  * Set before anything reads the config, on the server and again on the
  * client, so the page hydrates in the shape it was rendered in. This layer is
@@ -52,6 +56,19 @@ export default defineNuxtPlugin({
         break;
       case 'no-version':
         duxt.sidebar = { sections: 'groups', poweredBy: false };
+        break;
+      case 'log-unlisted':
+      case 'log-section':
+        duxt.sidebar = { sections: 'groups' };
+        duxt.sections = [
+          { label: 'Get started', to: '/getting-started' },
+          { label: 'About duxt', to: '/about' }
+        ];
+        if (mode === 'log-section') duxt.decisionLog = { section: 'about' };
+        break;
+      case 'log-off':
+        duxt.sidebar = { sections: 'groups' };
+        duxt.decisionLog = false;
         break;
       case 'long':
         duxt.sidebar = { sections: 'picker' };

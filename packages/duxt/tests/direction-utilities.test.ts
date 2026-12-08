@@ -212,6 +212,13 @@ const PHYSICAL_ON_PURPOSE: Record<
     }
   ],
 
+  'components/ui/popover/PopoverContent.vue': [
+    {
+      tokens: ['slide-in-from-left-2', 'slide-in-from-right-2'],
+      reason: 'Same resolved `data-[side=…]` as DropdownMenuContent.'
+    }
+  ],
+
   'components/ui/select/SelectContent.vue': [
     {
       tokens: [
