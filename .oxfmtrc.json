@@ -12,6 +12,7 @@
     "README.md",
     "AGENTS.md",
     "docs/**/*.md",
+    "apps/www/fixtures/build-extension/page-types/terminal.md",
     "packages/duxt/public/devtools/*.html"
   ]
 }

@@ -114,6 +114,12 @@ const files = computed(() =>
           :chrome="demo.chrome ?? true"
         />
 
+        <DuxtLiveWindow
+          v-else-if="demo.type === 'terminal'"
+          :tabs="[{ ...demo, label: showcase.title }]"
+          :height="demo.height ?? duxtTerminalHeight(demo)"
+        />
+
         <!-- THE CLIENT, ON ITS OWN. Not the page it lives on: the panel sits
              beside the endpoint only above 80rem and under the whole
              description everywhere narrower, so a band-sized frame of that page

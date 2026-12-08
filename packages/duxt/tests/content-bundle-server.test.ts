@@ -148,6 +148,14 @@ it('refreshes real Content, media, redirects, MCP and caches without restarting'
       `import { writeFile, access } from 'node:fs/promises'; export default defineEventHandler(async event => { const docs = (await queryCollection(event, 'docs').first()).title; await writeFile(${JSON.stringify(join(root, 'get-started'))}, 'started'); while (true) { try { await access(${JSON.stringify(join(root, 'get-release'))}); break; } catch { await new Promise(resolve => setTimeout(resolve, 10)); } } await globalThis.$fetch('/api/view'); return { docs, notes: (await queryCollection(event, 'notes').first()).title }; });`
     );
     writeFileSync(
+      join(root, 'server/api/missing.get.ts'),
+      `export default defineEventHandler(() => { throw createError({ statusCode: 404 }); });`
+    );
+    writeFileSync(
+      join(root, 'server/api/failing.get.ts'),
+      `export default defineEventHandler(() => { throw new Error('fixture failure'); });`
+    );
+    writeFileSync(
       join(root, 'server/api/sitemap.get.ts'),
       `export default defineEventHandler(async event => (await queryCollection(event, 'docs').select('path').all()).map(row => ({ loc: row.path })));`
     );
@@ -561,6 +569,17 @@ it('refreshes real Content, media, redirects, MCP and caches without restarting'
     expect(primed.html.length).toBeGreaterThan(0);
     expect(primed.sitemap.length).toBeGreaterThan(0);
     expect(primed.published.length).toBeGreaterThan(0);
+    // An answered error is a finished reader: the next activation must not wait
+    // for it.
+    for (const [path, accept] of [
+      ['/api/missing', 'application/json'],
+      ['/api/missing', 'text/html'],
+      ['/api/failing', 'application/json']
+    ] as const)
+      expect(
+        (await fetch(url + path, { headers: { accept } })).status,
+        `${path} as ${accept}`
+      ).toBe(path === '/api/failing' ? 500 : 404);
     const reader = new Worker(
       `const { parentPort, workerData } = require('node:worker_threads'); const { DatabaseSync } = require('node:sqlite'); const db = new DatabaseSync(workerData.filename); db.exec('PRAGMA busy_timeout=5000'); const query = db.prepare('SELECT (SELECT title FROM ' + workerData.docs + ' LIMIT 1) AS docs, (SELECT title FROM ' + workerData.notes + ' LIMIT 1) AS notes'); let views = 0; const seen = new Set(); let mixed = false; let stopped = false; function read() { if(stopped)return; for(let i=0;i<100;i++){ const row=query.get(); views++; seen.add(row.docs); if(row.docs !== row.notes) mixed=true; } if(!stopped)setImmediate(read); } parentPort.on('message', () => { stopped=true; db.close(); parentPort.postMessage({ views, seen: [...seen], mixed }); parentPort.close(); }); read(); parentPort.postMessage('ready');`,
       {

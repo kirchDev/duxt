@@ -3,7 +3,6 @@ title: Charger les contributions des intégrations uniquement à la compilation
 description: Garder les analyseurs hors de la configuration cliente tout en permettant aux couches de contribuer des collections et métadonnées.
 status: accepted
 date: 2026-11-07
-navigation: false
 ---
 
 ## Contexte

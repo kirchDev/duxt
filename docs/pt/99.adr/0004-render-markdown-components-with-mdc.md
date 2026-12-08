@@ -3,7 +3,6 @@ title: Desenhar os componentes Markdown com MDC
 description: Usar a própria sintaxe MDC do Content para componentes dentro do Markdown, em vez de adotar MDX.
 status: accepted
 date: 2026-09-06
-navigation: false
 ---
 
 ## Contexto

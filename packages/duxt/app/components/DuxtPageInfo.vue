@@ -25,10 +25,9 @@ const props = defineProps<{
     | {
         stem?: string;
         /**
-         * The day a dated page names — a release, and nothing else so far.
-         * It REPLACES the last commit rather than joining it: every release of
-         * a changelog shares one file, so their last commit is the same date on
-         * all of them and says nothing about any.
+         * The day a dated page names. It REPLACES the last commit rather than
+         * joining it. A page of a split changelog does not get here: its header
+         * shows the date and the diff (`DuxtGeneratedPage`).
          */
         date?: string;
         /** The diff a release was cut from, where its heading linked one. */

@@ -1,9 +1,9 @@
 ---
-title: Entscheidungsprotokoll
+title: Entscheidungen
 description: Das Entscheidungsprotokoll — jede Architekturentscheidung, die für duxt festgehalten wurde.
 icon: lucide:gavel
 redirectFrom:
-  - /adr
+  - /adr/decision-log
 ---
 
 Eine Entscheidung verdient ein ADR, wenn sie spätere Arbeit einschränkt und ihre

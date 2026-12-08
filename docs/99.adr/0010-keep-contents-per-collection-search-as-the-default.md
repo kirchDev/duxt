@@ -3,7 +3,6 @@ title: Keep Content's per-collection search as the default
 description: One index across every source was measured against Content's one-index-per-collection search and is not the layer's default; the build-time hook makes it a provider layer instead.
 status: accepted
 date: 2026-09-12
-navigation: false
 ---
 
 ## Context

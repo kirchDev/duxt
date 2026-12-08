@@ -3,6 +3,7 @@
     "code": {
       "copy": "Code kopieren",
       "copyCommand": "Befehl kopieren",
+      "installWith": "Installieren mit",
       "copied": "Kopiert",
       "preview": "Vorschau",
       "source": "Code",

@@ -129,6 +129,10 @@ function component(
     useI18n: () => ({ t: (key: string) => key }),
     useDuxtNavigation: async () => ({ data: vue.ref([]) }),
     useDuxtSection: () => ({ items: vue.ref([]) }),
+    useDuxtSectionRow: () => ({
+      logs: vue.ref([]),
+      lookup: vue.ref('/demo/v1/guide')
+    }),
     useDuxtScope: () => ({
       items: vue.ref([]),
       groups: vue.ref([]),

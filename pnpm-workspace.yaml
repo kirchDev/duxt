@@ -75,6 +75,7 @@ publicHoistPattern:
   - '@shikijs/transformers'
   - '@tailwindcss/vite'
   - '@vueuse/core'
+  - asciinema-player
   - citty
   - class-variance-authority
   - clsx

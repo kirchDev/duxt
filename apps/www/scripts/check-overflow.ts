@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { TERMINAL_LANDING, TERMINAL_ROUTE } from './terminal-fixture.ts';
+import { COMPARISON_ROUTE } from './comparison-fixture.ts';
 import { checkWikiFixtures, WIKI_ROUTES } from './wiki-fixture.ts';
 import { checkInfoboxFixtures, INFOBOX_ROUTES } from './infobox-fixture.ts';
 import { WIKI_DEMO_ROUTES } from './wiki-demo.ts';
@@ -120,7 +122,23 @@ const ROUTES: { path: string; why: string }[] = [
     path,
     why: 'the published wiki guide’s article facts and category members'
   })),
+  {
+    path: '/demo/changelog/v0.5.0',
+    why: 'a release page: its date and compare link in a row below the title'
+  },
   { path: '/demo/images', why: 'the image fixture: one picture of each shape' },
+  {
+    path: TERMINAL_ROUTE,
+    why: 'terminal sessions with lines wider than a phone, and a recording'
+  },
+  {
+    path: TERMINAL_LANDING,
+    why: 'the hero window with terminal tabs, which stay on a phone'
+  },
+  {
+    path: COMPARISON_ROUTE,
+    why: 'a comparison table wider than a phone, in a scroller of its own'
+  },
   {
     path: EDITION_ROUTE,
     why: 'an edition page: the edition switcher in the sidebar head (#194)'

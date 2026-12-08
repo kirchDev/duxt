@@ -575,6 +575,20 @@ declare global {
     pageIcon?: string;
   }
 
+  /** How a folder of architecture decision records is shown. */
+  interface DuxtDecisionLog {
+    /**
+     * The folder holding the records, by name (`adr`, the default) or by its
+     * path in the docs (`project/decisions`). Numbers are left out, as in a URL.
+     */
+    folder?: string;
+    /**
+     * The folder, or the page, whose section lists the log: `contributing`.
+     * Unset, the log is a section of its own.
+     */
+    section?: string;
+  }
+
   /**
    * Where an announcement is drawn.
    *
@@ -678,6 +692,32 @@ declare global {
     external?: boolean;
   }
 
+  /** A desktop system an install command can be meant for. */
+  type DuxtOs = 'macos' | 'linux' | 'windows';
+
+  /** Several ways to install, offered as one select on the landing page. */
+  interface DuxtLandingCommand {
+    /**
+     * The name the reader's pick is remembered under, `install` by default. A
+     * `::code-group` or `::tab-group` with the same `sync` switches along,
+     * matched by label.
+     */
+    sync?: string;
+    /** In the order they are listed; the first is shown where none matches. */
+    choices: DuxtLandingCommandChoice[];
+  }
+
+  interface DuxtLandingCommandChoice {
+    /** What the reader picks: a system, a tool, a way to install. Unique. */
+    label: DuxtText;
+    /** One line or several; all of them are shown and copied. */
+    command: string;
+    /** An Iconify name; without one the label decides, as on a tab. */
+    icon?: string;
+    /** The systems this choice is selected on in advance. */
+    os?: DuxtOs[];
+  }
+
   interface DuxtLanding {
     badge?: DuxtText | DuxtBadge;
     headline?: DuxtText;
@@ -691,8 +731,10 @@ declare global {
      * translated by mistake is one that does not run. The layer ships none, for
      * the same reason it ships no repository link — it does not know what your
      * project is called.
+     *
+     * Several commands, and the reader picks one from a select in front.
      */
-    command?: string;
+    command?: string | DuxtLandingCommand;
     /** A picture of the site itself, framed as a browser window. */
     preview?: DuxtPreview;
     /**
@@ -764,9 +806,10 @@ declare global {
   }
 
   /**
-   * The tabbed window: one live frame, several pages to point it at.
+   * The tabbed window: pages of this site in one live frame, and terminal
+   * sessions beside them.
    *
-   * Every tab is a page of THIS site, for the reason `DuxtPreview.to` gives —
+   * A page tab is a page of THIS site, for the reason `DuxtPreview.to` gives —
    * a window framing somebody else's site is an advert.
    */
   interface DuxtLandingDemo {
@@ -775,13 +818,62 @@ declare global {
     height?: string;
   }
 
-  interface DuxtDemoTab {
+  type DuxtDemoTab = DuxtDemoPageTab | DuxtDemoTerminalTab;
+
+  interface DuxtDemoPageTab {
     label: DuxtText;
     to: string;
     icon?: string;
     /** The poster drawn while this page loads. Defaults to `docs`. */
     skeleton?: DuxtSkeletonVariant;
   }
+
+  type DuxtDemoTerminalTab = DuxtTerminalSession & {
+    label: DuxtText;
+    icon?: string;
+  };
+
+  /** A terminal session played back: written steps, or a recording. */
+  type DuxtTerminalSession = DuxtTerminalSteps | DuxtTerminalRecording;
+
+  interface DuxtTerminalOptions {
+    /** In the window's bar. Defaults to the tab's label or the band's title. */
+    title?: DuxtText;
+    /** Start over after the end. Off by default. */
+    loop?: boolean;
+  }
+
+  interface DuxtTerminalSteps extends DuxtTerminalOptions {
+    terminal: DuxtTerminalStep[];
+  }
+
+  interface DuxtTerminalRecording extends DuxtTerminalOptions {
+    /** An asciinema recording: a file in `public/`, or a URL. */
+    cast: string;
+    /** How many times faster than recorded. Defaults to `1`. */
+    speed?: number;
+    /** The longest pause to keep, in seconds. */
+    maxPause?: number;
+  }
+
+  /**
+   * One step of a written session. `delay` is the pause after it in
+   * milliseconds; for `frames`, `select` and `multiselect` it is the time each
+   * change stays.
+   *
+   * A command and a prompt are the same in every language, so they are plain
+   * strings. Output may carry ANSI colour codes.
+   */
+  type DuxtTerminalStep = { delay?: number } & (
+    | { prompt: string }
+    | { command: string }
+    | { output: DuxtText }
+    | { frames: DuxtText[] }
+    /** `true` and `false` answer "Yes" and "No"; a text answers with itself. */
+    | { confirm: DuxtText; answer?: boolean | DuxtText }
+    | { message: DuxtText; select: DuxtText[]; pick: DuxtText }
+    | { message: DuxtText; multiselect: DuxtText[]; pick: DuxtText[] }
+  );
 
   /**
    * Which shape the window draws while a page is on its way.
@@ -841,7 +933,7 @@ declare global {
   }
 
   /**
-   * What a band shows. Three kinds, and the discriminant is `type` rather than
+   * What a band shows. The discriminant is `type` rather than
    * which key happens to be set: a demo missing its one required field should
    * fail to typecheck, not fall through to another kind.
    */
@@ -849,7 +941,15 @@ declare global {
     | DuxtDemoFrame
     | DuxtDemoCode
     | DuxtDemoImage
-    | DuxtDemoOperation;
+    | DuxtDemoOperation
+    | DuxtDemoTerminal;
+
+  /** A terminal session, in the window the hero uses. */
+  type DuxtDemoTerminal = DuxtTerminalSession & {
+    type: 'terminal';
+    /** Any CSS length. Defaults to the session's own height; `24rem` for a recording. */
+    height?: string;
+  };
 
   /**
    * The try-it client of one operation, rendered on its own.
@@ -1255,6 +1355,14 @@ declare global {
       poweredBy?: boolean;
       pageIcons?: boolean;
     };
+    /**
+     * A folder named `adr` is a decision log: the navigation lists its
+     * `index.md` as one entry, and the records are reached from there, by
+     * search and by link. Without an `index.md` every record is listed.
+     *
+     * `false` lists every record always.
+     */
+    decisionLog?: false | DuxtDecisionLog;
     /** Fixed links under the table of contents. */
     aside?: {
       title?: DuxtText;

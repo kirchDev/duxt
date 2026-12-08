@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { checkComparison } from './comparison-fixture.ts';
 import { checkWikiFixtures, WIKI_ROUTES } from './wiki-fixture.ts';
 import {
   readFileSync,
@@ -15,6 +16,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { startBuiltServer } from './built-server.ts';
+import { checkTerminals } from './terminal-fixture.ts';
+import { checkInstallChoice } from './install-choice-check.ts';
+import { checkTabIcons } from './tab-icons-check.ts';
 import { ensureFullHistory } from './full-history.ts';
 
 const site = fileURLToPath(new URL('..', import.meta.url));
@@ -356,6 +360,10 @@ try {
     /\[Big Buck Bunny on YouTube\]\(https:\/\/www\.youtube\.com\/watch\?v=aqz-KE-bpKQ&t=10s\)/
   );
   assert.doesNotMatch(videoMarkdown, /::(?:youtube|vimeo)/);
+  await checkTerminals(browser, origin);
+  await checkTabIcons(browser, origin);
+  await checkInstallChoice(browser, origin);
+  await checkComparison(origin, page);
   await browser.close();
   browser = undefined;
 
