@@ -7,6 +7,7 @@ import { chromium, type Browser, type Page } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
 import { checkDocsStructure } from './docs-structure.ts';
+import { checkPostHog } from './posthog.ts';
 
 const executablePath = browserPath();
 if (!executablePath) throw new Error(missingBrowser('check:interactive'));
@@ -1592,6 +1593,8 @@ try {
   console.log(
     'Edition search: scoped to PHP, others counted, the toggle finds Go.'
   );
+
+  await checkPostHog(browser, origin);
 } catch (error) {
   if (server.stderr().trim())
     console.error(server.stderr().trim().slice(-4000));
