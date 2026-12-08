@@ -2,22 +2,13 @@
 import { cn } from '@duxt/lib/utils';
 import { buttonVariants } from '@duxt/components/ui/button';
 /**
- * The one place a version is shown.
+ * The version being read: a badge when there is nothing to choose, a menu when
+ * there is. The sidebar head and the mobile sheet draw it; the header does not
+ * (#271).
  *
- * Before, the project's version sat as a badge beside the title while the
- * documentation's versions lived in a separate dropdown on the far right —
- * two controls saying different things, and the right-hand one appeared only
- * on sources that have versions, so the icons beside it shifted as you moved
- * between repositories.
- *
- * Now it is one element next to the title: a badge when there is nothing to
- * choose, the same badge as a trigger when there is.
- */
-
-/**
- * `badge` is the header's inline pill. `block` is the mobile sheet's: a
- * full-width control with its own caption, because in a column of navigation
- * rows a bare pill reads as a label rather than as something to press.
+ * `block` is their full-width control: in a column of navigation rows a bare
+ * pill reads as a label rather than as something to press. `badge` is the
+ * inline pill, for a layout that wants one.
  */
 const props = withDefaults(defineProps<{ variant?: 'badge' | 'block' }>(), {
   variant: 'badge'
