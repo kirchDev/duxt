@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { COMPARISON_ROUTE } from './comparison-fixture.ts';
 import { checkWikiFixtures, WIKI_ROUTES } from './wiki-fixture.ts';
 import { checkInfoboxFixtures, INFOBOX_ROUTES } from './infobox-fixture.ts';
 import { WIKI_DEMO_ROUTES } from './wiki-demo.ts';
@@ -121,6 +122,10 @@ const ROUTES: { path: string; why: string }[] = [
     why: 'the published wiki guide’s article facts and category members'
   })),
   { path: '/demo/images', why: 'the image fixture: one picture of each shape' },
+  {
+    path: COMPARISON_ROUTE,
+    why: 'a comparison table wider than a phone, in a scroller of its own'
+  },
   {
     path: EDITION_ROUTE,
     why: 'an edition page: the edition switcher in the sidebar head (#194)'
