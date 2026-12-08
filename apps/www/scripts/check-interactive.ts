@@ -7,6 +7,7 @@ import { chromium, type Browser, type Page } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
 import { checkDocsStructure } from './docs-structure.ts';
+import { checkHeaderVersion } from './header-version.ts';
 
 const executablePath = browserPath();
 if (!executablePath) throw new Error(missingBrowser('check:interactive'));
@@ -327,6 +328,7 @@ try {
   console.log(
     'Version picker: hidden on the releases and the changelog, kept on versioned docs.'
   );
+  await checkHeaderVersion(browser, origin);
   // The navbar and the landing page are ahead of the release: a page it does
   // not have yet opens in an upcoming edition instead of a 404.
   await page.goto(`${origin}/`);
@@ -891,8 +893,7 @@ try {
       .isVisible(),
     'Without the sidebar version the footer keeps its line'
   );
-  // With a picker, a single-page section keeps search and the version in the
-  // header. With groups the tree is the same on every page, and so is its head.
+  // With a picker, a single-page section keeps search in the header. With groups the tree is the same on every page, and so is its head.
   for (const [mode, inHeader] of [
     ['single', 1],
     ['single-groups', 0]
