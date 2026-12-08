@@ -319,9 +319,12 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
       'prerender:config',
       (config: { routeRules?: Record<string, unknown> }) => {
         const patterns = prerenderOnly().map((handler) => handler.route!);
+        // Once, not per redirect: it reads every page, and a site with many
+        // versions has thousands of both.
+        const frontmatter = frontmatterRules();
         const editionOwned = tables.redirects.filter(
           (path) =>
-            !(configured && path in frontmatterRules()) &&
+            !(path in frontmatter) &&
             patterns.some((pattern) => routeMatches(pattern, path))
         );
         if (!editionOwned.length) return;
