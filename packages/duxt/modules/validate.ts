@@ -91,7 +91,8 @@ export default function duxtValidate(_options: unknown, nuxt: Nuxt) {
       const collected: Collected = {
         anchors: new Set<string>(),
         links: [],
-        commands: []
+        commands: [],
+        untitled: []
       };
       walk(entry.content.body, collected);
 
@@ -110,6 +111,7 @@ export default function duxtValidate(_options: unknown, nuxt: Nuxt) {
         anchors: collected.anchors,
         links: collected.links,
         commands: collected.commands,
+        untitled: collected.untitled,
         lastUpdated:
           typeof entry.content.lastUpdated === 'string'
             ? entry.content.lastUpdated

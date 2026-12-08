@@ -766,9 +766,10 @@ declare global {
   }
 
   /**
-   * The tabbed window: one live frame, several pages to point it at.
+   * The tabbed window: pages of this site in one live frame, and terminal
+   * sessions beside them.
    *
-   * Every tab is a page of THIS site, for the reason `DuxtPreview.to` gives —
+   * A page tab is a page of THIS site, for the reason `DuxtPreview.to` gives —
    * a window framing somebody else's site is an advert.
    */
   interface DuxtLandingDemo {
@@ -777,13 +778,62 @@ declare global {
     height?: string;
   }
 
-  interface DuxtDemoTab {
+  type DuxtDemoTab = DuxtDemoPageTab | DuxtDemoTerminalTab;
+
+  interface DuxtDemoPageTab {
     label: DuxtText;
     to: string;
     icon?: string;
     /** The poster drawn while this page loads. Defaults to `docs`. */
     skeleton?: DuxtSkeletonVariant;
   }
+
+  type DuxtDemoTerminalTab = DuxtTerminalSession & {
+    label: DuxtText;
+    icon?: string;
+  };
+
+  /** A terminal session played back: written steps, or a recording. */
+  type DuxtTerminalSession = DuxtTerminalSteps | DuxtTerminalRecording;
+
+  interface DuxtTerminalOptions {
+    /** In the window's bar. Defaults to the tab's label or the band's title. */
+    title?: DuxtText;
+    /** Start over after the end. Off by default. */
+    loop?: boolean;
+  }
+
+  interface DuxtTerminalSteps extends DuxtTerminalOptions {
+    terminal: DuxtTerminalStep[];
+  }
+
+  interface DuxtTerminalRecording extends DuxtTerminalOptions {
+    /** An asciinema recording: a file in `public/`, or a URL. */
+    cast: string;
+    /** How many times faster than recorded. Defaults to `1`. */
+    speed?: number;
+    /** The longest pause to keep, in seconds. */
+    maxPause?: number;
+  }
+
+  /**
+   * One step of a written session. `delay` is the pause after it in
+   * milliseconds; for `frames`, `select` and `multiselect` it is the time each
+   * change stays.
+   *
+   * A command and a prompt are the same in every language, so they are plain
+   * strings. Output may carry ANSI colour codes.
+   */
+  type DuxtTerminalStep = { delay?: number } & (
+    | { prompt: string }
+    | { command: string }
+    | { output: DuxtText }
+    | { frames: DuxtText[] }
+    /** `true` and `false` answer "Yes" and "No"; a text answers with itself. */
+    | { confirm: DuxtText; answer?: boolean | DuxtText }
+    | { message: DuxtText; select: DuxtText[]; pick: DuxtText }
+    | { message: DuxtText; multiselect: DuxtText[]; pick: DuxtText[] }
+  );
 
   /**
    * Which shape the window draws while a page is on its way.
@@ -843,7 +893,7 @@ declare global {
   }
 
   /**
-   * What a band shows. Three kinds, and the discriminant is `type` rather than
+   * What a band shows. The discriminant is `type` rather than
    * which key happens to be set: a demo missing its one required field should
    * fail to typecheck, not fall through to another kind.
    */
@@ -851,7 +901,15 @@ declare global {
     | DuxtDemoFrame
     | DuxtDemoCode
     | DuxtDemoImage
-    | DuxtDemoOperation;
+    | DuxtDemoOperation
+    | DuxtDemoTerminal;
+
+  /** A terminal session, in the window the hero uses. */
+  type DuxtDemoTerminal = DuxtTerminalSession & {
+    type: 'terminal';
+    /** Any CSS length. Defaults to the session's own height; `24rem` for a recording. */
+    height?: string;
+  };
 
   /**
    * The try-it client of one operation, rendered on its own.

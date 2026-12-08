@@ -14,7 +14,8 @@ const config: Configuration = {
     const files = filenames.filter(
       (f) =>
         !/(?:^|\/)(README|AGENTS|CHANGELOG)\.md$/.test(f) &&
-        !/(?:^|\/)docs\//.test(f)
+        !/(?:^|\/)docs\//.test(f) &&
+        !f.endsWith('fixtures/build-extension/page-types/terminal.md')
     );
     return files.length > 0 ? `pnpm exec oxfmt ${files.join(' ')}` : [];
   },

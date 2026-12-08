@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { TERMINAL_LANDING, TERMINAL_ROUTE } from './terminal-fixture.ts';
 import { checkWikiFixtures, WIKI_ROUTES } from './wiki-fixture.ts';
 import { checkInfoboxFixtures, INFOBOX_ROUTES } from './infobox-fixture.ts';
 import { WIKI_DEMO_ROUTES } from './wiki-demo.ts';
@@ -121,6 +122,14 @@ const ROUTES: { path: string; why: string }[] = [
     why: 'the published wiki guide’s article facts and category members'
   })),
   { path: '/demo/images', why: 'the image fixture: one picture of each shape' },
+  {
+    path: TERMINAL_ROUTE,
+    why: 'terminal sessions with lines wider than a phone, and a recording'
+  },
+  {
+    path: TERMINAL_LANDING,
+    why: 'the hero window with terminal tabs, which stay on a phone'
+  },
   {
     path: EDITION_ROUTE,
     why: 'an edition page: the edition switcher in the sidebar head (#194)'

@@ -112,6 +112,14 @@
     --warning-foreground: oklch(0.145 0 0);
     --info: oklch(0.62 0.16 244);
     --info-foreground: oklch(0.145 0 0);
+    /* Coloured terminal output. Each is text on --background, and the surface
+       under --background-coloured text where a command sets a background. */
+    --terminal-red: oklch(0.53 0.2 27);
+    --terminal-green: oklch(0.5 0.13 149);
+    --terminal-yellow: oklch(0.52 0.11 75);
+    --terminal-blue: oklch(0.52 0.17 255);
+    --terminal-magenta: oklch(0.52 0.2 325);
+    --terminal-cyan: oklch(0.51 0.09 210);
   }
 
   .dark {
@@ -142,6 +150,12 @@
     --warning-foreground: oklch(0.145 0 0);
     --info: oklch(0.7 0.14 244);
     --info-foreground: oklch(0.145 0 0);
+    --terminal-red: oklch(0.72 0.17 22);
+    --terminal-green: oklch(0.78 0.16 149);
+    --terminal-yellow: oklch(0.83 0.14 85);
+    --terminal-blue: oklch(0.74 0.13 250);
+    --terminal-magenta: oklch(0.76 0.16 325);
+    --terminal-cyan: oklch(0.81 0.1 205);
   }
 }
 
@@ -172,6 +186,12 @@
   --color-warning-foreground: var(--warning-foreground);
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
+  --color-terminal-red: var(--terminal-red);
+  --color-terminal-green: var(--terminal-green);
+  --color-terminal-yellow: var(--terminal-yellow);
+  --color-terminal-blue: var(--terminal-blue);
+  --color-terminal-magenta: var(--terminal-magenta);
+  --color-terminal-cyan: var(--terminal-cyan);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

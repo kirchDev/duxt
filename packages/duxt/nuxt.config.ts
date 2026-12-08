@@ -75,6 +75,7 @@ const locales = [
       'en/duxt/page.json',
       'en/duxt/search.json',
       'en/duxt/shortcuts.json',
+      'en/duxt/terminal.json',
       'en/duxt/theme.json',
       'en/duxt/toc.json',
       'en/duxt/version.json'
@@ -98,6 +99,7 @@ const locales = [
       'en/duxt/page.json',
       'en/duxt/search.json',
       'en/duxt/shortcuts.json',
+      'en/duxt/terminal.json',
       'en/duxt/theme.json',
       'en/duxt/toc.json',
       'en/duxt/version.json'
@@ -121,6 +123,7 @@ const locales = [
       'de/duxt/page.json',
       'de/duxt/search.json',
       'de/duxt/shortcuts.json',
+      'de/duxt/terminal.json',
       'de/duxt/theme.json',
       'de/duxt/toc.json',
       'de/duxt/version.json'
@@ -144,6 +147,7 @@ const locales = [
       'es/duxt/page.json',
       'es/duxt/search.json',
       'es/duxt/shortcuts.json',
+      'es/duxt/terminal.json',
       'es/duxt/theme.json',
       'es/duxt/toc.json',
       'es/duxt/version.json'
@@ -167,6 +171,7 @@ const locales = [
       'fr/duxt/page.json',
       'fr/duxt/search.json',
       'fr/duxt/shortcuts.json',
+      'fr/duxt/terminal.json',
       'fr/duxt/theme.json',
       'fr/duxt/toc.json',
       'fr/duxt/version.json'
@@ -190,6 +195,7 @@ const locales = [
       'pt/duxt/page.json',
       'pt/duxt/search.json',
       'pt/duxt/shortcuts.json',
+      'pt/duxt/terminal.json',
       'pt/duxt/theme.json',
       'pt/duxt/toc.json',
       'pt/duxt/version.json'
@@ -213,6 +219,7 @@ const locales = [
       'pt/duxt/page.json',
       'pt/duxt/search.json',
       'pt/duxt/shortcuts.json',
+      'pt/duxt/terminal.json',
       'pt/duxt/theme.json',
       'pt/duxt/toc.json',
       'pt/duxt/version.json',
