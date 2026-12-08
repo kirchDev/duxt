@@ -724,12 +724,10 @@ declare global {
     /** A picture of the site itself, framed as a browser window. */
     preview?: DuxtPreview;
     /**
-     * Let the landing page span the window. Off by default (#222): under a
-     * wide site (`--duxt-container-width: none`) a hero and a live
-     * preview frame stretched across a 2,560 px window read as broken rather
-     * than spacious, so the landing page keeps the layer's default container
-     * width while the docs go wide. `true` spans the window whatever width
-     * the docs use, the stock `90rem` included.
+     * Let the landing page span the window. Off by default (#222): a hero and
+     * a live preview frame stretched across a 2,560 px window read as broken
+     * rather than spacious, so the landing page stops at `90rem` while the
+     * docs go wide. `true` spans the window whatever width the docs use.
      */
     wide?: boolean;
     /**
