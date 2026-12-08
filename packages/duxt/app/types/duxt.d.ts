@@ -678,6 +678,32 @@ declare global {
     external?: boolean;
   }
 
+  /** A desktop system an install command can be meant for. */
+  type DuxtOs = 'macos' | 'linux' | 'windows';
+
+  /** Several ways to install, offered as one select on the landing page. */
+  interface DuxtLandingCommand {
+    /**
+     * The name the reader's pick is remembered under, `install` by default. A
+     * `::code-group` or `::tab-group` with the same `sync` switches along,
+     * matched by label.
+     */
+    sync?: string;
+    /** In the order they are listed; the first is shown where none matches. */
+    choices: DuxtLandingCommandChoice[];
+  }
+
+  interface DuxtLandingCommandChoice {
+    /** What the reader picks: a system, a tool, a way to install. Unique. */
+    label: DuxtText;
+    /** One line or several; all of them are shown and copied. */
+    command: string;
+    /** An Iconify name; without one the label decides, as on a tab. */
+    icon?: string;
+    /** The systems this choice is selected on in advance. */
+    os?: DuxtOs[];
+  }
+
   interface DuxtLanding {
     badge?: DuxtText | DuxtBadge;
     headline?: DuxtText;
@@ -691,8 +717,10 @@ declare global {
      * translated by mistake is one that does not run. The layer ships none, for
      * the same reason it ships no repository link — it does not know what your
      * project is called.
+     *
+     * Several commands, and the reader picks one from a select in front.
      */
-    command?: string;
+    command?: string | DuxtLandingCommand;
     /** A picture of the site itself, framed as a browser window. */
     preview?: DuxtPreview;
     /**
