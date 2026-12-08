@@ -33,6 +33,7 @@
     "@kirchdev/duxt": "workspace:*",
     "@kirchdev/duxt-api-reference": "workspace:*",
     "@kirchdev/duxt-meilisearch": "workspace:*",
+    "@kirchdev/duxt-posthog": "workspace:*",
     "@kirchdev/duxt-tfplugindocs": "workspace:*",
     "@kirchdev/duxt-typesense": "workspace:*",
     "@kirchdev/duxt-wiki": "workspace:*",

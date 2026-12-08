@@ -7,6 +7,7 @@ import { chromium, type Browser, type Page } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
 import { checkDocsStructure } from './docs-structure.ts';
+import { checkPostHog } from './posthog.ts';
 
 const executablePath = browserPath();
 if (!executablePath) throw new Error(missingBrowser('check:interactive'));
@@ -207,10 +208,10 @@ try {
   console.log(
     'Wiki demo: inline contents keyboard controls, category navigation and authored German link to visible English fallback passed.'
   );
-  // #222: on a 2,560 px window the landing page keeps the default container
-  // width (90rem = 1440px) although duxt.app sets `none` — header, bands and
-  // the preview frame alike — and goes to the window's edges only with
-  // `duxt.landing.wide`, which the fixture turns on for one request.
+  // #222: on a 2,560 px window the landing page stops at 90rem = 1440px
+  // although the docs span the window — header, bands and the preview frame
+  // alike — and goes to the window's edges only with `duxt.landing.wide`,
+  // which the fixture turns on for one request.
   await page.setViewportSize({ width: 2560, height: 1200 });
   const landingWidth = async (query: string) => {
     await page.goto(`${origin}/${query}`);
@@ -248,25 +249,23 @@ try {
     wide.widest > 2400,
     `with landing.wide the landing page spans the window: ${JSON.stringify(wide)}`
   );
-  // The same on the layer's stock `90rem` token (review of #222, round 1):
-  // the setting widens the landing page on its own, not only where the site
-  // is already wide.
-  const stock = await landingWidth('?fixture-container=default');
-  assert.equal(stock.mode, 'contained');
+  // A site that writes `none` itself keeps its landing page contained (#269),
+  // and the setting widens a site that chose the centred width too.
+  const explicit = await landingWidth('?fixture-container=none');
   assert.ok(
-    stock.widest <= 1440,
-    `on the stock token the landing page is contained: ${JSON.stringify(stock)}`
+    explicit.widest <= 1440,
+    `a site's own \`none\` leaves the landing page contained: ${JSON.stringify(explicit)}`
   );
-  const stockWide = await landingWidth(
-    '?fixture-container=default&fixture-landing=wide'
+  const centredWide = await landingWidth(
+    '?fixture-container=90rem&fixture-landing=wide'
   );
-  assert.equal(stockWide.mode, 'wide');
+  assert.equal(centredWide.mode, 'wide');
   assert.ok(
-    stockWide.widest > 2400,
-    `on the stock token landing.wide spans the window: ${JSON.stringify(stockWide)}`
+    centredWide.widest > 2400,
+    `at 90rem landing.wide still spans the window: ${JSON.stringify(centredWide)}`
   );
   console.log(
-    `Landing width: ${contained.widest}px by default, ${wide.widest}px with landing.wide on a wide site; ${stock.widest}px and ${stockWide.widest}px on the stock token; 2560px window.`
+    `Landing width: ${contained.widest}px by default, ${wide.widest}px with landing.wide; ${explicit.widest}px on a site's own none, ${centredWide.widest}px with landing.wide at 90rem; 2560px window.`
   );
   // #184: the overview leads the release sidebar, then every release newest
   // first by semantic version, labelled `vX.Y.Z` whether or not CHANGELOG.md
@@ -1607,6 +1606,8 @@ try {
   console.log(
     'Edition search: scoped to PHP, others counted, the toggle finds Go.'
   );
+
+  await checkPostHog(browser, origin);
 } catch (error) {
   if (server.stderr().trim())
     console.error(server.stderr().trim().slice(-4000));

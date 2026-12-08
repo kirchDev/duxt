@@ -99,7 +99,7 @@ export const duxtDefaults: DuxtConfig = {
    */
   sections: [],
 
-  sidebar: { sections: 'picker', collapsible: true },
+  sidebar: { sections: 'groups', collapsible: true },
 
   /**
    * Empty, like `footer.legal`.
