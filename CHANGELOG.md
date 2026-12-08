@@ -1,5 +1,17 @@
 # Changelog
 
+## [v0.17.0](https://github.com/kirchDev/duxt/compare/duxt@v0.16.0...duxt@v0.17.0) (2026-12-08)
+
+### Features
+
+- **content:** add sections to the comparison table and explain on hover (#290) ([dba2f42](https://github.com/kirchDev/duxt/commit/dba2f42f0941e4f92f346fafc7b2e5856c197a77))
+
+### Bug Fixes
+
+- **terminal:** start a session with an empty window (#295) ([07401ef](https://github.com/kirchDev/duxt/commit/07401ef25ecec6849c3bb32ae71b0484c1458e72))
+- **sources:** read the new pages of a branch that moved (#289) ([a39073c](https://github.com/kirchDev/duxt/commit/a39073c16978b6df1dd02c57f26df34f49245a02))
+- **deps:** bump the npm-minor-patch group with 12 updates (#285) ([92acf64](https://github.com/kirchDev/duxt/commit/92acf649843ac1f21707533ccc3e99354ed29a33))
+
 ## [v0.16.0](https://github.com/kirchDev/duxt/compare/duxt@v0.15.0...duxt@v0.16.0) (2026-12-08)
 
 ### Breaking Changes
