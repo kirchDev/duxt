@@ -263,6 +263,8 @@ export default defineNuxtConfig({
     layer('./modules/redirects.ts'),
     // Where each edition page's counterparts are, for the switcher (#194).
     layer('./modules/edition-counterparts.ts'),
+    // Splits the statements of very long pages, which D1 refuses.
+    layer('./modules/content-statements.ts'),
     layer('./modules/content-compatibility.ts'),
     layer('./modules/content-bundles.ts'),
 
