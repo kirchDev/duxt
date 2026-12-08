@@ -15,7 +15,7 @@ export function useDuxtSidebar(
   const duxt = useDuxtConfig();
   const path = useDuxtPath();
   const { items } = useDuxtSection(navigation);
-  const { sections } = useDuxtSectionRow();
+  const { sections, lookup } = useDuxtSectionRow();
 
   const mode = computed(() => duxt.sidebar?.sections ?? 'picker');
   const collapsible = computed(() => duxt.sidebar?.collapsible !== false);
@@ -23,7 +23,7 @@ export function useDuxtSidebar(
   // A section with a menu is its links: the picker and the groups list what a
   // reader can land on.
   const entries = computed(() => menuLinks(sections.value));
-  const current = computed(() => currentSection(entries.value, path.value));
+  const current = computed(() => currentSection(entries.value, lookup.value));
 
   const groups = computed(() =>
     mode.value === 'groups' && current.value

@@ -101,6 +101,8 @@ export const duxtDefaults: DuxtConfig = {
 
   sidebar: { sections: 'picker', collapsible: true },
 
+  decisionLog: { folder: 'adr' },
+
   /**
    * Empty, like `footer.legal`.
    *

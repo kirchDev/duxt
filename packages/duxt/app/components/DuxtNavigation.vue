@@ -74,7 +74,7 @@ const iconOf = (item: ContentNavigationItem) =>
     : undefined;
 
 const contains = (item: ContentNavigationItem): boolean =>
-  path.value === item.path ||
+  isCurrentEntry(item, path.value) ||
   Boolean(item.children?.some((child) => contains(child)));
 
 // Every level lies on the group's one line, the way the contents list nests

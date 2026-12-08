@@ -1,6 +1,23 @@
 import type { ContentNavigationItem } from '@nuxt/content';
 import { isInside } from './version-paths';
 
+/**
+ * The records of a decision log (#265), or `undefined` where the entry is not
+ * one. `foldDecisionLogs` takes them out of `children`, which is what every
+ * list is drawn from; the breadcrumb, the prerenderer and `::page-cards` still
+ * need to know them.
+ */
+export const recordsOf = (item: ContentNavigationItem) =>
+  item.records as ContentNavigationItem[] | undefined;
+
+/** Whether an entry is the one being read: its page, or a record of its log. */
+export function isCurrentEntry(
+  item: ContentNavigationItem,
+  path: string
+): boolean {
+  return item.path === path || (!!recordsOf(item) && isInside(path, item.path));
+}
+
 /** Pages in reading order, with non-page groups expanded into their members. */
 export function flattenedNavigationPages(
   items: ContentNavigationItem[]
@@ -17,7 +34,7 @@ export function flattenedNavigationPages(
   return pages;
 }
 
-/** Actual pages, including dotted version paths; folder wrappers are not pages. */
+/** Actual pages, including dotted version paths and the records of a log; folder wrappers are not pages. */
 export function navigationPagePaths(items: ContentNavigationItem[]): string[] {
   const paths = new Set<string>();
   for (const item of items) {
@@ -25,6 +42,7 @@ export function navigationPagePaths(items: ContentNavigationItem[]): string[] {
       for (const path of navigationPagePaths(item.children)) paths.add(path);
     } else {
       paths.add(item.path);
+      for (const record of recordsOf(item) ?? []) paths.add(record.path);
     }
   }
   return [...paths];
@@ -66,15 +84,17 @@ export function findByPath(
  *
  * So the fallback narrows to the branch the route is actually in, and only
  * reaches for the whole tree when the route matches no top-level node at all —
- * a site with no sections configured, where the whole tree IS the branch.
+ * a site with no sections configured, where the whole tree IS the branch. A
+ * decision log is one entry and no branch, so there it stays among the others.
  */
 export function sectionItems(
   tree: ContentNavigationItem[],
   sectionPath: string | undefined,
   routePath: string
 ): ContentNavigationItem[] {
+  const section = sectionPath ? findByPath(tree, sectionPath) : undefined;
   const branch =
-    (sectionPath ? findByPath(tree, sectionPath) : undefined) ??
+    section ??
     // Longest match, so a nested folder wins over the one above it.
     tree
       .filter((node) => node.path && routePath.startsWith(node.path))
@@ -82,7 +102,7 @@ export function sectionItems(
 
   let items = branch?.children?.length
     ? branch.children
-    : branch
+    : branch && (section || !recordsOf(branch))
       ? [branch]
       : tree;
 
@@ -115,6 +135,9 @@ export function sectionItems(
  * reach the page; only the returned trail drops it, because `DuxtBreadcrumb`
  * links every crumb but the last and `useDuxtBreadcrumb` emits the same trail
  * as `BreadcrumbList` JSON-LD — so a group left in ships a 404 twice over.
+ *
+ * A decision record is reached through its log. One the tree does not know, for
+ * its own `navigation: false`, still ends the trail at the log.
  */
 export function trailBelowPrefix(
   tree: ContentNavigationItem[],
@@ -136,6 +159,12 @@ export function trailBelowPrefix(
       }
 
       if (item.children?.length && walk(item.children, chain)) return true;
+
+      if (isCurrentEntry(item, path)) {
+        const record = recordsOf(item)?.find((entry) => entry.path === path);
+        found.push(...chain, ...(record ? [record] : []));
+        return true;
+      }
     }
 
     return false;
@@ -183,7 +212,10 @@ export function navigationCardItems(
       return expand(item.children ?? []);
     });
 
-  return expand(branch?.children ?? []).filter((child) => child.path !== base);
+  // A decision log lists its records when it is asked for its own cards.
+  return expand(branch?.children ?? (branch && recordsOf(branch)) ?? []).filter(
+    (child) => child.path !== base
+  );
 }
 
 /**

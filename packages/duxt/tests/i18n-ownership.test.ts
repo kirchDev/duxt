@@ -249,6 +249,8 @@ describe('the layer draws exactly this much text', () => {
         'copy',
         // Page-control booleans carry no site text into the INVENTORY.
         'copyPage',
+        // A folder name, not text: the log is titled by the site's own page.
+        'decisionLog',
         'feedback',
         'fullWidth',
         'pageInfo',
