@@ -19,6 +19,7 @@
  */
 import { join } from 'node:path';
 import { defineCollection, defineCollectionSource } from '@nuxt/content';
+import { refreshMovedBranches } from '../sources/source-checkout';
 import type {
   DuxtResolvedSource,
   DuxtSource,
@@ -145,6 +146,8 @@ function remoteCollection(
       include: entry.path
     }
   });
+
+  refreshMovedBranches(collection);
 
   const source = collection.source![0]!;
   source.prefix = entry.prefix;
