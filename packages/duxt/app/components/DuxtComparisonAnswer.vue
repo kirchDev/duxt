@@ -80,15 +80,15 @@ function dismiss(value: boolean) {
  * Pointing at a mark must not take the focus from where the reader is, so the
  * mark gets it back only after the focus was in the explanation.
  */
-let entered = false;
+const entered = ref(false);
 
 function focusIn(event: Event) {
   if (!pinned.value) event.preventDefault();
 }
 
 function focusBack(event: Event) {
-  if (!entered) event.preventDefault();
-  entered = false;
+  if (!entered.value) event.preventDefault();
+  entered.value = false;
 }
 
 onBeforeUnmount(() => clearTimeout(timer));
