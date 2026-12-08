@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { checkComparison } from './comparison-fixture.ts';
 import { checkWikiFixtures, WIKI_ROUTES } from './wiki-fixture.ts';
 import {
   readFileSync,
@@ -356,6 +357,7 @@ try {
     /\[Big Buck Bunny on YouTube\]\(https:\/\/www\.youtube\.com\/watch\?v=aqz-KE-bpKQ&t=10s\)/
   );
   assert.doesNotMatch(videoMarkdown, /::(?:youtube|vimeo)/);
+  await checkComparison(origin, page);
   await browser.close();
   browser = undefined;
 

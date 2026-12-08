@@ -7,6 +7,7 @@ import { chromium, type Browser, type Page } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
 import { checkDocsStructure } from './docs-structure.ts';
+import { checkReleasePages } from './release-pages.ts';
 import { checkHeaderVersion } from './header-version.ts';
 import { checkPostHog } from './posthog.ts';
 
@@ -452,6 +453,7 @@ try {
   );
   // #223: the migrated documentation as the build serves it.
   await checkDocsStructure(page, origin);
+  await checkReleasePages(page, origin);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${origin}/getting-started/installation`);
   await hydrated(page);

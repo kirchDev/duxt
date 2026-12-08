@@ -1,0 +1,145 @@
+import assert from 'node:assert/strict';
+import type { Page } from 'playwright-core';
+import { hydrated } from './browser.ts';
+
+export const COMPARISON_ROUTE = '/page-types/comparison';
+
+/** The `::comparison` table: its words, its explanations and its scroller. */
+export async function checkComparison(origin: string, page: Page) {
+  const problems: string[] = [];
+  const onConsole = (message: { type(): string; text(): string }) => {
+    if (/hydration/i.test(message.text())) problems.push(message.text());
+  };
+  page.on('console', onConsole);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto(`${origin}${COMPARISON_ROUTE}`);
+  await hydrated(page);
+
+  const tables = page.locator('[data-duxt-comparison]');
+  const table = tables.first();
+  const cell = (row: string, column: number) =>
+    table
+      .getByRole('row')
+      .filter({ has: page.getByRole('rowheader', { name: row }) })
+      .getByRole('cell')
+      .nth(column);
+
+  // The words are in the cells, whatever the icons look like.
+  assert.equal((await cell('Offline', 0).innerText()).trim(), 'Yes');
+  assert.equal((await cell('Offline', 1).innerText()).trim(), 'No');
+  assert.match(await cell('Automatic updates', 2).innerText(), /Yes\s*, since/);
+  assert.equal((await cell('Licence', 1).innerText()).trim(), 'GPL');
+
+  // The highlight is one whole column, and an unknown name is none.
+  assert.deepEqual(
+    await table
+      .locator('tr')
+      .evaluateAll((rows) =>
+        rows.map((row) =>
+          [...row.children].flatMap((child, index) =>
+            child.hasAttribute('data-highlighted') ? [index] : []
+          )
+        )
+      ),
+    Array.from({ length: 5 }, () => [1])
+  );
+  assert.equal(await tables.nth(1).getByRole('cell').count(), 3);
+  assert.equal(await tables.nth(1).locator('[data-highlighted]').count(), 0);
+
+  // A product's link holds its logo, which is no zoomable figure.
+  const product = table.getByRole('link', { name: 'acme', exact: true });
+  assert.equal(await product.getAttribute('href'), 'https://example.com/acme');
+  const logo = await product.locator('img').boundingBox();
+  assert.ok(
+    logo && logo.height === 20,
+    `A small logo: ${JSON.stringify(logo)}`
+  );
+  assert.equal(await table.locator('thead button').count(), 0);
+
+  // The keyboard scrolls the products while the feature names stay.
+  const scroller = table.getByRole('group', { name: 'Comparison table' });
+  const feature = table.getByRole('rowheader', { name: 'Offline' });
+  const before = await feature.boundingBox();
+  await scroller.focus();
+  for (let press = 0; press < 5; press++)
+    await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(
+    () =>
+      document.querySelector('[data-duxt-comparison] [role=group]')!
+        .scrollLeft > 100
+  );
+  const after = await feature.boundingBox();
+  assert.ok(before && after);
+  assert.ok(
+    Math.abs(after.x - before.x) < 1,
+    `The feature names stay in view: ${before.x} → ${after.x}`
+  );
+  assert.ok(
+    after.width < 160,
+    `The feature names leave half a phone to the products: ${after.width}`
+  );
+
+  // An explanation opens by keyboard, and Escape returns to its button.
+  const explain = table.getByRole('button', { name: 'Explain “Partly”' });
+  const dialog = page.getByRole('dialog', { name: 'Partly' });
+  await explain.focus();
+  assert.equal(await dialog.count(), 0);
+  await page.keyboard.press('Enter');
+  await dialog.waitFor();
+  assert.match(await dialog.innerText(), /only with --auto/);
+  const box = await dialog.boundingBox();
+  assert.ok(
+    box && box.x >= 0 && box.x + box.width <= 320,
+    `The explanation fits a phone: ${JSON.stringify(box)}`
+  );
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'detached' });
+  assert.ok(
+    await explain.evaluate((button) => button === document.activeElement),
+    'Escape returns the focus to the button'
+  );
+  // Tabbing back must not leave a button under the sticky column.
+  const button = table.getByRole('button', { name: 'Explain “Yes”' });
+  await page.keyboard.press('Shift+Tab');
+  const target = await button.boundingBox();
+  const column = await feature.boundingBox();
+  assert.ok(target && column);
+  assert.ok(
+    await button.evaluate((element) => element === document.activeElement)
+  );
+  assert.ok(
+    target.x >= column.x + column.width,
+    `A focused button is clear of the sticky column: ${JSON.stringify({ target, column })}`
+  );
+
+  // And by touch, where there is no hover.
+  const browser = page.context().browser()!;
+  const phone = await browser.newContext({
+    hasTouch: true,
+    isMobile: true,
+    viewport: { width: 412, height: 800 }
+  });
+  const touch = await phone.newPage();
+  await touch.goto(`${origin}${COMPARISON_ROUTE}`);
+  await hydrated(touch);
+  await touch.getByRole('button', { name: 'Explain “No”' }).tap();
+  await touch
+    .getByRole('dialog', { name: 'No' })
+    .getByText('Not planned.')
+    .waitFor();
+  await phone.close();
+
+  page.off('console', onConsole);
+  assert.deepEqual(problems, [], 'The table hydrates as the server drew it');
+
+  const markdown = await (
+    await fetch(`${origin}${COMPARISON_ROUTE}.md`)
+  ).text();
+  assert.match(markdown, /^\| Offline +\| Yes +\| No +\| +No +\| +Yes \|$/m);
+  assert.match(
+    markdown,
+    /Partly \(only with `--auto`, see \[the introduction\]/
+  );
+  assert.match(markdown, /^\| Licence +\| MIT +\| GPL +\|/m);
+  assert.doesNotMatch(markdown, /::comparison|:(?:yes|no|partly)\b/);
+}
