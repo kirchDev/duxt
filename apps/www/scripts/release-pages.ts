@@ -1,0 +1,103 @@
+/**
+ * #270 on the built site: the pages of a split changelog offer no edit link,
+ * no right column and no "On this page", and a release names its date and its
+ * diff below the title.
+ *
+ * The flat changelog and a written page are read with the same selectors and
+ * must still have all of it, so a selector that stopped matching fails here
+ * instead of passing for a page without the thing.
+ */
+import assert from 'node:assert/strict';
+import type { Page } from 'playwright-core';
+import { hydrated } from './browser.ts';
+
+/** What the document holds, at whatever width it is shown. */
+const shell = (page: Page) =>
+  page.evaluate(() => {
+    const count = (selector: string, text?: RegExp) =>
+      [...document.querySelectorAll(selector)].filter(
+        (element) => !text || text.test(element.textContent?.trim() ?? '')
+      ).length;
+
+    return {
+      source: count('a', /^(Edit this page|View source)$/) > 0,
+      contents: count('nav[aria-label="On this page"]') > 0,
+      aside: count('main a', /^Star on GitHub/) > 0,
+      control: count('[data-duxt-context-toc]') > 0
+    };
+  });
+
+export async function checkReleasePages(page: Page, origin: string) {
+  const none = { source: false, contents: false, aside: false, control: false };
+  const all = { source: true, contents: true, aside: true, control: true };
+  const mismatches: string[] = [];
+  const listen = (message: { text(): string }) => {
+    if (/hydration/i.test(message.text())) mismatches.push(message.text());
+  };
+  page.on('console', listen);
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const [path, expected] of [
+    ['/releases', none],
+    ['/releases/v0.15.0', none],
+    ['/demo/changelog', none],
+    ['/demo/changelog/v0.5.0', none],
+    ['/demo/changelog-flat', all],
+    ['/getting-started/installation', all]
+  ] as const) {
+    const response = await page.goto(`${origin}${path}`);
+    assert.equal(response?.status(), 200, `${path} serves`);
+    await hydrated(page);
+    assert.deepEqual(await shell(page), expected, `The shell of ${path}`);
+  }
+
+  // The date and the diff, in the header and in the reader's language. The
+  // server sends them, so they are there without JavaScript.
+  for (const [path, released, compare] of [
+    ['/demo/changelog/v0.5.0', 'Released on 8 Sept 2026', 'Compare changes'],
+    [
+      '/de-DE/demo/changelog/v0.5.0',
+      'Veröffentlicht am 08.09.2026',
+      'Änderungen vergleichen'
+    ]
+  ] as const) {
+    const html = await (await fetch(`${origin}${path}`)).text();
+    assert.ok(html.includes(released), `${path} is served with its date`);
+
+    await page.goto(`${origin}${path}`);
+    await hydrated(page);
+    const facts = page.locator('main header:has(h1) [data-duxt-release]');
+    const date = facts.locator('time');
+    assert.equal((await date.textContent())?.trim(), released);
+    assert.equal(await date.getAttribute('datetime'), '2026-09-08');
+    assert.equal(
+      await facts
+        .getByRole('link', { name: compare, exact: true })
+        .getAttribute('href'),
+      'https://github.com/kirchDev/duxt/compare/v0.4.1...v0.5.0'
+    );
+    const title = await page.locator('main h1').boundingBox();
+    const row = await facts.boundingBox();
+    assert.ok(
+      title && row && row.y >= title.y + title.height,
+      `${path} shows the date and the diff below the title`
+    );
+  }
+
+  // The overview is no release, so it has neither.
+  await page.goto(`${origin}/demo/changelog`);
+  assert.equal(await page.locator('[data-duxt-release]').count(), 0);
+
+  // On a phone the bar keeps the reader's scope, without the contents.
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto(`${origin}/demo/changelog/v0.5.0`);
+  await hydrated(page);
+  assert.ok(await page.locator('[data-duxt-context-scope]').isVisible());
+  assert.equal(await page.locator('[data-duxt-context-toc]').count(), 0);
+
+  page.off('console', listen);
+  assert.deepEqual(mismatches, [], 'Release pages hydrate as served');
+  console.log(
+    'Release pages: no edit link, right column or contents; date and diff below the title.'
+  );
+}

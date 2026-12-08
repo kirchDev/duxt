@@ -2,10 +2,10 @@
  * Outlines from Content's stored AST, including headings a component draws.
  *
  * Content builds `body.toc` from the Markdown headings it parsed, which is the
- * usual outline of an ordinary page and none of the outline of a generated one:
- * a release page's headings are the group names `ChangelogGroup` renders from a
- * prop. Content sees a component call and nothing else, so `body.toc.links`
- * comes back empty and the page had no contents column at all.
+ * usual outline of an ordinary page and none of the outline of a generated one,
+ * whose headings a component may render from a prop, as `ChangelogGroup` does.
+ * Content sees a component call and nothing else, so `body.toc.links` comes back
+ * empty. The layer's own release pages draw no contents (#270).
  *
  * So the outline is read back off the AST the page ships anyway — the same
  * nodes `ContentRenderer` is about to draw, before it draws them. That keeps it
@@ -95,9 +95,7 @@ function walk(
 
     // The release OVERVIEW contributes nothing. Its versions are already the
     // whole visible page — a column repeating the six lines the reader is
-    // looking at is a second copy of the list, not a way around it. What is
-    // left there is the aside's own links and the page's provenance, which is
-    // why the column is drawn on a page with no outline at all.
+    // looking at is a second copy of the list, not a way around it.
     if (tag === 'changelog-releases') continue;
 
     const heading = HEADING.exec(tag);

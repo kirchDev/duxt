@@ -12,6 +12,8 @@ const props = defineProps<{
 const page = computed(() => props.page);
 const path = useDuxtPath();
 const duxt = useDuxtConfig();
+const { source } = useDuxtCollection();
+const { locale } = useI18n();
 const heading = useDuxtPageFocus();
 const controls = computed(() =>
   duxtPageControls(page.value, {
@@ -26,8 +28,32 @@ const controls = computed(() =>
   })
 );
 
+/**
+ * A release history: its pages are cut from the changelog by a release tool,
+ * so nobody edits one, and its few groups need no contents (#270). Asked of the
+ * page type, so a site's own `layouts/changelog.vue` keeps the answer.
+ */
+const changelog = computed(
+  () =>
+    duxtPageType(
+      page.value as { type?: string },
+      source.value,
+      duxt.resolvedPageTypes ?? {}
+    ).layout === 'changelog'
+);
+
+/** When a release was cut and its diff, which its header shows. */
+const release = computed(() => {
+  if (!changelog.value || !controls.value.pageInfo) return undefined;
+
+  const { date, compare } = page.value as { date?: string; compare?: string };
+  const released = formatDate(date, locale.value, { calendarDay: true });
+
+  return released || compare ? { date, released, compare } : undefined;
+});
+
 const generated = computed(() =>
-  controls.value.toc
+  controls.value.toc && !changelog.value
     ? generatedToc(page.value?.body, controls.value.tocMaxDepth)
     : []
 );
@@ -50,6 +76,7 @@ const described = computed(() => {
 const aside = computed(
   () =>
     allowed &&
+    !changelog.value &&
     (generated.value.length > 0 || (duxt.aside?.links?.length ?? 0) > 0)
 );
 </script>
@@ -138,6 +165,26 @@ const aside = computed(
         >
           {{ page?.description }}
         </p>
+
+        <div
+          v-if="release"
+          data-duxt-release
+          class="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-muted-foreground"
+        >
+          <time v-if="release.released" :datetime="release.date">
+            {{ $t('duxt.page.released', { date: release.released }) }}
+          </time>
+          <a
+            v-if="release.compare"
+            :href="release.compare"
+            target="_blank"
+            rel="noopener"
+            class="flex items-center gap-1.5 transition-colors hover:text-foreground"
+          >
+            <Icon name="lucide:git-compare" class="size-4 shrink-0" />
+            {{ $t('duxt.page.compare') }}
+          </a>
+        </div>
       </header>
 
       <!-- A type that DOES draw its own title keeps the compact row: where the
@@ -177,7 +224,11 @@ const aside = computed(
       <!-- As a row, and as wide as the page: with no column to sit in it is a
            footer, and a rule that stopped at the reading measure under a page
            set wider than that ended halfway across. -->
-      <DuxtPageInfo v-if="!aside && controls.pageInfo" row :page="page" />
+      <DuxtPageInfo
+        v-if="!aside && !changelog && controls.pageInfo"
+        row
+        :page="page"
+      />
     </div>
 
     <div v-if="aside" class="hidden w-56 shrink-0 xl:block">
