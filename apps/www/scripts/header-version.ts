@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import type { Browser } from 'playwright-core';
+import { hydrated } from './browser.ts';
+
+const VERSION = /\bv?\d+\.(?:\d+|x)\b/;
+
+/**
+ * The header shows no version on any page or width, and below `lg` the menu
+ * carries it instead (#271).
+ */
+export async function checkHeaderVersion(browser: Browser, origin: string) {
+  for (const width of [412, 820, 1440]) {
+    const context = await browser.newContext({
+      viewport: { width, height: 900 }
+    });
+    const page = await context.newPage();
+    try {
+      for (const path of ['/', '/getting-started/installation', '/demo/v2.x']) {
+        const where = `${path} at ${width}px`;
+        await page.goto(`${origin}${path}`);
+        await hydrated(page);
+        const header = await page.locator('header').first().innerText();
+        assert.ok(header.trim(), `${where} draws a header to read`);
+        assert.doesNotMatch(header, VERSION, `${where}: version in the header`);
+        if (width >= 1024) continue;
+
+        await page
+          .getByRole('button', { name: 'Open navigation', exact: true })
+          .click();
+        const sheet = page.locator('[data-slot="sheet-content"]');
+        await sheet.waitFor();
+        const trigger = sheet
+          .locator('[data-duxt-version-trigger]')
+          .filter({ visible: true });
+        await trigger.first().waitFor({ timeout: 10_000 });
+        assert.match(
+          await trigger.first().innerText(),
+          VERSION,
+          `${where}: the menu names the version`
+        );
+      }
+    } finally {
+      await context.close();
+    }
+  }
+  console.log('Header: no version at any width; the menu carries it below lg.');
+}
