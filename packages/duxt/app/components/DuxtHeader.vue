@@ -104,9 +104,9 @@ const { switchable } = useDuxtVersion();
 // Below lg the sidebar head is gone, so the sheet carries the editions (#194).
 const { options: editions } = useDuxtEdition();
 
-// A layout with a sidebar head carries search and the version there from lg
-// up, beside the tree they change. Below lg the sidebar is gone, and a page
-// without one never had it, so the header keeps both in those cases.
+// A layout with a sidebar head carries search there from lg up. Below lg the
+// sidebar is gone, and a page without one never had it, so the header keeps
+// search in those cases.
 const sidebarHead = inject(duxtSidebarHeadKey, ref(false));
 
 // Shared, so the context bar can open the sheet on the reader's scope.
@@ -166,8 +166,8 @@ function current(to?: string) {
   <header
     class="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur-md"
   >
-    <!-- One row: identity and site-wide controls. The sections, search and the
-         version sit in the sidebar head beside the tree they change. -->
+    <!-- One row: identity and site-wide controls. The sections and the version
+         sit in the sidebar head beside the tree they change. -->
     <div
       class="mx-auto grid h-14 max-w-(--duxt-container-width) grid-cols-[auto_1fr_auto] items-center gap-4 px-4 lg:grid-cols-[1fr_auto_1fr] lg:px-8"
     >
@@ -199,9 +199,7 @@ function current(to?: string) {
                      sits with the identity as a badge rather than filling a
                      strip of its own with a control that cannot be used. Only
                      text, so a heading may hold it. -->
-                <span v-if="!switchable" class="sm:hidden">
-                  <DuxtVersion />
-                </span>
+                <DuxtVersion v-if="!switchable" />
               </UiSheetTitle>
             </UiSheetHeader>
 
@@ -216,10 +214,7 @@ function current(to?: string) {
 
             <!-- With a scope the version moves into it, beside the tree it
                  switches (#197). -->
-            <div
-              v-if="switchable && !scopeLabel"
-              class="border-b p-4 sm:hidden"
-            >
+            <div v-if="switchable && !scopeLabel" class="border-b p-4">
               <DuxtVersion variant="block" />
             </div>
 
@@ -466,17 +461,8 @@ function current(to?: string) {
       </div>
 
       <div class="flex items-center justify-end gap-2">
-        <!-- Beside the search rather than the title, and rendered even where
-             there is nothing to choose — as a badge — so the icons to its right
-             keep their place. Below sm the sheet's header carries it instead;
-             `v-if` here because an empty wrapper would still eat a gap. -->
-        <div
-          v-if="duxt.version"
-          class="hidden sm:block"
-          :class="{ 'lg:hidden': sidebarHead }"
-        >
-          <DuxtVersion />
-        </div>
+        <!-- No version here, on any page or width (#271): the sidebar and the
+             sheet carry it, beside the tree it changes. -->
         <div v-if="!sidebarHead" class="hidden w-56 lg:block">
           <DuxtSearch />
         </div>
