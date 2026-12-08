@@ -3,7 +3,6 @@ title: Trazar el límite del núcleo en lo que tiene todo sitio
 description: Una funcionalidad sale del núcleo por sus propias dependencias o por un formato que solo leen algunos sitios, nunca por su tamaño.
 status: accepted
 date: 2026-12-02
-navigation: false
 ---
 
 ## Contexto

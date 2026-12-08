@@ -557,6 +557,11 @@ describe('nameOverviews', () => {
     ]);
   });
 
+  it('keeps the name of a decision log', () => {
+    const log = { title: 'Decisions', path: '/adr', records: [] };
+    expect(nameOverviews([log], 'Overview', log)).toEqual([log]);
+  });
+
   it('keeps a title of its own, and a page with no heading above it', () => {
     expect(
       nameOverviews(tree, 'Overview', { path: '/guide', title: 'Guides' })[0]!

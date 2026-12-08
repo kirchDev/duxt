@@ -3,7 +3,6 @@ title: Publicar os pacotes numa só linha de versões
 description: A camada e as suas camadas complementares partilham uma linha de versões ligada e um pull request de publicação; só os pacotes alterados são publicados.
 status: accepted
 date: 2026-12-07
-navigation: false
 ---
 
 Substitui em parte

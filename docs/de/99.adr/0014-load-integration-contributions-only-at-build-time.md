@@ -3,7 +3,6 @@ title: Integrationsbeiträge nur beim Build laden
 description: Parser aus der Client-Konfiguration halten und Nuxt-Layer Collections und Seitenmetadaten beitragen lassen.
 status: accepted
 date: 2026-11-07
-navigation: false
 ---
 
 ## Kontext

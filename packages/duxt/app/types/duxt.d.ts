@@ -575,6 +575,20 @@ declare global {
     pageIcon?: string;
   }
 
+  /** How a folder of architecture decision records is shown. */
+  interface DuxtDecisionLog {
+    /**
+     * The folder holding the records, by name (`adr`, the default) or by its
+     * path in the docs (`project/decisions`). Numbers are left out, as in a URL.
+     */
+    folder?: string;
+    /**
+     * The folder, or the page, whose section lists the log: `contributing`.
+     * Unset, the log is a section of its own.
+     */
+    section?: string;
+  }
+
   /**
    * Where an announcement is drawn.
    *
@@ -1255,6 +1269,14 @@ declare global {
       poweredBy?: boolean;
       pageIcons?: boolean;
     };
+    /**
+     * A folder named `adr` is a decision log: the navigation lists its
+     * `index.md` as one entry, and the records are reached from there, by
+     * search and by link. Without an `index.md` every record is listed.
+     *
+     * `false` lists every record always.
+     */
+    decisionLog?: false | DuxtDecisionLog;
     /** Fixed links under the table of contents. */
     aside?: {
       title?: DuxtText;

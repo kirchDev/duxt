@@ -3,7 +3,6 @@ title: Générer les collections à partir d’une seule liste de sources
 description: Calculer les collections Content à partir d’une liste de sources compacte au chargement de la configuration, au lieu de les faire déclarer par les consommateurs.
 status: accepted
 date: 2026-09-06
-navigation: false
 ---
 
 ## Contexte

@@ -15,6 +15,9 @@
  *   `.navigation.yml`, no entry repeats the heading it sits under, and no entry
  *   links to a former index URL.
  *
+ * The decision log is the one folder with an index page: it is a page at the
+ * folder's URL, and `decision-log.ts` checks how it is shown (#265).
+ *
  * The file-level twin is `tests/docs-structure.test.ts`; this one proves what
  * the files become.
  */
@@ -39,6 +42,10 @@ const TREES = {
 const order = (name: string) => Number(/^(\d+)\./.exec(name)?.[1] ?? Infinity);
 const segment = (name: string) =>
   name.replace(/^\d+\./, '').replace(/\.md$/, '');
+
+/** The URL of a page or folder inside `url`; an index page has its folder's. */
+const urlIn = (url: string, name: string) =>
+  name === 'index.md' ? url || '/' : `${url}/${segment(name)}`;
 
 /** The entries Content lists for a folder, in its order. */
 function entries(directory: string) {
@@ -73,6 +80,8 @@ function folders(root: string, directory = root, url = '') {
     const path = join(directory, entry.name);
     // Git keeps no empty folder, and Content serves none.
     if (!entries(path).length) continue;
+    // The decision log is one page, not a group.
+    if (entries(path).some((child) => child.name === 'index.md')) continue;
     const folderUrl = `${url}/${segment(entry.name)}`;
     const yaml = readFileSync(join(path, '.navigation.yml'), 'utf8');
     const title = /^title:\s*(.+)$/m
@@ -97,7 +106,7 @@ function moved(root: string, directory = root, url = '') {
   for (const entry of entries(directory)) {
     if (directory === root && entry.name in TREES) continue;
     const path = join(directory, entry.name);
-    const next = `${url}/${segment(entry.name)}`;
+    const next = urlIn(url, entry.name);
     if (entry.isDirectory()) {
       for (const [key, value] of moved(root, path, next)) found.set(key, value);
       continue;
@@ -114,7 +123,7 @@ function moved(root: string, directory = root, url = '') {
 function served(root: string, directory = root, url = ''): string[] {
   return entries(directory).flatMap((entry) => {
     if (directory === root && entry.name in TREES) return [];
-    const next = `${url}/${segment(entry.name)}`;
+    const next = urlIn(url, entry.name);
     return entry.isDirectory()
       ? served(root, join(directory, entry.name), next)
       : [next];
@@ -298,10 +307,7 @@ export async function checkDocsStructure(page: Page, origin: string) {
           )
         }))
       );
-    const expected = [...byUrl]
-      // The decision records are reached from their log, not the sidebar.
-      .filter(([url]) => url !== '/adr')
-      .map(([, folder]) => folder.title);
+    const expected = [...byUrl.values()].map((folder) => folder.title);
     assert.ok(expected.length, `${tree || 'en'}: the docs have sections`);
     assert.deepEqual(
       expected.filter(

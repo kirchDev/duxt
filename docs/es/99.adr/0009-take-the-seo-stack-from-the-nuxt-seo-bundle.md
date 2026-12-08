@@ -3,7 +3,6 @@ title: Tomar la base de SEO del paquete Nuxt SEO
 description: La capa instala @nuxtjs/seo y le cede las etiquetas de head y los datos estructurados que antes escribía a mano, conservando solo las reglas que dependen de versiones y traducciones.
 status: accepted
 date: 2026-09-08
-navigation: false
 ---
 
 ::callout{type="info"}
