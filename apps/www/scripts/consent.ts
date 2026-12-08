@@ -148,7 +148,9 @@ export async function checkConsent(browser: Browser, origin: string) {
 
   await button(held('youtube'), 'Load this video').click();
   await until('The video loads after the click', () =>
-    videos.requests.some((url) => url.includes('youtube-nocookie.com'))
+    videos.requests.some(
+      (url) => new URL(url).hostname === 'www.youtube-nocookie.com'
+    )
   );
   assert.equal(
     await video.evaluate(() => document.activeElement?.tagName),
