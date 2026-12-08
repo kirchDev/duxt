@@ -384,3 +384,24 @@ export function sidebarGroups<T extends { to?: string }>(
       !candidates.some((other) => other !== group && covers(other, group))
   );
 }
+
+/**
+ * A folder's own page, called what it is rather than by the folder's name.
+ *
+ * A folder takes its name from its `index.md`, or a section is labelled like
+ * it, and the page then repeats the heading right below it (#269). Only an
+ * exact repetition is renamed: a page with a title of its own keeps it.
+ */
+export function nameOverviews(
+  items: ContentNavigationItem[],
+  overview: string,
+  heading?: { path?: string; title?: string }
+): ContentNavigationItem[] {
+  return items.map((item) =>
+    item.children?.length
+      ? { ...item, children: nameOverviews(item.children, overview, item) }
+      : heading && item.path === heading.path && item.title === heading.title
+        ? { ...item, title: overview }
+        : item
+  );
+}

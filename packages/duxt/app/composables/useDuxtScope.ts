@@ -60,7 +60,7 @@ export function useDuxtScope(
 
   return {
     ...sidebar,
-    mode: computed(() => duxt.sidebar?.sections ?? 'picker'),
+    mode: computed(() => duxt.sidebar?.sections ?? 'groups'),
     label,
     switchable
   };

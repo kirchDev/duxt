@@ -168,10 +168,7 @@ export default defineAppConfig({
       { label: 'Demo', to: '/demo', icon: 'lucide:flask-conical' }
     ],
 
-    // One long tree with a bold group per section, rather than a picker:
-    // the chapters are a reading order, and a reader sees where each one
-    // sits beside the others (#196).
-    sidebar: { sections: 'groups', pageIcons: false },
+    sidebar: { pageIcons: false },
 
     // THE DOCUMENTATION SOURCE'S OWN ROW, and it is written out because the
     // layer's default row assumes the section names it ships. These are this

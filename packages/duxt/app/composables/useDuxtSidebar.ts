@@ -14,10 +14,11 @@ export function useDuxtSidebar(
 ) {
   const duxt = useDuxtConfig();
   const path = useDuxtPath();
-  const { items } = useDuxtSection(navigation);
+  const { items: branch } = useDuxtSection(navigation);
+  const { t } = useI18n();
   const { sections } = useDuxtSectionRow();
 
-  const mode = computed(() => duxt.sidebar?.sections ?? 'picker');
+  const mode = computed(() => duxt.sidebar?.sections ?? 'groups');
   const collapsible = computed(() => duxt.sidebar?.collapsible !== false);
 
   // A section with a menu is its links: the picker and the groups list what a
@@ -25,13 +26,23 @@ export function useDuxtSidebar(
   const entries = computed(() => menuLinks(sections.value));
   const current = computed(() => currentSection(entries.value, path.value));
 
+  const named = (items: ContentNavigationItem[], section?: DuxtSection) =>
+    nameOverviews(
+      items,
+      t('duxt.nav.overview'),
+      section && { path: section.to, title: asText(section.label) }
+    );
+
   const groups = computed(() =>
     mode.value === 'groups' && current.value
       ? sidebarGroups(
           navigation.value ?? [],
           entries.value,
           sourceForPath(path.value, duxt.resolvedSources ?? [])?.prefix
-        )
+        ).map((group) => ({
+          ...group,
+          items: named(group.items, group.section)
+        }))
       : []
   );
 
@@ -39,6 +50,11 @@ export function useDuxtSidebar(
     mode.value === 'picker' && current.value && entries.value.length > 1
       ? entries.value
       : []
+  );
+
+  // Under a picker the section's name stands above its tree, as a group's does.
+  const items = computed(() =>
+    named(branch.value, picker.value.length ? current.value : undefined)
   );
 
   // Something to navigate earns the column: groups, a picker, or a tree of
