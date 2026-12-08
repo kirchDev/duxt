@@ -22,6 +22,13 @@
         "zoomNamed": "Agrandir l'image : {alt}",
         "zoomOut": "Zoom arrière"
       },
+      "comparison": {
+        "label": "Tableau comparatif",
+        "yes": "Oui",
+        "no": "Non",
+        "partly": "En partie",
+        "explain": "Expliquer « {answer} »"
+      },
       "tabs": "Options",
       "since": "Nouveau dans {version}",
       "copy": {
@@ -37,7 +44,12 @@
         "title": "Cette page n’est pas encore disponible dans votre langue",
         "description": "Vous la lisez en {language}."
       },
-      "anchor": "Lien vers cette section"
+      "anchor": "Lien vers cette section",
+      "video": {
+        "notice": "{provider} reçoit des données vous concernant, comme votre adresse IP, dès que la vidéo se charge.",
+        "load": "Charger cette vidéo",
+        "allow": "Toujours autoriser {provider}"
+      }
     }
   }
 }

@@ -22,6 +22,10 @@
  *   `data-duxt-tab-panel="<label>"` on each panel;
  * - `data-duxt-selected` on the selected control and the selected panel.
  *
+ * A group may also name a choice per system, `data-duxt-os-macos="<label>"`:
+ * shown while the group has no remembered label of its own. The script looks at
+ * the reader's system only where `<html>` carries `data-duxt-detect-os`.
+ *
  * A selected and an unselected control differ ONLY in their state attributes,
  * so moving the selection is swapping those attributes between two elements —
  * nothing here has to know what a pill or an underline looks like.
@@ -29,6 +33,7 @@
 
 import { Fragment, cloneVNode, isVNode, reactive } from 'vue';
 import type { InjectionKey, VNode } from 'vue';
+import { duxtReaderOs } from './reader-os';
 
 /** The one storage entry: `{ "<key>": "<label>" }`. */
 export const duxtTabSyncStorageKey = 'duxt-tabs';
@@ -201,20 +206,21 @@ export function duxtTabActive(
  * cookie's value is adopted and the cookie expired, so a reader who picked a
  * manager before keeps it and nothing is sent with their requests any more.
  */
-export function duxtTabSyncBoot(doc: Document): void {
+export function duxtTabSyncBoot(
+  doc: Document,
+  readerOs?: (agent: string) => string | undefined
+): void {
   const storageKey = 'duxt-tabs';
   const pending = 'data-duxt-tab-pending';
   let remembered: Record<string, unknown> = {};
 
   try {
     const storage = doc.defaultView?.localStorage;
-    if (!storage) return;
-
-    const parsed: unknown = JSON.parse(storage.getItem(storageKey) || '{}');
+    const parsed: unknown = JSON.parse(storage?.getItem(storageKey) || '{}');
     if (parsed && typeof parsed === 'object' && !Array.isArray(parsed))
       remembered = parsed as Record<string, unknown>;
 
-    if (typeof remembered.pm !== 'string') {
+    if (storage && typeof remembered.pm !== 'string') {
       const legacy = /(?:^|;\s*)duxt-package-manager=([^;]*)/.exec(doc.cookie);
       if (legacy?.[1]) {
         remembered.pm = decodeURIComponent(legacy[1]);
@@ -223,14 +229,20 @@ export function duxtTabSyncBoot(doc: Document): void {
       }
     }
   } catch {
-    // Storage refused (privacy mode, a sandboxed frame): every group keeps
-    // its first tab, which is what the server rendered.
-    return;
+    // Storage refused (privacy mode, a sandboxed frame): nothing is remembered.
+    remembered = {};
   }
 
-  // Nothing remembered: every group stays on the first tab the server
-  // rendered, so there is nothing to watch and nothing to hide.
-  if (!Object.values(remembered).some((label) => typeof label === 'string'))
+  const os = doc.documentElement.hasAttribute('data-duxt-detect-os')
+    ? readerOs?.(doc.defaultView?.navigator.userAgent ?? '')
+    : undefined;
+
+  // Nothing remembered or detected: every group stays on the first tab the
+  // server rendered, so there is nothing to watch and nothing to hide.
+  if (
+    !os &&
+    !Object.values(remembered).some((label) => typeof label === 'string')
+  )
     return;
 
   // Own properties only: a key named `toString` that nobody picked must not
@@ -257,6 +269,7 @@ export function duxtTabSyncBoot(doc: Document): void {
   // Idempotent: once the remembered pair is selected there is nothing to swap,
   // so running it again on every parser batch is safe.
   const restore = (group: Element, label: string) => {
+    let found = true;
     const own = (attribute: string) =>
       Array.from(group.querySelectorAll(`[${attribute}]`)).filter(
         (element) => element.closest('[data-duxt-tabs]') === group
@@ -288,7 +301,9 @@ export function duxtTabSyncBoot(doc: Document): void {
       );
       if (target && current && target !== current)
         swap(current, target, [...names]);
+      if (!target) found = false;
     }
+    return found;
   };
 
   const complete = (node: Node | null) => {
@@ -305,8 +320,14 @@ export function duxtTabSyncBoot(doc: Document): void {
     for (const group of Array.from(doc.querySelectorAll('[data-duxt-sync]'))) {
       if (done.has(group)) continue;
       const label = labelOf(group);
-      if (label !== undefined) restore(group, label);
-      if (final || label === undefined || complete(group)) {
+      const detected = os ? group.getAttribute(`data-duxt-os-${os}`) : null;
+      const ended =
+        final || (label === undefined && detected === null) || complete(group);
+      // Only a group that has fully arrived can lack the remembered label.
+      const restored = label !== undefined && restore(group, label);
+      if (!restored && detected !== null && (ended || label === undefined))
+        restore(group, detected);
+      if (ended) {
         done.add(group);
         group.removeAttribute(pending);
         if (madeInert.has(group)) group.removeAttribute('inert');
@@ -346,7 +367,7 @@ export function duxtTabSyncBoot(doc: Document): void {
 
 /** The inline script the layer adds to the head of every page. */
 export function duxtTabSyncScript(): string {
-  return `(${duxtTabSyncBoot.toString()})(document);`;
+  return `(${duxtTabSyncBoot.toString()})(document,${duxtReaderOs.toString()});`;
 }
 
 /**

@@ -6,7 +6,12 @@ import { createRequire } from 'node:module';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
+import { checkConsent } from './consent.ts';
+import { checkDecisionLog } from './decision-log.ts';
 import { checkDocsStructure } from './docs-structure.ts';
+import { checkHeaderVersion } from './header-version.ts';
+import { checkReleasePages } from './release-pages.ts';
+import { checkPostHog } from './posthog.ts';
 
 const executablePath = browserPath();
 if (!executablePath) throw new Error(missingBrowser('check:interactive'));
@@ -207,10 +212,10 @@ try {
   console.log(
     'Wiki demo: inline contents keyboard controls, category navigation and authored German link to visible English fallback passed.'
   );
-  // #222: on a 2,560 px window the landing page keeps the default container
-  // width (90rem = 1440px) although duxt.app sets `none` — header, bands and
-  // the preview frame alike — and goes to the window's edges only with
-  // `duxt.landing.wide`, which the fixture turns on for one request.
+  // #222: on a 2,560 px window the landing page stops at 90rem = 1440px
+  // although the docs span the window — header, bands and the preview frame
+  // alike — and goes to the window's edges only with `duxt.landing.wide`,
+  // which the fixture turns on for one request.
   await page.setViewportSize({ width: 2560, height: 1200 });
   const landingWidth = async (query: string) => {
     await page.goto(`${origin}/${query}`);
@@ -248,25 +253,23 @@ try {
     wide.widest > 2400,
     `with landing.wide the landing page spans the window: ${JSON.stringify(wide)}`
   );
-  // The same on the layer's stock `90rem` token (review of #222, round 1):
-  // the setting widens the landing page on its own, not only where the site
-  // is already wide.
-  const stock = await landingWidth('?fixture-container=default');
-  assert.equal(stock.mode, 'contained');
+  // A site that writes `none` itself keeps its landing page contained (#269),
+  // and the setting widens a site that chose the centred width too.
+  const explicit = await landingWidth('?fixture-container=none');
   assert.ok(
-    stock.widest <= 1440,
-    `on the stock token the landing page is contained: ${JSON.stringify(stock)}`
+    explicit.widest <= 1440,
+    `a site's own \`none\` leaves the landing page contained: ${JSON.stringify(explicit)}`
   );
-  const stockWide = await landingWidth(
-    '?fixture-container=default&fixture-landing=wide'
+  const centredWide = await landingWidth(
+    '?fixture-container=90rem&fixture-landing=wide'
   );
-  assert.equal(stockWide.mode, 'wide');
+  assert.equal(centredWide.mode, 'wide');
   assert.ok(
-    stockWide.widest > 2400,
-    `on the stock token landing.wide spans the window: ${JSON.stringify(stockWide)}`
+    centredWide.widest > 2400,
+    `at 90rem landing.wide still spans the window: ${JSON.stringify(centredWide)}`
   );
   console.log(
-    `Landing width: ${contained.widest}px by default, ${wide.widest}px with landing.wide on a wide site; ${stock.widest}px and ${stockWide.widest}px on the stock token; 2560px window.`
+    `Landing width: ${contained.widest}px by default, ${wide.widest}px with landing.wide; ${explicit.widest}px on a site's own none, ${centredWide.widest}px with landing.wide at 90rem; 2560px window.`
   );
   // #184: the overview leads the release sidebar, then every release newest
   // first by semantic version, labelled `vX.Y.Z` whether or not CHANGELOG.md
@@ -327,6 +330,7 @@ try {
   console.log(
     'Version picker: hidden on the releases and the changelog, kept on versioned docs.'
   );
+  await checkHeaderVersion(browser, origin);
   // The navbar and the landing page are ahead of the release: a page it does
   // not have yet opens in an upcoming edition instead of a 404.
   await page.goto(`${origin}/`);
@@ -352,22 +356,7 @@ try {
   console.log(
     `Site links: ${siteLinks.length} on the landing page open, unreleased pages included.`
   );
-  // The decision log and the records it links, which the sidebar does not
-  // list, are in a section like every other page: same groups, own one open.
-  for (const path of [
-    '/checkout/adr/decision-log',
-    '/checkout/adr/0001-build-duxt-as-a-layer-carrying-a-module'
-  ]) {
-    await page.goto(`${origin}${path}`);
-    await hydrated(page);
-    const group = page.locator('[data-duxt-sidebar-group$="/adr"]').first();
-    await group.getByRole('link', { name: 'Decision log' }).waitFor();
-    assert.ok(
-      (await page.locator('[data-duxt-sidebar-group$="/about"]').count()) > 0,
-      `${path} keeps the other groups`
-    );
-  }
-  console.log('Decision records: the sidebar keeps its groups on them.');
+  await checkDecisionLog(page, origin);
   // Every page template under /demo says the demo is being rebuilt (#232), and
   // nothing outside it does.
   for (const [path, expected] of [
@@ -385,6 +374,21 @@ try {
     );
   }
   console.log('Demo notice: on every kind of demo page, nowhere else.');
+  // The links `duxt.legal` names carry the layer's label in every language.
+  for (const [path, label] of [
+    ['/getting-started/installation', 'Legal notice'],
+    ['/de-DE/getting-started/installation', 'Impressum']
+  ] as const) {
+    await page.goto(`${origin}${path}`);
+    assert.equal(
+      await page
+        .locator('footer')
+        .getByRole('link', { name: label, exact: true })
+        .getAttribute('href'),
+      'https://kirch.dev/impressum'
+    );
+  }
+  console.log('Legal links: labelled by the layer in the reader language.');
   // #220: the changelog is built once, and the URLs its per-version copies
   // had answer with a 301 — the same release, or the overview where the
   // changelog has no such page — keeping the reader's locale.
@@ -436,6 +440,7 @@ try {
   );
   // #223: the migrated documentation as the build serves it.
   await checkDocsStructure(page, origin);
+  await checkReleasePages(page, origin);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${origin}/getting-started/installation`);
   await hydrated(page);
@@ -478,23 +483,28 @@ try {
       [label, closed]
     );
   }
-  await opened('Get started', 'Concepts');
-  const concepts = group('/concepts').getByRole('button', {
-    name: 'Concepts',
+  await opened('Get started', 'Writing pages');
+  const writing = group('/writing').getByRole('button', {
+    name: 'Writing pages',
     exact: true
   });
-  await concepts.click();
-  assert.equal(await concepts.getAttribute('data-state'), 'open');
+  await writing.click();
+  assert.equal(await writing.getAttribute('data-state'), 'open');
   // Arrival by a link inside another group opens that group, and only it.
-  await group('/concepts').locator('a[href^="/concepts/"]').first().click();
-  await page.waitForURL((url) => url.pathname.startsWith('/concepts/'));
-  await opened('Concepts', 'Get started');
+  await group('/writing').locator('a[href^="/writing/"]').first().click();
+  await page.waitForURL((url) => url.pathname.startsWith('/writing/'));
+  // The URL moves before the page has loaded, and the click above already
+  // opened this group: only the marked entry says the reader has arrived.
+  await group('/writing')
+    .locator('a[aria-current="page"][href^="/writing/"]')
+    .waitFor();
+  await opened('Writing pages', 'Get started');
   // The back button is an arrival too.
   await page.goBack();
   await page.waitForURL(
     (url) => url.pathname === '/getting-started/installation'
   );
-  await opened('Get started', 'Concepts');
+  await opened('Get started', 'Writing pages');
   // A reader who folded the current group and moves on inside it arrives in
   // it again, so it opens again.
   await group('/getting-started')
@@ -772,12 +782,20 @@ try {
   await picker.waitFor();
   assert.equal(await page.locator('[data-duxt-sidebar-group]').count(), 0);
   await picker.click();
-  await page.getByRole('menuitem', { name: 'Concepts', exact: true }).click();
-  await page.waitForURL((url) => url.pathname.startsWith('/concepts'));
+  await page
+    .getByRole('menuitem', { name: 'Writing pages', exact: true })
+    .click();
+  // The section's URL is a redirect to its first page, so the server answers
+  // and the fixture's mode has to be asked for again.
+  await page.waitForURL((url) => url.pathname.startsWith('/writing/'));
+  await page.goto(
+    `${origin}${new URL(page.url()).pathname}?fixture-sidebar=picker`
+  );
+  await hydrated(page);
   await page.waitForFunction(() =>
     document
       .querySelector('[data-duxt-section-picker]')
-      ?.textContent?.includes('Concepts')
+      ?.textContent?.includes('Writing pages')
   );
   await page.goto(`${origin}/reference/configuration?fixture-sidebar=fixed`);
   await hydrated(page);
@@ -798,7 +816,9 @@ try {
   );
   // Without `sections` the folders are the groups, and `collapsible: false`
   // opens them the same way.
-  await page.goto(`${origin}/reference/configuration?fixture-sidebar=folders`);
+  await page.goto(
+    `${origin}/checkout/reference/configuration?fixture-sidebar=folders`
+  );
   await hydrated(page);
   const top = '[data-duxt-sidebar-tree] > div > ul > li';
   await page
@@ -866,8 +886,7 @@ try {
       .isVisible(),
     'Without the sidebar version the footer keeps its line'
   );
-  // With a picker, a single-page section keeps search and the version in the
-  // header. With groups the tree is the same on every page, and so is its head.
+  // With a picker, a single-page section keeps search in the header. With groups the tree is the same on every page, and so is its head.
   for (const [mode, inHeader] of [
     ['single', 1],
     ['single-groups', 0]
@@ -1582,6 +1601,9 @@ try {
   console.log(
     'Edition search: scoped to PHP, others counted, the toggle finds Go.'
   );
+
+  await checkPostHog(browser, origin);
+  await checkConsent(browser, origin);
 } catch (error) {
   if (server.stderr().trim())
     console.error(server.stderr().trim().slice(-4000));

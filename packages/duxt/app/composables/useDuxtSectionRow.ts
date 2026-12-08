@@ -23,26 +23,37 @@ export function useDuxtSectionRow() {
     sectionsForPath(duxt.sections ?? [], duxt.resolvedSources ?? [], path.value)
   );
 
+  /** The decision logs no entry holds, each a section of its own (#265). */
+  const logs = computed(() =>
+    decisionLogSections(scoped.value, navigation.value)
+  );
+
+  /** The path to look the current section up by, see `sectionLookupPath`. */
+  const lookup = computed(() =>
+    sectionLookupPath(navigation.value, path.value)
+  );
+
   /**
    * AND ONLY THOSE THIS EDITION HAS — see `sectionsInEdition`. Read from the
    * same navigation the sidebar and the header already load, so it costs no
    * query of its own.
    */
-  const sections = computed(() =>
-    sectionsInEdition(
+  const sections = computed(() => [
+    ...sectionsInEdition(
       scoped.value,
       duxt.resolvedSources ?? [],
       path.value,
       navigation.value
-    )
-  );
+    ),
+    ...logs.value
+  ]);
 
   // From the unfiltered list: the page being read exists, so its own entry is
   // never one the edition lacks, and the header must not move while the tree
   // is still loading.
   const visible = computed(() =>
-    scoped.value.some((section) =>
-      menuTargets(section).some((to) => path.value.startsWith(to))
+    [...scoped.value, ...logs.value].some((section) =>
+      menuTargets(section).some((to) => lookup.value.startsWith(to))
     )
   );
 
@@ -64,5 +75,5 @@ export function useDuxtSectionRow() {
    */
   const headerOffset = computed(() => (visible.value ? '6.5rem' : '3.75rem'));
 
-  return { sections, visible, headerOffset };
+  return { sections, logs, lookup, visible, headerOffset };
 }

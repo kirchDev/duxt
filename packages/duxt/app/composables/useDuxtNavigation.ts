@@ -28,7 +28,9 @@ import {
 const useNavigationSource = () =>
   useState('duxt-navigation-source', () => ({
     base: 'docs' as DuxtCollectionName,
-    translation: 'docs' as DuxtCollectionName
+    translation: 'docs' as DuxtCollectionName,
+    prefix: '',
+    decisionLog: undefined as DuxtDecisionLog | false | undefined
   }));
 
 /**
@@ -62,7 +64,8 @@ const handler = async (): Promise<ContentNavigationItem[]> => {
   // composable: `useDuxtConfig()` sat under it once, threw E1001 on every
   // request, and the handler's error left every page without a sidebar.
   // `tests/async-data-context.test.ts` holds that line.
-  const { base, translation } = useNavigationSource().value;
+  const { base, translation, prefix, decisionLog } =
+    useNavigationSource().value;
 
   const tree = await queryCollectionNavigation(base as DuxtCollectionArg, [
     'icon',
@@ -85,7 +88,11 @@ const handler = async (): Promise<ContentNavigationItem[]> => {
   const named = applyFolderMeta(titleFoldersFromIndex(tree), baseFolders);
   const navigable = orderedNavigation(named);
 
-  if (translation === base) return navigable;
+  // Last, on the finished titles: the log takes its folder's.
+  const folded = (items: ContentNavigationItem[]) =>
+    foldDecisionLogs(items, decisionLog, prefix);
+
+  if (translation === base) return folded(navigable);
 
   const translated = (await queryCollection(translation as DuxtCollectionArg)
     .select('path', 'title', 'description', 'icon')
@@ -96,21 +103,23 @@ const handler = async (): Promise<ContentNavigationItem[]> => {
     icon?: string;
   }[];
 
-  return applyFolderMeta(
+  return folded(
     applyFolderMeta(
-      titleFoldersFromIndex(
-        overlayTranslations(
-          navigable,
-          new Map(
-            translated
-              .filter((page) => !isNavigationMeta(page.path))
-              .map((page) => [page.path, page])
+      applyFolderMeta(
+        titleFoldersFromIndex(
+          overlayTranslations(
+            navigable,
+            new Map(
+              translated
+                .filter((page) => !isNavigationMeta(page.path))
+                .map((page) => [page.path, page])
+            )
           )
-        )
+        ),
+        baseFolders
       ),
-      baseFolders
-    ),
-    folderMeta(translated.filter((page) => isNavigationMeta(page.path)))
+      folderMeta(translated.filter((page) => isNavigationMeta(page.path)))
+    )
   );
 };
 
@@ -121,14 +130,17 @@ const handler = async (): Promise<ContentNavigationItem[]> => {
  * one cache entry, and neither may two languages of one.
  */
 export function useDuxtNavigation() {
-  const { collection, baseCollection } = useDuxtCollection();
+  const duxt = useDuxtConfig();
+  const { collection, baseCollection, source: served } = useDuxtCollection();
   const source = useNavigationSource();
 
   // Kept in step before every fetch, including the ones `watch` triggers.
   watchEffect(() => {
     source.value = {
       base: baseCollection.value,
-      translation: collection.value
+      translation: collection.value,
+      prefix: served.value?.prefix ?? '',
+      decisionLog: duxt.decisionLog
     };
   });
 

@@ -226,7 +226,7 @@ export default defineNitroPlugin((nitro) => {
       }
     });
   });
-  nitro.hooks.hook('afterResponse', async (event) => {
+  async function finish(event: H3Event) {
     try {
       // Sitemap SWR writes run in waitUntil after the response body is ready.
       const pending = event.context.nitro?._waitUntilPromises;
@@ -240,6 +240,16 @@ export default defineNitroPlugin((nitro) => {
       release.get(event)?.();
       release.delete(event);
     }
+  }
+  nitro.hooks.hook('afterResponse', finish);
+  // h3 skips `afterResponse` for an error Nitro's handler has answered, every 404
+  // included. Such a reader ends with its response instead: kept, it would hold
+  // the next activation, and with it every later request, forever.
+  nitro.hooks.hook('error', (_error, { event }) => {
+    if (!event || !release.has(event)) return;
+    const { res } = event.node;
+    if (res.closed) void finish(event);
+    else res.once('close', () => void finish(event));
   });
   nitro.h3App.stack.unshift({
     route: '/',

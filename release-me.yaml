@@ -65,3 +65,19 @@ components:
       - path: packages/duxt-tfplugindocs/package.json
         updater: json
         key: version
+  duxt-posthog:
+    path: packages/duxt-posthog
+    tag-prefix: duxt-posthog@v
+    initial-version: 0.1.0
+    files:
+      - path: packages/duxt-posthog/package.json
+        updater: json
+        key: version
+  duxt-consent:
+    path: packages/duxt-consent
+    tag-prefix: duxt-consent@v
+    initial-version: 0.1.0
+    files:
+      - path: packages/duxt-consent/package.json
+        updater: json
+        key: version

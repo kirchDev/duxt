@@ -3,7 +3,6 @@ title: Tracer la limite du cœur à ce que tout site possède
 description: Une fonctionnalité quitte le cœur pour ses propres dépendances ou un format que seuls certains sites lisent, jamais pour sa taille.
 status: accepted
 date: 2026-12-02
-navigation: false
 ---
 
 ## Contexte

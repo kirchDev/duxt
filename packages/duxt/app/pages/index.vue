@@ -36,11 +36,10 @@ const actionTarget = (action: DuxtResolved<DuxtAction>) =>
 const landing = computed(() => duxt.landing);
 
 /**
- * CONTAINED UNLESS THE SITE SAYS WIDE (#222). A site that sets
- * `--duxt-container-width: none` wants its docs wide, not its hero: the
- * preview frame alone came to over 2,500 px. The attribute sits on <html> so
- * the header, every band and the footer agree; `duxt.css` puts the layer's
- * default width back under it, and only where the site's value is `none`.
+ * CONTAINED UNLESS THE SITE SAYS WIDE (#222). The docs span the window, the
+ * hero does not: the preview frame alone came to over 2,500 px. The attribute
+ * sits on <html> so the header, every band and the footer agree; `duxt.css`
+ * sets 90rem under it, unless the site chose a length of its own.
  */
 useHead({
   htmlAttrs: {
@@ -49,26 +48,6 @@ useHead({
     )
   }
 });
-
-/**
- * The install command, highlighted on the SERVER for the reason the
- * package-manager block does it there: Shiki is the single biggest thing that
- * could end up in the client bundle, and a line of shell does not need it
- * twice.
- */
-const command = computed(() => landing.value?.command);
-const { data: highlightedCommand } = await useAsyncData(
-  () => `landing-command-${command.value ?? ''}`,
-  () =>
-    command.value ? highlightCode(command.value, 'bash') : Promise.resolve(''),
-  { watch: [command] }
-);
-
-// The icon alone is a 3.5 rem change under the reader's own cursor, which is
-// exactly where they are not looking after a click. The toast is the
-// confirmation; the icon is what stays for the two seconds after it.
-const { copied, copy } = useDuxtCopy();
-const copyCommand = () => copy(command.value);
 
 /**
  * The badge, in either of its two shapes. A string is the label and nothing
@@ -264,40 +243,11 @@ defineOgImage('Duxt', {
           </UiButton>
         </div>
 
-        <!-- The command, if there is one. A <button> around the whole line
-             rather than an icon beside it: the line is not selectable text in
-             any useful sense on a phone, and the target should be what the
-             reader is looking at. -->
-        <div v-if="command" class="mt-8 flex justify-center">
-          <button
-            type="button"
-            class="group flex max-w-full cursor-pointer items-center gap-3 rounded-lg border bg-muted/40 px-4 py-2.5 font-mono text-sm transition-colors hover:bg-muted"
-            :aria-label="
-              copied ? $t('duxt.code.copied') : $t('duxt.code.copyCommand')
-            "
-            @click="copyCommand"
-          >
-            <span aria-hidden="true" class="text-muted-foreground select-none"
-              >$</span
-            >
-            <!-- A shell command does not turn round with the interface, so
-                 it declares its own direction and aligns to the start of THAT
-                 — which is the left, in either locale. -->
-            <span
-              v-if="highlightedCommand"
-              dir="ltr"
-              class="min-w-0 overflow-x-auto text-start [&_pre]:bg-transparent!"
-              v-html="highlightedCommand"
-            />
-            <span v-else dir="ltr" class="min-w-0 overflow-x-auto text-start">{{
-              command
-            }}</span>
-            <Icon
-              :name="copied ? 'lucide:check' : 'lucide:copy'"
-              class="size-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground"
-            />
-          </button>
-        </div>
+        <DuxtLandingCommand
+          v-if="landing?.command"
+          :command="landing.command"
+          class="mt-8"
+        />
 
         <!-- THE NUMBERS. A <dl>, because that is what a value and the words
              naming it are — and it is what puts "7" and "locales" in one entry

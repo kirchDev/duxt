@@ -1,6 +1,8 @@
 <script setup lang="ts">
 const duxt = useDuxtConfig();
 const localeLink = useDuxtLink();
+const { t } = useI18n();
+const consent = useDuxtConsent();
 
 /**
  * The layer's own line, in the middle.
@@ -34,7 +36,9 @@ const sidebarFoot = inject(duxtSidebarFootKey, undefined);
  * column's gap would draw a blank line under the attribution for links that do
  * not exist.
  */
-const legal = computed(() => duxt.footer?.legal ?? []);
+const legal = computed(() =>
+  duxtLegalLinks(duxt.legal, duxt.footer?.legal, (key) => t(key))
+);
 </script>
 
 <template>
@@ -117,7 +121,7 @@ const legal = computed(() => duxt.footer?.legal ?? []);
            a change to the desktop layout and not this one's to make. -->
       <div
         class="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 sm:flex-1 sm:basis-0 sm:justify-end"
-        :class="{ 'max-sm:hidden': !legal.length }"
+        :class="{ 'max-sm:hidden': !legal.length && !consent.connected.value }"
       >
         <NuxtLink
           v-for="link in legal"
@@ -129,6 +133,14 @@ const legal = computed(() => duxt.footer?.legal ?? []);
         >
           {{ link.label }}
         </NuxtLink>
+        <button
+          v-if="consent.connected.value"
+          type="button"
+          class="cursor-pointer transition-colors hover:text-foreground"
+          @click="consent.open()"
+        >
+          {{ $t('duxt.footer.consent') }}
+        </button>
       </div>
     </div>
   </footer>

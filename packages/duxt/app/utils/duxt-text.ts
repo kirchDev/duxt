@@ -105,6 +105,60 @@ export function resolveDuxtText(
   return value;
 }
 
+/** The texts of a written terminal session. `command` and `prompt` are not. */
+const TERMINAL_TEXT_KEYS = new Set([
+  'answer',
+  'confirm',
+  'frames',
+  'message',
+  'multiselect',
+  'output',
+  'select'
+]);
+
+/**
+ * The steps of `terminal`, whose texts sit under keys that mean something else
+ * elsewhere and partly in lists. `pick` names an option as any of its languages
+ * spells it, so a translated list does not need a translated choice.
+ */
+function resolveTerminalSteps(
+  steps: unknown[],
+  locale: string,
+  lookup: DuxtTextLookup
+): unknown[] {
+  const text = (value: unknown) => resolveDuxtText(value, locale, lookup);
+  const each = (value: unknown) =>
+    Array.isArray(value) ? value.map(text) : text(value);
+
+  return steps.map((step) => {
+    if (!step || typeof step !== 'object') return step;
+    const raw = step as Record<string, unknown>;
+    const options = raw.select ?? raw.multiselect;
+    const pick = (value: unknown) => {
+      const option = (Array.isArray(options) ? options : []).find(
+        (candidate) =>
+          candidate &&
+          typeof candidate === 'object' &&
+          Object.values(candidate).includes(value)
+      );
+      return text(option ?? value);
+    };
+
+    return Object.fromEntries(
+      Object.entries(raw).map(([key, value]) => [
+        key,
+        key === 'pick'
+          ? Array.isArray(value)
+            ? value.map(pick)
+            : pick(value)
+          : TERMINAL_TEXT_KEYS.has(key)
+            ? each(value)
+            : value
+      ])
+    );
+  });
+}
+
 /** The same, over a whole config tree: only the keys above are touched. */
 export function resolveDuxtTexts<T>(
   node: T,
@@ -121,6 +175,11 @@ export function resolveDuxtTexts<T>(
 
   const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(node)) {
+    if (key === 'terminal' && Array.isArray(value)) {
+      result[key] = resolveTerminalSteps(value, locale, lookup);
+      continue;
+    }
+
     // A text key may carry a structure instead — `badge` takes either a text or
     // a whole badge — so the value decides, not the key alone.
     result[key] =

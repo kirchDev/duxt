@@ -3,7 +3,6 @@ title: Release the packages on one version line
 description: The layer and its companion layers share one linked version line and one release pull request; only changed packages release.
 status: accepted
 date: 2026-12-07
-navigation: false
 ---
 
 Partly supersedes

@@ -72,7 +72,7 @@
  */
 @layer {
   :root {
-    --duxt-container-width: 90rem;
+    --duxt-container-width: none;
     --radius: 0.625rem;
     --background: oklch(1 0 0);
     --foreground: oklch(0.145 0 0);
@@ -112,6 +112,14 @@
     --warning-foreground: oklch(0.145 0 0);
     --info: oklch(0.62 0.16 244);
     --info-foreground: oklch(0.145 0 0);
+    /* Coloured terminal output. Each is text on --background, and the surface
+       under --background-coloured text where a command sets a background. */
+    --terminal-red: oklch(0.53 0.2 27);
+    --terminal-green: oklch(0.5 0.13 149);
+    --terminal-yellow: oklch(0.52 0.11 75);
+    --terminal-blue: oklch(0.52 0.17 255);
+    --terminal-magenta: oklch(0.52 0.2 325);
+    --terminal-cyan: oklch(0.51 0.09 210);
   }
 
   .dark {
@@ -142,6 +150,12 @@
     --warning-foreground: oklch(0.145 0 0);
     --info: oklch(0.7 0.14 244);
     --info-foreground: oklch(0.145 0 0);
+    --terminal-red: oklch(0.72 0.17 22);
+    --terminal-green: oklch(0.78 0.16 149);
+    --terminal-yellow: oklch(0.83 0.14 85);
+    --terminal-blue: oklch(0.74 0.13 250);
+    --terminal-magenta: oklch(0.76 0.16 325);
+    --terminal-cyan: oklch(0.81 0.1 205);
   }
 }
 
@@ -172,6 +186,12 @@
   --color-warning-foreground: var(--warning-foreground);
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
+  --color-terminal-red: var(--terminal-red);
+  --color-terminal-green: var(--terminal-green);
+  --color-terminal-yellow: var(--terminal-yellow);
+  --color-terminal-blue: var(--terminal-blue);
+  --color-terminal-magenta: var(--terminal-magenta);
+  --color-terminal-cyan: var(--terminal-cyan);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -208,19 +228,26 @@
    announcements, the layouts, the landing bands and the footer all stop at it.
    A consumer redefines it in their own stylesheet like any other token (#200).
 
-   `none` is the wide layout. The shells then span the window, which already
+   `none`, the default, is the wide layout. The shells then span the window, which already
    puts the sidebar at the left edge; the rules below finish it where the
    browser supports style queries on custom properties: the sidebar gets a
    divider, and the page's own columns move the contents to the right edge
    while the text keeps its reading width between them. A browser without
-   style queries keeps the text and contents centred together, which is the
-   default shape inside a wider frame. The value itself sits with the other
+   style queries keeps the text and contents centred together inside the
+   wider frame. The value itself sits with the other
    tokens in the anonymous layer above, so a consumer's override wins. */
-/* The landing page stays at the layer's default width under a wide site,
-   unless `duxt.landing.wide` (#222). Queried on <body>, whose container is
-   <html>: only `none` is undone, so a site that chose a length keeps it on
-   the landing page too. A browser without style queries leaves the landing
-   page as wide as the site. `90rem` is the default in the token layer above. */
+/* The landing page is contained at 90rem unless `duxt.landing.wide` (#222).
+   For the default that needs no style query: the token itself is 90rem there,
+   in a layer like the one above, so a site's own width still wins. The query
+   after it catches a site that writes `none` itself; a browser without style
+   queries shows that site's landing page as wide as the docs. Queried on
+   <body>, whose container is <html>: a site that chose a length keeps it. */
+@layer {
+  [data-duxt-landing='contained'] {
+    --duxt-container-width: 90rem;
+  }
+}
+
 @container style(--duxt-container-width: none) {
   [data-duxt-landing='contained'] body {
     --duxt-container-width: 90rem;
@@ -228,7 +255,7 @@
 }
 
 /* `duxt.landing.wide` widens the landing page on its own, whatever width the
-   docs use — the stock `90rem` included (review of #222, round 1). */
+   docs use (review of #222, round 1). */
 [data-duxt-landing='wide'] body {
   --duxt-container-width: none;
 }

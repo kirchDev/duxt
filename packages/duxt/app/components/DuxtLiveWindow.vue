@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { DuxtPlayback } from '@duxt/composables/useDuxtPlayback';
+
 /**
  * A page of this site, framed as a browser window and operable — the reader
  * scrolls it, opens its navigation and flips its theme without leaving the
@@ -18,9 +20,12 @@
  *    same-origin, so its location is readable — but the site inside it is a Nuxt
  *    app, and a client-side route change fires no `load` on the element.
  *
- * TABS ARE PAGES, NOT PANES. One frame, one page loaded at a time: four frames
- * behind a tab bar would be four copies of the application booting for a band
- * the reader sees one quarter of.
+ * PAGE TABS SHARE ONE FRAME, one page loaded at a time: four frames behind a
+ * tab bar would be four copies of the application booting for a band the reader
+ * sees one quarter of.
+ *
+ * A TERMINAL TAB IS A PANE OF ITS OWN, rendered with the page: its text belongs
+ * in the HTML whichever tab is showing.
  */
 const props = withDefaults(
   defineProps<{
@@ -59,8 +64,35 @@ const active = ref(0);
 const tabs = computed(() => props.tabs ?? []);
 const current = computed(() => tabs.value[active.value] ?? tabs.value[0]);
 
+type PageTab = DuxtResolved<DuxtDemoPageTab>;
+type TerminalTab = DuxtResolved<DuxtDemoTerminalTab>;
+const isPage = (tab?: PageTab | TerminalTab): tab is PageTab =>
+  Boolean(tab && 'to' in tab);
+
+const terminal = computed(() =>
+  current.value && !isPage(current.value) ? current.value : undefined
+);
+const playbacks = shallowReactive<Record<number, DuxtPlayback>>({});
+
+/**
+ * The page tab shown last. The frame stays on it behind a terminal, and there
+ * is no frame before the first one is shown.
+ */
+const page = shallowRef<number>();
+watch(
+  [active, tabs],
+  () => {
+    if (isPage(current.value)) page.value = tabs.value.indexOf(current.value);
+  },
+  { immediate: true }
+);
+const framed = computed(() => !tabs.value.length || page.value !== undefined);
+
 /** Where the frame is pointed, in the reader's own language. */
-const target = computed(() => localeLink(current.value?.to ?? '/'));
+const target = computed(() => {
+  const tab = tabs.value[page.value ?? -1];
+  return localeLink(isPage(tab) ? tab.to : '/');
+});
 
 const root = useTemplateRef<HTMLElement>('root');
 const frame = useTemplateRef<HTMLIFrameElement>('frame');
@@ -98,6 +130,8 @@ function readFrameLocation() {
 function select(index: number) {
   if (index === active.value) return;
   active.value = index;
+  // A terminal leaves the frame alone, and so does coming back to its page.
+  if (!isPage(tabs.value[index]) || index === page.value) return;
   loading.value = true;
   // The bar would otherwise keep printing the page we just navigated away
   // from, for as long as the new one takes to answer.
@@ -118,7 +152,7 @@ function select(index: number) {
  */
 useHead(() => ({
   link:
-    props.prefetch && props.live
+    props.prefetch && props.live && framed.value
       ? [{ rel: 'prefetch', as: 'document', href: target.value }]
       : []
 }));
@@ -180,6 +214,7 @@ const title = computed(
 <template>
   <div
     ref="root"
+    data-duxt-window
     class="overflow-hidden rounded-xl border bg-background shadow-sm"
   >
     <!-- The window's own frame. The address bar is a <div>, not an input: it
@@ -195,12 +230,20 @@ const title = computed(
         <span class="size-2.5 rounded-full bg-muted-foreground/30" />
       </div>
 
+      <div
+        v-if="terminal"
+        class="flex min-w-0 flex-1 items-center justify-center gap-2 px-3 py-1 font-mono text-xs text-muted-foreground"
+      >
+        <Icon name="lucide:terminal" class="size-3 shrink-0 opacity-60" />
+        <span class="truncate">{{ terminal.title ?? terminal.label }}</span>
+      </div>
+
       <!-- One fixed width, centred: a bar sized to its text grows and shrinks
            on every navigation inside the frame, which reads as the frame
            jittering rather than as a URL changing. The status icon sits where a
            browser puts its padlock — leftmost, always there, so the URL never
            shifts when it changes. -->
-      <div class="flex min-w-0 flex-1 justify-center">
+      <div v-else class="flex min-w-0 flex-1 justify-center">
         <div
           class="flex w-full max-w-md items-center gap-2 rounded-md bg-background/70 px-3 py-1 font-mono text-xs text-muted-foreground"
         >
@@ -217,9 +260,11 @@ const title = computed(
         </div>
       </div>
 
+      <DuxtTerminalControls v-if="terminal" :playback="playbacks[active]" />
+
       <!-- The way out of the frame. A page read inside a 30 rem window is a
            demonstration; at some point the reader wants the real one. -->
-      <UiButton as-child size="sm" variant="ghost" class="shrink-0">
+      <UiButton v-else as-child size="sm" variant="ghost" class="shrink-0">
         <NuxtLink :to="path">
           <Icon name="lucide:external-link" class="size-3.5" />
           <span class="sr-only sm:not-sr-only">
@@ -237,16 +282,18 @@ const title = computed(
          NOT BELOW `sm`. On a phone the strip was a second navigation bar
          stacked over the framed site's own header, eating a window that is
          already short — and the page inside has its own menu for getting to
-         every one of those pages. -->
+         every one of those pages. A terminal has no menu, so with one among
+         the tabs the strip stays. -->
     <div
       v-if="tabs.length > 1"
       role="tablist"
       :aria-label="$t('duxt.defaults.landing.demoTitle')"
-      class="hidden gap-1 overflow-x-auto border-b bg-muted/30 px-2 py-1.5 sm:flex"
+      class="gap-1 overflow-x-auto border-b bg-muted/30 px-2 py-1.5 sm:flex"
+      :class="tabs.every(isPage) ? 'hidden' : 'flex'"
     >
       <button
         v-for="(tab, index) in tabs"
-        :key="tab.to"
+        :key="index"
         type="button"
         role="tab"
         :aria-selected="index === active"
@@ -271,7 +318,28 @@ const title = computed(
       class="relative @container h-[44rem] max-lg:h-[36rem] max-sm:h-[28rem]"
       :style="height ? { height } : undefined"
     >
-      <ClientOnly v-if="live">
+      <template v-for="(tab, index) in tabs" :key="index">
+        <div v-if="!isPage(tab)" v-show="index === active" class="h-full">
+          <DuxtTerminalRecording
+            v-if="'cast' in tab"
+            :cast="tab.cast"
+            :title="tab.title ?? tab.label"
+            :speed="tab.speed"
+            :max-pause="tab.maxPause"
+            :loop="tab.loop"
+            @ready="playbacks[index] = $event"
+          />
+          <DuxtTerminalText
+            v-else
+            :steps="tab.terminal"
+            :title="tab.title ?? tab.label"
+            :loop="tab.loop"
+            @ready="playbacks[index] = $event"
+          />
+        </div>
+      </template>
+
+      <ClientOnly v-if="live && framed">
         <!-- `:key` on the target, so a tab change REPLACES the element rather
              than repointing it: repointing an iframe pushes an entry onto the
              browser's own history, and the reader's back button then walks the
@@ -282,6 +350,7 @@ const title = computed(
              in front of that decision. -->
         <iframe
           v-if="visible"
+          v-show="!terminal"
           :key="target"
           ref="frame"
           :src="target"
@@ -306,7 +375,7 @@ const title = computed(
         leave-active-class="transition-opacity duration-500"
       >
         <div
-          v-if="loading || !live"
+          v-if="!terminal && (loading || !live)"
           class="absolute inset-0 overflow-hidden bg-background"
           :class="live ? 'pointer-events-none' : ''"
           :aria-hidden="live ? 'true' : undefined"

@@ -64,6 +64,11 @@ export default defineAppConfig({
     // the layer; this site turns it on so the route is exercised.
     feed: { path: '/adr', title: 'duxt — decisions' },
 
+    // Nobody needs the decisions to use duxt, so they stand with the other
+    // pages about the project. A release without that section shows them on
+    // their own.
+    decisionLog: { section: 'about' },
+
     // Written out in full, both entries: `mergeDuxtConfig` REPLACES an array
     // rather than merging into it, so naming `navigation` at all means naming
     // every entry. The layer ships only the generic Docs entry; the Resources
@@ -168,10 +173,7 @@ export default defineAppConfig({
       { label: 'Demo', to: '/demo', icon: 'lucide:flask-conical' }
     ],
 
-    // One long tree with a bold group per section, rather than a picker:
-    // the chapters are a reading order, and a reader sees where each one
-    // sits beside the others (#196).
-    sidebar: { sections: 'groups', pageIcons: false },
+    sidebar: { pageIcons: false },
 
     // THE DOCUMENTATION SOURCE'S OWN ROW, and it is written out because the
     // layer's default row assumes the section names it ships. These are this
@@ -313,8 +315,7 @@ export default defineAppConfig({
         to: '/reference',
         icon: 'lucide:list'
       },
-      // The project itself comes last. Both are listed because a page outside
-      // every section loses the groups, the breadcrumb and the lit Docs entry.
+      // The project itself comes last, its decisions included (`decisionLog`).
       {
         label: {
           'en-GB': 'About duxt',
@@ -325,17 +326,6 @@ export default defineAppConfig({
         },
         to: '/about',
         icon: 'lucide:heart'
-      },
-      {
-        label: {
-          'en-GB': 'Decisions',
-          'de-DE': 'Entscheidungen',
-          'es-ES': 'Decisiones',
-          'fr-FR': 'Décisions',
-          'pt-PT': 'Decisões'
-        },
-        to: '/adr',
-        icon: 'lucide:gavel'
       },
 
       // THE SECOND SOURCE'S OWN PART, in the same list — the row is filtered by
@@ -1050,7 +1040,30 @@ export default defineAppConfig({
       // How a reader installs the layer. The layer ships none — it does not
       // know what a consumer's project is called — so duxt's own site is where
       // duxt's own command belongs.
-      command: 'npx nuxi@latest init -t github:kirchDev/duxt-starter',
+      //
+      // `pm` is the name the docs' install blocks remember their manager under,
+      // so the pick holds there too.
+      command: {
+        sync: 'pm',
+        choices: [
+          {
+            label: 'pnpm',
+            command: 'pnpm dlx nuxi@latest init -t github:kirchDev/duxt-starter'
+          },
+          {
+            label: 'npm',
+            command: 'npx nuxi@latest init -t github:kirchDev/duxt-starter'
+          },
+          {
+            label: 'yarn',
+            command: 'yarn dlx nuxi@latest init -t github:kirchDev/duxt-starter'
+          },
+          {
+            label: 'bun',
+            command: 'bunx nuxi@latest init -t github:kirchDev/duxt-starter'
+          }
+        ]
+      },
 
       actions: [
         {
@@ -2338,35 +2351,13 @@ Creates and manages an Acme widget.
       ]
     },
 
+    legal: {
+      imprint: 'https://kirch.dev/impressum',
+      privacyPolicy: 'https://kirch.dev/datenschutz'
+    },
+
     footer: {
-      copyright: `© ${new Date().getFullYear()} IT-Dienstleistungen Titus Kirch`,
-      // The footer is where the record form earns its keep: two labels a
-      // German company must show, needed in every language the site serves,
-      // and not worth a locale file each.
-      legal: [
-        {
-          label: {
-            'en-GB': 'Legal notice',
-            'de-DE': 'Impressum',
-            'es-ES': 'Aviso legal',
-            'fr-FR': 'Mentions légales',
-            'pt-PT': 'Informação legal'
-          },
-          to: 'https://kirch.dev/impressum',
-          external: true
-        },
-        {
-          label: {
-            'en-GB': 'Privacy',
-            'de-DE': 'Datenschutz',
-            'es-ES': 'Privacidad',
-            'fr-FR': 'Confidentialité',
-            'pt-PT': 'Privacidade'
-          },
-          to: 'https://kirch.dev/datenschutz',
-          external: true
-        }
-      ]
+      copyright: `© ${new Date().getFullYear()} IT-Dienstleistungen Titus Kirch`
     }
   }
 });

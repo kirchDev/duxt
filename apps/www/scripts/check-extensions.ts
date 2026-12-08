@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { checkComparison } from './comparison-fixture.ts';
 import { checkWikiFixtures, WIKI_ROUTES } from './wiki-fixture.ts';
 import {
   readFileSync,
@@ -15,6 +16,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { startBuiltServer } from './built-server.ts';
+import { checkTerminals } from './terminal-fixture.ts';
+import { checkInstallChoice } from './install-choice-check.ts';
+import { checkTabIcons } from './tab-icons-check.ts';
 import { ensureFullHistory } from './full-history.ts';
 
 const site = fileURLToPath(new URL('..', import.meta.url));
@@ -307,14 +311,59 @@ try {
   await page.locator('[data-page-type-template="category"]').waitFor();
   await page.getByRole('link', { name: 'Open article', exact: true }).click();
   await page.locator('[data-page-type-template="article"]').waitFor();
+  // A moved page: only the server knows where `/getting-started` went.
   await page.getByRole('link', { name: 'Open docs', exact: true }).click();
   await page
     .getByRole('heading', { name: 'Introduction', exact: true })
     .waitFor();
+  assert.equal(new URL(page.url()).pathname, '/getting-started/introduction');
   assert.equal(
     await page.locator('[data-page-type-layout="fixture"]').count(),
     0
   );
+  // The video embeds, answered here: the check never contacts a provider.
+  const requested: string[] = [];
+  await page.route(/youtube|vimeo/, (route) => {
+    requested.push(route.request().url());
+    return route.fulfill({ contentType: 'text/html', body: 'video' });
+  });
+  await page.setViewportSize({ width: 412, height: 800 });
+  await page.goto(`${origin}/page-types/videos`);
+  await hydrated(page);
+  for (const [provider, src] of [
+    ['youtube', 'https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ?start=10'],
+    ['vimeo', 'https://player.vimeo.com/video/1084537?dnt=1']
+  ] as const) {
+    const frame = page.locator(`[data-duxt-video="${provider}"]`);
+    await frame.scrollIntoViewIfNeeded();
+    assert.equal(await frame.getAttribute('src'), src);
+    const box = await frame.boundingBox();
+    assert.ok(
+      box && box.x >= 0 && box.x + box.width <= 412,
+      `${provider} fits a phone: ${JSON.stringify(box)}`
+    );
+    assert.ok(
+      Math.abs(box.width / box.height - 16 / 9) < 0.05,
+      `${provider} keeps 16:9: ${JSON.stringify(box)}`
+    );
+  }
+  assert.ok(requested.length > 0, 'The frames load once they are in view');
+  assert.ok(
+    requested.every((url) => /youtube-nocookie\.com|player\.vimeo/.test(url)),
+    `Only the embeds are requested: ${requested.join(', ')}`
+  );
+  const videoMarkdown = await (
+    await fetch(`${origin}/page-types/videos.md`)
+  ).text();
+  assert.match(
+    videoMarkdown,
+    /\[Big Buck Bunny on YouTube\]\(https:\/\/www\.youtube\.com\/watch\?v=aqz-KE-bpKQ&t=10s\)/
+  );
+  assert.doesNotMatch(videoMarkdown, /::(?:youtube|vimeo)/);
+  await checkTerminals(browser, origin);
+  await checkTabIcons(browser, origin);
+  await checkInstallChoice(browser, origin);
+  await checkComparison(origin, page);
   await browser.close();
   browser = undefined;
 

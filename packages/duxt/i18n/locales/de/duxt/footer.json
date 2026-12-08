@@ -1,7 +1,13 @@
 {
   "duxt": {
     "footer": {
-      "poweredBy": "Läuft mit"
+      "poweredBy": "Läuft mit",
+      "legal": {
+        "imprint": "Impressum",
+        "privacyPolicy": "Datenschutz",
+        "terms": "Nutzungsbedingungen"
+      },
+      "consent": "Datenschutzeinstellungen"
     }
   }
 }

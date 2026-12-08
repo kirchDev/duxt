@@ -35,5 +35,5 @@ it('defines the token with the other tokens, where a consumer outranks it', () =
   );
   const layer = /@layer \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? '';
 
-  expect(layer).toMatch(/--duxt-container-width:\s*90rem;/);
+  expect(layer).toMatch(/--duxt-container-width:\s*none;/);
 });

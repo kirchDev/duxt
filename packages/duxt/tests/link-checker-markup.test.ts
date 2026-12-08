@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { resolveDocumentationPath } from '../app/utils/documentation-link';
+import { duxtLegalLinks } from '../app/utils/legal-links';
 import {
   relativeSiteLink,
   isAbsoluteHttpLink
@@ -128,6 +129,10 @@ function component(
     useI18n: () => ({ t: (key: string) => key }),
     useDuxtNavigation: async () => ({ data: vue.ref([]) }),
     useDuxtSection: () => ({ items: vue.ref([]) }),
+    useDuxtSectionRow: () => ({
+      logs: vue.ref([]),
+      lookup: vue.ref('/demo/v1/guide')
+    }),
     useDuxtScope: () => ({
       items: vue.ref([]),
       groups: vue.ref([]),
@@ -136,6 +141,7 @@ function component(
       mode: vue.ref('picker'),
       label: vue.ref('')
     }),
+    useDuxtConsent: () => ({ connected: vue.ref(false) }),
     useDuxtSheet: () => ({ open: vue.ref(false), atScope: vue.ref(false) }),
     useDuxtThemeToggle: () => ({ toggle: () => {} }),
     useDuxtVersion: () => ({ switchable: false }),
@@ -147,6 +153,7 @@ function component(
     sectionsInEdition: () => [],
     useDuxtCollection: () => ({ source: vue.ref({ prefix: '/demo/v1' }) }),
     resolveDocumentationPath,
+    duxtLegalLinks,
     relativeSiteLink,
     isAbsoluteHttpLink,
     useSiteConfig: () => ({ url: siteUrl }),

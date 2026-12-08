@@ -1,4 +1,6 @@
 #!/usr/bin/env node
+import { TERMINAL_LANDING, TERMINAL_ROUTE } from './terminal-fixture.ts';
+import { COMPARISON_ROUTE } from './comparison-fixture.ts';
 import { checkWikiFixtures, WIKI_ROUTES } from './wiki-fixture.ts';
 import { checkInfoboxFixtures, INFOBOX_ROUTES } from './infobox-fixture.ts';
 import { WIKI_DEMO_ROUTES } from './wiki-demo.ts';
@@ -67,14 +69,14 @@ const PORT = Number(process.env.OVERFLOW_CHECK_PORT ?? 3127);
 const WIDTHS = [320, 412, 1920, 2560];
 
 /**
- * Both values of `--duxt-container-width` (#200): the site's own `none`, the
- * wide layout, and the layer's default, which the check-only fixture puts back
- * for a request. A token nothing measures at both values is a token whose
+ * Both values of `--duxt-container-width` (#200): the default `none`, the wide
+ * layout, and the centred `90rem`, which the check-only fixture sets for a
+ * request. A token nothing measures at both values is a token whose
  * other value nobody protects.
  */
 const CONTAINERS = [
   { name: 'wide', query: '' },
-  { name: 'default', query: 'fixture-container=default' }
+  { name: 'centred', query: 'fixture-container=90rem' }
 ] as const;
 
 /**
@@ -120,7 +122,23 @@ const ROUTES: { path: string; why: string }[] = [
     path,
     why: 'the published wiki guide’s article facts and category members'
   })),
+  {
+    path: '/demo/changelog/v0.5.0',
+    why: 'a release page: its date and compare link in a row below the title'
+  },
   { path: '/demo/images', why: 'the image fixture: one picture of each shape' },
+  {
+    path: TERMINAL_ROUTE,
+    why: 'terminal sessions with lines wider than a phone, and a recording'
+  },
+  {
+    path: TERMINAL_LANDING,
+    why: 'the hero window with terminal tabs, which stay on a phone'
+  },
+  {
+    path: COMPARISON_ROUTE,
+    why: 'a comparison table wider than a phone, in a scroller of its own'
+  },
   {
     path: EDITION_ROUTE,
     why: 'an edition page: the edition switcher in the sidebar head (#194)'
@@ -375,12 +393,12 @@ const SHAPE_ROUTE = '/checkout/sources/overview';
 /**
  * Where the columns sit on a wide screen (#200). In the wide layout the sidebar
  * touches the left edge, the contents the right one, and the text keeps its
- * reading width; by default all three stay inside the centred 90rem block.
+ * reading width; at `90rem` all three stay inside one centred block.
  */
 async function shape(
   browser: Browser,
   width: number,
-  container: 'wide' | 'default'
+  container: 'wide' | 'centred'
 ): Promise<string[]> {
   const context = await browser.newContext({
     viewport: { width, height: 900 }
@@ -390,7 +408,7 @@ async function shape(
     await page.goto(
       url(
         SHAPE_ROUTE,
-        container === 'default' ? 'fixture-container=default' : ''
+        container === 'centred' ? 'fixture-container=90rem' : ''
       ),
       { waitUntil: 'networkidle', timeout: 60_000 }
     );

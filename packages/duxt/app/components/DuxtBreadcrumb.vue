@@ -16,6 +16,11 @@ const props = defineProps<{ path: string }>();
 
 const localeLink = useDuxtLink();
 const trail = await useDuxtBreadcrumb(() => props.path);
+
+const isParent = (item: { path?: string }) =>
+  Boolean(item.path) &&
+  item.path !== props.path &&
+  isInside(props.path, item.path!);
 </script>
 
 <template>
@@ -23,9 +28,13 @@ const trail = await useDuxtBreadcrumb(() => props.path);
     <UiBreadcrumbList>
       <template v-for="(item, index) in trail" :key="item.path">
         <UiBreadcrumbItem>
-          <UiBreadcrumbPage v-if="index === trail.length - 1">{{
-            item.title
-          }}</UiBreadcrumbPage>
+          <!-- The last crumb is the page itself, except where the page is in
+               no tree: a record with `navigation: false` ends at its log, and
+               that has to lead somewhere. -->
+          <UiBreadcrumbPage
+            v-if="index === trail.length - 1 && !isParent(item)"
+            >{{ item.title }}</UiBreadcrumbPage
+          >
           <UiBreadcrumbLink v-else as-child>
             <NuxtLink :to="localeLink(item.path)">{{ item.title }}</NuxtLink>
           </UiBreadcrumbLink>

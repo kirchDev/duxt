@@ -22,6 +22,13 @@
         "zoomNamed": "Ampliar imagem: {alt}",
         "zoomOut": "Diminuir o zoom"
       },
+      "comparison": {
+        "label": "Tabela comparativa",
+        "yes": "Sim",
+        "no": "Não",
+        "partly": "Em parte",
+        "explain": "Explicar «{answer}»"
+      },
       "tabs": "Opções",
       "since": "Novo em {version}",
       "copy": {
@@ -37,7 +44,12 @@
         "title": "Esta página ainda não está disponível no seu idioma",
         "description": "Está a lê-la em {language}."
       },
-      "anchor": "Ligação para esta secção"
+      "anchor": "Ligação para esta secção",
+      "video": {
+        "notice": "{provider} recebe dados sobre si, como o seu endereço IP, assim que o vídeo é carregado.",
+        "load": "Carregar este vídeo",
+        "allow": "Permitir sempre {provider}"
+      }
     }
   }
 }

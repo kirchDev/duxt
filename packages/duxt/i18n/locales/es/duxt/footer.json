@@ -1,7 +1,13 @@
 {
   "duxt": {
     "footer": {
-      "poweredBy": "Con la tecnología de"
+      "poweredBy": "Con la tecnología de",
+      "legal": {
+        "imprint": "Aviso legal",
+        "privacyPolicy": "Política de privacidad",
+        "terms": "Términos"
+      },
+      "consent": "Ajustes de privacidad"
     }
   }
 }

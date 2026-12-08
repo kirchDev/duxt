@@ -35,6 +35,8 @@ export interface PageRecord {
    * prop has already been resolved — see `walk`.
    */
   commands?: string[];
+  /** The `cast` of every `::terminal` recording without a title. */
+  untitled?: string[];
 }
 
 /** The manifest, as much of it as the checks read. */
@@ -79,6 +81,7 @@ export interface Collected {
   anchors: Set<string>;
   links: { href: string }[];
   commands: string[];
+  untitled: string[];
 }
 
 /**
@@ -103,6 +106,9 @@ export function walk(node: unknown, into: Collected): void {
       if (tag === 'package-managers' && typeof props.command === 'string') {
         into.commands.push(props.command);
       }
+
+      if (tag === 'terminal' && typeof props.cast === 'string' && !props.title)
+        into.untitled.push(props.cast);
     }
 
     for (const child of node) walk(child, into);
@@ -309,6 +315,13 @@ export function report(
   warnings.push(...linkWarnings(sources, pages));
 
   commandWarnings(pages, warnings);
+
+  // The title is all a screen reader and the Markdown get of a recording.
+  for (const page of pages)
+    for (const cast of page.untitled ?? [])
+      warnings.push(
+        `"${page.file}": the terminal recording "${cast}" has no title.`
+      );
 
   return { errors, warnings, notes: translationNotes(sources, byCollection) };
 }

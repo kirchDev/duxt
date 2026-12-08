@@ -8,14 +8,14 @@ const localeLink = useDuxtLink();
 
 // Whether the row shows at all is shared with the layouts, which offset their
 // sticky columns by the header this row is part of — see `useDuxtSectionRow`.
-const { sections, visible } = useDuxtSectionRow();
+const { sections, lookup, visible } = useDuxtSectionRow();
 
 /**
  * ONE entry is lit, never two — see `currentSection`. An area whose parts nest
  * (`/demo` and `/demo/api`) had both chips marked, and a row that says the
  * reader is in two places at once says nothing.
  */
-const active = computed(() => currentSection(sections.value, path.value));
+const active = computed(() => currentSection(sections.value, lookup.value));
 
 function isActive(section: DuxtSection) {
   return Boolean(active.value && entryKey(active.value) === entryKey(section));
