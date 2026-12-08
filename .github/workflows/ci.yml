@@ -73,6 +73,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # `apps/www/tsconfig.json` extends the one Nuxt generates, and vitest reads
+      # it. In `pnpm check` the typecheck before the tests has written it.
+      - name: Generate the site's types
+        if: matrix.tasks == 'test'
+        run: pnpm --filter www exec nuxt prepare
+
       - name: Run the checks
         env:
           TASKS: ${{ matrix.tasks }}
