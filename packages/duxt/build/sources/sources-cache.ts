@@ -41,12 +41,11 @@ import {
  *
  * WHAT THIS DOES NOT HAVE TO GUARD IS STALENESS. `downloadGitRepository` in
  * `@nuxt/content` asks the remote for the ref's hash on every build and
- * compares it with the `.content.cache.json` it wrote beside the checkout; a
- * mismatch re-clones. A restored directory whose branch has moved is therefore
- * re-downloaded rather than served, and an unreachable remote fails the build
- * instead of quietly answering from the cache. That is what makes a key over
- * ref NAMES sufficient: it need only be right often enough to be worth having,
- * because being wrong costs a download rather than a wrong page.
+ * compares it with the `.content.cache.json` it wrote beside the checkout. A
+ * branch that moved is fetched again, and `source-checkout.ts` makes sure the
+ * files follow, which Content alone does not. An unreachable remote fails the
+ * build instead of quietly answering from the cache. That is what makes a key
+ * over ref NAMES sufficient: being wrong costs a download, not a wrong page.
  */
 
 /** Where Content puts the downloads, relative to a site's root. */

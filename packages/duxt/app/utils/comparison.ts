@@ -9,7 +9,8 @@ export interface DuxtComparisonCell {
   nodes: VNode[];
   /** The words in the cell, or a lone logo's alternative text. */
   text: string;
-  align?: 'center' | 'end';
+  /** Only `--:` is kept: a product's column is centred otherwise. */
+  align?: 'end';
 }
 
 export interface DuxtComparisonTable {
@@ -41,11 +42,10 @@ const alternatives = (node: VNode): string =>
 
 function cell(node: VNode): DuxtComparisonCell {
   const nodes = children(node);
-  const align = node.props?.align;
   return {
     nodes,
     text: words(node).trim() || nodes.map(alternatives).join('').trim(),
-    align: align === 'center' ? 'center' : align === 'right' ? 'end' : undefined
+    align: node.props?.align === 'right' ? 'end' : undefined
   };
 }
 
@@ -68,6 +68,32 @@ export function duxtComparisonTable(
 
   const [head] = rows('thead');
   return head && { head, rows: rows('tbody') };
+}
+
+export interface DuxtComparisonSection {
+  title?: DuxtComparisonCell;
+  rows: DuxtComparisonCell[][];
+}
+
+const blank = ({ nodes }: DuxtComparisonCell) =>
+  nodes.every((node) => node.type === Text && !String(node.children).trim());
+
+/**
+ * The rows under the section they belong to. A row that names a feature and
+ * says nothing about any product is the title of the rows below it.
+ */
+export function duxtComparisonSections(
+  rows: DuxtComparisonCell[][]
+): DuxtComparisonSection[] {
+  const sections: DuxtComparisonSection[] = [];
+  for (const row of rows) {
+    const [title, ...products] = row;
+    if (title?.text && products.length && products.every(blank))
+      sections.push({ title, rows: [] });
+    else if (sections.length) sections.at(-1)!.rows.push(row);
+    else sections.push({ rows: [row] });
+  }
+  return sections;
 }
 
 /** The highlighted product's column, or -1. The feature names are not one. */

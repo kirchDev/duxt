@@ -6,6 +6,7 @@ import { Text, h } from 'vue';
 import type { VNode } from 'vue';
 import {
   duxtComparisonHighlight,
+  duxtComparisonSections,
   duxtComparisonTable
 } from '../app/utils/comparison';
 import { comparisonTables } from '../build/content/comparison-markdown';
@@ -226,7 +227,32 @@ describe('the table read off the slot', () => {
     expect(rows.map((row) => row.map(({ text }) => text))).toEqual([
       ['Licence', 'MIT', 'GPL']
     ]);
-    expect(rows[0]![2]!.align).toBe('center');
+    expect(rows[0]![2]!.align).toBeUndefined();
+  });
+
+  it('groups the rows under a row that names no product', () => {
+    const cell = (value: string | VNode = '') => ({
+      nodes: text(value ? [value] : []),
+      text: typeof value === 'string' ? value : ''
+    });
+    const mark = h({ render: () => null });
+    const sections = duxtComparisonSections([
+      [cell('Offline'), cell(mark), cell(mark)],
+      [cell('Cost'), cell(), cell(' ')],
+      [cell('Price'), cell('Free'), cell()],
+      // An answer has no text of its own, and is still an answer.
+      [cell('Trial'), cell(mark), cell()]
+    ]);
+
+    expect(
+      sections.map(({ title, rows }) => [
+        title?.text,
+        rows.map(([feature]) => feature!.text)
+      ])
+    ).toEqual([
+      [undefined, ['Offline']],
+      ['Cost', ['Price', 'Trial']]
+    ]);
   });
 
   it('is nothing for another block', () => {

@@ -693,3 +693,18 @@ main:has(.duxt-flush-footer) + footer {
     scroll-padding-block-start: 7rem;
   }
 }
+
+/* The server renders a finished terminal session. Shown before the page is
+   mounted, it would jump back to its start, so it stays unseen where it is
+   about to play. It appears after a while in case the scripts never load. */
+@media screen and (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .duxt-terminal-pending {
+    animation: duxt-terminal-reveal 0s 8s both;
+  }
+}
+
+@keyframes duxt-terminal-reveal {
+  from {
+    opacity: 0;
+  }
+}

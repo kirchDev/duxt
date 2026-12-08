@@ -91,7 +91,28 @@ export async function checkTerminals(browser: Browser, origin: string) {
     await plain.locator('a[href="/demo/terminal.cast"]').isVisible(),
     'The recording is a link without JavaScript'
   );
+  const opacity = (page: Page) =>
+    page
+      .locator('[data-duxt-terminal-session]')
+      .first()
+      .evaluate((element) => getComputedStyle(element).opacity);
+  assert.equal(await opacity(plain), '1');
   await plain.close();
+
+  // Before the scripts run, the window is empty only where it will play.
+  for (const [reducedMotion, expected] of [
+    ['no-preference', '0'],
+    ['reduce', '1']
+  ] as const) {
+    const early = await browser.newPage({ reducedMotion });
+    await early.route(/\/_nuxt\/.*\.js/, (route) => route.abort());
+    await early.goto(`${origin}${TERMINAL_ROUTE}`);
+    assert.equal(await opacity(early), expected, `Motion: ${reducedMotion}`);
+    // Scripts that never load must not hide the session for good.
+    await early.waitForTimeout(8500);
+    assert.equal(await opacity(early), '1');
+    await early.close();
+  }
 
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
