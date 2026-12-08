@@ -2,16 +2,17 @@
  * #265 on the built site: an `adr` folder is one entry that opens its log.
  *
  * Read from the `/checkout` edition, the working tree, whose log is
- * `docs/99.adr/index.md`. The site names `/adr` in its sections; the other ways
- * to place or list it come from the fixture layer (`sidebar-modes.ts`).
+ * `docs/99.adr/index.md`. The site places it in "About duxt"; the other ways to
+ * place or list it come from the fixture layer (`sidebar-modes.ts`).
  */
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright-core';
 import { hydrated } from './browser.ts';
 
 const LOG = '/checkout/adr';
+const HOME = '/checkout/about';
 const RECORD = `${LOG}/0001-build-duxt-as-a-layer-carrying-a-module`;
-/** The log's name, as the section and as the page, per locale segment. */
+/** The log's name, as the entry and as the page, per locale segment. */
 const NAMES = {
   '': 'Decisions',
   '/de-DE': 'Entscheidungen',
@@ -51,7 +52,7 @@ export async function checkDecisionLog(page: Page, origin: string) {
   };
 
   for (const [locale, name] of Object.entries(NAMES)) {
-    const entry = { name, href: `${locale}${LOG}`, group: LOG };
+    const entry = { name, href: `${locale}${LOG}`, group: HOME };
 
     await open(`${locale}${LOG}`);
     assert.equal((await page.locator('h1').textContent())?.trim(), name);
@@ -74,11 +75,11 @@ export async function checkDecisionLog(page: Page, origin: string) {
     );
     assert.deepEqual(
       await crumbs(page),
-      [`${locale}${LOG}`, 'page'],
+      [`${locale}${HOME}`, `${locale}${LOG}`, 'page'],
       `${locale}${RECORD} leads back to the log`
     );
     assert.ok(
-      (await page.locator('[data-duxt-sidebar-group$="/about"]').count()) > 0,
+      (await page.locator('[data-duxt-sidebar-group$="/writing"]').count()) > 0,
       `${locale}${RECORD} keeps the other groups`
     );
   }
@@ -86,16 +87,23 @@ export async function checkDecisionLog(page: Page, origin: string) {
   // The released docs draw the same entry, also the releases before #265,
   // whose log is a page inside the folder.
   await open('/about/credits');
-  const released = page.locator('[data-duxt-sidebar-group="/adr"]');
-  assert.equal((await released.innerText()).trim(), 'Decisions');
-  await released.locator('a[data-duxt-sidebar-group-link]').click();
+  const released = page.locator(
+    '[data-duxt-sidebar-group="/about"] a[href^="/adr"]'
+  );
+  assert.deepEqual(
+    (await released.allInnerTexts()).map((name) => name.trim()),
+    ['Decisions']
+  );
+  await released.click();
   await page.waitForURL((url) => url.pathname.startsWith('/adr'));
-  await released.locator('a[aria-current]').waitFor();
-  assert.equal(await released.locator('a').count(), 1);
+  await page
+    .locator('[data-duxt-sidebar-group="/about"] a[href="/adr"][aria-current]')
+    .waitFor();
+  assert.equal(await released.count(), 1);
 
   const only = { name: 'Decisions', href: LOG, current: 'true' };
 
-  // No section names the log: it is a section of its own, after the others.
+  // In no section: the log is one of its own, after the others.
   await open(RECORD, 'log-unlisted');
   assert.deepEqual(await entries(page), [{ ...only, group: LOG }]);
   assert.equal(
@@ -105,13 +113,6 @@ export async function checkDecisionLog(page: Page, origin: string) {
       .getAttribute('data-duxt-sidebar-group'),
     LOG
   );
-
-  // Placed in another section: that group is open and holds the log.
-  await open(RECORD, 'log-section');
-  assert.deepEqual(await entries(page), [
-    { ...only, group: '/checkout/about' }
-  ]);
-  assert.deepEqual(await crumbs(page), ['/checkout/about', LOG, 'page']);
 
   // One section at a time, and no sections at all.
   for (const mode of ['picker', 'folders-open']) {
@@ -139,11 +140,11 @@ export async function checkDecisionLog(page: Page, origin: string) {
   await page.locator('[data-duxt-context-scope]').click();
   await page.locator('[data-duxt-sheet-scope]').waitFor();
   assert.deepEqual(await entries(page, '[data-duxt-sheet-scope]'), [
-    { ...only, group: LOG }
+    { ...only, group: HOME }
   ]);
   if (size) await page.setViewportSize(size);
 
   console.log(
-    `Decision log (#265): one entry in ${Object.keys(NAMES).length} languages, marked on its records, as a section, inside one, in the picker, without sections and in the sheet.`
+    `Decision log (#265): one entry in ${Object.keys(NAMES).length} languages, marked on its records, inside a section, as one, in the picker, without sections and in the sheet.`
   );
 }

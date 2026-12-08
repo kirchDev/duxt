@@ -64,6 +64,11 @@ export default defineAppConfig({
     // the layer; this site turns it on so the route is exercised.
     feed: { path: '/adr', title: 'duxt — decisions' },
 
+    // Nobody needs the decisions to use duxt, so they stand with the other
+    // pages about the project. A release without that section shows them on
+    // their own.
+    decisionLog: { section: 'about' },
+
     // Written out in full, both entries: `mergeDuxtConfig` REPLACES an array
     // rather than merging into it, so naming `navigation` at all means naming
     // every entry. The layer ships only the generic Docs entry; the Resources
@@ -310,8 +315,7 @@ export default defineAppConfig({
         to: '/reference',
         icon: 'lucide:list'
       },
-      // The project itself comes last. Both are listed because a page outside
-      // every section loses the groups, the breadcrumb and the lit Docs entry.
+      // The project itself comes last, its decisions included (`decisionLog`).
       {
         label: {
           'en-GB': 'About duxt',
@@ -322,17 +326,6 @@ export default defineAppConfig({
         },
         to: '/about',
         icon: 'lucide:heart'
-      },
-      {
-        label: {
-          'en-GB': 'Decisions',
-          'de-DE': 'Entscheidungen',
-          'es-ES': 'Decisiones',
-          'fr-FR': 'Décisions',
-          'pt-PT': 'Decisões'
-        },
-        to: '/adr',
-        icon: 'lucide:gavel'
       },
 
       // THE SECOND SOURCE'S OWN PART, in the same list — the row is filtered by
