@@ -35,6 +35,12 @@ concurrency:
 permissions:
   contents: read
 
+# A few released editions on a pull request into `dev`, all of them otherwise —
+# the same rule as `ci.yml`. For the whole job: the report reads the sources the
+# build did.
+env:
+  DUXT_DOCS_RELEASES: ${{ github.base_ref == 'dev' && 'few' || 'all' }}
+
 jobs:
   adapter:
     name: ${{ matrix.adapter }}
