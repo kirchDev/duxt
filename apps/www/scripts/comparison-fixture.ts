@@ -46,6 +46,14 @@ export async function checkComparison(origin: string, page: Page) {
   assert.equal(await tables.nth(1).getByRole('cell').count(), 3);
   assert.equal(await tables.nth(1).locator('[data-highlighted]').count(), 0);
 
+  // The word over the features is read out and not shown.
+  const corner = await table
+    .getByRole('columnheader', { name: 'Feature', exact: true })
+    .locator('span')
+    .first()
+    .boundingBox();
+  assert.ok(corner && corner.width <= 1, JSON.stringify(corner));
+
   // A row that names no product is the title of the rows below it.
   assert.deepEqual(
     await table

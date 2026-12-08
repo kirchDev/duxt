@@ -117,9 +117,9 @@ function mix(
 const PAIRS: [string, string][] = [
   ['foreground', 'background'],
   ['foreground', 'card'],
-  // The highlighted column of `::comparison`.
-  ['foreground', 'muted'],
   ['muted-foreground', 'background'],
+  // A section title of `::comparison` in a `::preview`.
+  ['muted-foreground', 'card'],
   ['muted-foreground', 'muted'],
   ['muted-foreground', 'accent'],
   ['card-foreground', 'card'],
@@ -158,6 +158,32 @@ const MARKS = [
   text: Number(text) / 100
 }));
 
+/** How much of the primary colour fills the highlighted column. */
+const HIGHLIGHT =
+  Number(
+    /bg-primary\/(\d+)/.exec(
+      readFileSync(
+        fileURLToPath(
+          new URL('../app/components/content/Comparison.vue', import.meta.url)
+        ),
+        'utf8'
+      )
+    )?.[1]
+  ) / 100;
+
+/** The page or the card of a `::preview`, plain and highlighted. */
+const SURFACES = ['background', 'card'].flatMap((surface) =>
+  [0, HIGHLIGHT].map((highlight) => ({ surface, highlight }))
+);
+
+/** A translucent colour over an opaque one. */
+const over = (front: number[], back: number[], alpha: number) =>
+  front.map((value, at) => value * alpha + back[at]! * (1 - alpha));
+
+it('finds the highlight of the comparison table', () => {
+  expect(HIGHLIGHT).toBeGreaterThan(0);
+});
+
 it('finds the three comparison marks', () => {
   expect(MARKS.map((mark) => mark.token)).toEqual([
     'success',
@@ -186,23 +212,45 @@ describe.each([
     expect(contrast(front!, back!)).toBeGreaterThanOrEqual(AA);
   });
 
+  const highlighted = (surface: string, highlight: number) =>
+    over(gamma(tokens.primary!), gamma(tokens[surface]!), highlight);
+
+  it.each(
+    ['primary', 'foreground'].flatMap((token) =>
+      SURFACES.map((surface) => ({ token, ...surface }))
+    )
+  )(
+    '$token text is readable on $surface, highlighted by $highlight',
+    ({ token, surface, highlight }) => {
+      expect(
+        ratio(
+          gamma(tokens[token]!).map(ungamma),
+          highlighted(surface, highlight).map(ungamma)
+        )
+      ).toBeGreaterThanOrEqual(AA);
+    }
+  );
+
   // The marks of `::comparison` mix their colours in the component, so they are
   // read from there. An icon needs 3:1 (WCAG 1.4.11); its shape is the answer.
   it.each(
     MARKS.flatMap((mark) =>
-      ['background', 'muted'].map((surface) => ({ ...mark, surface }))
+      SURFACES.map((surface) => ({ ...mark, ...surface }))
     )
-  )('the $token mark is readable on $surface', (mark) => {
-    const colour = tokens[mark.token]!;
-    const tint = gamma(colour);
-    const surface = gamma(tokens[mark.surface]!);
-    const disc = tint.map(
-      (value, at) => value * mark.tint + surface[at]! * (1 - mark.tint)
-    );
-    const icon = gamma(mix(colour, tokens.foreground!, mark.text));
+  )(
+    'the $token mark is readable on $surface, highlighted by $highlight',
+    (mark) => {
+      const colour = tokens[mark.token]!;
+      const disc = over(
+        gamma(colour),
+        highlighted(mark.surface, mark.highlight),
+        mark.tint
+      );
+      const icon = gamma(mix(colour, tokens.foreground!, mark.text));
 
-    expect(ratio(icon.map(ungamma), disc.map(ungamma))).toBeGreaterThanOrEqual(
-      3
-    );
-  });
+      expect(
+        ratio(icon.map(ungamma), disc.map(ungamma))
+      ).toBeGreaterThanOrEqual(3);
+    }
+  );
 });
