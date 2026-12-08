@@ -12,7 +12,8 @@
       "pagination": "Seitennavigation",
       "breadcrumb": "Navigationspfad",
       "menu": "Navigation",
-      "pages": "Seiten"
+      "pages": "Seiten",
+      "overview": "Übersicht"
     }
   }
 }

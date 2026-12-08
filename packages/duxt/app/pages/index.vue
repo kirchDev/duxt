@@ -36,11 +36,10 @@ const actionTarget = (action: DuxtResolved<DuxtAction>) =>
 const landing = computed(() => duxt.landing);
 
 /**
- * CONTAINED UNLESS THE SITE SAYS WIDE (#222). A site that sets
- * `--duxt-container-width: none` wants its docs wide, not its hero: the
- * preview frame alone came to over 2,500 px. The attribute sits on <html> so
- * the header, every band and the footer agree; `duxt.css` puts the layer's
- * default width back under it, and only where the site's value is `none`.
+ * CONTAINED UNLESS THE SITE SAYS WIDE (#222). The docs span the window, the
+ * hero does not: the preview frame alone came to over 2,500 px. The attribute
+ * sits on <html> so the header, every band and the footer agree; `duxt.css`
+ * sets 90rem under it, unless the site chose a length of its own.
  */
 useHead({
   htmlAttrs: {
