@@ -41,10 +41,34 @@ export async function checkComparison(origin: string, page: Page) {
           )
         )
       ),
-    Array.from({ length: 5 }, () => [1])
+    Array.from({ length: 6 }, () => [1])
   );
   assert.equal(await tables.nth(1).getByRole('cell').count(), 3);
   assert.equal(await tables.nth(1).locator('[data-highlighted]').count(), 0);
+
+  // The word over the features is read out and not shown.
+  const corner = await table
+    .getByRole('columnheader', { name: 'Feature', exact: true })
+    .locator('span')
+    .first()
+    .boundingBox();
+  assert.ok(corner && corner.width <= 1, JSON.stringify(corner));
+
+  // A row that names no product is the title of the rows below it.
+  assert.deepEqual(
+    await table
+      .locator('tbody')
+      .evaluateAll((groups) =>
+        groups.map((group) => [
+          group.querySelector('th[scope=rowgroup]')?.textContent?.trim(),
+          group.querySelectorAll('th[scope=row]').length
+        ])
+      ),
+    [
+      [undefined, 2],
+      ['Details', 2]
+    ]
+  );
 
   // A product's link holds its logo, which is no zoomable figure.
   const product = table.getByRole('link', { name: 'acme', exact: true });
@@ -110,6 +134,42 @@ export async function checkComparison(origin: string, page: Page) {
   assert.ok(
     target.x >= column.x + column.width,
     `A focused button is clear of the sticky column: ${JSON.stringify({ target, column })}`
+  );
+
+  // Pointing opens an explanation and leaving closes it, unless a click kept it.
+  await page.setViewportSize({ width: 1440, height: 800 });
+  const away = () => page.mouse.move(2, 2);
+  await explain.hover();
+  await dialog.waitFor();
+  assert.ok(
+    await button.evaluate((element) => element === document.activeElement),
+    'Pointing leaves the focus where it is'
+  );
+  await dialog.hover();
+  await page.waitForTimeout(400);
+  assert.equal(await dialog.count(), 1, 'The pointer can enter the text');
+  await away();
+  await dialog.waitFor({ state: 'detached' });
+  await explain.hover();
+  await dialog.waitFor();
+  await explain.click();
+  await away();
+  await page.waitForTimeout(400);
+  assert.equal(await dialog.count(), 1, 'A click keeps the explanation open');
+  await explain.click();
+  await away();
+  await dialog.waitFor({ state: 'detached' });
+
+  // A product's column is centred, and `--:` moves it to the end.
+  assert.deepEqual(
+    await table
+      .getByRole('row')
+      .nth(1)
+      .locator('th, td')
+      .evaluateAll((cells) =>
+        cells.map((element) => getComputedStyle(element).textAlign)
+      ),
+    ['start', 'center', 'center', 'center', 'end']
   );
 
   // And by touch, where there is no hover.

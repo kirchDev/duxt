@@ -35,11 +35,18 @@ const blocks = () =>
 const Nodes: FunctionalComponent<{ nodes: VNode[] }> = ({ nodes }) => nodes;
 Nodes.props = ['nodes'];
 
-const alignment = { center: 'text-center', end: 'text-end' };
+// Centred under its product, because most cells are a single mark.
+const alignment = (column: number, align?: 'end') =>
+  column === 0 ? undefined : align === 'end' ? 'text-end' : 'text-center';
 
-// In view while the products scroll under it, so it needs a surface.
+// In view while the products scroll under it, so it needs the surface the table
+// stands on: the page, or the card of a `::preview`.
 const feature =
-  'sticky start-0 z-10 border-e bg-background text-start font-medium';
+  'sticky start-0 z-10 border-e bg-(--duxt-surface,var(--background)) text-start sm:border-e-0';
+
+// One frame around the whole column, of which each cell draws its part.
+const frame =
+  'border-x border-x-primary bg-primary/5 [tbody:last-child>tr:last-child>&]:rounded-b-xl [tbody:last-child>tr:last-child>&]:border-b-primary';
 </script>
 
 <template>
@@ -52,9 +59,12 @@ const feature =
         role="group"
         tabindex="0"
         :aria-label="$t('duxt.page.comparison.label') as string"
-        class="typeset-scroll scroll-ps-32 rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:scroll-ps-60"
+        class="typeset-scroll scroll-ps-32 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:scroll-ps-60"
       >
-        <table class="min-w-full">
+        <!-- The last line belongs to the cells, so that the frame can replace it. -->
+        <table
+          class="min-w-full border-b-0 [&>tbody:last-child>tr:last-child>*]:border-b"
+        >
           <thead>
             <tr>
               <component
@@ -66,33 +76,71 @@ const feature =
                 class="[&_a:has(img)]:inline-flex [&_a:has(img)]:items-center"
                 :class="[
                   column === 0 && feature,
-                  column === highlighted && 'rounded-t-md bg-muted',
-                  cell.align && alignment[cell.align]
+                  column === highlighted && [
+                    frame,
+                    'rounded-t-xl border-t border-t-primary text-primary'
+                  ],
+                  alignment(column, cell.align)
                 ]"
               >
-                <Nodes :nodes="cell.nodes" />
+                <!-- The features explain themselves, so only a screen reader
+                     needs the word for them. -->
+                <span v-if="column === 0" class="sr-only">
+                  <Nodes :nodes="cell.nodes" />
+                </span>
+                <Nodes v-else :nodes="cell.nodes" />
               </component>
             </tr>
           </thead>
-          <tbody>
-            <tr v-for="(row, index) in table.rows" :key="index">
+          <tbody
+            v-for="({ title, rows }, section) in duxtComparisonSections(
+              table.rows
+            )"
+            :key="section"
+          >
+            <!-- Empty cells rather than one wide one, so that the highlighted
+                 column runs through. -->
+            <tr v-if="title">
+              <th
+                scope="rowgroup"
+                class="pt-6 pb-1 text-sm text-muted-foreground"
+                :class="feature"
+              >
+                <div class="max-w-28 wrap-anywhere hyphens-auto sm:max-w-56">
+                  <Nodes :nodes="title.nodes" />
+                </div>
+              </th>
+              <td
+                v-for="column in table.head.length - 1"
+                :key="column"
+                :data-highlighted="column === highlighted || undefined"
+                class="py-0"
+                :class="column === highlighted && frame"
+              />
+            </tr>
+            <tr v-for="(row, index) in rows" :key="index">
               <component
                 :is="column === 0 ? 'th' : 'td'"
                 v-for="(cell, column) in row"
                 :key="column"
                 :scope="column === 0 ? 'row' : undefined"
                 :data-highlighted="column === highlighted || undefined"
+                class="align-middle"
                 :class="[
-                  column === 0 && feature,
-                  column === highlighted && 'bg-muted',
-                  cell.align && alignment[cell.align]
+                  column === 0 && [feature, 'font-normal'],
+                  column === highlighted && frame,
+                  title && index === 0 && 'border-t-0',
+                  alignment(column, cell.align)
                 ]"
               >
                 <div
                   :class="
                     column === 0
                       ? 'max-w-28 wrap-anywhere hyphens-auto sm:max-w-56'
-                      : 'max-w-64'
+                      : [
+                          'max-w-64',
+                          cell.align === 'end' ? 'ms-auto' : 'mx-auto'
+                        ]
                   "
                 >
                   <Nodes :nodes="cell.nodes" />
