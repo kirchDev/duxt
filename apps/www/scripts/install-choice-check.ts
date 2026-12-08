@@ -140,7 +140,10 @@ export async function checkInstallChoice(browser: Browser, origin: string) {
   await page.goto(`${origin}/?fixture-landing=command`);
   await hydrated(page);
   const plain = page.getByRole('button', { name: 'Copy command' }).first();
-  assert.equal(await page.getByRole('combobox').count(), 0);
+  assert.equal(
+    await page.getByRole('combobox', { name: 'Install with' }).count(),
+    0
+  );
   const text = (await plain.locator('pre').innerText()).trim();
   await plain.click();
   await page.getByRole('button', { name: 'Copied' }).first().waitFor();
@@ -151,6 +154,10 @@ export async function checkInstallChoice(browser: Browser, origin: string) {
   await page.goto(origin);
   await hydrated(page);
   const own = page.locator('[data-duxt-sync="pm"]').first();
+  assert.equal(
+    await page.getByRole('combobox', { name: 'Install with' }).count(),
+    1
+  );
   assert.equal((await own.getByRole('combobox').innerText()).trim(), 'pnpm');
   await own.getByRole('combobox').click();
   assert.deepEqual(
@@ -162,14 +169,15 @@ export async function checkInstallChoice(browser: Browser, origin: string) {
     await own.locator('[data-duxt-tab-panel]:visible').innerText(),
     /^bunx nuxi@latest init/
   );
-  await page.goto(`${origin}/checkout/getting-started/installation`);
+  await page.goto(docs);
   await hydrated(page);
   assert.equal(
-    await page
-      .getByRole('tab', { name: 'bun', exact: true })
-      .first()
-      .getAttribute('aria-selected'),
-    'true',
+    (
+      await page
+        .locator('[data-duxt-sync="pm"] [data-duxt-tab-panel]:visible')
+        .innerText()
+    ).trim(),
+    'bun add acme',
     'The manager picked on the landing page holds in the docs'
   );
   await context.close();
