@@ -273,69 +273,97 @@ async function main() {
   }
 }
 
+/**
+ * Passes over the pages that run side by side. Each has a browser context of its
+ * own and mostly waits for the network to fall idle, so four of them cost little
+ * more than one; the report keeps the order of the list.
+ */
+const PARALLEL = 4;
+
 async function sweep(browser: Browser) {
+  const passes = CONTAINERS.flatMap((container) =>
+    WIDTHS.map((width) => ({ container, width }))
+  );
+  const results: Awaited<ReturnType<typeof pass>>[] = [];
+  let next = 0;
+  await Promise.all(
+    Array.from({ length: PARALLEL }, async () => {
+      while (next < passes.length) {
+        const index = next++;
+        const { container, width } = passes[index]!;
+        results[index] = await pass(browser, container, width);
+      }
+    })
+  );
+  return {
+    failures: results.flatMap((result) => result.failures),
+    notes: results.map((result) => result.note)
+  };
+}
+
+/** Every page at one width and one container. */
+async function pass(
+  browser: Browser,
+  container: (typeof CONTAINERS)[number],
+  width: number
+) {
   const failures: string[] = [];
-  const notes: string[] = [];
+  const context = await browser.newContext({
+    viewport: { width, height: 900 }
+  });
+  const page = await context.newPage();
+  let widest = 0;
 
-  for (const container of CONTAINERS)
-    for (const width of WIDTHS) {
-      const context = await browser.newContext({
-        viewport: { width, height: 900 }
+  try {
+    for (const route of ROUTES) {
+      const response = await page.goto(url(route.path, container.query), {
+        waitUntil: 'networkidle',
+        timeout: 60_000
       });
-      const page = await context.newPage();
-      let widest = 0;
 
-      try {
-        for (const route of ROUTES) {
-          const response = await page.goto(url(route.path, container.query), {
-            waitUntil: 'networkidle',
-            timeout: 60_000
-          });
+      const status = response?.status() ?? 0;
 
-          const status = response?.status() ?? 0;
-
-          // A route that stopped existing must not pass by rendering a 404 that
-          // happens to fit — the reason it was chosen is gone either way.
-          if (status !== 200) {
-            failures.push(
-              `  ${route.path} answered ${status} at ${width}px, so nothing ` +
-                `about it was measured.\n  It is on the list because it is ` +
-                `${route.why}; give the list a route that still is.`
-            );
-            continue;
-          }
-
-          await hydrated(page);
-          const measured: Measured = {
-            status,
-            ...(await page.evaluate(measure))
-          };
-
-          widest = Math.max(widest, measured.overflow);
-          failures.push(
-            ...verdict(route, `${width}px (${container.name})`, measured)
-          );
-        }
-      } finally {
-        await context.close();
+      // A route that stopped existing must not pass by rendering a 404 that
+      // happens to fit — the reason it was chosen is gone either way.
+      if (status !== 200) {
+        failures.push(
+          `  ${route.path} answered ${status} at ${width}px, so nothing ` +
+            `about it was measured.\n  It is on the list because it is ` +
+            `${route.why}; give the list a route that still is.`
+        );
+        continue;
       }
 
-      if (width < 1024 && container.name === 'wide')
-        failures.push(...(await mobile(browser, width)));
+      await hydrated(page);
+      const measured: Measured = {
+        status,
+        ...(await page.evaluate(measure))
+      };
 
-      if (width < 1024 && container.name === 'wide')
-        failures.push(...(await editionSheet(browser, width)));
-
-      if (width >= 1920 && ROUTES.some((route) => route.path === SHAPE_ROUTE))
-        failures.push(...(await shape(browser, width, container.name)));
-
-      notes.push(
-        `${width}px ${container.name}: ${ROUTES.length} pages, widest overflow ${widest}px ` +
-          '(0 is the bar)'
+      widest = Math.max(widest, measured.overflow);
+      failures.push(
+        ...verdict(route, `${width}px (${container.name})`, measured)
       );
     }
+  } finally {
+    await context.close();
+  }
 
-  return { failures, notes };
+  if (width < 1024 && container.name === 'wide')
+    failures.push(...(await mobile(browser, width)));
+
+  if (width < 1024 && container.name === 'wide')
+    failures.push(...(await editionSheet(browser, width)));
+
+  if (width >= 1920 && ROUTES.some((route) => route.path === SHAPE_ROUTE))
+    failures.push(...(await shape(browser, width, container.name)));
+
+  return {
+    failures,
+    note:
+      `${width}px ${container.name}: ${ROUTES.length} pages, widest overflow ${widest}px ` +
+      '(0 is the bar)'
+  };
 }
 
 /** Everything wrong with one page at one width, said in the reader's terms. */

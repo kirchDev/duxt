@@ -46,7 +46,7 @@ The root `package.json` is the authoritative list; every package task delegates 
 
 | Command | What it does |
 | :-- | :-- |
-| `pnpm check` | The CI gate — the full chain is the `check` script. CI runs whatever it chains, so adding a check needs no workflow change. |
+| `pnpm check` | The CI gate — the full chain is the `check` script. CI splits the chain over parallel jobs: a new check also goes into one `tasks:` line of `ci.yml`, and `apps/www/tests/ci-tasks.test.ts` fails until it does. A pull request into `dev` builds a few released editions (`DUXT_DOCS_RELEASES=few`), one into `main` all of them. |
 | `pnpm check:fix` | Auto-fix lint (`oxlint`) + format (`oxfmt`). `pnpm format` is the **check**, not the fix. |
 | `pnpm typecheck` / `typecheck:app` | `tsc` over meta and package scripts / `nuxt typecheck` over the layer via `apps/www`. |
 | `pnpm build:app` | Node-server build of `apps/www` — the gate's SSR check. |
@@ -73,7 +73,7 @@ The root `package.json` is the authoritative list; every package task delegates 
 
 ## Workflows are calls, not copies
 
-Workflows are stubs calling bodies in [`kirchDev/workflows`](https://github.com/kirchDev/workflows). **Five carry their own jobs, each justified in its header:** `deploy.yml`, `adapters.yml`, `prerender-bench.yml`, `release.yml`, `content-packer.yml`. A sixth needs that argument in writing first. Never paste a body back in — add an input centrally or an own job beside the call (`docs/1.guides/2.add-a-body.md` in that repo).
+Workflows are stubs calling bodies in [`kirchDev/workflows`](https://github.com/kirchDev/workflows). **Six carry their own jobs, each justified in its header:** `ci.yml`, `deploy.yml`, `adapters.yml`, `prerender-bench.yml`, `release.yml`, `content-packer.yml`. A seventh needs that argument in writing first. Never paste a body back in — add an input centrally or an own job beside the call (`docs/1.guides/2.add-a-body.md` in that repo).
 
 ## Deployment — `apps/www` on Cloudflare Workers
 

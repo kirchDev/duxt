@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
 
-# NOT A STUB. AGENTS.md inventories the five workflows carrying their own jobs.
+# NOT A STUB. AGENTS.md inventories the workflows carrying their own jobs.
 # Workflows normally call a body in kirchDev/workflows; there is no body for
 # "build the site against another database adapter", so this one carries its
 # own jobs. If a second repo ever needs it, this is what moves out.
@@ -34,6 +34,12 @@ concurrency:
 
 permissions:
   contents: read
+
+# A few released editions on a pull request into `dev`, all of them otherwise —
+# the same rule as `ci.yml`. For the whole job: the report reads the sources the
+# build did.
+env:
+  DUXT_DOCS_RELEASES: ${{ github.base_ref == 'dev' && 'few' || 'all' }}
 
 jobs:
   adapter:

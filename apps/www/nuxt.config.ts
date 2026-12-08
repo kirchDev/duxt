@@ -188,11 +188,13 @@ const adapterDatabase = () => {
  * rendered on demand; it is the wrong one for hundreds rendered at once on a CI
  * runner with two cores, where the budget is spent waiting for a core rather
  * than rendering. Nothing is served from this path at runtime, so a slow render
- * costs build time and nobody's request.
+ * costs build time and nobody's request. The node build has the same budget: it
+ * is the checks' build, prerenders the same site, and its first image waited 33
+ * to 49 seconds once there were sixteen releases to load.
  */
 const ogImage = cloudflare
   ? { zeroRuntime: true, security: { renderTimeout: 60_000 } }
-  : {};
+  : { security: { renderTimeout: 60_000 } };
 
 /**
  * WHERE THE RENDERED IMAGES SURVIVE A BUILD.
