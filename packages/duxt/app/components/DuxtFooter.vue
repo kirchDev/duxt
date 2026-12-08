@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const duxt = useDuxtConfig();
 const localeLink = useDuxtLink();
+const { t } = useI18n();
 
 /**
  * The layer's own line, in the middle.
@@ -34,7 +35,9 @@ const sidebarFoot = inject(duxtSidebarFootKey, undefined);
  * column's gap would draw a blank line under the attribution for links that do
  * not exist.
  */
-const legal = computed(() => duxt.footer?.legal ?? []);
+const legal = computed(() =>
+  duxtLegalLinks(duxt.legal, duxt.footer?.legal, (key) => t(key))
+);
 </script>
 
 <template>
