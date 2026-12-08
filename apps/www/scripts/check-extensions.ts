@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { startBuiltServer } from './built-server.ts';
+import { checkInstallChoice } from './install-choice-check.ts';
 import { checkTabIcons } from './tab-icons-check.ts';
 import { ensureFullHistory } from './full-history.ts';
 
@@ -359,6 +360,7 @@ try {
   );
   assert.doesNotMatch(videoMarkdown, /::(?:youtube|vimeo)/);
   await checkTabIcons(browser, origin);
+  await checkInstallChoice(browser, origin);
   await checkComparison(origin, page);
   await browser.close();
   browser = undefined;
