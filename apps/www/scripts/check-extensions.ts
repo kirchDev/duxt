@@ -360,10 +360,13 @@ try {
     /\[Big Buck Bunny on YouTube\]\(https:\/\/www\.youtube\.com\/watch\?v=aqz-KE-bpKQ&t=10s\)/
   );
   assert.doesNotMatch(videoMarkdown, /::(?:youtube|vimeo)/);
-  await checkTerminals(browser, origin);
-  await checkTabIcons(browser, origin);
-  await checkInstallChoice(browser, origin);
-  await checkComparison(origin, page);
+  // Side by side: each has a browser context of its own.
+  await Promise.all([
+    checkTerminals(browser, origin),
+    checkTabIcons(browser, origin),
+    checkInstallChoice(browser, origin),
+    checkComparison(origin, page)
+  ]);
   await browser.close();
   browser = undefined;
 

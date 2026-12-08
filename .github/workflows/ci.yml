@@ -164,7 +164,9 @@ jobs:
           - name: Extensions
             tasks: check:extensions
           - name: Wiki
-            tasks: check:wiki check:infobox
+            tasks: check:wiki
+          - name: Infobox
+            tasks: check:infobox
           - name: Wikilinks
             tasks: check:wikilinks
     steps:

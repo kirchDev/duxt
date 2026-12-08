@@ -68,7 +68,6 @@ const api = createServer((request, response) => {
 });
 try {
   browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
-  const page = await browser.newPage();
   await new Promise<void>((resolve, reject) => {
     api.once('error', reject);
     api.listen(0, '127.0.0.1', resolve);
@@ -77,6 +76,29 @@ try {
   assert.ok(address && typeof address !== 'string');
   const apiOrigin = `http://127.0.0.1:${address.port}`;
   await server.ready();
+  // Three parts side by side, each with browser contexts of its own: the pages
+  // and their navigation, the interactive components, and what asks for consent.
+  await Promise.all([
+    navigation(browser),
+    components(browser, apiOrigin),
+    consent(browser)
+  ]);
+} catch (error) {
+  if (server.stderr().trim())
+    console.error(server.stderr().trim().slice(-4000));
+  throw error;
+} finally {
+  try {
+    await browser?.close();
+  } finally {
+    await server.stop();
+    api.closeAllConnections();
+    await new Promise<void>((resolve) => api.close(() => resolve()));
+  }
+}
+
+async function navigation(browser: Browser) {
+  const page = await browser.newPage();
   await checkWikiFixtures(origin);
   for (const route of WIKI_ROUTES) {
     await page.goto(`${origin}${route}`);
@@ -949,6 +971,12 @@ try {
   console.log(
     'Sidebar head: search beside the tree, groups opening on arrival by link, back button, deep link and in-group navigation, the section picker, groups and folders that cannot fold, moving between folders, a single-page section in both modes and a long label passed.'
   );
+}
+
+async function components(browser: Browser, apiOrigin: string) {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 800 }
+  });
   await page.goto(`${origin}/demo/diagrams`);
   await hydrated(page);
   await page.waitForFunction(
@@ -1601,19 +1629,9 @@ try {
   console.log(
     'Edition search: scoped to PHP, others counted, the toggle finds Go.'
   );
+}
 
+async function consent(browser: Browser) {
   await checkPostHog(browser, origin);
   await checkConsent(browser, origin);
-} catch (error) {
-  if (server.stderr().trim())
-    console.error(server.stderr().trim().slice(-4000));
-  throw error;
-} finally {
-  try {
-    await browser?.close();
-  } finally {
-    await server.stop();
-    api.closeAllConnections();
-    await new Promise<void>((resolve) => api.close(() => resolve()));
-  }
 }
