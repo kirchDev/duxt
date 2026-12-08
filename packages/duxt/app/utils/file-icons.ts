@@ -51,10 +51,12 @@ export function fileIcon(input?: string, fallback = 'lucide:file') {
   if (!input) return fallback;
 
   const name = input.split('/').pop()?.toLowerCase() ?? '';
-  if (byName[name]) return byName[name];
+  if (Object.hasOwn(byName, name)) return byName[name]!;
 
   const extension = name.includes('.') ? name.split('.').pop()! : name;
-  return byExtension[extension] ?? fallback;
+  return Object.hasOwn(byExtension, extension)
+    ? byExtension[extension]!
+    : fallback;
 }
 
 export function folderIcon(open = false) {

@@ -1,9 +1,9 @@
 ---
-title: Registro de decisiones
+title: Decisiones
 description: El registro de decisiones — toda decisión de arquitectura registrada para duxt.
 icon: lucide:gavel
 redirectFrom:
-  - /adr
+  - /adr/decision-log
 ---
 
 Una decisión se gana un ADR cuando limita el trabajo que viene después y su

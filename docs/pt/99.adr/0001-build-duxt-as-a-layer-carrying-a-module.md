@@ -3,7 +3,6 @@ title: Construir o duxt como uma camada que transporta um módulo
 description: Distribuir o tema como uma camada Nuxt cuja raiz é o pacote, e não como um modelo inicial.
 status: accepted
 date: 2026-09-06
-navigation: false
 ---
 
 ::callout{type="info"}

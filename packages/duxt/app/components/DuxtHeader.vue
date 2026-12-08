@@ -32,6 +32,8 @@ const {
   mode,
   label: scopeLabel
 } = scope;
+// Decision logs that are sections of their own, and where the reader is (#265).
+const { logs, lookup } = useDuxtSectionRow();
 const scopeLink = computed<DuxtLink>(() => ({
   label: scopeLabel.value,
   icon: currentSection.value?.icon
@@ -84,8 +86,11 @@ function entryActive(link: DuxtLink) {
     return false;
   }
 
-  return sectionsForPath(duxt.sections ?? [], sources, path.value).some(
-    (section) => menuTargets(section).some(isActive)
+  return [
+    ...sectionsForPath(duxt.sections ?? [], sources, path.value),
+    ...logs.value
+  ].some((section) =>
+    menuTargets(section).some((to) => to !== '/' && lookup.value.startsWith(to))
   );
 }
 
@@ -130,12 +135,15 @@ watch(
 const sheet = computed(() =>
   buildSheetNavigation(
     duxt.navigation,
-    sectionsInEdition(
-      duxt.sections ?? [],
-      duxt.resolvedSources ?? [],
-      path.value,
-      navigation.value
-    ),
+    [
+      ...sectionsInEdition(
+        duxt.sections ?? [],
+        duxt.resolvedSources ?? [],
+        path.value,
+        navigation.value
+      ),
+      ...logs.value
+    ],
     duxt.resolvedSources
   )
 );

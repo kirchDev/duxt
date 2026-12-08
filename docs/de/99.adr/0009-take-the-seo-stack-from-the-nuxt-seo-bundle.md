@@ -3,7 +3,6 @@ title: Den SEO-Unterbau aus dem Nuxt-SEO-Bündel nehmen
 description: Die Ebene installiert @nuxtjs/seo und übergibt ihm die Head-Tags und strukturierten Daten, die sie bislang von Hand schrieb — behalten werden nur die Regeln, die von Versionen und Übersetzungen abhängen.
 status: accepted
 date: 2026-09-08
-navigation: false
 ---
 
 ::callout{type="info"}

@@ -104,6 +104,9 @@ const ROUTES = [
   // Terminal sessions, in a page and in the landing page's windows.
   TERMINAL_ROUTE,
   TERMINAL_LANDING,
+  '/page-types/tab-icons',
+  // The select in front of the install command; duxt.app has a plain one.
+  '/?fixture-landing=install',
   // A table drawn by a component, its row headers and buttons included.
   COMPARISON_ROUTE,
   // The actual three-level outline and footnote/backlink, rather than fenced examples.

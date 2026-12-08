@@ -3,7 +3,6 @@ title: Construir duxt como una capa que lleva un módulo
 description: Distribuir el tema como una capa de Nuxt cuya raíz es el paquete, y no como una plantilla de inicio.
 status: accepted
 date: 2026-09-06
-navigation: false
 ---
 
 ::callout{type="info"}

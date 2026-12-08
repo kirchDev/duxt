@@ -29,35 +29,6 @@ const managers = computed(() =>
   )
 );
 
-/**
- * The mark each manager is drawn with.
- *
- * vscode-icons, because it carries the real colours in the file itself — the
- * same collection every file name and every fence language on this site is
- * drawn from. What stood here before was simple-icons, which is monochrome by
- * design, plus eight hand-set hex values: two per manager, because one cannot
- * serve both themes. That table is gone with it.
- */
-const managerIcons: Record<DuxtPackageManager, string> = {
-  npm: 'vscode-icons:file-type-npm',
-  pnpm: 'vscode-icons:file-type-pnpm',
-  yarn: 'vscode-icons:file-type-yarn',
-  bun: 'vscode-icons:file-type-bun'
-};
-
-/**
- * pnpm, and pnpm alone, needs a second spelling.
- *
- * Its mark is orange squares AND WHITE ONES, so half the grid disappears on a
- * white page. vscode-icons ships a `light` variant for exactly that — the white
- * cells drawn `#4e4e4e` instead — and it ships one for no other manager here,
- * which is the collection reaching the same conclusion. Two elements swapped by
- * the theme class, the way the preview poster serves its two screenshots.
- */
-const managerIconsLight: Partial<Record<DuxtPackageManager, string>> = {
-  pnpm: 'vscode-icons:file-type-light-pnpm'
-};
-
 const commands = computed(() =>
   Object.fromEntries(
     managers.value.map((manager) => [
@@ -134,19 +105,8 @@ async function copy() {
         "
       >
         <template #option="{ option }">
-          <Icon
-            :name="
-              managerIconsLight[option.value] ??
-              managerIcons[option.value] ??
-              'lucide:terminal'
-            "
-            class="size-3.5"
-            :class="managerIconsLight[option.value] ? 'dark:hidden' : ''"
-          />
-          <Icon
-            v-if="managerIconsLight[option.value]"
-            :name="managerIcons[option.value]"
-            class="hidden size-3.5 dark:block"
+          <DuxtTabIcon
+            :name="duxtToolIcon(option.value) ?? 'lucide:terminal'"
           />
           {{ option.label }}
         </template>

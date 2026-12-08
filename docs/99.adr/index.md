@@ -1,9 +1,9 @@
 ---
-title: Decision log
+title: Decisions
 description: The decision log — every architecture decision recorded for duxt.
 icon: lucide:gavel
 redirectFrom:
-  - /adr
+  - /adr/decision-log
 ---
 
 A decision earns an ADR when it constrains work that comes later and its

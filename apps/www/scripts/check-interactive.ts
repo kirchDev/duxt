@@ -6,8 +6,10 @@ import { createRequire } from 'node:module';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
+import { checkDecisionLog } from './decision-log.ts';
 import { checkDocsStructure } from './docs-structure.ts';
 import { checkHeaderVersion } from './header-version.ts';
+import { checkReleasePages } from './release-pages.ts';
 import { checkPostHog } from './posthog.ts';
 
 const executablePath = browserPath();
@@ -353,22 +355,7 @@ try {
   console.log(
     `Site links: ${siteLinks.length} on the landing page open, unreleased pages included.`
   );
-  // The decision log and the records it links, which the sidebar does not
-  // list, are in a section like every other page: same groups, own one open.
-  for (const path of [
-    '/checkout/adr/decision-log',
-    '/checkout/adr/0001-build-duxt-as-a-layer-carrying-a-module'
-  ]) {
-    await page.goto(`${origin}${path}`);
-    await hydrated(page);
-    const group = page.locator('[data-duxt-sidebar-group$="/adr"]').first();
-    await group.getByRole('link', { name: 'Decision log' }).waitFor();
-    assert.ok(
-      (await page.locator('[data-duxt-sidebar-group$="/about"]').count()) > 0,
-      `${path} keeps the other groups`
-    );
-  }
-  console.log('Decision records: the sidebar keeps its groups on them.');
+  await checkDecisionLog(page, origin);
   // Every page template under /demo says the demo is being rebuilt (#232), and
   // nothing outside it does.
   for (const [path, expected] of [
@@ -452,6 +439,7 @@ try {
   );
   // #223: the migrated documentation as the build serves it.
   await checkDocsStructure(page, origin);
+  await checkReleasePages(page, origin);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${origin}/getting-started/installation`);
   await hydrated(page);

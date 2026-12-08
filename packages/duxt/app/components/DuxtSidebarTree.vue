@@ -17,6 +17,9 @@ const localeLink = useDuxtLink();
 const sectionKey = (section: DuxtSection) =>
   section.to ?? asText(section.label) ?? '';
 
+const isCurrent = (section: DuxtSection) =>
+  Boolean(props.current && sectionKey(props.current) === sectionKey(section));
+
 /**
  * Only the group the page is in is open, and it opens on every arrival — by
  * search, a deep link or the back button — because that is a change of page,
@@ -58,16 +61,15 @@ function setOpen(key: string, value: boolean) {
           v-if="!group.items.length"
           :to="localeLink(group.section.to)"
           :aria-current="
-            props.current &&
-            sectionKey(props.current) === sectionKey(group.section)
+            path === group.section.to
               ? 'page'
-              : undefined
+              : isCurrent(group.section)
+                ? 'true'
+                : undefined
           "
           data-duxt-sidebar-group-link
           class="flex items-center gap-2 rounded-md px-2 py-1.5 font-semibold transition-colors hover:bg-accent"
-          :class="
-            path === group.section.to ? 'text-primary' : 'text-foreground'
-          "
+          :class="isCurrent(group.section) ? 'text-primary' : 'text-foreground'"
         >
           <Icon
             v-if="group.section.icon"

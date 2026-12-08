@@ -122,6 +122,10 @@ const ROUTES: { path: string; why: string }[] = [
     path,
     why: 'the published wiki guide’s article facts and category members'
   })),
+  {
+    path: '/demo/changelog/v0.5.0',
+    why: 'a release page: its date and compare link in a row below the title'
+  },
   { path: '/demo/images', why: 'the image fixture: one picture of each shape' },
   {
     path: TERMINAL_ROUTE,

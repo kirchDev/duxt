@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Fragment, createCommentVNode, createTextVNode, h } from 'vue';
 import type { VNode } from 'vue';
 import {
@@ -402,6 +402,60 @@ describe('duxtTabSyncBoot', () => {
       expect(
         document.querySelector('section')!.hasAttribute('data-duxt-tab-pending')
       ).toBe(false);
+    });
+  });
+
+  describe("with a choice for the reader's system", () => {
+    const html = document.documentElement;
+    const onMac = () => 'macos';
+    const detecting = (labels: string[]) =>
+      group(labels, 'install').replace(
+        '<section',
+        '<section data-duxt-os-macos="Homebrew"'
+      );
+
+    beforeEach(() => html.setAttribute('data-duxt-detect-os', ''));
+    afterEach(() => html.removeAttribute('data-duxt-detect-os'));
+
+    it('selects it while nothing is remembered', () => {
+      document.body.innerHTML = detecting(['npm', 'Homebrew']);
+      duxtTabSyncBoot(document, onMac);
+      expect(selected(document)).toEqual(['Homebrew', 'Homebrew']);
+    });
+
+    it('lets the remembered pick win', () => {
+      localStorage.setItem('duxt-tabs', '{"install":"npm"}');
+      document.body.innerHTML = detecting(['curl', 'npm', 'Homebrew']);
+      duxtTabSyncBoot(document, onMac);
+      expect(selected(document)).toEqual(['npm', 'npm']);
+    });
+
+    it('detects where the group lacks the remembered pick', () => {
+      localStorage.setItem('duxt-tabs', '{"install":"Cargo"}');
+      document.body.innerHTML = detecting(['npm', 'Homebrew']);
+      duxtTabSyncBoot(document, onMac);
+      expect(selected(document)).toEqual(['Homebrew', 'Homebrew']);
+    });
+
+    it('detects where storage is refused', () => {
+      const storage = vi
+        .spyOn(Storage.prototype, 'getItem')
+        .mockImplementation(() => {
+          throw new Error('refused');
+        });
+      document.body.innerHTML = detecting(['npm', 'Homebrew']);
+      duxtTabSyncBoot(document, onMac);
+      storage.mockRestore();
+      expect(selected(document)).toEqual(['Homebrew', 'Homebrew']);
+    });
+
+    it('keeps the first choice on another system or an unasked page', () => {
+      document.body.innerHTML = detecting(['npm', 'Homebrew']);
+      duxtTabSyncBoot(document, () => 'linux');
+      expect(selected(document)).toEqual(['npm', 'npm']);
+      html.removeAttribute('data-duxt-detect-os');
+      duxtTabSyncBoot(document, onMac);
+      expect(selected(document)).toEqual(['npm', 'npm']);
     });
   });
 

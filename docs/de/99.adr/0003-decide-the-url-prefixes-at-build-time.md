@@ -3,7 +3,6 @@ title: Die URL-Präfixe zur Build-Zeit entscheiden
 description: Ob ein Repository- oder Versionssegment erscheint, entscheidet die Quellenliste vor der ersten Anfrage, nie pro Anfrage.
 status: accepted
 date: 2026-09-06
-navigation: false
 ---
 
 ## Kontext

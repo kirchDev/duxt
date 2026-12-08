@@ -73,10 +73,16 @@ const tree = () =>
  * them — only the component knows whether it renders its slot (round 5).
  */
 const declared = computed(() =>
-  tree().tabs.map((node, index) => ({
-    value: `tab-${index}`,
-    label: String((node.props as { label?: unknown } | null)?.label ?? '')
-  }))
+  tree().tabs.map((node, index) => {
+    const props = node.props as { label?: unknown; icon?: string } | null;
+    const label = String(props?.label ?? '');
+
+    return {
+      value: `tab-${index}`,
+      label,
+      icon: props?.icon || duxtLabelIcon(label)
+    };
+  })
 );
 
 /**
@@ -142,7 +148,7 @@ provide<DuxtTabGroupContext>('duxt-tabs', { active });
   >
     <UiTabsList
       variant="bare"
-      class="border-b"
+      class="flex-wrap border-b"
       :aria-label="$t('duxt.page.tabs') as string"
     >
       <UiTabsTrigger
@@ -152,7 +158,9 @@ provide<DuxtTabGroupContext>('duxt-tabs', { active });
         :data-duxt-tab-choice="tab.label"
         :data-duxt-selected="tab.value === active ? '' : undefined"
         variant="underline"
+        class="inline-flex items-center gap-1.5"
       >
+        <DuxtTabIcon v-if="tab.icon" :name="tab.icon" />
         {{ tab.label }}
       </UiTabsTrigger>
     </UiTabsList>
