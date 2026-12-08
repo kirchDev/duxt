@@ -55,7 +55,13 @@ function step() {
 }
 
 watch(timeline, playback.settle);
-onMounted(() => emit('ready', playback));
+
+/** Until then the window looks empty where the session is about to play. */
+const mounted = ref(false);
+onMounted(() => {
+  mounted.value = true;
+  emit('ready', playback);
+});
 
 const frame = computed(() =>
   at.value === undefined ? undefined : timeline.value.frames[at.value]
@@ -104,7 +110,10 @@ function copyCommand(index: number, command: string | undefined) {
       <div
         data-duxt-terminal-session
         class="col-start-1 row-start-1"
-        :class="frame ? 'opacity-0 select-none print:opacity-100' : ''"
+        :class="[
+          frame && 'opacity-0 select-none print:opacity-100',
+          !mounted && 'duxt-terminal-pending'
+        ]"
       >
         <DuxtTerminalLine
           v-for="(line, index) in timeline.lines"
