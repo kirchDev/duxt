@@ -386,6 +386,21 @@ try {
     );
   }
   console.log('Demo notice: on every kind of demo page, nowhere else.');
+  // The links `duxt.legal` names carry the layer's label in every language.
+  for (const [path, label] of [
+    ['/getting-started/installation', 'Legal notice'],
+    ['/de-DE/getting-started/installation', 'Impressum']
+  ] as const) {
+    await page.goto(`${origin}${path}`);
+    assert.equal(
+      await page
+        .locator('footer')
+        .getByRole('link', { name: label, exact: true })
+        .getAttribute('href'),
+      'https://kirch.dev/impressum'
+    );
+  }
+  console.log('Legal links: labelled by the layer in the reader language.');
   // #220: the changelog is built once, and the URLs its per-version copies
   // had answer with a 301 — the same release, or the overview where the
   // changelog has no such page — keeping the reader's locale.
