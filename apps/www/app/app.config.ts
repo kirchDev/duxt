@@ -1047,7 +1047,30 @@ export default defineAppConfig({
       // How a reader installs the layer. The layer ships none — it does not
       // know what a consumer's project is called — so duxt's own site is where
       // duxt's own command belongs.
-      command: 'npx nuxi@latest init -t github:kirchDev/duxt-starter',
+      //
+      // `pm` is the name the docs' install blocks remember their manager under,
+      // so the pick holds there too.
+      command: {
+        sync: 'pm',
+        choices: [
+          {
+            label: 'pnpm',
+            command: 'pnpm dlx nuxi@latest init -t github:kirchDev/duxt-starter'
+          },
+          {
+            label: 'npm',
+            command: 'npx nuxi@latest init -t github:kirchDev/duxt-starter'
+          },
+          {
+            label: 'yarn',
+            command: 'yarn dlx nuxi@latest init -t github:kirchDev/duxt-starter'
+          },
+          {
+            label: 'bun',
+            command: 'bunx nuxi@latest init -t github:kirchDev/duxt-starter'
+          }
+        ]
+      },
 
       actions: [
         {

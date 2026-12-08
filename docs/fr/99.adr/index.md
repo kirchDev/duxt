@@ -1,6 +1,6 @@
 ---
 title: Décisions
-description: Le journal des décisions — chaque décision d’architecture consignée pour duxt.
+description: Chaque décision d’architecture consignée pour duxt, avec sa raison.
 icon: lucide:gavel
 redirectFrom:
   - /adr/decision-log

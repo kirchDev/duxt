@@ -1,6 +1,6 @@
 ---
 title: Entscheidungen
-description: Das Entscheidungsprotokoll — jede Architekturentscheidung, die für duxt festgehalten wurde.
+description: Jede Architekturentscheidung, die für duxt festgehalten wurde, mit ihrem Grund.
 icon: lucide:gavel
 redirectFrom:
   - /adr/decision-log

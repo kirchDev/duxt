@@ -63,14 +63,25 @@ describe('foldDecisionLogs', () => {
     });
   });
 
-  it('leaves a folder without an index page as it is', () => {
-    // What a release before #265 has: the log is a page among the records.
+  it('takes the only listed page for the log where there is no index page', () => {
+    // What duxt's releases before #265 have, their records hidden.
     const before = [folder('/adr', page('/adr/decision-log'))];
+    const folded = foldDecisionLogs(before, DEFAULT);
+    expect(folded[0]).toMatchObject({ title: '/adr', path: '/adr' });
+    expect(folded[0]!.page).not.toBe(false);
+    expect(paths(recordsOf(folded[0]!)!)).toEqual(['/adr/decision-log']);
+    expect(sidebarGroups(folded, [{ to: '/adr' }])[0]!.items).toEqual([]);
+    expect(isCurrentEntry(folded[0]!, '/adr/decision-log')).toBe(true);
+    expect(isCurrentEntry(folded[0]!, '/adr/0001-a')).toBe(true);
+  });
+
+  it.each([
+    ['several pages', [page('/adr/about'), page('/adr/0001-a')]],
+    ['a single record', [page('/adr/0001-a')]],
+    ['a single folder', [folder('/adr/old', page('/adr/old/a'))]]
+  ])('leaves a folder without an index page and with %s', (_, children) => {
+    const before = [folder('/adr', ...children)];
     expect(foldDecisionLogs(before, DEFAULT)).toEqual(before);
-    expect(
-      sidebarGroups(foldDecisionLogs(before, DEFAULT), [{ to: '/adr' }])[0]!
-        .items
-    ).toEqual([page('/adr/decision-log')]);
   });
 
   it('folds a log whose records are all hidden', () => {

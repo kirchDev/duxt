@@ -1,6 +1,6 @@
 ---
 title: Decisões
-description: O registo de decisões — todas as decisões de arquitetura registadas para o duxt.
+description: Todas as decisões de arquitetura registadas para o duxt, com o seu motivo.
 icon: lucide:gavel
 redirectFrom:
   - /adr/decision-log

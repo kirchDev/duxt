@@ -83,6 +83,16 @@ export async function checkDecisionLog(page: Page, origin: string) {
     );
   }
 
+  // The released docs draw the same entry, also the releases before #265,
+  // whose log is a page inside the folder.
+  await open('/about/credits');
+  const released = page.locator('[data-duxt-sidebar-group="/adr"]');
+  assert.equal((await released.innerText()).trim(), 'Decisions');
+  await released.locator('a[data-duxt-sidebar-group-link]').click();
+  await page.waitForURL((url) => url.pathname.startsWith('/adr'));
+  await released.locator('a[aria-current]').waitFor();
+  assert.equal(await released.locator('a').count(), 1);
+
   const only = { name: 'Decisions', href: LOG, current: 'true' };
 
   // No section names the log: it is a section of its own, after the others.

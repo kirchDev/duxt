@@ -16,13 +16,32 @@ const folderPath = (folder: string) =>
     .join('');
 
 /**
+ * The page a folder's log is: its `index.md`, or the only page it lists, as long
+ * as that is no record itself (`0001-…`). Records with `navigation: false` beside
+ * a page that links them are a log under another name.
+ */
+function logPage({ path, children = [] }: ContentNavigationItem) {
+  const index = children.find((child) => child.path === path);
+  const [only] = children;
+
+  return (
+    index ??
+    (children.length === 1 &&
+    !only!.children?.length &&
+    !/\/\d[^/]*$/.test(only!.path)
+      ? only
+      : undefined)
+  );
+}
+
+/**
  * The tree with every decision log folded into one entry, inside the section
  * the site chose for it.
  *
  * `prefix` is where the tree's source starts. Only a folder BELOW it counts: a
  * source that is nothing but records would otherwise lose its whole sidebar.
- * A folder without an `index.md` has no log to show and keeps its list, and so
- * does a tree without the chosen section.
+ * A folder without a page for its log keeps its list, and so does a tree without
+ * the chosen section.
  */
 export function foldDecisionLogs(
   tree: ContentNavigationItem[],
@@ -37,7 +56,7 @@ export function foldDecisionLogs(
     items.map((item) => {
       if (!item.children?.length) return item;
 
-      const index = item.children.find((child) => child.path === item.path);
+      const index = logPage(item);
       if (
         !index ||
         !isInside(item.path, prefix) ||
@@ -52,6 +71,7 @@ export function foldDecisionLogs(
       );
       const log: ContentNavigationItem = {
         ...index,
+        path: item.path,
         title: item.title,
         icon: item.icon ?? index.icon,
         records: [...records.values()]

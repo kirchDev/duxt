@@ -1,6 +1,6 @@
 ---
 title: Decisions
-description: The decision log — every architecture decision recorded for duxt.
+description: Every architecture decision recorded for duxt, and why it was made.
 icon: lucide:gavel
 redirectFrom:
   - /adr/decision-log
