@@ -99,6 +99,7 @@ const ROUTES = [
   '/demo/images',
   // The video embeds, each a frame that needs a title.
   '/page-types/videos',
+  '/page-types/tab-icons',
   // The actual three-level outline and footnote/backlink, rather than fenced examples.
   '/demo/wiki-foundations',
   ...WIKI_ROUTES,

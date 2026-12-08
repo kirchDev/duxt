@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { startBuiltServer } from './built-server.ts';
+import { checkTabIcons } from './tab-icons-check.ts';
 import { ensureFullHistory } from './full-history.ts';
 
 const site = fileURLToPath(new URL('..', import.meta.url));
@@ -356,6 +357,7 @@ try {
     /\[Big Buck Bunny on YouTube\]\(https:\/\/www\.youtube\.com\/watch\?v=aqz-KE-bpKQ&t=10s\)/
   );
   assert.doesNotMatch(videoMarkdown, /::(?:youtube|vimeo)/);
+  await checkTabIcons(browser, origin);
   await browser.close();
   browser = undefined;
 
