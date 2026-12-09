@@ -58,6 +58,21 @@ export function versionPath(
 }
 
 /**
+ * The targets nothing serves, asked for all at once.
+ *
+ * One after another, every lookup waits for the database to answer the one
+ * before it, and a page then waits once per version.
+ */
+export async function missingTargets(
+  targets: string[],
+  serves: (target: string) => boolean | Promise<boolean>
+): Promise<string[]> {
+  const served = await Promise.all(targets.map((target) => serves(target)));
+
+  return targets.filter((_, index) => !served[index]);
+}
+
+/**
  * Where the switcher sends a reader who picks another version.
  *
  * The same page in that version, as `versionPath` answers — unless that page is

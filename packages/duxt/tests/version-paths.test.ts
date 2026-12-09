@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   isInside,
+  missingTargets,
   sourceForPath,
   versionPath,
   versionSwitchPath
@@ -150,5 +151,35 @@ describe('versionPath', () => {
 
       expect(back).toBe(start);
     }
+  });
+});
+
+describe('missingTargets', () => {
+  it('names the targets nothing serves, in the order asked', async () => {
+    const served = new Set(['/v2/guide']);
+
+    expect(
+      await missingTargets(['/v1/guide', '/v2/guide', '/v3/guide'], (target) =>
+        Promise.resolve(served.has(target))
+      )
+    ).toEqual(['/v1/guide', '/v3/guide']);
+  });
+
+  it('asks for every target before the first answer arrives', async () => {
+    const answers: ((served: boolean) => void)[] = [];
+    const pending = missingTargets(['/v1/a', '/v2/a', '/v3/a'], () => {
+      return new Promise<boolean>((resolve) => answers.push(resolve));
+    });
+
+    expect(answers).toHaveLength(3);
+
+    answers.forEach((answer) => answer(true));
+    expect(await pending).toEqual([]);
+  });
+
+  it('takes an answer that needs no lookup', async () => {
+    expect(await missingTargets(['/elsewhere'], () => false)).toEqual([
+      '/elsewhere'
+    ]);
   });
 });
