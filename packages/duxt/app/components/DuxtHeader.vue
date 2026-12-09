@@ -13,11 +13,23 @@ const { data: navigation } = await useDuxtNavigation();
 
 // Nitro's HTML crawler treats v0.1.0 as a file with extension .0 and skips it.
 // Register known pages explicitly so their HTML and Nuxt payloads are emitted.
+// The navigation holds one version's pages, and the version menu draws no
+// link: the other versions are named by their roots — see `versionRoots`.
 // A utility page prerendered on its own opts out: on a server-rendered site its
 // one seed would otherwise freeze the whole navigation at the build's origin.
 if (import.meta.prerender && useRoute().meta.prerenderNavigation !== false) {
+  const sources = duxt.resolvedSources ?? [];
   prerenderRoutes(
-    navigationPagePaths(navigation.value ?? []).map((path) => localeLink(path)!)
+    [
+      ...navigationPagePaths(navigation.value ?? []),
+      ...versionRoots(
+        versionChoices(
+          sources,
+          sourceForPath(path.value, sources),
+          duxt.versions
+        )
+      )
+    ].map((path) => localeLink(path)!)
   );
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { versionChoices } from '../app/utils/version-choices';
+import { versionChoices, versionRoots } from '../app/utils/version-choices';
 import { resolveSources } from '../build/sources/sources-resolve';
 import { versionPath } from '../app/utils/version-paths';
 
@@ -189,6 +189,42 @@ describe('versionChoices', () => {
       ['v0.9.0', '/v0.9.0'],
       ['v0.4.0', '/v0.4.0']
     ]);
+  });
+});
+
+describe('versionRoots', () => {
+  it('names where every offered version starts, a dotted release included', () => {
+    const release = source({
+      repo: 'duxt',
+      version: 'v0.5.0',
+      prefix: '/v0.5.0',
+      status: 'deprecated'
+    });
+    const other = source({ repo: 'other', version: '9.x', prefix: '/9.x' });
+
+    expect(
+      versionRoots(versionChoices([v2, v1, release, other], v2, undefined))
+    ).toEqual(['/', '/1.x', '/v0.5.0']);
+  });
+
+  it('leaves out a version the site itself does not serve', () => {
+    expect(
+      versionRoots([
+        { label: 'Latest', to: '/' },
+        { label: 'Legacy', to: 'https://legacy.example.com/docs' }
+      ] as DuxtLink[])
+    ).toEqual(['/']);
+  });
+
+  it('reads an entry without a target as the unprefixed root', () => {
+    expect(
+      versionRoots([{ label: 'Latest' }, { label: '1.x', to: '/1.x' }])
+    ).toEqual(['/', '/1.x']);
+  });
+
+  it('names nothing where there is no other version to reach', () => {
+    expect(versionRoots(versionChoices([v2], v2, undefined))).toEqual([]);
+    expect(versionRoots([])).toEqual([]);
   });
 });
 

@@ -114,3 +114,22 @@ export function versionChoices(
             : undefined
     }));
 }
+
+/**
+ * Where each offered version starts, as far as this site serves it.
+ *
+ * For the prerender: the switcher is a menu, which draws no link until it is
+ * opened, so nothing in a page's HTML leads a crawler to another version. A
+ * root is the one page every version has; its own header names the rest.
+ */
+export function versionRoots(choices: DuxtLink[]): string[] {
+  if (choices.length < 2) return [];
+
+  return [
+    ...new Set(
+      choices
+        .map((choice) => choice.to ?? '/')
+        .filter((to) => to.startsWith('/'))
+    )
+  ];
+}
