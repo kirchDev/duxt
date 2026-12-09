@@ -15,7 +15,7 @@ import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { startBuiltServer } from './built-server.ts';
+import { afterBlocking, startBuiltServer } from './built-server.ts';
 import { checkTerminals } from './terminal-fixture.ts';
 import { checkInstallChoice } from './install-choice-check.ts';
 import { checkTabIcons } from './tab-icons-check.ts';
@@ -414,6 +414,7 @@ try {
     }
   );
   assert.equal(packed.status, 0, packed.stdout + packed.stderr);
+  await afterBlocking();
   let switchedHtml = '';
   const deadline = Date.now() + 20_000;
   while (Date.now() < deadline) {
