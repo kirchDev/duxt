@@ -1,5 +1,12 @@
 # Changelog
 
+## [v0.17.1](https://github.com/kirchDev/duxt/compare/duxt@v0.17.0...duxt@v0.17.1) (2026-12-08)
+
+### Bug Fixes
+
+- **content:** keep very long pages on Cloudflare D1 (#305) ([4e306a0](https://github.com/kirchDev/duxt/commit/4e306a04e1ee94d3b208db4fd6a8f589d946c9fb))
+- **redirects:** read the pages once per build, not once per redirect (#299) ([16b8dcc](https://github.com/kirchDev/duxt/commit/16b8dcca556434b5b249270bde0d2a47d437a482))
+
 ## [v0.17.0](https://github.com/kirchDev/duxt/compare/duxt@v0.16.0...duxt@v0.17.0) (2026-12-08)
 
 ### Features
