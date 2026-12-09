@@ -269,6 +269,11 @@ const movedDemoRoutes = Object.fromEntries(
 );
 
 export default defineNuxtConfig({
+  // A production build beside a prepared `.nuxt` moves its build directory
+  // into `node_modules/.cache`, and the offline gate's dependencies are mounted
+  // read-only. Naming the directory keeps the build where the typecheck was.
+  ...(process.env.DUXT_OFFLINE === '1' ? { buildDir: '.nuxt' } : {}),
+
   // By name, not by path: this is what a consumer writes, so the package's
   // exports map and files allowlist are exercised by the development site.
   extends: [
