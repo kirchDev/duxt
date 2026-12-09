@@ -1,5 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import {
+  copyFileSync,
+  cpSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -95,9 +97,20 @@ function packagesIn(dir: string): string[] {
 }
 
 try {
+  // Packed from a copy: the pack hooks write README and LICENSE beside the
+  // package, and pnpm runs them out of its `node_modules/.tmp`. A checkout
+  // whose dependencies are mounted read-only allows neither.
+  const copy = join(root, 'repository/packages/duxt');
+  cpSync(layer, copy, {
+    recursive: true,
+    filter: (source) => source !== join(layer, 'node_modules')
+  });
+  for (const file of ['README.md', 'LICENSE'])
+    copyFileSync(join(workspace, file), join(root, 'repository', file));
+
   const pack = join(root, 'pack');
   mkdirSync(pack);
-  run('pnpm', ['pack', '--pack-destination', pack], layer);
+  run('pnpm', ['pack', '--pack-destination', pack], copy);
   const [tarball] = readdirSync(pack).filter((file) => file.endsWith('.tgz'));
   if (!tarball)
     throw new Error('check:consumer: `pnpm pack` wrote no tarball.');
