@@ -1,0 +1,361 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import {
+  cpSync,
+  existsSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  statSync,
+  writeFileSync
+} from 'node:fs';
+import { createServer } from 'node:net';
+import { join, relative, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { stageConsumerSite } from './consumer-site.ts';
+
+/**
+ * Does a static export hold what a server answers?
+ *
+ * `llms.txt`, `llms-full.txt`, `rss.xml` and each page's `.md` are handlers,
+ * which Nitro's crawler never reaches, while every page links them.
+ * `modules/static-export.ts` hands them to the prerenderer; this proves it on
+ * a consumer's site, against the packed layer.
+ *
+ * The fixture has two locales, two versions and a feed. It is generated, then
+ * built as a Node server, and the two are compared:
+ *
+ *  - each file is, byte for byte, what the server answers at that URL;
+ *  - the export holds exactly the Markdown URLs listed below — the older
+ *    version, the locale fallback and the `search: false` page, and neither
+ *    the draft nor the folder's `.navigation.yml`;
+ *  - every link an exported page, `llms.txt` or the feed carries to one of
+ *    these files names a FILE of the export. A host's HTML fallback answering
+ *    200 would hide a missing one, so nothing here asks a server.
+ *
+ * And an export without a public URL fails naming the setting, unless the site
+ * turned `nitro.prerender.failOnError` off: then the build is the site's call.
+ */
+const CHECK = 'check:static-export';
+const ORIGIN = 'https://static-export.example';
+const fixture = fileURLToPath(
+  new URL('./static-export-fixture', import.meta.url)
+);
+
+const ROOT_FILES = ['/llms.txt', '/llms-full.txt', '/rss.xml'];
+
+/** Every URL of the fixture that serves Markdown; nothing else may be written. */
+const MARKDOWN = [
+  '/.md',
+  '/guide/install.md',
+  // `search: false`: out of the indexes, readable at its own URL.
+  '/guide/unlisted.md',
+  '/guide/english-only.md',
+  '/news/first.md',
+  '/news/second.md',
+  // The older version, which no index lists.
+  '/v1.md',
+  '/v1/guide/install.md',
+  '/de-DE.md',
+  '/de-DE/guide/install.md',
+  // Untranslated: the German URL serves the original.
+  '/de-DE/guide/unlisted.md',
+  '/de-DE/guide/english-only.md',
+  '/de-DE/news/first.md',
+  '/de-DE/news/second.md',
+  '/de-DE/v1.md',
+  '/de-DE/v1/guide/install.md'
+];
+
+const consumer = stageConsumerSite(CHECK);
+const { site } = consumer;
+const exported = join(site, '..', 'export');
+const env = { NUXT_SITE_URL: ORIGIN, NUXT_PUBLIC_I18N_BASE_URL: ORIGIN };
+
+/** Every file below `dir`, as the URL a static host serves it at. */
+function files(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true, recursive: true })
+    .filter((entry) => entry.isFile())
+    .map(
+      (entry) =>
+        `/${relative(dir, join(entry.parentPath, entry.name)).split(sep).join('/')}`
+    );
+}
+
+const isFile = (url: string) =>
+  statSync(join(exported, url), { throwIfNoEntry: false })?.isFile() ?? false;
+
+function config(nitro = '') {
+  writeFileSync(
+    join(site, 'nuxt.config.ts'),
+    `export default defineNuxtConfig({ extends: [${JSON.stringify(consumer.layer)}]${nitro} });\n`
+  );
+}
+
+function nuxt(args: string[], variables: NodeJS.ProcessEnv = env) {
+  const result = consumer.nuxt(args, {
+    NUXT_SITE_URL: undefined,
+    NUXT_PUBLIC_SITE_URL: undefined,
+    NUXT_PUBLIC_I18N_BASE_URL: undefined,
+    ...variables
+  });
+  return { ...result, ok: result.status === 0 };
+}
+
+async function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const probe = createServer();
+    probe.once('error', reject);
+    probe.listen(0, '127.0.0.1', () => {
+      const address = probe.address();
+      probe.close(() =>
+        typeof address === 'object' && address
+          ? resolve(address.port)
+          : reject(new Error(`${CHECK}: no free port`))
+      );
+    });
+  });
+}
+
+/** The built site as a Node server, answering under the export's own origin. */
+async function serve() {
+  const port = await freePort();
+  let log = '';
+  const child = spawn(
+    process.execPath,
+    [join(site, '.output/server/index.mjs')],
+    {
+      cwd: site,
+      env: {
+        ...process.env,
+        ...env,
+        NODE_ENV: 'production',
+        HOST: '127.0.0.1',
+        PORT: String(port)
+      },
+      stdio: ['ignore', 'pipe', 'pipe']
+    }
+  );
+  child.stdout.on('data', (chunk) => (log += chunk));
+  child.stderr.on('data', (chunk) => (log += chunk));
+  const base = `http://127.0.0.1:${port}`;
+
+  const deadline = Date.now() + 60_000;
+  for (;;) {
+    if (child.exitCode !== null)
+      throw new Error(`${CHECK}: the built server exited.\n${log}`);
+    try {
+      if ((await fetch(`${base}/robots.txt`)).ok) break;
+    } catch {
+      // Not listening yet.
+    }
+    if (Date.now() > deadline) {
+      child.kill();
+      throw new Error(`${CHECK}: the built server did not answer.\n${log}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+
+  return {
+    get: (url: string) => fetch(`${base}${encodeURI(url)}`),
+    stop: () =>
+      new Promise<void>((resolve) => {
+        child.once('exit', () => resolve());
+        child.kill();
+      })
+  };
+}
+
+/** A same-site link's path, or nothing for a link that leaves the site. */
+function sitePath(href: string): string | undefined {
+  const decoded = href.replaceAll('&amp;', '&');
+  if (decoded.startsWith('//')) return undefined;
+  if (decoded.startsWith('/')) return decoded.split(/[?#]/)[0];
+  if (!decoded.startsWith(`${ORIGIN}/`) && decoded !== ORIGIN) return undefined;
+  return new URL(decoded).pathname;
+}
+
+const machineFile = (path: string) =>
+  path.endsWith('.md') || ROOT_FILES.includes(path);
+
+try {
+  cpSync(fixture, site, { recursive: true });
+  config();
+
+  // A static export needs the public URL its three root files are written
+  // against. Without one the routes fail and name the setting: Nuxt's default
+  // fails the build on that, and a site's explicit `false` is respected.
+  // Without the sitemap, which refuses such an export on its own account and
+  // would hide whether the layer does.
+  config(', sitemap: { enabled: false }');
+  const unconfigured = nuxt(['generate'], {});
+  assert.ok(
+    !unconfigured.ok,
+    `${CHECK}: \`nuxt generate\` without a site URL has to fail.\n${unconfigured.output}`
+  );
+  for (const expected of [...ROOT_FILES, 'i18n.baseUrl', 'NUXT_SITE_URL'])
+    assert.ok(
+      unconfigured.output.includes(expected),
+      `${CHECK}: the failed export does not name ${expected}.\n${unconfigured.output}`
+    );
+
+  config(
+    ', sitemap: { enabled: false }, nitro: { prerender: { failOnError: false } }'
+  );
+  const tolerated = nuxt(['generate'], {});
+  assert.ok(
+    tolerated.ok,
+    `${CHECK}: with \`failOnError: false\` the site decides, and the build has to pass.\n${tolerated.output}`
+  );
+  assert.ok(
+    tolerated.output.includes('NUXT_SITE_URL'),
+    `${CHECK}: the tolerated failure still has to name the setting.\n${tolerated.output}`
+  );
+  for (const url of ROOT_FILES)
+    assert.ok(
+      !existsSync(join(site, '.output/public', url)),
+      `${CHECK}: ${url} was written without a public URL to write into it.`
+    );
+
+  config();
+  const generated = nuxt(['generate']);
+  assert.ok(
+    generated.ok,
+    `${CHECK}: \`nuxt generate\` failed (exit ${generated.status}).\n${generated.output}`
+  );
+  renameSync(join(site, '.output/public'), exported);
+
+  const written = files(exported);
+  assert.deepEqual(
+    written.filter((url) => url.endsWith('.md')).toSorted(),
+    MARKDOWN.toSorted(),
+    `${CHECK}: the export holds other Markdown files than the fixture's pages serve.`
+  );
+  for (const url of ROOT_FILES)
+    assert.ok(isFile(url), `${CHECK}: the export has no ${url}.`);
+
+  const built = nuxt(['build']);
+  assert.ok(
+    built.ok,
+    `${CHECK}: \`nuxt build\` failed (exit ${built.status}).\n${built.output}`
+  );
+  const server = await serve();
+  try {
+    for (const url of [...ROOT_FILES, ...MARKDOWN]) {
+      const response = await server.get(url);
+      assert.equal(response.status, 200, `${CHECK}: the server answers ${url}`);
+      assert.ok(
+        !response.headers.get('content-type')?.includes('html'),
+        `${CHECK}: the server answers ${url} with a page, not with the file.`
+      );
+      assert.equal(
+        readFileSync(join(exported, url), 'utf8'),
+        await response.text(),
+        `${CHECK}: ${url} differs between the export and the server.`
+      );
+    }
+    // The server is asked too, so the list above cannot agree with the export
+    // only because both left the same page out.
+    for (const url of ['/guide/pending.md', '/guide/.navigation.md']) {
+      const response = await server.get(url);
+      assert.ok(
+        response.status === 404 ||
+          response.headers.get('content-type')?.includes('html'),
+        `${CHECK}: the server serves Markdown at ${url}, and the export has none.`
+      );
+    }
+  } finally {
+    await server.stop();
+  }
+
+  assert.equal(
+    readFileSync(join(exported, '/v1/guide/install.md'), 'utf8'),
+    'Install the older version.',
+    `${CHECK}: the older version's page`
+  );
+  assert.equal(
+    readFileSync(join(exported, '/de-DE/guide/english-only.md'), 'utf8'),
+    'Only written in English.',
+    `${CHECK}: the locale fallback`
+  );
+  assert.equal(
+    readFileSync(join(exported, '/de-DE/guide/install.md'), 'utf8'),
+    'Die aktuelle Version installieren.',
+    `${CHECK}: the translated page`
+  );
+
+  // What the pages advertise. The head links are `href`s of the exported
+  // HTML. The reader actions are not: `DuxtCopyPage` fetches and opens the
+  // page's own URL plus `.md` in the browser, so a page that draws the
+  // control advertises that URL.
+  const advertised = new Map<string, string>();
+  for (const page of written.filter((url) => url.endsWith('.html'))) {
+    const html = readFileSync(join(exported, page), 'utf8');
+    for (const [, href] of html.matchAll(/\shref="([^"]+)"/g)) {
+      const path = sitePath(href!);
+      if (path && machineFile(path) && !advertised.has(path))
+        advertised.set(path, page);
+    }
+    if (html.includes('data-duxt-copy-page'))
+      advertised.set(`${page.slice(0, -'/index.html'.length)}.md`, page);
+  }
+  const install = readFileSync(
+    join(exported, '/guide/install/index.html'),
+    'utf8'
+  );
+  for (const [what, pattern] of [
+    [
+      'the Markdown alternate',
+      /<link[^>]+type="text\/markdown"[^>]+href="\/guide\/install\.md"/
+    ],
+    ['the llms.txt relation', /<link[^>]+href="\/llms\.txt"/],
+    ['the feed', /<link[^>]+href="\/rss\.xml"/],
+    ['the reader actions', /data-duxt-copy-page/]
+  ] as const)
+    assert.match(
+      install,
+      pattern,
+      `${CHECK}: /guide/install no longer advertises ${what}; this check would resolve nothing.`
+    );
+
+  // The Markdown URLs `llms.txt` lists, and where the feed points.
+  const index = readFileSync(join(exported, '/llms.txt'), 'utf8');
+  const listed = [...index.matchAll(/\]\(([^)\s]+)\)/g)].map(
+    (match) => match[1]!
+  );
+  assert.ok(
+    listed.length >= 8 && listed.every((url) => url.startsWith(`${ORIGIN}/`)),
+    `${CHECK}: llms.txt lists its pages under ${ORIGIN}.\n${index}`
+  );
+  for (const url of listed) advertised.set(sitePath(url)!, '/llms.txt');
+
+  const feed = readFileSync(join(exported, '/rss.xml'), 'utf8');
+  const self = /<atom:link href="([^"]+)"/.exec(feed)?.[1];
+  assert.equal(self, `${ORIGIN}/rss.xml`, `${CHECK}: the feed's own URL`);
+  advertised.set(sitePath(self)!, '/rss.xml');
+  const entries = [...feed.matchAll(/<item>[\s\S]*?<link>([^<]+)<\/link>/g)];
+  assert.equal(entries.length, 2, `${CHECK}: the feed's entries.\n${feed}`);
+  for (const [, link] of entries)
+    assert.ok(
+      isFile(`${sitePath(link!)}/index.html`),
+      `${CHECK}: the feed links ${link}, which the export has no page for.`
+    );
+
+  for (const url of ['/llms.txt', '/rss.xml'])
+    assert.ok(advertised.has(url), `${CHECK}: no exported page links ${url}.`);
+  for (const [path, from] of advertised)
+    assert.ok(
+      isFile(decodeURI(path)),
+      `${CHECK}: ${from} links ${path}, and the export has no such file.`
+    );
+
+  console.log(
+    `${CHECK}: a static export of a site extending the packed ${consumer.layer} ` +
+      `(${consumer.tarball}) holds llms.txt, llms-full.txt, rss.xml and ` +
+      `${MARKDOWN.length} Markdown files as the server answers them, ` +
+      `${advertised.size} advertised links resolve to files, and an export ` +
+      'without a public URL fails naming the setting.'
+  );
+} finally {
+  consumer.remove();
+}

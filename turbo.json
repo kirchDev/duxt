@@ -54,6 +54,9 @@
     "check:consumer": {
       "cache": false
     },
+    "check:static-export": {
+      "cache": false
+    },
     "check:previews": {
       "outputs": []
     },

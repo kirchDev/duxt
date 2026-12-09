@@ -54,6 +54,8 @@ export const OFFLINE_EXCLUSIONS: Record<string, string> = {
   'check:security': 'pnpm audit needs the npm registry.',
   'check:consumer':
     'Packing and building a second consumer site exceeds the loop budget.',
+  'check:static-export':
+    'Generating and serving the packed consumer fixture exceeds the loop budget.',
   'build:app':
     'The full Node site build exceeds the loop budget with its dependent checks.',
   'check:a11y': 'Needs the full Node site to exercise the built pages.',
