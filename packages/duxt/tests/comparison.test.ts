@@ -1,6 +1,7 @@
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { Text, h } from 'vue';
 import type { VNode } from 'vue';
@@ -268,4 +269,21 @@ describe('the table read off the slot', () => {
     expect(duxtComparisonHighlight(head, undefined)).toBe(-1);
     expect(duxtComparisonHighlight([{ text: 'Feature' }], 'feature')).toBe(-1);
   });
+});
+
+it('frames the highlighted column with square corners', () => {
+  const component = readFileSync(
+    fileURLToPath(
+      new URL('../app/components/content/Comparison.vue', import.meta.url)
+    ),
+    'utf8'
+  );
+  const frame = /const frame\s*=\s*'([^']*)'/.exec(component)?.[1];
+  const head = /column === highlighted && \[\s*frame,\s*'([^']*)'/.exec(
+    component
+  )?.[1];
+
+  expect(frame).toBeDefined();
+  expect(head).toBeDefined();
+  expect(`${frame} ${head}`).not.toMatch(/(^|[\s:])rounded/);
 });
