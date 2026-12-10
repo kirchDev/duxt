@@ -159,17 +159,21 @@ describe('missingTargets', () => {
     const served = new Set(['/v2/guide']);
 
     expect(
-      await missingTargets(['/v1/guide', '/v2/guide', '/v3/guide'], (target) =>
-        Promise.resolve(served.has(target))
+      await missingTargets(
+        ['/v1/guide', '/v2/guide', '/v3/guide'],
+        (target) => Promise.resolve(served.has(target)),
+        true
       )
     ).toEqual(['/v1/guide', '/v3/guide']);
   });
 
-  it('asks for every target before the first answer arrives', async () => {
+  it('starts every server lookup before the first answer arrives', async () => {
     const answers: ((served: boolean) => void)[] = [];
-    const pending = missingTargets(['/v1/a', '/v2/a', '/v3/a'], () => {
-      return new Promise<boolean>((resolve) => answers.push(resolve));
-    });
+    const pending = missingTargets(
+      ['/v1/a', '/v2/a', '/v3/a'],
+      () => new Promise<boolean>((resolve) => answers.push(resolve)),
+      true
+    );
 
     expect(answers).toHaveLength(3);
 
@@ -177,8 +181,25 @@ describe('missingTargets', () => {
     expect(await pending).toEqual([]);
   });
 
+  it('waits for one browser lookup to finish before starting the next', async () => {
+    const first = Promise.withResolvers<boolean>();
+    const started: string[] = [];
+    const pending = missingTargets(
+      ['/v1/a', '/v2/a', '/v3/a'],
+      (target) => {
+        started.push(target);
+        return target === '/v1/a' ? first.promise : false;
+      },
+      false
+    );
+
+    expect(started).toEqual(['/v1/a']);
+    first.resolve(true);
+    expect(await pending).toEqual(['/v2/a', '/v3/a']);
+  });
+
   it('takes an answer that needs no lookup', async () => {
-    expect(await missingTargets(['/elsewhere'], () => false)).toEqual([
+    expect(await missingTargets(['/elsewhere'], () => false, true)).toEqual([
       '/elsewhere'
     ]);
   });

@@ -57,19 +57,22 @@ export function versionPath(
   return `${target}${rest}` || '/';
 }
 
-/**
- * The targets nothing serves, asked for all at once.
- *
- * One after another, every lookup waits for the database to answer the one
- * before it, and a page then waits once per version.
- */
+/** Batch server reads, while the browser loads edition dumps one at a time. */
 export async function missingTargets(
   targets: string[],
-  serves: (target: string) => boolean | Promise<boolean>
+  serves: (target: string) => boolean | Promise<boolean>,
+  parallel: boolean
 ): Promise<string[]> {
-  const served = await Promise.all(targets.map((target) => serves(target)));
+  if (parallel) {
+    const served = await Promise.all(targets.map((target) => serves(target)));
+    return targets.filter((_, index) => !served[index]);
+  }
 
-  return targets.filter((_, index) => !served[index]);
+  const missing: string[] = [];
+  for (const target of targets) {
+    if (!(await serves(target))) missing.push(target);
+  }
+  return missing;
 }
 
 /**

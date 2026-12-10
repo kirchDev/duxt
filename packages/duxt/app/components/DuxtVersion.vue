@@ -91,15 +91,19 @@ const { data: missing } = useAsyncData(
       versionPath(path.value, from, version.to ?? '/')
     );
 
-    return missingTargets(targets, async (target) => {
-      const owner = sourceForPath(target, sources);
-      if (!owner) return false;
+    return missingTargets(
+      targets,
+      async (target) => {
+        const owner = sourceForPath(target, sources);
+        if (!owner) return false;
 
-      return !!(await queryCollection(owner.collection as DuxtCollectionArg)
-        .path(target)
-        .select('path')
-        .first());
-    });
+        return !!(await queryCollection(owner.collection as DuxtCollectionArg)
+          .path(target)
+          .select('path')
+          .first());
+      },
+      import.meta.server
+    );
   },
   // No `watch: [path]`: the key already follows the path, and a key change
   // reads the arriving page's payload. A watcher fires on its own and refetches
