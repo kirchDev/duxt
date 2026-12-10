@@ -74,6 +74,8 @@ async function runCheck(mode: string) {
   const child = spawn(process.execPath, [join(root, 'scripts/check-seo.ts')], {
     env: {
       ...process.env,
+      GITHUB_ACTIONS: 'true',
+      DUXT_DOCS_RELEASES: 'few',
       SEO_FIXTURE_MODE: mode,
       SEO_CHECK_PORT: String(port),
       SEO_CHECK_TIMEOUT_MS: '1000'
@@ -158,6 +160,12 @@ test('accepts valid HTML including the intentional 404 and six alternates', asyn
   const result = await runCheck('valid');
   expect(result.code).toBe(0);
   expect(result.output).toContain('SEO check passed over 4 pages');
+}, 10000);
+
+test('rejects a share image URL that responds with a 404', async () => {
+  const result = await runCheck('missing-share-image');
+  expect(result.code).toBe(1);
+  expect(result.output).toContain('share image returned 404');
 }, 10000);
 
 test('still rejects a valid page missing a locale alternate', async () => {

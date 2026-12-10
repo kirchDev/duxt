@@ -64,7 +64,7 @@ function renderPage(route) {
     <meta name="robots" content="${noindex ? 'noindex' : 'index'}">
     <meta property="og:title" content="Title">
     <meta property="og:description" content="Description">
-    <meta property="og:image" content="${origin}/image.png">
+    <meta property="og:image" content="${origin}/image.svg">
     <meta property="og:locale" content="en_GB">
     ${locales
       .slice(mode === 'missing-alternate' ? 2 : 1)
@@ -82,6 +82,11 @@ const server = createServer((req, res) => {
   const route = req.url;
   if (route === '/getting-started/installation') docRequests++;
   if (mode === 'premature-exit') return;
+  if (route === '/image.svg' && mode !== 'missing-share-image') {
+    res.setHeader('content-type', 'image/svg+xml');
+    res.end('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>');
+    return;
+  }
   if (route === '/__sitemap__/en-GB.xml') {
     res.setHeader('content-type', 'application/xml');
     res.end(
