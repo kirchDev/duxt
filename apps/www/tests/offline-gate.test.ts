@@ -1,10 +1,13 @@
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 import {
+  changedOfflinePaths,
+  OFFLINE_BASE,
+  offlineGatePlan,
   OFFLINE_EXCLUSIONS,
   OFFLINE_STEPS
 } from '../../../scripts/offline-gate';
@@ -18,6 +21,65 @@ const read = (path: string) =>
 const chained = (JSON.parse(read('package.json')).scripts.check as string)
   .split('&&')
   .map((part) => part.trim().replace(/^pnpm /, ''));
+
+it('skips unrelated tasks with reasons for a policy-only change', () => {
+  const plan = offlineGatePlan(['.codex/rules/default.rules']);
+  expect(plan.run).toEqual(['check:policy']);
+  expect(plan.skipped).toHaveProperty(
+    'lint',
+    expect.stringContaining('changed')
+  );
+  expect(plan.skipped).toHaveProperty(
+    'build:app',
+    OFFLINE_EXCLUSIONS['build:app']
+  );
+  expect(Object.keys(plan.skipped).toSorted()).toEqual(
+    chained.filter((task) => task !== 'check:policy').toSorted()
+  );
+});
+
+it('selects tasks from changes since dev, including a deletion and an untracked file', () => {
+  const root = mkdtempSync(join(tmpdir(), 'duxt-offline-diff-'));
+  const git = (...args: string[]) =>
+    execFileSync('git', args, { cwd: root, stdio: 'pipe' });
+  try {
+    git('init', '--quiet');
+    writeFileSync(join(root, 'removed.ts'), 'export {};\n');
+    git('add', 'removed.ts');
+    git(
+      '-c',
+      'user.name=Offline gate test',
+      '-c',
+      'user.email=offline@example.com',
+      'commit',
+      '-m',
+      'fixture'
+    );
+    expect(changedOfflinePaths(root)).toBeUndefined();
+    git('update-ref', OFFLINE_BASE, 'HEAD');
+    git('rm', 'removed.ts');
+    git(
+      '-c',
+      'user.name=Offline gate test',
+      '-c',
+      'user.email=offline@example.com',
+      'commit',
+      '-m',
+      'remove file on candidate branch'
+    );
+    writeFileSync(join(root, 'new.yml'), 'fixture: true\n');
+    expect(changedOfflinePaths(root)?.sort()).toEqual([
+      'new.yml',
+      'removed.ts'
+    ]);
+    expect(offlineGatePlan(changedOfflinePaths(root)).run).toEqual([
+      'lint',
+      'format'
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 it('runs every task of `pnpm check` offline, in its order, or names why not', () => {
   const excluded = Object.keys(OFFLINE_EXCLUSIONS);
@@ -38,9 +100,10 @@ it('names the tags of the offline editions in `verifyRefs`, and the offline gate
   const { FEW_RELEASES } = await import('../app/site-sources');
   const config = JSON.parse(read('.tituskirch-skills.json'));
   expect(config.verify).toBe('pnpm check:offline');
-  expect(config.verifyRefs).toEqual(
-    FEW_RELEASES.map((tag) => `refs/tags/${tag}`)
-  );
+  expect(config.verifyRefs).toEqual([
+    OFFLINE_BASE,
+    ...FEW_RELEASES.map((tag) => `refs/tags/${tag}`)
+  ]);
   expect(FEW_RELEASES).toEqual(['duxt@v0.15.0', 'v0.5.0']);
   expect(JSON.parse(read('package.json')).scripts['check:offline']).toBe(
     'node scripts/check-offline.ts'

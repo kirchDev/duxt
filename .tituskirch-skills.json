@@ -3,7 +3,11 @@
   "forge": "github",
   "language": "en",
   "verify": "pnpm check:offline",
-  "verifyRefs": ["refs/tags/duxt@v0.15.0", "refs/tags/v0.5.0"],
+  "verifyRefs": [
+    "refs/remotes/origin/dev",
+    "refs/tags/duxt@v0.15.0",
+    "refs/tags/v0.5.0"
+  ],
   "trustedBots": [
     {
       "id": 287319172,
