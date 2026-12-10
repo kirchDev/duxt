@@ -124,6 +124,26 @@ jobs:
           # Content checks each downloaded ref against its current hash.
           restore-keys: duxt-content-v1-
 
+      - name: Fingerprint the Content parsers
+        if: github.base_ref == 'dev' && steps.remote-sources.outputs.cacheable == 'true'
+        id: content-parse
+        shell: bash
+        run: |
+          # Content checks source bytes and Markdown options. Include the local
+          # parser code too, so edits to a transform still exercise that code.
+          fingerprint=$(git ls-files --stage -- pnpm-lock.yaml pnpm-workspace.yaml patches \
+            packages apps/www/package.json apps/www/nuxt.config.ts apps/www/duxt.build.ts \
+            apps/www/app apps/www/modules apps/www/fixtures | git hash-object --stdin)
+          echo "key=ci-content-parse-v1-$fingerprint" >> "$GITHUB_OUTPUT"
+
+      - name: Cache parsed content for dev builds
+        if: steps.content-parse.outputs.key != ''
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/www/.data/content/contents.sqlite*
+          key: ${{ steps.content-parse.outputs.key }}-${{ github.sha }}
+          restore-keys: ${{ steps.content-parse.outputs.key }}-
+
       - name: Build the site
         env:
           tasks: build:app

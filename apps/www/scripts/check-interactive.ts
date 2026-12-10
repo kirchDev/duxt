@@ -17,6 +17,16 @@ const executablePath = browserPath();
 if (!executablePath) throw new Error(missingBrowser('check:interactive'));
 const origin = 'http://127.0.0.1:3137';
 const server = startBuiltServer({ port: 3137, origin });
+const devCi =
+  process.env.GITHUB_ACTIONS === 'true' &&
+  process.env.GITHUB_WORKFLOW === 'CI' &&
+  process.env.DUXT_DOCS_RELEASES === 'few';
+const docsPort = 3140;
+const docsOrigin = devCi ? `http://127.0.0.1:${docsPort}` : origin;
+// Rendering the checkout's pages for five languages can use its own CPU.
+const docsServer = devCi
+  ? startBuiltServer({ port: docsPort, origin: docsOrigin })
+  : undefined;
 let browser: Browser | undefined;
 let mode: 'large' | 'stall' = 'large';
 let disconnected = 0;
@@ -75,24 +85,25 @@ try {
   const address = api.address();
   assert.ok(address && typeof address !== 'string');
   const apiOrigin = `http://127.0.0.1:${address.port}`;
-  await server.ready();
-  // Each set of checks owns its browser context and uses the same built server.
+  await Promise.all([server.ready(), docsServer?.ready()]);
   await Promise.all([
     navigation(browser),
-    documentation(browser),
+    documentation(browser, docsOrigin),
     components(browser, apiOrigin),
     checkPostHog(browser, origin),
     checkConsent(browser, origin)
   ]);
 } catch (error) {
-  if (server.stderr().trim())
-    console.error(server.stderr().trim().slice(-4000));
+  for (const builtServer of [server, docsServer]) {
+    const stderr = builtServer?.stderr().trim();
+    if (stderr) console.error(stderr.slice(-4000));
+  }
   throw error;
 } finally {
   try {
     await browser?.close();
   } finally {
-    await server.stop();
+    await Promise.all([server.stop(), docsServer?.stop()]);
     api.closeAllConnections();
     await new Promise<void>((resolve) => api.close(() => resolve()));
   }
@@ -1632,7 +1643,7 @@ async function components(browser: Browser, apiOrigin: string) {
   );
 }
 
-async function documentation(browser: Browser) {
+async function documentation(browser: Browser, origin: string) {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 800 }
   });
