@@ -1,11 +1,7 @@
 <script setup lang="ts">
 /**
- * Where the page came from, under the table of contents.
+ * Where the page came from, in the right column or below the article.
  *
- * Not at the foot of the ARTICLE, which is where it sat first and where it read
- * as an afterthought below the prev/next links. "Edit this page", when it last
- * changed and who wrote it are one question — provenance — and the right-hand
- * column is already the one answering what a page IS rather than what it says.
  *
  * Everything here is derived. The `sources` entry carries the repository, the
  * ref and the folder; the page carries its own file name and, where git could

@@ -8,6 +8,7 @@ import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
 import { checkConsent } from './consent.ts';
 import { checkDecisionLog } from './decision-log.ts';
+import { checkDocsPageInfo } from './docs-page-info.ts';
 import { checkDocsStructure } from './docs-structure.ts';
 import { checkHeaderVersion } from './header-version.ts';
 import { checkReleasePages } from './release-pages.ts';
@@ -1713,6 +1714,8 @@ async function documentation(browser: Browser, origin: string) {
   try {
     await checkDocsStructure(page, origin);
     await checkReleasePages(page, origin);
+    await page.setViewportSize({ width: 2048, height: 900 });
+    await checkDocsPageInfo(page, origin);
   } finally {
     await page.close();
   }
