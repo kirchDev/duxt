@@ -38,6 +38,9 @@ declare module 'mdast' {
   interface BlockContentMap {
     duxtMath: MathText;
   }
+  interface RootContentMap {
+    duxtMath: MathText;
+  }
 }
 
 declare module 'micromark-util-types' {

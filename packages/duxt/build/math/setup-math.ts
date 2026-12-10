@@ -9,8 +9,10 @@ const assetPath = '/_duxt/math';
 const stylesheet = 'katex.css';
 
 export function setupMarkdownMath(nuxt: Nuxt) {
+  const content = nuxt.options.content;
+  if (!content) return;
   const href = `${nuxt.options.app.baseURL.replace(/\/$/, '')}${assetPath}/${stylesheet}`;
-  const markdown = nuxt.options.content.build!.markdown!;
+  const markdown = (content.build.markdown ??= {});
   // Content keys its parse cache on these options, including when math is toggled off.
   Object.assign(markdown, { duxtMath: { version: 1, href } });
 
