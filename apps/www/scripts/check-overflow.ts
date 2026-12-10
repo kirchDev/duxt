@@ -4,6 +4,11 @@ import { COMPARISON_ROUTE } from './comparison-fixture.ts';
 import { checkWikiFixtures, WIKI_ROUTES } from './wiki-fixture.ts';
 import { checkInfoboxFixtures, INFOBOX_ROUTES } from './infobox-fixture.ts';
 import { WIKI_DEMO_ROUTES } from './wiki-demo.ts';
+import {
+  checkMathAssetsAndExports,
+  checkMathFixture,
+  MATH_ROUTE
+} from './math-fixture.ts';
 
 /**
  * Fails the build when a page scrolls sideways on a phone.
@@ -110,6 +115,7 @@ const ROUTES: { path: string; why: string }[] = [
     path: '/demo',
     why: 'a versioned section — the version switcher and banners ride along'
   },
+  { path: MATH_ROUTE, why: 'a display equation wider than the phone column' },
   ...WIKI_ROUTES.map((path) => ({
     path,
     why: 'a rendered wiki page type, including virtual categories'
@@ -319,6 +325,15 @@ async function pass(
   let widest = 0;
 
   try {
+    if (width === 320 && container.name === 'wide') {
+      await checkMathAssetsAndExports(page, url('/').replace(/\/$/, '')).catch(
+        (error) => {
+          failures.push(
+            `  ${MATH_ROUTE} asset or Markdown export check failed: ${String(error)}`
+          );
+        }
+      );
+    }
     for (const route of ROUTES) {
       const response = await page.goto(url(route.path, container.query), {
         waitUntil: 'networkidle',
@@ -339,6 +354,11 @@ async function pass(
       }
 
       await hydrated(page);
+      if (route.path === MATH_ROUTE && width < 1024 && response) {
+        await checkMathFixture(page, response).catch((error) => {
+          failures.push(`  ${MATH_ROUTE} at ${width}px: ${String(error)}`);
+        });
+      }
       const measured: Measured = {
         status,
         ...(await page.evaluate(measure))
