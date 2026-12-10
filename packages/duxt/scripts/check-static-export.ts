@@ -58,6 +58,7 @@ const MARKDOWN = [
   // `search: false`: out of the indexes, readable at its own URL.
   '/en-GB/guide/unlisted.md',
   '/en-GB/guide/english-only.md',
+  '/en-GB/news.md',
   '/en-GB/news/first.md',
   '/en-GB/news/second.md',
   // The older version, which no index lists.
@@ -68,6 +69,7 @@ const MARKDOWN = [
   // Untranslated: the German URL serves the original.
   '/de-DE/guide/unlisted.md',
   '/de-DE/guide/english-only.md',
+  '/de-DE/news.md',
   '/de-DE/news/first.md',
   '/de-DE/news/second.md',
   '/de-DE/news/sonder.md',
@@ -262,16 +264,16 @@ function checkFeed(
   return items;
 }
 
-async function checkHydratedFeed(
+async function checkHydratedPages(
   dir: string,
-  items: ReadonlyMap<string, string>
+  pages: Iterable<readonly [string, string]>
 ) {
   const executable = browserPath();
   assert.ok(executable, missingBrowser(CHECK));
   const browser = await launchBrowser(executable);
   const locale = 'de-DE';
   try {
-    for (const [path, title] of items) {
+    for (const [path, title] of pages) {
       const page = await browser.newPage({ locale });
       await page.route('**/*', async (route) => {
         const url = new URL(route.request().url());
@@ -289,7 +291,7 @@ async function checkHydratedFeed(
       assert.equal(
         (await page.locator('h1').innerText()).trim(),
         title,
-        `${CHECK}: no_prefix RSS permalink ${path} after hydration in a ${locale} browser`
+        `${CHECK}: no_prefix page ${path} after hydration in a ${locale} browser`
       );
       await page.close();
     }
@@ -315,7 +317,10 @@ try {
     const output = join(site, '.output/public');
     const items = checkFeed(output, strategy, expected);
     if (strategy === 'no_prefix') {
-      await checkHydratedFeed(output, items);
+      await checkHydratedPages(output, [
+        ...items,
+        ['/news', 'Nachrichtenübersicht']
+      ]);
       const article = readFileSync(
         join(output, 'de-DE/news/first/index.html'),
         'utf8'

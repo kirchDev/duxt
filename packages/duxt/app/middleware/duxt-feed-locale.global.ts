@@ -15,23 +15,23 @@ export default defineNuxtRouteMiddleware(async (to) => {
   );
   if (prefix === i18n.defaultLocale || !path.startsWith(section)) return;
 
+  const isStaticFeedPermalink = import.meta.server
+    ? useRequestEvent()?.context.duxtIsStaticFeedPermalink
+    : undefined;
   let locale = prefix;
-  if (prefix) {
-    to.meta.duxtFeedLocale = prefix;
-  } else if (
-    import.meta.server
-      ? useRequestEvent()?.context.duxtStaticExport
-      : nuxt.isHydrating
-  ) {
-    // The unprefixed permalink serves the default language. Keep the export's
-    // locale when i18n detects a different browser preference on startup.
-    locale = useState('duxt:static-feed-locale', () =>
-      import.meta.server
-        ? i18n.localeCodes.value.find((code) => code === i18n.defaultLocale)
-        : undefined
-    ).value;
+  if (isStaticFeedPermalink || (import.meta.client && nuxt.isHydrating)) {
+    const linked = useState<boolean>('duxt:static-feed-permalink');
+    if (isStaticFeedPermalink) linked.value = await isStaticFeedPermalink();
+    if (linked.value === false) return;
+
+    if (linked.value) {
+      locale ??= i18n.localeCodes.value.find(
+        (code) => code === i18n.defaultLocale
+      );
+    }
   }
 
+  if (prefix) to.meta.duxtFeedLocale = prefix;
   if (locale && i18n.locale.value !== locale) {
     await i18n.loadLocaleMessages(locale);
     i18n.locale.value = locale;

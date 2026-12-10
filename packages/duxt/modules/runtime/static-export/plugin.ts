@@ -1,8 +1,14 @@
-import { appendResponseHeader } from 'h3';
+import { appendResponseHeader, type H3Event } from 'h3';
 import { defineNitroPlugin } from 'nitropack/runtime';
 import { duxtMarkdownPaths } from '../../../server/utils/llms-pages';
 import { duxtSources } from '../../../server/utils/mcp-docs';
 import { duxtFeedItems } from '../../../server/utils/rss-pages';
+
+declare module 'h3' {
+  interface H3EventContext {
+    duxtIsStaticFeedPermalink?: () => Promise<boolean>;
+  }
+}
 
 /**
  * Runs in the prerenderer of a static export, and only there
@@ -13,15 +19,35 @@ import { duxtFeedItems } from '../../../server/utils/rss-pages';
  * linked by the feed through Nitro's `x-nitro-prerender` response header.
  */
 export default defineNitroPlugin((nitroApp) => {
-  let listing: Promise<Set<string>> | undefined;
+  let listing:
+    | Promise<{ paths: Set<string>; feedPaths: Set<string> }>
+    | undefined;
   let listed: Set<string> | undefined;
   let scheduled = false;
 
+  async function listPaths(event: H3Event) {
+    const pending = (listing ??= Promise.all([
+      duxtMarkdownPaths(event, duxtSources()),
+      duxtFeedItems(event)
+    ]).then(([markdown, feed]) => {
+      const feedPaths = new Set(feed.map((item) => item.path));
+      return { paths: new Set([...markdown, ...feedPaths]), feedPaths };
+    }));
+    try {
+      return await pending;
+    } catch (error) {
+      if (listing === pending) listing = undefined;
+      throw error;
+    }
+  }
+
   nitroApp.hooks.hook('request', (event) => {
     event.context.duxtStaticExport = true;
+    const path = decoded(event.path.split('?')[0]!);
+    event.context.duxtIsStaticFeedPermalink = async () =>
+      (await listPaths(event)).feedPaths.has(path.replace(/\/+$/, '') || '/');
 
     if (scheduled || !listed) return;
-    const path = decoded(event.path.split('?')[0]!);
     if (path.endsWith('.md') && listed.has(path)) scheduled = true;
   });
 
@@ -34,19 +60,7 @@ export default defineNitroPlugin((nitroApp) => {
       return;
 
     // The navigation crawl can miss articles published only in a translation.
-    const pending = (listing ??= Promise.all([
-      duxtMarkdownPaths(event, duxtSources()),
-      duxtFeedItems(event)
-    ]).then(
-      ([markdown, feed]) =>
-        new Set([...markdown, ...feed.map((item) => item.path)])
-    ));
-    try {
-      listed = await pending;
-    } catch (error) {
-      if (listing === pending) listing = undefined;
-      throw error;
-    }
+    listed = (await listPaths(event)).paths;
     if (!listed.size) return;
 
     appendResponseHeader(
