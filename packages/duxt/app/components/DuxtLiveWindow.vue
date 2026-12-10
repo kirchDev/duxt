@@ -112,12 +112,14 @@ const loading = ref(true);
 
 const location = ref<{ href: string; path: string }>();
 
-function readFrameLocation() {
+function readFrameLocation(loadEvent = false) {
   try {
     const view = frame.value?.contentWindow;
     if (!view) return;
 
     const { href, pathname, search, hash } = view.location;
+    // The initial document is readable before the requested page arrives.
+    if (href === 'about:blank') return;
     // The bar shows the whole URL the way a browser's does — origin included,
     // which is only knowable in the browser. The link keeps the path, because
     // that is what the router routes on.
@@ -125,6 +127,7 @@ function readFrameLocation() {
   } catch {
     // A cross-origin document: nothing to read, and nothing to report.
   }
+  if (loadEvent) loading.value = false;
 }
 
 function select(index: number) {
@@ -356,10 +359,7 @@ const title = computed(
           :src="target"
           :title="title"
           class="h-full w-full"
-          @load="
-            loading = false;
-            readFrameLocation();
-          "
+          @load="readFrameLocation(true)"
         />
       </ClientOnly>
 
