@@ -2,8 +2,8 @@ import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import type { Nuxt } from '@nuxt/schema';
-import duxtRemarkMath from '../build/math/remark-math';
-import { renderMath } from '../build/math/render-math';
+import duxtRemarkMath from './remark-math';
+import { renderMath } from './render-math';
 
 const assetPath = '/_duxt/math';
 const stylesheet = 'katex.css';

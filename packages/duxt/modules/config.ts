@@ -62,7 +62,7 @@ export default async function duxtConfig(_options: unknown, nuxt: Nuxt) {
   rememberDuxtBuildDirectories(nuxt.options.rootDir, dirs);
   const config = readDuxtBuildConfig(dirs);
   if (config?.math) {
-    const { setupMarkdownMath } = await import('./markdown-math');
+    const { setupMarkdownMath } = await import('../build/math/setup-math');
     setupMarkdownMath(nuxt);
   }
 
