@@ -58,7 +58,7 @@ import { WIKI_DEMO_ROUTES } from './wiki-demo.ts';
  * `check:keyboard`, for the same reason — what it measures is the built site.
  */
 
-import type { Browser } from 'playwright-core';
+import type { Browser, Page } from 'playwright-core';
 import { chromium } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
@@ -89,8 +89,8 @@ const CONTAINERS = [
  * answers. The reason beside each one is what makes it replaceable: swap a
  * route when its reason stops being true, not because a list grew stale.
  */
-/** A page in three editions, one of them reached by a fallback (#194). */
-const EDITION_ROUTE = '/php/guide/models';
+/** A page in PHP with fallback links to both Go and Rust. */
+const EDITION_ROUTE = '/php/only-php';
 
 const ROUTES: { path: string; why: string }[] = [
   { path: '/', why: 'the landing layout — hero, showcase, tabs, no article' },
@@ -348,6 +348,10 @@ async function pass(
       failures.push(
         ...verdict(route, `${width}px (${container.name})`, measured)
       );
+      if (route.path === EDITION_ROUTE && width >= 1024)
+        failures.push(
+          ...(await editionLabels(page, `${width}px (${container.name})`))
+        );
     }
   } finally {
     await context.close();
@@ -495,6 +499,58 @@ async function shape(
   } finally {
     await context.close();
   }
+}
+
+async function editionLabels(page: Page, viewport: string): Promise<string[]> {
+  const where = `  ${EDITION_ROUTE} at ${viewport}`;
+  const switcher = page.locator(
+    '[data-duxt-sidebar-column] [data-duxt-edition-switch]'
+  );
+  if (!(await switcher.isVisible()))
+    return [`${where}: the sidebar edition switcher is missing.`];
+
+  const expected = ['PHP', 'Go', 'Rust'];
+  const labels = await switcher.getByRole('link').evaluateAll((links) =>
+    links.map((link) => {
+      const label = link.querySelector('span');
+      const segment = link.getBoundingClientRect();
+      const box = label?.getBoundingClientRect();
+      const range = document.createRange();
+      if (label) range.selectNodeContents(label);
+      const lines = [...range.getClientRects()];
+      return {
+        text: label?.textContent?.trim(),
+        top: segment.top,
+        lines: lines.length,
+        fits:
+          box &&
+          lines.every(
+            (line) =>
+              line.width > 0 &&
+              line.left >= Math.max(segment.left, box.left) - 0.5 &&
+              line.right <= Math.min(segment.right, box.right) + 0.5
+          )
+      };
+    })
+  );
+  if (
+    labels.length !== expected.length ||
+    labels.some(({ text }, i) => text !== expected[i])
+  )
+    return [
+      `${where}: the switcher must show ${expected.join(', ')} in order.`
+    ];
+
+  const failures: string[] = [];
+  for (const { text, top, lines, fits } of labels) {
+    if (lines !== 1 || !fits)
+      failures.push(
+        `${where}: ${text} must fit on one line (measured ${lines}).`
+      );
+    if (top !== labels[0]!.top)
+      failures.push(`${where}: ${text} is outside the segmented row.`);
+  }
+  return failures;
 }
 
 /**
