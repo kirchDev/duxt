@@ -17,6 +17,7 @@
  */
 import { changelogAnchor, changelogLabel } from './changelog';
 import { duxtTocLinks } from './page-controls';
+import { mathSource } from '../lib/math-source';
 
 export interface DuxtGeneratedTocLink {
   id: string;
@@ -53,7 +54,8 @@ function text(node: unknown): string {
   if (typeof node === 'string') return node;
   if (!Array.isArray(node)) return '';
 
-  return node.slice(2).map(text).join('');
+  const source = node[1]?.[mathSource];
+  return typeof source === 'string' ? source : node.slice(2).map(text).join('');
 }
 
 /**

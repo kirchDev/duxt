@@ -1404,6 +1404,8 @@ declare global {
      * collections and the manifest below are both generated from this.
      */
     sources?: DuxtSourceInput[];
+    /** Typeset LaTeX formulas in Markdown at build time. Defaults to false. */
+    math?: boolean;
     /** How those sources become URL prefixes. */
     sourceOptions?: DuxtSourceOptionsInput;
     /**
