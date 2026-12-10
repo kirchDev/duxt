@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { versionChoices } from '../app/utils/version-choices';
+import { versionChoices, versionRoots } from '../app/utils/version-choices';
 import { resolveSources } from '../build/sources/sources-resolve';
 import { versionPath } from '../app/utils/version-paths';
 
@@ -189,6 +189,43 @@ describe('versionChoices', () => {
       ['v0.9.0', '/v0.9.0'],
       ['v0.4.0', '/v0.4.0']
     ]);
+  });
+});
+
+describe('versionRoots', () => {
+  it('names the published archive when the menu only shows the latest edition', () => {
+    const sources = [v2, v1];
+    const menu = [{ label: 'Latest', to: '/' }];
+
+    expect(versionChoices(sources, v2, menu)).toEqual(menu);
+    expect(versionRoots(sources, v2)).toContain('/1.x');
+  });
+
+  it('names where every local version of the current artefact starts', () => {
+    const release = source({
+      repo: 'duxt',
+      version: 'v0.5.0',
+      prefix: '/v0.5.0',
+      status: 'deprecated'
+    });
+    const other = source({ repo: 'other', version: '9.x', prefix: '/9.x' });
+
+    expect(versionRoots([v2, v1, release, other], v2)).toEqual([
+      '/',
+      '/1.x',
+      '/v0.5.0'
+    ]);
+  });
+
+  it('seeds each shared root only once across translations', () => {
+    const translated = source({ ...v1, locale: 'de', isDefaultLocale: false });
+
+    expect(versionRoots([v2, v1, translated], v2)).toEqual(['/', '/1.x']);
+  });
+
+  it('names nothing where there is no other version to reach', () => {
+    expect(versionRoots([v2], v2)).toEqual([]);
+    expect(versionRoots([], undefined)).toEqual([]);
   });
 });
 
