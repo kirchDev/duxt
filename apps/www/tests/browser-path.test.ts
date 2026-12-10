@@ -6,13 +6,19 @@ import {
   writeFileSync
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { browserPath } from '../scripts/browser.ts';
+
+vi.mock('node:fs', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('node:fs')>()),
+  existsSync: vi.fn()
+}));
 
 const roots: string[] = [];
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.mocked(existsSync).mockReset();
   for (const root of roots.splice(0))
     rmSync(root, { recursive: true, force: true });
 });
@@ -32,18 +38,13 @@ function bare() {
   return root;
 }
 
-// A distribution's own browser answers first, and then this proves nothing.
-const installed = [
-  '/usr/bin/google-chrome',
-  '/usr/bin/google-chrome-stable',
-  '/usr/bin/chromium',
-  '/usr/bin/chromium-browser',
-  '/usr/bin/microsoft-edge',
-  '/snap/bin/chromium'
-].some((path) => existsSync(path));
-
-it.skipIf(installed)('finds a browser that is only on PATH', () => {
+it('finds a browser that is only on PATH', async () => {
+  const fs = await vi.importActual<typeof import('node:fs')>('node:fs');
   const root = bare();
+  vi.mocked(existsSync).mockImplementation(
+    (path) =>
+      typeof path === 'string' && dirname(path) === root && fs.existsSync(path)
+  );
   expect(browserPath()).toBeNull();
 
   const chrome = join(root, 'chrome');
