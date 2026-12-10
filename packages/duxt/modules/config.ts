@@ -42,7 +42,7 @@ import {
  * the only thing duxt adds; `defaultLocale` merges as you would expect and
  * stays i18n's own key.
  */
-export default function duxtConfig(_options: unknown, nuxt: Nuxt) {
+export default async function duxtConfig(_options: unknown, nuxt: Nuxt) {
   // FIRST, and before anything else touches the file: this is the earliest of
   // duxt's modules, so it is the only one that runs while Content's cache
   // database is still closed — and the journal mode can only be changed then.
@@ -61,6 +61,10 @@ export default function duxtConfig(_options: unknown, nuxt: Nuxt) {
 
   rememberDuxtBuildDirectories(nuxt.options.rootDir, dirs);
   const config = readDuxtBuildConfig(dirs);
+  if (config?.math) {
+    const { setupMarkdownMath } = await import('../build/math/setup-math');
+    setupMarkdownMath(nuxt);
+  }
 
   const sectionTypes = duxtSectionTypes(config?.sectionTypes);
 
