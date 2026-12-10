@@ -53,3 +53,14 @@ it('reuses the same run’s build when only the failed jobs are rerun', () => {
   expect(download?.with?.['run-id']).toBeUndefined();
   expect(upload?.with?.overwrite).toBe(true);
 });
+
+it('waits for a successful build through Actions without polling the jobs API', () => {
+  const { jobs } = parse(read('.github/workflows/ci.yml')) as {
+    jobs: { site: { needs?: string; steps: { run?: string }[] } };
+  };
+
+  expect(jobs.site.needs).toBe('build');
+  for (const step of jobs.site.steps) {
+    expect(step.run ?? '').not.toMatch(/\bgh\s+api\b/);
+  }
+});

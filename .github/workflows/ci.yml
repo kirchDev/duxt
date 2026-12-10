@@ -176,12 +176,10 @@ jobs:
   # packing checks need: they edit fixture files and write to `.data`.
   site:
     name: CI / ${{ matrix.name }}
+    needs: build
     if: github.base_ref == 'dev' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    permissions:
-      contents: read
-      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -222,25 +220,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Wait for the site build
-        timeout-minutes: 30
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # Setup can overlap Build.
-          while true; do
-            conclusion=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" \
-              --jq '.jobs[] | select(.name == "CI / Build" and .status == "completed") | .conclusion')
-            if [ -n "$conclusion" ]; then
-              if [ "$conclusion" != success ]; then
-                echo "::error::CI / Build concluded $conclusion."
-                exit 1
-              fi
-              exit 0
-            fi
-            sleep 5
-          done
-
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: ci-site
@@ -262,7 +241,6 @@ jobs:
 
   # THE ONE CHECK BRANCH PROTECTION NAMES, so a job added above never touches a
   # ruleset. Dev drafts run CI so review can read results on the draft head.
-  # A failed build stops the site checks at the artifact wait. Only success passes.
   gate:
     name: CI / Gate
     needs: [independent, build, site]
