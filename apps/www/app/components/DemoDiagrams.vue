@@ -1,11 +1,17 @@
 <script setup lang="ts">
+const wide = `erDiagram
+  CUSTOMER_ACCOUNT ||--o{ PURCHASE_ORDER : places
+  PURCHASE_ORDER ||--|{ PURCHASE_ORDER_LINE : contains
+  PURCHASE_ORDER_LINE }o--|| CATALOG_PRODUCT : references
+  CATALOG_PRODUCT }o--|| PRODUCT_CATEGORY : belongs_to
+  direction LR`;
 const code = ref('graph TD; Start --> Finish');
 const mode = useColorMode();
 </script>
 
 <template>
   <div data-diagram-demo>
-    <Mermaid code="graph TD; First --> Second" />
+    <Mermaid :code="wide" />
     <Mermaid code="graph LR; Left --> Right" />
     <label for="diagram-source" class="block text-sm font-medium"
       >Diagram source</label

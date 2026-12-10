@@ -79,6 +79,6 @@ onBeforeUnmount(() => {
     >
       <slot>{{ code }}</slot>
     </div>
-    <div v-if="svg" v-html="svg" />
+    <div v-if="svg" class="w-full [&>svg]:mx-auto" v-html="svg" />
   </div>
 </template>

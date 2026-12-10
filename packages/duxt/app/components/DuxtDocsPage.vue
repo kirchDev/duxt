@@ -33,10 +33,7 @@ const outline = computed(() =>
 );
 
 const column = computed(
-  () =>
-    outline.value.length > 0 ||
-    (duxt.aside?.links?.length ?? 0) > 0 ||
-    controls.value.pageInfo
+  () => outline.value.length > 0 || (duxt.aside?.links?.length ?? 0) > 0
 );
 </script>
 
@@ -108,22 +105,18 @@ const column = computed(
       <DuxtPageNav v-if="controls.prevNext" :path="path" />
 
       <DuxtPageFeedback v-if="controls.feedback" />
+
+      <DuxtPageInfo v-if="!column && controls.pageInfo" :page="page" row />
     </article>
 
     <!-- A div for the same reason as the sidebar's: DuxtToc's two <nav>s are
          the landmarks, and both are labelled. -->
-    <!-- It drops out entirely once a page has emptied it — see `column`. -->
     <div v-if="column" class="hidden w-56 shrink-0 xl:block">
       <div
         class="sticky top-[var(--duxt-header-offset)] max-h-[calc(100vh-var(--duxt-header-offset)-1.5rem)] overflow-y-auto py-8"
       >
         <DuxtToc :links="outline" />
 
-        <!-- Provenance under the contents: where this page came from, when it
-             last changed and who wrote it. On the right rather than under the
-             article, where it read as an afterthought below the prev/next
-             links — this column is already the one answering what a page IS
-             rather than what it says. -->
         <DuxtPageInfo v-if="controls.pageInfo" :page="page" />
       </div>
     </div>

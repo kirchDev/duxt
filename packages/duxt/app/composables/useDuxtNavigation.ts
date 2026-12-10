@@ -66,61 +66,68 @@ const handler = async (): Promise<ContentNavigationItem[]> => {
   // `tests/async-data-context.test.ts` holds that line.
   const { base, translation, prefix, decisionLog } =
     useNavigationSource().value;
+  const app = import.meta.server ? useNuxtApp() : undefined;
 
-  const tree = await queryCollectionNavigation(base as DuxtCollectionArg, [
-    'icon',
-    'description',
-    'navigationRank',
-    'navigationGroup'
-  ]);
+  const read = async (): Promise<ContentNavigationItem[]> => {
+    const tree = await queryCollectionNavigation(base as DuxtCollectionArg, [
+      'icon',
+      'description',
+      'navigationRank',
+      'navigationGroup'
+    ]);
 
-  // Before the overlay: a folder's title comes from its own index page, and a
-  // translated index has to be able to carry that up with it — unless the
-  // folder has a `.navigation.yml`, which names it instead (#223).
-  const folders = async (collection: string) =>
-    folderMeta(
-      await queryCollection(collection as DuxtCollectionArg)
-        .where('path', 'LIKE', NAVIGATION_META_LIKE)
-        .select('path', 'title', 'icon')
-        .all()
-    );
-  const baseFolders = await folders(base);
-  const named = applyFolderMeta(titleFoldersFromIndex(tree), baseFolders);
-  const navigable = orderedNavigation(named);
+    // Before the overlay: a folder's title comes from its own index page, and a
+    // translated index has to be able to carry that up with it — unless the
+    // folder has a `.navigation.yml`, which names it instead (#223).
+    const folders = async (collection: string) =>
+      folderMeta(
+        await queryCollection(collection as DuxtCollectionArg)
+          .where('path', 'LIKE', NAVIGATION_META_LIKE)
+          .select('path', 'title', 'icon')
+          .all()
+      );
+    const baseFolders = await folders(base);
+    const named = applyFolderMeta(titleFoldersFromIndex(tree), baseFolders);
+    const navigable = orderedNavigation(named);
 
-  // Last, on the finished titles: the log takes its folder's.
-  const folded = (items: ContentNavigationItem[]) =>
-    foldDecisionLogs(items, decisionLog, prefix);
+    // Last, on the finished titles: the log takes its folder's.
+    const folded = (items: ContentNavigationItem[]) =>
+      foldDecisionLogs(items, decisionLog, prefix);
 
-  if (translation === base) return folded(navigable);
+    if (translation === base) return folded(navigable);
 
-  const translated = (await queryCollection(translation as DuxtCollectionArg)
-    .select('path', 'title', 'description', 'icon')
-    .all()) as {
-    path: string;
-    title?: string;
-    description?: string;
-    icon?: string;
-  }[];
+    const translated = (await queryCollection(translation as DuxtCollectionArg)
+      .select('path', 'title', 'description', 'icon')
+      .all()) as {
+      path: string;
+      title?: string;
+      description?: string;
+      icon?: string;
+    }[];
 
-  return folded(
-    applyFolderMeta(
+    return folded(
       applyFolderMeta(
-        titleFoldersFromIndex(
-          overlayTranslations(
-            navigable,
-            new Map(
-              translated
-                .filter((page) => !isNavigationMeta(page.path))
-                .map((page) => [page.path, page])
+        applyFolderMeta(
+          titleFoldersFromIndex(
+            overlayTranslations(
+              navigable,
+              new Map(
+                translated
+                  .filter((page) => !isNavigationMeta(page.path))
+                  .map((page) => [page.path, page])
+              )
             )
-          )
+          ),
+          baseFolders
         ),
-        baseFolders
-      ),
-      folderMeta(translated.filter((page) => isNavigationMeta(page.path)))
-    )
-  );
+        folderMeta(translated.filter((page) => isNavigationMeta(page.path)))
+      )
+    );
+  };
+
+  // The layout, the header, the sidebar, the breadcrumb and the page navigation
+  // each ask for this tree, and on the server each of them would read it again.
+  return app ? oncePerRequest(app, `${base}-${translation}`, read) : read();
 };
 
 /**
