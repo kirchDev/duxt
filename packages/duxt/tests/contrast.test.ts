@@ -142,66 +142,111 @@ const PAIRS: [string, string][] = [
   ['destructive', 'card']
 ];
 
-/** The tint and the share of the text colour in each mark of `::comparison`. */
-const MARKS = [
-  ...readFileSync(
-    fileURLToPath(
-      new URL('../app/components/DuxtComparisonAnswer.vue', import.meta.url)
-    ),
-    'utf8'
-  ).matchAll(
-    /bg-([\w-]+)\/(\d+) text-\[color-mix\(in_oklab,var\(--\1\),var\(--foreground\)_(\d+)%\)\]/g
-  )
-].map(([, token, tint, text]) => ({
-  token: token!,
-  tint: Number(tint) / 100,
-  text: Number(text) / 100
-}));
+const source = (path: string) =>
+  readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
 
-/** How much of the primary colour fills the highlighted column. */
-const HIGHLIGHT =
-  Number(
-    /bg-primary\/(\d+)/.exec(
-      readFileSync(
-        fileURLToPath(
-          new URL('../app/components/content/Comparison.vue', import.meta.url)
-        ),
-        'utf8'
-      )
-    )?.[1]
-  ) / 100;
+/** The classes of one class string that apply in a mode: `''` or `'dark:'`. */
+function classes(list: string, variant: '' | 'dark:') {
+  const split = list.split(/\s+/);
+  const own = variant
+    ? split
+        .filter((name) => name.startsWith(variant))
+        .map((name) => name.slice(variant.length))
+    : [];
+  return [...own, ...split.filter((name) => !name.includes(':'))];
+}
 
-/** The page or the card of a `::preview`, plain and highlighted. */
-const SURFACES = ['background', 'card'].flatMap((surface) =>
-  [0, HIGHLIGHT].map((highlight) => ({ surface, highlight }))
-);
+const TONE =
+  /^(?:bg-([\w-]+)\/(\d+)|text-\[color-mix\(in_oklab,var\(--([\w-]+)\),var\(--foreground\)_(\d+)%\)\])$/;
+
+/**
+ * The tint and the share of the text colour in each mark of `::comparison`, as
+ * a mode draws it: what `dark:` sets wins there, the rest is shared.
+ */
+const marks = (variant: '' | 'dark:') =>
+  [
+    ...source('../app/components/DuxtComparisonAnswer.vue').matchAll(
+      /^[ \t]*(\w+):\s*\{\s*icon:\s*'[^']*',\s*tone:\s*'([^']*)'/gm
+    )
+  ].map(([, answer, tone]) => {
+    let discToken: string | undefined;
+    let iconToken: string | undefined;
+    let tint: number | undefined;
+    let text: number | undefined;
+    for (const name of classes(tone!, variant)) {
+      const [, fill, fillShare, ink, inkShare] = TONE.exec(name) ?? [];
+      if (fill && tint === undefined) {
+        discToken = fill;
+        tint = Number(fillShare) / 100;
+      }
+      if (ink && text === undefined) {
+        iconToken = ink;
+        text = Number(inkShare) / 100;
+      }
+    }
+    return {
+      answer: answer!,
+      discToken: discToken!,
+      iconToken: iconToken!,
+      tint: tint!,
+      text: text!
+    };
+  });
+
+/** How much of the primary colour fills the highlighted column in a mode. */
+const highlightFill = (variant: '' | 'dark:') => {
+  const frame = /const frame\s*=\s*'([^']*)'/.exec(
+    source('../app/components/content/Comparison.vue')
+  )?.[1];
+  const fill = classes(frame ?? '', variant)
+    .map((name) => /^bg-primary\/(\d+)$/.exec(name)?.[1])
+    .find(Boolean);
+  return Number(fill) / 100;
+};
 
 /** A translucent colour over an opaque one. */
 const over = (front: number[], back: number[], alpha: number) =>
   front.map((value, at) => value * alpha + back[at]! * (1 - alpha));
 
-it('finds the highlight of the comparison table', () => {
-  expect(HIGHLIGHT).toBeGreaterThan(0);
-});
+describe.each([
+  ['light', ''],
+  ['dark', 'dark:']
+] as const)('the comparison table in %s', (_name, variant) => {
+  it('finds the highlight', () => {
+    expect(highlightFill(variant)).toBeGreaterThan(0);
+  });
 
-it('finds the four comparison marks', () => {
-  expect(MARKS.map((mark) => mark.token)).toEqual([
-    'success',
-    'destructive',
-    'warning',
-    'muted-foreground'
-  ]);
+  it('finds the four marks', () => {
+    const found = marks(variant);
+    expect(found.map((mark) => [mark.answer, mark.discToken])).toEqual([
+      ['yes', 'success'],
+      ['no', 'destructive'],
+      ['partly', 'warning'],
+      ['unknown', 'muted-foreground']
+    ]);
+    for (const mark of found) {
+      expect(mark.tint).toBeGreaterThan(0);
+      expect(mark.text).toBeGreaterThan(0);
+    }
+  });
 });
 
 /** WCAG AA for body text. */
 const AA = 4.5;
 
 describe.each([
-  ['light', ':root'],
-  ['dark', '\\.dark']
-])('%s palette', (_name, selector) => {
+  ['light', ':root', ''],
+  ['dark', '\\.dark', 'dark:']
+] as const)('%s palette', (name, selector, variant) => {
   const light = palette(':root');
   const tokens = { ...light, ...palette(selector) };
+  const HIGHLIGHT = highlightFill(variant);
+  const MARKS = marks(variant);
+
+  /** The page or the card of a `::preview`, plain and highlighted. */
+  const SURFACES = ['background', 'card'].flatMap((surface) =>
+    [0, HIGHLIGHT].map((highlight) => ({ surface, highlight }))
+  );
 
   it.each(PAIRS)('%s on %s reaches AA', (foreground, background) => {
     const front = tokens[foreground];
@@ -239,19 +284,53 @@ describe.each([
       SURFACES.map((surface) => ({ ...mark, ...surface }))
     )
   )(
-    'the $token mark is readable on $surface, highlighted by $highlight',
+    'the $discToken mark is readable on $surface, highlighted by $highlight',
     (mark) => {
-      const colour = tokens[mark.token]!;
       const disc = over(
-        gamma(colour),
+        gamma(tokens[mark.discToken]!),
         highlighted(mark.surface, mark.highlight),
         mark.tint
       );
-      const icon = gamma(mix(colour, tokens.foreground!, mark.text));
+      const icon = gamma(
+        mix(tokens[mark.iconToken]!, tokens.foreground!, mark.text)
+      );
 
       expect(
         ratio(icon.map(ungamma), disc.map(ungamma))
       ).toBeGreaterThanOrEqual(3);
+    }
+  );
+
+  // On a dark page a faint tint vanishes, so the discs and the highlighted
+  // column carry floors of their own there. Light mode reads at a glance
+  // without them, and its colours stay as they are.
+  it.runIf(name === 'dark').each(['background', 'card'])(
+    'the highlighted column stands out from %s',
+    (surface) => {
+      expect(
+        ratio(
+          highlighted(surface, HIGHLIGHT).map(ungamma),
+          gamma(tokens[surface]!).map(ungamma)
+        )
+      ).toBeGreaterThanOrEqual(1.25);
+    }
+  );
+
+  it
+    .runIf(name === 'dark')
+    .each(
+      MARKS.filter((mark) => mark.answer !== 'unknown').flatMap((mark) =>
+        SURFACES.map((surface) => ({ ...mark, ...surface }))
+      )
+    )(
+    'the $discToken disc stands out from $surface, highlighted by $highlight',
+    (mark) => {
+      const cell = highlighted(mark.surface, mark.highlight);
+      const disc = over(gamma(tokens[mark.discToken]!), cell, mark.tint);
+
+      expect(
+        ratio(disc.map(ungamma), cell.map(ungamma))
+      ).toBeGreaterThanOrEqual(1.5);
     }
   );
 });
