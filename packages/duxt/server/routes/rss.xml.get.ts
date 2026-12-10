@@ -56,7 +56,11 @@ export default defineEventHandler(async (event) => {
 
   if (feed?.path) {
     const setup = duxtLocaleSetup(event);
-    const sources = duxtSources().filter((source) => source.isDefault);
+    const sources = duxtSources().filter(
+      (source) =>
+        source.isDefault &&
+        (!source.locale || setup.codes.includes(source.locale))
+    );
 
     const pages = (
       await Promise.all(

@@ -372,7 +372,11 @@ try {
   });
   assert.deepEqual(
     links.toSorted(),
-    [`${ORIGIN}/en-GB/news/first`, `${ORIGIN}/en-GB/news/second`],
+    [
+      `${ORIGIN}/de-DE/news/first`,
+      `${ORIGIN}/en-GB/news/first`,
+      `${ORIGIN}/en-GB/news/second`
+    ],
     `${CHECK}: the feed's entries.\n${feed}`
   );
 
