@@ -134,6 +134,27 @@ describe('the Markdown export', () => {
     expect(comparisonWords('ja-JP')).toEqual(comparisonWords('en'));
   });
 
+  it.each([
+    ['en', 'Unknown'],
+    ['de-DE', 'Unbekannt'],
+    ['es', 'Desconocido'],
+    ['fr', 'Inconnu'],
+    ['pt-BR', 'Desconhecido'],
+    ['ja-JP', 'Unknown']
+  ])('exports an explicit unknown answer in %s', (locale, word) => {
+    expect(
+      comparisonTables(
+        table(
+          '| Offline | :unknown | :unknown[No public data.] |',
+          '| Notes | unknown | |'
+        ),
+        () => locale
+      )
+    ).toContain(
+      `| Offline | ${word} | ${word} (No public data.) |\n| Notes | unknown | |`
+    );
+  });
+
   it('drops attributes written as YAML', () => {
     expect(
       comparisonTables(
@@ -163,15 +184,20 @@ it('puts the words and separate cells into the search records', async () => {
   const body = await parse(
     table(
       '| Updates | :yes | :partly[with `--auto`] |',
+      '| Offline | :unknown | :unknown[No public data] |',
       '| Licence | MIT | GPL |'
     )
   );
   const content = (locale: string) =>
     duxtSearchSections({ title: 'Compare', body }, locale)[0]!.content;
   expect(content('en')).toBe(
-    'Feature acme other Updates Yes Partly with --auto Licence MIT GPL'
+    'Feature acme other Updates Yes Partly with --auto Offline Unknown Unknown No public data Licence MIT GPL'
   );
   expect(content('de')).toContain('Updates Ja Teilweise with --auto');
+  expect(content('pt-BR')).toContain(
+    'Offline Desconhecido Desconhecido No public data'
+  );
+  expect(content('ja-JP')).toBe(content('en'));
 });
 
 describe('the table read off the slot', () => {

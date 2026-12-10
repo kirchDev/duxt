@@ -157,7 +157,7 @@ function classes(list: string, variant: '' | 'dark:') {
 }
 
 const TONE =
-  /^(?:bg-(\w+)\/(\d+)|text-\[color-mix\(in_oklab,var\(--(\w+)\),var\(--foreground\)_(\d+)%\)\])$/;
+  /^(?:bg-([\w-]+)\/(\d+)|text-\[color-mix\(in_oklab,var\(--([\w-]+)\),var\(--foreground\)_(\d+)%\)\])$/;
 
 /**
  * The tint and the share of the text colour in each mark of `::comparison`, as
@@ -166,9 +166,9 @@ const TONE =
 const marks = (variant: '' | 'dark:') =>
   [
     ...source('../app/components/DuxtComparisonAnswer.vue').matchAll(
-      /tone:\s*'([^']*)'/g
+      /^[ \t]*(\w+):\s*\{\s*icon:\s*'[^']*',\s*tone:\s*'([^']*)'/gm
     )
-  ].map(([, tone]) => {
+  ].map(([, answer, tone]) => {
     let discToken: string | undefined;
     let iconToken: string | undefined;
     let tint: number | undefined;
@@ -185,6 +185,7 @@ const marks = (variant: '' | 'dark:') =>
       }
     }
     return {
+      answer: answer!,
       discToken: discToken!,
       iconToken: iconToken!,
       tint: tint!,
@@ -215,12 +216,13 @@ describe.each([
     expect(highlightFill(variant)).toBeGreaterThan(0);
   });
 
-  it('finds the three marks', () => {
+  it('finds the four marks', () => {
     const found = marks(variant);
-    expect(found.map((mark) => mark.discToken)).toEqual([
-      'success',
-      'destructive',
-      'warning'
+    expect(found.map((mark) => [mark.answer, mark.discToken])).toEqual([
+      ['yes', 'success'],
+      ['no', 'destructive'],
+      ['partly', 'warning'],
+      ['unknown', 'muted-foreground']
     ]);
     for (const mark of found) {
       expect(mark.tint).toBeGreaterThan(0);
@@ -317,7 +319,7 @@ describe.each([
   it
     .runIf(name === 'dark')
     .each(
-      MARKS.flatMap((mark) =>
+      MARKS.filter((mark) => mark.answer !== 'unknown').flatMap((mark) =>
         SURFACES.map((surface) => ({ ...mark, ...surface }))
       )
     )(
