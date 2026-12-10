@@ -1579,6 +1579,9 @@ async function components(browser: Browser, apiOrigin: string) {
     .getByRole('link', { name: 'Back to Only in PHP in PHP' })
     .click();
   await page.waitForURL((url) => url.pathname === '/php/only-php');
+  await page
+    .getByRole('heading', { name: 'Only in PHP', exact: true })
+    .waitFor();
   assert.equal(await notice.count(), 0, 'The notice is gone on the way back');
   // A real counterpart carries no notice.
   await page.goto(`${origin}/php/guide/models`);
