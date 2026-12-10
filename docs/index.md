@@ -5,41 +5,21 @@ icon: lucide:book-open-text
 navigation: false
 ---
 
-Install duxt, write Markdown, then come back for the part you need. Each topic is one page, with its contents on the right.
+Install duxt, write Markdown, then come back for the feature you need. Each feature has one guide, with its contents on the right.
 
 ## Get started
 
 ::page-cards{path="/getting-started"}
 ::
 
-## Writing pages
+## Guides
 
-::page-cards{path="/writing"}
+::page-cards{path="/guides"}
 ::
 
-## Sources and versions
+## Concepts
 
-::page-cards{path="/sources"}
-::
-
-## API docs and more
-
-::page-cards{path="/content-types"}
-::
-
-## Customise
-
-::page-cards{path="/customization"}
-::
-
-## Search, SEO and AI
-
-::page-cards{path="/discovery"}
-::
-
-## Build and deploy
-
-::page-cards{path="/operations"}
+::page-cards{path="/concepts"}
 ::
 
 ## Reference
@@ -47,7 +27,12 @@ Install duxt, write Markdown, then come back for the part you need. Each topic i
 ::page-cards{path="/reference"}
 ::
 
-## About duxt
+## Operations
 
-::page-cards{path="/about"}
+::page-cards{path="/operations"}
+::
+
+## Contributing
+
+::page-cards{path="/contributing"}
 ::

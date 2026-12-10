@@ -43,7 +43,8 @@
   "docs": {
     "preset": "package",
     "render": "duxt",
-    "locales": ["de", "es", "fr", "pt"]
+    "locales": ["de", "es", "fr", "pt"],
+    "url": "https://duxt.app"
   },
   "work": {
     "tracker": "github",
