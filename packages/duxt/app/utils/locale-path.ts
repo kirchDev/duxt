@@ -63,6 +63,11 @@ export function splitLocalePath(
   return { path };
 }
 
+/** The Markdown URL for a public HTML path, including `/.md` at the root. */
+export function duxtMarkdownPath(path: string): string {
+  return `${path.replace(/\/+$/, '') || '/'}.md`;
+}
+
 /**
  * The routes a MACHINE reads, which exist once for the whole site.
  *

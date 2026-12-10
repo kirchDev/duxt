@@ -43,6 +43,7 @@ const fixture = fileURLToPath(
 );
 
 const ROOT_FILES = ['/llms.txt', '/llms-full.txt', '/rss.xml'];
+const EMPTY_PAGES = ['/guide/empty', '/de-DE/guide/empty'];
 
 /** Every URL of the fixture that serves Markdown; nothing else may be written. */
 const MARKDOWN = [
@@ -85,10 +86,10 @@ function files(dir: string): string[] {
 const isFile = (url: string) =>
   statSync(join(exported, url), { throwIfNoEntry: false })?.isFile() ?? false;
 
-function config(nitro = '') {
+function config(options = '') {
   writeFileSync(
     join(site, 'nuxt.config.ts'),
-    `export default defineNuxtConfig({ extends: [${JSON.stringify(consumer.layer)}]${nitro} });\n`
+    `export default defineNuxtConfig({ extends: [${JSON.stringify(consumer.layer)}], i18n: { trailingSlash: true }${options} });\n`
   );
 }
 
@@ -256,7 +257,11 @@ try {
     }
     // The server is asked too, so the list above cannot agree with the export
     // only because both left the same page out.
-    for (const url of ['/guide/pending.md', '/guide/.navigation.md']) {
+    for (const url of [
+      '/guide/pending.md',
+      '/guide/.navigation.md',
+      ...EMPTY_PAGES.map((page) => `${page}.md`)
+    ]) {
       const response = await server.get(url);
       assert.ok(
         response.status === 404 ||
@@ -284,10 +289,8 @@ try {
     `${CHECK}: the translated page`
   );
 
-  // What the pages advertise. The head links are `href`s of the exported
-  // HTML. The reader actions are not: `DuxtCopyPage` fetches and opens the
-  // page's own URL plus `.md` in the browser, so a page that draws the
-  // control advertises that URL.
+  // The reader actions expose their target in the exported HTML even though
+  // their menu links are rendered only after the menu opens.
   const advertised = new Map<string, string>();
   for (const page of written.filter((url) => url.endsWith('.html'))) {
     const html = readFileSync(join(exported, page), 'utf8');
@@ -296,33 +299,55 @@ try {
       if (path && machineFile(path) && !advertised.has(path))
         advertised.set(path, page);
     }
-    if (html.includes('data-duxt-copy-page'))
-      advertised.set(`${page.slice(0, -'/index.html'.length)}.md`, page);
+    for (const [, href] of html.matchAll(/\sdata-duxt-copy-page="([^"]*)"/g)) {
+      const path = sitePath(href!);
+      assert.ok(
+        path?.endsWith('.md'),
+        `${CHECK}: ${page} has no Markdown reader target.`
+      );
+      advertised.set(path!, page);
+    }
   }
-  const install = readFileSync(
-    join(exported, '/guide/install/index.html'),
-    'utf8'
-  );
-  for (const [what, pattern] of [
-    [
-      'the Markdown alternate',
-      /<link[^>]+type="text\/markdown"[^>]+href="\/guide\/install\.md"/
-    ],
-    ['the llms.txt relation', /<link[^>]+href="\/llms\.txt"/],
-    ['the feed', /<link[^>]+href="\/rss\.xml"/],
-    ['the reader actions', /data-duxt-copy-page/]
-  ] as const)
-    assert.match(
-      install,
-      pattern,
-      `${CHECK}: /guide/install no longer advertises ${what}; this check would resolve nothing.`
+  for (const page of ['/guide/install', '/de-DE/guide/install']) {
+    const install = readFileSync(join(exported, page, 'index.html'), 'utf8');
+    const alternate = /<link[^>]+type="text\/markdown"[^>]+href="([^"]+)"/.exec(
+      install
+    )?.[1];
+    const readerTarget = /\sdata-duxt-copy-page="([^"]*)"/.exec(install)?.[1];
+    assert.equal(
+      alternate,
+      `${page}.md`,
+      `${CHECK}: ${page} Markdown alternate`
     );
+    assert.equal(
+      readerTarget,
+      `${page}.md`,
+      `${CHECK}: ${page} reader actions`
+    );
+    for (const url of ['/llms.txt', '/rss.xml'])
+      assert.ok(
+        install.includes(`href="${url}"`),
+        `${CHECK}: ${page} links ${url}`
+      );
+  }
 
   // The Markdown URLs `llms.txt` lists, and where the feed points.
   const index = readFileSync(join(exported, '/llms.txt'), 'utf8');
   const listed = [...index.matchAll(/\]\(([^)\s]+)\)/g)].map(
     (match) => match[1]!
   );
+  for (const page of EMPTY_PAGES) {
+    const html = readFileSync(join(exported, page, 'index.html'), 'utf8');
+    assert.deepEqual(
+      {
+        alternate: /<link[^>]+type="text\/markdown"/.test(html),
+        readerActions: html.includes('data-duxt-copy-page'),
+        indexed: listed.includes(`${ORIGIN}${page}.md`)
+      },
+      { alternate: false, readerActions: false, indexed: false },
+      `${CHECK}: ${page} serves HTML without a Markdown file to advertise.`
+    );
+  }
   assert.ok(
     listed.length >= 8 && listed.every((url) => url.startsWith(`${ORIGIN}/`)),
     `${CHECK}: llms.txt lists its pages under ${ORIGIN}.\n${index}`

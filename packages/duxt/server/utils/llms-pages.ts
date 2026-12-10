@@ -5,6 +5,7 @@ import {
   type DuxtResolvedSource
 } from '../../build/sources/sources-resolve';
 import { duxtPageSearchable } from '../../app/utils/page-controls';
+import { duxtMarkdownPath } from '../../app/utils/locale-path';
 import { isNavigationMeta } from '../../build/content/navigation-meta';
 
 /**
@@ -95,35 +96,56 @@ async function publicPages<Row extends { path?: string }>(
   return [...result.values()].sort((a, b) => a.path.localeCompare(b.path));
 }
 
+function collectionQuery(event: H3Event, name: string) {
+  return queryCollection(event, name as Parameters<typeof queryCollection>[1]);
+}
+
+/** Record body availability without loading the Markdown into memory. */
+async function withMarkdownAvailability<Row extends { path: string }>(
+  event: H3Event,
+  name: string,
+  rows: Promise<Row[]>
+) {
+  const [pages, written] = await Promise.all([
+    rows,
+    collectionQuery(event, name).select('path').where('rawbody', '<>', '').all()
+  ]);
+  const paths = new Set(written.map((page) => page.path));
+  return pages.map((page) => ({ ...page, markdown: paths.has(page.path) }));
+}
+
 /** Enumerate public pages, selecting the same collection chain as HTML. */
 export async function llmsPages(
   event: H3Event,
   sources: DuxtResolvedSource[] = [],
   includeRawbody = false
 ) {
-  // `search` travels with every row so the opt-out is applied once, here, and
-  // not in the two routes: llms.txt and llms-full.txt are one index in two
-  // shapes, and a page hidden from one but listed in the other is a bug nobody
-  // would go looking for.
-  const fields = includeRawbody
-    ? (['path', 'title', 'description', 'rawbody', 'search', 'type'] as const)
-    : (['path', 'title', 'description', 'search'] as const);
-  return publicPages(
+  const fields = ['path', 'title', 'description', 'search'] as const;
+  const pages = await publicPages(
     event,
     sources,
     // llms.txt is a map of the documentation a reader should start with. Older
     // versions stay published at their own URLs, but making an agent choose
     // between them repeats a decision the source manifest has already made.
     sources.filter((source) => source.isDefault),
-    async (name) =>
-      (
-        await queryCollection(
-          event,
-          name as Parameters<typeof queryCollection>[1]
-        )
-          .select(...fields)
-          .all()
-      ).filter((page) => duxtPageSearchable(page))
+    async (name) => {
+      const query = collectionQuery(event, name);
+      if (includeRawbody)
+        return (await query.select(...fields, 'rawbody', 'type').all()).filter(
+          duxtPageSearchable
+        );
+      return withMarkdownAvailability(
+        event,
+        name,
+        query.select(...fields).all()
+      );
+    }
+  );
+  if (includeRawbody) return pages;
+
+  // An empty translation serves HTML and shadows the original's Markdown.
+  return pages.filter(
+    (page) => 'markdown' in page && page.markdown && duxtPageSearchable(page)
   );
 }
 
@@ -136,25 +158,14 @@ export async function duxtMarkdownPaths(
   event: H3Event,
   sources: DuxtResolvedSource[] = []
 ): Promise<string[]> {
-  const paths = (name: string) =>
-    queryCollection(
+  const pages = await publicPages(event, sources, sources, (name) =>
+    withMarkdownAvailability(
       event,
-      name as Parameters<typeof queryCollection>[1]
-    ).select('path');
-  const pages = await publicPages(event, sources, sources, async (name) => {
-    // Asked of the database, so that no body is loaded to learn it has one.
-    // NULL fails this comparison as the empty string does.
-    const written = new Set(
-      (await paths(name).where('rawbody', '<>', '').all()).map(
-        (page) => page.path
-      )
-    );
-    // Every row takes part, bodiless ones too: the middleware answers with
-    // the first page its chain finds, and nothing where that page has no
-    // body, so an empty translation hides the original behind it.
-    return (await paths(name).all())
-      .filter((page) => !isNavigationMeta(page.path))
-      .map((page) => ({ path: page.path, markdown: written.has(page.path) }));
-  });
-  return pages.filter((page) => page.markdown).map((page) => `${page.path}.md`);
+      name,
+      collectionQuery(event, name).select('path').all()
+    )
+  );
+  return pages
+    .filter((page) => page.markdown && !isNavigationMeta(page.contentPath))
+    .map((page) => duxtMarkdownPath(page.path));
 }

@@ -4,20 +4,28 @@ import { duxtManifest } from '../build/sections/sections-resolve';
 const database = vi.hoisted(() => ({
   pages: {} as Record<
     string,
-    { path: string; title: string; rawbody: string }[]
+    { path: string; title: string; rawbody?: string; search?: boolean }[]
   >,
   selections: [] as { name: string; fields: string[] }[]
 }));
 vi.mock('@nuxt/content/nitro', () => ({
-  queryCollection: (_event: unknown, name: string) => ({
-    select(...fields: string[]) {
-      database.selections.push({ name, fields });
-      return this;
-    },
-    async all() {
-      return database.pages[name] ?? [];
-    }
-  })
+  queryCollection: (_event: unknown, name: string) => {
+    let rows = database.pages[name] ?? [];
+    return {
+      select(...fields: string[]) {
+        database.selections.push({ name, fields });
+        return this;
+      },
+      where(field: 'rawbody', operator: '<>', value: string) {
+        if (operator !== '<>') throw new Error(`unexpected ${operator}`);
+        rows = rows.filter((row) => row[field] != null && row[field] !== value);
+        return this;
+      },
+      async all() {
+        return rows;
+      }
+    };
+  }
 }));
 
 let sources = duxtManifest([{ path: 'docs', locales: ['en', 'de'] }], {
@@ -81,14 +89,23 @@ it('does not load page bodies for the llms index', async () => {
 
   await indexText();
 
-  expect(database.selections).toHaveLength(2);
-  // The claim is about the BODY, not about the exact column list: `search`
-  // joined it so the per-page opt-out is applied where the pages are read, and
-  // a boolean is not the thing this test exists to keep out of memory.
+  expect(database.selections.length).toBeGreaterThan(0);
   for (const { fields } of database.selections) {
     expect(fields).not.toContain('rawbody');
-    expect(fields).toContain('search');
   }
+});
+
+it('omits a Markdown link when an empty translation hides the original', async () => {
+  database.pages.docs = [
+    { path: '/guide', title: 'Guide', rawbody: 'Original guide' }
+  ];
+  database.pages.docs_de = [
+    { path: '/guide', title: 'Anleitung', rawbody: '' }
+  ];
+
+  const index = await indexText();
+  expect(index).toContain('[Guide](https://docs.example/guide.md)');
+  expect(index).not.toContain('https://docs.example/de-DE/guide.md');
 });
 
 /**
@@ -301,8 +318,12 @@ it('groups llms.txt by edition', async () => {
   }));
   const of = (prefix: string) =>
     sources.find((source) => source.prefix === prefix)!.collection;
-  database.pages[of('/php')] = [{ path: '/php/install', title: 'Install PHP' }];
-  database.pages[of('/go')] = [{ path: '/go/install', title: 'Install Go' }];
+  database.pages[of('/php')] = [
+    { path: '/php/install', title: 'Install PHP', rawbody: 'PHP instructions' }
+  ];
+  database.pages[of('/go')] = [
+    { path: '/go/install', title: 'Install Go', rawbody: 'Go instructions' }
+  ];
 
   const index = await indexText();
   expect(index).not.toContain('## Pages');

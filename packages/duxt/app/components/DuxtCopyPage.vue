@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { duxtMarkdownPath } from '@duxt/utils/locale-path';
+
 /**
  * The top action: hand this page to a model, or read its source.
  *
@@ -31,8 +33,8 @@ const { copied, copy: copyText } = useDuxtCopy({
   failureKey: 'duxt.page.copyFailed'
 });
 
-const markdownPath = computed(
-  () => `${localeLink(props.path) ?? props.path}.md`
+const markdownPath = computed(() =>
+  duxtMarkdownPath(localeLink(props.path) ?? props.path)
 );
 const models = computed(() => duxt.copy?.models ?? []);
 
@@ -76,7 +78,11 @@ function open(base: string) {
        string. `shrink-0` is deliberate — this holds a dropdown trigger and a
        link, and a squeezed control is worse than a wrapped one — so the row
        that carries it is the thing that has to give (see `[...slug].vue`). -->
-  <div v-if="rawbody" data-duxt-copy-page class="flex shrink-0 items-stretch">
+  <div
+    v-if="rawbody"
+    :data-duxt-copy-page="markdownPath"
+    class="flex shrink-0 items-stretch"
+  >
     <UiButton
       variant="outline"
       size="sm"
