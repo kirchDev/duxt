@@ -125,8 +125,11 @@ export const DEPLOYMENT_ROUTES: readonly DeploymentRoute[] = [
     why:
       'The crawl seeded at `/` walks the navigation, and `DuxtHeader` registers ' +
       'every navigation path with `prerenderRoutes` besides — a version segment ' +
-      'like `v0.1.0` reads to the crawler as a file with extension `.0`. Each one ' +
-      'is written as HTML plus its Nuxt payload and served by the assets binding.',
+      'like `v0.1.0` reads to the crawler as a file with extension `.0`. The ' +
+      'version menu draws no link at all, so the header registers the root of ' +
+      'every version it offers as well, and that root names its own navigation: ' +
+      '`main` and each released version are written like the current one. Each ' +
+      'page is HTML plus its Nuxt payload, served by the assets binding.',
     fallback:
       'A page nothing links to and navigation does not name is not written. The ' +
       'request falls through to the Worker, which renders it from D1 exactly as it ' +
@@ -140,7 +143,14 @@ export const DEPLOYMENT_ROUTES: readonly DeploymentRoute[] = [
       'getting-started/index.html',
       'demo/wiki/index.html',
       'demo/wiki/lumen-harbour/index.html',
-      'demo/wiki/category/beacons/index.html'
+      'demo/wiki/category/beacons/index.html',
+      // The editions beside the current one. `main`, and the two releases
+      // `FEW_RELEASES` in `app/site-sources.ts` keeps in every build.
+      'main/index.html',
+      'main/writing/pages/index.html',
+      'v0.15.0/discovery/ai/index.html',
+      'v0.5.0/index.html',
+      'de-DE/main/writing/pages/index.html'
     ],
     handlers: ['/**']
   },
