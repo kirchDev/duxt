@@ -1,7 +1,8 @@
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import type { Nuxt } from '@nuxt/schema';
 import { expect, it, vi } from 'vitest';
 import type { DuxtResolvedSource } from '../build/sources/sources-resolve';
@@ -13,12 +14,15 @@ import {
 import { standInSectionTypes } from './fixtures/stand-in-sections';
 import {
   assertContentCompatibility,
-  contentCompatHash
+  contentCompatHash,
+  writeContentBundle
 } from '../build/content/content-bundle';
 import {
   contentCompatibility,
   readContentManifest
 } from '../build/content/content-compatibility';
+import { mathSource } from '../app/lib/math-source';
+import { renderMath } from '../build/math/render-math';
 
 // The API reference's section types live in their package (#129); these
 // suites exercise the core with stand-ins of the same shape.
@@ -71,6 +75,116 @@ it('reads only literal manifest data and refuses an executable expression', () =
       literal.replace('{"docs":"v3.5.0--one"}', 'process.exit(9)')
     )
   ).toThrow();
+});
+
+it('packs a rendered formula without requiring its MathML and SVG as MDC components', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'duxt-math-compat-'));
+  try {
+    await mkdir(join(root, 'content'));
+    await writeFile(
+      join(root, 'content/manifest.ts'),
+      'export const checksums = {"docs":"v3--one"}\nexport const checksumsStructure = {"docs":"schema"}\nexport const tables = {"docs":"_content_docs"}\nexport default {"docs":{"type":"page","fields":{}}}'
+    );
+    const body = renderMath(
+      {
+        type: 'minimark',
+        value: [['span', { [mathSource]: String.raw`$\sqrt{\frac{x}{2}}$` }]]
+      },
+      'docs/formulas.md',
+      '/math.css'
+    );
+    const databasePath = join(root, 'cache.sqlite');
+    using database = new DatabaseSync(databasePath);
+    database.exec('CREATE TABLE _development_cache (id TEXT, value TEXT)');
+    const insert = database.prepare(
+      'INSERT INTO _development_cache VALUES (?, ?)'
+    );
+    const document = { path: '/formulas', body };
+    insert.run('docs/formulas.md', JSON.stringify(document));
+    const nuxt = {
+      options: {
+        rootDir: root,
+        buildDir: root,
+        appConfig: {},
+        content: { build: { markdown: { duxtMath: { version: 1 } } } },
+        runtimeConfig: {
+          content: {
+            databaseVersion: 'v3',
+            localDatabase: { filename: databasePath }
+          }
+        },
+        build: {
+          templates: [
+            {
+              filename: 'content/components.ts',
+              options: {
+                manifest: {
+                  components: [
+                    'Annotation',
+                    'Mfrac',
+                    'Mi',
+                    'Mn',
+                    'Msqrt',
+                    'Path',
+                    'Semantics'
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      },
+      apps: { default: { components: [] } }
+    } as unknown as Nuxt;
+    const { compat, artifact, usedComponents, checksums } =
+      await contentCompatibility(nuxt);
+    assertContentCompatibility(compat, usedComponents, artifact);
+    const bodySql = JSON.stringify(body).replaceAll("'", "''");
+    const dump = gzipSync(
+      JSON.stringify([
+        `INSERT INTO _content_docs VALUES ('${bodySql}'); -- page`
+      ])
+    ).toString('base64');
+    const { directory } = await writeContentBundle(
+      {
+        compat,
+        usedComponents,
+        checksums,
+        provenance: {},
+        dumps: { docs: dump },
+        redirects: {},
+        media: {}
+      },
+      join(root, 'bundles')
+    );
+    expect(artifact.availableComponents).toEqual([]);
+    expect(
+      JSON.parse(await readFile(join(directory, 'bundle.json'), 'utf8'))
+    ).toMatchObject({ usedComponents: [] });
+    const packed = await readFile(join(directory, 'dumps/docs.txt'), 'utf8');
+    expect(
+      JSON.parse(gunzipSync(Buffer.from(packed, 'base64')).toString())[0]
+    ).toContain('["mfrac",');
+
+    insert.run(
+      'docs/path.md',
+      JSON.stringify({
+        path: '/path',
+        body: { type: 'minimark', value: [['path', { name: 'authored MDC' }]] }
+      })
+    );
+    const authored = await contentCompatibility(nuxt);
+    expect(authored.usedComponents).toEqual(['Path']);
+    expect(() =>
+      assertContentCompatibility(
+        authored.compat,
+        authored.usedComponents,
+        artifact
+      )
+    ).toThrow('Content requires unavailable MDC components: Path.');
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 it('retains compiled local MDC components while distinguishing native spans from authored components', async () => {
