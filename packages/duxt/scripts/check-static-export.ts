@@ -325,6 +325,40 @@ async function checkHydratedPages(
 try {
   cpSync(fixture, site, { recursive: true });
 
+  const translatedArticle = '/de-DE/news/first';
+  const translatedMarkdown = `${translatedArticle}.md`;
+  config(
+    `, nitro: { preset: 'node-server', prerender: { routes: [${JSON.stringify(translatedArticle)}], crawlLinks: false } }`,
+    'no_prefix'
+  );
+  const nodeBuild = nuxt(['build']);
+  assert.ok(
+    nodeBuild.ok,
+    `${CHECK}: Node build with an explicit prerender failed (exit ${nodeBuild.status}).\n${nodeBuild.output}`
+  );
+  const nodeFiles = files(join(site, '.output/public'));
+  assert.ok(
+    nodeFiles.includes(`${translatedArticle}/index.html`),
+    `${CHECK}: Node did not prerender ${translatedArticle}`
+  );
+  assert.deepEqual(
+    nodeFiles.filter((url) => url.endsWith('.md')),
+    [],
+    `${CHECK}: Node emitted Markdown assets while prerendering ${translatedArticle}`
+  );
+  const nodeServer = await serve();
+  try {
+    const response = await nodeServer.get(translatedMarkdown);
+    assert.equal(
+      response.status,
+      200,
+      `${CHECK}: Node answers ${translatedMarkdown}`
+    );
+    assert.equal(await response.text(), 'Das erste Ereignis.');
+  } finally {
+    await nodeServer.stop();
+  }
+
   for (const [strategy, expected] of Object.entries({
     no_prefix: { ...ENGLISH_FEED, ...GERMAN_FEED },
     prefix_except_default: { ...ENGLISH_FEED, ...GERMAN_FEED },
@@ -344,21 +378,21 @@ try {
         ['/news', 'Nachrichtenübersicht']
       ]);
       const article = readFileSync(
-        join(output, 'de-DE/news/first/index.html'),
+        join(output, translatedArticle, 'index.html'),
         'utf8'
       );
       assert.equal(
         /<link[^>]+type="text\/markdown"[^>]+href="([^"]+)"/.exec(article)?.[1],
-        '/de-DE/news/first.md',
+        translatedMarkdown,
         `${CHECK}: ${strategy} RSS article Markdown alternate`
       );
       assert.equal(
         /\sdata-duxt-copy-page="([^"]*)"/.exec(article)?.[1],
-        '/de-DE/news/first.md',
+        translatedMarkdown,
         `${CHECK}: ${strategy} RSS article reader actions`
       );
       assert.equal(
-        readFileSync(join(output, 'de-DE/news/first.md'), 'utf8'),
+        readFileSync(join(output, translatedMarkdown), 'utf8'),
         'Das erste Ereignis.',
         `${CHECK}: ${strategy} RSS article Markdown`
       );

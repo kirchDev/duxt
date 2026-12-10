@@ -118,7 +118,12 @@ if (!page.value) {
   });
 }
 
-if (route.meta.duxtFeedLocale && page.value.rawbody)
+if (
+  import.meta.server &&
+  useRequestEvent()?.context.duxtStaticExport &&
+  route.meta.duxtFeedLocale &&
+  page.value.rawbody
+)
   prerenderRoutes(duxtMarkdownPath(route.path));
 
 // Feeds the search dialog's empty state.
