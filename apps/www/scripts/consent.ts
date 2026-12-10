@@ -7,9 +7,9 @@ import { eventsIn, isPostHogKey, type Sent } from './posthog.ts';
 const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 
 const VIDEOS = '/page-types/videos?fixture-consent';
+const INSTALLATION = '/getting-started/installation';
 // Not a prerendered page: the fixture reads its switches from the request.
-const ANALYTICS =
-  '/getting-started/installation?fixture-consent&fixture-posthog=consent';
+const ANALYTICS = `${INSTALLATION}?fixture-consent&fixture-posthog=consent`;
 
 /**
  * `@kirchdev/duxt-consent` (#257): what asks, what stays off until the answer,
@@ -376,6 +376,7 @@ export async function checkConsent(browser: Browser, origin: string) {
   await page.waitForTimeout(1000);
   assert.deepEqual(await postHogKeys(page), [], 'What it stored is deleted');
   assert.deepEqual(await postHogKeys(second), []);
+  await second.close();
   const before = reader.requests.length;
   await search('install');
   await page.keyboard.press('Escape');
@@ -387,14 +388,17 @@ export async function checkConsent(browser: Browser, origin: string) {
 
   // One unanswered service, then an answer that has run out.
   const rewrite = async (change: 'forget' | 'age') => {
-    await page.goto(`${origin}${ANALYTICS}`);
+    // Seed storage from the same origin with analytics off, so PostHog cannot
+    // start a withdrawal reload while the fixture is being opened.
+    await page.goto(`${origin}${INSTALLATION}`);
     await page.evaluate((change) => {
       const records = JSON.parse(localStorage.getItem('duxt:consent')!);
       if (change === 'forget') delete records.posthog;
       else records.posthog.at -= 366 * 86_400_000;
       localStorage.setItem('duxt:consent', JSON.stringify(records));
     }, change);
-    await reload(page);
+    await page.goto(`${origin}${ANALYTICS}`);
+    await hydrated(page);
     await banner(page).waitFor();
     assert.match(
       (await banner(page).textContent()) ?? '',
