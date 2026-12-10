@@ -9,6 +9,7 @@ const props = defineProps<{
 const { collection, source, fallbacks, translates } = useDuxtCollection();
 
 const path = useDuxtPath();
+const route = useRoute();
 const duxt = useDuxtConfig();
 const localeLink = useDuxtLink();
 const { absolute } = useDuxtSiteUrl();
@@ -116,6 +117,9 @@ if (!page.value) {
     fatal: import.meta.client
   });
 }
+
+if (route.meta.duxtFeedLocale && page.value.rawbody)
+  prerenderRoutes(duxtMarkdownPath(route.path));
 
 // Feeds the search dialog's empty state.
 const { remember } = useRecentPages(duxt.search?.recentPages);

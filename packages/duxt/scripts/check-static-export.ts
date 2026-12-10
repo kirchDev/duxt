@@ -232,6 +232,13 @@ function checkFeed(
         link,
         `${CHECK}: ${strategy} permalink GUID for ${link}`
       );
+      const html = readFileSync(join(dir, path, 'index.html'), 'utf8');
+      const heading = /<h1\b[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1];
+      assert.equal(
+        heading?.trim(),
+        title,
+        `${CHECK}: ${strategy} ${link} does not render ${title}.`
+      );
       return [path, title] as const;
     })
   );
@@ -251,7 +258,7 @@ try {
   cpSync(fixture, site, { recursive: true });
 
   for (const [strategy, expected] of Object.entries({
-    no_prefix: ENGLISH_FEED,
+    no_prefix: { ...ENGLISH_FEED, ...GERMAN_FEED },
     prefix_except_default: { ...ENGLISH_FEED, ...GERMAN_FEED },
     prefix_and_default: PREFIXED_FEED
   })) {
@@ -261,7 +268,29 @@ try {
       generated.ok,
       `${CHECK}: \`nuxt generate\` failed with ${strategy} (exit ${generated.status}).\n${generated.output}`
     );
-    checkFeed(join(site, '.output/public'), strategy, expected);
+    const output = join(site, '.output/public');
+    checkFeed(output, strategy, expected);
+    if (strategy === 'no_prefix') {
+      const article = readFileSync(
+        join(output, 'de-DE/news/first/index.html'),
+        'utf8'
+      );
+      assert.equal(
+        /<link[^>]+type="text\/markdown"[^>]+href="([^"]+)"/.exec(article)?.[1],
+        '/de-DE/news/first.md',
+        `${CHECK}: ${strategy} RSS article Markdown alternate`
+      );
+      assert.equal(
+        /\sdata-duxt-copy-page="([^"]*)"/.exec(article)?.[1],
+        '/de-DE/news/first.md',
+        `${CHECK}: ${strategy} RSS article reader actions`
+      );
+      assert.equal(
+        readFileSync(join(output, 'de-DE/news/first.md'), 'utf8'),
+        'Das erste Ereignis.',
+        `${CHECK}: ${strategy} RSS article Markdown`
+      );
+    }
   }
 
   // A static export needs the public URL its three root files are written

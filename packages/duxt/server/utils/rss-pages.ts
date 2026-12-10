@@ -10,9 +10,14 @@ export async function duxtFeedItems(event: H3Event) {
   if (!section) return [];
 
   const setup = duxtLocaleSetup(event);
+  // A feed link must select the translation even on a host that only serves files.
+  const permalinks =
+    setup.strategy === 'no_prefix'
+      ? { ...setup, strategy: 'prefix_except_default' }
+      : setup;
   const sources = duxtSources();
   const pages = await duxtPublicPages(
-    setup,
+    permalinks,
     sources,
     sources.filter((source) => source.isDefault),
     async (collection) => {
@@ -46,7 +51,7 @@ export async function duxtFeedItems(event: H3Event) {
       const sourceLocale = page.duxtSource?.locale ?? setup.defaultLocale;
       return (
         sourceLocale?.split('-')[0] === duxtLocale?.split('-')[0] &&
-        page.path === duxtPublicPath(contentPath, duxtLocale, setup)
+        page.path === duxtPublicPath(contentPath, duxtLocale, permalinks)
       );
     })
     .map((page) => ({
