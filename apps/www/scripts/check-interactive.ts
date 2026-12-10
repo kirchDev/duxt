@@ -12,6 +12,7 @@ import { checkDocsStructure } from './docs-structure.ts';
 import { checkHeaderVersion } from './header-version.ts';
 import { checkReleasePages } from './release-pages.ts';
 import { checkPostHog } from './posthog.ts';
+import { checkMermaidWidths } from './mermaid-widths.ts';
 
 const executablePath = browserPath();
 if (!executablePath) throw new Error(missingBrowser('check:interactive'));
@@ -997,6 +998,7 @@ async function components(browser: Browser, apiOrigin: string) {
     .locator('[data-diagram-demo] svg[id^="duxt-mermaid-"]')
     .evaluateAll((nodes) => nodes.map((node) => node.id));
   assert.equal(new Set(ids).size, 3);
+  await checkMermaidWidths(page);
   const diagram = page.locator('[data-reactive-diagram]');
   await page.locator('#diagram-source').fill('graph TD; Changed --> New');
   await diagram.locator('svg').filter({ hasText: 'Changed' }).waitFor();

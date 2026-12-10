@@ -57,6 +57,24 @@ export function versionPath(
   return `${target}${rest}` || '/';
 }
 
+/** Batch server reads, while the browser loads edition dumps one at a time. */
+export async function missingTargets(
+  targets: string[],
+  serves: (target: string) => boolean | Promise<boolean>,
+  parallel: boolean
+): Promise<string[]> {
+  if (parallel) {
+    const served = await Promise.all(targets.map((target) => serves(target)));
+    return targets.filter((_, index) => !served[index]);
+  }
+
+  const missing: string[] = [];
+  for (const target of targets) {
+    if (!(await serves(target))) missing.push(target);
+  }
+  return missing;
+}
+
 /**
  * Where the switcher sends a reader who picks another version.
  *

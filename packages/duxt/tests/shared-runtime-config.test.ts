@@ -2,9 +2,23 @@ import { describe, expect, it, vi } from 'vitest';
 
 const shared = { public: { i18n: { defaultLocale: 'en-GB' } } };
 
+/** How often Nitro had to resolve a copy for one request. */
+let copies = 0;
+
+// As Nitro's own: the process's config without an event, and with one a copy
+// that is made once and kept on that request's context.
 vi.mock('nitropack/runtime', () => ({
   defineNitroPlugin: (plugin: unknown) => plugin,
-  useRuntimeConfig: () => shared
+  useRuntimeConfig: (event?: {
+    context: { nitro: { runtimeConfig?: unknown } };
+  }) => {
+    if (!event) return shared;
+    if (!event.context.nitro.runtimeConfig) {
+      copies += 1;
+      event.context.nitro.runtimeConfig = structuredClone(shared);
+    }
+    return event.context.nitro.runtimeConfig;
+  }
 }));
 
 const { default: plugin } =
@@ -20,8 +34,14 @@ function requestHook() {
       }
     }
   });
-  return (path: string, context: Record<string, unknown> = {}) => {
-    const event = { path, context };
+  // `issuer` is the context of the request an internal one was sent from:
+  // Nitro hands it over as `__unenv__` on the mocked Node request.
+  return (
+    path: string,
+    context: Record<string, unknown> = {},
+    issuer?: Record<string, unknown>
+  ) => {
+    const event = { path, context, node: { req: { __unenv__: issuer } } };
     hook!(event);
     return event.context as { nitro?: { runtimeConfig?: unknown } };
   };
@@ -42,11 +62,54 @@ describe('shared runtime config for Content queries', () => {
     expect(run('/getting-started').nitro).toBeUndefined();
   });
 
-  it('keeps per-request bindings on a Worker', () => {
+  it('hands an internal Content request on a Worker the config of the request that sent it', () => {
+    const run = requestHook();
+    const own = { public: { i18n: { defaultLocale: 'de-DE' } } };
+
+    expect(
+      run(
+        '/__nuxt_content/docs/query',
+        { cloudflare: { env: {} } },
+        { cloudflare: { env: {} }, nitro: { errors: [], runtimeConfig: own } }
+      ).nitro?.runtimeConfig
+    ).toBe(own);
+  });
+
+  it('resolves one copy for a Worker request and every Content query it sends', () => {
+    const run = requestHook();
+    const sender: { nitro: { errors: unknown[]; runtimeConfig?: unknown } } = {
+      nitro: { errors: [] }
+    };
+    copies = 0;
+
+    const seen = ['docs', 'docs_de', 'docs_main'].map(
+      (collection) =>
+        run(
+          `/__nuxt_content/${collection}/query`,
+          { cloudflare: { env: {} } },
+          { cloudflare: { env: {} }, ...sender }
+        ).nitro?.runtimeConfig
+    );
+
+    expect(copies).toBe(1);
+    expect(seen).toEqual([
+      sender.nitro.runtimeConfig,
+      sender.nitro.runtimeConfig,
+      sender.nitro.runtimeConfig
+    ]);
+    // Resolved with the request's bindings, never the process's own.
+    expect(sender.nitro.runtimeConfig).not.toBe(shared);
+  });
+
+  it('leaves a Content request that reaches a Worker from outside to Nitro', () => {
     const run = requestHook();
 
     expect(
-      run('/__nuxt_content/docs/query', { cloudflare: { env: {} } }).nitro
+      run(
+        '/__nuxt_content/docs/query',
+        { cloudflare: { env: {} } },
+        { waitUntil: () => {}, _platform: { cloudflare: { env: {} } } }
+      ).nitro?.runtimeConfig
     ).toBeUndefined();
   });
 

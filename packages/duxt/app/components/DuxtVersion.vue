@@ -86,28 +86,24 @@ const { data: missing } = useAsyncData(
       return [];
     }
 
-    const gone: string[] = [];
+    const from = current.value?.to;
+    const targets = versions.value.map((version) =>
+      versionPath(path.value, from, version.to ?? '/')
+    );
 
-    for (const version of versions.value) {
-      const target = versionPath(
-        path.value,
-        current.value?.to,
-        version.to ?? '/'
-      );
-      const owner = sourceForPath(target, sources);
-      if (!owner) {
-        gone.push(target);
-        continue;
-      }
+    return missingTargets(
+      targets,
+      async (target) => {
+        const owner = sourceForPath(target, sources);
+        if (!owner) return false;
 
-      const hit = await queryCollection(owner.collection as DuxtCollectionArg)
-        .path(target)
-        .select('path')
-        .first();
-      if (!hit) gone.push(target);
-    }
-
-    return gone;
+        return !!(await queryCollection(owner.collection as DuxtCollectionArg)
+          .path(target)
+          .select('path')
+          .first());
+      },
+      import.meta.server
+    );
   },
   // No `watch: [path]`: the key already follows the path, and a key change
   // reads the arriving page's payload. A watcher fires on its own and refetches
