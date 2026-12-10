@@ -321,7 +321,7 @@ async function pass(
   try {
     for (const route of ROUTES) {
       const response = await page.goto(url(route.path, container.query), {
-        waitUntil: 'networkidle',
+        waitUntil: 'load',
         timeout: 60_000
       });
 
@@ -339,6 +339,7 @@ async function pass(
       }
 
       await hydrated(page);
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
       const measured: Measured = {
         status,
         ...(await page.evaluate(measure))
