@@ -17,7 +17,7 @@
  */
 import { changelogAnchor, changelogLabel } from './changelog';
 import { duxtTocLinks } from './page-controls';
-import { mathSource } from './math-source';
+import { mathSource } from '../lib/math-source';
 
 export interface DuxtGeneratedTocLink {
   id: string;

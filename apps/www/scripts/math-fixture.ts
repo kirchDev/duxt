@@ -83,11 +83,17 @@ export async function checkMathFixture(page: Page, response: Response) {
 
 export async function checkMathAssetsAndExports(page: Page, origin: string) {
   const mathAssets: string[] = [];
+  const servedAssets = new Set<string>();
   const record = (request: { url(): string }) => {
     if (new URL(request.url()).pathname.includes(ASSET_PATH))
       mathAssets.push(request.url());
   };
+  const recordResponse = (response: Response) => {
+    if (response.ok() && new URL(response.url()).pathname.includes(ASSET_PATH))
+      servedAssets.add(response.url());
+  };
   page.on('request', record);
+  page.on('response', recordResponse);
   try {
     await page.goto(`${origin}/demo`, { waitUntil: 'networkidle' });
     assert.equal(
@@ -98,15 +104,18 @@ export async function checkMathAssetsAndExports(page: Page, origin: string) {
     await page.goto(`${origin}${MATH_ROUTE}`, { waitUntil: 'networkidle' });
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
     assert.ok(
-      mathAssets.some((url) => url.endsWith('/katex.css')),
-      'the formula page requests its stylesheet'
+      mathAssets.some(
+        (url) => url.endsWith('/katex.css') && servedAssets.has(url)
+      ),
+      'the formula page loads its stylesheet'
     );
     assert.ok(
-      mathAssets.some((url) => url.endsWith('.woff2')),
-      'the formula page requests KaTeX fonts'
+      mathAssets.some((url) => url.endsWith('.woff2') && servedAssets.has(url)),
+      'the formula page loads KaTeX fonts'
     );
   } finally {
     page.off('request', record);
+    page.off('response', recordResponse);
   }
   for (const route of [`${MATH_ROUTE}.md`, '/llms-full.txt']) {
     const response = await fetch(`${origin}${route}`);

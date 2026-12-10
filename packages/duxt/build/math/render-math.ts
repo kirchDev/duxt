@@ -1,6 +1,6 @@
 import { renderToString } from 'katex';
 import { parseFragment, type DefaultTreeAdapterTypes } from 'parse5';
-import { mathSource } from '../../app/utils/math-source';
+import { mathSource } from '../../app/lib/math-source';
 
 type Element = [string, Record<string, unknown>, ...Node[]];
 type Node = Element | string;

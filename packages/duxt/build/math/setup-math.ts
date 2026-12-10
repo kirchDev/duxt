@@ -35,7 +35,8 @@ export function setupMarkdownMath(nuxt: Nuxt) {
   nuxt.hook('nitro:config', (nitro) => {
     const require = createRequire(import.meta.url);
     const css = require.resolve('katex/dist/katex.min.css');
-    const assets = join(nuxt.options.buildDir, 'duxt-math');
+    // Nuxt clears its build directory after this hook, before Nitro copies public assets.
+    const assets = join(nuxt.options.rootDir, '.data/duxt-math');
     mkdirSync(assets, { recursive: true });
     cpSync(join(dirname(css), 'fonts'), join(assets, 'fonts'), {
       recursive: true

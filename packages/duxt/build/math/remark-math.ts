@@ -15,7 +15,7 @@ import {
   markdownLineEndingOrSpace,
   markdownSpace
 } from 'micromark-util-character';
-import { mathSource } from '../../app/utils/math-source';
+import { mathSource } from '../../app/lib/math-source';
 
 const DOLLAR = 36;
 const BACKSLASH = 92;

@@ -44,7 +44,7 @@
 import { createHash } from 'node:crypto';
 import type { CachedPage } from '../content/content-cache';
 import type { DuxtResolvedSource } from '../sources/sources-resolve';
-import { mathSource } from '../../app/utils/math-source';
+import { mathSource } from '../../app/lib/math-source';
 import { duxtPageSearchable } from '../../app/utils/page-controls';
 import {
   comparisonWords,
