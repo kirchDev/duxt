@@ -78,7 +78,11 @@ export function unpackOfflineEditions(options: {
 
   for (const { commit, directory } of editions) {
     const stamp = join(directory, '.commit');
-    if (existsSync(stamp) && readFileSync(stamp, 'utf8') === commit) continue;
+    try {
+      if (readFileSync(stamp, 'utf8') === commit) continue;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
 
     rmSync(directory, { recursive: true, force: true });
     mkdirSync(directory, { recursive: true });
@@ -91,7 +95,7 @@ export function unpackOfflineEditions(options: {
       input: archive,
       stdio: ['pipe', 'ignore', 'pipe']
     });
-    writeFileSync(stamp, commit);
+    writeFileSync(stamp, commit, { flag: 'wx' });
   }
 }
 
