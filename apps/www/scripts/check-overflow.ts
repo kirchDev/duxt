@@ -348,6 +348,14 @@ async function pass(
       failures.push(
         ...verdict(route, `${width}px (${container.name})`, measured)
       );
+
+      if (
+        width === 1920 &&
+        container.name === 'wide' &&
+        route.path === EDITION_ROUTE
+      ) {
+        failures.push(...(await page.evaluate(sidebarSpacing)));
+      }
     }
   } finally {
     await context.close();
@@ -368,6 +376,61 @@ async function pass(
       `${width}px ${container.name}: ${ROUTES.length} pages, widest overflow ${widest}px ` +
       '(0 is the bar)'
   };
+}
+
+function sidebarSpacing(): string[] {
+  const column = document.querySelector('[data-duxt-sidebar-column]');
+  const header = document.querySelector('header');
+  const head = column?.querySelector('[data-duxt-sidebar-head]');
+  const firstControl = head?.firstElementChild;
+  const search = head?.querySelector('button:has(kbd)');
+  const tree = column?.querySelector('[data-duxt-sidebar-tree]');
+  const where = `  ${location.pathname} at ${innerWidth}px (wide)`;
+  if (!column || !header || !firstControl || !search || !tree)
+    return [`${where}: missing the header, sidebar controls or sidebar tree.`];
+
+  const columnBox = column.getBoundingClientRect();
+  const searchBox = search.getBoundingClientRect();
+  const treeBox = tree.getBoundingClientRect();
+  const divider = parseFloat(getComputedStyle(column).borderInlineEndWidth);
+  const line = parseFloat(getComputedStyle(tree).borderBlockStartWidth);
+  const failures: string[] = [];
+  if (!divider || !line)
+    failures.push(
+      `${where}: missing the sidebar divider or the line below search.`
+    );
+
+  const measurements = [
+    [
+      'gap above the first sidebar control',
+      firstControl.getBoundingClientRect().top -
+        header.getBoundingClientRect().bottom,
+      32
+    ],
+    ['gap from the left edge to search', searchBox.left, 32],
+    [
+      'gap from search to the inside of the divider',
+      columnBox.right - divider - searchBox.right,
+      32
+    ],
+    [
+      'offset from search to the left end of the line',
+      treeBox.left - searchBox.left,
+      0
+    ],
+    [
+      'offset from search to the right end of the line',
+      treeBox.right - searchBox.right,
+      0
+    ]
+  ] as const;
+  for (const [label, actual, expected] of measurements) {
+    if (Math.abs(actual - expected) > 0.5)
+      failures.push(
+        `${where}: ${label} is ${actual}px (expected ${expected}px).`
+      );
+  }
+  return failures;
 }
 
 /** Everything wrong with one page at one width, said in the reader's terms. */
