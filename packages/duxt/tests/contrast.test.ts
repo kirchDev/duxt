@@ -169,21 +169,27 @@ const marks = (variant: '' | 'dark:') =>
       /tone:\s*'([^']*)'/g
     )
   ].map(([, tone]) => {
-    let token: string | undefined;
+    let discToken: string | undefined;
+    let iconToken: string | undefined;
     let tint: number | undefined;
     let text: number | undefined;
     for (const name of classes(tone!, variant)) {
       const [, fill, fillShare, ink, inkShare] = TONE.exec(name) ?? [];
       if (fill && tint === undefined) {
-        token ??= fill;
+        discToken = fill;
         tint = Number(fillShare) / 100;
       }
       if (ink && text === undefined) {
-        token ??= ink;
+        iconToken = ink;
         text = Number(inkShare) / 100;
       }
     }
-    return { token: token!, tint: tint!, text: text! };
+    return {
+      discToken: discToken!,
+      iconToken: iconToken!,
+      tint: tint!,
+      text: text!
+    };
   });
 
 /** How much of the primary colour fills the highlighted column in a mode. */
@@ -211,7 +217,7 @@ describe.each([
 
   it('finds the three marks', () => {
     const found = marks(variant);
-    expect(found.map((mark) => mark.token)).toEqual([
+    expect(found.map((mark) => mark.discToken)).toEqual([
       'success',
       'destructive',
       'warning'
@@ -276,15 +282,16 @@ describe.each([
       SURFACES.map((surface) => ({ ...mark, ...surface }))
     )
   )(
-    'the $token mark is readable on $surface, highlighted by $highlight',
+    'the $discToken mark is readable on $surface, highlighted by $highlight',
     (mark) => {
-      const colour = tokens[mark.token]!;
       const disc = over(
-        gamma(colour),
+        gamma(tokens[mark.discToken]!),
         highlighted(mark.surface, mark.highlight),
         mark.tint
       );
-      const icon = gamma(mix(colour, tokens.foreground!, mark.text));
+      const icon = gamma(
+        mix(tokens[mark.iconToken]!, tokens.foreground!, mark.text)
+      );
 
       expect(
         ratio(icon.map(ungamma), disc.map(ungamma))
@@ -314,10 +321,10 @@ describe.each([
         SURFACES.map((surface) => ({ ...mark, ...surface }))
       )
     )(
-    'the $token disc stands out from $surface, highlighted by $highlight',
+    'the $discToken disc stands out from $surface, highlighted by $highlight',
     (mark) => {
       const cell = highlighted(mark.surface, mark.highlight);
-      const disc = over(gamma(tokens[mark.token]!), cell, mark.tint);
+      const disc = over(gamma(tokens[mark.discToken]!), cell, mark.tint);
 
       expect(
         ratio(disc.map(ungamma), cell.map(ungamma))
