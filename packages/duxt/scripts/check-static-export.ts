@@ -12,6 +12,12 @@ import {
 import { createServer } from 'node:net';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  browserPath,
+  hydrated,
+  launchBrowser,
+  missingBrowser
+} from '../../../apps/www/scripts/browser.ts';
 import { stageConsumerSite } from './consumer-site.ts';
 
 /**
@@ -214,6 +220,7 @@ function checkFeed(
       const link = /<link>([^<]+)<\/link>/.exec(item!)?.[1];
       const guid = /<guid isPermaLink="true">([^<]+)<\/guid>/.exec(item!)?.[1];
       const title = /<title>([^<]+)<\/title>/.exec(item!)?.[1];
+      assert.ok(title, `${CHECK}: ${strategy} feed item ${link} needs a title`);
       const path = link && sitePath(link);
       assert.ok(
         path &&
@@ -252,6 +259,43 @@ function checkFeed(
     new Map(Object.entries(expected)),
     `${CHECK}: ${strategy} feed entries.\n${feed}`
   );
+  return items;
+}
+
+async function checkHydratedFeed(
+  dir: string,
+  items: ReadonlyMap<string, string>
+) {
+  const executable = browserPath();
+  assert.ok(executable, missingBrowser(CHECK));
+  const browser = await launchBrowser(executable);
+  const locale = 'de-DE';
+  try {
+    for (const [path, title] of items) {
+      const page = await browser.newPage({ locale });
+      await page.route('**/*', async (route) => {
+        const url = new URL(route.request().url());
+        if (url.origin !== ORIGIN) return route.abort();
+        const file = join(dir, url.pathname);
+        const staticFile = statSync(file, { throwIfNoEntry: false })?.isFile()
+          ? file
+          : join(file, 'index.html');
+        if (!statSync(staticFile, { throwIfNoEntry: false })?.isFile())
+          return route.fulfill({ status: 404 });
+        await route.fulfill({ path: staticFile });
+      });
+      await page.goto(`${ORIGIN}${path}`);
+      await hydrated(page);
+      assert.equal(
+        (await page.locator('h1').innerText()).trim(),
+        title,
+        `${CHECK}: no_prefix RSS permalink ${path} after hydration in a ${locale} browser`
+      );
+      await page.close();
+    }
+  } finally {
+    await browser.close();
+  }
 }
 
 try {
@@ -269,8 +313,9 @@ try {
       `${CHECK}: \`nuxt generate\` failed with ${strategy} (exit ${generated.status}).\n${generated.output}`
     );
     const output = join(site, '.output/public');
-    checkFeed(output, strategy, expected);
+    const items = checkFeed(output, strategy, expected);
     if (strategy === 'no_prefix') {
+      await checkHydratedFeed(output, items);
       const article = readFileSync(
         join(output, 'de-DE/news/first/index.html'),
         'utf8'

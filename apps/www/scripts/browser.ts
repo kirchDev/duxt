@@ -73,13 +73,17 @@ export function browserPath(): string | null {
   );
 }
 
-/** Probe the executable with the same launch options as the browser checks. */
-export async function probeBrowser(executablePath: string): Promise<void> {
+export async function launchBrowser(executablePath: string) {
   const { chromium } = await import('playwright-core');
-  const browser = await chromium.launch({
+  return chromium.launch({
     executablePath,
     args: ['--no-sandbox']
   });
+}
+
+/** Probe the executable with the same launch options as the browser checks. */
+export async function probeBrowser(executablePath: string): Promise<void> {
+  const browser = await launchBrowser(executablePath);
   await browser.close();
 }
 
