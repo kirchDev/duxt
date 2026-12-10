@@ -372,6 +372,28 @@ async function checkSocial() {
       if (!meta(document, tag)) failures.push(`${route}: no ${tag}`);
     }
 
+    const image = meta(document, 'og:image');
+    if (
+      image &&
+      route === PAGES.doc &&
+      process.env.GITHUB_ACTIONS === 'true' &&
+      process.env.DUXT_DOCS_RELEASES === 'few'
+    ) {
+      // The dev PR build leaves share images to the Node renderer.
+      const { pathname, search } = new URL(image, ORIGIN);
+      const response = await fetch(`${ORIGIN}${pathname}${search}`, {
+        signal: AbortSignal.timeout(TIMEOUT)
+      });
+      if (
+        !response.ok ||
+        !response.headers.get('content-type')?.startsWith('image/')
+      )
+        failures.push(
+          `${route}: share image returned ${response.status} instead of an image`
+        );
+      await response.body?.cancel();
+    }
+
     const locale = meta(document, 'og:locale');
     if (!locale) {
       failures.push(`${route}: no og:locale`);

@@ -9,7 +9,6 @@ import {
   writeFileSync
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { spawnSync } from 'node:child_process';
 import { chromium, type Browser } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { join } from 'node:path';
@@ -19,7 +18,7 @@ import { startBuiltServer } from './built-server.ts';
 import { checkTerminals } from './terminal-fixture.ts';
 import { checkInstallChoice } from './install-choice-check.ts';
 import { checkTabIcons } from './tab-icons-check.ts';
-import { ensureFullHistory } from './full-history.ts';
+import { stageContentPack } from './staged-content-pack.ts';
 
 const site = fileURLToPath(new URL('..', import.meta.url));
 const origin = 'http://127.0.0.1:3125';
@@ -33,6 +32,7 @@ const wikiModes = join(wikiDir, 'category/modes.md');
 const wikiModesSource = readFileSync(wikiModes, 'utf8');
 const wikiAdded = join(wikiDir, 'bundled.md');
 let browser: Browser | undefined;
+let staged: ReturnType<typeof stageContentPack> | undefined;
 const server = startBuiltServer({
   port: 3125,
   origin,
@@ -44,6 +44,31 @@ const server = startBuiltServer({
   }
 });
 try {
+  // Parse the changed fixture while assertions still read the original image.
+  // The staged pack has no active pointer until those assertions finish.
+  writeFileSync(
+    fixtureFile,
+    fixtureSource.replace('---\n', '---\ntype: fixture-category\n')
+  );
+  writeFileSync(
+    wikiTarget,
+    wikiTargetSource.replace(
+      'categories: [Modes]',
+      'categories: [Modes, Fresh group]'
+    )
+  );
+  writeFileSync(
+    wikiModes,
+    wikiModesSource.replace(
+      'categories: [Catalog]',
+      'categories: [Catalog, Fresh group]'
+    )
+  );
+  writeFileSync(
+    wikiAdded,
+    '---\ntitle: Bundled article\ncategories: [Modes, Fresh group]\n---\nNew content without an image rebuild.\n'
+  );
+  staged = stageContentPack(site, bundleDirectory);
   await server.ready();
   await checkWikiFixtures(origin);
   const response = await fetch(`${origin}/api/extension-fixture`);
@@ -370,50 +395,7 @@ try {
   await browser.close();
   browser = undefined;
 
-  // Parse and publish changed frontmatter with the real CLI; never rebuild the
-  // image. The registered category template must already be in that image.
-  writeFileSync(
-    fixtureFile,
-    fixtureSource.replace('---\n', '---\ntype: fixture-category\n')
-  );
-  writeFileSync(
-    wikiTarget,
-    wikiTargetSource.replace(
-      'categories: [Modes]',
-      'categories: [Modes, Fresh group]'
-    )
-  );
-  writeFileSync(
-    wikiModes,
-    wikiModesSource.replace(
-      'categories: [Catalog]',
-      'categories: [Catalog, Fresh group]'
-    )
-  );
-  writeFileSync(
-    wikiAdded,
-    '---\ntitle: Bundled article\ncategories: [Modes, Fresh group]\n---\nNew content without an image rebuild.\n'
-  );
-  ensureFullHistory();
-  const packed = spawnSync(
-    process.execPath,
-    [
-      join(site, '../../packages/duxt/bin/duxt.mjs'),
-      'content',
-      'pack',
-      '--publish',
-      bundleDirectory,
-      '--expect',
-      join(site, '.output/duxt-content-compat.json')
-    ],
-    {
-      cwd: site,
-      encoding: 'utf8',
-      timeout: 300_000,
-      maxBuffer: 32 * 1024 * 1024
-    }
-  );
-  assert.equal(packed.status, 0, packed.stdout + packed.stderr);
+  await staged.publish();
   let switchedHtml = '';
   const deadline = Date.now() + 20_000;
   while (Date.now() < deadline) {
@@ -482,6 +464,7 @@ try {
   if (server.stderr().trim()) console.error(server.stderr().trim());
   throw error;
 } finally {
+  await staged?.stop();
   writeFileSync(fixtureFile, fixtureSource);
   writeFileSync(wikiTarget, wikiTargetSource);
   writeFileSync(wikiModes, wikiModesSource);

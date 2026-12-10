@@ -12,12 +12,11 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execFile, spawnSync } from 'node:child_process';
-import { promisify } from 'node:util';
+import { spawnSync } from 'node:child_process';
 import { JSDOM } from 'jsdom';
 import { chromium, type Browser } from 'playwright-core';
 import { startBuiltServer } from './built-server.ts';
-import { ensureFullHistory } from './full-history.ts';
+import { stageContentPack, startContentPack } from './staged-content-pack.ts';
 import { browserPath, hydrated, missingBrowser } from './browser.ts';
 
 const site = fileURLToPath(new URL('..', import.meta.url));
@@ -445,29 +444,8 @@ async function outputs(changed = false) {
   );
 }
 const bin = join(site, '../../packages/duxt/bin/duxt.mjs');
-const execFileAsync = promisify(execFile);
-async function pack() {
-  ensureFullHistory();
-  await execFileAsync(
-    process.execPath,
-    [
-      bin,
-      'content',
-      'pack',
-      '--publish',
-      bundles,
-      '--expect',
-      join(site, '.output/duxt-content-compat.json')
-    ],
-    {
-      cwd: site,
-      env: { ...process.env, DUXT_WIKI_TRACK_PARSE: '1' },
-      encoding: 'utf8',
-      timeout: 300_000,
-      maxBuffer: 32 * 1024 * 1024
-    }
-  );
-}
+const packEnv = { ...process.env, DUXT_WIKI_TRACK_PARSE: '1' };
+let primed: ReturnType<typeof stageContentPack> | undefined;
 async function activated() {
   const expected = readFileSync(join(bundles, 'current'), 'utf8').trim();
   const deadline = Date.now() + 60_000;
@@ -535,6 +513,7 @@ try {
       !wantedNotes.some((line) => line.includes(title)),
       `${title}: existing generated target is not wanted`
     );
+  primed = stageContentPack(site, bundles, packEnv);
   const staticWanted = join(site, '.output/public/wiki/wanted/index.html');
   phase('static wanted');
   assert.ok(existsSync(staticWanted), 'one static wanted page exists');
@@ -768,12 +747,12 @@ try {
       );
   }
   phase('prime bundle');
-  await pack();
+  await primed.publish();
   phase('activate primed bundle');
   await activated();
   writeFileSync(parsed, '');
   phase('warm bundle');
-  await pack();
+  await startContentPack(site, bundles, packEnv).result;
   assert.equal(
     readFileSync(parsed, 'utf8'),
     '',
@@ -788,7 +767,7 @@ try {
   );
   writeFileSync(parsed, '');
   phase('rename bundle');
-  await pack();
+  await startContentPack(site, bundles, packEnv).result;
   assert.match(readFileSync(parsed, 'utf8'), /wikilink-target-moved\.md/);
   assert.doesNotMatch(
     readFileSync(parsed, 'utf8'),
@@ -814,6 +793,7 @@ try {
   throw error;
 } finally {
   stopping = true;
+  await primed?.stop();
   rmSync(renamed, { force: true });
   writeFileSync(original, source);
   rmSync(parsed, { force: true });

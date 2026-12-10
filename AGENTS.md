@@ -47,6 +47,7 @@ The root `package.json` is the authoritative list; every package task delegates 
 | Command | What it does |
 | :-- | :-- |
 | `pnpm check` | The CI gate — the full chain is the `check` script. CI splits the chain over parallel jobs: a new check also goes into one `tasks:` line of `ci.yml`, and `apps/www/tests/ci-tasks.test.ts` fails until it does. A pull request into `dev` builds a few released editions (`DUXT_DOCS_RELEASES=few`), one into `main` all of them. |
+| `pnpm check:offline` | The AI work loops' five-minute gate (`verify` in `.tituskirch-skills.json`). Runs the retained checks affected by the candidate diff under `DUXT_OFFLINE=1`. See [the loops' gate](#the-loops-gate-runs-offline). |
 | `pnpm check:fix` | Auto-fix lint (`oxlint`) + format (`oxfmt`). `pnpm format` is the **check**, not the fix. |
 | `pnpm typecheck` / `typecheck:app` | `tsc` over meta and package scripts / `nuxt typecheck` over the layer via `apps/www`. |
 | `pnpm build:app` | Node-server build of `apps/www` — the gate's SSR check. |
@@ -56,6 +57,30 @@ The root `package.json` is the authoritative list; every package task delegates 
 | `pnpm skills:update`, `pnpm taze` / `taze:w` | Refresh project skills; dependency upgrade check / write. |
 
 **Test rules.** Unit tests cover pure logic (vitest, `packages/duxt/tests`, `apps/www/tests`). Components are not unit-tested — real failures here were SSR failures, so `check` builds the site and runs browser and build checks over it. `tests/contrast.test.ts` measures palette contrast because jsdom cannot. **A component the build never renders is a component nothing checks** — add a fixture page (e.g. `apps/www/demo/docs/3.images.md`). **A width nothing measures is a width nothing protects** — `check:overflow` asserts no sideways scroll at 320/412px *and* that headings aren't clipped, so `truncate`/`overflow-hidden` cannot buy a green gate. Browser checks (`apps/www/scripts/browser.ts`) use whatever Chromium-family browser is installed; **none is ever downloaded**. **The workspace hides what a consumer meets** — the root `tsconfig.json` maps `@duxt/*`, and Vue's SFC compiler resolves `defineProps<T>()` through tsconfig, not Vite's alias. `check:consumer` builds a minimal site against the packed layer under its own `node_modules` (dependencies linked from the lockfile's versions, never re-resolved), and `tests/sfc-prop-types.test.ts` compiles every layer component with the tsconfig hidden (#179).
+
+## The loops' gate runs offline
+
+The skills verify a change inside a boundary without network, using `pnpm check:offline`. The time budget is five minutes from the verifier's start to its exit. `pnpm check` remains the full CI gate. Dev PRs, including drafts, also have a five-minute budget from the first CI job's start to the last job's end. For a change covered by a CI-only check, the reviewer reads CI on the PR head before accepting.
+
+- **`scripts/offline-gate.ts` defines task inputs and CI-only checks.** Every task of `check` is in `OFFLINE_STEPS` or `OFFLINE_EXCLUSIONS`. The parity test fails on a missing or stale entry. The gate compares the snapshot with the merge base of `origin/dev`, logs every skip with its reason, and runs all retained checks when it has no diff to classify. Independent checks run together. The test suite waits for Nuxt to generate its types and limits concurrent packages and Vitest workers to leave CPU time for the fixture builds.
+- **`DUXT_OFFLINE=1` is set by `scripts/check-offline.ts` and by nothing else.** Under it `apps/www/app/site-sources.ts` downloads no source: the working tree is both the default edition (under the layer's version) and `main`; `duxt@v0.15.0` and `v0.5.0` are unpacked from the local tags `verifyRefs` names; `apps/www/fixtures/offline-terraform` stands at `/demo/terraform`. It stays in `apps/www` and the root scripts — the published layer has no offline option. A source added to the site needs its offline stand-in in the same change.
+- **An unavailable input exits with status 3.** The app typecheck and test suite need both tag editions. The content-bundle browser test also needs a working Chromium. The gate reports missing inputs before starting the selected tasks. A failing task exits with status 1. `verify-run.sh` records both as `red`, so read the record's `exit` to identify `gate unavailable`.
+
+**Run it through `verify-run.sh` with these flags.** Measure the wall time around the whole invocation.
+
+```sh
+set -- node_modules apps/www/node_modules packages/*/node_modules
+deps=; for dir do deps="$deps --deps $dir"; done
+sh "$skill/templates/verify-run.sh" --commit <head> \
+  --tool <node 26.13.1> --expect node=v26.13.1 --tool <directory holding pnpm> \
+  --tool <directory holding chrome, chromium or google-chrome> \
+  $deps --lock pnpm-lock.yaml \
+  --ref refs/remotes/origin/dev --ref refs/tags/duxt@v0.15.0 --ref refs/tags/v0.5.0 \
+  --timeout 300 --memory 1048576 \
+  -- pnpm check:offline
+```
+
+`--memory` limits address space. V8 reserves 10 GB per Wasm memory and Chromium more, so the default 32 GB can end a test with a Wasm allocation failure. Other limits use the runner defaults. The three refs are `verifyRefs`. Fetch any missing refs before running the verifier.
 
 ## Conventions
 

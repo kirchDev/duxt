@@ -17,6 +17,16 @@ const executablePath = browserPath();
 if (!executablePath) throw new Error(missingBrowser('check:interactive'));
 const origin = 'http://127.0.0.1:3137';
 const server = startBuiltServer({ port: 3137, origin });
+const devCi =
+  process.env.GITHUB_ACTIONS === 'true' &&
+  process.env.GITHUB_WORKFLOW === 'CI' &&
+  process.env.DUXT_DOCS_RELEASES === 'few';
+const docsPort = 3140;
+const docsOrigin = devCi ? `http://127.0.0.1:${docsPort}` : origin;
+// Rendering the checkout's pages for five languages can use its own CPU.
+const docsServer = devCi
+  ? startBuiltServer({ port: docsPort, origin: docsOrigin })
+  : undefined;
 let browser: Browser | undefined;
 let mode: 'large' | 'stall' = 'large';
 let disconnected = 0;
@@ -75,23 +85,25 @@ try {
   const address = api.address();
   assert.ok(address && typeof address !== 'string');
   const apiOrigin = `http://127.0.0.1:${address.port}`;
-  await server.ready();
-  // Three parts side by side, each with browser contexts of its own: the pages
-  // and their navigation, the interactive components, and what asks for consent.
+  await Promise.all([server.ready(), docsServer?.ready()]);
   await Promise.all([
     navigation(browser),
+    documentation(browser, docsOrigin),
     components(browser, apiOrigin),
-    consent(browser)
+    checkPostHog(browser, origin),
+    checkConsent(browser, origin)
   ]);
 } catch (error) {
-  if (server.stderr().trim())
-    console.error(server.stderr().trim().slice(-4000));
+  for (const builtServer of [server, docsServer]) {
+    const stderr = builtServer?.stderr().trim();
+    if (stderr) console.error(stderr.slice(-4000));
+  }
   throw error;
 } finally {
   try {
     await browser?.close();
   } finally {
-    await server.stop();
+    await Promise.all([server.stop(), docsServer?.stop()]);
     api.closeAllConnections();
     await new Promise<void>((resolve) => api.close(() => resolve()));
   }
@@ -460,9 +472,6 @@ async function navigation(browser: Browser) {
   console.log(
     'Retired changelog URLs: the overview, a release, a missing release and a locale move with a 301; a live handler under them still answers.'
   );
-  // #223: the migrated documentation as the build serves it.
-  await checkDocsStructure(page, origin);
-  await checkReleasePages(page, origin);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${origin}/getting-started/installation`);
   await hydrated(page);
@@ -1579,6 +1588,9 @@ async function components(browser: Browser, apiOrigin: string) {
     .getByRole('link', { name: 'Back to Only in PHP in PHP' })
     .click();
   await page.waitForURL((url) => url.pathname === '/php/only-php');
+  await page
+    .getByRole('heading', { name: 'Only in PHP', exact: true })
+    .waitFor();
   assert.equal(await notice.count(), 0, 'The notice is gone on the way back');
   // A real counterpart carries no notice.
   await page.goto(`${origin}/php/guide/models`);
@@ -1631,7 +1643,14 @@ async function components(browser: Browser, apiOrigin: string) {
   );
 }
 
-async function consent(browser: Browser) {
-  await checkPostHog(browser, origin);
-  await checkConsent(browser, origin);
+async function documentation(browser: Browser, origin: string) {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 800 }
+  });
+  try {
+    await checkDocsStructure(page, origin);
+    await checkReleasePages(page, origin);
+  } finally {
+    await page.close();
+  }
 }

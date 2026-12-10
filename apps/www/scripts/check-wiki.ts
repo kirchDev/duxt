@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { startBuiltServer } from './built-server.ts';
+import { afterBlocking, startBuiltServer } from './built-server.ts';
 import { assertWikiFixture } from './wiki-assertions.ts';
 
 const site = fileURLToPath(new URL('..', import.meta.url));
@@ -33,7 +33,7 @@ const server = startBuiltServer({
     NUXT_DUXT_CONTENT_BUNDLES_STATUS_ROUTE: 'true'
   }
 });
-const pack = () => {
+const pack = async () => {
   ensureFullHistory();
   const packed = spawnSync(
     process.execPath,
@@ -55,6 +55,7 @@ const pack = () => {
     }
   );
   assert.equal(packed.status, 0, packed.stdout + packed.stderr);
+  await afterBlocking();
 };
 const activated = async () => {
   const expected = readFileSync(join(bundles, 'current'), 'utf8').trim();
@@ -81,14 +82,14 @@ try {
   await server.ready();
   const initial = await assertWikiFixture(origin);
   writeFileSync(parsed, '');
-  pack();
+  await pack();
   await activated();
   const primed = readFileSync(join(bundles, 'current'), 'utf8');
   console.log(
     `Wiki cache primed: ${readFileSync(parsed, 'utf8').split('\n').filter(Boolean).length} parse events.`
   );
   writeFileSync(parsed, '');
-  pack();
+  await pack();
   assert.equal(
     readFileSync(parsed, 'utf8'),
     '',
@@ -111,7 +112,7 @@ try {
       `\n<!-- check-wiki run ${process.pid}-${Date.now()} -->\n`
   );
   writeFileSync(parsed, '');
-  pack();
+  await pack();
   const events = readFileSync(parsed, 'utf8');
   assert.match(events, /wiki-fixture\/docs\/renamed\.md/);
   assert.doesNotMatch(events, /wiki-fixture\/docs\/index\.md/);
