@@ -50,9 +50,6 @@ const headerOffset = '3.75rem';
       <!-- A div, not an aside. The <nav> inside is the landmark and carries
            the label; a second, unnamed `complementary` around it only makes a
            screen reader's landmark list longer. -->
-      <!-- A section with one page has nothing to navigate: the sidebar would be
-           a column listing the page the reader is already on. It drops out, and
-           the content takes the width. -->
       <div
         v-if="visible"
         data-duxt-sidebar-column
