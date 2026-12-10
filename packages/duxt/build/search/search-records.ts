@@ -171,7 +171,7 @@ function text(node: unknown, answers: ComparisonWords): string {
   // Table cells are separate things, and an answer in one is a component whose
   // word is in no text node.
   if (tag === 'td' || tag === 'th') return ` ${inner} `;
-  if (tag === 'yes' || tag === 'no' || tag === 'partly')
+  if (tag === 'yes' || tag === 'no' || tag === 'partly' || tag === 'unknown')
     return ` ${answers[tag]} ${inner} `;
   return inner;
 }
