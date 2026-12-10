@@ -127,6 +127,7 @@ const prerenderRoutes = (process.env.DUXT_PRERENDER_ROUTES ?? '')
 const devCi =
   !cloudflare &&
   process.env.GITHUB_ACTIONS === 'true' &&
+  process.env.GITHUB_WORKFLOW === 'CI' &&
   process.env.DUXT_DOCS_RELEASES === 'few';
 
 // Keep the English and German utility pages as artifacts. The other locales
