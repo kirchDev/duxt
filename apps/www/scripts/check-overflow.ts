@@ -275,10 +275,14 @@ async function main() {
 
 /**
  * Passes over the pages that run side by side. Each has a browser context of its
- * own and mostly waits for the network to fall idle, so four of them cost little
- * more than one; the report keeps the order of the list.
+ * own and waits for the network to fall idle. Dev CI can start all eight passes
+ * together on a dedicated runner. The report keeps the order of the list.
  */
-const PARALLEL = 4;
+const PARALLEL =
+  process.env.GITHUB_ACTIONS === 'true' &&
+  process.env.DUXT_DOCS_RELEASES === 'few'
+    ? 8
+    : 4;
 
 async function sweep(browser: Browser) {
   const passes = CONTAINERS.flatMap((container) =>

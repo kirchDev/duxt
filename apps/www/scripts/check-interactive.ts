@@ -76,12 +76,13 @@ try {
   assert.ok(address && typeof address !== 'string');
   const apiOrigin = `http://127.0.0.1:${address.port}`;
   await server.ready();
-  // Three parts side by side, each with browser contexts of its own: the pages
-  // and their navigation, the interactive components, and what asks for consent.
+  // Each set of checks owns its browser context and uses the same built server.
   await Promise.all([
     navigation(browser),
+    documentation(browser),
     components(browser, apiOrigin),
-    consent(browser)
+    checkPostHog(browser, origin),
+    checkConsent(browser, origin)
   ]);
 } catch (error) {
   if (server.stderr().trim())
@@ -460,9 +461,6 @@ async function navigation(browser: Browser) {
   console.log(
     'Retired changelog URLs: the overview, a release, a missing release and a locale move with a 301; a live handler under them still answers.'
   );
-  // #223: the migrated documentation as the build serves it.
-  await checkDocsStructure(page, origin);
-  await checkReleasePages(page, origin);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${origin}/getting-started/installation`);
   await hydrated(page);
@@ -1634,7 +1632,14 @@ async function components(browser: Browser, apiOrigin: string) {
   );
 }
 
-async function consent(browser: Browser) {
-  await checkPostHog(browser, origin);
-  await checkConsent(browser, origin);
+async function documentation(browser: Browser) {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 800 }
+  });
+  try {
+    await checkDocsStructure(page, origin);
+    await checkReleasePages(page, origin);
+  } finally {
+    await page.close();
+  }
 }
