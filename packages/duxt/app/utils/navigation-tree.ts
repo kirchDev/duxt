@@ -18,20 +18,27 @@ export function isCurrentEntry(
   return item.path === path || (!!recordsOf(item) && isInside(path, item.path));
 }
 
-/** Pages in reading order, with non-page groups expanded into their members. */
+/** Pages in reading order. An index page takes its folder's position. */
 export function flattenedNavigationPages(
   items: ContentNavigationItem[]
 ): ContentNavigationItem[] {
-  const pages: ContentNavigationItem[] = [];
+  const pages = new Map<string, ContentNavigationItem>();
 
-  for (const item of items) {
-    if (item.page !== false) pages.push(item);
-    if (item.children?.length) {
-      pages.push(...flattenedNavigationPages(item.children));
+  function visit(
+    nodes: ContentNavigationItem[],
+    parent?: ContentNavigationItem
+  ) {
+    for (const item of nodes) {
+      if (item.page !== false) {
+        const first = pages.get(item.path);
+        if (!first || first === parent) pages.set(item.path, item);
+      }
+      if (item.children?.length) visit(item.children, item);
     }
   }
 
-  return pages;
+  visit(items);
+  return [...pages.values()];
 }
 
 /** Actual pages, including dotted version paths and the records of a log; folder wrappers are not pages. */
