@@ -150,7 +150,7 @@ const MARKS = [
     ),
     'utf8'
   ).matchAll(
-    /bg-(\w+)\/(\d+) text-\[color-mix\(in_oklab,var\(--\1\),var\(--foreground\)_(\d+)%\)\]/g
+    /bg-([\w-]+)\/(\d+) text-\[color-mix\(in_oklab,var\(--\1\),var\(--foreground\)_(\d+)%\)\]/g
   )
 ].map(([, token, tint, text]) => ({
   token: token!,
@@ -184,11 +184,12 @@ it('finds the highlight of the comparison table', () => {
   expect(HIGHLIGHT).toBeGreaterThan(0);
 });
 
-it('finds the three comparison marks', () => {
+it('finds the four comparison marks', () => {
   expect(MARKS.map((mark) => mark.token)).toEqual([
     'success',
     'destructive',
-    'warning'
+    'warning',
+    'muted-foreground'
   ]);
 });
 
