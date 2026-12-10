@@ -15,6 +15,7 @@ type: docs
 | Details                         |                                                    |                                                                                            |                 |                   |
 | Licence                         | MIT                                                | GPL                                                                                        |       MIT       |       Proprietary |
 | Configuration                   | `acme.config.ts`                                   | A longer text in a cell, which wraps instead of making the column as wide as the sentence. |        –        |                 – |
+| Data retention                  | :unknown                                           | :unknown[No public retention policy.]                                                      |    :unknown     |          :unknown |
 
 ::
 
