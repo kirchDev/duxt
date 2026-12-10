@@ -293,6 +293,28 @@ async function checkHydratedPages(
         title,
         `${CHECK}: no_prefix page ${path} after hydration in a ${locale} browser`
       );
+      if (path === '/news/first') {
+        const documentStart = await page.evaluate(() => performance.timeOrigin);
+        await page
+          .locator('a:is([href="/news"], [href="/news/"]):visible')
+          .first()
+          .click();
+        await page.waitForURL(/\/news\/?$/);
+        await page
+          .getByRole('heading', { level: 1, name: 'Nachrichtenübersicht' })
+          .waitFor();
+        await page
+          .locator('a:is([href="/news/first"], [href="/news/first/"]):visible')
+          .first()
+          .click();
+        await page.waitForURL(/\/news\/first\/?$/);
+        await page.getByRole('heading', { level: 1, name: title }).waitFor();
+        assert.equal(
+          await page.evaluate(() => performance.timeOrigin),
+          documentStart,
+          `${CHECK}: article and overview links navigate in the same document`
+        );
+      }
       await page.close();
     }
   } finally {
