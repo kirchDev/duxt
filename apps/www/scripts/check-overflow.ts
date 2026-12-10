@@ -4,6 +4,11 @@ import { COMPARISON_ROUTE } from './comparison-fixture.ts';
 import { checkWikiFixtures, WIKI_ROUTES } from './wiki-fixture.ts';
 import { checkInfoboxFixtures, INFOBOX_ROUTES } from './infobox-fixture.ts';
 import { WIKI_DEMO_ROUTES } from './wiki-demo.ts';
+import {
+  checkMathAssetsAndExports,
+  checkMathFixture,
+  MATH_ROUTE
+} from './math-fixture.ts';
 
 /**
  * Fails the build when a page scrolls sideways on a phone.
@@ -92,6 +97,9 @@ const CONTAINERS = [
 /** A page in PHP with fallback links to both Go and Rust. */
 const EDITION_ROUTE = '/php/only-php';
 
+/** Read from the working tree: no released edition has the page yet. */
+const TOOLS_ROUTE = '/checkout/getting-started/comparison';
+
 const ROUTES: { path: string; why: string }[] = [
   { path: '/', why: 'the landing layout — hero, showcase, tabs, no article' },
   {
@@ -110,6 +118,7 @@ const ROUTES: { path: string; why: string }[] = [
     path: '/demo',
     why: 'a versioned section — the version switcher and banners ride along'
   },
+  { path: MATH_ROUTE, why: 'a display equation wider than the phone column' },
   ...WIKI_ROUTES.map((path) => ({
     path,
     why: 'a rendered wiki page type, including virtual categories'
@@ -142,6 +151,10 @@ const ROUTES: { path: string; why: string }[] = [
   {
     path: EDITION_ROUTE,
     why: 'an edition page: the edition switcher in the sidebar head (#194)'
+  },
+  {
+    path: TOOLS_ROUTE,
+    why: 'the comparison of documentation tools: ten products in one table'
   }
 ];
 
@@ -319,6 +332,15 @@ async function pass(
   let widest = 0;
 
   try {
+    if (width === 320 && container.name === 'wide') {
+      await checkMathAssetsAndExports(page, url('/').replace(/\/$/, '')).catch(
+        (error) => {
+          failures.push(
+            `  ${MATH_ROUTE} asset or Markdown export check failed: ${String(error)}`
+          );
+        }
+      );
+    }
     for (const route of ROUTES) {
       const response = await page.goto(url(route.path, container.query), {
         waitUntil: 'load',
@@ -340,6 +362,11 @@ async function pass(
 
       await hydrated(page);
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      if (route.path === MATH_ROUTE && width < 1024 && response) {
+        await checkMathFixture(page, response).catch((error) => {
+          failures.push(`  ${MATH_ROUTE} at ${width}px: ${String(error)}`);
+        });
+      }
       const measured: Measured = {
         status,
         ...(await page.evaluate(measure))
@@ -372,6 +399,9 @@ async function pass(
 
   if (width < 1024 && container.name === 'wide')
     failures.push(...(await editionSheet(browser, width)));
+
+  if (width < 1024 && container.name === 'wide')
+    failures.push(...(await toolsTable(browser, width)));
 
   if (width >= 1920 && ROUTES.some((route) => route.path === SHAPE_ROUTE))
     failures.push(...(await shape(browser, width, container.name)));
@@ -659,6 +689,64 @@ async function editionSheet(
         ([part, value]) =>
           `${where}: the ${part} overflows by ${Math.round(value)}px.`
       );
+  } catch (error) {
+    return [`${where} could not be measured: ${String(error)}`];
+  } finally {
+    await context.close();
+  }
+}
+
+/**
+ * The tool comparison on a phone: its products do not fit, so they scroll
+ * inside the table, and a feature's name stays where it was while they do.
+ */
+async function toolsTable(browser: Browser, width: number): Promise<string[]> {
+  const context = await browser.newContext({
+    viewport: { width, height: 900 }
+  });
+  const page = await context.newPage();
+  const where = `  ${TOOLS_ROUTE} at ${width}px`;
+  try {
+    await page.goto(url(TOOLS_ROUTE), {
+      waitUntil: 'networkidle',
+      timeout: 60_000
+    });
+    await hydrated(page);
+    const scroller = page.locator('[data-duxt-comparison] [role=group]');
+    const tables = await scroller.count();
+    if (tables !== 1)
+      return [`${where} draws ${tables} comparison tables, not one.`];
+    const feature = scroller.locator('tbody th[scope=row]').first();
+    const last = scroller.locator('thead th').last();
+    const before = await feature.boundingBox();
+    const room = await scroller.evaluate(
+      (element) => element.scrollWidth - element.clientWidth
+    );
+    const scrolled = await scroller.evaluate((element) => {
+      element.scrollLeft = element.scrollWidth;
+      return element.scrollLeft;
+    });
+    const after = await feature.boundingBox();
+    const product = await last.boundingBox();
+    if (!before || !after || !product)
+      return [`${where}: the table has no feature or product to measure.`];
+    const failures: string[] = [];
+    if (room <= 0 || scrolled <= 0)
+      failures.push(
+        `${where}: the products do not scroll inside the table ` +
+          `(${room}px of room, scrolled ${scrolled}px).`
+      );
+    if (Math.abs(after.x - before.x) > 0.5 || after.x < 0)
+      failures.push(
+        `${where}: the feature names moved from ${before.x}px to ` +
+          `${after.x}px while the products scrolled.`
+      );
+    if (product.x + product.width > width + 0.5)
+      failures.push(
+        `${where}: the last product ends at ${product.x + product.width}px ` +
+          'with the table scrolled to its end, outside the screen.'
+      );
+    return failures;
   } catch (error) {
     return [`${where} could not be measured: ${String(error)}`];
   } finally {
