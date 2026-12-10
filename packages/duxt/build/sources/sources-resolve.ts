@@ -150,10 +150,10 @@ export interface DuxtSource {
   /**
    * The repository these pages live in, for a source read off disk.
    *
-   * Only ever used to link back — "Edit this page", the contributor list.
-   * Writing `repo` instead would be the obvious move and the wrong one: `repo`
-   * is what makes Content DOWNLOAD a source, so naming this repository there
-   * would have the build clone the checkout it is already standing in.
+   * Used for links such as "Edit this page" and the contributor list. When an
+   * edition's slug also names a remote source, `origin.repo` identifies the
+   * local checkout as part of that edition if it matches the remote `repo`.
+   * Setting `repo` makes Content download the source.
    *
    * `path` is the folder in THAT repository which this source's own `path`
    * stands for. Only needed where the two differ — content copied into a
