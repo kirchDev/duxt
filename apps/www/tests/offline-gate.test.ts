@@ -63,7 +63,11 @@ function gitFixture(root: string) {
     GIT_WORK_TREE: root
   };
   const git = (...args: string[]) =>
-    execFileSync('git', args, { cwd: root, env, stdio: 'pipe' });
+    execFileSync('git', ['-c', 'commit.gpgsign=false', ...args], {
+      cwd: root,
+      env,
+      stdio: 'pipe'
+    });
   git('init', '--quiet', '--template=');
   return { env, git };
 }
