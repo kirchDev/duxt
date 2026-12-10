@@ -986,10 +986,9 @@ async function navigation(browser: Browser) {
 
 async function checkPendingLiveWindow(browser: Browser) {
   const page = await browser.newPage();
-  const previewPath = '/getting-started';
   const release = Promise.withResolvers<void>();
   try {
-    await page.route(`${origin}${previewPath}`, async (route) => {
+    await page.route('**/getting-started', async (route) => {
       await release.promise;
       await route.continue();
     });
@@ -1000,6 +999,8 @@ async function checkPendingLiveWindow(browser: Browser) {
     await preview.scrollIntoViewIfNeeded();
     const iframe = preview.locator('iframe');
     await iframe.waitFor({ state: 'attached' });
+    const previewPath = await iframe.getAttribute('src');
+    assert.ok(previewPath?.endsWith('/getting-started'));
     assert.equal(
       await iframe.evaluate(
         (frame: HTMLIFrameElement) => frame.contentWindow?.location.href
