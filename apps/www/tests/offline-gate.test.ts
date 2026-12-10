@@ -1,4 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 import {
@@ -43,3 +46,47 @@ it('names the tags of the offline editions in `verifyRefs`, and the offline gate
     'node scripts/check-offline.ts'
   );
 });
+
+it.skipIf(process.platform === 'win32')(
+  'reports a browser that cannot launch as unavailable before running any task',
+  () => {
+    const root = mkdtempSync(join(tmpdir(), 'duxt-offline-browser-'));
+    try {
+      const browser = join(root, 'chrome');
+      writeFileSync(
+        browser,
+        '#!/bin/sh\necho "browser library is missing" >&2\nexit 127\n',
+        {
+          mode: 0o755
+        }
+      );
+      writeFileSync(join(root, 'pnpm'), '#!/bin/sh\nexit 42\n', {
+        mode: 0o755
+      });
+
+      const result = spawnSync(
+        process.execPath,
+        [
+          fileURLToPath(
+            new URL('../../../scripts/check-offline.ts', import.meta.url)
+          )
+        ],
+        {
+          env: {
+            ...process.env,
+            DUXT_BROWSER: browser,
+            PATH: `${root}${delimiter}${process.env.PATH ?? ''}`
+          },
+          encoding: 'utf8',
+          timeout: 45_000
+        }
+      );
+
+      expect(result.stderr).toContain('browser library is missing');
+      expect(result.status).toBe(3);
+      expect(result.stdout).not.toContain('check:offline ·');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+);

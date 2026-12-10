@@ -73,6 +73,16 @@ export function browserPath(): string | null {
   );
 }
 
+/** Probe the executable with the same launch options as the browser checks. */
+export async function probeBrowser(executablePath: string): Promise<void> {
+  const { chromium } = await import('playwright-core');
+  const browser = await chromium.launch({
+    executablePath,
+    args: ['--no-sandbox']
+  });
+  await browser.close();
+}
+
 /**
  * A browser on `PATH`, under the names its builds are started by.
  *

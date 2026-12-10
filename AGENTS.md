@@ -64,7 +64,7 @@ The skills verify a change inside a boundary without network, so their gate is `
 
 - **`scripts/offline-gate.ts` is the list.** A task of `check` is in `OFFLINE_STEPS` or in `OFFLINE_EXCLUSIONS` with its reason; `apps/www/tests/offline-gate.test.ts` fails on a task in neither and on a stale exclusion. Leave a task out only where it needs the network or cannot run inside the boundary.
 - **`DUXT_OFFLINE=1` is set by `scripts/check-offline.ts` and by nothing else.** Under it `apps/www/app/site-sources.ts` downloads no source: the working tree is both the default edition (under the layer's version) and `main`; `duxt@v0.15.0` and `v0.5.0` are unpacked from the local tags `verifyRefs` names; `apps/www/fixtures/offline-terraform` stands at `/demo/terraform`. It stays in `apps/www` and the root scripts — the published layer has no offline option. A source added to the site needs its offline stand-in in the same change.
-- **A missing input is not a red gate.** A tag or a browser the machine lacks ends `check:offline` with status 3 before its first task, naming it; a failing task ends it with status 1. `verify-run.sh` records every failing command as `red`, so read the record's `exit`: `3` is `gate unavailable`, never a defect of the change.
+- **An unavailable input exits with status 3.** A missing tag, a missing browser, or a browser that cannot start ends `check:offline` before its first task and prints the cause. A failing task ends it with status 1. `verify-run.sh` records every failing command as `red`, so read the record's `exit` to identify `gate unavailable`.
 
 **Run it through `verify-run.sh` with these flags, no others** — the runner's defaults are too small for this gate:
 

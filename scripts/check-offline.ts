@@ -7,13 +7,12 @@
  * (`apps/www/app/site-sources.ts`). Nothing else sets that variable, so
  * `pnpm check`, CI and the deploys are untouched.
  *
- * An input the gate needs and this machine lacks — a tag, a browser — ends it
- * before the first task with status 3 and its name: that run says nothing
- * about the change. A failing task ends it with status 1.
+ * A missing tag, a missing browser, or a browser that cannot start ends the
+ * gate before the first task with status 3. A failing task ends it with status 1.
  */
 import { spawnSync } from 'node:child_process';
-import { join } from 'node:path';
-import { browserPath } from '../apps/www/scripts/browser.ts';
+import { join, resolve } from 'node:path';
+import { browserPath, probeBrowser } from '../apps/www/scripts/browser.ts';
 import {
   OFFLINE_EDITIONS,
   unpackOfflineEditions,
@@ -28,6 +27,24 @@ function unavailable(reason: string): never {
   process.exit(3);
 }
 
+const browser = browserPath();
+if (!browser)
+  unavailable(
+    'check:offline is unavailable: no Chromium-family browser was found. ' +
+      'Put one on PATH (in a verifier: `--tool <its directory>`) or point ' +
+      'DUXT_BROWSER at it.'
+  );
+
+const executablePath = resolve(browser);
+try {
+  await probeBrowser(executablePath);
+} catch (error) {
+  unavailable(
+    `check:offline is unavailable: the browser at ${executablePath} could not start.\n` +
+      (error as Error).message
+  );
+}
+
 // The released editions, unpacked from the tags `verifyRefs` names — before the
 // first task, since the typecheck already reads the site's sources.
 try {
@@ -39,16 +56,11 @@ try {
 } catch (error) {
   unavailable((error as Error).message);
 }
-if (!browserPath())
-  unavailable(
-    'check:offline is unavailable: no Chromium-family browser was found. ' +
-      'Put one on PATH (in a verifier: `--tool <its directory>`) or point ' +
-      'DUXT_BROWSER at it.'
-  );
 
 const env = {
   ...process.env,
   DUXT_OFFLINE: '1',
+  DUXT_BROWSER: executablePath,
   // pnpm would reinstall before each script, into dependencies a verifier
   // mounts read-only and from a registry it cannot reach.
   pnpm_config_verify_deps_before_run: 'false',
