@@ -1,12 +1,8 @@
 # yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
 
 # NOT A STUB. AGENTS.md inventories the workflows carrying their own jobs. The
-# shared body, `_ci-check.yml`, runs a repo's checks one after the other in one
-# job, which is right where a run is mostly setup. Here it took 31 minutes: one
-# site build and ten checks that each drive it for up to three minutes (#296).
-# Running those side by side needs one job that builds and hands its output to
-# the others, and the shared body has no place for that. If a second repo needs
-# the shape, this is what moves out.
+# shared body, `_ci-check.yml`, runs a repo's checks in one job. This workflow
+# shares one site build across the browser and content-pack jobs.
 #
 # THE CHECKS ARE STILL `pnpm check`. Every task that script chains is named in
 # exactly one `tasks:` below, and `apps/www/tests/ci-tasks.test.ts` fails when
@@ -40,12 +36,14 @@ env:
   # the whole workflow, because the checks that pack content resolve the same
   # sources again and have to match the build.
   DUXT_DOCS_RELEASES: ${{ github.base_ref == 'dev' && 'few' || 'all' }}
+  pnpm_config_verify_deps_before_run: 'false'
+  TURBO_LOG_ORDER: stream
 
 jobs:
   # What needs no built site.
   independent:
     name: CI / ${{ matrix.name }}
-    if: github.event.pull_request.draft == false
+    if: github.base_ref == 'dev' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -82,17 +80,21 @@ jobs:
       - name: Run the checks
         env:
           TASKS: ${{ matrix.tasks }}
-        run: bash scripts/ci-tasks.sh $TASKS
+        run: |
+          read -r -a tasks <<< "$TASKS"
+          bash scripts/ci-tasks.sh "${tasks[@]}"
 
   build:
     name: CI / Build
-    if: github.event.pull_request.draft == false
+    if: github.base_ref == 'dev' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # The pack jobs reuse rows with the same Git metadata as the build.
+          fetch-depth: 0
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
@@ -119,11 +121,28 @@ jobs:
         with:
           path: ${{ steps.remote-sources.outputs.paths }}
           key: ${{ steps.remote-sources.outputs.key }}
+          # Content checks each downloaded ref against its current hash.
+          restore-keys: duxt-content-v1-
+
+      - name: Resolve the OG image cache key
+        if: github.base_ref == 'dev'
+        id: og
+        run: |
+          node ./packages/duxt/bin/duxt-og-cache.mjs --root apps/www --run "$GITHUB_SHA" --github \
+            >> "$GITHUB_OUTPUT"
+
+      - name: Restore rendered OG images
+        if: github.base_ref == 'dev'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.og.outputs.path }}
+          key: ${{ steps.og.outputs.key }}
+          restore-keys: ${{ steps.og.outputs['restore-keys'] }}
 
       - name: Build the site
         env:
           tasks: build:app
-        run: bash scripts/ci-tasks.sh $tasks
+        run: bash scripts/ci-tasks.sh "$tasks"
 
       # ONE ARCHIVE EACH, because the artifact action drops symlinks and file
       # modes. `.data` is what a content pack and `duxt report` read beside the
@@ -155,8 +174,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Pages
-            tasks: check:a11y check:seo check:images check:keyboard
+          - name: Accessibility
+            tasks: check:a11y
+          - name: SEO
+            tasks: check:seo
+          - name: Images
+            tasks: check:images
+          - name: Keyboard
+            tasks: check:keyboard
           - name: Overflow
             tasks: check:overflow
           - name: Interactive
@@ -173,6 +198,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
@@ -198,17 +224,17 @@ jobs:
       - name: Run the checks
         env:
           TASKS: ${{ matrix.tasks }}
-        run: bash scripts/ci-tasks.sh $TASKS
+        run: |
+          read -r -a tasks <<< "$TASKS"
+          bash scripts/ci-tasks.sh "${tasks[@]}"
 
   # THE ONE CHECK BRANCH PROTECTION NAMES, so a job added above never touches a
-  # ruleset. On a draft nothing ran, and the gate is skipped with it rather than
-  # green. Otherwise ONLY `success` passes: a failed build skips the jobs behind
-  # it, and a skipped check is not a passed one. `!cancelled()` rather than
-  # `always()`, so a superseded run ends cancelled instead of red.
+  # ruleset. Dev drafts run CI so review can read results on the draft head.
+  # A failed build also skips the jobs behind it. Only success passes.
   gate:
     name: CI / Gate
     needs: [independent, build, site]
-    if: ${{ !cancelled() && github.event.pull_request.draft == false }}
+    if: ${{ !cancelled() && (github.base_ref == 'dev' || github.event.pull_request.draft == false) }}
     runs-on: ubuntu-latest
     permissions: {}
     steps:
