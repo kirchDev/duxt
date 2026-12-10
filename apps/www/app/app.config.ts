@@ -20,6 +20,7 @@ const menuText = (
 
 export default defineAppConfig({
   duxt: {
+    math: true,
     /**
      * The site's own name. The layer ships no `title` of its own: a name is the
      * one thing a documentation theme cannot guess, and "duxt" in every

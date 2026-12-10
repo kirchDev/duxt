@@ -11,6 +11,8 @@
 name: CI
 
 on:
+  push:
+    branches: [dev]
   pull_request:
     branches:
       - main
@@ -24,7 +26,7 @@ on:
 # run on every pull request, including a README-only one.
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -35,7 +37,7 @@ env:
   # builds all of them (`FEW_RELEASES` in `apps/www/app/site-sources.ts`). For
   # the whole workflow, because the checks that pack content resolve the same
   # sources again and have to match the build.
-  DUXT_DOCS_RELEASES: ${{ github.base_ref == 'dev' && 'few' || 'all' }}
+  DUXT_DOCS_RELEASES: ${{ (github.base_ref == 'dev' || github.event_name == 'push') && 'few' || 'all' }}
   pnpm_config_verify_deps_before_run: 'false'
   TURBO_LOG_ORDER: stream
 
@@ -43,7 +45,7 @@ jobs:
   # What needs no built site.
   independent:
     name: CI / ${{ matrix.name }}
-    if: github.base_ref == 'dev' || github.event.pull_request.draft == false
+    if: github.event_name == 'pull_request' && (github.base_ref == 'dev' || github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -88,7 +90,7 @@ jobs:
 
   build:
     name: CI / Build
-    if: github.base_ref == 'dev' || github.event.pull_request.draft == false
+    if: github.event_name == 'push' || github.base_ref == 'dev' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -127,7 +129,7 @@ jobs:
           restore-keys: duxt-content-v1-
 
       - name: Fingerprint the Content parsers
-        if: github.base_ref == 'dev' && steps.remote-sources.outputs.cacheable == 'true'
+        if: env.DUXT_DOCS_RELEASES == 'few' && steps.remote-sources.outputs.cacheable == 'true'
         id: content-parse
         shell: bash
         run: |
@@ -135,39 +137,54 @@ jobs:
           # parser code too, so edits to a transform still exercise that code.
           fingerprint=$(git ls-files --stage -- pnpm-lock.yaml pnpm-workspace.yaml patches \
             packages apps/www/package.json apps/www/nuxt.config.ts apps/www/duxt.build.ts \
-            apps/www/app apps/www/modules apps/www/fixtures | git hash-object --stdin)
+            apps/www/app apps/www/modules apps/www/fixtures apps/www/site-layers | git hash-object --stdin)
           echo "key=ci-content-parse-v1-$fingerprint" >> "$GITHUB_OUTPUT"
 
+      # A dev push seeds a cache its incoming PRs can see. A PR's own cache
+      # lives on its merge ref, so a different PR cannot warm it.
       - name: Cache parsed content for dev builds
+        id: content-cache
         if: steps.content-parse.outputs.key != ''
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/www/.data/content/contents.sqlite*
-          key: ${{ steps.content-parse.outputs.key }}-${{ github.sha }}
-          restore-keys: ${{ steps.content-parse.outputs.key }}-
+          key: ${{ steps.content-parse.outputs.key }}${{ github.event_name == 'pull_request' && format('-{0}', github.sha) || '' }}
+          restore-keys: ${{ steps.content-parse.outputs.key }}
 
       - name: Build the site
+        if: github.event_name == 'pull_request' || (steps.content-parse.outputs.key != '' && steps.content-cache.outputs.cache-hit != 'true')
         env:
           tasks: build:app
         run: |
           export NUXT_APP_SECRET="ci-only-$GITHUB_SHA"
           bash scripts/ci-tasks.sh "$tasks"
 
-      # ONE ARCHIVE EACH, because the artifact action drops symlinks and file
-      # modes. `.data` is what a content pack and `duxt report` read beside the
-      # build: the parse, the downloaded sources and the build's own notes.
+      # Tar preserves symlinks and file modes. Only the content pack checks
+      # need the parse cache, downloaded sources and build notes in `.data`.
       - name: Pack the build
+        if: github.event_name == 'pull_request'
         run: |
           tar --zstd -cf "$RUNNER_TEMP/site.tar.zst" -C apps/www .output
           tar --zstd -cf "$RUNNER_TEMP/data.tar.zst" -C apps/www .data/content .data/duxt
           ls -lh "$RUNNER_TEMP"/*.tar.zst
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'pull_request'
         with:
-          name: ci-site-${{ github.run_attempt }}
-          path: |
-            ${{ runner.temp }}/site.tar.zst
-            ${{ runner.temp }}/data.tar.zst
+          # A failed-jobs rerun shares this run's artifact. A Build rerun replaces it.
+          name: ci-site
+          overwrite: true
+          path: ${{ runner.temp }}/site.tar.zst
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: github.event_name == 'pull_request'
+        with:
+          name: ci-site-data
+          overwrite: true
+          path: ${{ runner.temp }}/data.tar.zst
           if-no-files-found: error
           compression-level: 0
           retention-days: 1
@@ -176,12 +193,10 @@ jobs:
   # packing checks need: they edit fixture files and write to `.data`.
   site:
     name: CI / ${{ matrix.name }}
-    if: github.base_ref == 'dev' || github.event.pull_request.draft == false
+    needs: build
+    if: github.event_name == 'pull_request' && (github.base_ref == 'dev' || github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    permissions:
-      contents: read
-      actions: read
     strategy:
       fail-fast: false
       matrix:
@@ -200,17 +215,21 @@ jobs:
             tasks: check:interactive
           - name: Extensions
             tasks: check:extensions
+            content-data: true
           - name: Wiki
             tasks: check:wiki
+            content-data: true
           - name: Infobox
             tasks: check:infobox
+            content-data: true
           - name: Wikilinks
             tasks: check:wikilinks
+            content-data: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0
+          fetch-depth: ${{ matrix.content-data && '0' || '1' }}
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
@@ -222,39 +241,18 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Wait for the site build
-        id: build
-        timeout-minutes: 30
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          # Setup can overlap Build. Use the latest attempt of its job so a
-          # re-run of only the failed jobs can still use the successful build.
-          while true; do
-            job=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" \
-              --jq '.jobs[] | select(.name == "CI / Build" and .status == "completed") | [.conclusion, .run_attempt] | @tsv')
-            if [ -n "$job" ]; then
-              read -r conclusion attempt <<< "$job"
-              if [ "$conclusion" != success ]; then
-                echo "::error::CI / Build concluded $conclusion."
-                exit 1
-              fi
-              echo "attempt=$attempt" >> "$GITHUB_OUTPUT"
-              exit 0
-            fi
-            sleep 5
-          done
-
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: ci-site-${{ steps.build.outputs.attempt }}
+          pattern: ${{ matrix.content-data && 'ci-site{,-data}' || 'ci-site' }}
+          merge-multiple: true
           path: ${{ runner.temp }}/site
 
       - name: Unpack the build
-        run: |
-          for archive in site data; do
-            tar --zstd -xf "$RUNNER_TEMP/site/$archive.tar.zst" -C apps/www
-          done
+        run: tar --zstd -xf "$RUNNER_TEMP/site/site.tar.zst" -C apps/www
+
+      - name: Unpack content data
+        if: matrix.content-data
+        run: tar --zstd -xf "$RUNNER_TEMP/site/data.tar.zst" -C apps/www
 
       - name: Run the checks
         env:
@@ -266,11 +264,10 @@ jobs:
 
   # THE ONE CHECK BRANCH PROTECTION NAMES, so a job added above never touches a
   # ruleset. Dev drafts run CI so review can read results on the draft head.
-  # A failed build stops the site checks at the artifact wait. Only success passes.
   gate:
     name: CI / Gate
     needs: [independent, build, site]
-    if: ${{ !cancelled() && (github.base_ref == 'dev' || github.event.pull_request.draft == false) }}
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && (github.base_ref == 'dev' || github.event.pull_request.draft == false) }}
     runs-on: ubuntu-latest
     permissions: {}
     steps:

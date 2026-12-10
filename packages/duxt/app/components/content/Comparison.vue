@@ -44,9 +44,11 @@ const alignment = (column: number, align?: 'end') =>
 const feature =
   'sticky start-0 z-10 border-e bg-(--duxt-surface,var(--background)) text-start sm:border-e-0';
 
-// One frame around the whole column, of which each cell draws its part.
+// One frame around the whole column, of which each cell draws its part. Square,
+// like the lines of the table; filled more strongly where a dark page would
+// swallow the tint.
 const frame =
-  'border-x border-x-primary bg-primary/5 [tbody:last-child>tr:last-child>&]:rounded-b-xl [tbody:last-child>tr:last-child>&]:border-b-primary';
+  'border-x border-x-primary bg-primary/5 dark:bg-primary/12 [tbody:last-child>tr:last-child>&]:border-b-primary';
 </script>
 
 <template>
@@ -78,7 +80,7 @@ const frame =
                   column === 0 && feature,
                   column === highlighted && [
                     frame,
-                    'rounded-t-xl border-t border-t-primary text-primary'
+                    'border-t border-t-primary text-primary'
                   ],
                   alignment(column, cell.align)
                 ]"

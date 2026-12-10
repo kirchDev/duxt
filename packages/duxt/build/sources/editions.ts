@@ -93,15 +93,14 @@ export function resolveEditions(
               '`editions.items[].source` is the `slug` of an entry in `sources`.'
       );
 
-    // A slug is a claim per declaration, so two repositories can each make it
-    // — `acme/php-app` at `/php` and `other/php-sdk` at `/php/v2`. Those are
-    // two sources, and an edition is one source; guessing which one would
-    // quietly tag the other (review of #203). One repository declared once per
-    // version is one source and stays allowed.
+    const declarations = sources.filter((source) => source.slug === slug);
+    const hasRemote = declarations.some((source) => source.repo);
+    // A local-only edition can have versions with different origins.
     const repositories = new Set(
-      sources
-        .filter((source) => source.slug === slug)
-        .map((source) => source.repo ?? '')
+      declarations.map(
+        (source) =>
+          source.repo ?? (hasRemote ? source.origin?.repo : undefined) ?? ''
+      )
     );
     if (repositories.size > 1)
       throw new Error(

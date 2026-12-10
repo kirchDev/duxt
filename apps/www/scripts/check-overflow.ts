@@ -4,6 +4,11 @@ import { COMPARISON_ROUTE } from './comparison-fixture.ts';
 import { checkWikiFixtures, WIKI_ROUTES } from './wiki-fixture.ts';
 import { checkInfoboxFixtures, INFOBOX_ROUTES } from './infobox-fixture.ts';
 import { WIKI_DEMO_ROUTES } from './wiki-demo.ts';
+import {
+  checkMathAssetsAndExports,
+  checkMathFixture,
+  MATH_ROUTE
+} from './math-fixture.ts';
 
 /**
  * Fails the build when a page scrolls sideways on a phone.
@@ -58,7 +63,7 @@ import { WIKI_DEMO_ROUTES } from './wiki-demo.ts';
  * `check:keyboard`, for the same reason — what it measures is the built site.
  */
 
-import type { Browser } from 'playwright-core';
+import type { Browser, Page } from 'playwright-core';
 import { chromium } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
@@ -89,8 +94,11 @@ const CONTAINERS = [
  * answers. The reason beside each one is what makes it replaceable: swap a
  * route when its reason stops being true, not because a list grew stale.
  */
-/** A page in three editions, one of them reached by a fallback (#194). */
-const EDITION_ROUTE = '/php/guide/models';
+/** A page in PHP with fallback links to both Go and Rust. */
+const EDITION_ROUTE = '/php/only-php';
+
+/** Read from the working tree: no released edition has the page yet. */
+const TOOLS_ROUTE = '/checkout/getting-started/comparison';
 
 const ROUTES: { path: string; why: string }[] = [
   { path: '/', why: 'the landing layout — hero, showcase, tabs, no article' },
@@ -110,6 +118,7 @@ const ROUTES: { path: string; why: string }[] = [
     path: '/demo',
     why: 'a versioned section — the version switcher and banners ride along'
   },
+  { path: MATH_ROUTE, why: 'a display equation wider than the phone column' },
   ...WIKI_ROUTES.map((path) => ({
     path,
     why: 'a rendered wiki page type, including virtual categories'
@@ -142,6 +151,10 @@ const ROUTES: { path: string; why: string }[] = [
   {
     path: EDITION_ROUTE,
     why: 'an edition page: the edition switcher in the sidebar head (#194)'
+  },
+  {
+    path: TOOLS_ROUTE,
+    why: 'the comparison of documentation tools: ten products in one table'
   }
 ];
 
@@ -319,9 +332,18 @@ async function pass(
   let widest = 0;
 
   try {
+    if (width === 320 && container.name === 'wide') {
+      await checkMathAssetsAndExports(page, url('/').replace(/\/$/, '')).catch(
+        (error) => {
+          failures.push(
+            `  ${MATH_ROUTE} asset or Markdown export check failed: ${String(error)}`
+          );
+        }
+      );
+    }
     for (const route of ROUTES) {
       const response = await page.goto(url(route.path, container.query), {
-        waitUntil: 'networkidle',
+        waitUntil: 'load',
         timeout: 60_000
       });
 
@@ -339,6 +361,12 @@ async function pass(
       }
 
       await hydrated(page);
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
+      if (route.path === MATH_ROUTE && width < 1024 && response) {
+        await checkMathFixture(page, response).catch((error) => {
+          failures.push(`  ${MATH_ROUTE} at ${width}px: ${String(error)}`);
+        });
+      }
       const measured: Measured = {
         status,
         ...(await page.evaluate(measure))
@@ -348,6 +376,19 @@ async function pass(
       failures.push(
         ...verdict(route, `${width}px (${container.name})`, measured)
       );
+
+      if (route.path === EDITION_ROUTE && width >= 1024)
+        failures.push(
+          ...(await editionLabels(page, `${width}px (${container.name})`))
+        );
+
+      if (
+        width === 1920 &&
+        container.name === 'wide' &&
+        route.path === EDITION_ROUTE
+      ) {
+        failures.push(...(await page.evaluate(sidebarSpacing)));
+      }
     }
   } finally {
     await context.close();
@@ -359,6 +400,9 @@ async function pass(
   if (width < 1024 && container.name === 'wide')
     failures.push(...(await editionSheet(browser, width)));
 
+  if (width < 1024 && container.name === 'wide')
+    failures.push(...(await toolsTable(browser, width)));
+
   if (width >= 1920 && ROUTES.some((route) => route.path === SHAPE_ROUTE))
     failures.push(...(await shape(browser, width, container.name)));
 
@@ -368,6 +412,61 @@ async function pass(
       `${width}px ${container.name}: ${ROUTES.length} pages, widest overflow ${widest}px ` +
       '(0 is the bar)'
   };
+}
+
+function sidebarSpacing(): string[] {
+  const column = document.querySelector('[data-duxt-sidebar-column]');
+  const header = document.querySelector('header');
+  const head = column?.querySelector('[data-duxt-sidebar-head]');
+  const firstControl = head?.firstElementChild;
+  const search = head?.querySelector('button:has(kbd)');
+  const tree = column?.querySelector('[data-duxt-sidebar-tree]');
+  const where = `  ${location.pathname} at ${innerWidth}px (wide)`;
+  if (!column || !header || !firstControl || !search || !tree)
+    return [`${where}: missing the header, sidebar controls or sidebar tree.`];
+
+  const columnBox = column.getBoundingClientRect();
+  const searchBox = search.getBoundingClientRect();
+  const treeBox = tree.getBoundingClientRect();
+  const divider = parseFloat(getComputedStyle(column).borderInlineEndWidth);
+  const line = parseFloat(getComputedStyle(tree).borderBlockStartWidth);
+  const failures: string[] = [];
+  if (!divider || !line)
+    failures.push(
+      `${where}: missing the sidebar divider or the line below search.`
+    );
+
+  const measurements = [
+    [
+      'gap above the first sidebar control',
+      firstControl.getBoundingClientRect().top -
+        header.getBoundingClientRect().bottom,
+      32
+    ],
+    ['gap from the left edge to search', searchBox.left, 32],
+    [
+      'gap from search to the inside of the divider',
+      columnBox.right - divider - searchBox.right,
+      32
+    ],
+    [
+      'offset from search to the left end of the line',
+      treeBox.left - searchBox.left,
+      0
+    ],
+    [
+      'offset from search to the right end of the line',
+      treeBox.right - searchBox.right,
+      0
+    ]
+  ] as const;
+  for (const [label, actual, expected] of measurements) {
+    if (Math.abs(actual - expected) > 0.5)
+      failures.push(
+        `${where}: ${label} is ${actual}px (expected ${expected}px).`
+      );
+  }
+  return failures;
 }
 
 /** Everything wrong with one page at one width, said in the reader's terms. */
@@ -497,6 +596,58 @@ async function shape(
   }
 }
 
+async function editionLabels(page: Page, viewport: string): Promise<string[]> {
+  const where = `  ${EDITION_ROUTE} at ${viewport}`;
+  const switcher = page.locator(
+    '[data-duxt-sidebar-column] [data-duxt-edition-switch]'
+  );
+  if (!(await switcher.isVisible()))
+    return [`${where}: the sidebar edition switcher is missing.`];
+
+  const expected = ['PHP', 'Go', 'Rust'];
+  const labels = await switcher.getByRole('link').evaluateAll((links) =>
+    links.map((link) => {
+      const label = link.querySelector('span');
+      const segment = link.getBoundingClientRect();
+      const box = label?.getBoundingClientRect();
+      const range = document.createRange();
+      if (label) range.selectNodeContents(label);
+      const lines = [...range.getClientRects()];
+      return {
+        text: label?.textContent?.trim(),
+        top: segment.top,
+        lines: lines.length,
+        fits:
+          box &&
+          lines.every(
+            (line) =>
+              line.width > 0 &&
+              line.left >= Math.max(segment.left, box.left) - 0.5 &&
+              line.right <= Math.min(segment.right, box.right) + 0.5
+          )
+      };
+    })
+  );
+  if (
+    labels.length !== expected.length ||
+    labels.some(({ text }, i) => text !== expected[i])
+  )
+    return [
+      `${where}: the switcher must show ${expected.join(', ')} in order.`
+    ];
+
+  const failures: string[] = [];
+  for (const { text, top, lines, fits } of labels) {
+    if (lines !== 1 || !fits)
+      failures.push(
+        `${where}: ${text} must fit on one line (measured ${lines}).`
+      );
+    if (top !== labels[0]!.top)
+      failures.push(`${where}: ${text} is outside the segmented row.`);
+  }
+  return failures;
+}
+
 /**
  * Below `lg` the switcher is in the mobile sheet's scope level, where the
  * sweep above never looks: open it and measure it (#194).
@@ -538,6 +689,64 @@ async function editionSheet(
         ([part, value]) =>
           `${where}: the ${part} overflows by ${Math.round(value)}px.`
       );
+  } catch (error) {
+    return [`${where} could not be measured: ${String(error)}`];
+  } finally {
+    await context.close();
+  }
+}
+
+/**
+ * The tool comparison on a phone: its products do not fit, so they scroll
+ * inside the table, and a feature's name stays where it was while they do.
+ */
+async function toolsTable(browser: Browser, width: number): Promise<string[]> {
+  const context = await browser.newContext({
+    viewport: { width, height: 900 }
+  });
+  const page = await context.newPage();
+  const where = `  ${TOOLS_ROUTE} at ${width}px`;
+  try {
+    await page.goto(url(TOOLS_ROUTE), {
+      waitUntil: 'networkidle',
+      timeout: 60_000
+    });
+    await hydrated(page);
+    const scroller = page.locator('[data-duxt-comparison] [role=group]');
+    const tables = await scroller.count();
+    if (tables !== 1)
+      return [`${where} draws ${tables} comparison tables, not one.`];
+    const feature = scroller.locator('tbody th[scope=row]').first();
+    const last = scroller.locator('thead th').last();
+    const before = await feature.boundingBox();
+    const room = await scroller.evaluate(
+      (element) => element.scrollWidth - element.clientWidth
+    );
+    const scrolled = await scroller.evaluate((element) => {
+      element.scrollLeft = element.scrollWidth;
+      return element.scrollLeft;
+    });
+    const after = await feature.boundingBox();
+    const product = await last.boundingBox();
+    if (!before || !after || !product)
+      return [`${where}: the table has no feature or product to measure.`];
+    const failures: string[] = [];
+    if (room <= 0 || scrolled <= 0)
+      failures.push(
+        `${where}: the products do not scroll inside the table ` +
+          `(${room}px of room, scrolled ${scrolled}px).`
+      );
+    if (Math.abs(after.x - before.x) > 0.5 || after.x < 0)
+      failures.push(
+        `${where}: the feature names moved from ${before.x}px to ` +
+          `${after.x}px while the products scrolled.`
+      );
+    if (product.x + product.width > width + 0.5)
+      failures.push(
+        `${where}: the last product ends at ${product.x + product.width}px ` +
+          'with the table scrolled to its end, outside the screen.'
+      );
+    return failures;
   } catch (error) {
     return [`${where} could not be measured: ${String(error)}`];
   } finally {

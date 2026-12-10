@@ -44,6 +44,7 @@
 import { createHash } from 'node:crypto';
 import type { CachedPage } from '../content/content-cache';
 import type { DuxtResolvedSource } from '../sources/sources-resolve';
+import { mathSource } from '../../app/lib/math-source';
 import { duxtPageSearchable } from '../../app/utils/page-controls';
 import {
   comparisonWords,
@@ -162,6 +163,9 @@ function text(node: unknown, answers: ComparisonWords): string {
   if (typeof node === 'number') return String(node);
   if (!Array.isArray(node)) return '';
 
+  const source = node[1]?.[mathSource];
+  if (typeof source === 'string') return source;
+
   const inner = node
     .slice(2)
     .map((child) => text(child, answers))
@@ -171,7 +175,7 @@ function text(node: unknown, answers: ComparisonWords): string {
   // Table cells are separate things, and an answer in one is a component whose
   // word is in no text node.
   if (tag === 'td' || tag === 'th') return ` ${inner} `;
-  if (tag === 'yes' || tag === 'no' || tag === 'partly')
+  if (tag === 'yes' || tag === 'no' || tag === 'partly' || tag === 'unknown')
     return ` ${answers[tag]} ${inner} `;
   return inner;
 }

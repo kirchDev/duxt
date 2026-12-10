@@ -1,13 +1,14 @@
 <script setup lang="ts">
 /**
- * What `:yes`, `:no` and `:partly` draw: a mark with its word for a screen
- * reader and, where the author wrote one, the explanation behind a button.
+ * A comparison mark with its word for a screen reader and, where the author
+ * wrote one, the explanation behind a button.
  *
  * The mark is drawn in the answer's own colour over a tint of it. The colour
  * leans towards the text colour, because the palette's success and warning are
  * too light for an icon on the page — `tests/contrast.test.ts` measures them.
+ * A dark page swallows a faint tint, so the discs are stronger there.
  */
-const props = defineProps<{ answer: 'yes' | 'no' | 'partly' }>();
+const props = defineProps<{ answer: 'yes' | 'no' | 'partly' | 'unknown' }>();
 
 const { t } = useI18n();
 const titleId = useId();
@@ -17,7 +18,8 @@ const word = computed(
     ({
       yes: t('duxt.page.comparison.yes'),
       no: t('duxt.page.comparison.no'),
-      partly: t('duxt.page.comparison.partly')
+      partly: t('duxt.page.comparison.partly'),
+      unknown: t('duxt.page.comparison.unknown')
     })[props.answer]
 );
 
@@ -26,15 +28,19 @@ const mark = computed(
     ({
       yes: {
         icon: 'lucide:check',
-        tone: 'bg-success/15 text-[color-mix(in_oklab,var(--success),var(--foreground)_30%)]'
+        tone: 'bg-success/15 text-[color-mix(in_oklab,var(--success),var(--foreground)_30%)] dark:bg-success/30'
       },
       no: {
         icon: 'lucide:x',
-        tone: 'bg-destructive/12 text-[color-mix(in_oklab,var(--destructive),var(--foreground)_10%)]'
+        tone: 'bg-destructive/12 text-[color-mix(in_oklab,var(--destructive),var(--foreground)_10%)] dark:bg-destructive/30 dark:text-[color-mix(in_oklab,var(--destructive),var(--foreground)_40%)]'
       },
       partly: {
         icon: 'lucide:minus',
-        tone: 'bg-warning/20 text-[color-mix(in_oklab,var(--warning),var(--foreground)_40%)]'
+        tone: 'bg-warning/20 text-[color-mix(in_oklab,var(--warning),var(--foreground)_40%)] dark:bg-warning/25'
+      },
+      unknown: {
+        icon: 'lucide:question-mark',
+        tone: 'bg-muted-foreground/15 text-[color-mix(in_oklab,var(--muted-foreground),var(--foreground)_25%)]'
       }
     })[props.answer]
 );

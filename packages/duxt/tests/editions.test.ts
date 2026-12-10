@@ -109,6 +109,71 @@ describe('resolveEditions', () => {
     ]);
   });
 
+  it('offers the local checkout and a release of its repository in the same edition', () => {
+    const declared: DuxtSource[] = [
+      {
+        path: 'docs',
+        slug: 'php',
+        version: 'dev',
+        status: 'upcoming',
+        origin: { repo: 'acme/framework', ref: 'dev', path: 'docs' }
+      },
+      {
+        repo: 'acme/framework',
+        path: 'docs',
+        slug: 'php',
+        refs: [{ tag: 'v13.0.0' }]
+      }
+    ];
+    const resolved = recordEditions(
+      resolveSources(declared),
+      resolveEditions(declared, { items: [{ source: 'php', label: 'PHP' }] })
+    );
+
+    expect(resolved).toMatchObject([
+      { edition: 'php', prefix: '/php', version: 'dev', status: 'upcoming' },
+      { edition: 'php', prefix: '/php/v13.0.0', version: 'v13.0.0' }
+    ]);
+  });
+
+  it('accepts a local-only edition with different origins', () => {
+    expect(
+      resolveEditions(
+        [
+          { path: 'docs/v1', slug: 'php', origin: { repo: 'acme/php-app' } },
+          { path: 'docs/v2', slug: 'php', origin: { repo: 'other/php-sdk' } },
+          { path: 'docs/v3', slug: 'php' }
+        ],
+        { items: [{ source: 'php', label: 'PHP' }] }
+      )
+    ).toEqual(['php']);
+  });
+
+  it.each([
+    { origin: undefined, conflict: 'this repository' },
+    { origin: { repo: 'other/php-sdk' }, conflict: 'other/php-sdk' }
+  ])(
+    'rejects a mixed edition whose checkout belongs to $conflict',
+    ({ origin, conflict }) => {
+      expect(() =>
+        resolveEditions(
+          [
+            { path: 'docs', slug: 'php', origin },
+            {
+              repo: 'acme/php-app',
+              path: 'docs',
+              slug: 'php',
+              origin: { repo: 'other/php-sdk' }
+            }
+          ],
+          { items: [{ source: 'php', label: 'PHP' }] }
+        )
+      ).toThrow(
+        `sources from more than one repository (${conflict}, acme/php-app)`
+      );
+    }
+  );
+
   it('rejects a list of groups: one group of editions per site', () => {
     expect(() =>
       resolveEditions(sources, [editions] as unknown as typeof editions)

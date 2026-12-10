@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   isInside,
+  missingTargets,
   sourceForPath,
   versionPath,
   versionSwitchPath
@@ -150,5 +151,56 @@ describe('versionPath', () => {
 
       expect(back).toBe(start);
     }
+  });
+});
+
+describe('missingTargets', () => {
+  it('names the targets nothing serves, in the order asked', async () => {
+    const served = new Set(['/v2/guide']);
+
+    expect(
+      await missingTargets(
+        ['/v1/guide', '/v2/guide', '/v3/guide'],
+        (target) => Promise.resolve(served.has(target)),
+        true
+      )
+    ).toEqual(['/v1/guide', '/v3/guide']);
+  });
+
+  it('starts every server lookup before the first answer arrives', async () => {
+    const answers: ((served: boolean) => void)[] = [];
+    const pending = missingTargets(
+      ['/v1/a', '/v2/a', '/v3/a'],
+      () => new Promise<boolean>((resolve) => answers.push(resolve)),
+      true
+    );
+
+    expect(answers).toHaveLength(3);
+
+    answers.forEach((answer) => answer(true));
+    expect(await pending).toEqual([]);
+  });
+
+  it('waits for one browser lookup to finish before starting the next', async () => {
+    const first = Promise.withResolvers<boolean>();
+    const started: string[] = [];
+    const pending = missingTargets(
+      ['/v1/a', '/v2/a', '/v3/a'],
+      (target) => {
+        started.push(target);
+        return target === '/v1/a' ? first.promise : false;
+      },
+      false
+    );
+
+    expect(started).toEqual(['/v1/a']);
+    first.resolve(true);
+    expect(await pending).toEqual(['/v2/a', '/v3/a']);
+  });
+
+  it('takes an answer that needs no lookup', async () => {
+    expect(await missingTargets(['/elsewhere'], () => false, true)).toEqual([
+      '/elsewhere'
+    ]);
   });
 });
