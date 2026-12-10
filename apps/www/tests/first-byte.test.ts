@@ -1,3 +1,8 @@
+import { execFile } from 'node:child_process';
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { PROBES, median, report, type Sample } from '../scripts/first-byte';
 
@@ -54,6 +59,24 @@ describe('report', () => {
     ]);
   });
 
+  it.each([1, 2, 4])(
+    'does not confirm a diagnostic run of %i rounds',
+    (count) => {
+      const samples = PROBES.flatMap((probe) =>
+        Array.from({ length: count }, (_, index) =>
+          sample(probe.route, index + 1, 0.1)
+        )
+      );
+
+      const result = report(samples);
+
+      expect(result.confirmed).toBe(false);
+      expect(result.rows.map((row) => row.median)).toEqual([
+        0.1, 0.1, 0.1, 0.1, 0.1
+      ]);
+    }
+  );
+
   it('does not confirm at the times the issue was filed with', () => {
     const result = report(
       rounds({
@@ -108,4 +131,32 @@ describe('report', () => {
 
     expect(result.confirmed).toBe(false);
   });
+});
+
+it('prints the HTTP status with the timing for each probe round', async () => {
+  let feedRequests = 0;
+  await using server = createServer((request, response) => {
+    if (request.url === '/does-not-exist-xyz') response.statusCode = 404;
+    if (request.url === '/rss.xml' && ++feedRequests === 2)
+      response.statusCode = 503;
+    response.end('fixture');
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('No test port');
+
+  const { stdout } = await promisify(execFile)(
+    process.execPath,
+    [
+      fileURLToPath(new URL('../scripts/first-byte.ts', import.meta.url)),
+      `http://127.0.0.1:${address.port}`
+    ],
+    { timeout: 4000 }
+  );
+
+  expect(stdout).toMatch(
+    /`\/rss\.xml`[^\n]*\| 200 \/ \d+\.\d{2} \| 503 \/ \d+\.\d{2} \| 200 \/ \d+\.\d{2} \|/
+  );
+  expect(stdout).toMatch(/\| Round 1 \| Round 2 \| Round 3 \|/);
 });

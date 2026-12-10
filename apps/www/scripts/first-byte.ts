@@ -14,6 +14,7 @@ import { request as https } from 'node:https';
 
 /** The median first byte a targeted route has to stay under, in seconds. */
 export const TARGET_SECONDS = 1;
+const CONFIRMATION_ROUNDS = 3;
 
 export interface Probe {
   route: string;
@@ -79,8 +80,8 @@ export interface Row {
 }
 
 /**
- * Confirmed when every targeted median is under the target and every route
- * answers with its own status. One slow sample is named and fails nothing.
+ * Confirmation uses three rounds with the expected statuses and every
+ * targeted median under the target. An individual slow sample is reported.
  */
 export function report(samples: readonly Sample[]): {
   rows: Row[];
@@ -115,7 +116,12 @@ export function report(samples: readonly Sample[]): {
     slow: samples.filter(
       (sample) => targeted.has(sample.route) && sample.seconds >= TARGET_SECONDS
     ),
-    confirmed: rows.every((row) => row.expected && row.met !== false)
+    confirmed: rows.every(
+      (row) =>
+        row.seconds.length === CONFIRMATION_ROUNDS &&
+        row.expected &&
+        row.met !== false
+    )
   };
 }
 
@@ -154,7 +160,7 @@ const fixed = (seconds: number | undefined) =>
 
 async function main() {
   const origin = process.argv[2];
-  const rounds = Number(process.argv[3] ?? 3);
+  const rounds = Number(process.argv[3] ?? CONFIRMATION_ROUNDS);
   if (!origin || !Number.isInteger(rounds) || rounds < 1) {
     console.error('usage: first-byte.ts <origin> [rounds]');
     process.exit(2);
@@ -172,26 +178,28 @@ async function main() {
   }
 
   const { rows, slow, confirmed } = report(samples);
-  const numbers = Array.from({ length: rounds }, (_, index) => index + 1);
+  const columns = Array.from(
+    { length: rounds },
+    (_, index) => `Round ${index + 1}`
+  );
 
   console.log(
-    `First byte from ${origin} at ${new Date().toISOString()}, in seconds:`
+    `First byte from ${origin} at ${new Date().toISOString()} (round: HTTP status / seconds)`
   );
   console.log('');
   console.log(
-    `| Request | Status | Bytes | ${numbers.join(' | ')} | Median | Under ${TARGET_SECONDS} s |`
+    `| Request | Expected status | Bytes | ${columns.join(' | ')} | Median | Under ${TARGET_SECONDS} s |`
   );
   console.log(
-    `| :-- | :-- | --: | ${numbers.map(() => '--:').join(' | ')} | --: | :-- |`
+    `| :-- | --: | --: | ${columns.map(() => '--:').join(' | ')} | --: | :-- |`
   );
   for (const row of rows) {
     const probe = PROBES.find((entry) => entry.route === row.route)!;
+    const measurements = row.seconds.map(
+      (seconds, index) => `${row.statuses[index]} / ${fixed(seconds)}`
+    );
     console.log(
-      `| \`${row.route}\` (${probe.what}) | ${[...new Set(row.statuses)].join(', ')}${
-        row.expected ? '' : ` (expected ${probe.status})`
-      } | ${[...new Set(row.bytes)].join(', ')} | ${row.seconds.map(fixed).join(' | ')} | ${fixed(
-        row.median
-      )} | ${row.met === undefined ? 'no target' : row.met ? 'yes' : 'no'} |`
+      `| \`${row.route}\` (${probe.what}) | ${probe.status} | ${[...new Set(row.bytes)].join(', ')} | ${measurements.join(' | ')} | ${fixed(row.median)} | ${row.met === undefined ? 'no target' : row.met ? 'yes' : 'no'} |`
     );
   }
   console.log('');
@@ -200,11 +208,15 @@ async function main() {
       `Slow sample: ${sample.route} took ${fixed(sample.seconds)} s in round ${sample.round}.`
     );
   }
-  console.log(
-    confirmed
-      ? `Confirmed: every targeted median is under ${TARGET_SECONDS} s.`
-      : `Not confirmed: a targeted median is at or over ${TARGET_SECONDS} s, or a route answered with another status.`
-  );
+  if (rounds !== CONFIRMATION_ROUNDS) {
+    console.log(`Confirmation requires ${CONFIRMATION_ROUNDS} rounds.`);
+  } else {
+    console.log(
+      confirmed
+        ? `Confirmed: every targeted median is under ${TARGET_SECONDS} s.`
+        : `Not confirmed: a targeted median is at or over ${TARGET_SECONDS} s, or a route answered with another status.`
+    );
+  }
 }
 
 if (import.meta.main) await main();
