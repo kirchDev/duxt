@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Nuxt } from '@nuxt/schema';
+import { mathSource } from '../../app/lib/math-source';
 import { isContentComponent } from './content-components';
 import { readContentCache } from './content-cache';
 import type { DuxtResolvedSource } from '../sources/sources-resolve';
@@ -110,6 +111,35 @@ function requiresProseSpan(node: unknown): boolean {
 
 const componentKey = (name: string) => name.toLowerCase().replace(/[-_]/g, '');
 
+function collectMathTagUsage(
+  node: unknown,
+  tags: { native: Set<string>; authored: Set<string> },
+  scope?: 'formula' | 'native'
+): void {
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node)) {
+    const [tag, props] = node;
+    if (
+      typeof tag === 'string' &&
+      props &&
+      typeof props === 'object' &&
+      !Array.isArray(props)
+    ) {
+      if (scope === 'formula' && (tag === 'math' || tag === 'svg'))
+        scope = 'native';
+      (scope === 'native' ? tags.native : tags.authored).add(componentKey(tag));
+      if (!scope && typeof props[mathSource] === 'string') scope = 'formula';
+      for (const child of node.slice(2))
+        collectMathTagUsage(child, tags, scope);
+      return;
+    }
+  } else if ('tag' in node && typeof node.tag === 'string') {
+    tags.authored.add(componentKey(node.tag));
+  }
+  for (const child of Object.values(node))
+    collectMathTagUsage(child, tags, scope);
+}
+
 function hasComponentNode(node: unknown, name: string): boolean {
   const named = (tag: unknown) =>
     typeof tag === 'string' && componentKey(tag) === componentKey(name);
@@ -205,45 +235,60 @@ export async function contentCompatibility(nuxt: Nuxt): Promise<{
   )?.mdc;
   const configured = nuxt.options as unknown as {
     mdc?: unknown;
-    content?: { renderer?: { alias?: unknown } };
+    content?: {
+      build?: { markdown?: { duxtMath?: unknown } };
+      renderer?: { alias?: unknown };
+    };
   };
+  const markdownMath = configured.content?.build?.markdown?.duxtMath;
   // Content scans SQL strings for tags; split literal text can look like a component.
   // Valid names remain requirements even when no static AST node corroborates them.
   const fragments = [...used].filter(
     (name) => !/^[\p{L}\p{N}_$][\p{L}\p{N}\p{M}_$.:-]*$/u.test(name)
   );
   let cachedPages: ReturnType<typeof readContentCache> = undefined;
-  if (fragments.length && nuxt.options.rootDir) {
+  if ((fragments.length || markdownMath) && nuxt.options.rootDir) {
     try {
       cachedPages = readContentCache(nuxt, Object.keys(manifest.checksums));
     } catch {
       /* An unreadable cache cannot refute a component requirement. */
     }
     if (cachedPages?.length) {
+      const mappings = [
+        mdcMappings(mdc),
+        mdcMappings(configured.mdc),
+        configured.content?.renderer?.alias,
+        ...cachedPages.flatMap(({ content }) => [
+          mdcMappings(content.mdc),
+          mdcMappings((content.meta as { mdc?: unknown } | undefined)?.mdc)
+        ])
+      ].filter(Boolean);
       for (const name of fragments) {
         if (
-          [
-            mdcMappings(mdc),
-            mdcMappings(configured.mdc),
-            configured.content?.renderer?.alias
-          ].some((mapping) => mappingReferences(mapping, name))
-        )
-          continue;
-        if (
-          cachedPages.some(
-            (page) =>
-              hasComponentNode(page.content.body, name) ||
-              mappingReferences(mdcMappings(page.content.mdc), name) ||
-              mappingReferences(
-                mdcMappings(
-                  (page.content.meta as { mdc?: unknown } | undefined)?.mdc
-                ),
-                name
-              )
+          mappings.some((mapping) => mappingReferences(mapping, name)) ||
+          cachedPages.some(({ content }) =>
+            hasComponentNode(content.body, name)
           )
         )
           continue;
         used.delete(name);
+      }
+      if (markdownMath) {
+        const tags = { native: new Set<string>(), authored: new Set<string>() };
+        for (const { content } of cachedPages) {
+          collectMathTagUsage(content.body, tags);
+          collectMathTagUsage(content.excerpt, tags);
+        }
+        // A native name can also identify an authored MDC component elsewhere.
+        for (const name of used) {
+          const key = componentKey(name);
+          if (
+            tags.native.has(key) &&
+            !tags.authored.has(key) &&
+            !mappings.some((mapping) => mappingReferences(mapping, name))
+          )
+            used.delete(name);
+        }
       }
     }
   }
