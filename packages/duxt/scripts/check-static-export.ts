@@ -43,20 +43,20 @@ const fixture = fileURLToPath(
 );
 
 const ROOT_FILES = ['/llms.txt', '/llms-full.txt', '/rss.xml'];
-const EMPTY_PAGES = ['/guide/empty', '/de-DE/guide/empty'];
+const EMPTY_PAGES = ['/en-GB/guide/empty', '/de-DE/guide/empty'];
 
 /** Every URL of the fixture that serves Markdown; nothing else may be written. */
 const MARKDOWN = [
-  '/.md',
-  '/guide/install.md',
+  '/en-GB.md',
+  '/en-GB/guide/install.md',
   // `search: false`: out of the indexes, readable at its own URL.
-  '/guide/unlisted.md',
-  '/guide/english-only.md',
-  '/news/first.md',
-  '/news/second.md',
+  '/en-GB/guide/unlisted.md',
+  '/en-GB/guide/english-only.md',
+  '/en-GB/news/first.md',
+  '/en-GB/news/second.md',
   // The older version, which no index lists.
-  '/v1.md',
-  '/v1/guide/install.md',
+  '/en-GB/v1.md',
+  '/en-GB/v1/guide/install.md',
   '/de-DE.md',
   '/de-DE/guide/install.md',
   // Untranslated: the German URL serves the original.
@@ -89,7 +89,7 @@ const isFile = (url: string) =>
 function config(options = '') {
   writeFileSync(
     join(site, 'nuxt.config.ts'),
-    `export default defineNuxtConfig({ extends: [${JSON.stringify(consumer.layer)}], i18n: { trailingSlash: true }${options} });\n`
+    `export default defineNuxtConfig({ extends: [${JSON.stringify(consumer.layer)}], i18n: { strategy: 'prefix', trailingSlash: true }${options} });\n`
   );
 }
 
@@ -258,8 +258,8 @@ try {
     // The server is asked too, so the list above cannot agree with the export
     // only because both left the same page out.
     for (const url of [
-      '/guide/pending.md',
-      '/guide/.navigation.md',
+      '/en-GB/guide/pending.md',
+      '/en-GB/guide/.navigation.md',
       ...EMPTY_PAGES.map((page) => `${page}.md`)
     ]) {
       const response = await server.get(url);
@@ -274,7 +274,7 @@ try {
   }
 
   assert.equal(
-    readFileSync(join(exported, '/v1/guide/install.md'), 'utf8'),
+    readFileSync(join(exported, '/en-GB/v1/guide/install.md'), 'utf8'),
     'Install the older version.',
     `${CHECK}: the older version's page`
   );
@@ -308,7 +308,7 @@ try {
       advertised.set(path!, page);
     }
   }
-  for (const page of ['/guide/install', '/de-DE/guide/install']) {
+  for (const page of ['/en-GB/guide/install', '/de-DE/guide/install']) {
     const install = readFileSync(join(exported, page, 'index.html'), 'utf8');
     const alternate = /<link[^>]+type="text\/markdown"[^>]+href="([^"]+)"/.exec(
       install
@@ -358,13 +358,23 @@ try {
   const self = /<atom:link href="([^"]+)"/.exec(feed)?.[1];
   assert.equal(self, `${ORIGIN}/rss.xml`, `${CHECK}: the feed's own URL`);
   advertised.set(sitePath(self)!, '/rss.xml');
-  const entries = [...feed.matchAll(/<item>[\s\S]*?<link>([^<]+)<\/link>/g)];
-  assert.equal(entries.length, 2, `${CHECK}: the feed's entries.\n${feed}`);
-  for (const [, link] of entries)
+  const entries = [...feed.matchAll(/<item>([\s\S]*?)<\/item>/g)];
+  const links = entries.map(([, item]) => {
+    const link = /<link>([^<]+)<\/link>/.exec(item!)?.[1];
+    const guid = /<guid isPermaLink="true">([^<]+)<\/guid>/.exec(item!)?.[1];
+    const path = link && sitePath(link);
     assert.ok(
-      isFile(`${sitePath(link!)}/index.html`),
+      path && isFile(`${path}/index.html`),
       `${CHECK}: the feed links ${link}, which the export has no page for.`
     );
+    assert.equal(guid, link, `${CHECK}: the permalink GUID for ${link}.`);
+    return link;
+  });
+  assert.deepEqual(
+    links.toSorted(),
+    [`${ORIGIN}/en-GB/news/first`, `${ORIGIN}/en-GB/news/second`],
+    `${CHECK}: the feed's entries.\n${feed}`
+  );
 
   for (const url of ['/llms.txt', '/rss.xml'])
     assert.ok(advertised.has(url), `${CHECK}: no exported page links ${url}.`);

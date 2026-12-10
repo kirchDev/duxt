@@ -2,6 +2,11 @@ import { queryCollection } from '@nuxt/content/nitro';
 import { duxtDefaults, mergeDuxtConfig } from '../../app/utils/duxt-config';
 import { resolveServerTexts } from '../utils/duxt-server-text';
 import { duxtPublicOrigin } from '../utils/public-origin';
+import {
+  duxtLocaleSetup,
+  duxtPublicPath,
+  duxtSources
+} from '../utils/mcp-docs';
 import { isNavigationMeta } from '../../build/content/navigation-meta';
 
 /**
@@ -50,18 +55,16 @@ export default defineEventHandler(async (event) => {
   }[] = [];
 
   if (feed?.path) {
-    const collections = duxt.resolvedSources?.length
-      ? duxt.resolvedSources
-          // One version of a changelog, not four. The default version is the
-          // one a feed reader wants; the others repeat every entry.
-          .filter((source) => source.isDefault)
-          .map((source) => source.collection)
-      : ['docs'];
+    const setup = duxtLocaleSetup(event);
+    const sources = duxtSources().filter((source) => source.isDefault);
 
     const pages = (
       await Promise.all(
-        collections.map((name) =>
-          queryCollection(event, name as Parameters<typeof queryCollection>[1])
+        sources.map(async ({ collection, locale }) => {
+          const rows = await queryCollection(
+            event,
+            collection as Parameters<typeof queryCollection>[1]
+          )
             .select(
               'path',
               'title',
@@ -70,8 +73,9 @@ export default defineEventHandler(async (event) => {
               'lastUpdated',
               'redirectFrom'
             )
-            .all()
-        )
+            .all();
+          return rows.map((row) => ({ ...row, locale }));
+        })
       )
     ).flat() as {
       path?: string;
@@ -80,6 +84,7 @@ export default defineEventHandler(async (event) => {
       date?: string;
       lastUpdated?: string;
       redirectFrom?: string[];
+      locale?: string;
     }[];
 
     for (const page of pages) {
@@ -91,7 +96,11 @@ export default defineEventHandler(async (event) => {
       if (page.redirectFrom?.includes(feed.path)) continue;
 
       items.push({
-        path: page.path,
+        path: duxtPublicPath(
+          page.path,
+          page.locale ?? setup.defaultLocale,
+          setup
+        ),
         title: page.title ?? page.path,
         description: page.description,
         date: page.date ?? page.lastUpdated

@@ -35,7 +35,8 @@ vi.mock('@nuxt/content/nitro', () => ({
   }
 }));
 
-let i18n: { locales: string[]; defaultLocale: string; strategy?: string };
+let i18n: { locales: string[]; defaultLocale: string };
+let i18nStrategy: string;
 const event = {
   context: {
     nuxtI18n: { vueI18nOptions: { fallbackLocale: 'en' as string | string[] } }
@@ -61,10 +62,13 @@ const versioned = () =>
 beforeEach(() => {
   i18n = {
     locales: ['en-GB', 'de-DE'],
-    defaultLocale: 'en-GB',
-    strategy: 'prefix_except_default'
+    defaultLocale: 'en-GB'
   };
-  vi.stubGlobal('useRuntimeConfig', () => ({ public: { i18n } }));
+  i18nStrategy = 'prefix_except_default';
+  vi.stubGlobal('useRuntimeConfig', () => ({
+    public: { i18n },
+    duxt: { i18nStrategy }
+  }));
   database.pages = {};
   database.selections = [];
 });
@@ -153,7 +157,7 @@ it.each([
   ['prefix_except_default', ['/de-DE/guide.md', '/guide.md']],
   ['prefix_and_default', ['/de-DE/guide.md', '/en-GB/guide.md', '/guide.md']]
 ])('follows the %s locale strategy', async (strategy, expected) => {
-  i18n.strategy = strategy;
+  i18nStrategy = strategy;
   database.pages.docs = [{ path: '/guide', rawbody: 'Guide' }];
 
   expect(await paths()).toEqual(expected);

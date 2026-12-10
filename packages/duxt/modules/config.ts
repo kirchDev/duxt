@@ -155,6 +155,13 @@ export default function duxtConfig(_options: unknown, nuxt: Nuxt) {
   writeGrammars(nuxt, config);
   checkSourceLocales(nuxt, config, resolvedSources);
   restrictLocales(nuxt, config?.locales);
+  nuxt.hook('modules:done', () => {
+    // Nitro needs the build-time i18n strategy to reproduce the app's public paths.
+    const runtime = nuxt.options.runtimeConfig as {
+      duxt?: Record<string, unknown>;
+    };
+    (runtime.duxt ??= {}).i18nStrategy = nuxt.options.i18n?.strategy;
+  });
   shareSiteUrl(nuxt);
   nameMcpServer(nuxt, config?.title);
   excludeOldVersionsFromSitemap(nuxt, resolvedSources);

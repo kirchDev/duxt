@@ -7,6 +7,7 @@ import {
 import { duxtPageSearchable } from '../../app/utils/page-controls';
 import { duxtMarkdownPath } from '../../app/utils/locale-path';
 import { isNavigationMeta } from '../../build/content/navigation-meta';
+import { duxtLocaleSetup, duxtPublicPath } from './mcp-docs';
 
 /**
  * The public URLs of a set of pages, each with the collection row it serves.
@@ -21,22 +22,8 @@ async function publicPages<Row extends { path?: string }>(
   pool: DuxtResolvedSource[],
   rows: (collection: string) => Promise<Row[]>
 ) {
-  const i18n = (
-    useRuntimeConfig(event).public as unknown as {
-      i18n?: {
-        locales?: (string | { code: string })[];
-        defaultLocale?: string;
-        strategy?: string;
-      };
-    }
-  ).i18n;
-  const fallbackLocale = event.context.nuxtI18n?.vueI18nOptions
-    ?.fallbackLocale as string | string[] | undefined;
-  const codes = (i18n?.locales ?? []).map((locale) =>
-    typeof locale === 'string' ? locale : locale.code
-  );
-  const defaultLocale = i18n?.defaultLocale ?? codes[0];
-  const strategy = i18n?.strategy ?? 'prefix_except_default';
+  const setup = duxtLocaleSetup(event);
+  const { codes, defaultLocale, strategy, fallbackLocale } = setup;
   const locales =
     strategy === 'no_prefix' || !codes.length ? [defaultLocale] : codes;
   const collections = sources.length
@@ -76,13 +63,7 @@ async function publicPages<Row extends { path?: string }>(
       const name = chain.find((name) => pagesByCollection.get(name)?.has(path));
       const page = name && pagesByCollection.get(name)?.get(path);
       if (!page) continue;
-      const prefixed =
-        locale &&
-        strategy !== 'no_prefix' &&
-        (strategy !== 'prefix_except_default' || locale !== defaultLocale);
-      const publicPath = prefixed
-        ? `/${locale}${path === '/' ? '' : path}`
-        : path;
+      const publicPath = duxtPublicPath(path, locale, setup);
       const provenance = {
         duxtSource: sources.find((source) => source.collection === name),
         contentPath: path,

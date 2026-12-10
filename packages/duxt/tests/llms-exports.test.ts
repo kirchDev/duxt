@@ -33,9 +33,9 @@ let sources = duxtManifest([{ path: 'docs', locales: ['en', 'de'] }], {
 });
 let i18n = {
   locales: ['en-GB', 'de-DE'],
-  defaultLocale: 'en-GB',
-  strategy: 'prefix_except_default'
+  defaultLocale: 'en-GB'
 };
+let i18nStrategy = 'prefix_except_default';
 const event = {
   context: {
     nuxtI18n: { vueI18nOptions: { fallbackLocale: 'en' as string | string[] } }
@@ -47,7 +47,10 @@ beforeEach(() => {
   vi.stubGlobal('useAppConfig', () => ({
     duxt: { title: 'Test docs', resolvedSources: sources }
   }));
-  vi.stubGlobal('useRuntimeConfig', () => ({ public: { i18n } }));
+  vi.stubGlobal('useRuntimeConfig', () => ({
+    public: { i18n },
+    duxt: { i18nStrategy }
+  }));
   vi.stubGlobal(
     'getRequestURL',
     () => new URL('https://docs.example/llms.txt')
@@ -62,9 +65,9 @@ beforeEach(() => {
   });
   i18n = {
     locales: ['en-GB', 'de-DE'],
-    defaultLocale: 'en-GB',
-    strategy: 'prefix_except_default'
+    defaultLocale: 'en-GB'
   };
+  i18nStrategy = 'prefix_except_default';
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -224,7 +227,7 @@ it.each([
   'respects %s with a non-English default locale',
   async (strategy, expected) => {
     i18n.defaultLocale = 'de-DE';
-    i18n.strategy = strategy;
+    i18nStrategy = strategy;
     sources = duxtManifest([{ path: 'docs', locales: ['de', 'en'] }], {
       defaultLocale: 'de'
     });
