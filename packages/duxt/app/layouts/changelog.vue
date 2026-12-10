@@ -66,9 +66,6 @@ const headerOffset = '3.75rem';
     <div
       class="mx-auto flex w-full max-w-(--duxt-container-width) flex-1 gap-8 px-4 lg:px-8"
     >
-      <!-- A section with one page has nothing to navigate, exactly as in the
-           docs layout: the column would list the page the reader is on. That is
-           the whole overview of a changelog with a single release. -->
       <div
         v-if="visible"
         data-duxt-sidebar-column

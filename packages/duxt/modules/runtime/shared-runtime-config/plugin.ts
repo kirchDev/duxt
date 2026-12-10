@@ -15,21 +15,43 @@ import { defineNitroPlugin, useRuntimeConfig } from 'nitropack/runtime';
  * The internal request reads the same configuration the page around it does.
  * Where the environment is the process's own — a Node server or the prerender
  * — the config Nitro resolved once at startup IS that answer, so the internal
- * request is handed it before any hook clones another. A Worker can carry
- * per-request bindings, so a request with a Cloudflare context keeps Nitro's
- * own behaviour.
+ * request is handed it before any hook clones another.
+ *
+ * A Worker's bindings arrive with the request, so there the answer is the copy
+ * of the request that sent the query, resolved from those bindings — never the
+ * process's. A copy cost about 0.15 s on duxt.app, and `/llms.txt` sends one
+ * query per collection.
  *
  * Registered first among the Nitro plugins by `modules/shared-runtime-config`,
  * so it runs before the i18n hook that would make the copy.
  */
+type Sender = { nitro?: { runtimeConfig?: unknown } };
+
 export default defineNitroPlugin((nitroApp) => {
   nitroApp.hooks.hook('request', (event) => {
     if (!event.path.startsWith('/__nuxt_content/')) return;
-    if (event.context.cloudflare) return;
 
     const nitro = (event.context.nitro ??= { errors: [] }) as {
       runtimeConfig?: unknown;
     };
-    nitro.runtimeConfig ??= useRuntimeConfig();
+    if (nitro.runtimeConfig) return;
+
+    if (!event.context.cloudflare) {
+      nitro.runtimeConfig = useRuntimeConfig();
+      return;
+    }
+
+    // Nitro passes the sending request's context along as `__unenv__` on the
+    // Node request it mocks for an internal one. A request from outside has
+    // no `nitro` there, and stays Nitro's to resolve.
+    const sender = (event.node?.req as { __unenv__?: Sender } | undefined)
+      ?.__unenv__;
+    if (!sender?.nitro) return;
+
+    // Resolved on the sender when it has not asked yet, so that it and every
+    // query it sends share the one copy.
+    nitro.runtimeConfig = useRuntimeConfig({
+      context: sender
+    } as unknown as Parameters<typeof useRuntimeConfig>[0]);
   });
 });

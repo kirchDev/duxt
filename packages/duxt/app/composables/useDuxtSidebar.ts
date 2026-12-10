@@ -17,6 +17,7 @@ export function useDuxtSidebar(
   const { items: branch } = useDuxtSection(navigation);
   const { t } = useI18n();
   const { sections, lookup } = useDuxtSectionRow();
+  const { options: editions } = useDuxtEdition();
 
   const mode = computed(() => duxt.sidebar?.sections ?? 'groups');
   const collapsible = computed(() => duxt.sidebar?.collapsible !== false);
@@ -57,13 +58,12 @@ export function useDuxtSidebar(
     named(branch.value, picker.value.length ? current.value : undefined)
   );
 
-  // Something to navigate earns the column: groups, a picker, or a tree of
-  // more than one page.
   const visible = computed(
     () =>
       groups.value.length > 0 ||
       picker.value.length > 0 ||
-      items.value.length > 1
+      items.value.length > 1 ||
+      editions.value.length > 1
   );
 
   // Search and the version move into the head only where the page's own tree

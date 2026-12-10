@@ -103,6 +103,22 @@ test('page Markdown is matched by suffix, not by one example path', () => {
   expect(findings.join('\n')).toContain('guides/some-page-nobody-listed.md');
 });
 
+test('a build that wrote only the pages of the current edition is reported', () => {
+  // A crawl that stops at the unprefixed edition leaves `main` and every
+  // released version to the Worker, and nothing else in the build says so.
+  const edition = /^(?:[a-z]{2}-[A-Z]{2}\/)?(?:main|v\d+\.\d+\.\d+)\//;
+  const findings = verifyDeploymentRoutes(
+    matchingArtifact().filter((file) => !edition.test(file))
+  ).join('\n');
+
+  expect(findings).toContain('`main/index.html`');
+  expect(findings).toContain('`main/writing/pages/index.html`');
+  expect(findings).toContain('`v0.15.0/discovery/ai/index.html`');
+  // A dotted edition root, which the crawler reads as a file named `.0`.
+  expect(findings).toContain('`v0.5.0/index.html`');
+  expect(findings).toContain('`de-DE/main/writing/pages/index.html`');
+});
+
 /**
  * The second half: a handler the table forgot.
  *
