@@ -34,7 +34,10 @@ const variant = computed(() => variants[props.type]);
 </script>
 
 <template>
+  <!-- A note, not an alert: `role="alert"` is a live region, and a screen
+       reader would announce every callout on the page as it loads. -->
   <UiAlert
+    role="note"
     class="my-5 flex items-start gap-2.5 rounded-md border border-s-2 bg-muted/30 px-3 py-2.5"
     :class="variant.rule"
   >
