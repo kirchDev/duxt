@@ -27,6 +27,7 @@
         "yes": "Sim",
         "no": "Não",
         "partly": "Em parte",
+        "unknown": "Desconhecido",
         "explain": "Explicar «{answer}»"
       },
       "tabs": "Opções",

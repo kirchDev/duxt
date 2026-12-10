@@ -336,7 +336,7 @@ async function pass(
     }
     for (const route of ROUTES) {
       const response = await page.goto(url(route.path, container.query), {
-        waitUntil: 'networkidle',
+        waitUntil: 'load',
         timeout: 60_000
       });
 
@@ -354,6 +354,7 @@ async function pass(
       }
 
       await hydrated(page);
+      await page.evaluate(() => document.fonts.ready.then(() => undefined));
       if (route.path === MATH_ROUTE && width < 1024 && response) {
         await checkMathFixture(page, response).catch((error) => {
           failures.push(`  ${MATH_ROUTE} at ${width}px: ${String(error)}`);

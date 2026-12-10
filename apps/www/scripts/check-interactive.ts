@@ -12,6 +12,7 @@ import { checkDocsStructure } from './docs-structure.ts';
 import { checkHeaderVersion } from './header-version.ts';
 import { checkReleasePages } from './release-pages.ts';
 import { checkPostHog } from './posthog.ts';
+import { checkMermaidWidths } from './mermaid-widths.ts';
 
 const executablePath = browserPath();
 if (!executablePath) throw new Error(missingBrowser('check:interactive'));
@@ -997,6 +998,7 @@ async function components(browser: Browser, apiOrigin: string) {
     .locator('[data-diagram-demo] svg[id^="duxt-mermaid-"]')
     .evaluateAll((nodes) => nodes.map((node) => node.id));
   assert.equal(new Set(ids).size, 3);
+  await checkMermaidWidths(page);
   const diagram = page.locator('[data-reactive-diagram]');
   await page.locator('#diagram-source').fill('graph TD; Changed --> New');
   await diagram.locator('svg').filter({ hasText: 'Changed' }).waitFor();
@@ -1565,33 +1567,8 @@ async function components(browser: Browser, apiOrigin: string) {
     'Try-it drawer: opens, sends to /demo/echo, closes, and closing or widening aborts.'
   );
 
-  // The edition switcher (#194): a page Go does not have falls back to Go's
-  // start page, which names the missing page and links back to it.
-  await page.goto(`${origin}/php/only-php`);
-  await hydrated(page);
-  const editions = page.locator('[data-duxt-edition-switch]').first();
-  assert.equal(
-    await editions
-      .getByRole('link', { name: 'PHP' })
-      .getAttribute('aria-current'),
-    'page'
-  );
-  await editions.getByRole('link', { name: /^Go/ }).click();
-  await page.waitForURL((url) => url.pathname === '/go');
+  await checkEditionStartSidebar(page);
   const notice = page.locator('[data-duxt-edition-notice]');
-  await notice.waitFor();
-  assert.match(
-    (await notice.textContent()) ?? '',
-    /Only in PHP does not exist in the Go edition/
-  );
-  await notice
-    .getByRole('link', { name: 'Back to Only in PHP in PHP' })
-    .click();
-  await page.waitForURL((url) => url.pathname === '/php/only-php');
-  await page
-    .getByRole('heading', { name: 'Only in PHP', exact: true })
-    .waitFor();
-  assert.equal(await notice.count(), 0, 'The notice is gone on the way back');
   // A real counterpart carries no notice.
   await page.goto(`${origin}/php/guide/models`);
   await hydrated(page);
@@ -1604,7 +1581,7 @@ async function components(browser: Browser, apiOrigin: string) {
   await hydrated(page);
   assert.equal(await notice.count(), 0, 'A counterpart is not a fallback');
   console.log(
-    'Editions: a counterpart, a fallback with its notice, and the way back passed.'
+    'Editions: a counterpart, a fallback with its notice, and the start-page switch passed.'
   );
 
   // Edition-aware search (#198): on a PHP page a search stays in PHP, says
@@ -1641,6 +1618,53 @@ async function components(browser: Browser, apiOrigin: string) {
   console.log(
     'Edition search: scoped to PHP, others counted, the toggle finds Go.'
   );
+}
+
+async function checkEditionStartSidebar(page: Page) {
+  const column = page.locator('[data-duxt-sidebar-column]');
+  const switcher = column.locator('[data-duxt-edition-switch]');
+  const php = switcher.getByRole('link', { name: 'PHP', exact: true });
+
+  await page.goto(`${origin}/rust`);
+  await hydrated(page);
+  await page
+    .getByRole('heading', { name: 'Rust edition', exact: true })
+    .waitFor();
+  assert.ok(
+    await php.isVisible(),
+    'The Rust start page offers PHP in its sidebar'
+  );
+  const tree = column.locator('[data-duxt-sidebar-tree] ul').first();
+  assert.equal(await tree.locator(':scope > li').count(), 1);
+  assert.ok(await tree.getByText('Rust guide', { exact: true }).isVisible());
+  assert.equal(await column.locator('[data-duxt-sidebar-group]').count(), 0);
+  assert.equal(await column.locator('[data-duxt-section-picker]').count(), 0);
+  await php.click();
+  await page.waitForURL((url) => url.pathname === '/php');
+
+  await page.goto(`${origin}/php/only-php`);
+  await hydrated(page);
+  assert.equal(await php.getAttribute('aria-current'), 'page');
+  await switcher.getByRole('link', { name: /^Rust/ }).click();
+  await page.waitForURL((url) => url.pathname === '/rust');
+  const notice = page.locator('[data-duxt-edition-notice]');
+  await notice.waitFor();
+  assert.match(
+    (await notice.textContent()) ?? '',
+    /Only in PHP does not exist in the Rust edition/
+  );
+  assert.ok(
+    await php.isVisible(),
+    'The Rust fallback offers PHP in its sidebar'
+  );
+  await notice
+    .getByRole('link', { name: 'Back to Only in PHP in PHP' })
+    .click();
+  await page.waitForURL((url) => url.pathname === '/php/only-php');
+  await page
+    .getByRole('heading', { name: 'Only in PHP', exact: true })
+    .waitFor();
+  assert.equal(await notice.count(), 0, 'The notice is gone on the way back');
 }
 
 async function documentation(browser: Browser, origin: string) {

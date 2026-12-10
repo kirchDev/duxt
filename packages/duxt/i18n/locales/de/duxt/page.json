@@ -27,6 +27,7 @@
         "yes": "Ja",
         "no": "Nein",
         "partly": "Teilweise",
+        "unknown": "Unbekannt",
         "explain": "„{answer}“ erklären"
       },
       "tabs": "Varianten",
