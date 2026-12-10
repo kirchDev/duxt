@@ -8,6 +8,7 @@ import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
 import { checkConsent } from './consent.ts';
 import { checkDecisionLog } from './decision-log.ts';
+import { checkDocsPageInfo } from './docs-page-info.ts';
 import { checkDocsStructure } from './docs-structure.ts';
 import { checkHeaderVersion } from './header-version.ts';
 import { checkReleasePages } from './release-pages.ts';
@@ -368,6 +369,7 @@ async function navigation(browser: Browser) {
   await checkHeaderVersion(browser, origin);
   // The navbar and the landing page are ahead of the release: a page it does
   // not have yet opens in an upcoming edition instead of a 404.
+  await checkPendingLiveWindow(browser);
   await page.goto(`${origin}/`);
   await hydrated(page);
   await page.getByRole('button', { name: 'Resources' }).click();
@@ -981,6 +983,44 @@ async function navigation(browser: Browser) {
   console.log(
     'Sidebar head: search beside the tree, groups opening on arrival by link, back button, deep link and in-group navigation, the section picker, groups and folders that cannot fold, moving between folders, a single-page section in both modes and a long label passed.'
   );
+}
+
+async function checkPendingLiveWindow(browser: Browser) {
+  const page = await browser.newPage();
+  const release = Promise.withResolvers<void>();
+  try {
+    await page.route('**/getting-started', async (route) => {
+      await release.promise;
+      await route.continue();
+    });
+    await page.clock.install();
+    await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
+    await hydrated(page);
+    const preview = page.locator('[data-duxt-window]').first();
+    await preview.scrollIntoViewIfNeeded();
+    const iframe = preview.locator('iframe');
+    await iframe.waitFor({ state: 'attached' });
+    const previewPath = await iframe.getAttribute('src');
+    assert.ok(previewPath?.endsWith('/getting-started'));
+    assert.equal(
+      await iframe.evaluate(
+        (frame: HTMLIFrameElement) => frame.contentWindow?.location.href
+      ),
+      'about:blank',
+      'The first document is still pending'
+    );
+    await page.clock.runFor(500);
+    assert.equal(
+      await preview.getByRole('link', { name: 'Open' }).getAttribute('href'),
+      previewPath,
+      'Open keeps the configured page while the live preview is pending'
+    );
+    assert.doesNotMatch(await preview.innerText(), /about:blank/);
+  } finally {
+    release.resolve();
+    await page.unrouteAll({ behavior: 'wait' });
+    await page.close();
+  }
 }
 
 async function components(browser: Browser, apiOrigin: string) {
@@ -1674,6 +1714,8 @@ async function documentation(browser: Browser, origin: string) {
   try {
     await checkDocsStructure(page, origin);
     await checkReleasePages(page, origin);
+    await page.setViewportSize({ width: 2048, height: 900 });
+    await checkDocsPageInfo(page, origin);
   } finally {
     await page.close();
   }
