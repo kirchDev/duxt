@@ -509,7 +509,7 @@ export default defineNuxtConfig({
           }
         : devCi
           ? {
-              sourcemap: false,
+              sourceMap: false,
               prerender: { crawlLinks: false, ignore: devCiPrerenderIgnore }
             }
           : {},
