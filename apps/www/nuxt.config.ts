@@ -124,6 +124,19 @@ const prerenderRoutes = (process.env.DUXT_PRERENDER_ROUTES ?? '')
   .map((route) => route.trim())
   .filter(Boolean);
 
+const devCi =
+  !cloudflare &&
+  process.env.GITHUB_ACTIONS === 'true' &&
+  process.env.DUXT_DOCS_RELEASES === 'few';
+
+// Keep the English and German utility pages as artifacts. The other locales
+// and the PHP edition pages exercise the same paths through live Node SSR.
+const devCiPrerenderIgnore = [
+  /^\/(?:en-US|es-ES|fr-FR|pt-PT|pt-BR)\/.*wanted(?:\/|$)/,
+  /^\/php(?:$|\/(?!scheduled(?:\/|$)))/,
+  '/_og/s/'
+];
+
 /**
  * The runtime database for a non-default adapter.
  *
@@ -335,6 +348,7 @@ export default defineNuxtConfig({
   compatibilityDate: '2026-09-02',
 
   appConfig: { duxt: { version } },
+  ...(devCi ? { sourcemap: { client: false, server: false } } : {}),
 
   /**
    * The origin, stated once.
@@ -493,7 +507,12 @@ export default defineNuxtConfig({
               )
             }
           }
-        : {},
+        : devCi
+          ? {
+              sourcemap: false,
+              prerender: { crawlLinks: false, ignore: devCiPrerenderIgnore }
+            }
+          : {},
 
   /**
    * D1, because a Worker has no filesystem.
