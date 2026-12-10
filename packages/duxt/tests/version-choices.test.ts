@@ -193,7 +193,15 @@ describe('versionChoices', () => {
 });
 
 describe('versionRoots', () => {
-  it('names where every offered version starts, a dotted release included', () => {
+  it('names the published archive when the menu only shows the latest edition', () => {
+    const sources = [v2, v1];
+    const menu = [{ label: 'Latest', to: '/' }];
+
+    expect(versionChoices(sources, v2, menu)).toEqual(menu);
+    expect(versionRoots(sources, v2)).toContain('/1.x');
+  });
+
+  it('names where every local version of the current artefact starts', () => {
     const release = source({
       repo: 'duxt',
       version: 'v0.5.0',
@@ -202,29 +210,22 @@ describe('versionRoots', () => {
     });
     const other = source({ repo: 'other', version: '9.x', prefix: '/9.x' });
 
-    expect(
-      versionRoots(versionChoices([v2, v1, release, other], v2, undefined))
-    ).toEqual(['/', '/1.x', '/v0.5.0']);
+    expect(versionRoots([v2, v1, release, other], v2)).toEqual([
+      '/',
+      '/1.x',
+      '/v0.5.0'
+    ]);
   });
 
-  it('leaves out a version the site itself does not serve', () => {
-    expect(
-      versionRoots([
-        { label: 'Latest', to: '/' },
-        { label: 'Legacy', to: 'https://legacy.example.com/docs' }
-      ] as DuxtLink[])
-    ).toEqual(['/']);
-  });
+  it('seeds each shared root only once across translations', () => {
+    const translated = source({ ...v1, locale: 'de', isDefaultLocale: false });
 
-  it('reads an entry without a target as the unprefixed root', () => {
-    expect(
-      versionRoots([{ label: 'Latest' }, { label: '1.x', to: '/1.x' }])
-    ).toEqual(['/', '/1.x']);
+    expect(versionRoots([v2, v1, translated], v2)).toEqual(['/', '/1.x']);
   });
 
   it('names nothing where there is no other version to reach', () => {
-    expect(versionRoots(versionChoices([v2], v2, undefined))).toEqual([]);
-    expect(versionRoots([])).toEqual([]);
+    expect(versionRoots([v2], v2)).toEqual([]);
+    expect(versionRoots([], undefined)).toEqual([]);
   });
 });
 

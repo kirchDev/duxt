@@ -22,13 +22,7 @@ if (import.meta.prerender && useRoute().meta.prerenderNavigation !== false) {
   prerenderRoutes(
     [
       ...navigationPagePaths(navigation.value ?? []),
-      ...versionRoots(
-        versionChoices(
-          sources,
-          sourceForPath(path.value, sources),
-          duxt.versions
-        )
-      )
+      ...versionRoots(sources, sourceForPath(path.value, sources))
     ].map((path) => localeLink(path)!)
   );
 }
