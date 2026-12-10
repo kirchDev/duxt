@@ -46,10 +46,10 @@ export function localeCodesOf(
  * sorted first. Anything choosing a collection needs both halves — see
  * `sourcesForRoute`.
  */
-export function splitLocalePath(
+export function splitLocalePath<Locale extends string>(
   path: string,
-  codes: Iterable<string>
-): { locale?: string; path: string } {
+  codes: Iterable<Locale>
+): { locale?: Locale; path: string } {
   const first = path.split('/')[1];
   if (!first) return { path };
 
@@ -61,6 +61,11 @@ export function splitLocalePath(
   }
 
   return { path };
+}
+
+/** The Markdown URL for a public HTML path, including `/.md` at the root. */
+export function duxtMarkdownPath(path: string): string {
+  return `${path.replace(/\/+$/, '') || '/'}.md`;
 }
 
 /**

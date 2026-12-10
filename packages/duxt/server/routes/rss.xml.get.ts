@@ -1,8 +1,7 @@
-import { queryCollection } from '@nuxt/content/nitro';
 import { duxtDefaults, mergeDuxtConfig } from '../../app/utils/duxt-config';
 import { resolveServerTexts } from '../utils/duxt-server-text';
 import { duxtPublicOrigin } from '../utils/public-origin';
-import { isNavigationMeta } from '../../build/content/navigation-meta';
+import { duxtFeedItems } from '../utils/rss-pages';
 
 /**
  * An RSS feed over one section — a changelog, a release log, a blog.
@@ -42,65 +41,7 @@ export default defineEventHandler(async (event) => {
   const feed = duxt.feed;
   const title = typeof feed?.title === 'string' ? feed.title : undefined;
 
-  const items: {
-    path: string;
-    title: string;
-    description?: string;
-    date?: string;
-  }[] = [];
-
-  if (feed?.path) {
-    const collections = duxt.resolvedSources?.length
-      ? duxt.resolvedSources
-          // One version of a changelog, not four. The default version is the
-          // one a feed reader wants; the others repeat every entry.
-          .filter((source) => source.isDefault)
-          .map((source) => source.collection)
-      : ['docs'];
-
-    const pages = (
-      await Promise.all(
-        collections.map((name) =>
-          queryCollection(event, name as Parameters<typeof queryCollection>[1])
-            .select(
-              'path',
-              'title',
-              'description',
-              'date',
-              'lastUpdated',
-              'redirectFrom'
-            )
-            .all()
-        )
-      )
-    ).flat() as {
-      path?: string;
-      title?: string;
-      description?: string;
-      date?: string;
-      lastUpdated?: string;
-      redirectFrom?: string[];
-    }[];
-
-    for (const page of pages) {
-      if (!page.path?.startsWith(feed.path)) continue;
-      if (isNavigationMeta(page.path)) continue;
-      if (page.path === feed.path) continue;
-      // The page the feed's own URL redirects to is the section's overview
-      // now that a folder has no index page (#223) — the log, not an entry.
-      if (page.redirectFrom?.includes(feed.path)) continue;
-
-      items.push({
-        path: page.path,
-        title: page.title ?? page.path,
-        description: page.description,
-        date: page.date ?? page.lastUpdated
-      });
-    }
-
-    items.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
-  }
-
+  const items = await duxtFeedItems(event);
   const body = items
     .map(
       (item) => `    <item>

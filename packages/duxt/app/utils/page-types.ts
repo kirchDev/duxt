@@ -29,7 +29,7 @@ export function duxtPageType(
 
 /** A delivered page, including its locale and whether it has authored Markdown. */
 export interface DuxtLoadedPage {
-  page: PageCollectionItemBase & { type?: string };
+  page: PageCollectionItemBase & { type?: string; rawbody?: string };
   from?: string;
   asked: string;
   markdown?: boolean;

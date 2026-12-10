@@ -1,6 +1,6 @@
 import { queryCollection } from '@nuxt/content/nitro';
 import type { H3Event } from 'h3';
-import { splitLocalePath } from '../../app/utils/locale-path';
+import { localeCodesOf, splitLocalePath } from '../../app/utils/locale-path';
 import { isInside } from '../../app/utils/version-paths';
 import {
   localeChain,
@@ -94,28 +94,26 @@ export interface DuxtLocaleSetup {
 /**
  * Read that off the request.
  *
- * The same three reads `llms-pages` and the `.md` middleware each do inline —
- * runtime config for the locales and the strategy, the request context for the
- * fallback, which Nuxt i18n only merges in its own request hook.
+ * Nuxt resolves the routing strategy at build time and i18n merges the fallback
+ * in its request hook.
  */
 export function duxtLocaleSetup(event: H3Event): DuxtLocaleSetup {
-  const i18n = (
-    useRuntimeConfig(event).public as unknown as {
+  const config = useRuntimeConfig(event) as {
+    duxt?: { i18nStrategy?: string };
+    public: {
       i18n?: {
         locales?: (string | { code: string })[];
         defaultLocale?: string;
-        strategy?: string;
       };
-    }
-  ).i18n;
-  const codes = (i18n?.locales ?? []).map((locale) =>
-    typeof locale === 'string' ? locale : locale.code
-  );
+    };
+  };
+  const i18n = config.public.i18n;
+  const codes = localeCodesOf(i18n?.locales);
 
   return {
     codes,
     defaultLocale: i18n?.defaultLocale ?? codes[0],
-    strategy: i18n?.strategy ?? 'prefix_except_default',
+    strategy: config.duxt?.i18nStrategy ?? 'prefix_except_default',
     fallbackLocale: event.context.nuxtI18n?.vueI18nOptions?.fallbackLocale as
       | string
       | string[]
@@ -127,8 +125,7 @@ export function duxtLocaleSetup(event: H3Event): DuxtLocaleSetup {
  * A documentation path as the site serves it, locale segment included.
  *
  * `prefix_except_default` is the interesting one: the default language keeps
- * the bare path, every other language gets a segment in front of it. Same rule
- * `llms-pages` applies when it enumerates the site for `llms.txt`.
+ * the bare path, every other language gets a segment in front of it.
  */
 export function duxtPublicPath(
   path: string,

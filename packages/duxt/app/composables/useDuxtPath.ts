@@ -45,6 +45,8 @@ export function useDuxtRouterPath() {
 export function useDuxtLink() {
   const localePath = useLocalePath();
   const router = useRouter();
+  const route = useRoute();
+  const contentPath = useDuxtPath();
 
   /**
    * Nuxt gives every redirect rule a route without a name, and `localePath`
@@ -53,6 +55,9 @@ export function useDuxtLink() {
    * front, as it does for every other page.
    */
   const localise = (path: string) => {
+    if (route.meta.duxtFeedLocale && path === contentPath.value)
+      return route.path;
+
     const localised = localePath(path);
     const root = localePath('/').replace(/\/$/, '');
     if (localised !== path || !root || isInside(path, root)) return localised;
