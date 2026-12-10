@@ -1,7 +1,7 @@
 import { comparisonWords, type ComparisonWords } from './comparison-words';
 import { replaceMdcBlocks } from './mdc-blocks';
 
-const ANSWER = /:(yes|no|partly)(?![\w:-])/y;
+const ANSWER = /:(yes|no|partly|unknown)(?![\w:-])/y;
 const CODE = /(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/y;
 const ATTRIBUTES = /\{[^{}]*\}/y;
 

@@ -17,18 +17,22 @@ export async function checkComparison(origin: string, page: Page) {
 
   const tables = page.locator('[data-duxt-comparison]');
   const table = tables.first();
-  const cell = (row: string, column: number) =>
+  const cells = (row: string) =>
     table
       .getByRole('row')
       .filter({ has: page.getByRole('rowheader', { name: row }) })
-      .getByRole('cell')
-      .nth(column);
+      .getByRole('cell');
+  const cell = (row: string, column: number) => cells(row).nth(column);
 
   // The words are in the cells, whatever the icons look like.
   assert.equal((await cell('Offline', 0).innerText()).trim(), 'Yes');
   assert.equal((await cell('Offline', 1).innerText()).trim(), 'No');
   assert.match(await cell('Automatic updates', 2).innerText(), /Yes\s*, since/);
   assert.equal((await cell('Licence', 1).innerText()).trim(), 'GPL');
+  assert.deepEqual(
+    await cells('Data retention').allTextContents(),
+    Array.from({ length: 4 }, () => 'Unknown')
+  );
 
   // The highlight is one whole column, and an unknown name is none.
   assert.deepEqual(
@@ -41,7 +45,7 @@ export async function checkComparison(origin: string, page: Page) {
           )
         )
       ),
-    Array.from({ length: 6 }, () => [1])
+    Array.from({ length: 7 }, () => [1])
   );
   assert.equal(await tables.nth(1).getByRole('cell').count(), 3);
   assert.equal(await tables.nth(1).locator('[data-highlighted]').count(), 0);
@@ -66,7 +70,7 @@ export async function checkComparison(origin: string, page: Page) {
       ),
     [
       [undefined, 2],
-      ['Details', 2]
+      ['Details', 3]
     ]
   );
 
@@ -160,6 +164,19 @@ export async function checkComparison(origin: string, page: Page) {
   await away();
   await dialog.waitFor({ state: 'detached' });
 
+  const unknown = table.getByRole('button', { name: 'Explain “Unknown”' });
+  const unknownDialog = page.getByRole('dialog', { name: 'Unknown' });
+  const unknownText = unknownDialog.getByText('No public retention policy.');
+  await unknown.focus();
+  await page.keyboard.press('Enter');
+  await unknownText.waitFor();
+  await page.keyboard.press('Escape');
+  await unknownDialog.waitFor({ state: 'detached' });
+  await unknown.hover();
+  await unknownText.waitFor();
+  await away();
+  await unknownDialog.waitFor({ state: 'detached' });
+
   // A product's column is centred, and `--:` moves it to the end.
   assert.deepEqual(
     await table
@@ -182,10 +199,17 @@ export async function checkComparison(origin: string, page: Page) {
   const touch = await phone.newPage();
   await touch.goto(`${origin}${COMPARISON_ROUTE}`);
   await hydrated(touch);
-  await touch.getByRole('button', { name: 'Explain “No”' }).tap();
+  const no = touch.getByRole('button', { name: 'Explain “No”' });
+  await no.tap();
   await touch
     .getByRole('dialog', { name: 'No' })
     .getByText('Not planned.')
+    .waitFor();
+  await no.tap();
+  await touch.getByRole('button', { name: 'Explain “Unknown”' }).tap();
+  await touch
+    .getByRole('dialog', { name: 'Unknown' })
+    .getByText('No public retention policy.')
     .waitFor();
   await phone.close();
 
@@ -201,5 +225,9 @@ export async function checkComparison(origin: string, page: Page) {
     /Partly \(only with `--auto`, see \[the introduction\]/
   );
   assert.match(markdown, /^\| Licence +\| MIT +\| GPL +\|/m);
-  assert.doesNotMatch(markdown, /::comparison|:(?:yes|no|partly)\b/);
+  assert.match(
+    markdown,
+    /^\| Data retention +\| Unknown +\| Unknown \(No public retention policy\.\) +\| +Unknown +\| +Unknown \|$/m
+  );
+  assert.doesNotMatch(markdown, /::comparison|:(?:yes|no|partly|unknown)\b/);
 }
