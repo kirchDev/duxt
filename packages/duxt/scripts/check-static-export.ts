@@ -64,9 +64,25 @@ const MARKDOWN = [
   '/de-DE/guide/english-only.md',
   '/de-DE/news/first.md',
   '/de-DE/news/second.md',
+  '/de-DE/news/sonder.md',
   '/de-DE/v1.md',
   '/de-DE/v1/guide/install.md'
 ];
+
+const ENGLISH_FEED = {
+  '/news/first': 'First entry',
+  '/news/second': 'Second entry'
+};
+const GERMAN_FEED = {
+  '/de-DE/news/first': 'Erster Eintrag',
+  '/de-DE/news/second': 'Zweiter Eintrag',
+  '/de-DE/news/sonder': 'Sonderausgabe'
+};
+const PREFIXED_FEED = {
+  '/en-GB/news/first': 'First entry',
+  '/en-GB/news/second': 'Second entry',
+  ...GERMAN_FEED
+};
 
 const consumer = stageConsumerSite(CHECK);
 const { site } = consumer;
@@ -86,10 +102,10 @@ function files(dir: string): string[] {
 const isFile = (url: string) =>
   statSync(join(exported, url), { throwIfNoEntry: false })?.isFile() ?? false;
 
-function config(options = '') {
+function config(options = '', strategy = 'prefix') {
   writeFileSync(
     join(site, 'nuxt.config.ts'),
-    `export default defineNuxtConfig({ extends: [${JSON.stringify(consumer.layer)}], i18n: { strategy: 'prefix', trailingSlash: true }${options} });\n`
+    `export default defineNuxtConfig({ extends: [${JSON.stringify(consumer.layer)}], i18n: { strategy: ${JSON.stringify(strategy)}, trailingSlash: true }${options} });\n`
   );
 }
 
@@ -179,9 +195,74 @@ function sitePath(href: string): string | undefined {
 const machineFile = (path: string) =>
   path.endsWith('.md') || ROOT_FILES.includes(path);
 
+function checkFeed(
+  dir: string,
+  strategy: string,
+  expected: Record<string, string>
+) {
+  const feed = readFileSync(join(dir, '/rss.xml'), 'utf8');
+  const self = /<atom:link href="([^"]+)"/.exec(feed)?.[1];
+  assert.equal(
+    self,
+    `${ORIGIN}/rss.xml`,
+    `${CHECK}: ${strategy} feed self URL`
+  );
+
+  const entries = [...feed.matchAll(/<item>([\s\S]*?)<\/item>/g)];
+  const items = new Map(
+    entries.map(([, item]) => {
+      const link = /<link>([^<]+)<\/link>/.exec(item!)?.[1];
+      const guid = /<guid isPermaLink="true">([^<]+)<\/guid>/.exec(item!)?.[1];
+      const title = /<title>([^<]+)<\/title>/.exec(item!)?.[1];
+      const path = link && sitePath(link);
+      assert.ok(
+        path &&
+          statSync(join(dir, path, 'index.html'), {
+            throwIfNoEntry: false
+          })?.isFile(),
+        `${CHECK}: ${strategy} feed links ${link}, which the export has no page for.`
+      );
+      assert.equal(
+        link,
+        `${ORIGIN}${path}`,
+        `${CHECK}: ${strategy} absolute item URL`
+      );
+      assert.equal(
+        guid,
+        link,
+        `${CHECK}: ${strategy} permalink GUID for ${link}`
+      );
+      return [path, title] as const;
+    })
+  );
+  assert.equal(
+    items.size,
+    entries.length,
+    `${CHECK}: ${strategy} feed repeats a permalink`
+  );
+  assert.deepEqual(
+    items,
+    new Map(Object.entries(expected)),
+    `${CHECK}: ${strategy} feed entries.\n${feed}`
+  );
+}
+
 try {
   cpSync(fixture, site, { recursive: true });
-  config();
+
+  for (const [strategy, expected] of Object.entries({
+    no_prefix: ENGLISH_FEED,
+    prefix_except_default: { ...ENGLISH_FEED, ...GERMAN_FEED },
+    prefix_and_default: PREFIXED_FEED
+  })) {
+    config('', strategy);
+    const generated = nuxt(['generate']);
+    assert.ok(
+      generated.ok,
+      `${CHECK}: \`nuxt generate\` failed with ${strategy} (exit ${generated.status}).\n${generated.output}`
+    );
+    checkFeed(join(site, '.output/public'), strategy, expected);
+  }
 
   // A static export needs the public URL its three root files are written
   // against. Without one the routes fail and name the setting: Nuxt's default
@@ -354,31 +435,8 @@ try {
   );
   for (const url of listed) advertised.set(sitePath(url)!, '/llms.txt');
 
-  const feed = readFileSync(join(exported, '/rss.xml'), 'utf8');
-  const self = /<atom:link href="([^"]+)"/.exec(feed)?.[1];
-  assert.equal(self, `${ORIGIN}/rss.xml`, `${CHECK}: the feed's own URL`);
-  advertised.set(sitePath(self)!, '/rss.xml');
-  const entries = [...feed.matchAll(/<item>([\s\S]*?)<\/item>/g)];
-  const links = entries.map(([, item]) => {
-    const link = /<link>([^<]+)<\/link>/.exec(item!)?.[1];
-    const guid = /<guid isPermaLink="true">([^<]+)<\/guid>/.exec(item!)?.[1];
-    const path = link && sitePath(link);
-    assert.ok(
-      path && isFile(`${path}/index.html`),
-      `${CHECK}: the feed links ${link}, which the export has no page for.`
-    );
-    assert.equal(guid, link, `${CHECK}: the permalink GUID for ${link}.`);
-    return link;
-  });
-  assert.deepEqual(
-    links.toSorted(),
-    [
-      `${ORIGIN}/de-DE/news/first`,
-      `${ORIGIN}/en-GB/news/first`,
-      `${ORIGIN}/en-GB/news/second`
-    ],
-    `${CHECK}: the feed's entries.\n${feed}`
-  );
+  checkFeed(exported, 'prefix', PREFIXED_FEED);
+  advertised.set('/rss.xml', '/rss.xml');
 
   for (const url of ['/llms.txt', '/rss.xml'])
     assert.ok(advertised.has(url), `${CHECK}: no exported page links ${url}.`);
@@ -392,7 +450,8 @@ try {
     `${CHECK}: a static export of a site extending the packed ${consumer.layer} ` +
       `(${consumer.tarball}) holds llms.txt, llms-full.txt, rss.xml and ` +
       `${MARKDOWN.length} Markdown files as the server answers them, ` +
-      `${advertised.size} advertised links resolve to files, and an export ` +
+      `${advertised.size} advertised links resolve to files, RSS permalinks ` +
+      'resolve for all four i18n strategies, and an export ' +
       'without a public URL fails naming the setting.'
   );
 } finally {

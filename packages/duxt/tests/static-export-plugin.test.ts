@@ -4,6 +4,7 @@ type Hook = (...args: never[]) => unknown;
 
 const listing = vi.hoisted(() => ({
   paths: [] as string[],
+  feed: [] as string[],
   calls: 0,
   fail: false
 }));
@@ -24,6 +25,9 @@ vi.mock('../server/utils/llms-pages', () => ({
     return listing.paths;
   }
 }));
+vi.mock('../server/utils/rss-pages', () => ({
+  duxtFeedItems: async () => listing.feed.map((path) => ({ path }))
+}));
 
 const { default: plugin } =
   await import('../modules/runtime/static-export/plugin');
@@ -43,6 +47,7 @@ beforeEach(() => {
   hooks = {};
   appended.length = 0;
   listing.paths = ['/guide.md', '/de-DE/über uns.md'];
+  listing.feed = [];
   listing.calls = 0;
   listing.fail = false;
   (plugin as unknown as (nitro: object) => void)({
@@ -61,13 +66,14 @@ it('marks every request of the prerender as a static export', async () => {
   expect(event.context.duxtStaticExport).toBe(true);
 });
 
-it('hands the Markdown URLs to the prerenderer on a rendered page', async () => {
+it('hands Markdown URLs and RSS item pages to the prerenderer', async () => {
+  listing.feed = ['/guide'];
   await render('/');
 
   expect(appended).toEqual([
     {
       name: 'x-nitro-prerender',
-      value: '%2Fguide.md, %2Fde-DE%2F%C3%BCber%20uns.md'
+      value: '%2Fguide.md, %2Fde-DE%2F%C3%BCber%20uns.md, %2Fguide'
     }
   ]);
 });
@@ -87,7 +93,8 @@ it.each([
   }
 );
 
-it('repeats itself until the prerenderer asks for one of the URLs', async () => {
+it('repeats the routes until the prerenderer asks for Markdown', async () => {
+  listing.feed = ['/guide'];
   await render('/');
   await render('/guide');
   expect(appended).toHaveLength(2);
@@ -116,7 +123,7 @@ it('asks again after a failed listing, and fails the page that asked', async () 
   expect(listing.calls).toBe(2);
 });
 
-it('announces nothing for a site without Markdown pages', async () => {
+it('announces nothing without Markdown or RSS item pages', async () => {
   listing.paths = [];
   await render('/');
 

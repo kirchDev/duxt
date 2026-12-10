@@ -2,15 +2,15 @@ import { appendResponseHeader } from 'h3';
 import { defineNitroPlugin } from 'nitropack/runtime';
 import { duxtMarkdownPaths } from '../../../server/utils/llms-pages';
 import { duxtSources } from '../../../server/utils/mcp-docs';
+import { duxtFeedItems } from '../../../server/utils/rss-pages';
 
 /**
  * Runs in the prerenderer of a static export, and only there
  * (`modules/static-export.ts`).
  *
  * It marks each request, which is how the text exports know they are being
- * written to a file, and it hands the prerenderer every URL that serves a
- * page's Markdown. Nitro takes further routes from one place only: the
- * `x-nitro-prerender` header of an HTML response it wrote.
+ * written to a file. It schedules every page's Markdown and the HTML pages
+ * linked by the feed through Nitro's `x-nitro-prerender` response header.
  */
 export default defineNitroPlugin((nitroApp) => {
   let listing: Promise<Set<string>> | undefined;
@@ -20,20 +20,26 @@ export default defineNitroPlugin((nitroApp) => {
   nitroApp.hooks.hook('request', (event) => {
     event.context.duxtStaticExport = true;
 
-    if (!scheduled && listed?.has(decoded(event.path.split('?')[0]!)))
-      scheduled = true;
+    if (scheduled || !listed) return;
+    const path = decoded(event.path.split('?')[0]!);
+    if (path.endsWith('.md') && listed.has(path)) scheduled = true;
   });
 
   // One answered page would do, but not every answer is read: a failed page
   // and a route another hook skips are not. So each rendered page repeats the
-  // list until the prerenderer asks for one of its URLs.
+  // list until the prerenderer asks for one of the Markdown URLs.
   nitroApp.hooks.hook('render:response', async (response, { event }) => {
     if (scheduled || response.statusCode !== 200) return;
     if (!String(response.headers?.['content-type'] ?? '').includes('html'))
       return;
 
-    const pending = (listing ??= duxtMarkdownPaths(event, duxtSources()).then(
-      (paths) => new Set(paths)
+    // The navigation crawl can miss articles published only in a translation.
+    const pending = (listing ??= Promise.all([
+      duxtMarkdownPaths(event, duxtSources()),
+      duxtFeedItems(event)
+    ]).then(
+      ([markdown, feed]) =>
+        new Set([...markdown, ...feed.map((item) => item.path)])
     ));
     try {
       listed = await pending;

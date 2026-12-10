@@ -7,7 +7,11 @@ import {
 import { duxtPageSearchable } from '../../app/utils/page-controls';
 import { duxtMarkdownPath } from '../../app/utils/locale-path';
 import { isNavigationMeta } from '../../build/content/navigation-meta';
-import { duxtLocaleSetup, duxtPublicPath } from './mcp-docs';
+import {
+  duxtLocaleSetup,
+  duxtPublicPath,
+  type DuxtLocaleSetup
+} from './mcp-docs';
 
 /**
  * The public URLs of a set of pages, each with the collection row it serves.
@@ -16,13 +20,12 @@ import { duxtLocaleSetup, duxtPublicPath } from './mcp-docs';
  * original through the fallback chain the HTML follows — and where its URL
  * lands depends on the locale strategy. `rows` reads one collection.
  */
-async function publicPages<Row extends { path?: string }>(
-  event: H3Event,
+export async function duxtPublicPages<Row extends { path?: string }>(
+  setup: DuxtLocaleSetup,
   sources: DuxtResolvedSource[],
   pool: DuxtResolvedSource[],
   rows: (collection: string) => Promise<Row[]>
 ) {
-  const setup = duxtLocaleSetup(event);
   const { codes, defaultLocale, strategy, fallbackLocale } = setup;
   const locales =
     strategy === 'no_prefix' || !codes.length ? [defaultLocale] : codes;
@@ -48,7 +51,7 @@ async function publicPages<Row extends { path?: string }>(
   type PublicPage = Row & {
     path: string;
     duxtSource?: DuxtResolvedSource;
-    contentPath?: string;
+    contentPath: string;
     duxtLocale?: string;
   };
   const result = new Map<string, PublicPage>();
@@ -102,8 +105,8 @@ export async function llmsPages(
   includeRawbody = false
 ) {
   const fields = ['path', 'title', 'description', 'search'] as const;
-  const pages = await publicPages(
-    event,
+  const pages = await duxtPublicPages(
+    duxtLocaleSetup(event),
     sources,
     // llms.txt is a map of the documentation a reader should start with. Older
     // versions stay published at their own URLs, but making an agent choose
@@ -139,12 +142,16 @@ export async function duxtMarkdownPaths(
   event: H3Event,
   sources: DuxtResolvedSource[] = []
 ): Promise<string[]> {
-  const pages = await publicPages(event, sources, sources, (name) =>
-    withMarkdownAvailability(
-      event,
-      name,
-      collectionQuery(event, name).select('path').all()
-    )
+  const pages = await duxtPublicPages(
+    duxtLocaleSetup(event),
+    sources,
+    sources,
+    (name) =>
+      withMarkdownAvailability(
+        event,
+        name,
+        collectionQuery(event, name).select('path').all()
+      )
   );
   return pages
     .filter((page) => page.markdown && !isNavigationMeta(page.contentPath))

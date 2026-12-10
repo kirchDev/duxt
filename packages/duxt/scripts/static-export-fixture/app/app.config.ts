@@ -12,7 +12,7 @@ export default {
         path: 'docs',
         version: 'v2',
         default: true,
-        locales: ['en-GB', 'de-DE', 'fr-FR']
+        locales: ['en-GB', 'de', 'de-DE', 'fr-FR']
       },
       { path: 'docs-v1', version: 'v1' }
     ],
