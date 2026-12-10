@@ -380,7 +380,7 @@ async function navigation(browser: Browser) {
       ...new Set(links.map((link) => link.getAttribute('href')!.split('#')[0]!))
     ]);
   assert.ok(
-    siteLinks.includes('/sources/overview'),
+    siteLinks.includes('/sources/sources'),
     'The landing page links a page the release does not have'
   );
   for (const href of siteLinks) {

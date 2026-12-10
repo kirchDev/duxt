@@ -23,7 +23,7 @@ export default defineAppConfig({
 ```
 
 What readers see and how to connect a service of your own:
-[duxt.app/customization/consent](https://duxt.app/customization/consent).
+[duxt.app/analytics/consent](https://duxt.app/analytics/consent).
 
 [MIT](LICENSE) © [Titus Kirch](https://github.com/TitusKirch/) /
 [IT-Dienstleistungen Titus Kirch](https://kirch.dev)

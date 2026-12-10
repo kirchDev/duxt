@@ -26,7 +26,7 @@ export default defineAppConfig({
 > Enable cookieless tracking in your PostHog project settings. Without it PostHog
 > drops every event of the default mode, and your site shows no sign of it.
 
-Every setting and what is sent: [duxt.app/customization/posthog](https://duxt.app/customization/posthog).
+Every setting and what is sent: [duxt.app/analytics/posthog](https://duxt.app/analytics/posthog).
 
 [MIT](LICENSE) © [Titus Kirch](https://github.com/TitusKirch/) /
 [IT-Dienstleistungen Titus Kirch](https://kirch.dev)

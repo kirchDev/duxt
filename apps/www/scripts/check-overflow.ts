@@ -97,8 +97,8 @@ const CONTAINERS = [
 /** A page in PHP with fallback links to both Go and Rust. */
 const EDITION_ROUTE = '/php/only-php';
 
-/** Read from the working tree: no released edition has the page yet. */
-const TOOLS_ROUTE = '/checkout/getting-started/comparison';
+/** A demo fixture: ten products in one comparison table. */
+const TOOLS_ROUTE = '/demo/comparison';
 
 const ROUTES: { path: string; why: string }[] = [
   { path: '/', why: 'the landing layout — hero, showcase, tabs, no article' },
@@ -107,7 +107,7 @@ const ROUTES: { path: string; why: string }[] = [
     why: "#91's own page: a written page whose title is one unbreakable word"
   },
   {
-    path: '/checkout/sources/overview',
+    path: '/checkout/sources/sources',
     why: 'a written page carrying code fences far wider than the column'
   },
   {
@@ -154,7 +154,7 @@ const ROUTES: { path: string; why: string }[] = [
   },
   {
     path: TOOLS_ROUTE,
-    why: 'the comparison of documentation tools: ten products in one table'
+    why: 'a comparison of ten products in one table'
   }
 ];
 
@@ -519,7 +519,7 @@ const url = (route: string, query = '') =>
   `http://localhost:${PORT}${route}${query ? `?${query}` : ''}`;
 
 /** A written page with a sidebar and contents, for the layout's own shape. */
-const SHAPE_ROUTE = '/checkout/sources/overview';
+const SHAPE_ROUTE = '/checkout/sources/sources';
 
 /**
  * Where the columns sit on a wide screen (#200). In the wide layout the sidebar

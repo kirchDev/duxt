@@ -285,6 +285,17 @@ export default defineAppConfig({
       },
       {
         label: {
+          'en-GB': 'Feedback and analytics',
+          'de-DE': 'Feedback und Analyse',
+          'es-ES': 'Comentarios y analítica',
+          'fr-FR': 'Retours et analyse',
+          'pt-PT': 'Feedback e análise'
+        },
+        to: '/analytics',
+        icon: 'lucide:chart-line'
+      },
+      {
+        label: {
           'en-GB': 'Search, SEO and AI',
           'de-DE': 'Suche, SEO und KI',
           'es-ES': 'Búsqueda, SEO e IA',
@@ -1380,7 +1391,7 @@ export default defineAppConfig({
               'fr-FR': 'URL et versions',
               'pt-PT': 'URLs e versões'
             },
-            to: '/sources/versions#how-urls-are-built'
+            to: '/sources/sources#how-urls-are-built'
           },
           demo: {
             type: 'code',
@@ -1499,7 +1510,7 @@ export default defineAppConfig({
               'fr-FR': 'Comment fonctionne la référence générée',
               'pt-PT': 'Como funciona a referência gerada'
             },
-            to: '/content-types/generated-sections'
+            to: '/content-types/section-types'
           },
           demo: {
             type: 'code',
@@ -1632,7 +1643,7 @@ Creates and manages an Acme widget.
               'fr-FR': 'Comment le client fonctionne',
               'pt-PT': 'Como funciona o cliente'
             },
-            to: '/content-types/openapi#the-try-it-client'
+            to: '/content-types/openapi#use-the-try-it-client'
           },
           // THE CLIENT ITSELF, not the page it lives on. A frame of that page
           // showed the description and hid the panel — it sits beside the
@@ -1727,7 +1738,7 @@ Creates and manages an Acme widget.
                   'fr-FR': 'Exemples de requête',
                   'pt-PT': 'Exemplos de pedido'
                 },
-                to: '/content-types/openapi#request-samples'
+                to: '/content-types/openapi#choose-the-request-samples'
               }
             }
           }
@@ -1878,7 +1889,7 @@ Creates and manages an Acme widget.
               'Uma declaração por fonte em vez de uma coleção por versão e repositório.'
           },
           icon: 'lucide:git-branch',
-          to: '/sources/overview'
+          to: '/sources/sources'
         },
         {
           title: {
@@ -1901,7 +1912,7 @@ Creates and manages an Acme widget.
               'Descobre cada versão ou mantém uma por linha minor ou major; o seletor conserva a tua página.'
           },
           icon: 'lucide:layers',
-          to: '/sources/versions#how-urls-are-built'
+          to: '/sources/sources#how-urls-are-built'
         },
         {
           title: {
@@ -1968,7 +1979,7 @@ Creates and manages an Acme widget.
               'Os componentes são copiados, não importados. Redesenhar um é editar um arquivo.'
           },
           icon: 'lucide:palette',
-          to: '/customization/theme#override-the-theme'
+          to: '/customization/theme'
         },
         {
           title: {

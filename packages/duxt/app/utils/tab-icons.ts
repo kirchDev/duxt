@@ -3,7 +3,7 @@ import { fileIcon } from './file-icons';
 /**
  * Tools and systems a tab is commonly named after. A tool the reader runs is
  * part of the stack (vscode-icons); a platform or an operating system is named
- * as itself (simple-icons). `docs/09.about/3.icons.md` has the rule.
+ * as itself (simple-icons). `docs/10.about/1.icons.md` has the rule.
  */
 const tools: Record<string, string> = {
   homebrew: 'vscode-icons:file-type-brew',

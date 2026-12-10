@@ -117,7 +117,12 @@ describe('every shortcut has a word in every language', () => {
 describe('the documentation names the keys the layer binds', () => {
   // The repository's own documentation, at the workspace root.
   const docsDir = `${root}../../docs`;
-  const page = '05.customization/4.keyboard-shortcuts.md';
+  // The translations keep the tree before the feature-page rewrite until they
+  // are generated from the English tree again.
+  const pageOf = (locale: string) =>
+    locale
+      ? `${locale}/05.customization/4.keyboard-shortcuts.md`
+      : '05.customization/3.keyboard-shortcuts.md';
 
   const locales = [
     '',
@@ -153,18 +158,13 @@ describe('the documentation names the keys the layer binds', () => {
   );
 
   it.each(locales)('%s documents one row per binding', (locale) => {
-    const rows = table(
-      readFileSync(`${docsDir}/${locale ? `${locale}/` : ''}${page}`, 'utf8')
-    );
+    const rows = table(readFileSync(`${docsDir}/${pageOf(locale)}`, 'utf8'));
 
     expect(rows).toHaveLength(duxtShortcuts.length);
   });
 
   it.each(locales)('%s names every key and no other', (locale) => {
-    const markdown = readFileSync(
-      `${docsDir}/${locale ? `${locale}/` : ''}${page}`,
-      'utf8'
-    );
+    const markdown = readFileSync(`${docsDir}/${pageOf(locale)}`, 'utf8');
 
     const drawn = new Set(
       [...markdown.matchAll(/<kbd>([^<]+)<\/kbd>/g)].map((match) => match[1]!)

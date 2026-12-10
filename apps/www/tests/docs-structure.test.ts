@@ -9,11 +9,15 @@ import before from './fixtures/docs-paths.json' with { type: 'json' };
  * page moved; and every URL an index page had redirects into its folder. The
  * decision log is the exception (#265): its folder is one entry, its `index.md`.
  *
- * `fixtures/docs-paths.json` is every page path the English tree served
- * before #223. A page may be added; one that leaves it has moved a URL,
- * which is a decision of its own, and it keeps that URL working through a
- * `redirectFrom` entry on the page it moved to — merging the small pages into
- * one page per topic moved most of them that way.
+ * `fixtures/docs-paths.json` is every page and folder path the English tree
+ * serves since the feature-page rewrite, which broke the URLs before it on
+ * purpose. A page may be added; one that leaves it has moved a URL, which is a
+ * decision of its own, and it keeps that URL working through a `redirectFrom`
+ * entry on the page it moved to.
+ *
+ * The translations still have the tree before that rewrite until they are
+ * generated from it again, so the path checks read the English tree alone
+ * until then (`pathsChecked`).
  */
 const docs = join(import.meta.dirname, '..', '..', '..', 'docs');
 const trees = ['', 'de', 'es', 'fr', 'pt'];
@@ -55,6 +59,7 @@ const redirectsOf = (yaml: string) =>
 
 describe.each(trees)('the documentation tree %s (#223)', (tree) => {
   const root = join(docs, tree);
+  const pathsChecked = tree === '';
   const files = walk(root);
   const pages = files.filter((file) => file.endsWith('.md'));
   // Every folder on the way to a page, including one that holds only
@@ -105,16 +110,19 @@ describe.each(trees)('the documentation tree %s (#223)', (tree) => {
       folders.some((folder) => urlOf(`${folder}.md`) === path)
   );
 
-  it('keeps every page path it had, or redirects it once', () => {
-    expect(
-      (before as string[]).filter(
-        (path) =>
-          !served.has(path) &&
-          !formerIndexes.includes(path) &&
-          claims.filter((claim) => claim.from === path).length !== 1
-      )
-    ).toEqual([]);
-  });
+  it.runIf(pathsChecked)(
+    'keeps every page path it had, or redirects it once',
+    () => {
+      expect(
+        (before as string[]).filter(
+          (path) =>
+            !served.has(path) &&
+            !formerIndexes.includes(path) &&
+            claims.filter((claim) => claim.from === path).length !== 1
+        )
+      ).toEqual([]);
+    }
+  );
 
   it('keeps one level below a section, and a section short enough to scan', () => {
     expect(folders.filter((folder) => folder.includes('/'))).toEqual([]);
@@ -140,13 +148,13 @@ describe.each(trees)('the documentation tree %s (#223)', (tree) => {
     ]);
   });
 
-  it.each([
+  it.runIf(pathsChecked).each([
     ['04.content-types/1.openapi.md', 'api-reference', 'app/app.config.ts'],
     ['04.content-types/2.bruno.md', 'api-reference', 'app/app.config.ts'],
     ['04.content-types/4.terraform.md', 'tfplugindocs', 'app/app.config.ts'],
     ['04.content-types/5.wiki.md', 'wiki', 'app/app.config.ts'],
-    ['06.discovery/3.typesense.md', 'typesense', 'nuxt.config.ts'],
-    ['06.discovery/4.meilisearch.md', 'meilisearch', 'nuxt.config.ts']
+    ['07.discovery/3.typesense.md', 'typesense', 'nuxt.config.ts'],
+    ['07.discovery/4.meilisearch.md', 'meilisearch', 'nuxt.config.ts']
   ])('opens %s like every add-on page', (file, name, config) => {
     // One paragraph, then the layer (a sentence, the command, `extends`), then
     // the setup (a sentence, its config). Details come after.
@@ -184,15 +192,19 @@ describe.each(trees)('the documentation tree %s (#223)', (tree) => {
     expect(claims.filter((claim) => served.has(claim.from))).toEqual([]);
   });
 
-  it('redirects every former index URL to a page in its folder', () => {
-    // The section names that outlived the move to topic pages.
-    expect(formerIndexes.length).toBeGreaterThan(1);
-    for (const path of formerIndexes) {
-      const owners = claims.filter((claim) => claim.from === path);
-      expect(owners.length, `${path} is claimed once`).toBe(1);
-      expect(owners[0]!.to.startsWith(`${path}/`), `${path} stays inside`).toBe(
-        true
-      );
+  it.runIf(pathsChecked)(
+    'redirects every former index URL to a page in its folder',
+    () => {
+      // The section names that outlived the move to topic pages.
+      expect(formerIndexes.length).toBeGreaterThan(1);
+      for (const path of formerIndexes) {
+        const owners = claims.filter((claim) => claim.from === path);
+        expect(owners.length, `${path} is claimed once`).toBe(1);
+        expect(
+          owners[0]!.to.startsWith(`${path}/`),
+          `${path} stays inside`
+        ).toBe(true);
+      }
     }
-  });
+  );
 });
