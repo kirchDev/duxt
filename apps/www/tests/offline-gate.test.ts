@@ -1,5 +1,11 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -38,12 +44,34 @@ it('skips unrelated tasks with reasons for a policy-only change', () => {
   );
 });
 
+it.each([
+  '.babelrc',
+  'review-example.json5',
+  'review-example.markdown',
+  'tooling/Jakefile',
+  'settings.code-workspace',
+  'page.xht',
+  '.prettierignore'
+])('checks formatting when only %s changes', (path) => {
+  expect(offlineGatePlan([path]).run).toEqual(['format']);
+});
+
+function gitFixture(root: string) {
+  const env = {
+    ...process.env,
+    GIT_DIR: join(root, '.git'),
+    GIT_WORK_TREE: root
+  };
+  const git = (...args: string[]) =>
+    execFileSync('git', args, { cwd: root, env, stdio: 'pipe' });
+  git('init', '--quiet', '--template=');
+  return { env, git };
+}
+
 it('selects tasks from changes since dev, including a deletion and an untracked file', () => {
   const root = mkdtempSync(join(tmpdir(), 'duxt-offline-diff-'));
-  const git = (...args: string[]) =>
-    execFileSync('git', args, { cwd: root, stdio: 'pipe' });
   try {
-    git('init', '--quiet');
+    const { git } = gitFixture(root);
     writeFileSync(join(root, 'removed.ts'), 'export {};\n');
     git('add', 'removed.ts');
     git(
@@ -115,6 +143,22 @@ it.skipIf(process.platform === 'win32')(
   () => {
     const root = mkdtempSync(join(tmpdir(), 'duxt-offline-browser-'));
     try {
+      const repository = join(root, 'repository');
+      mkdirSync(repository);
+      const { git, env } = gitFixture(repository);
+      git(
+        '-c',
+        'user.name=Offline gate test',
+        '-c',
+        'user.email=offline@example.com',
+        'commit',
+        '--allow-empty',
+        '-m',
+        'fixture base'
+      );
+      git('update-ref', OFFLINE_BASE, 'HEAD');
+      writeFileSync(join(repository, 'CHANGELOG.md'), '# Candidate change\n');
+
       const browser = join(root, 'chrome');
       writeFileSync(
         browser,
@@ -136,7 +180,7 @@ it.skipIf(process.platform === 'win32')(
         ],
         {
           env: {
-            ...process.env,
+            ...env,
             DUXT_BROWSER: browser,
             PATH: `${root}${delimiter}${process.env.PATH ?? ''}`
           },
@@ -145,6 +189,7 @@ it.skipIf(process.platform === 'win32')(
         }
       );
 
+      expect(result.stdout).toContain('selected tasks for 1 changed path(s)');
       expect(result.stderr).toContain('browser library is missing');
       expect(result.status).toBe(3);
       expect(result.stdout).not.toContain('check:offline ·');

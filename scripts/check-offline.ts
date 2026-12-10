@@ -112,8 +112,17 @@ async function checkApp() {
       );
     return false;
   }
+  // Turbo and Vitest otherwise allocate workers independently on the shared host.
   return (
-    !needsTests || check('test', ['test', '--', '--configLoader', 'runner'])
+    !needsTests ||
+    check('test', [
+      'test',
+      '--concurrency=3',
+      '--',
+      '--configLoader',
+      'runner',
+      '--maxWorkers=4'
+    ])
   );
 }
 
