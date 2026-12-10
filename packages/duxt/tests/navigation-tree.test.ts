@@ -13,6 +13,51 @@ import {
 } from '../app/utils/navigation-tree';
 
 describe('flattenedNavigationPages', () => {
+  it('uses the index page as the only navigation stop for a nested folder', () => {
+    const index = { title: 'Start here', path: '/docs/getting-started' };
+    const installation = {
+      title: 'Installation',
+      path: '/docs/getting-started/installation'
+    };
+    const overview = { title: 'Docs overview', path: '/docs' };
+    const tree = [
+      {
+        title: 'Docs',
+        path: '/docs',
+        children: [
+          overview,
+          {
+            title: 'Getting started',
+            path: index.path,
+            children: [index, installation]
+          }
+        ]
+      },
+      { title: 'Reference', path: '/reference' }
+    ];
+
+    const pages = flattenedNavigationPages(
+      sectionItems(tree, '/docs', index.path)
+    );
+
+    expect(pages).toEqual([overview, index, installation]);
+  });
+
+  it('keeps the first page at a shared path and still visits duplicate entries’ children', () => {
+    const folder = { title: 'Folder', path: '/folder' };
+    const first = { title: 'First page', path: '/first' };
+    const child = { title: 'Nested page', path: '/folder/child' };
+
+    expect(
+      flattenedNavigationPages([
+        { title: 'Group', path: folder.path, page: false },
+        first,
+        folder,
+        { title: 'Duplicate', path: folder.path, children: [child] }
+      ])
+    ).toEqual([first, folder, child]);
+  });
+
   it('keeps tfplugindocs subcategory members but excludes their synthetic group path', () => {
     expect(
       flattenedNavigationPages([
