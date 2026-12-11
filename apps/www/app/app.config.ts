@@ -1102,6 +1102,18 @@ export default defineAppConfig({
           icon: 'lucide:arrow-right'
         },
         {
+          label: {
+            'en-GB': 'Compare tools',
+            'de-DE': 'Tools vergleichen',
+            'es-ES': 'Comparar herramientas',
+            'fr-FR': 'Comparer les outils',
+            'pt-PT': 'Comparar ferramentas'
+          },
+          to: '/getting-started/comparison',
+          icon: 'lucide:scale',
+          variant: 'outline'
+        },
+        {
           label: 'GitHub',
           to: 'https://github.com/kirchDev/duxt',
           icon: 'simple-icons:github',
