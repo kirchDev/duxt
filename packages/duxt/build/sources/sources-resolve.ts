@@ -52,6 +52,12 @@ export interface DuxtSource {
    */
   releases?: DuxtSourceReleases;
   /**
+   * Set by release discovery, never by a consumer: each published release's
+   * line, as every tag in it, the published one first. The redirects send a
+   * release's own URL to its line's.
+   */
+  releaseAliases?: Record<string, string[]>;
+  /**
    * The one package whose tags this source publishes from.
    *
    * A release-please monorepo tags every published package on its own —
@@ -228,10 +234,20 @@ export type DuxtRef =
 
 /** The release lines a source publishes when it discovers Git tags. */
 export interface DuxtSourceReleases {
-  /** Every release, or the newest release in each minor or major line. */
-  select: 'all' | 'minor' | 'major';
+  /**
+   * Every release, or the newest release in each minor or major line, or in
+   * each SemVer `line`: a major from 1.0 on, a minor before it, where every
+   * minor may break.
+   */
+  select: 'all' | 'minor' | 'major' | 'line';
   /** Include SemVer pre-releases; stable releases are the default. */
   prereleases?: boolean;
+  /**
+   * Each line's label and URL segment, `{line}` standing for `2` or `0.6`.
+   * Defaults to `'{line}.x'` under `line`; `minor` and `major` keep the tag
+   * unless one is given. Rejected with `all`.
+   */
+  label?: string;
 }
 
 interface DuxtRefOptions {

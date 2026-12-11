@@ -11,6 +11,11 @@ const props = defineProps<{
   comparison?: boolean;
 }>();
 const page = computed(() => props.page);
+/** The version the page arrived in, as its frontmatter names it. */
+const since = computed(() => {
+  const value = (page.value as { since?: unknown } | undefined)?.since;
+  return typeof value === 'string' ? value : undefined;
+});
 const path = useDuxtPath();
 const duxt = useDuxtConfig();
 const heading = useDuxtPageFocus();
@@ -79,12 +84,15 @@ const measure = computed(() =>
         <div
           class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 sm:flex-nowrap"
         >
+          <!-- The `since` badge sits in the heading, as `:since` puts it in
+               one: it is part of what the title says. Written against the
+               title, so no space is left behind where it does not show. -->
           <h1
             ref="heading"
             tabindex="-1"
             class="min-w-0 text-4xl font-semibold tracking-tight text-balance wrap-break-word outline-none"
           >
-            {{ page?.title }}
+            {{ page?.title }}<Since v-if="since" :version="since" />
           </h1>
 
           <DuxtCopyPage

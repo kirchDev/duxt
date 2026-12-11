@@ -88,12 +88,18 @@ export async function checkReleasePages(page: Page, origin: string) {
   await page.goto(`${origin}/demo/changelog`);
   assert.equal(await page.locator('[data-duxt-release]').count(), 0);
 
-  // On a phone the bar keeps the reader's scope, without the contents.
+  // On a phone a release has no headings to follow, so it draws no context
+  // bar; the sheet still opens on the reader's scope.
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto(`${origin}/demo/changelog/v0.5.0`);
   await hydrated(page);
-  assert.ok(await page.locator('[data-duxt-context-scope]').isVisible());
-  assert.equal(await page.locator('[data-duxt-context-toc]').count(), 0);
+  assert.equal(await page.locator('[data-duxt-context-bar]').count(), 0);
+  await page
+    .getByRole('button', { name: 'Open navigation', exact: true })
+    .click();
+  await page
+    .locator('[data-slot="sheet-content"] [data-duxt-sheet-scope]')
+    .waitFor();
 
   page.off('console', listen);
   assert.deepEqual(mismatches, [], 'Release pages hydrate as served');

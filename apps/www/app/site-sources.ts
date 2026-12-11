@@ -76,7 +76,7 @@ const DUXT_DOCS = {
         ]
       }
     : {
-        releases: { select: 'minor' as const },
+        releases: { select: 'line' as const },
         refs: [{ branch: 'main' }, { tag: 'latest', default: true }]
       }),
 

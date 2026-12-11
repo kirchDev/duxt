@@ -51,7 +51,8 @@
  * left alone.
  */
 
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { registerHooks } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -662,7 +663,63 @@ function readHandlerRoutes(directory: string): string[] {
   return found;
 }
 
-function main(): void {
+/** Bound the code evaluated before the first Worker event. */
+export async function verifyWorkerEntry(entry: URL): Promise<void> {
+  const maxBytes = 4096;
+  const bytes = statSync(entry).size;
+  if (bytes > maxBytes)
+    throw new Error(`The Worker entry is ${bytes} bytes (limit ${maxBytes}).`);
+
+  const hooks = registerHooks({
+    resolve(specifier, context, nextResolve) {
+      if (context.parentURL === entry.href)
+        throw new Error(`The Worker entry eagerly imports ${specifier}.`);
+      return nextResolve(specifier, context);
+    }
+  });
+  try {
+    const { default: worker } = (await import(entry.href)) as {
+      default?: { fetch?: unknown };
+    };
+    if (typeof worker?.fetch !== 'function')
+      throw new Error('The Worker entry has no fetch handler.');
+  } finally {
+    hooks.deregister();
+  }
+}
+
+/** A request to a Worker-only endpoint forces Nitro to load in workerd. */
+export async function verifyWorkerRequest(configPath: string): Promise<void> {
+  const { createTestHarness } = await import('wrangler');
+  const server = createTestHarness({ workers: [{ configPath }] });
+  const path = '/demo/echo';
+  const probe = 'worker-startup';
+
+  try {
+    await server.listen();
+    const response = await server.fetch(`${path}?probe=${probe}`, {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(30_000)
+    });
+    if (response.status !== 200)
+      throw new Error(
+        `The Worker first request returned HTTP ${response.status}.`
+      );
+
+    const echo = (await response.json()) as {
+      path?: string;
+      query?: { probe?: string };
+    } | null;
+    if (echo?.path !== path || echo.query?.probe !== probe)
+      throw new Error(
+        'The Worker first request did not reach the echo handler.'
+      );
+  } finally {
+    await server.close();
+  }
+}
+
+async function main(): Promise<void> {
   const output = fileURLToPath(new URL('../.output/', import.meta.url));
 
   let preset: string | undefined;
@@ -687,6 +744,16 @@ function main(): void {
       `apps/www/.output was built with the \`${preset}\` preset. This check reads a Cloudflare ` +
         'build — run `pnpm --filter www build:cf` first.'
     );
+  }
+
+  if (preset === 'cloudflare-module') {
+    await verifyWorkerEntry(
+      new URL('../.output/server/index.mjs', import.meta.url)
+    );
+    await verifyWorkerRequest(
+      fileURLToPath(new URL('../wrangler.jsonc', import.meta.url))
+    );
+    console.log('The Cloudflare Worker answered its first request in workerd.');
   }
 
   const handlers = readHandlerRoutes(join(output, 'server'));
@@ -719,4 +786,4 @@ function main(): void {
   );
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

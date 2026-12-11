@@ -12,6 +12,7 @@ import { checkDocsPageInfo } from './docs-page-info.ts';
 import { checkDocsStructure } from './docs-structure.ts';
 import { checkHeaderVersion } from './header-version.ts';
 import { checkReleasePages } from './release-pages.ts';
+import { checkSinceBadges } from './since-badges.ts';
 import { checkPostHog } from './posthog.ts';
 import { checkMermaidWidths } from './mermaid-widths.ts';
 
@@ -596,8 +597,10 @@ async function navigation(browser: Browser) {
   await page.goto(`${origin}/demo/nesting/harbour/arrival`);
   await hydrated(page);
   const nest = group('/demo');
+  // By the title alone: Harbour carries a `since` badge (`since-badges.ts`),
+  // which is part of its accessible name.
   const folderButton = (name: string) =>
-    nest.getByRole('button', { name, exact: true });
+    nest.getByRole('button', { name: new RegExp(`^${name}\\b`) });
   const folderStates = ([a, b]: [string, string]) =>
     page.waitForFunction(
       ([open, shut]) => {
@@ -607,7 +610,12 @@ async function navigation(browser: Browser) {
               '[data-duxt-sidebar-group="/demo"] [data-duxt-navigation-folder] > [data-state] > button'
             )
           ]
-            .find((button) => button.textContent?.trim() === name)
+            .find(
+              (button) =>
+                button
+                  .querySelector('[data-duxt-navigation-title]')
+                  ?.textContent?.trim() === name
+            )
             ?.getAttribute('data-state');
         return state(open!) === 'open' && state(shut!) === 'closed';
       },
@@ -1715,6 +1723,7 @@ async function documentation(browser: Browser, origin: string) {
     await checkSectionRedirects(page, origin);
     await checkDocsStructure(page, origin);
     await checkReleasePages(page, origin);
+    await checkSinceBadges(page, origin);
     await page.setViewportSize({ width: 2048, height: 900 });
     await checkDocsPageInfo(page, origin);
   } finally {
@@ -1723,11 +1732,24 @@ async function documentation(browser: Browser, origin: string) {
 }
 
 async function checkSectionRedirects(page: Page, origin: string) {
+  // The full build publishes release lines. Check each hop from a former
+  // tag URL as well as the direct redirect from the published section.
+  const release = process.env.DUXT_DOCS_RELEASES === 'few' ? 'v0.5.0' : '0.5.x';
+  const versionedGuides = ['', '/de-DE'].flatMap((locale) => {
+    const alias = `${locale}/v0.5.0/guides`;
+    const section = `${locale}/${release}/guides`;
+    const firstPage = `${section}/several-repositories`;
+    return alias === section
+      ? [[section, firstPage]]
+      : [
+          [alias, section],
+          [section, firstPage]
+        ];
+  });
   for (const [from, to] of [
     ['/guides', '/sources/sources'],
     ['/de-DE/guides', '/de-DE/sources/sources'],
-    ['/v0.5.0/guides', '/v0.5.0/guides/several-repositories'],
-    ['/de-DE/v0.5.0/guides', '/de-DE/v0.5.0/guides/several-repositories'],
+    ...versionedGuides,
     ['/checkout/contributing', '/checkout/contributing/repository'],
     ['/de-DE/checkout/contributing', '/de-DE/checkout/contributing/repository'],
     ['/demo/nesting/harbour', '/demo/nesting/harbour/arrival'],
@@ -1735,7 +1757,7 @@ async function checkSectionRedirects(page: Page, origin: string) {
   ]) {
     const response = await fetch(origin + from, { redirect: 'manual' });
     assert.equal(response.status, 301, from);
-    assert.equal(response.headers.get('location'), to);
+    assert.equal(response.headers.get('location'), to, from);
   }
 
   await page.goto(`${origin}/demo/nesting/harbour/arrival`);

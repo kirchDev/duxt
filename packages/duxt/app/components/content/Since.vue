@@ -7,15 +7,36 @@
  * the page it is documented on — so it stays correct in every version of the
  * docs that carries the sentence.
  *
+ * And it shows only where that is news: within the line being read, or ahead
+ * of it. A version the line already started with draws nothing
+ * (`app/utils/since.ts`; `since.hideOlder: false` keeps every badge). The
+ * sidebar and the page title draw the same badge from a page's or a folder's
+ * `since`, through `inline: false`.
+ *
  * For anything else, `:badge[…]` calls the theme's own Badge directly; MDC
  * resolves any globally registered component by name, so a badge with arbitrary
  * text needs no component of its own.
  */
-defineProps<{ version?: string }>();
+const props = withDefaults(
+  defineProps<{
+    version?: string;
+    /** Beside running text or a heading; off where a flex row spaces it. */
+    inline?: boolean;
+  }>(),
+  { inline: true }
+);
+
+const shows = useDuxtSince();
 </script>
 
 <template>
-  <UiBadge variant="secondary" class="ms-2 align-middle font-mono text-[10px]">
-    {{ $t('duxt.page.since', { version }) }}
+  <UiBadge
+    v-if="shows(props.version)"
+    data-duxt-since
+    variant="secondary"
+    class="font-mono text-[10px]"
+    :class="props.inline ? 'ms-2 align-middle' : 'shrink-0'"
+  >
+    {{ $t('duxt.page.since', { version: props.version }) }}
   </UiBadge>
 </template>

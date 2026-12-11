@@ -57,13 +57,22 @@ export function useActiveHeading(ids: Ref<string[]>, scrollOffset = 96) {
     // whatever the sticky stack is on this page and at this width; the
     // configured offset remains the floor. The pixel absorbs sub-pixel scroll
     // positions.
+    //
+    // The document's own `scroll-padding` adds to that margin: below `lg` it
+    // makes room for the context bar, and a jump then parks the heading
+    // under both. Left out, the bar named the heading BEFORE the one it had
+    // just been told to jump to.
+    const px = (value: string) => {
+      const parsed = Number.parseFloat(value);
+      return Number.isNaN(parsed) ? 0 : parsed;
+    };
+    const padding = px(
+      getComputedStyle(document.documentElement).scrollPaddingTop
+    );
     let current = headings[0]!;
     for (const heading of headings) {
-      const margin = Number.parseFloat(
-        getComputedStyle(heading).scrollMarginTop
-      );
-      const line =
-        Math.max(scrollOffset, Number.isNaN(margin) ? 0 : margin) + 1;
+      const margin = px(getComputedStyle(heading).scrollMarginTop);
+      const line = Math.max(scrollOffset, margin + padding) + 1;
       if (heading.getBoundingClientRect().top > line) break;
       current = heading;
     }
