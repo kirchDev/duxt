@@ -35,6 +35,22 @@ export function useDuxtRouterPath() {
 }
 
 /**
+ * Every link `useDuxtLink` localised on a production server, by locale and path.
+ *
+ * The answer depends on the locale and the route table alone, and a server's
+ * route table is the same for every request. Resolving it scans the routes one
+ * by one, and every page links the whole navigation: about a tenth of every
+ * prerendered page was spent answering the same questions again. Development
+ * resolves every time, because its routes change under it. The bound only
+ * keeps a long-lived server's memory flat; a site's links are far fewer.
+ */
+const SERVER_LINKS_LIMIT = 50_000;
+const serverLinks =
+  import.meta.server && !import.meta.dev
+    ? new Map<string, string>()
+    : undefined;
+
+/**
  * The counterpart: a documentation path, written back out as a link the
  * current locale can be reached at.
  *
@@ -44,6 +60,7 @@ export function useDuxtRouterPath() {
  */
 export function useDuxtLink() {
   const localePath = useLocalePath();
+  const { locale } = useI18n();
   const router = useRouter();
   const route = useRoute();
   const contentPath = useDuxtPath();
@@ -55,15 +72,27 @@ export function useDuxtLink() {
    * front, as it does for every other page. The layer drops those routes for
    * its own redirects (`withoutRedirectStubs`); a site's own rules keep them.
    */
-  const localise = (path: string) => {
-    if (route.meta.duxtFeedLocale && path === contentPath.value)
-      return route.path;
-
+  const resolve = (path: string) => {
     const localised = localePath(path);
     const root = localePath('/').replace(/\/$/, '');
     if (localised !== path || !root || isInside(path, root)) return localised;
 
     return router.resolve(`${root}${path}`).name ? path : `${root}${path}`;
+  };
+
+  const localise = (path: string) => {
+    if (route.meta.duxtFeedLocale && path === contentPath.value)
+      return route.path;
+    if (!serverLinks) return resolve(path);
+
+    const key = `${locale.value}\u0000${path}`;
+    let answer = serverLinks.get(key);
+    if (answer === undefined) {
+      answer = resolve(path);
+      if (serverLinks.size >= SERVER_LINKS_LIMIT) serverLinks.clear();
+      serverLinks.set(key, answer);
+    }
+    return answer;
   };
 
   return (to?: string) => {

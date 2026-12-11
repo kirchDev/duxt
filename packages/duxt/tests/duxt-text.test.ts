@@ -134,6 +134,28 @@ describe('resolveDuxtTexts', () => {
     expect(landing.showcase[0]!.action.to).toBe('/guide');
   });
 
+  it('answers a subtree it has met before from the memo, unchanged', () => {
+    const entry = { label: 'nav.guide', to: '/guide' };
+    const memo = new WeakMap<object, unknown>();
+    const first = resolveDuxtTexts(
+      { sections: [entry] },
+      'de-DE',
+      lookup,
+      memo
+    );
+    const asked: string[] = [];
+    const second = resolveDuxtTexts(
+      { navigation: [entry] },
+      'de-DE',
+      (key) => (asked.push(key), lookup(key)),
+      memo
+    );
+
+    expect(second.navigation[0]).toBe(first.sections[0]);
+    expect(second.navigation[0]).toEqual({ label: 'Anleitung', to: '/guide' });
+    expect(asked).toEqual([]);
+  });
+
   it('does not touch a string under a non-text key', () => {
     // `nav.guide` IS a registered key — it still must not be translated here,
     // because `to` is a path and paths are not prose.

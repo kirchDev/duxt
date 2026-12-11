@@ -27,6 +27,11 @@ import { createDuxtConfigCache } from '../utils/duxt-config-cache';
  * follows its OWN route: the header and the page see a navigation at different
  * moments, and a shared path would hand one of them the other's position. See
  * `duxt-config-cache.ts` for what was measured.
+ *
+ * ON A PRODUCTION SERVER, ONE FOR ALL REQUESTS. Nuxt gives every server render
+ * its own deep copy of app.config, so a cache on the request started empty on
+ * every page, and resolving the same sources again was about a quarter of
+ * every prerendered page (`serverConfig` below).
  */
 export function useDuxtConfig(): DuxtConfigResolved {
   const nuxtApp = useNuxtApp() as ReturnType<typeof useNuxtApp> & {
@@ -97,10 +102,7 @@ function sharedConfig(
     // Production never changes it, and walking it through the reactive proxy
     // costs every read a tracking step for nothing.
     merged: computed(() =>
-      mergeDuxtConfig(
-        import.meta.dev ? appConfig.duxt : toRaw(appConfig).duxt,
-        duxtDefaults
-      )
+      mergedConfig(import.meta.dev ? appConfig.duxt : toRaw(appConfig).duxt)
     ),
     locale: computed(() => i18n.locale.value),
     // A token for the locale's messages, so a lazily loaded catalogue
@@ -114,6 +116,38 @@ function sharedConfig(
     // "key not found" warning. duxt's OWN missing keys still warn, which a
     // global `missingWarn: false` would have silenced along with them.
     lookup: (key) => (i18n.te(key) ? i18n.t(key) : undefined),
-    cache: createDuxtConfigCache()
+    cache: serverConfig?.cache ?? createDuxtConfigCache()
   };
+}
+
+/**
+ * The merge and the cache a production server shares between its requests.
+ *
+ * The cache answers from what it resolved for the merged config it last saw,
+ * and starts over when handed another, so sharing it needs a merged config
+ * that stays the SAME OBJECT while app.config stays the same. Equality is
+ * decided on the serialised app.config, never on identity, because every
+ * request's copy is a new object: a request whose config a plugin changed gets
+ * a merge of its own, and the cache starts over for it as it did before.
+ *
+ * Development keeps a cache per app, because app.config is hot-reloaded there.
+ */
+const serverConfig =
+  import.meta.server && !import.meta.dev
+    ? {
+        cache: createDuxtConfigCache(),
+        written: undefined as string | undefined,
+        merged: undefined as DuxtConfig | undefined
+      }
+    : undefined;
+
+function mergedConfig(written: unknown): DuxtConfig {
+  if (!serverConfig) return mergeDuxtConfig(written, duxtDefaults);
+
+  const json = JSON.stringify(written) ?? '';
+  if (!serverConfig.merged || serverConfig.written !== json) {
+    serverConfig.written = json;
+    serverConfig.merged = mergeDuxtConfig(written, duxtDefaults);
+  }
+  return serverConfig.merged;
 }

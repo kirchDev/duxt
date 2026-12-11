@@ -12,7 +12,8 @@
  *
  *  - the manifest is resolved for a locale ONCE. Sources do not depend on the
  *    page being read, only their display texts depend on the language;
- *  - the rest is resolved once per (locale, path) and shared by every caller;
+ *  - the rest is resolved once per (locale, path) and shared by every caller,
+ *    and a subtree an earlier position already resolved is reused, not walked;
  *  - a top-level key whose resolved value did not change between two paths
  *    keeps the SAME object, so a component reading only `sections` is not
  *    re-rendered because `footer` was rebuilt next to it.
@@ -49,6 +50,10 @@ export function createDuxtConfigCache(): DuxtConfigCache {
   const catalogues = new Map<string, unknown>();
   const sources = new Map<string, unknown>();
   const results = new Map<string, DuxtConfigResolved>();
+  // Per locale, every subtree already resolved, by identity. Two positions
+  // share all of the config but `navigation` and `sections`, and even those
+  // reuse most of their entries, so a new position walks only what is new.
+  const memos = new Map<string, WeakMap<object, unknown>>();
   const stable = new Map<
     string,
     Map<string, { json: string; value: unknown }>
@@ -65,6 +70,7 @@ export function createDuxtConfigCache(): DuxtConfigCache {
         sources.clear();
         results.clear();
         stable.clear();
+        memos.clear();
       }
 
       catalogues.set(locale, catalogue);
@@ -77,10 +83,13 @@ export function createDuxtConfigCache(): DuxtConfigCache {
         return hit;
       }
 
+      let memo = memos.get(locale);
+      if (!memo) memos.set(locale, (memo = new WeakMap()));
+
       if (!sources.has(locale)) {
         sources.set(
           locale,
-          resolveDuxtTexts(merged.resolvedSources ?? [], locale, lookup)
+          resolveDuxtTexts(merged.resolvedSources ?? [], locale, lookup, memo)
         );
       }
 
@@ -89,13 +98,16 @@ export function createDuxtConfigCache(): DuxtConfigCache {
       // itself is left out of the walk, because it was resolved above.
       const { resolvedSources: _resolvedSources, ...rest } =
         withGeneratedSections(merged, path) as unknown as Plain;
-      const texts = resolveDuxtTexts(rest, locale, lookup) as Plain;
+      const texts = resolveDuxtTexts(rest, locale, lookup, memo) as Plain;
 
       let previous = stable.get(locale);
       if (!previous) stable.set(locale, (previous = new Map()));
       for (const [key, value] of Object.entries(texts)) {
-        const json = JSON.stringify(value) ?? 'undefined';
         const known = previous.get(key);
+        // The memo hands back the very object for a subtree it has seen, and
+        // that is the common case; only a rebuilt one needs comparing.
+        if (known && known.value === value) continue;
+        const json = JSON.stringify(value) ?? 'undefined';
         if (known && known.json === json) texts[key] = known.value;
         else previous.set(key, { json, value });
       }
