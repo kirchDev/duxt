@@ -135,9 +135,9 @@ watch(
   }
 );
 
-// One tree instead of two lists: the sections become children of the entry
-// that stands for the documentation. See `buildSheetNavigation`. Without the
-// sections the edition being read does not have — see `sectionsInEdition`.
+// The navbar entries as links, plus only the sections no entry stands for —
+// see `buildSheetNavigation`. Without the sections the edition being read does
+// not have — see `sectionsInEdition`.
 const sheet = computed(() =>
   buildSheetNavigation(
     duxt.navigation,

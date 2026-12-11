@@ -108,7 +108,11 @@ onBeforeUnmount(() => clearTimeout(timer));
   >
     <span class="sr-only">{{ word }}</span>
 
-    <UiPopover v-if="$slots.default" :open="open" @update:open="dismiss">
+    <UiPopover
+      v-if="hasComparisonNote($slots.default?.())"
+      :open="open"
+      @update:open="dismiss"
+    >
       <!-- The dotted line says that there is more to read, as under a word.
            The click is taken before reka's own, which would close what
            pointing has just opened. -->
@@ -139,8 +143,11 @@ onBeforeUnmount(() => clearTimeout(timer));
         </div>
       </UiPopoverContent>
     </UiPopover>
-    <span v-else :class="[disc, mark.tone]" aria-hidden="true">
-      <Icon :name="mark.icon" class="size-4" />
-    </span>
+    <template v-else>
+      <span :class="[disc, mark.tone]" aria-hidden="true">
+        <Icon :name="mark.icon" class="size-4" />
+      </span>
+      <span v-if="$slots.default" class="ms-2"><slot /></span>
+    </template>
   </span>
 </template>
