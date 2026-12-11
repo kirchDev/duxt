@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
+import { JSDOM } from 'jsdom';
 import { expect, it, vi } from 'vitest';
 import type { Nuxt } from '@nuxt/schema';
 import redirects, { duxtRedirectTables } from '../modules/redirects';
@@ -211,7 +212,9 @@ it('preserves the query and fragment on a static section redirect', async () => 
   expect(route.contents).toContain(
     'http-equiv="refresh" content="0; url=/guides/start"'
   );
-  const script = /<script>([^<]+)<\/script>/.exec(route.contents)?.[1];
+  const script = new JSDOM(route.contents).window.document.querySelector(
+    'script'
+  )?.textContent;
   expect(script).toBeDefined();
   const replace = vi.fn();
   runInNewContext(script!, {
