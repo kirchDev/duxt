@@ -217,13 +217,20 @@ declare global {
     statusDefaults?: DuxtSourceStatusDefaultsInput;
     /**
      * Discover release tags to publish as versions, beside or instead of
-     * `refs`: every release, or the newest one per minor or major line. An
-     * explicit ref still overrides a discovered tag's label, lifecycle, default
-     * and locales. Pre-releases are left out unless asked for.
+     * `refs`: every release, or the newest one per minor or major line, or per
+     * SemVer `line` — a major from 1.0 on, a minor before it. An explicit ref
+     * still overrides a discovered tag's label, lifecycle, default and locales.
+     * Pre-releases are left out unless asked for.
      */
     releases?: {
-      select: 'all' | 'minor' | 'major';
+      select: 'all' | 'minor' | 'major' | 'line';
       prereleases?: boolean;
+      /**
+       * The label, and so the URL segment, of each line, with `{line}` for
+       * `2` or `0.6`. `'{line}.x'` under `line`; the tag under `minor` and
+       * `major`. Not with `all`, which has no lines.
+       */
+      label?: string;
     };
     /**
      * The one package whose tags this source publishes, in a repository that
