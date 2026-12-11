@@ -65,10 +65,10 @@ export default defineAppConfig({
     // the layer; this site turns it on so the route is exercised.
     feed: { path: '/adr', title: 'duxt — decisions' },
 
-    // Nobody needs the decisions to use duxt, so they stand with the other
-    // pages about the project. A release without that section shows them on
-    // their own.
-    decisionLog: { section: 'about' },
+    // Nobody needs the decisions to use duxt; they are read by whoever changes
+    // it, so they stand with the maintainer pages. A release without that
+    // section shows them on their own.
+    decisionLog: { section: 'contributing' },
 
     // Written out in full, both entries: `mergeDuxtConfig` REPLACES an array
     // rather than merging into it, so naming `navigation` at all means naming
@@ -327,7 +327,7 @@ export default defineAppConfig({
         to: '/reference',
         icon: 'lucide:list'
       },
-      // The project itself comes last, its decisions included (`decisionLog`).
+      // The project itself comes last.
       {
         label: {
           'en-GB': 'About duxt',
@@ -339,6 +339,7 @@ export default defineAppConfig({
         to: '/about',
         icon: 'lucide:heart'
       },
+      // The maintainer pages, the decisions included (`decisionLog`).
       {
         label: {
           'en-GB': 'Contributing',

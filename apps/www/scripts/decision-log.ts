@@ -2,7 +2,7 @@
  * #265 on the built site: an `adr` folder is one entry that opens its log.
  *
  * Read from the `/checkout` edition, the working tree, whose log is
- * `docs/99.adr/index.md`. The site places it in "About duxt"; the other ways to
+ * `docs/99.adr/index.md`. The site places it in "Contributing"; the other ways to
  * place or list it come from the fixture layer (`sidebar-modes.ts`).
  */
 import assert from 'node:assert/strict';
@@ -10,7 +10,7 @@ import type { Page } from 'playwright-core';
 import { hydrated } from './browser.ts';
 
 const LOG = '/checkout/adr';
-const HOME = '/checkout/about';
+const HOME = '/checkout/contributing';
 const RECORD = `${LOG}/0001-build-duxt-as-a-layer-carrying-a-module`;
 /** The log's name, as the entry and as the page, per locale segment. */
 const NAMES = {
@@ -86,9 +86,9 @@ export async function checkDecisionLog(page: Page, origin: string) {
 
   // The released docs draw the same entry, also the releases before #265,
   // whose log is a page inside the folder.
-  await open('/about/credits');
+  await open('/contributing/repository');
   const released = page.locator(
-    '[data-duxt-sidebar-group="/about"] a[href^="/adr"]'
+    '[data-duxt-sidebar-group="/contributing"] a[href^="/adr"]'
   );
   assert.deepEqual(
     (await released.allInnerTexts()).map((name) => name.trim()),
@@ -97,7 +97,9 @@ export async function checkDecisionLog(page: Page, origin: string) {
   await released.click();
   await page.waitForURL((url) => url.pathname.startsWith('/adr'));
   await page
-    .locator('[data-duxt-sidebar-group="/about"] a[href="/adr"][aria-current]')
+    .locator(
+      '[data-duxt-sidebar-group="/contributing"] a[href="/adr"][aria-current]'
+    )
     .waitFor();
   assert.equal(await released.count(), 1);
 
