@@ -59,7 +59,7 @@ watch(
 
     <!-- The fixed link block that belongs on every page, configured once. -->
     <nav
-      v-if="duxt.aside?.links?.length"
+      v-if="!inline && duxt.aside?.links?.length"
       :aria-label="duxt.aside.title ?? 'Community'"
     >
       <p class="mb-3 font-medium">{{ duxt.aside.title ?? 'Community' }}</p>

@@ -104,7 +104,7 @@ const measure = computed(() =>
       </header>
 
       <DuxtToc
-        v-if="comparison && column"
+        v-if="comparison && outline.length"
         :links="outline"
         inline
         class="mb-8"
@@ -125,6 +125,12 @@ const measure = computed(() =>
       <DuxtPageNav v-if="controls.prevNext" :path="path" />
 
       <DuxtPageFeedback v-if="controls.feedback" />
+
+      <DuxtToc
+        v-if="comparison && duxt.aside?.links?.length"
+        :links="[]"
+        class="mt-8"
+      />
 
       <DuxtPageInfo
         v-if="(comparison || !column) && controls.pageInfo"
