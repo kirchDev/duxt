@@ -80,11 +80,10 @@ export async function duxtReport(
     true
   );
   const sectionTargets = rows ? sectionRedirects(rows, sources, [], []) : {};
-  const cached = rows?.filter(
-    (page) => !isNavigationMeta(page.path) && !sectionTargets[page.path]
-  );
+  const cached = rows?.filter((page) => !isNavigationMeta(page.path));
+  const documents = cached?.filter((page) => !sectionTargets[page.path]);
 
-  const pages = cached?.map((entry) => {
+  const pages = documents?.map((entry) => {
     const collected: Collected = {
       anchors: new Set<string>(),
       links: [],
