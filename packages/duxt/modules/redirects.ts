@@ -175,7 +175,10 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
     };
 
     if (!pages?.length) return;
-    configured = { pages, reserved };
+    // Kept until the prerender ends, so only what the rules read: the parsed
+    // pages themselves came to about 600 MB of heap on duxt.app, held through
+    // the server bundle that follows the prerender.
+    configured = { pages: redirectSourcePages(pages), reserved };
 
     const sets = pageRedirectRuleSets(
       pages,
@@ -369,6 +372,20 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
       }
     );
   });
+}
+
+/** Of each page, only what `pageRedirectRuleSets` reads. */
+export function redirectSourcePages(
+  pages: Parameters<typeof pageRedirectRuleSets>[0]
+): Parameters<typeof pageRedirectRuleSets>[0] {
+  return pages.map(({ path, collection, content }) => ({
+    path,
+    collection,
+    content:
+      content.redirectFrom === undefined
+        ? {}
+        : { redirectFrom: content.redirectFrom }
+  }));
 }
 
 /** The component Nuxt gives the page it adds for a redirect route rule. */

@@ -19,6 +19,7 @@ import {
   servedRoutes,
   withdrawRedirects,
   withoutRedirectStubs,
+  redirectSourcePages,
   nitroEnvs,
   redirectRules
 } from '../modules/redirects';
@@ -290,6 +291,34 @@ describe('withdrawRedirects', () => {
       '/kept': { redirect: { to: '/php/kept', statusCode: 301 } }
     });
     expect(runtime).toEqual({ '/late': { cache: false } });
+  });
+});
+
+describe('redirectSourcePages', () => {
+  it('keeps what the rules read and drops the rest of each page', () => {
+    const sources = [{ collection: 'docs', prefix: '', edition: undefined }];
+    const pages = [
+      {
+        path: '/new',
+        collection: 'docs',
+        content: {
+          redirectFrom: ['/old'],
+          body: { type: 'minimark', value: [['p', {}, 'text']] },
+          title: 'New'
+        }
+      },
+      { path: '/other', collection: 'docs', content: { title: 'Other' } }
+    ];
+
+    const slim = redirectSourcePages(pages);
+
+    expect(slim).toEqual([
+      { path: '/new', collection: 'docs', content: { redirectFrom: ['/old'] } },
+      { path: '/other', collection: 'docs', content: {} }
+    ]);
+    expect(pageRedirectRuleSets(slim, sources, [], ['de-DE'])).toEqual(
+      pageRedirectRuleSets(pages, sources, [], ['de-DE'])
+    );
   });
 });
 
