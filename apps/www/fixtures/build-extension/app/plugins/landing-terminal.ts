@@ -30,7 +30,7 @@ export default defineNuxtPlugin({
               { confirm: 'Use them?', answer: true }
             ]
           },
-          { label: 'Guide', to: '/getting-started/introduction' },
+          { label: 'Guide', to: '/getting-started/installation' },
           { label: 'Recording', cast: '/demo/terminal.cast', speed: 2 }
         ]
       },

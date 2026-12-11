@@ -339,9 +339,9 @@ try {
   // A moved page: only the server knows where `/getting-started` went.
   await page.getByRole('link', { name: 'Open docs', exact: true }).click();
   await page
-    .getByRole('heading', { name: 'Introduction', exact: true })
+    .getByRole('heading', { name: 'Installation', exact: true })
     .waitFor();
-  assert.equal(new URL(page.url()).pathname, '/getting-started/introduction');
+  assert.equal(new URL(page.url()).pathname, '/getting-started/installation');
   assert.equal(
     await page.locator('[data-page-type-layout="fixture"]').count(),
     0
