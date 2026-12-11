@@ -1,5 +1,30 @@
 # Changelog
 
+## [v0.18.0](https://github.com/kirchDev/duxt/compare/duxt@v0.17.1...duxt@v0.18.0) (2026-12-11)
+
+### Features
+
+- include machine-readable files in static exports (#324) ([d8156d9](https://github.com/kirchDev/duxt/commit/d8156d9dfad768dab1c43083dc130ee0e7280f8d))
+- **content:** support opt-in math in Markdown (#330) ([c096904](https://github.com/kirchDev/duxt/commit/c096904150d61c57e08f699237f3ef548498d389))
+- **content:** add an unknown comparison answer (#328) ([c9d62bf](https://github.com/kirchDev/duxt/commit/c9d62bfe732e391cc7934a3621e8655cd80f3396))
+
+### Bug Fixes
+
+- **content:** mark callouts as notes instead of alerts ([32d0294](https://github.com/kirchDev/duxt/commit/32d02949a6af346c3af1a0f6405d9661e52e5f3b))
+- **cli:** link the cache tools to the new caching page ([c81c022](https://github.com/kirchDev/duxt/commit/c81c022f748d318c065cf68017627d36a7b5a4fb))
+- **deps:** bump the npm-minor-patch group across 1 directory with 13 updates (#339) ([c0d97b6](https://github.com/kirchDev/duxt/commit/c0d97b68b29f93c733f289e1285cf4c1a44ebf9e))
+- **navigation:** keep short edition labels on one line (#332) ([828d5b0](https://github.com/kirchDev/duxt/commit/828d5b03ed15dfe8426284ddbd41289e645242f3))
+- **comparison:** improve dark mode contrast and square the highlight frame (#325) ([e633ef7](https://github.com/kirchDev/duxt/commit/e633ef735e943acee0879a912e67c8f8141b8c55))
+- **sources:** group local checkouts with releases in editions (#333) ([c30e7fb](https://github.com/kirchDev/duxt/commit/c30e7fbdbdd810fa823ce96dfb60af5c8f7428f4))
+- **layout:** move page info below docs without an aside (#336) ([00b6055](https://github.com/kirchDev/duxt/commit/00b605571da1cff2c566b4a8a1a1fc3e6d8e0031))
+- **navigation:** balance desktop sidebar spacing (#334) ([100067a](https://github.com/kirchDev/duxt/commit/100067a5e828d0f409f5a3e6ce9b105d9a3a1cbd))
+- stabilize interactive CI and failed-job reruns (#337) ([8041174](https://github.com/kirchDev/duxt/commit/8041174a6eae574dc000347395006f56f5a8c82f))
+- **navigation:** keep edition switches in the sidebar (#331) ([1401ea8](https://github.com/kirchDev/duxt/commit/1401ea81383c60cb495fb0fcf7500096446e4850))
+- reduce first-byte latency on Worker routes (#326) ([b794bb2](https://github.com/kirchDev/duxt/commit/b794bb2e914abe0d203f7c83b5de87a1057b811b))
+- **prerender:** prerender documentation for every edition (#322) ([3f0b27e](https://github.com/kirchDev/duxt/commit/3f0b27e0446fa0cbde6640b16f4965bd85db2a76))
+- **content:** size Mermaid diagrams to their column (#329) ([f35ff27](https://github.com/kirchDev/duxt/commit/f35ff2705edb815daf2cb922597d40c0b672568f))
+- **navigation:** skip duplicate section index links (#327) ([2140444](https://github.com/kirchDev/duxt/commit/21404444a7e25ab9049d54376cc7871e3c25ce6e))
+
 ## [v0.17.1](https://github.com/kirchDev/duxt/compare/duxt@v0.17.0...duxt@v0.17.1) (2026-12-08)
 
 ### Bug Fixes
