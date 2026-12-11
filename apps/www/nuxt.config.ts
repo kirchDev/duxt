@@ -282,6 +282,17 @@ const movedDemoRoutes = Object.fromEntries(
   )
 );
 
+// The retired Guides section started with the multi-repository guide.
+const retiredGuideRoutes = Object.fromEntries(
+  ROUTE_LOCALES.map((locale) => [
+    `${locale}/guides`,
+    {
+      redirect: { to: `${locale}/sources/sources`, statusCode: 301 },
+      ...(cloudflare ? { prerender: false } : {})
+    }
+  ])
+);
+
 export default defineNuxtConfig({
   // A production build beside a prepared `.nuxt` moves its build directory
   // into `node_modules/.cache`, and the offline gate's dependencies are mounted
@@ -427,21 +438,24 @@ export default defineNuxtConfig({
    */
   routeRules: {
     ...movedDemoRoutes,
-    ...Object.fromEntries(
-      ROUTE_LOCALES.map((locale) => [
-        `${locale}/guides`,
-        {
-          // The old Guides section started with the multi-repository guide.
-          redirect: { to: `${locale}/sources/sources`, statusCode: 301 },
-          prerender: false
-        }
-      ])
-    ),
+    ...retiredGuideRoutes,
     ...(cloudflare
       ? {
           '/**': { prerender: true }
         }
       : {})
+  },
+
+  hooks: {
+    'nitro:init'(nitro) {
+      if (!nitro.options.static) return;
+      nitro.hooks.hook('prerender:routes', (routes) => {
+        for (const [from, { redirect }] of Object.entries(retiredGuideRoutes)) {
+          routes.add(from);
+          routes.add(redirect.to);
+        }
+      });
+    }
   },
 
   /**

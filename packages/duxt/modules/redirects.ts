@@ -10,7 +10,7 @@ import { resolveLatestRefs } from '../build/sources/sources-git';
 import { readContentCache } from '../build/content/content-cache';
 import { sectionRedirects } from '../build/content/section-redirects';
 import { isNavigationMeta } from '../build/content/navigation-meta';
-import { splitLocalePath } from '../app/utils/locale-path';
+import { localeCodesOf, splitLocalePath } from '../app/utils/locale-path';
 import {
   editionRedirectRules,
   recordEditions,
@@ -192,9 +192,27 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
       | { strategy?: string; defaultLocale?: string }
       | undefined;
     const sectionLocales =
-      i18n?.strategy === 'no_prefix' ? [] : localeSegments(nuxt);
-    if (i18n?.strategy === 'prefix_and_default' && i18n.defaultLocale)
-      sectionLocales.push(i18n.defaultLocale);
+      i18n?.strategy === 'no_prefix'
+        ? []
+        : [
+            ...new Set(
+              nuxt.options._layers.flatMap(({ config }) =>
+                localeCodesOf(
+                  (
+                    config as {
+                      i18n?: { locales?: (string | { code: string })[] };
+                    }
+                  ).i18n?.locales
+                )
+              )
+            )
+          ].filter(
+            (code) =>
+              (!config?.locales || config.locales.includes(code)) &&
+              (code !== i18n?.defaultLocale ||
+                i18n?.strategy === 'prefix' ||
+                i18n?.strategy === 'prefix_and_default')
+          );
     for (const [path, to] of Object.entries(
       sectionRedirects(cached, sources, editions, sectionLocales)
     )) {
