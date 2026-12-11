@@ -688,6 +688,37 @@ export async function verifyWorkerEntry(entry: URL): Promise<void> {
   }
 }
 
+/** A request to a Worker-only endpoint forces Nitro to load in workerd. */
+export async function verifyWorkerRequest(configPath: string): Promise<void> {
+  const { createTestHarness } = await import('wrangler');
+  const server = createTestHarness({ workers: [{ configPath }] });
+  const path = '/demo/echo';
+  const probe = 'worker-startup';
+
+  try {
+    await server.listen();
+    const response = await server.fetch(`${path}?probe=${probe}`, {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(30_000)
+    });
+    if (response.status !== 200)
+      throw new Error(
+        `The Worker first request returned HTTP ${response.status}.`
+      );
+
+    const echo = (await response.json()) as {
+      path?: string;
+      query?: { probe?: string };
+    } | null;
+    if (echo?.path !== path || echo.query?.probe !== probe)
+      throw new Error(
+        'The Worker first request did not reach the echo handler.'
+      );
+  } finally {
+    await server.close();
+  }
+}
+
 async function main(): Promise<void> {
   const output = fileURLToPath(new URL('../.output/', import.meta.url));
 
@@ -715,10 +746,15 @@ async function main(): Promise<void> {
     );
   }
 
-  if (preset === 'cloudflare-module')
+  if (preset === 'cloudflare-module') {
     await verifyWorkerEntry(
       new URL('../.output/server/index.mjs', import.meta.url)
     );
+    await verifyWorkerRequest(
+      fileURLToPath(new URL('../wrangler.jsonc', import.meta.url))
+    );
+    console.log('The Cloudflare Worker answered its first request in workerd.');
+  }
 
   const handlers = readHandlerRoutes(join(output, 'server'));
   const findings = [
