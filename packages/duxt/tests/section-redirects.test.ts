@@ -17,7 +17,8 @@ function page(
 
 it('opens the first navigable page of a versioned folder, through nested folders', () => {
   const overview = {
-    rawbody: 'A short introduction.\n\n::page-cards\n::\n'
+    rawbody:
+      'A short introduction.\n\nA note on the order.\n\n::page-cards\n::\n'
   };
   const pages = [
     page('/v0.5/guides', '3.guides/index', overview),

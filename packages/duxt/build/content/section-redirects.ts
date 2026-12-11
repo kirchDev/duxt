@@ -31,12 +31,13 @@ function isOverview(page: CachedPage) {
   const cards = /^::page-cards(?:[[{][^\n]*)?\s*\n::$/;
   const links =
     /^(?:\s*[-*+] |\s*\d+\. )\[[^\]]+\]\((?![a-z]+:|\/\/)[^)]+\)\s*$/i;
-  // Legacy PageCards indexes can have a short introduction above the grid.
-  // Headed sections and other blocks are authored content in their own right.
+  // Legacy PageCards indexes can introduce the grid in prose. Sections,
+  // code blocks and other components carry content of their own.
   return (
-    (blocks.length <= 2 &&
-      cards.test(blocks.at(-1)!) &&
-      (blocks.length === 1 || !/^[#>:|`]|^\s*[-*+] /m.test(blocks[0]!))) ||
+    (cards.test(blocks.at(-1)!) &&
+      blocks
+        .slice(0, -1)
+        .every((block) => !/^(?:[#>:|`]|\s*[-*+] |\s*\d+\. )/m.test(block))) ||
     (body.length > 0 &&
       body
         .split('\n')
