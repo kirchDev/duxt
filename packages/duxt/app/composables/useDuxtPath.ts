@@ -1,5 +1,3 @@
-import { createDuxtLinkShare, prerenderShares } from '../utils/prerender/share';
-
 /**
  * The path the DOCUMENTATION is at, as opposed to the one the browser shows.
  *
@@ -36,9 +34,6 @@ export function useDuxtRouterPath() {
   );
 }
 
-/** The prerender's links, shared by all its pages — see `prerender/share.ts`. */
-let prerenderLinks: ReturnType<typeof createDuxtLinkShare> | undefined;
-
 /**
  * The counterpart: a documentation path, written back out as a link the
  * current locale can be reached at.
@@ -60,32 +55,15 @@ export function useDuxtLink() {
    * front, as it does for every other page. The layer drops those routes for
    * its own redirects (`withoutRedirectStubs`); a site's own rules keep them.
    */
-  const resolve = (path: string) => {
+  const localise = (path: string) => {
+    if (route.meta.duxtFeedLocale && path === contentPath.value)
+      return route.path;
+
     const localised = localePath(path);
     const root = localePath('/').replace(/\/$/, '');
     if (localised !== path || !root || isInside(path, root)) return localised;
 
     return router.resolve(`${root}${path}`).name ? path : `${root}${path}`;
-  };
-
-  // Every page links the whole navigation, and resolving a link scans the
-  // route table: the prerender answers each once. Keyed by what the answer
-  // depends on — the host, and the ROUTING locale `localePath` uses, which is
-  // not `useI18n()`'s in a component with an `<i18n>` block of its own.
-  const links = prerenderShares()
-    ? (prerenderLinks ??= createDuxtLinkShare())
-    : undefined;
-  const host = links ? useRequestURL().host : '';
-  const routing = links
-    ? (useNuxtApp().$i18n as unknown as { locale: { value: string } })
-    : undefined;
-
-  const localise = (path: string) => {
-    if (route.meta.duxtFeedLocale && path === contentPath.value)
-      return route.path;
-    if (!links || !routing) return resolve(path);
-
-    return links(host, routing.locale.value, path, () => resolve(path));
   };
 
   return (to?: string) => {

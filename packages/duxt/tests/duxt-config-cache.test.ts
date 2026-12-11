@@ -133,22 +133,6 @@ describe('createDuxtConfigCache', () => {
     expect(versioned.sections).not.toBe(guides.sections);
   });
 
-  it('walks only what a new position adds, for an immutable config', () => {
-    const cache = createDuxtConfigCache({ immutable: true });
-    const asked: string[] = [];
-    const lookup = (key: string) => (asked.push(key), lookupFor('en-GB')(key));
-    const guides = cache.resolve(config, '/guides', 'en-GB', lookup);
-    asked.length = 0;
-    const versioned = cache.resolve(config, '/v1/guides', 'en-GB', lookup);
-
-    // The written entries are the same objects in both rows; only the
-    // generated changelog entry, rebuilt for v1, is resolved again.
-    expect(versioned.sections?.[0]).toBe(guides.sections?.[0]);
-    expect(asked).not.toContain('nav.guides');
-    expect(asked).not.toContain('footer.copyright');
-    expect(asked).toContain('nav.changelog');
-  });
-
   it('starts over when the locale catalogue changes', () => {
     const cache = createDuxtConfigCache();
     const before = cache.resolve(

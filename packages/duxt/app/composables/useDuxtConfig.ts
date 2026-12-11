@@ -1,10 +1,5 @@
 import type { ComputedRef } from 'vue';
 import { createDuxtConfigCache } from '../utils/duxt-config-cache';
-import {
-  createDuxtConfigShare,
-  duxtFingerprint,
-  prerenderShares
-} from '../utils/prerender/share';
 
 /**
  * The layer's config, with the consumer's app.config merged over it and every
@@ -32,12 +27,6 @@ import {
  * follows its OWN route: the header and the page see a navigation at different
  * moments, and a shared path would hand one of them the other's position. See
  * `duxt-config-cache.ts` for what was measured.
- *
- * IN THE PRERENDER, ONE FOR ALL PAGES. Nuxt gives every server render its own
- * deep copy of app.config, so a cache on the request started empty on every
- * page, and resolving the same sources again was about a quarter of every
- * prerendered page. Only the prerender shares it — `prerender/share.ts` says
- * why a live server must not.
  */
 export function useDuxtConfig(): DuxtConfigResolved {
   const nuxtApp = useNuxtApp() as ReturnType<typeof useNuxtApp> & {
@@ -96,10 +85,6 @@ function sharedConfig(
   nuxtApp: ReturnType<typeof useNuxtApp>
 ): DuxtSharedConfig {
   const appConfig = useAppConfig();
-  const share = prerenderShares()
-    ? (prerenderConfig ??= createDuxtConfigShare())
-    : undefined;
-  let pageConfig: DuxtConfig | undefined;
   const i18n = nuxtApp.$i18n as unknown as {
     t: (key: string) => string;
     te: (key: string) => boolean;
@@ -107,35 +92,38 @@ function sharedConfig(
     messages?: { value?: Record<string, unknown> };
   };
 
+  let merged: DuxtConfig | undefined;
+
   return {
     // Tracked in development, where app.config is hot-reloaded in place.
     // Production never changes it, and walking it through the reactive proxy
     // costs every read a tracking step for nothing.
     //
-    // In the prerender a page reads its app.config ONCE, as production does in
-    // the browser. A computed is evaluated again on the server after any
-    // reactive write at all, and comparing the config with the shared one on
-    // every evaluation cost a third of the render.
-    merged: computed(() => {
-      const written = import.meta.dev ? appConfig.duxt : toRaw(appConfig).duxt;
-      if (!share) return mergeDuxtConfig(written, duxtDefaults);
-      return (pageConfig ??= share.merged(written));
-    }),
+    // And MERGED ONCE per app in production. The browser already did, because
+    // an untracked computed never runs again. A server render did not: Vue
+    // evaluates a computed again during SSR after any reactive write anywhere,
+    // and every evaluation built a new merged object, so the cache below saw a
+    // new config each time and resolved all of it again — two fifths of every
+    // prerendered page. Whether a server render saw a change to app.config
+    // made halfway through depended on such an unrelated write; now it does
+    // not, as in the browser.
+    merged: computed(() =>
+      import.meta.dev
+        ? mergeDuxtConfig(appConfig.duxt, duxtDefaults)
+        : (merged ??= mergeDuxtConfig(toRaw(appConfig).duxt, duxtDefaults))
+    ),
     locale: computed(() => i18n.locale.value),
     // A token for the locale's messages, so a lazily loaded catalogue
     // re-resolves the texts. Serialised rather than compared by identity:
     // i18n MERGES a loaded file into the existing object. Only runs when a
     // message actually changes, because the serialisation tracks every one.
-    // A message may be a function, which plain JSON would drop.
     catalogue: computed(() =>
-      duxtFingerprint(i18n.messages?.value?.[i18n.locale.value] ?? null)
+      JSON.stringify(i18n.messages?.value?.[i18n.locale.value] ?? null)
     ),
     // `te` first, so a literal never reaches `t` and never produces a
     // "key not found" warning. duxt's OWN missing keys still warn, which a
     // global `missingWarn: false` would have silenced along with them.
     lookup: (key) => (i18n.te(key) ? i18n.t(key) : undefined),
-    cache: share?.cache ?? createDuxtConfigCache()
+    cache: createDuxtConfigCache()
   };
 }
-
-let prerenderConfig: ReturnType<typeof createDuxtConfigShare> | undefined;

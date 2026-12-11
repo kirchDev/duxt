@@ -22,7 +22,6 @@
  */
 import { resolveDuxtTexts, type DuxtTextLookup } from './duxt-text';
 import { withGeneratedSections } from './generated-sections';
-import { deepFreeze } from './prerender/freeze';
 
 type Plain = Record<string, unknown>;
 
@@ -40,20 +39,7 @@ export interface DuxtConfigCache {
   ): DuxtConfigResolved;
 }
 
-export interface DuxtConfigCacheOptions {
-  /**
-   * The merged configs this cache is handed never change in place: the
-   * prerender's frozen copy (`prerender/share.ts`). Only then may a subtree be
-   * answered by identity, because Nuxt's `updateAppConfig` edits app.config
-   * in place and a reused answer would keep the old text. Every answer is
-   * then frozen too, since it is handed to later pages as well.
-   */
-  immutable?: boolean;
-}
-
-export function createDuxtConfigCache(
-  options: DuxtConfigCacheOptions = {}
-): DuxtConfigCache {
+export function createDuxtConfigCache(): DuxtConfigCache {
   // Everything below is valid for ONE merged config. A new one — a hot reload
   // of app.config in development — starts over.
   // The locale's message catalogue is part of the answer too: i18n loads a
@@ -63,13 +49,6 @@ export function createDuxtConfigCache(
   const catalogues = new Map<string, unknown>();
   const sources = new Map<string, unknown>();
   const results = new Map<string, DuxtConfigResolved>();
-  // Per locale, every subtree already resolved, by identity — for an immutable
-  // config only. Two positions share all of it but `navigation` and
-  // `sections`, and even those reuse most of their entries, so a new position
-  // walks only what is new.
-  const memos = new Map<string, WeakMap<object, unknown>>();
-  const finish = <T>(value: T): T =>
-    options.immutable ? deepFreeze(value) : value;
   const stable = new Map<
     string,
     Map<string, { json: string; value: unknown }>
@@ -86,7 +65,6 @@ export function createDuxtConfigCache(
         sources.clear();
         results.clear();
         stable.clear();
-        memos.clear();
       }
 
       catalogues.set(locale, catalogue);
@@ -99,15 +77,10 @@ export function createDuxtConfigCache(
         return hit;
       }
 
-      let memo = memos.get(locale);
-      if (!memo && options.immutable) memos.set(locale, (memo = new WeakMap()));
-
       if (!sources.has(locale)) {
         sources.set(
           locale,
-          finish(
-            resolveDuxtTexts(merged.resolvedSources ?? [], locale, lookup, memo)
-          )
+          resolveDuxtTexts(merged.resolvedSources ?? [], locale, lookup)
         );
       }
 
@@ -116,26 +89,23 @@ export function createDuxtConfigCache(
       // itself is left out of the walk, because it was resolved above.
       const { resolvedSources: _resolvedSources, ...rest } =
         withGeneratedSections(merged, path) as unknown as Plain;
-      const texts = resolveDuxtTexts(rest, locale, lookup, memo) as Plain;
+      const texts = resolveDuxtTexts(rest, locale, lookup) as Plain;
 
       let previous = stable.get(locale);
       if (!previous) stable.set(locale, (previous = new Map()));
       for (const [key, value] of Object.entries(texts)) {
-        const known = previous.get(key);
-        // The memo hands back the very object for a subtree it has seen, and
-        // that is the common case; only a rebuilt one needs comparing.
-        if (known && known.value === value) continue;
         const json = JSON.stringify(value) ?? 'undefined';
+        const known = previous.get(key);
         if (known && known.json === json) texts[key] = known.value;
         else previous.set(key, { json, value });
       }
 
-      const result = finish({
+      const result = {
         ...texts,
         ...('resolvedSources' in merged
           ? { resolvedSources: sources.get(locale) }
           : {})
-      }) as DuxtConfigResolved;
+      } as DuxtConfigResolved;
 
       results.set(id, result);
       if (results.size > LIMIT) {

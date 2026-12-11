@@ -159,48 +159,35 @@ function resolveTerminalSteps(
   });
 }
 
-/**
- * The same, over a whole config tree: only the keys above are touched.
- *
- * `memo` remembers every object and list already resolved, by identity, so a
- * subtree met again — the same object under a new parent — is answered rather
- * than walked. It holds for one locale and one lookup only: the caller keeps
- * one per locale and drops it whenever the catalogue or the tree changes, and
- * the tree must not be mutated in between.
- */
+/** The same, over a whole config tree: only the keys above are touched. */
 export function resolveDuxtTexts<T>(
   node: T,
   locale: string,
-  lookup: DuxtTextLookup,
-  memo?: WeakMap<object, unknown>
+  lookup: DuxtTextLookup
 ): T {
-  if (!node || typeof node !== 'object') return node;
-
-  const known = memo?.get(node);
-  if (known !== undefined) return known as T;
-
-  let result: unknown;
   if (Array.isArray(node)) {
-    result = node.map((entry) => resolveDuxtTexts(entry, locale, lookup, memo));
-  } else {
-    const fields: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(node)) {
-      if (key === 'terminal' && Array.isArray(value)) {
-        fields[key] = resolveTerminalSteps(value, locale, lookup);
-        continue;
-      }
-
-      // A text key may carry a structure instead — `badge` takes either a text
-      // or a whole badge — so the value decides, not the key alone.
-      fields[key] =
-        TEXT_KEYS.has(key) && isTextValue(value)
-          ? resolveDuxtText(value, locale, lookup)
-          : resolveDuxtTexts(value, locale, lookup, memo);
-    }
-    result = fields;
+    return node.map((entry) =>
+      resolveDuxtTexts(entry, locale, lookup)
+    ) as unknown as T;
   }
 
-  memo?.set(node, result);
+  if (!node || typeof node !== 'object') return node;
+
+  const result: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(node)) {
+    if (key === 'terminal' && Array.isArray(value)) {
+      result[key] = resolveTerminalSteps(value, locale, lookup);
+      continue;
+    }
+
+    // A text key may carry a structure instead — `badge` takes either a text or
+    // a whole badge — so the value decides, not the key alone.
+    result[key] =
+      TEXT_KEYS.has(key) && isTextValue(value)
+        ? resolveDuxtText(value, locale, lookup)
+        : resolveDuxtTexts(value, locale, lookup);
+  }
+
   return result as T;
 }
 
