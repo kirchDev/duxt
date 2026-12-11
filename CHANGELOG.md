@@ -1,5 +1,27 @@
 # Changelog
 
+## [v0.19.0](https://github.com/kirchDev/duxt/compare/duxt@v0.18.0...duxt@v0.19.0) (2026-12-11)
+
+### Features
+
+- add sectioned comparison pages ([63e488e](https://github.com/kirchDev/duxt/commit/63e488eef778aa208411481acffaa8bd4b1475b2))
+- open documentation sections at their first page ([4dee4a6](https://github.com/kirchDev/duxt/commit/4dee4a6eb2fb53e8b211bd63903801320b00e6e3))
+
+### Bug Fixes
+
+- **navigation:** open the docs from the mobile sheet instead of listing them ([927749f](https://github.com/kirchDev/duxt/commit/927749f4ff996295fd8cf34fa52bf8323aedd643))
+- **navigation:** stop the sidebar tree from scrolling sideways ([1714ee6](https://github.com/kirchDev/duxt/commit/1714ee6d8f8c3d78668996c41b0570fab922dbf9))
+- show source-only comparison answers inline ([9854dc3](https://github.com/kirchDev/duxt/commit/9854dc303834638ce75dbce184301cceec764e21))
+- honor authored and localized section routes ([dd89168](https://github.com/kirchDev/duxt/commit/dd8916817f6f7ffe375233144823d90713eafdf9))
+- preserve report notes and await section layout changes ([0fd94fe](https://github.com/kirchDev/duxt/commit/0fd94fef6113bdda24c0fd9d31b2679f0eff874f))
+- trim trailing link slashes in linear time ([4540dcc](https://github.com/kirchDev/duxt/commit/4540dcc102f31b2e24c8fb9b558e656e5a1c0087))
+- redirect legacy section indexes with introductory prose ([7d09494](https://github.com/kirchDev/duxt/commit/7d09494f825ad05a3a1498eb3dd8a5ca99995ad1))
+- validate links at their section destination ([4cb4cd2](https://github.com/kirchDev/duxt/commit/4cb4cd22993d597bcd8670fbdfc04a77451ec0ae))
+- export sections only for configured locales ([f6190c8](https://github.com/kirchDev/duxt/commit/f6190c8b433309a69ad9a33492dc9df214997e7e))
+- respect locale routing in section exports ([86c6384](https://github.com/kirchDev/duxt/commit/86c638481eff2969af2866231f4baf42e7b05f41))
+- **prerender:** keep the deploy build within its heap after the prerender ([cc6c152](https://github.com/kirchDev/duxt/commit/cc6c15259110c3cdf97323586f10ba7c18864720))
+- **prerender:** stop the deploy build from stalling in the prerender ([231a209](https://github.com/kirchDev/duxt/commit/231a209c13a976300dc55c7f832b031a9dda36f8))
+
 ## [v0.18.0](https://github.com/kirchDev/duxt/compare/duxt@v0.17.1...duxt@v0.18.0) (2026-12-11)
 
 ### Features
