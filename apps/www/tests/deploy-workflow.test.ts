@@ -43,6 +43,7 @@ interface Job {
   outputs?: Record<string, string>;
   concurrency?: { group: string; 'cancel-in-progress': boolean };
   environment?: { name: string } | string;
+  'timeout-minutes'?: number;
   steps: Step[];
 }
 
@@ -244,6 +245,21 @@ describe('deploy publication', () => {
     // not even start while an older publication is uploading — which is the
     // delay #46 is about.
     expect(workflow.concurrency).toBeUndefined();
+  });
+});
+
+describe('deploy time limit', () => {
+  it('stops a stuck build long before the runner gives up after six hours', () => {
+    // Without a limit a prerender that stopped making progress ran for hours
+    // and was cancelled by hand. The limit is well above a normal build, so
+    // only a stuck one reaches it.
+    expect(build()['timeout-minutes']).toBeGreaterThanOrEqual(60);
+    expect(build()['timeout-minutes']).toBeLessThanOrEqual(120);
+  });
+
+  it('stops a stuck upload as well', () => {
+    expect(publish()['timeout-minutes']).toBeGreaterThan(0);
+    expect(publish()['timeout-minutes']).toBeLessThanOrEqual(30);
   });
 });
 
