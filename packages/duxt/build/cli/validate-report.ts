@@ -367,8 +367,11 @@ function commandWarnings(pages: PageRecord[], warnings: string[]): void {
   }
 }
 
-const stripTrailingSlash = (path: string) =>
-  path.length > 1 ? path.replace(/\/+$/, '') : path;
+function stripTrailingSlash(path: string): string {
+  let end = path.length;
+  while (end > 1 && path[end - 1] === '/') end--;
+  return path.slice(0, end);
+}
 
 /** The repository and ref an artefact was looked for in. */
 const sectionOrigin = (source: SourceRecord) =>
