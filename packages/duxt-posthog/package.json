@@ -3,6 +3,10 @@
   "name": "@kirchdev/duxt-posthog",
   "version": "0.17.0",
   "description": "Opt-in PostHog analytics for duxt, without cookies by default.",
+  "homepage": "https://duxt.app",
+  "bugs": {
+    "url": "https://github.com/kirchDev/duxt/issues"
+  },
   "license": "MIT",
   "repository": {
     "type": "git",

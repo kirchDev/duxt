@@ -3,6 +3,10 @@
   "name": "@kirchdev/duxt-typesense",
   "version": "0.15.0",
   "description": "Opt-in Typesense search and build-time synchronization for duxt.",
+  "homepage": "https://duxt.app",
+  "bugs": {
+    "url": "https://github.com/kirchDev/duxt/issues"
+  },
   "license": "MIT",
   "repository": {
     "type": "git",
