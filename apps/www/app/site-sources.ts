@@ -42,6 +42,9 @@ const offlineEditionVersion = (tag: string) => tag.slice(tag.indexOf('@') + 1);
 const DUXT_DOCS = {
   repo: 'kirchDev/duxt',
   path: 'docs',
+  // Older tags and the published main branch predate the `~/` links to the
+  // separately versioned demo. Keep those links at the site root.
+  rootLinks: ['/demo', '/demo/wiki'],
   // What the search captions call this source. Without it the fallback
   // is `title` above, which says "duxt" — the SITE. These are its
   // documentation pages specifically, and the demo tree below is the
@@ -127,6 +130,7 @@ const DUXT_DOCS_OFFLINE: DuxtSourceInput[] = [
   {
     path: DUXT_DOCS.path,
     name: DUXT_DOCS.name,
+    rootLinks: DUXT_DOCS.rootLinks,
     locales: DUXT_DOCS.locales,
     generated: DUXT_DOCS.generated,
     version: `v${layerVersion}`,
@@ -136,6 +140,7 @@ const DUXT_DOCS_OFFLINE: DuxtSourceInput[] = [
   {
     path: DUXT_DOCS.path,
     name: DUXT_DOCS.name,
+    rootLinks: DUXT_DOCS.rootLinks,
     locales: DUXT_DOCS.locales,
     version: 'main',
     status: 'upcoming',
@@ -145,6 +150,7 @@ const DUXT_DOCS_OFFLINE: DuxtSourceInput[] = [
     // Where `scripts/offline-editions.ts` unpacks the tag.
     path: `apps/www/.data/offline-editions/${offlineEditionVersion(tag)}/docs`,
     name: DUXT_DOCS.name,
+    rootLinks: DUXT_DOCS.rootLinks,
     locales: DUXT_DOCS.locales,
     version: offlineEditionVersion(tag),
     status: 'deprecated' as const,
@@ -191,6 +197,7 @@ const DUXT_DOCS_EDITIONS: DuxtSourceInput[] = OFFLINE
         {
           path: DUXT_DOCS.path,
           name: DUXT_DOCS.name,
+          rootLinks: DUXT_DOCS.rootLinks,
           locales: DUXT_DOCS.locales,
           version: 'main',
           status: 'upcoming',
@@ -222,6 +229,7 @@ const DUXT_DOCS_CHECKOUT: DuxtSourceInput[] =
         {
           path: DUXT_DOCS.path,
           name: DUXT_DOCS.name,
+          rootLinks: DUXT_DOCS.rootLinks,
           locales: DUXT_DOCS.locales,
           version: 'checkout',
           status: 'upcoming',

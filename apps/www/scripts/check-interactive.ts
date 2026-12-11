@@ -1720,6 +1720,7 @@ async function documentation(browser: Browser, origin: string) {
     viewport: { width: 1280, height: 800 }
   });
   try {
+    await checkArchivedDemoLinks(page, origin);
     await checkSectionRedirects(page, origin);
     await checkDocsStructure(page, origin);
     await checkReleasePages(page, origin);
@@ -1728,6 +1729,28 @@ async function documentation(browser: Browser, origin: string) {
     await checkDocsPageInfo(page, origin);
   } finally {
     await page.close();
+  }
+}
+
+async function checkArchivedDemoLinks(page: Page, origin: string) {
+  const fewReleases = process.env.DUXT_DOCS_RELEASES === 'few';
+  const navigation = `/${fewReleases ? 'v0.15.0' : '0.15.x'}/customization/navigation`;
+  const archives: [string, string, string][] = [
+    [navigation, 'demo', '/demo'],
+    [`/de-DE${navigation}`, 'Demo', '/de-DE/demo']
+  ];
+  if (!fewReleases) {
+    archives.push(['/0.13.x/add-ons/wiki', 'wiki demo', '/demo/wiki']);
+  }
+  for (const [from, label, to] of archives) {
+    assert.equal((await page.goto(origin + from))?.status(), 200, from);
+    const link = page
+      .locator('article')
+      .getByRole('link', { name: label, exact: true });
+    assert.equal(await link.getAttribute('href'), to, from);
+    const response = await fetch(origin + to, { redirect: 'manual' });
+    assert.equal(response.status, 200, to);
+    await response.body?.cancel();
   }
 }
 
