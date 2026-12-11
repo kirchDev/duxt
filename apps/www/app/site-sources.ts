@@ -1,3 +1,5 @@
+import { version as layerVersion } from '../../../packages/duxt/package.json';
+
 /**
  * The demo tree's display name, shared by its four editions and the source that
  * carries its generated sections.
@@ -19,11 +21,20 @@ const DEMO_NAME = {
  * parsed, indexed and dumped again by each build, in five languages.
  *
  * One recent edition and one from before the monorepo, because a check needs a
- * deprecated version, another page tree and both spellings of a tag — not
- * every release there has been. A pull request into `main` and every deploy
- * build all of them.
+ * deprecated version, another page tree and both spellings of a tag. Their
+ * English and German collections exercise translations and locale fallback.
+ * A pull request into `main` and every deploy build all editions and locales.
  */
-const FEW_RELEASES = ['duxt@v0.15.0', 'v0.5.0'];
+export const FEW_RELEASES = ['duxt@v0.15.0', 'v0.5.0'];
+
+/**
+ * No source is downloaded: set by `pnpm check:offline` and by nothing else.
+ * What stands in for each downloaded source is said where it is declared.
+ */
+const OFFLINE = process.env.DUXT_OFFLINE === '1';
+
+/** The version a release tag is shown and addressed as: `duxt@v0.15.0` → `v0.15.0`. */
+const offlineEditionVersion = (tag: string) => tag.slice(tag.indexOf('@') + 1);
 
 // This repository's documentation at its release lines and the unreleased
 // branch. `repo` deliberately makes Content fetch each ref: a versioned source
@@ -61,7 +72,7 @@ const DUXT_DOCS = {
         refs: [
           { branch: 'main' },
           { tag: 'latest', default: true },
-          ...FEW_RELEASES.map((tag) => ({ tag }))
+          ...FEW_RELEASES.map((tag) => ({ tag, locales: ['en-GB', 'de'] }))
         ]
       }
     : {
@@ -103,6 +114,47 @@ const DUXT_DOCS = {
 } satisfies DuxtSourceInput;
 
 /**
+ * OFFLINE, NO EDITION IS DOWNLOADED.
+ *
+ * The working tree stands for the two editions that move — the newest release,
+ * under the layer's own version, and `main` — because no tag a checkout carries
+ * can say what was released since. The released editions of `FEW_RELEASES` are
+ * read from this repository's own tags, which `scripts/offline-editions.ts`
+ * unpacks before Content looks. A build that reaches for no network still
+ * serves a default edition, an unreleased one and two deprecated ones.
+ */
+const DUXT_DOCS_OFFLINE: DuxtSourceInput[] = [
+  {
+    path: DUXT_DOCS.path,
+    name: DUXT_DOCS.name,
+    locales: DUXT_DOCS.locales,
+    generated: DUXT_DOCS.generated,
+    version: `v${layerVersion}`,
+    default: true,
+    origin: { repo: 'kirchDev/duxt', ref: 'main' }
+  },
+  {
+    path: DUXT_DOCS.path,
+    name: DUXT_DOCS.name,
+    locales: DUXT_DOCS.locales,
+    version: 'main',
+    status: 'upcoming',
+    origin: { repo: 'kirchDev/duxt', ref: 'main' }
+  },
+  ...FEW_RELEASES.map((tag) => ({
+    // Where `scripts/offline-editions.ts` unpacks the tag.
+    path: `apps/www/.data/offline-editions/${offlineEditionVersion(tag)}/docs`,
+    name: DUXT_DOCS.name,
+    locales: DUXT_DOCS.locales,
+    version: offlineEditionVersion(tag),
+    status: 'deprecated' as const,
+    // Unpacked files have no commits of their own to read.
+    history: false,
+    origin: { repo: 'kirchDev/duxt', ref: tag, path: DUXT_DOCS.path }
+  }))
+];
+
+/**
  * IN `nuxt dev`, THE `main` EDITION IS THIS CHECKOUT.
  *
  * Every edition of `DUXT_DOCS` is downloaded — released editions from their
@@ -126,8 +178,9 @@ const DUXT_DOCS = {
  * this file is read, and a build sets `production`. A deploy therefore still
  * serves the pushed `main`, never somebody's working tree.
  */
-const DUXT_DOCS_EDITIONS: DuxtSourceInput[] =
-  process.env.NODE_ENV === 'development'
+const DUXT_DOCS_EDITIONS: DuxtSourceInput[] = OFFLINE
+  ? DUXT_DOCS_OFFLINE
+  : process.env.NODE_ENV === 'development'
     ? [
         {
           ...DUXT_DOCS,
@@ -226,9 +279,18 @@ export const siteSources = [
   // A real provider reference, taken directly from the generator output
   // a consumer has in their repository. `v0.2.6` is the newest published
   // tag while this demo exists; a tag makes the example reproducible.
+  //
+  // Offline a folder of this repository stands at the same route in the same
+  // dialect, so the demo row keeps its Terraform entry; the provider's own
+  // pages are built in CI only.
   {
-    repo: 'kirchDev/terraform-provider-linear',
-    path: 'docs',
+    ...(OFFLINE
+      ? { path: 'apps/www/fixtures/offline-terraform/docs', history: false }
+      : {
+          repo: 'kirchDev/terraform-provider-linear',
+          path: 'docs',
+          refs: [{ tag: 'v0.2.6', default: true }]
+        }),
     // Inside the demo area rather than an area of its own: the layer folds
     // a tree nested under another area's root into that area, so its pages
     // keep the demo row and the row's Terraform entry opens it.
@@ -237,8 +299,7 @@ export const siteSources = [
     // slug. A literal rather than a record: the product name is the same
     // word in every language.
     name: 'Terraform Provider',
-    flavor: 'tfplugindocs',
-    refs: [{ tag: 'v0.2.6', default: true }]
+    flavor: 'tfplugindocs'
   },
   // Generated sections use the same default prefix but do not publish a
   // second Markdown collection there. Their declarations own the API

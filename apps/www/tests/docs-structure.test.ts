@@ -9,11 +9,11 @@ import before from './fixtures/docs-paths.json' with { type: 'json' };
  * page moved; and every URL an index page had redirects into its folder. The
  * decision log is the exception (#265): its folder is one entry, its `index.md`.
  *
- * `fixtures/docs-paths.json` is every page path the English tree served
- * before #223. A page may be added; one that leaves it has moved a URL,
- * which is a decision of its own, and it keeps that URL working through a
- * `redirectFrom` entry on the page it moved to — merging the small pages into
- * one page per topic moved most of them that way.
+ * `fixtures/docs-paths.json` is every page and folder path the English tree
+ * serves since the feature-page rewrite, which broke the URLs before it on
+ * purpose. A page may be added; one that leaves it has moved a URL, which is a
+ * decision of its own, and it keeps that URL working through a `redirectFrom`
+ * entry on the page it moved to.
  */
 const docs = join(import.meta.dirname, '..', '..', '..', 'docs');
 const trees = ['', 'de', 'es', 'fr', 'pt'];
@@ -145,8 +145,8 @@ describe.each(trees)('the documentation tree %s (#223)', (tree) => {
     ['04.content-types/2.bruno.md', 'api-reference', 'app/app.config.ts'],
     ['04.content-types/4.terraform.md', 'tfplugindocs', 'app/app.config.ts'],
     ['04.content-types/5.wiki.md', 'wiki', 'app/app.config.ts'],
-    ['06.discovery/3.typesense.md', 'typesense', 'nuxt.config.ts'],
-    ['06.discovery/4.meilisearch.md', 'meilisearch', 'nuxt.config.ts']
+    ['07.discovery/3.typesense.md', 'typesense', 'nuxt.config.ts'],
+    ['07.discovery/4.meilisearch.md', 'meilisearch', 'nuxt.config.ts']
   ])('opens %s like every add-on page', (file, name, config) => {
     // One paragraph, then the layer (a sentence, the command, `extends`), then
     // the setup (a sentence, its config). Details come after.

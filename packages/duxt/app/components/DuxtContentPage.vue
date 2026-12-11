@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { isNavigationMeta } from '../../build/content/navigation-meta';
 import templates from '#build/duxt-page-templates';
+import { duxtMarkdownPath } from '@duxt/utils/locale-path';
 import type { DuxtLoadedPage } from '@duxt/utils/page-types';
 const props = defineProps<{
   fallbackPage?: () => Promise<DuxtLoadedPage | null>;
@@ -8,6 +9,7 @@ const props = defineProps<{
 const { collection, source, fallbacks, translates } = useDuxtCollection();
 
 const path = useDuxtPath();
+const route = useRoute();
 const duxt = useDuxtConfig();
 const localeLink = useDuxtLink();
 const { absolute } = useDuxtSiteUrl();
@@ -116,6 +118,14 @@ if (!page.value) {
   });
 }
 
+if (
+  import.meta.server &&
+  useRequestEvent()?.context.duxtStaticExport &&
+  route.meta.duxtFeedLocale &&
+  page.value.rawbody
+)
+  prerenderRoutes(duxtMarkdownPath(route.path));
+
 // Feeds the search dialog's empty state.
 const { remember } = useRecentPages(duxt.search?.recentPages);
 onMounted(() =>
@@ -177,17 +187,17 @@ useHead(() => ({
       rel: 'canonical',
       href: absolute(localeLink(preferredPath.value) ?? preferredPath.value)
     },
-    ...(found.value?.markdown === false
-      ? []
-      : [
+    ...(page.value?.rawbody && found.value?.markdown !== false
+      ? [
           {
             // Static HTML retains these relations when an edge serves a prerendered
             // page, unlike an HTTP Link header configured only at runtime.
             rel: 'alternate' as const,
             type: 'text/markdown',
-            href: `${localeLink(path.value) ?? path.value}.md`
+            href: duxtMarkdownPath(localeLink(path.value) ?? path.value)
           }
-        ]),
+        ]
+      : []),
     {
       // Unhead's narrow relation union does not yet include this standard
       // relation, but it still renders arbitrary link relation values.

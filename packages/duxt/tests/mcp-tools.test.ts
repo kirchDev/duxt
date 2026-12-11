@@ -548,6 +548,27 @@ describe('search_docs', () => {
 });
 
 describe('read_page', () => {
+  it('exports inline and display math as authored Markdown', async () => {
+    const inline = String.raw`$\frac{a}{b}$`;
+    const block = [
+      '$$',
+      String.raw`\sum_{i=1}^{n} i`,
+      String.raw`= \frac{n(n+1)}{2}`,
+      '$$'
+    ].join('\n');
+    const source = sources.find(
+      (candidate) => candidate.isDefault && candidate.isDefaultLocale
+    )!;
+    database.pages[source.collection]!.push({
+      path: '/app/math',
+      title: 'Math',
+      rawbody: `${inline}\n\n${block}\n`
+    });
+    const { result, text } = await call('read-page', { path: '/app/math' });
+    expect(result.isError).toBeFalsy();
+    expect(text).toContain(`${inline}\n\n${block}`);
+  });
+
   it('returns duxt frontmatter over the authored Markdown', async () => {
     const page = await text('read-page', { path: '/app/guide' });
     expect(page.startsWith('---\n')).toBe(true);

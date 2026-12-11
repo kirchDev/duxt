@@ -18,7 +18,7 @@
 
 import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import type { Page } from 'playwright-core';
 
 /** Wait for Nuxt to attach handlers before interacting with SSR markup. */
@@ -43,8 +43,8 @@ export async function hydrated(page: Page) {
  * A Chromium-family browser already on this machine, or null.
  *
  * Ordered by how deliberate the answer is: an explicit environment variable,
- * then the browsers a distribution or a runner image installs, then a
- * Playwright cache left by any project on the machine. `playwright-core` is a
+ * then the browsers a distribution or a runner image installs, then one on
+ * `PATH`, then a Playwright cache left by any project on the machine. `playwright-core` is a
  * driver and nothing else — it neither downloads nor looks for a browser, which
  * is precisely why it is affordable here.
  */
@@ -67,9 +67,46 @@ export function browserPath(): string | null {
   ];
 
   return (
-    [...named, ...installed, ...cached()].find((path) => existsSync(path)) ??
-    null
+    [...named, ...installed, ...onPath(), ...cached()].find((path) =>
+      existsSync(path)
+    ) ?? null
   );
+}
+
+export async function launchBrowser(executablePath: string) {
+  const { chromium } = await import('playwright-core');
+  return chromium.launch({
+    executablePath,
+    args: ['--no-sandbox']
+  });
+}
+
+/** Probe the executable with the same launch options as the browser checks. */
+export async function probeBrowser(executablePath: string): Promise<void> {
+  const browser = await launchBrowser(executablePath);
+  await browser.close();
+}
+
+/**
+ * A browser on `PATH`, under the names its builds are started by.
+ *
+ * The one channel a verifier has: it clears the environment and the home
+ * directory, and puts a toolchain it was handed on `PATH`.
+ */
+function onPath(): string[] {
+  const names = [
+    'google-chrome',
+    'google-chrome-stable',
+    'chromium',
+    'chromium-browser',
+    'chrome',
+    'microsoft-edge'
+  ];
+
+  return (process.env.PATH ?? '')
+    .split(delimiter)
+    .filter(Boolean)
+    .flatMap((directory) => names.map((name) => join(directory, name)));
 }
 
 /**

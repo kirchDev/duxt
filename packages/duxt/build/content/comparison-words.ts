@@ -6,15 +6,18 @@ import pt from '../../i18n/locales/pt/duxt/page.json' with { type: 'json' };
 
 const messages: Record<string, typeof en> = { de, en, es, fr, pt };
 
-export type ComparisonWords = Record<'yes' | 'no' | 'partly', string>;
+export type ComparisonWords = Record<
+  'yes' | 'no' | 'partly' | 'unknown',
+  string
+>;
 
 /**
- * The words `:yes`, `:no` and `:partly` stand for, where no i18n runs: the
- * Markdown export and the search records. The layer's own, English for a
- * language it does not ship.
+ * Localized comparison answers for the Markdown export and search records.
+ * Languages without a layer translation fall back to English.
  */
 export function comparisonWords(locale?: string): ComparisonWords {
-  const { yes, no, partly } = (messages[locale?.split('-')[0] ?? 'en'] ?? en)
-    .duxt.page.comparison;
-  return { yes, no, partly };
+  const { yes, no, partly, unknown } = (
+    messages[locale?.split('-')[0] ?? 'en'] ?? en
+  ).duxt.page.comparison;
+  return { yes, no, partly, unknown };
 }

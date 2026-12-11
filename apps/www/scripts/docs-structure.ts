@@ -147,10 +147,11 @@ export async function checkDocsStructure(page: Page, origin: string) {
         path !== '/' && snapshot.some((other) => other.startsWith(`${path}/`))
     )
   );
-  assert.equal(formerIndexes.size, 23, 'the snapshot names 23 folders');
+  assert.equal(formerIndexes.size, 12, 'the snapshot names 12 folders');
   const pages = snapshot.filter((path) => !formerIndexes.has(path));
 
-  for (const [tree, lead] of Object.entries(TREES)) {
+  const checked = Object.entries(TREES);
+  for (const [tree, lead] of checked) {
     const root = join(docs, tree);
     const byUrl = folders(root);
     // A former URL that moved is claimed by the page it moved to.
@@ -336,6 +337,6 @@ export async function checkDocsStructure(page: Page, origin: string) {
     );
   }
   console.log(
-    `Docs structure (#223), from the checkout in ${Object.keys(TREES).length} languages: ${formerIndexes.size} former index URLs move to their first page, ${pages.length} pages serve where they were, folders are titled headings that do not list themselves.`
+    `Docs structure (#223), from the checkout in ${checked.length} of ${Object.keys(TREES).length} languages: ${formerIndexes.size} former index URLs move to their first page, ${pages.length} pages serve where they were, folders are titled headings that do not list themselves.`
   );
 }

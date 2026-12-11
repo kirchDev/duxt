@@ -11,7 +11,7 @@
     "terraform",
     "tfplugindocs"
   ],
-  "homepage": "https://github.com/kirchDev/duxt/tree/main/packages/duxt-tfplugindocs#readme",
+  "homepage": "https://duxt.app",
   "bugs": {
     "url": "https://github.com/kirchDev/duxt/issues"
   },

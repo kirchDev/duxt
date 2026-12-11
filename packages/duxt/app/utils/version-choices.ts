@@ -63,6 +63,18 @@ export const sameArtefact = (
   b: DuxtResolvedSource | undefined
 ) => a?.generated?.declaration === b?.generated?.declaration;
 
+function versionedSources(
+  sources: DuxtResolvedSource[],
+  current: DuxtResolvedSource
+): DuxtResolvedSource[] {
+  return sources.filter(
+    (source) =>
+      source.version &&
+      source.repo === current.repo &&
+      sameArtefact(source, current)
+  );
+}
+
 export function versionChoices(
   sources: DuxtResolvedSource[],
   current: DuxtResolvedSource | undefined,
@@ -84,13 +96,7 @@ export function versionChoices(
 
   const editions = new Set<string>();
 
-  return sources
-    .filter(
-      (source) =>
-        source.version &&
-        source.repo === context.repo &&
-        sameArtefact(source, context)
-    )
+  return versionedSources(sources, context)
     .filter((source) => {
       // Repository and artefact are scoped above; translations share the
       // edition's version and target, while keeping separate collections.
@@ -113,4 +119,20 @@ export function versionChoices(
             ? 'default'
             : undefined
     }));
+}
+
+/**
+ * Seed each published version of the current artefact. The site may hide a
+ * version from the menu, but its root still needs to seed its own navigation.
+ */
+export function versionRoots(
+  sources: DuxtResolvedSource[],
+  current: DuxtResolvedSource | undefined
+): string[] {
+  if (!current || current.generated?.versioning === 'global') return [];
+
+  const roots = new Set(
+    versionedSources(sources, current).map((source) => source.prefix || '/')
+  );
+  return roots.size > 1 ? [...roots] : [];
 }

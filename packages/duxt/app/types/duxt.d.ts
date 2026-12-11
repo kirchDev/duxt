@@ -1331,11 +1331,11 @@ declare global {
     /**
      * How the sidebar shows `sections`.
      *
-     * `picker` keeps one section's tree in the sidebar, with a picker above it
-     * that switches between them — the closest to the section row the header
-     * used to carry, so it is the default. `groups` draws every section of the
-     * area as a bold group in one long tree; label, icon and order come from
-     * `sections`. Without `sections` the groups are the folders, in either mode.
+     * `groups`, the default, draws every section of the area as a bold group
+     * in one long tree; label, icon and order come from `sections`. `picker`
+     * keeps one section's tree in the sidebar, with a picker above it that
+     * switches between them. Without `sections` the groups are the folders, in
+     * either mode.
      *
      * `collapsible` (default `true`) lets a reader fold the groups and opens
      * only the one the page is in. `false` shows every group open, with
@@ -1404,6 +1404,8 @@ declare global {
      * collections and the manifest below are both generated from this.
      */
     sources?: DuxtSourceInput[];
+    /** Typeset LaTeX formulas in Markdown at build time. Defaults to false. */
+    math?: boolean;
     /** How those sources become URL prefixes. */
     sourceOptions?: DuxtSourceOptionsInput;
     /**

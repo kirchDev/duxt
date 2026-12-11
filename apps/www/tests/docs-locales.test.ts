@@ -22,7 +22,8 @@ describe('the project-owned documentation locales', () => {
     .filter((path) => !locales.some((locale) => path.startsWith(`${locale}/`)))
     .sort();
 
-  it.each(locales)('%s carries the same canonical page paths', (locale) => {
-    expect(markdownFiles(join(docs, locale)).sort()).toEqual(source);
-  });
+  for (const locale of locales)
+    it(`${locale} carries the same canonical page paths`, () => {
+      expect(markdownFiles(join(docs, locale)).sort()).toEqual(source);
+    });
 });

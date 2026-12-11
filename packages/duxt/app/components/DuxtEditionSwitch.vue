@@ -9,6 +9,9 @@ const { t } = useI18n();
 
 const name = computed(() => label.value ?? t('duxt.edition.label'));
 const current = computed(() => options.value.find((option) => option.current));
+const hasFallback = computed(() =>
+  options.value.some((option) => !option.exact)
+);
 
 // The menu's links exist only while it is open, so the prerender is told
 // about every target itself — the way `DuxtHeader` names version pages.
@@ -29,12 +32,13 @@ if (import.meta.prerender && options.value.length > 3)
           :to="option.to"
           :aria-current="option.current ? 'page' : undefined"
           :title="option.exact ? undefined : $t('duxt.edition.fallback')"
-          class="flex items-center justify-center gap-1.5 rounded px-2 py-1 text-center transition-colors"
-          :class="
+          class="relative flex items-center justify-center gap-1.5 rounded px-2 pt-1 text-center transition-colors"
+          :class="[
+            hasFallback ? 'pb-3' : 'pb-1',
             option.current
               ? 'bg-background font-medium text-foreground shadow-xs'
               : 'text-muted-foreground hover:text-foreground'
-          "
+          ]"
         >
           <Icon
             v-if="option.icon"
@@ -48,7 +52,7 @@ if (import.meta.prerender && options.value.length > 3)
             <Icon
               name="lucide:corner-down-right"
               aria-hidden="true"
-              class="size-3 shrink-0 opacity-60"
+              class="absolute end-0.5 bottom-0.5 size-2.5"
             />
             <span class="sr-only">({{ $t('duxt.edition.fallback') }})</span>
           </template>

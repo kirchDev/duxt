@@ -87,6 +87,18 @@ export interface BuiltServer {
   stop(): Promise<void>;
 }
 
+/**
+ * Await this after anything that blocked the process (`spawnSync`) while a
+ * server started here sat idle.
+ *
+ * The server closes an idle connection after its keep-alive timeout, and a
+ * blocked process cannot notice. The next `fetch` would be written to that
+ * connection and fail as `other side closed`. One turn of the event loop lets
+ * the HTTP client see what was closed and open a new connection instead.
+ */
+export const afterBlocking = () =>
+  new Promise<void>((resolve) => setImmediate(resolve));
+
 export function startBuiltServer({
   port,
   origin,

@@ -8,7 +8,7 @@ const consent = useDuxtConsent();
  * The layer's own line, in the middle.
  *
  * Version and repository come from duxt's `package.json`, read at build time —
- * release-please bumps that file, and a second copy of the number is a copy
+ * the release tool bumps that file, and a second copy of the number is a copy
  * that is wrong from the first release onwards.
  *
  * Switchable, because a layer that cannot be told to stop naming itself is

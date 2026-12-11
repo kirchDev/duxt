@@ -8,15 +8,27 @@ import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
 import { checkConsent } from './consent.ts';
 import { checkDecisionLog } from './decision-log.ts';
+import { checkDocsPageInfo } from './docs-page-info.ts';
 import { checkDocsStructure } from './docs-structure.ts';
 import { checkHeaderVersion } from './header-version.ts';
 import { checkReleasePages } from './release-pages.ts';
 import { checkPostHog } from './posthog.ts';
+import { checkMermaidWidths } from './mermaid-widths.ts';
 
 const executablePath = browserPath();
 if (!executablePath) throw new Error(missingBrowser('check:interactive'));
 const origin = 'http://127.0.0.1:3137';
 const server = startBuiltServer({ port: 3137, origin });
+const devCi =
+  process.env.GITHUB_ACTIONS === 'true' &&
+  process.env.GITHUB_WORKFLOW === 'CI' &&
+  process.env.DUXT_DOCS_RELEASES === 'few';
+const docsPort = 3140;
+const docsOrigin = devCi ? `http://127.0.0.1:${docsPort}` : origin;
+// Rendering the checkout's pages for five languages can use its own CPU.
+const docsServer = devCi
+  ? startBuiltServer({ port: docsPort, origin: docsOrigin })
+  : undefined;
 let browser: Browser | undefined;
 let mode: 'large' | 'stall' = 'large';
 let disconnected = 0;
@@ -75,23 +87,25 @@ try {
   const address = api.address();
   assert.ok(address && typeof address !== 'string');
   const apiOrigin = `http://127.0.0.1:${address.port}`;
-  await server.ready();
-  // Three parts side by side, each with browser contexts of its own: the pages
-  // and their navigation, the interactive components, and what asks for consent.
+  await Promise.all([server.ready(), docsServer?.ready()]);
   await Promise.all([
     navigation(browser),
+    documentation(browser, docsOrigin),
     components(browser, apiOrigin),
-    consent(browser)
+    checkPostHog(browser, origin),
+    checkConsent(browser, origin)
   ]);
 } catch (error) {
-  if (server.stderr().trim())
-    console.error(server.stderr().trim().slice(-4000));
+  for (const builtServer of [server, docsServer]) {
+    const stderr = builtServer?.stderr().trim();
+    if (stderr) console.error(stderr.slice(-4000));
+  }
   throw error;
 } finally {
   try {
     await browser?.close();
   } finally {
-    await server.stop();
+    await Promise.all([server.stop(), docsServer?.stop()]);
     api.closeAllConnections();
     await new Promise<void>((resolve) => api.close(() => resolve()));
   }
@@ -355,6 +369,7 @@ async function navigation(browser: Browser) {
   await checkHeaderVersion(browser, origin);
   // The navbar and the landing page are ahead of the release: a page it does
   // not have yet opens in an upcoming edition instead of a 404.
+  await checkPendingLiveWindow(browser);
   await page.goto(`${origin}/`);
   await hydrated(page);
   await page.getByRole('button', { name: 'Resources' }).click();
@@ -365,7 +380,7 @@ async function navigation(browser: Browser) {
       ...new Set(links.map((link) => link.getAttribute('href')!.split('#')[0]!))
     ]);
   assert.ok(
-    siteLinks.includes('/sources/overview'),
+    siteLinks.includes('/sources/sources'),
     'The landing page links a page the release does not have'
   );
   for (const href of siteLinks) {
@@ -374,7 +389,7 @@ async function navigation(browser: Browser) {
   }
   // A redirect has no named route, and its link must keep the language.
   const german = await (await fetch(`${origin}/de-DE`)).text();
-  assert.match(german, /href="\/de-DE\/sources\/overview"/);
+  assert.match(german, /href="\/de-DE\/sources\/sources"/);
   console.log(
     `Site links: ${siteLinks.length} on the landing page open, unreleased pages included.`
   );
@@ -460,9 +475,6 @@ async function navigation(browser: Browser) {
   console.log(
     'Retired changelog URLs: the overview, a release, a missing release and a locale move with a 301; a live handler under them still answers.'
   );
-  // #223: the migrated documentation as the build serves it.
-  await checkDocsStructure(page, origin);
-  await checkReleasePages(page, origin);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${origin}/getting-started/installation`);
   await hydrated(page);
@@ -973,6 +985,44 @@ async function navigation(browser: Browser) {
   );
 }
 
+async function checkPendingLiveWindow(browser: Browser) {
+  const page = await browser.newPage();
+  const release = Promise.withResolvers<void>();
+  try {
+    await page.route('**/getting-started', async (route) => {
+      await release.promise;
+      await route.continue();
+    });
+    await page.clock.install();
+    await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
+    await hydrated(page);
+    const preview = page.locator('[data-duxt-window]').first();
+    await preview.scrollIntoViewIfNeeded();
+    const iframe = preview.locator('iframe');
+    await iframe.waitFor({ state: 'attached' });
+    const previewPath = await iframe.getAttribute('src');
+    assert.ok(previewPath?.endsWith('/getting-started'));
+    assert.equal(
+      await iframe.evaluate(
+        (frame: HTMLIFrameElement) => frame.contentWindow?.location.href
+      ),
+      'about:blank',
+      'The first document is still pending'
+    );
+    await page.clock.runFor(500);
+    assert.equal(
+      await preview.getByRole('link', { name: 'Open' }).getAttribute('href'),
+      previewPath,
+      'Open keeps the configured page while the live preview is pending'
+    );
+    assert.doesNotMatch(await preview.innerText(), /about:blank/);
+  } finally {
+    release.resolve();
+    await page.unrouteAll({ behavior: 'wait' });
+    await page.close();
+  }
+}
+
 async function components(browser: Browser, apiOrigin: string) {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 800 }
@@ -988,6 +1038,7 @@ async function components(browser: Browser, apiOrigin: string) {
     .locator('[data-diagram-demo] svg[id^="duxt-mermaid-"]')
     .evaluateAll((nodes) => nodes.map((node) => node.id));
   assert.equal(new Set(ids).size, 3);
+  await checkMermaidWidths(page);
   const diagram = page.locator('[data-reactive-diagram]');
   await page.locator('#diagram-source').fill('graph TD; Changed --> New');
   await diagram.locator('svg').filter({ hasText: 'Changed' }).waitFor();
@@ -1556,30 +1607,8 @@ async function components(browser: Browser, apiOrigin: string) {
     'Try-it drawer: opens, sends to /demo/echo, closes, and closing or widening aborts.'
   );
 
-  // The edition switcher (#194): a page Go does not have falls back to Go's
-  // start page, which names the missing page and links back to it.
-  await page.goto(`${origin}/php/only-php`);
-  await hydrated(page);
-  const editions = page.locator('[data-duxt-edition-switch]').first();
-  assert.equal(
-    await editions
-      .getByRole('link', { name: 'PHP' })
-      .getAttribute('aria-current'),
-    'page'
-  );
-  await editions.getByRole('link', { name: /^Go/ }).click();
-  await page.waitForURL((url) => url.pathname === '/go');
+  await checkEditionStartSidebar(page);
   const notice = page.locator('[data-duxt-edition-notice]');
-  await notice.waitFor();
-  assert.match(
-    (await notice.textContent()) ?? '',
-    /Only in PHP does not exist in the Go edition/
-  );
-  await notice
-    .getByRole('link', { name: 'Back to Only in PHP in PHP' })
-    .click();
-  await page.waitForURL((url) => url.pathname === '/php/only-php');
-  assert.equal(await notice.count(), 0, 'The notice is gone on the way back');
   // A real counterpart carries no notice.
   await page.goto(`${origin}/php/guide/models`);
   await hydrated(page);
@@ -1592,7 +1621,7 @@ async function components(browser: Browser, apiOrigin: string) {
   await hydrated(page);
   assert.equal(await notice.count(), 0, 'A counterpart is not a fallback');
   console.log(
-    'Editions: a counterpart, a fallback with its notice, and the way back passed.'
+    'Editions: a counterpart, a fallback with its notice, and the start-page switch passed.'
   );
 
   // Edition-aware search (#198): on a PHP page a search stays in PHP, says
@@ -1631,7 +1660,63 @@ async function components(browser: Browser, apiOrigin: string) {
   );
 }
 
-async function consent(browser: Browser) {
-  await checkPostHog(browser, origin);
-  await checkConsent(browser, origin);
+async function checkEditionStartSidebar(page: Page) {
+  const column = page.locator('[data-duxt-sidebar-column]');
+  const switcher = column.locator('[data-duxt-edition-switch]');
+  const php = switcher.getByRole('link', { name: 'PHP', exact: true });
+
+  await page.goto(`${origin}/rust`);
+  await hydrated(page);
+  await page
+    .getByRole('heading', { name: 'Rust edition', exact: true })
+    .waitFor();
+  assert.ok(
+    await php.isVisible(),
+    'The Rust start page offers PHP in its sidebar'
+  );
+  const tree = column.locator('[data-duxt-sidebar-tree] ul').first();
+  assert.equal(await tree.locator(':scope > li').count(), 1);
+  assert.ok(await tree.getByText('Rust guide', { exact: true }).isVisible());
+  assert.equal(await column.locator('[data-duxt-sidebar-group]').count(), 0);
+  assert.equal(await column.locator('[data-duxt-section-picker]').count(), 0);
+  await php.click();
+  await page.waitForURL((url) => url.pathname === '/php');
+
+  await page.goto(`${origin}/php/only-php`);
+  await hydrated(page);
+  assert.equal(await php.getAttribute('aria-current'), 'page');
+  await switcher.getByRole('link', { name: /^Rust/ }).click();
+  await page.waitForURL((url) => url.pathname === '/rust');
+  const notice = page.locator('[data-duxt-edition-notice]');
+  await notice.waitFor();
+  assert.match(
+    (await notice.textContent()) ?? '',
+    /Only in PHP does not exist in the Rust edition/
+  );
+  assert.ok(
+    await php.isVisible(),
+    'The Rust fallback offers PHP in its sidebar'
+  );
+  await notice
+    .getByRole('link', { name: 'Back to Only in PHP in PHP' })
+    .click();
+  await page.waitForURL((url) => url.pathname === '/php/only-php');
+  await page
+    .getByRole('heading', { name: 'Only in PHP', exact: true })
+    .waitFor();
+  assert.equal(await notice.count(), 0, 'The notice is gone on the way back');
+}
+
+async function documentation(browser: Browser, origin: string) {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 800 }
+  });
+  try {
+    await checkDocsStructure(page, origin);
+    await checkReleasePages(page, origin);
+    await page.setViewportSize({ width: 2048, height: 900 });
+    await checkDocsPageInfo(page, origin);
+  } finally {
+    await page.close();
+  }
 }

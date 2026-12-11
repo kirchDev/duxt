@@ -37,8 +37,22 @@ it('loads remote tags and shared/localized images from their own checkout despit
   const remotes = join(root, 'remotes');
   mkdirSync(checkout);
   mkdirSync(join(remotes, 'acme'), { recursive: true });
+  // A developer's own signing settings would turn the lightweight tag into an
+  // annotated one that asks for a message, so the fixture switches them off.
   const git = (...args: string[]) =>
-    execFileSync('git', ['-C', checkout, ...args], { stdio: 'pipe' });
+    execFileSync(
+      'git',
+      [
+        '-C',
+        checkout,
+        '-c',
+        'tag.gpgSign=false',
+        '-c',
+        'commit.gpgSign=false',
+        ...args
+      ],
+      { stdio: 'pipe' }
+    );
   const server = createServer((request, response) => {
     const url = new URL(request.url!, 'http://localhost');
     const child = spawn('git', ['http-backend'], {

@@ -42,7 +42,7 @@ import {
  * the only thing duxt adds; `defaultLocale` merges as you would expect and
  * stays i18n's own key.
  */
-export default function duxtConfig(_options: unknown, nuxt: Nuxt) {
+export default async function duxtConfig(_options: unknown, nuxt: Nuxt) {
   // FIRST, and before anything else touches the file: this is the earliest of
   // duxt's modules, so it is the only one that runs while Content's cache
   // database is still closed — and the journal mode can only be changed then.
@@ -61,6 +61,10 @@ export default function duxtConfig(_options: unknown, nuxt: Nuxt) {
 
   rememberDuxtBuildDirectories(nuxt.options.rootDir, dirs);
   const config = readDuxtBuildConfig(dirs);
+  if (config?.math) {
+    const { setupMarkdownMath } = await import('../build/math/setup-math');
+    setupMarkdownMath(nuxt);
+  }
 
   const sectionTypes = duxtSectionTypes(config?.sectionTypes);
 
@@ -155,6 +159,13 @@ export default function duxtConfig(_options: unknown, nuxt: Nuxt) {
   writeGrammars(nuxt, config);
   checkSourceLocales(nuxt, config, resolvedSources);
   restrictLocales(nuxt, config?.locales);
+  nuxt.hook('modules:done', () => {
+    // Nitro needs the build-time i18n strategy to reproduce the app's public paths.
+    const runtime = nuxt.options.runtimeConfig as {
+      duxt?: Record<string, unknown>;
+    };
+    (runtime.duxt ??= {}).i18nStrategy = nuxt.options.i18n?.strategy;
+  });
   shareSiteUrl(nuxt);
   nameMcpServer(nuxt, config?.title);
   excludeOldVersionsFromSitemap(nuxt, resolvedSources);

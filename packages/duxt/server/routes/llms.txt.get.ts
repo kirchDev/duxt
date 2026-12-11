@@ -3,6 +3,7 @@ import { llmsPages } from '../utils/llms-pages';
 // does not see its utils. The defaults have to come from the same file the
 // pages use, or the two descriptions drift apart.
 import { duxtDefaults, mergeDuxtConfig } from '../../app/utils/duxt-config';
+import { duxtMarkdownPath } from '../../app/utils/locale-path';
 import { resolveServerTexts } from '../utils/duxt-server-text';
 import { duxtPublicOrigin } from '../utils/public-origin';
 
@@ -28,7 +29,7 @@ export default defineEventHandler(async (event) => {
   const origin = duxtPublicOrigin(event);
 
   const line = (page: (typeof pages)[number]) =>
-    `- [${page.title ?? page.path}](${origin}${page.path}.md)` +
+    `- [${page.title ?? page.path}](${origin}${duxtMarkdownPath(page.path)})` +
     (page.description ? `: ${page.description}` : '');
   const listed = pages
     .filter((page) => page.path)

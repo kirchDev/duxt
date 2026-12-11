@@ -84,7 +84,7 @@ const cloudflare = (process.env.NITRO_PRESET ?? '').startsWith('cloudflare');
  * (`.github/workflows/adapters.yml`), which builds this same site against
  * `libsql` and `postgresql` and then probes the endpoints that read the
  * database at runtime. That is the whole mechanism behind the compatibility table in
- * `docs/07.operations/4.databases.md`: the table says "verified in CI" only for
+ * `docs/08.operations/5.databases.md`: the table says "verified in CI" only for
  * the adapters this switch is exercised with.
  *
  * It deliberately does NOT cover `d1`, which is the `cloudflare` branch below
@@ -123,6 +123,20 @@ const prerenderRoutes = (process.env.DUXT_PRERENDER_ROUTES ?? '')
   .split(',')
   .map((route) => route.trim())
   .filter(Boolean);
+
+const devCi =
+  !cloudflare &&
+  process.env.GITHUB_ACTIONS === 'true' &&
+  process.env.GITHUB_WORKFLOW === 'CI' &&
+  process.env.DUXT_DOCS_RELEASES === 'few';
+
+// Keep the English and German utility pages as artifacts. The other locales
+// and the PHP edition pages exercise the same paths through live Node SSR.
+const devCiPrerenderIgnore = [
+  /^\/(?:en-US|es-ES|fr-FR|pt-PT|pt-BR)\/.*wanted(?:\/|$)/,
+  /^\/php(?:$|\/(?!scheduled(?:\/|$)))/,
+  '/_og/s/'
+];
 
 /**
  * The runtime database for a non-default adapter.
@@ -269,6 +283,16 @@ const movedDemoRoutes = Object.fromEntries(
 );
 
 export default defineNuxtConfig({
+  // A production build beside a prepared `.nuxt` moves its build directory
+  // into `node_modules/.cache`, and the offline gate's dependencies are mounted
+  // read-only. DevTools also writes its workspace file there during typecheck.
+  ...(process.env.DUXT_OFFLINE === '1'
+    ? {
+        buildDir: '.nuxt',
+        experimental: { chromeDevtoolsProjectSettings: false }
+      }
+    : {}),
+
   // By name, not by path: this is what a consumer writes, so the package's
   // exports map and files allowlist are exercised by the development site.
   extends: [
@@ -325,6 +349,7 @@ export default defineNuxtConfig({
   compatibilityDate: '2026-09-02',
 
   appConfig: { duxt: { version } },
+  ...(devCi ? { sourcemap: { client: false, server: false } } : {}),
 
   /**
    * The origin, stated once.
@@ -483,7 +508,12 @@ export default defineNuxtConfig({
               )
             }
           }
-        : {},
+        : devCi
+          ? {
+              sourceMap: false,
+              prerender: { crawlLinks: false, ignore: devCiPrerenderIgnore }
+            }
+          : {},
 
   /**
    * D1, because a Worker has no filesystem.
