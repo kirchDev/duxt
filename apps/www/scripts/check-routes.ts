@@ -51,7 +51,8 @@
  * left alone.
  */
 
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { registerHooks } from 'node:module';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -662,7 +663,32 @@ function readHandlerRoutes(directory: string): string[] {
   return found;
 }
 
-function main(): void {
+/** Bound the code evaluated before the first Worker event. */
+export async function verifyWorkerEntry(entry: URL): Promise<void> {
+  const maxBytes = 4096;
+  const bytes = statSync(entry).size;
+  if (bytes > maxBytes)
+    throw new Error(`The Worker entry is ${bytes} bytes (limit ${maxBytes}).`);
+
+  const hooks = registerHooks({
+    resolve(specifier, context, nextResolve) {
+      if (context.parentURL === entry.href)
+        throw new Error(`The Worker entry eagerly imports ${specifier}.`);
+      return nextResolve(specifier, context);
+    }
+  });
+  try {
+    const { default: worker } = (await import(entry.href)) as {
+      default?: { fetch?: unknown };
+    };
+    if (typeof worker?.fetch !== 'function')
+      throw new Error('The Worker entry has no fetch handler.');
+  } finally {
+    hooks.deregister();
+  }
+}
+
+async function main(): Promise<void> {
   const output = fileURLToPath(new URL('../.output/', import.meta.url));
 
   let preset: string | undefined;
@@ -688,6 +714,11 @@ function main(): void {
         'build — run `pnpm --filter www build:cf` first.'
     );
   }
+
+  if (preset === 'cloudflare-module')
+    await verifyWorkerEntry(
+      new URL('../.output/server/index.mjs', import.meta.url)
+    );
 
   const handlers = readHandlerRoutes(join(output, 'server'));
   const findings = [
@@ -719,4 +750,4 @@ function main(): void {
   );
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
