@@ -37,6 +37,15 @@ pnpm add -D @kirchdev/duxt
 
 In a Nuxt project, add the `extends` line above to `nuxt.config.ts`. The [installation guide](https://duxt.app/getting-started/installation) starts from the starter template and lists what the build needs; sources, versions, languages, the theme and everything else are in the [documentation](https://duxt.app).
 
+## 🎨 Assets & branding
+
+The mark is the package name with its first letter bracketed — `[d]uxt` — because that is how the package is written where it is used: `extends: ['@kirchdev/duxt']`, an array with one entry.
+
+> [!NOTE]
+> The wordmark is **AI-assisted placeholder artwork** — a stand-in to be replaced at some point, with no fixed timeline. No image generator was involved: it is typeset, not drawn.
+
+Every asset, the colour values, the construction and the font licensing are in [About duxt → Branding](https://duxt.app/about/branding).
+
 ## 🤝 Contributing
 
 PRs welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
