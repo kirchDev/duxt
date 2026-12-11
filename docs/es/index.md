@@ -5,7 +5,7 @@ icon: lucide:book-open-text
 navigation: false
 ---
 
-Instala duxt, escribe Markdown y vuelve por la parte que necesites. Cada tema es una página, con su índice a la derecha.
+Instala duxt, escribe Markdown y vuelve por la función que necesites. Cada función tiene una página, con su índice a la derecha.
 
 ## Primeros pasos
 
@@ -30,6 +30,11 @@ Instala duxt, escribe Markdown y vuelve por la parte que necesites. Cada tema es
 ## Personalizar
 
 ::page-cards{path="/customization"}
+::
+
+## Comentarios y analítica
+
+::page-cards{path="/analytics"}
 ::
 
 ## Búsqueda, SEO e IA

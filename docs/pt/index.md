@@ -1,11 +1,11 @@
 ---
 title: Documentação
-description: Uma camada Nuxt que transforma a pasta docs de um repositório num site de documentação versionado e multirrepositório.
+description: Uma camada Nuxt que transforma a pasta docs de um repositório num site de documentação versionado e com vários repositórios.
 icon: lucide:book-open-text
 navigation: false
 ---
 
-Instala o duxt, escreve Markdown e volta para a parte de que precisas. Cada tema é uma página, com o índice à direita.
+Instala o duxt, escreve Markdown e volta quando precisares de uma funcionalidade. Cada funcionalidade tem uma página, com o índice à direita.
 
 ## Começar
 
@@ -30,6 +30,11 @@ Instala o duxt, escreve Markdown e volta para a parte de que precisas. Cada tema
 ## Personalizar
 
 ::page-cards{path="/customization"}
+::
+
+## Feedback e análise
+
+::page-cards{path="/analytics"}
 ::
 
 ## Pesquisa, SEO e IA

@@ -1,11 +1,11 @@
 ---
 title: Dokumentation
-description: Eine Nuxt-Ebene, die den docs-Ordner eines Repositories in eine versionierte Dokumentationsseite über mehrere Repositories verwandelt.
+description: Eine Nuxt-Ebene, die den docs-Ordner eines Repositorys in eine versionierte Dokumentationsseite über mehrere Repositorys verwandelt.
 icon: lucide:book-open-text
 navigation: false
 ---
 
-Installiere duxt, schreibe Markdown und komm für den Teil zurück, den du brauchst. Jedes Thema ist eine Seite, mit dem Inhaltsverzeichnis rechts.
+Installiere duxt, schreibe Markdown und komm für das Feature zurück, das du brauchst. Jedes Feature hat eine Seite, mit ihrem Inhaltsverzeichnis rechts.
 
 ## Loslegen
 
@@ -30,6 +30,11 @@ Installiere duxt, schreibe Markdown und komm für den Teil zurück, den du brauc
 ## Anpassen
 
 ::page-cards{path="/customization"}
+::
+
+## Feedback und Analyse
+
+::page-cards{path="/analytics"}
 ::
 
 ## Suche, SEO und KI

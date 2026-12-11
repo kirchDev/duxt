@@ -1,11 +1,11 @@
 ---
 title: Documentation
-description: Une couche Nuxt qui transforme le dossier docs d’un dépôt en un site de documentation versionné et multi-dépôts.
+description: Une couche Nuxt qui transforme le dossier docs d’un dépôt en site de documentation versionné et multidépôt.
 icon: lucide:book-open-text
 navigation: false
 ---
 
-Installez duxt, écrivez du Markdown, puis revenez pour la partie qu’il vous faut. Chaque sujet tient sur une page, avec son sommaire à droite.
+Installez duxt, écrivez du Markdown, puis revenez pour la fonctionnalité dont vous avez besoin. Chaque fonctionnalité a sa page, avec sa table des matières à droite.
 
 ## Démarrer
 
@@ -30,6 +30,11 @@ Installez duxt, écrivez du Markdown, puis revenez pour la partie qu’il vous f
 ## Personnaliser
 
 ::page-cards{path="/customization"}
+::
+
+## Retours et analyse
+
+::page-cards{path="/analytics"}
 ::
 
 ## Recherche, SEO et IA
