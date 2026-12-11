@@ -1,16 +1,15 @@
 <script setup lang="ts">
 import type { DuxtTocLink } from '@duxt/utils/page-controls';
-// Under the header below `lg`, where the sidebar head is gone (#197): the
-// reader's scope on the left — section and version, opening the sheet on
-// them — and "On this page" on the right. A page without a scope (the
-// landing page, a page outside every section) draws no bar. From `lg` to `xl`
-// the sidebar is back but the contents column is not, so the bar stays with the
-// contents alone.
+// Under the header below `xl`, where the contents column is gone: where the
+// reader is in the article, and the way to the rest of it. It names the heading
+// being read, not the section or the version — the page title and the sheet
+// already say those, and a bar that repeats them tells the reader nothing new.
+// A page without headings has nothing to say here and draws no bar; the sheet
+// still holds the section and the version.
 const props = defineProps<{ links: DuxtTocLink[] }>();
 
-const { data: navigation } = await useDuxtNavigation();
-const { label, current } = useDuxtScope(navigation);
-const { openScope } = useDuxtSheet();
+const duxt = useDuxtConfig();
+const { t } = useI18n();
 
 const flat = computed(() => {
   const walk = (links: DuxtTocLink[], depth: number): [DuxtTocLink, number][] =>
@@ -20,6 +19,18 @@ const flat = computed(() => {
     ]);
   return walk(props.links, 0);
 });
+
+const ids = computed(() => flat.value.map(([link]) => link.id));
+const active = useActiveHeading(ids, duxt.toc?.scrollOffset);
+
+// Before the first measurement — on the server and in the first paint — the
+// first heading stands in: it is what `useActiveHeading` answers at the top of
+// the page, so nothing moves on hydration.
+const heading = computed(
+  () =>
+    flat.value.find(([link]) => link.id === active.value)?.[0] ??
+    flat.value[0]?.[0]
+);
 </script>
 
 <template>
@@ -27,45 +38,47 @@ const flat = computed(() => {
        scrolls. Full-bleed against the column's own padding below `md`, where
        the article is the whole width. -->
   <div
-    v-if="label"
+    v-if="flat.length"
     data-duxt-context-bar
-    class="sticky top-[calc(3.5rem+1px)] z-40 -mx-4 -mt-8 mb-6 flex items-center gap-2 border-b bg-background/95 px-4 py-2 backdrop-blur-md lg:top-[calc(var(--duxt-header-offset)-0.25rem+1px)] lg:z-30 xl:hidden"
-    :class="{ 'lg:hidden': !flat.length }"
+    class="sticky top-[calc(3.5rem+1px)] z-40 -mx-4 -mt-8 mb-6 border-b bg-background/95 backdrop-blur-md lg:top-[calc(var(--duxt-header-offset)-0.25rem+1px)] lg:z-30 xl:hidden"
   >
-    <button
-      type="button"
-      data-duxt-context-scope
-      class="flex min-w-0 cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm font-medium transition-colors hover:bg-accent lg:hidden"
-      :aria-label="`${$t('duxt.nav.open')}: ${label}`"
-      @click="openScope"
-    >
-      <Icon
-        v-if="current?.icon"
-        :name="current.icon"
-        class="size-4 shrink-0 text-muted-foreground"
-      />
-      <span class="min-w-0 [overflow-wrap:anywhere]">{{ label }}</span>
-      <Icon
-        name="lucide:chevrons-up-down"
-        class="size-3.5 shrink-0 text-muted-foreground"
-      />
-    </button>
-
-    <UiDropdownMenu v-if="flat.length">
+    <UiDropdownMenu>
       <UiDropdownMenuTrigger as-child>
         <button
           type="button"
           data-duxt-context-toc
-          class="ms-auto flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          class="flex min-h-11 w-full cursor-pointer items-center gap-2 px-4 py-2 text-start text-sm transition-colors hover:bg-accent data-[state=open]:bg-accent"
+          :aria-label="`${t('duxt.toc.title')}: ${heading?.text ?? ''}`"
         >
-          {{ $t('duxt.toc.title') }}
-          <Icon name="lucide:chevron-down" class="size-3.5" />
+          <Icon
+            name="lucide:list"
+            class="size-4 shrink-0 text-muted-foreground"
+          />
+          <span class="shrink-0 text-muted-foreground">
+            {{ t('duxt.toc.title') }}
+          </span>
+          <Icon
+            name="lucide:chevron-right"
+            class="size-3.5 shrink-0 text-muted-foreground/70"
+          />
+          <span
+            data-duxt-context-heading
+            class="min-w-0 font-medium [overflow-wrap:anywhere]"
+            >{{ heading?.text }}</span
+          >
+          <Icon
+            name="lucide:chevron-down"
+            class="ms-auto size-4 shrink-0 text-muted-foreground"
+          />
         </button>
       </UiDropdownMenuTrigger>
 
+      <!-- As wide as the bar that opened it: the bar is the whole row, so a
+           narrow menu at one end of it would point nowhere in particular. -->
       <UiDropdownMenuContent
-        align="end"
-        class="max-h-[min(24rem,var(--reka-dropdown-menu-content-available-height))] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto"
+        align="start"
+        :side-offset="0"
+        class="max-h-[min(24rem,var(--reka-dropdown-menu-content-available-height))] w-(--reka-dropdown-menu-trigger-width) overflow-y-auto rounded-t-none"
       >
         <UiDropdownMenuItem
           v-for="[link, depth] in flat"
@@ -74,12 +87,15 @@ const flat = computed(() => {
         >
           <a
             :href="`#${link.id}`"
-            class="[overflow-wrap:anywhere]"
+            :aria-current="link.id === heading?.id ? 'location' : undefined"
+            class="[overflow-wrap:anywhere] aria-[current]:bg-accent aria-[current]:font-medium"
             :style="{ paddingInlineStart: `${0.5 + depth * 0.75}rem` }"
             >{{ link.text }}</a
           >
         </UiDropdownMenuItem>
       </UiDropdownMenuContent>
     </UiDropdownMenu>
+
+    <DuxtProgress inline />
   </div>
 </template>

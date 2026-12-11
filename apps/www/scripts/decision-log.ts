@@ -139,7 +139,9 @@ export async function checkDecisionLog(page: Page, origin: string) {
   const size = page.viewportSize();
   await page.setViewportSize({ width: 320, height: 800 });
   await open(RECORD);
-  await page.locator('[data-duxt-context-scope]').click();
+  await page
+    .getByRole('button', { name: 'Open navigation', exact: true })
+    .click();
   await page.locator('[data-duxt-sheet-scope]').waitFor();
   assert.deepEqual(await entries(page, '[data-duxt-sheet-scope]'), [
     { ...only, group: HOME }
