@@ -1,4 +1,6 @@
 import { contentCacheFile, readContentCacheAt } from '../content/content-cache';
+import { isNavigationMeta } from '../content/navigation-meta';
+import { sectionRedirects } from '../content/section-redirects';
 import { readDuxtSiteBuildConfig } from '../config/duxt-app-config';
 import { duxtManifest, duxtSectionTypes } from '../sections/sections-resolve';
 import { readSectionReports } from '../sections/section-reports';
@@ -72,9 +74,14 @@ export async function duxtReport(
     )
   ];
 
-  const cached = readContentCacheAt(
+  const rows = readContentCacheAt(
     contentCacheFile(rootDir),
-    sources.map((source) => source.collection)
+    sources.map((source) => source.collection),
+    true
+  );
+  const sectionTargets = rows ? sectionRedirects(rows, sources, [], []) : {};
+  const cached = rows?.filter(
+    (page) => !isNavigationMeta(page.path) && !sectionTargets[page.path]
   );
 
   const pages = cached?.map((entry) => {
@@ -122,7 +129,7 @@ export async function duxtReport(
 
   const additionalNotes = cached ? readReportNotes(rootDir, cached) : undefined;
   const findings = pages
-    ? report(sources, pages)
+    ? report(sources, pages, sectionTargets)
     : { errors: [], warnings: [], notes: [] };
   findings.warnings.push(...(additionalNotes?.warnings ?? []));
   return {

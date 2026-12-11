@@ -125,7 +125,8 @@ export function walk(node: unknown, into: Collected): void {
 /** Shared with Wiki after it projects resolved targets into ordinary hrefs. */
 export function linkWarnings(
   sources: SourceRecord[],
-  pages: PageRecord[]
+  pages: PageRecord[],
+  sectionTargets: Record<string, string> = {}
 ): string[] {
   const warnings: string[] = [];
   // 4. Links. Internal ones only — an external URL is not this build's to
@@ -204,9 +205,12 @@ export function linkWarnings(
       // accented anchor on the site as missing and told the author to point at
       // a heading that was already there.
       const anchor = fragment && decodeAnchor(fragment);
-      const renderedTarget = target
+      const requestedPath = target
         ? resolveDocumentationPath(target, prefix)
         : target;
+      const renderedTarget = requestedPath
+        ? (sectionTargets[stripTrailingSlash(requestedPath)] ?? requestedPath)
+        : requestedPath;
       const renderedHref = `${renderedTarget}${query ? `?${query}` : ''}${fragment ? `#${fragment}` : ''}`;
       const destination = renderedTarget ? resolve(renderedTarget, page) : page;
 
@@ -230,7 +234,8 @@ export function linkWarnings(
 
 export function report(
   sources: SourceRecord[],
-  pages: PageRecord[]
+  pages: PageRecord[],
+  sectionTargets?: Record<string, string>
 ): { errors: string[]; warnings: string[]; notes: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -312,7 +317,7 @@ export function report(
     }
   }
 
-  warnings.push(...linkWarnings(sources, pages));
+  warnings.push(...linkWarnings(sources, pages, sectionTargets));
 
   commandWarnings(pages, warnings);
 
