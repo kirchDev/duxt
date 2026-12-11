@@ -281,6 +281,14 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
     for (const path of restored) tables.imageRedirects[path] = rules[path]!;
   };
 
+  // Nuxt gives every redirect route rule a page of its own, a stub, and the
+  // server builds a router with all of them for every request it renders.
+  // `pages:resolved` runs after Nuxt's own `pages:extend`, which adds them.
+  nuxt.hook('pages:resolved', (pages) => {
+    const kept = withoutRedirectStubs(pages, new Set(tables.redirects));
+    if (kept.length !== pages.length) pages.splice(0, pages.length, ...kept);
+  });
+
   // A Nitro module registers its handlers while Nitro is created, after
   // `nitro:config` (review of #203, round 6), so its routes are reserved here.
   nuxt.hook('nitro:init', (nitro) => {
@@ -361,6 +369,32 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
       }
     );
   });
+}
+
+/** The component Nuxt gives the page it adds for a redirect route rule. */
+const REDIRECT_STUB =
+  /[\\/]pages[\\/]runtime[\\/]component-stub(\.[cm]?[jt]s)?$/;
+
+/**
+ * The pages without the stubs Nuxt adds for the layer's own redirects.
+ *
+ * Nuxt adds a page for every route rule that redirects, so that the router
+ * matches its path. The server builds that router for each page it renders,
+ * and every `localePath()` walks its routes in order: duxt.app has about ten
+ * thousand redirects, one for each moved page in each edition and locale, and
+ * the deploy prerender took hours instead of half an hour. The layer's
+ * catch-all page already matches these paths, and Nuxt's `route-rules`
+ * middleware redirects in the browser whichever page matched. A stub for a
+ * rule the layer did not write is kept.
+ */
+export function withoutRedirectStubs<
+  Page extends { path: string; file?: string }
+>(pages: Page[], owned: ReadonlySet<string>): Page[] {
+  if (!owned.size) return pages;
+  return pages.filter(
+    (page) =>
+      !(page.file && REDIRECT_STUB.test(page.file) && owned.has(page.path))
+  );
 }
 
 /**

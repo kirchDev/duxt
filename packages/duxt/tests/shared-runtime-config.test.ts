@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 
-const shared = { public: { i18n: { defaultLocale: 'en-GB' } } };
+// Frozen, as Nitro freezes the config it resolved at startup.
+const shared = Object.freeze({
+  public: Object.freeze({ i18n: Object.freeze({ defaultLocale: 'en-GB' }) }),
+  nitro: Object.freeze({
+    routeRules: Object.freeze({ '/old': Object.freeze({ redirect: '/new' }) })
+  })
+});
 
 /** How often Nitro had to resolve a copy for one request. */
 let copies = 0;
@@ -47,7 +53,7 @@ function requestHook() {
   };
 }
 
-describe('shared runtime config for Content queries', () => {
+describe('shared runtime config', () => {
   it('hands an internal Content request the config the process resolved', () => {
     const run = requestHook();
 
@@ -56,10 +62,35 @@ describe('shared runtime config for Content queries', () => {
     );
   });
 
-  it('leaves every other request to Nitro', () => {
+  it('gives any other request a copy of its own without Nitro making one', () => {
+    const run = requestHook();
+    copies = 0;
+
+    const own = run('/getting-started').nitro?.runtimeConfig as {
+      public: { i18n: { defaultLocale: string } };
+      nitro: unknown;
+    };
+
+    expect(copies).toBe(0);
+    expect(own).not.toBe(shared);
+    expect(own).toEqual(shared);
+    // The route rules are shared rather than copied, one per redirect.
+    expect(own.nitro).toBe(shared.nitro);
+    // What a request writes stays with that request.
+    own.public.i18n.defaultLocale = 'de-DE';
+    expect(shared.public.i18n.defaultLocale).toBe('en-GB');
+    const next = run('/de-DE/getting-started').nitro!.runtimeConfig as {
+      public: { i18n: { defaultLocale: string } };
+    };
+    expect(next.public.i18n.defaultLocale).toBe('en-GB');
+  });
+
+  it('leaves any other request on a Worker to Nitro', () => {
     const run = requestHook();
 
-    expect(run('/getting-started').nitro).toBeUndefined();
+    expect(
+      run('/getting-started', { cloudflare: { env: {} } }).nitro
+    ).toBeUndefined();
   });
 
   it('hands an internal Content request on a Worker the config of the request that sent it', () => {

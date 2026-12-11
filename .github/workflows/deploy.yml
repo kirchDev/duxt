@@ -54,6 +54,11 @@ jobs:
   build:
     name: Build www
     runs-on: ubuntu-latest
+    # A BOUND, NOT A BUDGET. A green build takes well under an hour; one whose
+    # prerender stops making progress ran for four hours and more until it was
+    # cancelled by hand, and GitHub's own limit is six. Hitting this means the
+    # build is stuck, and the run's log says where.
+    timeout-minutes: 90
     # A release merge fires this workflow before its tags exist. The
     # published-release events fire it again once they are available, so only
     # those runs may build and publish the release commit. `chore: release` is
@@ -310,6 +315,9 @@ jobs:
     # back to a stale one that happens to be sitting in a queue.
     needs: build
     runs-on: ubuntu-latest
+    # The upload and the warm-up take minutes. An upload that hangs holds the
+    # publish group, and every newer build waits behind it.
+    timeout-minutes: 30
     environment:
       name: production
     # NOT DISPOSABLE. One publication at a time, and an upload that has started

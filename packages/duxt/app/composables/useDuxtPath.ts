@@ -52,7 +52,8 @@ export function useDuxtLink() {
    * Nuxt gives every redirect rule a route without a name, and `localePath`
    * returns such a path as it got it: a German link to a moved page opened the
    * English one. The rules exist per locale, so the locale's root goes in
-   * front, as it does for every other page.
+   * front, as it does for every other page. The layer drops those routes for
+   * its own redirects (`withoutRedirectStubs`); a site's own rules keep them.
    */
   const localise = (path: string) => {
     if (route.meta.duxtFeedLocale && path === contentPath.value)

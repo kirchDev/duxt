@@ -1,4 +1,11 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -11,6 +18,7 @@ import {
   reservedRoutes,
   servedRoutes,
   withdrawRedirects,
+  withoutRedirectStubs,
   nitroEnvs,
   redirectRules
 } from '../modules/redirects';
@@ -282,6 +290,40 @@ describe('withdrawRedirects', () => {
       '/kept': { redirect: { to: '/php/kept', statusCode: 301 } }
     });
     expect(runtime).toEqual({ '/late': { cache: false } });
+  });
+});
+
+describe('withoutRedirectStubs', () => {
+  // The file Nuxt itself gives a redirect's page, as installed — not a guess at
+  // its name, which is what decides whether the filter matches anything.
+  const stub = join(
+    dirname(createRequire(import.meta.url).resolve('nuxt/package.json')),
+    'dist/pages/runtime/component-stub.js'
+  );
+  const catchAll = {
+    path: '/:slug(.*)*',
+    file: '/layer/app/pages/[...slug].vue'
+  };
+
+  it("drops the stub pages of the layer's own redirects", () => {
+    expect(existsSync(stub)).toBe(true);
+    const pages = [
+      catchAll,
+      { path: '/old', file: stub },
+      { path: '/de-DE/old', file: stub },
+      // A site's own redirect keeps the page Nuxt gave it.
+      { path: '/theirs', file: stub }
+    ];
+
+    expect(
+      withoutRedirectStubs(pages, new Set(['/old', '/de-DE/old']))
+    ).toEqual([catchAll, { path: '/theirs', file: stub }]);
+  });
+
+  it('keeps a real page on a path the layer also redirects', () => {
+    const page = { path: '/old', file: '/site/app/pages/old.vue' };
+
+    expect(withoutRedirectStubs([page], new Set(['/old']))).toEqual([page]);
   });
 });
 
