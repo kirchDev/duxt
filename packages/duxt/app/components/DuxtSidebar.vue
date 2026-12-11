@@ -48,7 +48,7 @@ const { switchable } = useDuxtVersion();
 
     <div
       data-duxt-sidebar-tree
-      class="min-h-0 flex-1 overflow-y-auto pe-2"
+      class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pe-2"
       :class="{
         'border-t pt-4': picker.length || controls || editions.length > 1
       }"
