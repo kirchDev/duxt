@@ -201,6 +201,12 @@ function setOpen(item: ContentNavigationItem, value: boolean) {
               :title="item.title"
               >{{ item.title }}</span
             >
+            <Since
+              v-if="typeof item.since === 'string'"
+              :version="item.since"
+              :inline="false"
+              class="ms-auto"
+            />
           </p>
           <ul class="mt-0.5 ms-3.5 space-y-0.5 border-s">
             <li v-for="child in item.children" :key="child.path">
@@ -236,12 +242,19 @@ function setOpen(item: ContentNavigationItem, value: boolean) {
               class="size-4 shrink-0"
               :class="{ 'text-muted-foreground': isGroup(item) }"
             />
-            <span data-duxt-navigation-title class="truncate">{{
+            <!-- `me-auto` rather than the chevron's `ms-auto`, so a `since`
+                 badge sits beside the chevron whether or not it shows. -->
+            <span data-duxt-navigation-title class="me-auto truncate">{{
               item.title
             }}</span>
+            <Since
+              v-if="typeof item.since === 'string'"
+              :version="item.since"
+              :inline="false"
+            />
             <Icon
               name="lucide:chevron-right"
-              class="ms-auto size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-90"
+              class="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-90"
             />
           </UiCollapsibleTrigger>
 

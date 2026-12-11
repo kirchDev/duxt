@@ -373,7 +373,7 @@ export function titleFoldersFromIndex(
  */
 export function applyFolderMeta(
   items: ContentNavigationItem[],
-  meta: Map<string, { title?: string; icon?: string }>
+  meta: Map<string, { title?: string; icon?: string; since?: string }>
 ): ContentNavigationItem[] {
   if (!meta.size) return items;
 
@@ -384,6 +384,7 @@ export function applyFolderMeta(
       ...item,
       ...(own?.title ? { title: own.title } : {}),
       ...(own?.icon ? { icon: own.icon } : {}),
+      ...(own?.since ? { since: own.since } : {}),
       ...(item.children?.length
         ? { children: applyFolderMeta(item.children, meta) }
         : {})

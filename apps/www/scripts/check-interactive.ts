@@ -12,6 +12,7 @@ import { checkDocsPageInfo } from './docs-page-info.ts';
 import { checkDocsStructure } from './docs-structure.ts';
 import { checkHeaderVersion } from './header-version.ts';
 import { checkReleasePages } from './release-pages.ts';
+import { checkSinceBadges } from './since-badges.ts';
 import { checkPostHog } from './posthog.ts';
 import { checkMermaidWidths } from './mermaid-widths.ts';
 
@@ -596,8 +597,10 @@ async function navigation(browser: Browser) {
   await page.goto(`${origin}/demo/nesting/harbour/arrival`);
   await hydrated(page);
   const nest = group('/demo');
+  // By the title alone: Harbour carries a `since` badge (`since-badges.ts`),
+  // which is part of its accessible name.
   const folderButton = (name: string) =>
-    nest.getByRole('button', { name, exact: true });
+    nest.getByRole('button', { name: new RegExp(`^${name}\\b`) });
   const folderStates = ([a, b]: [string, string]) =>
     page.waitForFunction(
       ([open, shut]) => {
@@ -607,7 +610,12 @@ async function navigation(browser: Browser) {
               '[data-duxt-sidebar-group="/demo"] [data-duxt-navigation-folder] > [data-state] > button'
             )
           ]
-            .find((button) => button.textContent?.trim() === name)
+            .find(
+              (button) =>
+                button
+                  .querySelector('[data-duxt-navigation-title]')
+                  ?.textContent?.trim() === name
+            )
             ?.getAttribute('data-state');
         return state(open!) === 'open' && state(shut!) === 'closed';
       },
@@ -1715,6 +1723,7 @@ async function documentation(browser: Browser, origin: string) {
     await checkSectionRedirects(page, origin);
     await checkDocsStructure(page, origin);
     await checkReleasePages(page, origin);
+    await checkSinceBadges(page, origin);
     await page.setViewportSize({ width: 2048, height: 900 });
     await checkDocsPageInfo(page, origin);
   } finally {

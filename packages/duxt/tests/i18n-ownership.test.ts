@@ -263,6 +263,8 @@ describe('the layer draws exactly this much text', () => {
         'progress',
         'search',
         'sections',
+        // Whether older lines' `since` badges show: a boolean, no text.
+        'since',
         'shortcuts',
         // The sidebar's mode and whether groups fold: no text.
         'sidebar',

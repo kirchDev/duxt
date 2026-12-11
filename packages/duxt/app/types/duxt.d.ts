@@ -1262,6 +1262,12 @@ declare global {
      * where one is on screen. `false` drops both.
      */
     progress?: boolean;
+    /**
+     * `since` badges — `:since`, and a page's or folder's `since`. They mark
+     * what arrived within the release line being read; `hideOlder: false`
+     * shows the badges of versions that line already started with too.
+     */
+    since?: { hideOlder?: boolean };
     /** Generated-outline and active-heading controls. */
     toc?: { enabled?: boolean; depth?: number; scrollOffset?: number };
     /** Search behaviour that depends on a site's corpus. */
