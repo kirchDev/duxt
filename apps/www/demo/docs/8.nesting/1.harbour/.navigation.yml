@@ -1,1 +1,3 @@
 title: Harbour
+# A folder's badge, beside its sidebar entry: shown on v3.x.
+since: v3.1.0

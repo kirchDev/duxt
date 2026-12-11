@@ -26,6 +26,8 @@ import {
   retiredSections,
   type DuxtRetiredSection
 } from '../build/sections/sections-retired';
+import { versionAliases } from '../build/sources/version-aliases';
+import type { DuxtVersionAlias } from '../build/sources/version-alias-redirect';
 
 /**
  * `redirectFrom` in a page's frontmatter, turned into route rules.
@@ -84,6 +86,11 @@ export interface DuxtRedirectTables extends SectionRouting {
     locales: string[];
     reserved: string[];
   };
+  /**
+   * The releases a line took in, by their former prefix — read by
+   * `server/middleware/version-aliases.ts`.
+   */
+  versionAliases: { aliases: DuxtVersionAlias[]; locales: string[] };
 }
 
 export function duxtRedirectTables(nuxt: Nuxt): DuxtRedirectTables {
@@ -95,7 +102,8 @@ export function duxtRedirectTables(nuxt: Nuxt): DuxtRedirectTables {
     prerendered: [],
     sectionTargets: {},
     sectionLocales: [],
-    retiredSections: { sections: [], locales: [], reserved: [] }
+    retiredSections: { sections: [], locales: [], reserved: [] },
+    versionAliases: { aliases: [], locales: [] }
   });
 }
 
@@ -106,7 +114,7 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
     filename: 'types/duxt-redirects.d.ts',
     write: true,
     getContents: () =>
-      `declare module '#duxt/redirects' { const tables: { redirects: string[]; imageRedirects: Record<string, { redirect: { to: string; statusCode: 301 } }>; redirectOverrides: string[]; prerendered: string[]; sectionTargets: Record<string, string>; retiredSections?: { sections: { from: string; to: string; pages: string[]; kept: string[] }[]; locales: string[]; reserved: string[] } }; export default tables; }\n` +
+      `declare module '#duxt/redirects' { const tables: { redirects: string[]; imageRedirects: Record<string, { redirect: { to: string; statusCode: 301 } }>; redirectOverrides: string[]; prerendered: string[]; sectionTargets: Record<string, string>; retiredSections?: { sections: { from: string; to: string; pages: string[]; kept: string[] }[]; locales: string[]; reserved: string[] }; versionAliases?: { aliases: { from: string; to: string }[]; locales: string[] } }; export default tables; }\n` +
       `declare module '#build/duxt-section-targets.mjs' { const targets: Record<string, string>; export default targets; }\n`
   });
   nuxt.options.build.templates.push({
@@ -195,6 +203,11 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
       sections: retiredSections(sources, pages ?? []),
       locales: localeSegments(nuxt),
       reserved
+    };
+    // A line's former releases (`releases.select`), likewise unconditional.
+    tables.versionAliases = {
+      aliases: versionAliases(declared, sources),
+      locales: localeSegments(nuxt)
     };
 
     if (!cached || !pages?.length) return;

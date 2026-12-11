@@ -72,5 +72,11 @@ const indent = computed(() =>
          weight change invisible to the layout. The `title` keeps the full text
          reachable for the handful of entries long enough to be cut. -->
     <span class="truncate" :title="item.title">{{ item.title }}</span>
+    <Since
+      v-if="typeof item.since === 'string'"
+      :version="item.since"
+      :inline="false"
+      class="ms-auto"
+    />
   </NuxtLink>
 </template>

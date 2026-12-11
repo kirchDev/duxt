@@ -46,8 +46,8 @@ const useNavigationSource = () =>
  */
 /** `.navigation.yml` rows by the folder they describe. */
 function folderMeta(
-  rows: { path?: string; title?: string; icon?: string }[]
-): Map<string, { title?: string; icon?: string }> {
+  rows: { path?: string; title?: string; icon?: string; since?: string }[]
+): Map<string, { title?: string; icon?: string; since?: string }> {
   return new Map(
     rows
       .filter((row): row is typeof row & { path: string } =>
@@ -55,7 +55,11 @@ function folderMeta(
       )
       .map((row) => [
         navigationMetaFolder(row.path),
-        { title: row.title || undefined, icon: row.icon || undefined }
+        {
+          title: row.title || undefined,
+          icon: row.icon || undefined,
+          since: row.since || undefined
+        }
       ])
   );
 }
@@ -75,7 +79,8 @@ const handler = async (): Promise<ContentNavigationItem[]> => {
       'icon',
       'description',
       'navigationRank',
-      'navigationGroup'
+      'navigationGroup',
+      'since'
     ]);
 
     // Before the overlay: a folder's title can come from its index page, and a
@@ -85,7 +90,7 @@ const handler = async (): Promise<ContentNavigationItem[]> => {
       folderMeta(
         await queryCollection(collection as DuxtCollectionArg)
           .where('path', 'LIKE', NAVIGATION_META_LIKE)
-          .select('path', 'title', 'icon')
+          .select('path', 'title', 'icon', 'since')
           .all()
       );
     const baseFolders = await folders(base);
