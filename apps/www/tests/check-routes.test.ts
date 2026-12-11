@@ -259,9 +259,8 @@ test('a bundle with no manifest in it fails open', () => {
 
 test('the classification carries the handler each row accounts for', () => {
   for (const entry of DEPLOYMENT_ROUTES) {
-    // The `.md` twin is a middleware, and a middleware has no route of its own
-    // in the manifest — it is the one row that can name none.
-    if (entry.route === '/{page}.md') expect(entry.handlers).toEqual([]);
+    if (entry.route === '/{page}.md' || entry.route === '/{section}')
+      expect(entry.handlers).toEqual([]);
     else expect(entry.handlers.length).toBeGreaterThan(0);
   }
 });

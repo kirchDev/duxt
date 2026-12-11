@@ -49,7 +49,7 @@ function git(root: string, ...args: string[]): string {
 it('packs a real consumer without a Nuxt bundle, preserving Content dumps and redirects', () => {
   const root = mkdtempSync(join(layer, '.content-pack-test-'));
   try {
-    git(root, 'init', '--quiet');
+    mkdirSync(join(root, '.git'));
     mkdirSync(join(root, 'docs'));
     writeFileSync(join(root, 'package.json'), '{"type":"module"}');
     writeFileSync(
@@ -319,7 +319,7 @@ export default defineNuxtConfig({
 it('refuses an empty documentation collection before publishing a bundle', () => {
   const root = mkdtempSync(join(layer, '.content-pack-test-'));
   try {
-    git(root, 'init', '--quiet');
+    mkdirSync(join(root, '.git'));
     mkdirSync(join(root, 'docs'));
     writeFileSync(join(root, 'package.json'), '{"type":"module"}');
     writeFileSync(

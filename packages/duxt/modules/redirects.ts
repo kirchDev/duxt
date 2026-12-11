@@ -10,6 +10,7 @@ import { resolveLatestRefs } from '../build/sources/sources-git';
 import { readContentCache } from '../build/content/content-cache';
 import { sectionRedirects } from '../build/content/section-redirects';
 import { isNavigationMeta } from '../build/content/navigation-meta';
+import { splitLocalePath } from '../app/utils/locale-path';
 import {
   editionRedirectRules,
   recordEditions,
@@ -186,17 +187,30 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
       reserved
     };
 
-    if (!pages?.length) return;
+    if (!cached || !pages?.length) return;
+    const i18n = nuxt.options.i18n as
+      | { strategy?: string; defaultLocale?: string }
+      | undefined;
+    const sectionLocales =
+      i18n?.strategy === 'no_prefix' ? [] : localeSegments(nuxt);
+    if (i18n?.strategy === 'prefix_and_default' && i18n.defaultLocale)
+      sectionLocales.push(i18n.defaultLocale);
     for (const [path, to] of Object.entries(
-      sectionRedirects(cached!, sources, editions, localeSegments(nuxt))
+      sectionRedirects(cached, sources, editions, sectionLocales)
     )) {
       if (reserved.some((route) => routeMatches(route, path))) continue;
       const rule = nitro.routeRules?.[path];
       if (!answersNothing(rule)) continue;
-      tables.sectionTargets[path] = to;
+      const destination =
+        i18n?.strategy === 'prefix' &&
+        i18n.defaultLocale &&
+        !splitLocalePath(path, sectionLocales).locale
+          ? `/${i18n.defaultLocale}${to}`
+          : to;
+      tables.sectionTargets[path] = destination;
       (nitro.routeRules ??= {})[path] = {
         ...rule,
-        redirect: { to, statusCode: 301 }
+        redirect: { to: destination, statusCode: 301 }
       };
     }
     // Kept until the prerender ends, so only what the rules read: the parsed

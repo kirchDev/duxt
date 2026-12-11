@@ -168,6 +168,10 @@ export function stageConsumerSite(check: string): ConsumerSite {
     );
 
     const binary = join(site, 'node_modules/nuxt/bin/nuxt.mjs');
+    // Give the fixture its own repository boundary even when TMPDIR is
+    // inside another checkout.
+    run('git', ['init', '--quiet'], site);
+
     return {
       layer: manifest.name,
       tarball,

@@ -130,7 +130,11 @@ function nuxt(args: string[], variables: NodeJS.ProcessEnv = env) {
     NUXT_PUBLIC_I18N_BASE_URL: undefined,
     ...variables
   });
-  return { ...result, ok: result.status === 0 };
+  return {
+    ...result,
+    output: result.output.slice(-8000),
+    ok: result.status === 0
+  };
 }
 
 async function freePort(): Promise<number> {

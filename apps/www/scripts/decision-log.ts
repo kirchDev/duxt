@@ -75,7 +75,7 @@ export async function checkDecisionLog(page: Page, origin: string) {
     );
     assert.deepEqual(
       await crumbs(page),
-      [`${locale}${HOME}`, `${locale}${LOG}`, 'page'],
+      [`${locale}${HOME}/repository`, `${locale}${LOG}`, 'page'],
       `${locale}${RECORD} leads back to the log`
     );
     assert.ok(
