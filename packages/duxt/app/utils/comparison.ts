@@ -1,4 +1,4 @@
-import { Text } from 'vue';
+import { Comment, Fragment, Text } from 'vue';
 import type { InjectionKey, VNode } from 'vue';
 
 /** Set by `::comparison`: an image inside it is a logo, not a figure. */
@@ -31,6 +31,16 @@ function children(node: VNode): VNode[] {
 /** MDC notes the tag on the component it renders for it, like `ProseTr`. */
 const isTag = (node: VNode, tag: string) =>
   node.type === tag || (node.type as { tag?: unknown } | null)?.tag === tag;
+
+/** An empty slot or a bare citation can be rendered next to the mark. */
+export function hasComparisonNote(nodes: VNode[] = []): boolean {
+  return nodes.some((node) => {
+    // The inline answer components forward their MDC slot through a fragment.
+    if (node.type === Fragment) return hasComparisonNote(children(node));
+    if (node.type === Text) return Boolean(String(node.children).trim());
+    return node.type !== Comment && !isTag(node, 'a');
+  });
+}
 
 const words = (node: VNode): string =>
   node.type === Text || typeof node.children === 'string'

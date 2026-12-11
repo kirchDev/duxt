@@ -17,6 +17,25 @@ export async function checkComparison(origin: string, page: Page) {
 
   const tables = page.locator('[data-duxt-comparison]');
   const table = tables.first();
+  const toc = page.getByRole('navigation', { name: 'On this page' });
+  assert.equal(await page.locator('article table').count(), 2);
+  assert.equal(
+    await page.locator('h2 + [data-duxt-comparison] table').count(),
+    2
+  );
+  assert.deepEqual(await toc.getByRole('link').allTextContents(), [
+    'Products',
+    'Support'
+  ]);
+  await toc.getByRole('link', { name: 'Support' }).click();
+  await page.waitForURL((url) => url.hash === '#support');
+  assert.ok(
+    await page
+      .locator('h2#support + [data-duxt-comparison]')
+      .getByRole('rowheader', { name: 'Email support' })
+      .isVisible()
+  );
+  await toc.getByRole('link', { name: 'Products' }).click();
   const cells = (row: string) =>
     table
       .getByRole('row')
@@ -27,6 +46,16 @@ export async function checkComparison(origin: string, page: Page) {
   // The words are in the cells, whatever the icons look like.
   assert.equal((await cell('Offline', 0).innerText()).trim(), 'Yes');
   assert.equal((await cell('Offline', 1).innerText()).trim(), 'No');
+  const citations = [
+    [2, 'https://example.com/offline'],
+    [3, 'https://example.com/available']
+  ] as const;
+  for (const [column, href] of citations) {
+    const cited = cell('Offline', column);
+    const link = cited.getByRole('link', { name: 'Source' });
+    assert.equal(await link.getAttribute('href', { timeout: 5000 }), href);
+    assert.equal(await cited.getByRole('button').count(), 0);
+  }
   assert.match(await cell('Automatic updates', 2).innerText(), /Yes\s*, since/);
   assert.equal((await cell('Licence', 1).innerText()).trim(), 'GPL');
   assert.deepEqual(
@@ -142,6 +171,26 @@ export async function checkComparison(origin: string, page: Page) {
 
   // Pointing opens an explanation and leaving closes it, unless a click kept it.
   await page.setViewportSize({ width: 1440, height: 800 });
+  const [wide, contents, intro] = await Promise.all([
+    scroller.boundingBox(),
+    toc.boundingBox(),
+    page
+      .getByText('Compare the tools by capability', { exact: false })
+      .boundingBox()
+  ]);
+  assert.ok(wide && contents && intro);
+  assert.ok(
+    wide.width > intro.width + 150,
+    'The table extends beyond the prose'
+  );
+  assert.ok(
+    contents.y + contents.height <= wide.y,
+    'The contents sit above the table'
+  );
+  assert.ok(
+    wide.x >= 16 && wide.x + wide.width <= 1424,
+    'The table has viewport gutters'
+  );
   const away = () => page.mouse.move(2, 2);
   await explain.hover();
   await dialog.waitFor();
@@ -219,7 +268,10 @@ export async function checkComparison(origin: string, page: Page) {
   const markdown = await (
     await fetch(`${origin}${COMPARISON_ROUTE}.md`)
   ).text();
-  assert.match(markdown, /^\| Offline +\| Yes +\| No +\| +No +\| +Yes \|$/m);
+  assert.match(
+    markdown,
+    /^\| Offline +\| Yes +\| No +\| +No \[Source\]\(https:\/\/example\.com\/offline\)/m
+  );
   assert.match(
     markdown,
     /Partly \(only with `--auto`, see \[the installation\]/

@@ -35,6 +35,9 @@ const actionTarget = (action: DuxtResolved<DuxtAction>) =>
 
 const landing = computed(() => duxt.landing);
 
+if (import.meta.dev && (landing.value?.actions?.length ?? 0) > 2)
+  console.warn('[duxt] Use at most two actions in duxt.landing.actions.');
+
 /**
  * CONTAINED UNLESS THE SITE SAYS WIDE (#222). The docs span the window, the
  * hero does not: the preview frame alone came to over 2,500 px. The attribute
