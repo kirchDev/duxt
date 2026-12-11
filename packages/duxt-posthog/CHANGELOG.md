@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.18.0](https://github.com/kirchDev/duxt/compare/duxt-posthog@v0.17.0...duxt-posthog@v0.18.0) (2026-12-11)
+
+### Bug Fixes
+
+- **deps:** bump the npm-minor-patch group across 1 directory with 13 updates (#339) ([c0d97b6](https://github.com/kirchDev/duxt/commit/c0d97b68b29f93c733f289e1285cf4c1a44ebf9e))
+
 ## [v0.17.0](https://github.com/kirchDev/duxt/compare/duxt-posthog@v0.16.0...duxt-posthog@v0.17.0) (2026-12-08)
 
 ### Bug Fixes
