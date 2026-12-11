@@ -173,7 +173,10 @@ patchedDependencies:
   # heap spike in Nitro's final server bundle that took the Node build past
   # 4 GB. Workspace only: a site that extends the layer does not inherit it.
   '@rollup/plugin-inject@5.0.5': patches/@rollup__plugin-inject@5.0.5.patch
-  # Keep relative internal URLs local in LinkChecker prerender requests.
+  # Keep relative internal URLs local in LinkChecker prerender requests. Copy
+  # the links it keeps for each prerendered page out of that page's HTML: as
+  # slices they held every page until the end of the prerender, 0.2 MB each on
+  # apps/www, which took the deploy build to the heap limit.
   nuxt-link-checker@6.0.1: patches/nuxt-link-checker@6.0.1.patch
   # Keep absolute `build.transpile` dirs as plain strings in dev (#218). Since
   # 4.6.2 (nuxt/nuxt#36540) Nuxt turns them into node_modules-excluding RegExps,

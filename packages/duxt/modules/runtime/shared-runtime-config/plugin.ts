@@ -22,14 +22,30 @@ import { defineNitroPlugin, useRuntimeConfig } from 'nitropack/runtime';
  * process's. A copy cost about 0.15 s on duxt.app, and `/llms.txt` sends one
  * query per collection.
  *
+ * Any other request outside a Worker — the page itself, its payload, an OG
+ * image — keeps a copy of its own, made from the process's config without
+ * Nitro's work: Nitro would derive an environment variable name for every key
+ * of `nitro.routeRules` too, one rule per redirect, about 10,000 on duxt.app
+ * and three quarters of the deploy prerender's time. That subtree is frozen
+ * and nothing writes to it, so the copy shares it.
+ *
  * Registered first among the Nitro plugins by `modules/shared-runtime-config`,
  * so it runs before the i18n hook that would make the copy.
  */
 type Sender = { nitro?: { runtimeConfig?: unknown } };
 
+/** A request's own copy of the process's config, sharing its `nitro` subtree. */
+export function requestRuntimeConfig(
+  config: Record<string, unknown>
+): Record<string, unknown> {
+  const { nitro, ...own } = config;
+  return { ...structuredClone(own), nitro };
+}
+
 export default defineNitroPlugin((nitroApp) => {
   nitroApp.hooks.hook('request', (event) => {
-    if (!event.path.startsWith('/__nuxt_content/')) return;
+    const content = event.path.startsWith('/__nuxt_content/');
+    if (!content && event.context.cloudflare) return;
 
     const nitro = (event.context.nitro ??= { errors: [] }) as {
       runtimeConfig?: unknown;
@@ -37,7 +53,9 @@ export default defineNitroPlugin((nitroApp) => {
     if (nitro.runtimeConfig) return;
 
     if (!event.context.cloudflare) {
-      nitro.runtimeConfig = useRuntimeConfig();
+      nitro.runtimeConfig = content
+        ? useRuntimeConfig()
+        : requestRuntimeConfig(useRuntimeConfig());
       return;
     }
 

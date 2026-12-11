@@ -193,7 +193,7 @@ overrides:
 patchedDependencies:
   '@nuxt/nitro-server@4.6.4': 6a887125a11a311eab54acfd03056eac8a87e48c55244b74971c4bb505176f34
   '@rollup/plugin-inject@5.0.5': 7ae493250c82c6bea3036e8b1966c363ec397186a45a1024a7e0caf2868a2f2b
-  nuxt-link-checker@6.0.1: fecc10b5a214995e33fd44be8804e18d16e1a8cf44e6ef6ebae7adf6e3870b59
+  nuxt-link-checker@6.0.1: 9f792ae5c479c02333737f1393be25c48bbca33989d7f53e87ad701b5b2bfff3
 
 importers:
 
@@ -388,7 +388,7 @@ importers:
         version: 2.1.1
       nuxt-link-checker:
         specifier: ^6.0.1
-        version: 6.0.1(patch_hash=fecc10b5a214995e33fd44be8804e18d16e1a8cf44e6ef6ebae7adf6e3870b59)(0a15218fb37272ada70308d43608193e)
+        version: 6.0.1(patch_hash=9f792ae5c479c02333737f1393be25c48bbca33989d7f53e87ad701b5b2bfff3)(0a15218fb37272ada70308d43608193e)
       nuxt-og-image:
         specifier: ^7.3.1
         version: 7.3.1(5fe7549b2718d27e4c7a0eec5499a9bb)
@@ -20251,7 +20251,7 @@ snapshots:
       - vite
       - webpack
 
-  nuxt-link-checker@6.0.1(patch_hash=fecc10b5a214995e33fd44be8804e18d16e1a8cf44e6ef6ebae7adf6e3870b59)(0a15218fb37272ada70308d43608193e):
+  nuxt-link-checker@6.0.1(patch_hash=9f792ae5c479c02333737f1393be25c48bbca33989d7f53e87ad701b5b2bfff3)(0a15218fb37272ada70308d43608193e):
     dependencies:
       '@nuxt/kit': 4.6.2(@nuxt/schema@4.6.4)(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.3)(mlly@1.8.2)(oxc-parser@0.155.0)(rolldown@1.2.16)(unplugin@3.4.0(esbuild@0.28.2)(rolldown@1.2.16)(rollup@4.68.1)(vite@8.3.5(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
       '@vueuse/core': 15.1.0(vue@3.5.47(typescript@6.0.3))
