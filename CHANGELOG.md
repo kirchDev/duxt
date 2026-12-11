@@ -1,5 +1,19 @@
 # Changelog
 
+## [v0.20.0](https://github.com/kirchDev/duxt/compare/duxt@v0.19.0...duxt@v0.20.0) (2026-12-11)
+
+### Features
+
+- **navigation:** show since badges for what arrived in the line being read ([e78a404](https://github.com/kirchDev/duxt/commit/e78a404df57c0ef2de4b95eca813e7c4fde9c501))
+- **sources:** publish one version per SemVer release line ([3733aad](https://github.com/kirchDev/duxt/commit/3733aadb553ea1c9683a006be7203ba2014ce8ef))
+- **navigation:** follow the heading being read in the mobile context bar ([b62e191](https://github.com/kirchDev/duxt/commit/b62e19146950eb3b6a24c1129c3109ae6c9eb59b))
+
+### Bug Fixes
+
+- verify static headings and release-line section redirects ([76a5e3d](https://github.com/kirchDev/duxt/commit/76a5e3dee4000f965ea902bf791b84b3d6ff80c7))
+- verify the Worker handles its first request ([6432830](https://github.com/kirchDev/duxt/commit/6432830d2ea3744ce5ba28dfe7a49652a47bc0aa))
+- defer Nitro initialization in Cloudflare Workers ([fd36277](https://github.com/kirchDev/duxt/commit/fd36277daab495c4492fdb2b869a5441e19a078f))
+
 ## [v0.19.0](https://github.com/kirchDev/duxt/compare/duxt@v0.18.0...duxt@v0.19.0) (2026-12-11)
 
 ### Features
