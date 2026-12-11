@@ -1092,13 +1092,13 @@ export default defineAppConfig({
       actions: [
         {
           label: {
-            'en-GB': 'Read the docs',
-            'de-DE': 'Dokumentation lesen',
-            'es-ES': 'Leer la documentación',
-            'fr-FR': 'Lire la documentation',
-            'pt-PT': 'Ler a documentação'
+            'en-GB': 'Get started',
+            'de-DE': 'Erste Schritte',
+            'es-ES': 'Primeros pasos',
+            'fr-FR': 'Bien démarrer',
+            'pt-PT': 'Começar'
           },
-          to: '/getting-started',
+          to: '/getting-started/installation',
           icon: 'lucide:arrow-right'
         },
         {
@@ -1112,13 +1112,6 @@ export default defineAppConfig({
           to: '/getting-started/comparison',
           icon: 'lucide:scale',
           variant: 'outline'
-        },
-        {
-          label: 'GitHub',
-          to: 'https://github.com/kirchDev/duxt',
-          icon: 'simple-icons:github',
-          variant: 'outline',
-          external: true
         }
       ],
 
@@ -1206,7 +1199,7 @@ export default defineAppConfig({
               'pt-PT': 'Guia'
             },
             icon: 'lucide:book-open',
-            to: '/getting-started'
+            to: '/getting-started/installation'
           }
         ]
       },

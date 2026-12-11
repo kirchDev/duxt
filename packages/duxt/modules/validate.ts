@@ -7,6 +7,8 @@ import {
 } from '../build/sections/sections-resolve';
 import { resolveLatestRefs } from '../build/sources/sources-git';
 import { readContentCache } from '../build/content/content-cache';
+import { sectionTargetsByCollection } from '../build/content/section-routing';
+import { duxtRedirectTables } from './redirects';
 import type { Collected, PageRecord } from '../build/cli/validate-report';
 import { report, walk } from '../build/cli/validate-report';
 
@@ -87,7 +89,14 @@ export default function duxtValidate(_options: unknown, nuxt: Nuxt) {
       }
     }
 
-    const pages: PageRecord[] = cached.map((entry) => {
+    const sectionTargets = sectionTargetsByCollection(
+      duxtRedirectTables(nuxt),
+      sources
+    );
+    const documents = cached.filter(
+      (page) => !sectionTargets.get(page.collection)?.[page.path]
+    );
+    const pages: PageRecord[] = documents.map((entry) => {
       const collected: Collected = {
         anchors: new Set<string>(),
         links: [],
@@ -119,7 +128,11 @@ export default function duxtValidate(_options: unknown, nuxt: Nuxt) {
       };
     });
 
-    const problems = report(sources, pages);
+    const problems = report(
+      sources,
+      pages,
+      (collection) => sectionTargets.get(collection) ?? {}
+    );
 
     // The translation report is INFORMATION, not a finding: an untranslated
     // page is a state of the site rather than a defect in it, and printing it

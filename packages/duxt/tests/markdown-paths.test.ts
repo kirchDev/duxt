@@ -2,6 +2,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { duxtManifest } from '../build/sections/sections-resolve';
 import { duxtMarkdownPaths } from '../server/utils/llms-pages';
 
+vi.mock('#duxt/redirects', () => ({ default: { sectionTargets: {} } }));
+
 interface Row {
   path: string;
   rawbody?: string;

@@ -122,10 +122,15 @@ export function walk(node: unknown, into: Collected): void {
   }
 }
 
+type SectionTargets =
+  | Record<string, string>
+  | ((collection: string) => Record<string, string>);
+
 /** Shared with Wiki after it projects resolved targets into ordinary hrefs. */
 export function linkWarnings(
   sources: SourceRecord[],
-  pages: PageRecord[]
+  pages: PageRecord[],
+  sectionTargets: SectionTargets = {}
 ): string[] {
   const warnings: string[] = [];
   // 4. Links. Internal ones only — an external URL is not this build's to
@@ -185,6 +190,10 @@ export function linkWarnings(
 
   for (const page of pages) {
     const prefix = prefixOf.get(page.collection) ?? '';
+    const targets =
+      typeof sectionTargets === 'function'
+        ? sectionTargets(page.collection)
+        : sectionTargets;
 
     for (const link of page.links) {
       const { href } = link;
@@ -204,9 +213,12 @@ export function linkWarnings(
       // accented anchor on the site as missing and told the author to point at
       // a heading that was already there.
       const anchor = fragment && decodeAnchor(fragment);
-      const renderedTarget = target
+      const requestedPath = target
         ? resolveDocumentationPath(target, prefix)
         : target;
+      const renderedTarget = requestedPath
+        ? (targets[stripTrailingSlash(requestedPath)] ?? requestedPath)
+        : requestedPath;
       const renderedHref = `${renderedTarget}${query ? `?${query}` : ''}${fragment ? `#${fragment}` : ''}`;
       const destination = renderedTarget ? resolve(renderedTarget, page) : page;
 
@@ -230,7 +242,8 @@ export function linkWarnings(
 
 export function report(
   sources: SourceRecord[],
-  pages: PageRecord[]
+  pages: PageRecord[],
+  sectionTargets?: SectionTargets
 ): { errors: string[]; warnings: string[]; notes: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -312,7 +325,7 @@ export function report(
     }
   }
 
-  warnings.push(...linkWarnings(sources, pages));
+  warnings.push(...linkWarnings(sources, pages, sectionTargets));
 
   commandWarnings(pages, warnings);
 
@@ -362,8 +375,11 @@ function commandWarnings(pages: PageRecord[], warnings: string[]): void {
   }
 }
 
-const stripTrailingSlash = (path: string) =>
-  path.length > 1 ? path.replace(/\/+$/, '') : path;
+function stripTrailingSlash(path: string): string {
+  let end = path.length;
+  while (end > 1 && path[end - 1] === '/') end--;
+  return path.slice(0, end);
+}
 
 /** The repository and ref an artefact was looked for in. */
 const sectionOrigin = (source: SourceRecord) =>

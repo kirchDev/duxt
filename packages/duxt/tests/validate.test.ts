@@ -73,6 +73,24 @@ describe('report', () => {
     expect(warnings).toEqual([]);
   });
 
+  it('checks a section link and its fragment at the first page of that version', () => {
+    const { warnings } = report(
+      [{ collection: 'docs', prefix: '/v1' }],
+      [
+        page({
+          path: '/v1/reference',
+          links: [{ href: '/guide#setup' }, { href: '/guide#missing' }]
+        }),
+        page({ path: '/v1/guide/install', anchors: new Set(['setup']) })
+      ],
+      { '/v1/guide': '/v1/guide/install' }
+    );
+
+    expect(warnings).toEqual([
+      '"docs/guide.md" links to "/v1/guide/install#missing", but that page has no "missing" heading.'
+    ]);
+  });
+
   it('does not treat a normal prefixed-source link as website-absolute', () => {
     const { warnings } = report(
       [

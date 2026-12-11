@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 const ref = <T>(value: T) => ({ value });
 const computed = <T>(read: () => T) => ({
   get value() {
@@ -7,6 +7,8 @@ const computed = <T>(read: () => T) => ({
 });
 import { duxtManifest } from '../build/sections/sections-resolve';
 import { useDuxtSearch } from '../app/composables/useDuxtSearch';
+
+vi.mock('#build/duxt-section-targets.mjs', () => ({ default: {} }));
 
 // The API reference's section types live in their package (#129); these
 // suites exercise the core with stand-ins of the same shape.
@@ -25,6 +27,7 @@ const hit = (id: string, title = id) => ({
 });
 
 let path = ref('/');
+beforeEach(() => vi.stubGlobal('useLocalePath', () => (path: string) => path));
 afterEach(() => {
   vi.unstubAllGlobals();
   path = ref('/');

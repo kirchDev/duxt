@@ -8,6 +8,7 @@ const props = defineProps<{
   page: DuxtPageTemplateProps['page'];
   untranslated: DuxtPageTemplateProps['untranslated'];
   from?: DuxtPageTemplateProps['from'];
+  comparison?: boolean;
 }>();
 const page = computed(() => props.page);
 const path = useDuxtPath();
@@ -35,12 +36,16 @@ const outline = computed(() =>
 const column = computed(
   () => outline.value.length > 0 || (duxt.aside?.links?.length ?? 0) > 0
 );
+const measure = computed(() =>
+  controls.value.fullWidth ? undefined : 'max-w-3xl'
+);
 </script>
 
 <template>
   <div
     v-if="page"
     data-duxt-page-columns
+    :data-duxt-comparison-page="comparison ? '' : undefined"
     class="flex min-w-0 flex-1 justify-center gap-10"
   >
     <!-- `fullWidth` removes the reading measure and NOTHING else: the header,
@@ -50,12 +55,12 @@ const column = computed(
          constraint rather than something the shell draws. -->
     <article
       class="min-w-0 flex-1 py-8"
-      :class="controls.fullWidth ? undefined : 'max-w-3xl'"
+      :class="comparison ? undefined : measure"
     >
       <!-- Below `lg`: the scope and the contents, where the sidebar head
            and this page's right column are not (#197). Up to `xl`: the
            contents alone. -->
-      <DuxtContextBar :links="outline" />
+      <DuxtContextBar :links="comparison ? [] : outline" />
 
       <DuxtAnnouncements placement="above-content" />
 
@@ -66,7 +71,7 @@ const column = computed(
 
       <DuxtTranslationBanner v-if="untranslated" :from="from" />
 
-      <header class="mb-8 border-b pb-8">
+      <header class="mb-8 border-b pb-8" :class="comparison && measure">
         <DuxtBreadcrumb v-if="controls.breadcrumb" :path="path" class="mb-3" />
         <!-- The copy action sits with the title, not under the article: it is
              what a reader does with the page BEFORE reading it, and a control
@@ -98,20 +103,45 @@ const column = computed(
         </p>
       </header>
 
+      <DuxtToc
+        v-if="comparison && outline.length"
+        :links="outline"
+        inline
+        class="mb-8"
+        :class="measure"
+      />
+
       <div class="typeset typeset-docs">
-        <ContentRenderer v-if="page" :value="page" />
+        <ContentRenderer
+          :value="page"
+          :class="
+            comparison && !controls.fullWidth
+              ? 'duxt-comparison-content'
+              : undefined
+          "
+        />
       </div>
 
       <DuxtPageNav v-if="controls.prevNext" :path="path" />
 
       <DuxtPageFeedback v-if="controls.feedback" />
 
-      <DuxtPageInfo v-if="!column && controls.pageInfo" :page="page" row />
+      <DuxtToc
+        v-if="comparison && duxt.aside?.links?.length"
+        :links="[]"
+        class="mt-8"
+      />
+
+      <DuxtPageInfo
+        v-if="(comparison || !column) && controls.pageInfo"
+        :page="page"
+        row
+      />
     </article>
 
     <!-- A div for the same reason as the sidebar's: DuxtToc's two <nav>s are
          the landmarks, and both are labelled. -->
-    <div v-if="column" class="hidden w-56 shrink-0 xl:block">
+    <div v-if="!comparison && column" class="hidden w-56 shrink-0 xl:block">
       <div
         class="sticky top-[var(--duxt-header-offset)] max-h-[calc(100vh-var(--duxt-header-offset)-1.5rem)] overflow-y-auto py-8"
       >

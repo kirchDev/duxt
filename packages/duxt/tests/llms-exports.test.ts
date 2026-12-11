@@ -8,6 +8,7 @@ const database = vi.hoisted(() => ({
   >,
   selections: [] as { name: string; fields: string[] }[]
 }));
+vi.mock('#duxt/redirects', () => ({ default: { sectionTargets: {} } }));
 vi.mock('@nuxt/content/nitro', () => ({
   queryCollection: (_event: unknown, name: string) => {
     let rows = database.pages[name] ?? [];

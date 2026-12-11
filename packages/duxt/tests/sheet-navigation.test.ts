@@ -7,18 +7,22 @@ const sections = [
 ] as DuxtSection[];
 
 describe('buildSheetNavigation', () => {
-  it('hangs the sections under the entry that carries no `to`', () => {
+  it('keeps the entry that stands for the docs a link, with no sections under it', () => {
+    const navigation = [
+      { label: 'Docs' },
+      { label: 'Credits', to: '/credits' }
+    ] as DuxtLink[];
     const { entries, sections: left } = buildSheetNavigation(
-      [{ label: 'Docs' }, { label: 'Credits', to: '/credits' }] as DuxtLink[],
+      navigation,
       sections
     );
 
-    expect(entries[0]?.children).toEqual(sections);
-    expect(entries[1]?.children).toBeUndefined();
+    expect(entries).toEqual(navigation);
+    expect(entries[0]?.children).toBeUndefined();
     expect(left).toEqual([]);
   });
 
-  it('leaves an entry that names a page alone', () => {
+  it('leaves the sections to their own block when only a page entry is left', () => {
     const navigation = [{ label: 'Docs', to: '/docs' }] as DuxtLink[];
     const { entries, sections: left } = buildSheetNavigation(
       navigation,
@@ -29,7 +33,7 @@ describe('buildSheetNavigation', () => {
     expect(left).toEqual(sections);
   });
 
-  it('leaves an entry that already has a menu of its own alone', () => {
+  it('does not take an entry with a menu of its own for the docs', () => {
     const navigation = [
       {
         label: 'Resources',
@@ -45,16 +49,6 @@ describe('buildSheetNavigation', () => {
     expect(left).toEqual(sections);
   });
 
-  it('adopts into the first qualifying entry only', () => {
-    const { entries } = buildSheetNavigation(
-      [{ label: 'Docs' }, { label: 'Guides' }] as DuxtLink[],
-      sections
-    );
-
-    expect(entries[0]?.children).toEqual(sections);
-    expect(entries[1]?.children).toBeUndefined();
-  });
-
   it('does not mutate the config it was handed', () => {
     const navigation = [{ label: 'Docs' }] as DuxtLink[];
     buildSheetNavigation(navigation, sections);
@@ -62,7 +56,7 @@ describe('buildSheetNavigation', () => {
     expect(navigation[0]?.children).toBeUndefined();
   });
 
-  it('hands back the sections when nothing can adopt them', () => {
+  it('hands back the sections when no entry stands for them', () => {
     const { entries, sections: left } = buildSheetNavigation([], sections);
 
     expect(entries).toEqual([]);
@@ -104,20 +98,14 @@ describe('a second source', () => {
     { label: 'Reference', to: '/demo/api' }
   ];
 
-  it('hangs each area under the entry that opens it', () => {
+  it('counts each area as covered by the entry that opens it', () => {
     const sheet = buildSheetNavigation(navigation, sections, sources);
 
-    expect(sheet.entries[0]!.children?.map((child) => child.to)).toEqual([
-      '/guides'
-    ]);
-    expect(sheet.entries[1]!.children?.map((child) => child.to)).toEqual([
-      '/demo',
-      '/demo/api'
-    ]);
+    expect(sheet.entries).toEqual(navigation);
     expect(sheet.sections).toEqual([]);
   });
 
-  it('leaves an area with no entry to hang on in the loose block', () => {
+  it('leaves an area with no entry in the loose block', () => {
     const sheet = buildSheetNavigation([{ label: 'Docs' }], sections, sources);
 
     expect(sheet.sections.map((section) => section.to)).toEqual([
@@ -129,7 +117,8 @@ describe('a second source', () => {
   it('ignores the areas entirely when no sources are handed in', () => {
     const sheet = buildSheetNavigation(navigation, sections);
 
-    expect(sheet.entries[0]!.children).toHaveLength(3);
+    expect(sheet.entries[0]!.children).toBeUndefined();
+    expect(sheet.sections).toEqual([]);
   });
 });
 
@@ -141,7 +130,7 @@ describe('an area entry that already has a menu', () => {
     children: [{ label: 'API', to: '/demo/api' }]
   };
 
-  it('lists each section once and adds only what the menu leaves out', () => {
+  it('keeps the menu as written and leaves no section loose', () => {
     const { entries, sections } = buildSheetNavigation(
       [menu],
       [
@@ -152,10 +141,7 @@ describe('an area entry that already has a menu', () => {
       sources
     );
 
-    expect(entries[0]?.children?.map((child) => child.to)).toEqual([
-      '/demo/api',
-      '/demo/wiki'
-    ]);
+    expect(entries[0]).toEqual(menu);
     expect(sections).toEqual([]);
   });
 });

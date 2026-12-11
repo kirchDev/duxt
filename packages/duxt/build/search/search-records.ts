@@ -337,7 +337,8 @@ const identifier = (url: string) =>
 export function duxtSearchRecords(
   sources: readonly DuxtResolvedSource[],
   pages: readonly CachedPage[],
-  options: DuxtSearchRecordOptions
+  options: DuxtSearchRecordOptions,
+  sectionTargets: Readonly<Record<string, string>> = {}
 ): readonly DuxtSearchRecord[] {
   const records: DuxtSearchRecord[] = [];
 
@@ -364,7 +365,11 @@ export function duxtSearchRecords(
       // The one predicate four other discovery surfaces already share: a page
       // that wrote `search: false` is un-findable, not unpublished, and an
       // external index is exactly the surface it meant.
-      if (!duxtPageSearchable(page.content)) continue;
+      if (
+        !duxtPageSearchable(page.content) ||
+        sectionTargets[segment + page.path]
+      )
+        continue;
 
       for (const section of duxtSearchSections(page.content, locale)) {
         // Nothing to match on and nothing to show — an empty row in somebody

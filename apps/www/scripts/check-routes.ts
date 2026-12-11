@@ -81,8 +81,7 @@ export interface DeploymentRoute {
   readonly probes: readonly string[];
   /**
    * The Nitro handler routes this row accounts for, spelled as the build's own
-   * manifest spells them. Empty for the one row that is a MIDDLEWARE: a
-   * middleware is registered with no route at all, so it cannot be named here.
+   * manifest spells them. Route rules and middleware have no named handler.
    */
   readonly handlers: readonly string[];
 }
@@ -140,7 +139,7 @@ export const DEPLOYMENT_ROUTES: readonly DeploymentRoute[] = [
       'not a classified fallback.',
     probes: [
       'index.html',
-      'getting-started/index.html',
+      'getting-started/installation/index.html',
       'demo/wiki/index.html',
       'demo/wiki/lumen-harbour/index.html',
       'demo/wiki/category/beacons/index.html',
@@ -153,6 +152,21 @@ export const DEPLOYMENT_ROUTES: readonly DeploymentRoute[] = [
       'de-DE/main/writing/pages/index.html'
     ],
     handlers: ['/**']
+  },
+  {
+    route: '/{section}',
+    method: 'GET',
+    delivery: 'worker',
+    d1: false,
+    why: 'Section URLs return the HTTP redirect in the Nitro route rules.',
+    fallback: 'Nitro sends a 301 to the first navigable page of the section.',
+    probes: [
+      'getting-started/index.html',
+      'contributing/index.html',
+      'de-DE/contributing/index.html',
+      'v0.5.0/guides/index.html'
+    ],
+    handlers: []
   },
   {
     route: '/llms.txt',

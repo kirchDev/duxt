@@ -41,13 +41,75 @@ export function flattenedNavigationPages(
   return [...pages.values()];
 }
 
+/** Keep a retired index's folder and title for the sidebar and breadcrumbs. */
+export function withoutSectionOverviews(
+  items: ContentNavigationItem[],
+  targets: Record<string, string>,
+  localePrefix = ''
+): ContentNavigationItem[] {
+  return items.flatMap((item) => {
+    if (!item.children?.length)
+      return targets[localePrefix + item.path] ? [] : [item];
+    const children = withoutSectionOverviews(
+      item.children,
+      targets,
+      localePrefix
+    );
+    if (!children.length) return [];
+    return [
+      {
+        ...item,
+        ...(targets[localePrefix + item.path] ? { page: false } : {}),
+        children
+      }
+    ];
+  });
+}
+
+/** Add a translated index to its folder when the original has only children. */
+export function withTranslatedSectionIndexes(
+  items: ContentNavigationItem[],
+  translated: Map<
+    string,
+    { title?: string; icon?: string; navigation?: unknown }
+  >,
+  targets: Record<string, string>,
+  localePrefix: string
+): ContentNavigationItem[] {
+  return items.map((item) => {
+    if (!item.children?.length) return item;
+    const children = withTranslatedSectionIndexes(
+      item.children,
+      translated,
+      targets,
+      localePrefix
+    );
+    const index = translated.get(item.path);
+    if (
+      targets[item.path] &&
+      !targets[localePrefix + item.path] &&
+      index?.title &&
+      index.navigation !== false &&
+      !children.some((child) => child.path === item.path)
+    ) {
+      children.unshift({
+        path: item.path,
+        title: index.title,
+        icon: index.icon
+      });
+      return { ...item, page: undefined, children };
+    }
+    return { ...item, children };
+  });
+}
+
 /** Actual pages, including dotted version paths and the records of a log; folder wrappers are not pages. */
 export function navigationPagePaths(items: ContentNavigationItem[]): string[] {
   const paths = new Set<string>();
   for (const item of items) {
     if (item.children?.length) {
       for (const path of navigationPagePaths(item.children)) paths.add(path);
-    } else {
+    } else if (item.page !== false) {
       paths.add(item.path);
       for (const record of recordsOf(item) ?? []) paths.add(record.path);
     }

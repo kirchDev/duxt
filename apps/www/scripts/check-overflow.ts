@@ -377,6 +377,24 @@ async function pass(
         ...verdict(route, `${width}px (${container.name})`, measured)
       );
 
+      // The tree scrolls up and down only. A group's room for focus rings
+      // once reached past its edge and drew a sideways scrollbar under it.
+      if (width >= 1024) {
+        const sideways = await page.evaluate(() => {
+          const tree = document.querySelector('[data-duxt-sidebar-tree]');
+          if (!tree) return 0;
+          // What the reader can scroll to, not what is clipped: a hidden
+          // overflow still counts in scrollWidth.
+          const { overflowX } = getComputedStyle(tree);
+          if (overflowX === 'hidden' || overflowX === 'clip') return 0;
+          return tree.scrollWidth - tree.clientWidth;
+        });
+        if (sideways > 0)
+          failures.push(
+            `  ${route.path} at ${width}px (${container.name}): the sidebar tree scrolls ${sideways}px sideways.`
+          );
+      }
+
       if (route.path === EDITION_ROUTE && width >= 1024)
         failures.push(
           ...(await editionLabels(page, `${width}px (${container.name})`))

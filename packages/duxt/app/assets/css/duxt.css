@@ -354,6 +354,12 @@
   --typeset-flow: 1.25em;
 }
 
+/* Top-level comparison tables use the space alongside the docs sidebar.
+   Prose and examples nested inside it keep the usual reading measure. */
+.duxt-comparison-content > :not([data-duxt-comparison]) {
+  max-inline-size: var(--container-3xl);
+}
+
 /* Kept from the hand-written prose: a heading anchor in the margin, and code
    blocks drawing their own surface rather than the highlighter's.
 
