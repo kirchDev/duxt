@@ -41,13 +41,28 @@ export function flattenedNavigationPages(
   return [...pages.values()];
 }
 
+/** Keep a retired index's folder and title for the sidebar and breadcrumbs. */
+export function withoutSectionOverviews(
+  items: ContentNavigationItem[],
+  targets: Record<string, string>
+): ContentNavigationItem[] {
+  return items.flatMap((item) => {
+    if (!item.children?.length) return targets[item.path] ? [] : [item];
+    const children = withoutSectionOverviews(item.children, targets);
+    if (!children.length) return [];
+    return [
+      { ...item, ...(targets[item.path] ? { page: false } : {}), children }
+    ];
+  });
+}
+
 /** Actual pages, including dotted version paths and the records of a log; folder wrappers are not pages. */
 export function navigationPagePaths(items: ContentNavigationItem[]): string[] {
   const paths = new Set<string>();
   for (const item of items) {
     if (item.children?.length) {
       for (const path of navigationPagePaths(item.children)) paths.add(path);
-    } else {
+    } else if (item.page !== false) {
       paths.add(item.path);
       for (const record of recordsOf(item) ?? []) paths.add(record.path);
     }

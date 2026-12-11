@@ -9,6 +9,8 @@ import {
 import { resolveLatestRefs } from '../build/sources/sources-git';
 import { readContentCache } from '../build/content/content-cache';
 import { recordEditions, resolveEditions } from '../build/sources/editions';
+import { isNavigationMeta } from '../build/content/navigation-meta';
+import { sectionRedirects } from '../build/content/section-redirects';
 import { editionCounterparts } from '../build/sources/edition-counterparts';
 
 /**
@@ -53,11 +55,20 @@ export default function duxtEditionCounterparts(_options: unknown, nuxt: Nuxt) {
           editions.length > 1
             ? readContentCache(
                 nuxt,
-                sources.map((source) => source.collection)
+                sources.map((source) => source.collection),
+                true
               )
             : undefined;
+        const targets = pages ? sectionRedirects(pages, sources, [], []) : {};
         const table = pages
-          ? editionCounterparts(pages, sources, editions, fallbacks)
+          ? editionCounterparts(
+              pages.filter(
+                (page) => !isNavigationMeta(page.path) && !targets[page.path]
+              ),
+              sources,
+              editions,
+              fallbacks
+            )
           : {};
         return `export default ${JSON.stringify(table)};\n`;
       }

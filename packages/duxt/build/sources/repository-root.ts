@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 /**
@@ -17,7 +17,12 @@ export function repositoryRoot(): string {
   let dir = process.cwd();
 
   for (;;) {
-    if (existsSync(join(dir, '.git'))) return dir;
+    const git = join(dir, '.git');
+    if (
+      statSync(git, { throwIfNoEntry: false })?.isFile() ||
+      existsSync(join(git, 'HEAD'))
+    )
+      return dir;
 
     const parent = dirname(dir);
     if (parent === dir) return process.cwd();

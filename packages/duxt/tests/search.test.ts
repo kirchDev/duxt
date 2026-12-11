@@ -8,6 +8,8 @@ const computed = <T>(read: () => T) => ({
 import { duxtManifest } from '../build/sections/sections-resolve';
 import { useDuxtSearch } from '../app/composables/useDuxtSearch';
 
+vi.mock('#build/duxt-section-targets.mjs', () => ({ default: {} }));
+
 // The API reference's section types live in their package (#129); these
 // suites exercise the core with stand-ins of the same shape.
 vi.mock('../build/config/duxt-contributions', async (importOriginal) =>

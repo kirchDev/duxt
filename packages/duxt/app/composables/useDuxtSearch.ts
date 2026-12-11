@@ -1,3 +1,4 @@
+import sectionTargets from '#build/duxt-section-targets.mjs';
 import { ref } from 'vue';
 import type { DuxtResolvedSource } from '../../build/sources/sources-resolve';
 import {
@@ -183,7 +184,12 @@ export function useDuxtSearch() {
         .then((pages) => ({
           all: new Set(pages.map((page) => page.path)),
           excluded: new Set(
-            pages.filter((page) => !duxtPageSearchable(page)).map((p) => p.path)
+            pages
+              .filter(
+                (page) =>
+                  !duxtPageSearchable(page) || !!sectionTargets[page.path]
+              )
+              .map((p) => p.path)
           )
         }))
         .catch((error) => {

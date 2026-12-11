@@ -250,7 +250,7 @@ const ogImageCache = duxtOgImageBuildCache({
  * path and a route rule matches the path as requested. The API reference is
  * versioned, so each version's segment moves too.
  */
-const DEMO_LOCALES = [
+const ROUTE_LOCALES = [
   '',
   '/en-US',
   '/de-DE',
@@ -268,7 +268,7 @@ const DEMO_MOVES: [string, string][] = [
   ])
 ];
 const movedDemoRoutes = Object.fromEntries(
-  DEMO_LOCALES.flatMap((locale) =>
+  ROUTE_LOCALES.flatMap((locale) =>
     DEMO_MOVES.flatMap(([from, to]) => [
       [
         `${locale}${from}`,
@@ -427,6 +427,16 @@ export default defineNuxtConfig({
    */
   routeRules: {
     ...movedDemoRoutes,
+    ...Object.fromEntries(
+      ROUTE_LOCALES.map((locale) => [
+        `${locale}/guides`,
+        {
+          // The old Guides section started with the multi-repository guide.
+          redirect: { to: `${locale}/sources/sources`, statusCode: 301 },
+          prerender: false
+        }
+      ])
+    ),
     ...(cloudflare
       ? {
           '/**': { prerender: true }

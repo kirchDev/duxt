@@ -1098,7 +1098,7 @@ export default defineAppConfig({
             'fr-FR': 'Lire la documentation',
             'pt-PT': 'Ler a documentação'
           },
-          to: '/getting-started',
+          to: '/getting-started/installation',
           icon: 'lucide:arrow-right'
         },
         {
@@ -1206,7 +1206,7 @@ export default defineAppConfig({
               'pt-PT': 'Guia'
             },
             icon: 'lucide:book-open',
-            to: '/getting-started'
+            to: '/getting-started/installation'
           }
         ]
       },

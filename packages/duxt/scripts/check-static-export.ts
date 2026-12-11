@@ -48,6 +48,12 @@ const fixture = fileURLToPath(
   new URL('./static-export-fixture', import.meta.url)
 );
 
+const SECTION_REDIRECTS = [
+  ['/en-GB/guide', '/en-GB/guide/install'],
+  ['/de-DE/guide', '/de-DE/guide/install'],
+  ['/de-DE/v1/guide', '/de-DE/v1/guide/install']
+] as const;
+
 const ROOT_FILES = ['/llms.txt', '/llms-full.txt', '/rss.xml'];
 const EMPTY_PAGES = ['/en-GB/guide/empty', '/de-DE/guide/empty'];
 
@@ -442,6 +448,16 @@ try {
   );
   renameSync(join(site, '.output/public'), exported);
 
+  for (const [from, to] of SECTION_REDIRECTS) {
+    const html = readFileSync(join(exported, from, 'index.html'), 'utf8');
+    assert.match(
+      html,
+      /http-equiv=["']?refresh/,
+      `${CHECK}: ${from} redirects on a file host`
+    );
+    assert.ok(html.includes(`url=${to}`), `${CHECK}: ${from} points to ${to}`);
+    assert.ok(isFile(`${to}/index.html`), `${CHECK}: ${to} was exported`);
+  }
   const written = files(exported);
   assert.deepEqual(
     written.filter((url) => url.endsWith('.md')).toSorted(),

@@ -1,3 +1,5 @@
+import sectionTargets from '#build/duxt-section-targets.mjs';
+
 /**
  * The path the DOCUMENTATION is at, as opposed to the one the browser shows.
  *
@@ -74,9 +76,9 @@ export function useDuxtLink() {
     // localePath resolves a route, and a trailing anchor is not part of one.
     // Split it off and put it back, so a sidebar entry pointing at a heading
     // keeps pointing at that heading.
-    const [path, hash] = to.split('#');
-    const localised = localise(path!);
-
-    return hash ? `${localised}#${hash}` : localised;
+    const [, pathname, suffix] = /^(\/[^?#]*)(.*)$/.exec(to)!;
+    const localised = localise(pathname!);
+    const target = sectionTargets[localised.replace(/\/+$/, '')] ?? localised;
+    return target + suffix;
   };
 }

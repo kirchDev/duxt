@@ -1,3 +1,4 @@
+import redirectTables from '#duxt/redirects';
 import { queryCollection } from '@nuxt/content/nitro';
 import type { H3Event } from 'h3';
 import {
@@ -67,6 +68,11 @@ export async function duxtPublicPages<Row extends { path?: string }>(
       const page = name && pagesByCollection.get(name)?.get(path);
       if (!page) continue;
       const publicPath = duxtPublicPath(path, locale, setup);
+      if (
+        redirectTables.sectionTargets[path] ||
+        redirectTables.sectionTargets[publicPath]
+      )
+        continue;
       const provenance = {
         duxtSource: sources.find((source) => source.collection === name),
         contentPath: path,

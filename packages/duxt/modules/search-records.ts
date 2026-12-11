@@ -1,5 +1,7 @@
 import type { Nuxt } from '@nuxt/schema';
 import { readContentCache } from '../build/content/content-cache';
+import { isNavigationMeta } from '../build/content/navigation-meta';
+import { sectionRedirects } from '../build/content/section-redirects';
 import { duxtSearchRecords } from '../build/search/search-records';
 import type { DuxtSearchRecordOptions } from '../build/search/search-records';
 import type { DuxtResolvedSource } from '../build/sources/sources-resolve';
@@ -59,14 +61,20 @@ export async function emitDuxtSearchRecords(nuxt: Nuxt) {
 
   const cached = readContentCache(
     nuxt,
-    sources.map((source) => source.collection)
+    sources.map((source) => source.collection),
+    true
   );
 
   // No cache at all is not "an empty site": it is a run that parsed nothing.
   // Handing a provider zero records there would tell it to empty its index.
   if (!cached) return;
 
-  await nuxt.callHook(HOOK, duxtSearchRecords(sources, cached, routing(nuxt)));
+  const setup = routing(nuxt);
+  const targets = sectionRedirects(cached, sources, [], []);
+  const pages = cached.filter(
+    (page) => !isNavigationMeta(page.path) && !targets[page.path]
+  );
+  await nuxt.callHook(HOOK, duxtSearchRecords(sources, pages, setup));
 }
 
 /**

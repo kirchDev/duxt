@@ -1,4 +1,5 @@
 import type { ContentNavigationItem } from '@nuxt/content';
+import sectionTargets from '#build/duxt-section-targets.mjs';
 import { orderedNavigation } from '../utils/navigation-order';
 import {
   isNavigationMeta,
@@ -76,7 +77,7 @@ const handler = async (): Promise<ContentNavigationItem[]> => {
       'navigationGroup'
     ]);
 
-    // Before the overlay: a folder's title comes from its own index page, and a
+    // Before the overlay: a folder's title can come from its index page, and a
     // translated index has to be able to carry that up with it — unless the
     // folder has a `.navigation.yml`, which names it instead (#223).
     const folders = async (collection: string) =>
@@ -88,7 +89,9 @@ const handler = async (): Promise<ContentNavigationItem[]> => {
       );
     const baseFolders = await folders(base);
     const named = applyFolderMeta(titleFoldersFromIndex(tree), baseFolders);
-    const navigable = orderedNavigation(named);
+    const navigable = orderedNavigation(
+      withoutSectionOverviews(named, sectionTargets)
+    );
 
     // Last, on the finished titles: the log takes its folder's.
     const folded = (items: ContentNavigationItem[]) =>

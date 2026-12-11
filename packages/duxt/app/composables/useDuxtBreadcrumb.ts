@@ -18,6 +18,7 @@ export async function useDuxtBreadcrumb(path: MaybeRefOrGetter<string>) {
   // and waited for at the end.
   const navigation = useDuxtNavigation();
   const { source } = useDuxtCollection();
+  const localeLink = useDuxtLink();
   const { section } = useDuxtSection(navigation.data);
 
   const trail = computed<ContentNavigationItem[]>(() => {
@@ -40,18 +41,20 @@ export async function useDuxtBreadcrumb(path: MaybeRefOrGetter<string>) {
         ]
       : [];
 
-    // A section's index page is the section: both carry `/duxt/getting-started`,
-    // so the trail listed the same destination twice under two names — the
-    // config's label and the page's own title. Keep the first of each path.
+    // A section crumb can lead to this page. Keep the page's actual title
+    // and omit the repeated destination.
     const seen = new Set<string>();
 
-    return [...head, ...below].filter((item) => {
-      const itemPath = item.path ?? '';
-      if (seen.has(itemPath)) return false;
+    return [...head, ...below]
+      .reverse()
+      .filter((item) => {
+        const itemPath = localeLink(item.path) ?? '';
+        if (seen.has(itemPath)) return false;
 
-      seen.add(itemPath);
-      return true;
-    });
+        seen.add(itemPath);
+        return true;
+      })
+      .reverse();
   });
 
   await navigation;
