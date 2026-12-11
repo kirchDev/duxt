@@ -389,7 +389,7 @@ async function navigation(browser: Browser) {
   }
   // A redirect has no named route, and its link must keep the language.
   const german = await (await fetch(`${origin}/de-DE`)).text();
-  assert.match(german, /href="\/de-DE\/sources\/overview"/);
+  assert.match(german, /href="\/de-DE\/sources\/sources"/);
   console.log(
     `Site links: ${siteLinks.length} on the landing page open, unreleased pages included.`
   );
