@@ -1,5 +1,10 @@
 import type { ComputedRef } from 'vue';
 import { createDuxtConfigCache } from '../utils/duxt-config-cache';
+import {
+  createDuxtConfigShare,
+  duxtFingerprint,
+  prerenderShares
+} from '../utils/prerender/share';
 
 /**
  * The layer's config, with the consumer's app.config merged over it and every
@@ -28,10 +33,11 @@ import { createDuxtConfigCache } from '../utils/duxt-config-cache';
  * moments, and a shared path would hand one of them the other's position. See
  * `duxt-config-cache.ts` for what was measured.
  *
- * ON A PRODUCTION SERVER, ONE FOR ALL REQUESTS. Nuxt gives every server render
- * its own deep copy of app.config, so a cache on the request started empty on
- * every page, and resolving the same sources again was about a quarter of
- * every prerendered page (`serverConfig` below).
+ * IN THE PRERENDER, ONE FOR ALL PAGES. Nuxt gives every server render its own
+ * deep copy of app.config, so a cache on the request started empty on every
+ * page, and resolving the same sources again was about a quarter of every
+ * prerendered page. Only the prerender shares it — `prerender/share.ts` says
+ * why a live server must not.
  */
 export function useDuxtConfig(): DuxtConfigResolved {
   const nuxtApp = useNuxtApp() as ReturnType<typeof useNuxtApp> & {
@@ -90,6 +96,9 @@ function sharedConfig(
   nuxtApp: ReturnType<typeof useNuxtApp>
 ): DuxtSharedConfig {
   const appConfig = useAppConfig();
+  const share = prerenderShares()
+    ? (prerenderConfig ??= createDuxtConfigShare())
+    : undefined;
   const i18n = nuxtApp.$i18n as unknown as {
     t: (key: string) => string;
     te: (key: string) => boolean;
@@ -101,53 +110,27 @@ function sharedConfig(
     // Tracked in development, where app.config is hot-reloaded in place.
     // Production never changes it, and walking it through the reactive proxy
     // costs every read a tracking step for nothing.
-    merged: computed(() =>
-      mergedConfig(import.meta.dev ? appConfig.duxt : toRaw(appConfig).duxt)
-    ),
+    merged: computed(() => {
+      const written = import.meta.dev ? appConfig.duxt : toRaw(appConfig).duxt;
+      return share
+        ? share.merged(written)
+        : mergeDuxtConfig(written, duxtDefaults);
+    }),
     locale: computed(() => i18n.locale.value),
     // A token for the locale's messages, so a lazily loaded catalogue
     // re-resolves the texts. Serialised rather than compared by identity:
     // i18n MERGES a loaded file into the existing object. Only runs when a
     // message actually changes, because the serialisation tracks every one.
+    // A message may be a function, which plain JSON would drop.
     catalogue: computed(() =>
-      JSON.stringify(i18n.messages?.value?.[i18n.locale.value] ?? null)
+      duxtFingerprint(i18n.messages?.value?.[i18n.locale.value] ?? null)
     ),
     // `te` first, so a literal never reaches `t` and never produces a
     // "key not found" warning. duxt's OWN missing keys still warn, which a
     // global `missingWarn: false` would have silenced along with them.
     lookup: (key) => (i18n.te(key) ? i18n.t(key) : undefined),
-    cache: serverConfig?.cache ?? createDuxtConfigCache()
+    cache: share?.cache ?? createDuxtConfigCache()
   };
 }
 
-/**
- * The merge and the cache a production server shares between its requests.
- *
- * The cache answers from what it resolved for the merged config it last saw,
- * and starts over when handed another, so sharing it needs a merged config
- * that stays the SAME OBJECT while app.config stays the same. Equality is
- * decided on the serialised app.config, never on identity, because every
- * request's copy is a new object: a request whose config a plugin changed gets
- * a merge of its own, and the cache starts over for it as it did before.
- *
- * Development keeps a cache per app, because app.config is hot-reloaded there.
- */
-const serverConfig =
-  import.meta.server && !import.meta.dev
-    ? {
-        cache: createDuxtConfigCache(),
-        written: undefined as string | undefined,
-        merged: undefined as DuxtConfig | undefined
-      }
-    : undefined;
-
-function mergedConfig(written: unknown): DuxtConfig {
-  if (!serverConfig) return mergeDuxtConfig(written, duxtDefaults);
-
-  const json = JSON.stringify(written) ?? '';
-  if (!serverConfig.merged || serverConfig.written !== json) {
-    serverConfig.written = json;
-    serverConfig.merged = mergeDuxtConfig(written, duxtDefaults);
-  }
-  return serverConfig.merged;
-}
+let prerenderConfig: ReturnType<typeof createDuxtConfigShare> | undefined;

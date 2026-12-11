@@ -1,3 +1,5 @@
+import { createDuxtLinkShare, prerenderShares } from '../utils/prerender/share';
+
 /**
  * The path the DOCUMENTATION is at, as opposed to the one the browser shows.
  *
@@ -34,21 +36,8 @@ export function useDuxtRouterPath() {
   );
 }
 
-/**
- * Every link `useDuxtLink` localised on a production server, by locale and path.
- *
- * The answer depends on the locale and the route table alone, and a server's
- * route table is the same for every request. Resolving it scans the routes one
- * by one, and every page links the whole navigation: about a tenth of every
- * prerendered page was spent answering the same questions again. Development
- * resolves every time, because its routes change under it. The bound only
- * keeps a long-lived server's memory flat; a site's links are far fewer.
- */
-const SERVER_LINKS_LIMIT = 50_000;
-const serverLinks =
-  import.meta.server && !import.meta.dev
-    ? new Map<string, string>()
-    : undefined;
+/** The prerender's links, shared by all its pages — see `prerender/share.ts`. */
+let prerenderLinks: ReturnType<typeof createDuxtLinkShare> | undefined;
 
 /**
  * The counterpart: a documentation path, written back out as a link the
@@ -60,7 +49,6 @@ const serverLinks =
  */
 export function useDuxtLink() {
   const localePath = useLocalePath();
-  const { locale } = useI18n();
   const router = useRouter();
   const route = useRoute();
   const contentPath = useDuxtPath();
@@ -80,19 +68,24 @@ export function useDuxtLink() {
     return router.resolve(`${root}${path}`).name ? path : `${root}${path}`;
   };
 
+  // Every page links the whole navigation, and resolving a link scans the
+  // route table: the prerender answers each once. Keyed by what the answer
+  // depends on — the host, and the ROUTING locale `localePath` uses, which is
+  // not `useI18n()`'s in a component with an `<i18n>` block of its own.
+  const links = prerenderShares()
+    ? (prerenderLinks ??= createDuxtLinkShare())
+    : undefined;
+  const host = links ? useRequestURL().host : '';
+  const routing = links
+    ? (useNuxtApp().$i18n as unknown as { locale: { value: string } })
+    : undefined;
+
   const localise = (path: string) => {
     if (route.meta.duxtFeedLocale && path === contentPath.value)
       return route.path;
-    if (!serverLinks) return resolve(path);
+    if (!links || !routing) return resolve(path);
 
-    const key = `${locale.value}\u0000${path}`;
-    let answer = serverLinks.get(key);
-    if (answer === undefined) {
-      answer = resolve(path);
-      if (serverLinks.size >= SERVER_LINKS_LIMIT) serverLinks.clear();
-      serverLinks.set(key, answer);
-    }
-    return answer;
+    return links(host, routing.locale.value, path, () => resolve(path));
   };
 
   return (to?: string) => {

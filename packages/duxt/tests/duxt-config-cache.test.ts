@@ -133,8 +133,8 @@ describe('createDuxtConfigCache', () => {
     expect(versioned.sections).not.toBe(guides.sections);
   });
 
-  it('walks only what a new position adds', () => {
-    const cache = createDuxtConfigCache();
+  it('walks only what a new position adds, for an immutable config', () => {
+    const cache = createDuxtConfigCache({ immutable: true });
     const asked: string[] = [];
     const lookup = (key: string) => (asked.push(key), lookupFor('en-GB')(key));
     const guides = cache.resolve(config, '/guides', 'en-GB', lookup);
