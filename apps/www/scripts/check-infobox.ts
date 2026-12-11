@@ -98,6 +98,8 @@ async function main() {
     assert.equal(response.status, 200, path);
     return response.json();
   };
+  // Packing walks every release ref; on a promotion into main that can take
+  // well over three minutes, so the limit leaves room for the full history.
   const pack = async () => {
     ensureFullHistory();
     const { stdout } = await execute(
@@ -111,7 +113,7 @@ async function main() {
         '--expect',
         join(site, '.output/duxt-content-compat.json')
       ],
-      { cwd: site, timeout: 180_000, maxBuffer: 16 * 1024 * 1024 }
+      { cwd: site, timeout: 600_000, maxBuffer: 16 * 1024 * 1024 }
     );
     const id = (await readFile(join(directory, 'current'), 'utf8')).trim();
     console.log(`Infobox content pack: ${id}\n${stdout.slice(-1000)}`);
