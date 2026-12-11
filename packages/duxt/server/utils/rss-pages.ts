@@ -25,14 +25,7 @@ export async function duxtFeedItems(event: H3Event) {
         event,
         collection as Parameters<typeof queryCollection>[1]
       )
-        .select(
-          'path',
-          'title',
-          'description',
-          'date',
-          'lastUpdated',
-          'redirectFrom'
-        )
+        .select('path', 'title', 'description', 'date', 'lastUpdated')
         .all();
       return rows.filter((row) => row.path?.startsWith(section));
     }
@@ -43,8 +36,6 @@ export async function duxtFeedItems(event: H3Event) {
       const { contentPath, duxtLocale } = page;
       if (isNavigationMeta(contentPath) || contentPath === section)
         return false;
-      // The redirect target serves as the section's overview.
-      if (page.redirectFrom?.includes(section)) return false;
 
       // Fallback copies in another language and the default locale's
       // unprefixed alias would repeat an article already in the feed.

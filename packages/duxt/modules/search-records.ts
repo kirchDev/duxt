@@ -1,5 +1,6 @@
 import type { Nuxt } from '@nuxt/schema';
 import { readContentCache } from '../build/content/content-cache';
+import { duxtRedirectTables } from './redirects';
 import { duxtSearchRecords } from '../build/search/search-records';
 import type { DuxtSearchRecordOptions } from '../build/search/search-records';
 import type { DuxtResolvedSource } from '../build/sources/sources-resolve';
@@ -66,7 +67,15 @@ export async function emitDuxtSearchRecords(nuxt: Nuxt) {
   // Handing a provider zero records there would tell it to empty its index.
   if (!cached) return;
 
-  await nuxt.callHook(HOOK, duxtSearchRecords(sources, cached, routing(nuxt)));
+  await nuxt.callHook(
+    HOOK,
+    duxtSearchRecords(
+      sources,
+      cached,
+      routing(nuxt),
+      duxtRedirectTables(nuxt).sectionTargets
+    )
+  );
 }
 
 /**

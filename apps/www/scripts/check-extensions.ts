@@ -336,16 +336,18 @@ try {
   await page.locator('[data-page-type-template="category"]').waitFor();
   await page.getByRole('link', { name: 'Open article', exact: true }).click();
   await page.locator('[data-page-type-template="article"]').waitFor();
-  // A moved page: only the server knows where `/getting-started` went — to
-  // the first page of the edition served at the root, whichever that is.
+  // The section link arrives in the docs layout through the Nuxt router.
+  const documentStart = await page.evaluate(() => performance.timeOrigin);
   await page.getByRole('link', { name: 'Open docs', exact: true }).click();
   await page.waitForURL((url) =>
     /^\/getting-started\/[^/]+$/.test(url.pathname)
   );
-  await page.getByRole('heading', { level: 1 }).first().waitFor();
+  await page
+    .locator('[data-page-type-layout="fixture"]')
+    .waitFor({ state: 'detached' });
   assert.equal(
-    await page.locator('[data-page-type-layout="fixture"]').count(),
-    0
+    await page.evaluate(() => performance.timeOrigin),
+    documentStart
   );
   // The video embeds, answered here: the check never contacts a provider.
   const requested: string[] = [];

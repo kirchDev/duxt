@@ -1,3 +1,4 @@
+import sectionTargets from '#build/duxt-section-targets.mjs';
 import { ref } from 'vue';
 import type { DuxtResolvedSource } from '../../build/sources/sources-resolve';
 import {
@@ -60,6 +61,7 @@ export function useDuxtSearch() {
   const duxt = useDuxtConfig();
   const { source } = useDuxtCollection();
   const { locale, fallbackLocale } = useI18n();
+  const localePath = useLocalePath();
 
   const sources = computed(() => duxt.resolvedSources ?? []);
 
@@ -202,6 +204,7 @@ export function useDuxtSearch() {
   // the difference between the two halves of this set: one suppresses a
   // duplicate, the other suppresses the page itself.
   async function visiblePages(wanted: DuxtResolvedSource[]) {
+    const lead = localePath('/').replace(/\/$/, '');
     return Promise.all(
       wanted.map(async (entry, index) => {
         const preferred = wanted
@@ -214,7 +217,8 @@ export function useDuxtSearch() {
 
         return new Set([
           ...covered.flatMap((pages) => [...pages.all]),
-          ...own.excluded
+          ...own.excluded,
+          ...[...own.all].filter((path) => sectionTargets[lead + path])
         ]);
       })
     );

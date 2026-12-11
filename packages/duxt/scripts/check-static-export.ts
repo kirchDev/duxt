@@ -48,6 +48,11 @@ const fixture = fileURLToPath(
   new URL('./static-export-fixture', import.meta.url)
 );
 
+const SECTION_REDIRECTS = [
+  ['/en-GB/guide', '/en-GB/guide/install'],
+  ['/de-DE/v1/guide', '/de-DE/v1/guide/install']
+] as const;
+
 const ROOT_FILES = ['/llms.txt', '/llms-full.txt', '/rss.xml'];
 const EMPTY_PAGES = ['/en-GB/guide/empty', '/de-DE/guide/empty'];
 
@@ -65,6 +70,7 @@ const MARKDOWN = [
   '/en-GB/v1.md',
   '/en-GB/v1/guide/install.md',
   '/de-DE.md',
+  '/de-DE/guide.md',
   '/de-DE/guide/install.md',
   // Untranslated: the German URL serves the original.
   '/de-DE/guide/unlisted.md',
@@ -124,7 +130,11 @@ function nuxt(args: string[], variables: NodeJS.ProcessEnv = env) {
     NUXT_PUBLIC_I18N_BASE_URL: undefined,
     ...variables
   });
-  return { ...result, ok: result.status === 0 };
+  return {
+    ...result,
+    output: result.output.slice(-8000),
+    ok: result.status === 0
+  };
 }
 
 async function freePort(): Promise<number> {
@@ -266,14 +276,14 @@ function checkFeed(
 
 async function checkHydratedPages(
   dir: string,
-  pages: Iterable<readonly [string, string]>
+  pages: Iterable<readonly [string, string, string?]>
 ) {
   const executable = browserPath();
   assert.ok(executable, missingBrowser(CHECK));
   const browser = await launchBrowser(executable);
   const locale = 'de-DE';
   try {
-    for (const [path, title] of pages) {
+    for (const [path, title, destination] of pages) {
       const page = await browser.newPage({ locale });
       await page.route('**/*', async (route) => {
         const url = new URL(route.request().url());
@@ -287,11 +297,12 @@ async function checkHydratedPages(
         await route.fulfill({ path: staticFile });
       });
       await page.goto(`${ORIGIN}${path}`);
+      if (destination) await page.waitForURL(`${ORIGIN}${destination}`);
       await hydrated(page);
       assert.equal(
         (await page.locator('h1').innerText()).trim(),
         title,
-        `${CHECK}: no_prefix page ${path} after hydration in a ${locale} browser`
+        `${CHECK}: page ${path} after hydration in a ${locale} browser`
       );
       if (path === '/news/first') {
         const documentStart = await page.evaluate(() => performance.timeOrigin);
@@ -442,6 +453,25 @@ try {
   );
   renameSync(join(site, '.output/public'), exported);
 
+  for (const [from, to] of SECTION_REDIRECTS) {
+    const html = readFileSync(join(exported, from, 'index.html'), 'utf8');
+    assert.match(
+      html,
+      /http-equiv=["']?refresh/,
+      `${CHECK}: ${from} redirects on a file host`
+    );
+    assert.ok(html.includes(`url=${to}`), `${CHECK}: ${from} points to ${to}`);
+    assert.ok(isFile(`${to}/index.html`), `${CHECK}: ${to} was exported`);
+  }
+  const suffix = '?from=nav&tag=one&tag=two#setup';
+  await checkHydratedPages(exported, [
+    [`/en-GB/guide${suffix}`, 'Install', `/en-GB/guide/install${suffix}`]
+  ]);
+  const translatedGuide = readFileSync(
+    join(exported, 'de-DE/guide/index.html'),
+    'utf8'
+  );
+  assert.match(translatedGuide, /<h1[^>]*>Deutsches Handbuch<\/h1>/);
   const written = files(exported);
   assert.deepEqual(
     written.filter((url) => url.endsWith('.md')).toSorted(),

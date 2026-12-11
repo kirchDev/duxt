@@ -48,9 +48,10 @@ function cacheFile(nuxt: Nuxt): string {
 
 export function readContentCache(
   nuxt: Nuxt,
-  collections: Iterable<string>
+  collections: Iterable<string>,
+  includeNavigation = false
 ): CachedPage[] | undefined {
-  return readContentCacheAt(cacheFile(nuxt), collections);
+  return readContentCacheAt(cacheFile(nuxt), collections, includeNavigation);
 }
 
 /** Content's default location for that cache, for a reader with no Nuxt. */
@@ -66,7 +67,8 @@ export const contentCacheFile = (rootDir: string) =>
  */
 export function readContentCacheAt(
   file: string,
-  collections: Iterable<string>
+  collections: Iterable<string>,
+  includeNavigation = false
 ): CachedPage[] | undefined {
   if (!existsSync(file)) return undefined;
 
@@ -152,7 +154,7 @@ export function readContentCacheAt(
       // A folder's `.navigation.yml` is a row, not a page (#223): no reader
       // of this cache — redirects, search records, validation, the report —
       // has a use for it. Content's dumps still carry it to the database.
-      if (isNavigationMeta(path)) continue;
+      if (!includeNavigation && isNavigationMeta(path)) continue;
 
       pages.push({
         cacheId: row.id,

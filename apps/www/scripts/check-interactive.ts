@@ -957,9 +957,9 @@ async function navigation(browser: Browser) {
   await page
     .getByRole('menuitem', { name: 'Get started', exact: true })
     .click();
-  // The section's own URL: its overview page, or — once the served edition
-  // has no index pages (#223) — the redirect to its first page.
-  await page.waitForURL((url) => url.pathname.startsWith('/getting-started'));
+  await page.waitForURL(
+    (url) => url.pathname === '/getting-started/installation'
+  );
   await page.locator('[data-duxt-sidebar] button:has(kbd)').waitFor();
   // A long section name wraps inside the head instead of being cut.
   await page.goto(
@@ -989,7 +989,7 @@ async function checkPendingLiveWindow(browser: Browser) {
   const page = await browser.newPage();
   const release = Promise.withResolvers<void>();
   try {
-    await page.route('**/getting-started', async (route) => {
+    await page.route('**/getting-started/installation', async (route) => {
       await release.promise;
       await route.continue();
     });
@@ -1001,7 +1001,7 @@ async function checkPendingLiveWindow(browser: Browser) {
     const iframe = preview.locator('iframe');
     await iframe.waitFor({ state: 'attached' });
     const previewPath = await iframe.getAttribute('src');
-    assert.ok(previewPath?.endsWith('/getting-started'));
+    assert.ok(previewPath?.endsWith('/getting-started/installation'));
     assert.equal(
       await iframe.evaluate(
         (frame: HTMLIFrameElement) => frame.contentWindow?.location.href
@@ -1712,6 +1712,7 @@ async function documentation(browser: Browser, origin: string) {
     viewport: { width: 1280, height: 800 }
   });
   try {
+    await checkSectionRedirects(page, origin);
     await checkDocsStructure(page, origin);
     await checkReleasePages(page, origin);
     await page.setViewportSize({ width: 2048, height: 900 });
@@ -1719,4 +1720,49 @@ async function documentation(browser: Browser, origin: string) {
   } finally {
     await page.close();
   }
+}
+
+async function checkSectionRedirects(page: Page, origin: string) {
+  for (const [from, to] of [
+    ['/guides', '/sources/sources'],
+    ['/de-DE/guides', '/de-DE/sources/sources'],
+    ['/v0.5.0/guides', '/v0.5.0/guides/several-repositories'],
+    ['/de-DE/v0.5.0/guides', '/de-DE/v0.5.0/guides/several-repositories'],
+    ['/checkout/contributing', '/checkout/contributing/repository'],
+    ['/de-DE/checkout/contributing', '/de-DE/checkout/contributing/repository'],
+    ['/demo/nesting/harbour', '/demo/nesting/harbour/arrival'],
+    ['/demo/v2.x/nesting', '/demo/v2.x/nesting/harbour/arrival']
+  ]) {
+    const response = await fetch(origin + from, { redirect: 'manual' });
+    assert.equal(response.status, 301, from);
+    assert.equal(response.headers.get('location'), to);
+  }
+
+  await page.goto(`${origin}/demo/nesting/harbour/arrival`);
+  await hydrated(page);
+  assert.equal(
+    await page.getByRole('link', { name: 'Open Ridge' }).getAttribute('href'),
+    '/demo/nesting/ridge/path'
+  );
+  let documentRequests = 0;
+  page.on('request', (request) => {
+    if (request.resourceType() === 'document') documentRequests++;
+  });
+  const link = page.getByRole('link', {
+    name: 'Open the versioned section URL'
+  });
+  assert.equal(
+    await link.getAttribute('href'),
+    '/demo/v2.x/nesting?from=fixture#arrival'
+  );
+  await link.click();
+  await page.waitForURL(
+    `${origin}/demo/v2.x/nesting/harbour/arrival?from=fixture#arrival`
+  );
+  await hydrated(page);
+  assert.equal(
+    documentRequests,
+    0,
+    'The section link keeps the current document'
+  );
 }

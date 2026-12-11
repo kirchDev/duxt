@@ -1098,7 +1098,7 @@ export default defineAppConfig({
             'fr-FR': 'Bien démarrer',
             'pt-PT': 'Começar'
           },
-          to: '/getting-started',
+          to: '/getting-started/installation',
           icon: 'lucide:arrow-right'
         },
         {
@@ -1199,7 +1199,7 @@ export default defineAppConfig({
               'pt-PT': 'Guia'
             },
             icon: 'lucide:book-open',
-            to: '/getting-started'
+            to: '/getting-started/installation'
           }
         ]
       },
