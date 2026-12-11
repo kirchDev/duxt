@@ -7,8 +7,8 @@ import {
 } from '../build/sections/sections-resolve';
 import { resolveLatestRefs } from '../build/sources/sources-git';
 import { readContentCache } from '../build/content/content-cache';
-import { isNavigationMeta } from '../build/content/navigation-meta';
-import { sectionRedirects } from '../build/content/section-redirects';
+import { sectionTargetsByCollection } from '../build/content/section-routing';
+import { duxtRedirectTables } from './redirects';
 import type { Collected, PageRecord } from '../build/cli/validate-report';
 import { report, walk } from '../build/cli/validate-report';
 
@@ -61,8 +61,7 @@ export default function duxtValidate(_options: unknown, nuxt: Nuxt) {
   nuxt.hook('build:done', () => {
     const cached = readContentCache(
       nuxt,
-      sources.map((source) => source.collection),
-      true
+      sources.map((source) => source.collection)
     );
 
     if (!cached) return;
@@ -90,9 +89,12 @@ export default function duxtValidate(_options: unknown, nuxt: Nuxt) {
       }
     }
 
-    const sectionTargets = sectionRedirects(cached, sources, [], []);
+    const sectionTargets = sectionTargetsByCollection(
+      duxtRedirectTables(nuxt),
+      sources
+    );
     const documents = cached.filter(
-      (page) => !isNavigationMeta(page.path) && !sectionTargets[page.path]
+      (page) => !sectionTargets.get(page.collection)?.[page.path]
     );
     const pages: PageRecord[] = documents.map((entry) => {
       const collected: Collected = {
@@ -126,7 +128,11 @@ export default function duxtValidate(_options: unknown, nuxt: Nuxt) {
       };
     });
 
-    const problems = report(sources, pages, sectionTargets);
+    const problems = report(
+      sources,
+      pages,
+      (collection) => sectionTargets.get(collection) ?? {}
+    );
 
     // The translation report is INFORMATION, not a finding: an untranslated
     // page is a state of the site rather than a defect in it, and printing it

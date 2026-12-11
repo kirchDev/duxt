@@ -31,6 +31,7 @@ const useNavigationSource = () =>
     base: 'docs' as DuxtCollectionName,
     translation: 'docs' as DuxtCollectionName,
     prefix: '',
+    localePrefix: '',
     decisionLog: undefined as DuxtDecisionLog | false | undefined
   }));
 
@@ -65,7 +66,7 @@ const handler = async (): Promise<ContentNavigationItem[]> => {
   // composable: `useDuxtConfig()` sat under it once, threw E1001 on every
   // request, and the handler's error left every page without a sidebar.
   // `tests/async-data-context.test.ts` holds that line.
-  const { base, translation, prefix, decisionLog } =
+  const { base, translation, prefix, localePrefix, decisionLog } =
     useNavigationSource().value;
   const app = import.meta.server ? useNuxtApp() : undefined;
 
@@ -89,37 +90,43 @@ const handler = async (): Promise<ContentNavigationItem[]> => {
       );
     const baseFolders = await folders(base);
     const named = applyFolderMeta(titleFoldersFromIndex(tree), baseFolders);
-    const navigable = orderedNavigation(
-      withoutSectionOverviews(named, sectionTargets)
-    );
+    const navigable = (items: ContentNavigationItem[]) =>
+      orderedNavigation(
+        withoutSectionOverviews(items, sectionTargets, localePrefix)
+      );
 
     // Last, on the finished titles: the log takes its folder's.
     const folded = (items: ContentNavigationItem[]) =>
       foldDecisionLogs(items, decisionLog, prefix);
 
-    if (translation === base) return folded(navigable);
+    if (translation === base) return folded(navigable(named));
 
     const translated = (await queryCollection(translation as DuxtCollectionArg)
-      .select('path', 'title', 'description', 'icon')
+      .select('path', 'title', 'description', 'icon', 'navigation')
       .all()) as {
       path: string;
       title?: string;
       description?: string;
       icon?: string;
+      navigation?: unknown;
     }[];
 
+    const translations = new Map(
+      translated
+        .filter((page) => !isNavigationMeta(page.path))
+        .map((page) => [page.path, page])
+    );
+    const treeWithIndexes = withTranslatedSectionIndexes(
+      named,
+      translations,
+      sectionTargets,
+      localePrefix
+    );
     return folded(
       applyFolderMeta(
         applyFolderMeta(
           titleFoldersFromIndex(
-            overlayTranslations(
-              navigable,
-              new Map(
-                translated
-                  .filter((page) => !isNavigationMeta(page.path))
-                  .map((page) => [page.path, page])
-              )
-            )
+            overlayTranslations(navigable(treeWithIndexes), translations)
           ),
           baseFolders
         ),
@@ -130,7 +137,9 @@ const handler = async (): Promise<ContentNavigationItem[]> => {
 
   // The layout, the header, the sidebar, the breadcrumb and the page navigation
   // each ask for this tree, and on the server each of them would read it again.
-  return app ? oncePerRequest(app, `${base}-${translation}`, read) : read();
+  return app
+    ? oncePerRequest(app, `${base}-${translation}-${localePrefix}`, read)
+    : read();
 };
 
 /**
@@ -143,6 +152,8 @@ export function useDuxtNavigation() {
   const duxt = useDuxtConfig();
   const { collection, baseCollection, source: served } = useDuxtCollection();
   const source = useNavigationSource();
+  const localePath = useLocalePath();
+  const localePrefix = computed(() => localePath('/').replace(/\/$/, ''));
 
   // Kept in step before every fetch, including the ones `watch` triggers.
   watchEffect(() => {
@@ -150,12 +161,14 @@ export function useDuxtNavigation() {
       base: baseCollection.value,
       translation: collection.value,
       prefix: served.value?.prefix ?? '',
+      localePrefix: localePrefix.value,
       decisionLog: duxt.decisionLog
     };
   });
 
   return useAsyncData<ContentNavigationItem[]>(
-    () => `duxt-navigation-${baseCollection.value}-${collection.value}`,
+    () =>
+      `duxt-navigation-${baseCollection.value}-${collection.value}-${localePrefix.value}`,
     handler,
     { watch: [collection, baseCollection] }
   );

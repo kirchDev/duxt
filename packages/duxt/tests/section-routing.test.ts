@@ -1,0 +1,223 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { runInNewContext } from 'node:vm';
+import { expect, it, vi } from 'vitest';
+import type { Nuxt } from '@nuxt/schema';
+import redirects, { duxtRedirectTables } from '../modules/redirects';
+import { duxtReport } from '../build/cli/report';
+import { emitDuxtSearchRecords } from '../modules/search-records';
+import { duxtManifest } from '../build/sections/sections-resolve';
+import type { CachedPage } from '../build/content/content-cache';
+
+const input = vi.hoisted(() => ({
+  pages: [] as CachedPage[],
+  translated: false
+}));
+vi.mock('../build/content/content-cache', () => ({
+  contentCacheFile: (root: string) => root,
+  readContentCacheAt: () => input.pages,
+  readContentCache: () => input.pages
+}));
+vi.mock('../build/config/duxt-app-config', () => {
+  const config = () => ({
+    locales: ['en-GB', 'de-DE'],
+    sources: [fixtureSource()]
+  });
+  return { readDuxtBuildConfig: config, readDuxtSiteBuildConfig: config };
+});
+vi.mock('nuxt/kit', () => ({
+  tryResolveModule: async () => undefined,
+  importModule: async () => ({
+    loadOptions: async (config: object) => config,
+    scanServerRoutes: async () => []
+  })
+}));
+
+function page(
+  path: string,
+  stem: string,
+  metadata: Record<string, unknown> = {}
+) {
+  return {
+    path,
+    collection: 'docs',
+    file: `docs/${stem}.md`,
+    content: { stem, title: path, ...metadata }
+  } satisfies CachedPage;
+}
+
+function fixtureSource() {
+  return {
+    path: 'docs',
+    ...(input.translated ? { locales: ['en-GB', 'de'] } : {})
+  };
+}
+
+async function configure(
+  pages: CachedPage[],
+  routeRules: Record<string, unknown> = {},
+  translated = false
+) {
+  input.pages = pages;
+  input.translated = translated;
+  const hooks = new Map<string, (config: object) => Promise<void>>();
+  const nuxt = {
+    options: {
+      rootDir: '/fixture',
+      _layers: [
+        {
+          config: { rootDir: '/fixture', i18n: { locales: ['en-GB', 'de-DE'] } }
+        }
+      ],
+      build: { templates: [] },
+      appConfig: { duxt: { resolvedSources: duxtManifest([fixtureSource()]) } },
+      serverHandlers: [{ route: '/reserved', handler: 'reserved.ts' }],
+      i18n: {
+        defaultLocale: 'en-GB',
+        strategy: 'prefix_except_default',
+        locales: ['en-GB', 'de-DE']
+      }
+    },
+    callHook: vi.fn(),
+    hooks: {},
+    hook: (name: string, handler: (config: object) => Promise<void>) =>
+      hooks.set(name, handler)
+  } as unknown as Nuxt;
+  const nitro = { routeRules };
+  redirects({}, nuxt);
+  await hooks.get('nitro:config')!(nitro);
+  const prerenderHooks = new Map<string, (route: object) => void>();
+  await hooks.get('nitro:init')!({
+    options: { static: true, scanDirs: [] },
+    hooks: {
+      hook: (name: string, handler: (route: object) => void) =>
+        prerenderHooks.set(name, handler)
+    }
+  });
+  return {
+    nuxt,
+    nitro,
+    hooks,
+    prerenderHooks,
+    tables: duxtRedirectTables(nuxt)
+  };
+}
+
+it('ships the authored redirect for a section root and records its ownership', async () => {
+  const { nitro, tables } = await configure([
+    page('/guides/start', '1.guides/1.start'),
+    page('/guides/migrate', '1.guides/2.migrate', { redirectFrom: ['/guides'] })
+  ]);
+
+  expect(nitro.routeRules).toHaveProperty(
+    '/guides.redirect.to',
+    '/guides/migrate'
+  );
+  expect(tables.redirects).toContain('/guides');
+  expect(tables.sectionTargets['/guides']).toBe('/guides/migrate');
+});
+
+it('preserves search records where a handler or a configured rule owns a section root', async () => {
+  const overview = { rawbody: '::page-cards\n::' };
+  const { nuxt, hooks, tables } = await configure(
+    ['reserved', 'claimed', 'automatic'].flatMap((slug) => [
+      page(`/${slug}`, `${slug}/index`, overview),
+      page(`/${slug}/start`, `${slug}/1.start`)
+    ]),
+    { '/claimed': { redirect: { to: '/somewhere' } } }
+  );
+  expect(tables.sectionTargets['/reserved']).toBeUndefined();
+  expect(tables.sectionTargets['/claimed']).toBeUndefined();
+  expect(tables.sectionTargets['/automatic']).toBe('/automatic/start');
+
+  await emitDuxtSearchRecords(nuxt);
+  const records = vi.mocked(nuxt.callHook).mock.calls.at(-1)?.[1] as {
+    url: string;
+  }[];
+  expect(records.map(({ url }) => url)).toEqual([
+    '/automatic/start',
+    '/claimed',
+    '/claimed/start',
+    '/reserved',
+    '/reserved/start'
+  ]);
+
+  const root = mkdtempSync(join(tmpdir(), 'duxt-section-routing-'));
+  try {
+    nuxt.options.rootDir = root;
+    await hooks.get('build:done')!({});
+    const report = await duxtReport({ rootDir: root });
+    expect(report.pages?.map(({ path }) => path)).toEqual([
+      '/reserved',
+      '/reserved/start',
+      '/claimed',
+      '/claimed/start',
+      '/automatic/start'
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it('redirects an overview while serving and indexing the translated index article', async () => {
+  const overview = page('/guides', '1.guides/index', {
+    rawbody: '::page-cards\n::'
+  });
+  const { nuxt, nitro } = await configure(
+    [
+      overview,
+      page('/guides/start', '1.guides/1.start'),
+      {
+        ...overview,
+        collection: 'docs_de',
+        content: {
+          ...overview.content,
+          title: 'Anleitungen',
+          rawbody: 'Ein eigener Artikel.'
+        }
+      }
+    ],
+    {},
+    true
+  );
+
+  expect(nitro.routeRules).toHaveProperty(
+    '/guides.redirect.to',
+    '/guides/start'
+  );
+  expect(nitro.routeRules).not.toHaveProperty('/de-DE/guides');
+  await emitDuxtSearchRecords(nuxt);
+  const records = vi.mocked(nuxt.callHook).mock.calls.at(-1)?.[1] as {
+    url: string;
+    title: string;
+  }[];
+  expect(records).toContainEqual(
+    expect.objectContaining({ url: '/de-DE/guides', title: 'Anleitungen' })
+  );
+});
+
+it('preserves the query and fragment on a static section redirect', async () => {
+  const { prerenderHooks } = await configure([
+    page('/guides/start', '1.guides/1.start')
+  ]);
+  const route = {
+    route: '/guides/',
+    contents:
+      '<!DOCTYPE html><html><head><meta http-equiv="refresh" content="0; url=/guides/start"></head></html>'
+  };
+  prerenderHooks.get('prerender:generate')?.(route);
+
+  expect(route.contents).toContain(
+    'http-equiv="refresh" content="0; url=/guides/start"'
+  );
+  const script = /<script>([^<]+)<\/script>/.exec(route.contents)?.[1];
+  expect(script).toBeDefined();
+  const replace = vi.fn();
+  runInNewContext(script!, {
+    location: { search: '?from=nav&tag=one&tag=two', hash: '#setup', replace }
+  });
+  expect(replace).toHaveBeenCalledWith(
+    '/guides/start?from=nav&tag=one&tag=two#setup'
+  );
+});

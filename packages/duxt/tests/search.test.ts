@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 const ref = <T>(value: T) => ({ value });
 const computed = <T>(read: () => T) => ({
   get value() {
@@ -27,6 +27,7 @@ const hit = (id: string, title = id) => ({
 });
 
 let path = ref('/');
+beforeEach(() => vi.stubGlobal('useLocalePath', () => (path: string) => path));
 afterEach(() => {
   vi.unstubAllGlobals();
   path = ref('/');

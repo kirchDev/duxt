@@ -61,6 +61,7 @@ export function useDuxtSearch() {
   const duxt = useDuxtConfig();
   const { source } = useDuxtCollection();
   const { locale, fallbackLocale } = useI18n();
+  const localePath = useLocalePath();
 
   const sources = computed(() => duxt.resolvedSources ?? []);
 
@@ -184,12 +185,7 @@ export function useDuxtSearch() {
         .then((pages) => ({
           all: new Set(pages.map((page) => page.path)),
           excluded: new Set(
-            pages
-              .filter(
-                (page) =>
-                  !duxtPageSearchable(page) || !!sectionTargets[page.path]
-              )
-              .map((p) => p.path)
+            pages.filter((page) => !duxtPageSearchable(page)).map((p) => p.path)
           )
         }))
         .catch((error) => {
@@ -208,6 +204,7 @@ export function useDuxtSearch() {
   // the difference between the two halves of this set: one suppresses a
   // duplicate, the other suppresses the page itself.
   async function visiblePages(wanted: DuxtResolvedSource[]) {
+    const lead = localePath('/').replace(/\/$/, '');
     return Promise.all(
       wanted.map(async (entry, index) => {
         const preferred = wanted
@@ -220,7 +217,8 @@ export function useDuxtSearch() {
 
         return new Set([
           ...covered.flatMap((pages) => [...pages.all]),
-          ...own.excluded
+          ...own.excluded,
+          ...[...own.all].filter((path) => sectionTargets[lead + path])
         ]);
       })
     );

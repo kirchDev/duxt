@@ -68,18 +68,18 @@ export async function duxtPublicPages<Row extends { path?: string }>(
       const page = name && pagesByCollection.get(name)?.get(path);
       if (!page) continue;
       const publicPath = duxtPublicPath(path, locale, setup);
-      if (
-        redirectTables.sectionTargets[path] ||
-        redirectTables.sectionTargets[publicPath]
-      )
-        continue;
+      if (redirectTables.sectionTargets[publicPath]) continue;
       const provenance = {
         duxtSource: sources.find((source) => source.collection === name),
         contentPath: path,
         duxtLocale: locale
       };
       result.set(publicPath, { ...page, path: publicPath, ...provenance });
-      if (strategy === 'prefix_and_default' && locale === defaultLocale)
+      if (
+        strategy === 'prefix_and_default' &&
+        locale === defaultLocale &&
+        !redirectTables.sectionTargets[path]
+      )
         result.set(path, { ...page, path, ...provenance });
     }
   }

@@ -122,11 +122,15 @@ export function walk(node: unknown, into: Collected): void {
   }
 }
 
+type SectionTargets =
+  | Record<string, string>
+  | ((collection: string) => Record<string, string>);
+
 /** Shared with Wiki after it projects resolved targets into ordinary hrefs. */
 export function linkWarnings(
   sources: SourceRecord[],
   pages: PageRecord[],
-  sectionTargets: Record<string, string> = {}
+  sectionTargets: SectionTargets = {}
 ): string[] {
   const warnings: string[] = [];
   // 4. Links. Internal ones only — an external URL is not this build's to
@@ -186,6 +190,10 @@ export function linkWarnings(
 
   for (const page of pages) {
     const prefix = prefixOf.get(page.collection) ?? '';
+    const targets =
+      typeof sectionTargets === 'function'
+        ? sectionTargets(page.collection)
+        : sectionTargets;
 
     for (const link of page.links) {
       const { href } = link;
@@ -209,7 +217,7 @@ export function linkWarnings(
         ? resolveDocumentationPath(target, prefix)
         : target;
       const renderedTarget = requestedPath
-        ? (sectionTargets[stripTrailingSlash(requestedPath)] ?? requestedPath)
+        ? (targets[stripTrailingSlash(requestedPath)] ?? requestedPath)
         : requestedPath;
       const renderedHref = `${renderedTarget}${query ? `?${query}` : ''}${fragment ? `#${fragment}` : ''}`;
       const destination = renderedTarget ? resolve(renderedTarget, page) : page;
@@ -235,7 +243,7 @@ export function linkWarnings(
 export function report(
   sources: SourceRecord[],
   pages: PageRecord[],
-  sectionTargets?: Record<string, string>
+  sectionTargets?: SectionTargets
 ): { errors: string[]; warnings: string[]; notes: string[] } {
   const errors: string[] = [];
   const warnings: string[] = [];

@@ -2,6 +2,7 @@ import type { ContentNavigationItem } from '@nuxt/content';
 import { orderedNavigation } from '../../app/utils/navigation-order';
 import { flattenedNavigationPages } from '../../app/utils/navigation-tree';
 import { editionRedirectRules } from '../sources/editions';
+import { localeChain } from '../sources/sources-resolve';
 import type { CachedPage } from './content-cache';
 import { stripFrontmatter } from './frontmatter';
 import { isNavigationMeta, navigationMetaFolder } from './navigation-meta';
@@ -141,11 +142,14 @@ export function sectionRedirects(
     collection: string;
     prefix: string;
     edition?: string;
+    locale?: string;
     generated?: unknown;
     isDefaultLocale?: boolean;
   }[],
   editions: readonly string[],
-  locales: string[]
+  locales: string[],
+  defaultLocale?: string,
+  fallbackLocale?: string | string[]
 ): Destinations {
   const targets: Destinations = {};
   const editionPaths = [];
@@ -153,19 +157,55 @@ export function sectionRedirects(
   const byCollection = Map.groupBy(pages, (page) => page.collection);
   const prefixes = new Set(sources.map((source) => source.prefix));
 
+  const byPrefix = Map.groupBy(sources, (source) => source.prefix);
   for (const source of sources) {
     if (source.generated || source.isDefaultLocale === false) continue;
-    const bySection = sectionDestinations(
-      byCollection.get(source.collection) ?? [],
-      source.prefix
+    const translations = new Map(
+      (byPrefix.get(source.prefix) ?? [])
+        .filter(
+          (entry) =>
+            !entry.generated && entry.isDefaultLocale === false && entry.locale
+        )
+        .map((entry) => [entry.locale, entry.collection])
     );
-    for (const [path, to] of Object.entries(bySection)) {
-      if (prefixes.has(path)) continue;
-      for (const locale of ['', ...locales]) {
-        const lead = locale ? `/${locale}` : '';
-        targets[lead + path] = lead + to;
+    const original = byCollection.get(source.collection) ?? [];
+    const computed = new Map<string, Destinations>();
+    for (const locale of ['', ...locales]) {
+      const chain = localeChain(
+        locale || defaultLocale,
+        [...translations.keys()],
+        fallbackLocale
+      ).flatMap((code) => {
+        const collection = translations.get(code);
+        return collection ? [collection] : [];
+      });
+      const key = chain.join(',');
+      let bySection = computed.get(key);
+      if (!bySection) {
+        const pages = new Map(original.map((page) => [page.path, page]));
+        for (const collection of [...chain].reverse()) {
+          for (const page of byCollection.get(collection) ?? []) {
+            const previous = pages.get(page.path);
+            pages.set(
+              page.path,
+              previous
+                ? {
+                    ...page,
+                    content: { ...page.content, stem: previous.content.stem }
+                  }
+                : page
+            );
+          }
+        }
+        bySection = sectionDestinations([...pages.values()], source.prefix);
+        computed.set(key, bySection);
       }
-      editionPaths.push({ path, edition: source.edition });
+      const lead = locale ? `/${locale}` : '';
+      for (const [path, to] of Object.entries(bySection)) {
+        if (prefixes.has(path)) continue;
+        targets[lead + path] = lead + to;
+        editionPaths.push({ path, edition: source.edition });
+      }
     }
   }
   // The main edition's unprefixed URLs used to include its section roots.
@@ -175,7 +215,8 @@ export function sectionRedirects(
     const unlocalised = locales.includes(path.split('/')[1]!)
       ? path.slice(path.indexOf('/', 1))
       : path;
-    if (!served.has(unlocalised)) targets[path] ??= targets[rule.redirect.to]!;
+    const target = targets[rule.redirect.to];
+    if (target && !served.has(unlocalised)) targets[path] ??= target;
   }
   return targets;
 }
