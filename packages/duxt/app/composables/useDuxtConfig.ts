@@ -99,6 +99,7 @@ function sharedConfig(
   const share = prerenderShares()
     ? (prerenderConfig ??= createDuxtConfigShare())
     : undefined;
+  let pageConfig: DuxtConfig | undefined;
   const i18n = nuxtApp.$i18n as unknown as {
     t: (key: string) => string;
     te: (key: string) => boolean;
@@ -110,11 +111,15 @@ function sharedConfig(
     // Tracked in development, where app.config is hot-reloaded in place.
     // Production never changes it, and walking it through the reactive proxy
     // costs every read a tracking step for nothing.
+    //
+    // In the prerender a page reads its app.config ONCE, as production does in
+    // the browser. A computed is evaluated again on the server after any
+    // reactive write at all, and comparing the config with the shared one on
+    // every evaluation cost a third of the render.
     merged: computed(() => {
       const written = import.meta.dev ? appConfig.duxt : toRaw(appConfig).duxt;
-      return share
-        ? share.merged(written)
-        : mergeDuxtConfig(written, duxtDefaults);
+      if (!share) return mergeDuxtConfig(written, duxtDefaults);
+      return (pageConfig ??= share.merged(written));
     }),
     locale: computed(() => i18n.locale.value),
     // A token for the locale's messages, so a lazily loaded catalogue
