@@ -6,7 +6,7 @@ interface TocLink {
   children?: TocLink[];
 }
 
-const props = defineProps<{ links: TocLink[] }>();
+const props = defineProps<{ links: TocLink[]; inline?: boolean }>();
 
 const duxt = useDuxtConfig();
 const localeLink = useDuxtLink();
@@ -44,7 +44,15 @@ watch(
 
 <template>
   <div class="space-y-8 text-sm">
-    <nav v-if="links?.length" ref="list" :aria-label="$t('duxt.toc.title')">
+    <nav
+      v-if="links?.length"
+      ref="list"
+      :aria-label="$t('duxt.toc.title')"
+      :class="
+        inline &&
+        'sm:[&>ul]:grid sm:[&>ul]:grid-cols-2 sm:[&>ul]:gap-x-6 sm:[&>ul]:space-y-0'
+      "
+    >
       <p class="mb-3 font-medium">{{ $t('duxt.toc.title') }}</p>
       <DuxtTocList :links="links" :active="active" />
     </nav>

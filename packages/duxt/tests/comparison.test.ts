@@ -86,6 +86,18 @@ describe('an answer in a table cell', () => {
     ]);
   });
 
+  it('keeps a direct citation beside a mark and a note inside it', async () => {
+    expect(
+      await cells(
+        '| Offline | :yes [Source](/a) | :partly[One visit. [Source](/b)] |'
+      )
+    ).toEqual([
+      ['Offline'],
+      [['yes'], ' ', ['a', 'Source']],
+      [['partly', 'One visit. ', ['a', { href: '/b' }, 'Source']]]
+    ]);
+  });
+
   it('is not found inside a word or a time', async () => {
     expect(await cells('| x:yes | 10:30 | a:no |')).toEqual([
       ['x:yes'],
