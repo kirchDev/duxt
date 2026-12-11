@@ -1250,6 +1250,11 @@ declare global {
     copy?: { models?: { label: DuxtText; icon: string; url: string }[] };
     /** URL template for contributor avatars; `{username}` is replaced. */
     contributors?: { avatarUrl?: string };
+    /**
+     * The reading-progress rule: under the header, or along the context bar
+     * where one is on screen. `false` drops both.
+     */
+    progress?: boolean;
     /** Generated-outline and active-heading controls. */
     toc?: { enabled?: boolean; depth?: number; scrollOffset?: number };
     /** Search behaviour that depends on a site's corpus. */

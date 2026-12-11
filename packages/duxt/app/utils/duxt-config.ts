@@ -34,6 +34,7 @@ export const duxtDefaults: DuxtConfig = {
     ]
   },
   contributors: { avatarUrl: 'https://github.com/{username}.png?size=40' },
+  progress: true,
   toc: { enabled: true, depth: 3, scrollOffset: 96 },
   search: {
     fuzzy: { threshold: 0.35, minMatchCharLength: 3, limit: 20 },

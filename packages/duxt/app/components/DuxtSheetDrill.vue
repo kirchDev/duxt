@@ -11,8 +11,8 @@ interface Level {
   scope?: boolean;
 }
 
-// `scope`: open with the scope level already in place, as the context bar
-// asks for. Not animated: it is where the sheet opens, not a step taken in it.
+// `scope`: open with the scope level already in place, on a page that has
+// one. Not animated: it is where the sheet opens, not a step taken in it.
 const props = defineProps<{ scope?: DuxtLink }>();
 
 const levels = ref<Level[]>(
@@ -84,7 +84,10 @@ defineExpose({ drill });
           {{ $t('duxt.nav.back') }}
         </button>
 
-        <p class="mb-2 flex items-center gap-2 px-2 font-semibold">
+        <p
+          data-duxt-sheet-level-title
+          class="mb-2 flex items-center gap-2 px-2 font-semibold"
+        >
           <Icon
             v-if="level.link.icon"
             :name="level.link.icon"

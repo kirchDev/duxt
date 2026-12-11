@@ -259,6 +259,8 @@ describe('the layer draws exactly this much text', () => {
         'links',
         'navigation',
         'packageManagers',
+        // The reading-progress switch: a boolean, no text.
+        'progress',
         'search',
         'sections',
         'shortcuts',

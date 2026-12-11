@@ -685,9 +685,11 @@ async function editionSheet(
       timeout: 60_000
     });
     await hydrated(page);
-    // The switcher sits in the reader's scope with the version (#197), which
-    // the context bar opens directly.
-    await page.locator('[data-duxt-context-scope]').click();
+    // The switcher sits in the reader's scope with the version (#197), where
+    // the sheet opens on a page that has one.
+    await page
+      .getByRole('button', { name: 'Open navigation', exact: true })
+      .click();
     const sheet = page.locator('[data-slot="sheet-content"]');
     const switcher = sheet.locator('[data-duxt-edition-switch]');
     await switcher.waitFor();
@@ -830,8 +832,65 @@ async function mobile(browser: Browser, width: number): Promise<string[]> {
       await page.locator('[data-duxt-context-toc]').click();
       await page.getByRole('menu').waitFor();
       await expectFits(doc, 'contents menu', '[role="menu"]');
+      // The menu is as wide as the bar that opened it, and the bar follows
+      // the heading being read rather than naming the first one.
+      const opened = await page.evaluate(() => {
+        const items = [
+          ...document.querySelectorAll<HTMLAnchorElement>('[role="menu"] a')
+        ];
+        const last = items.at(-1);
+        return {
+          bar: document
+            .querySelector('[data-duxt-context-bar]')!
+            .getBoundingClientRect().width,
+          // `offsetWidth`: the menu opens with a scale animation, and its
+          // box is the layout width only once that has finished.
+          menu: document.querySelector<HTMLElement>('[role="menu"]')!
+            .offsetWidth,
+          id: last?.hash.slice(1) ?? '',
+          text: last?.textContent?.trim() ?? '',
+          count: items.length
+        };
+      });
+      if (Math.abs(opened.bar - opened.menu) > 1)
+        failures.push(
+          at(
+            doc,
+            `draws the contents menu ${opened.menu}px wide under a ${opened.bar}px bar.`
+          )
+        );
       await page.keyboard.press('Escape');
-      await page.locator('[data-duxt-context-scope]').click();
+      // The open menu locks the page's scroll; it is released once the menu
+      // has gone, and a scroll before that moves nothing.
+      await page.getByRole('menu').waitFor({ state: 'detached' });
+      if (opened.count < 2)
+        failures.push(at(doc, 'lists fewer than two headings to follow.'));
+      else {
+        await page.evaluate((id) => {
+          document.getElementById(id)?.scrollIntoView({ block: 'start' });
+        }, opened.id);
+        const followed = await page
+          .waitForFunction(
+            (text) =>
+              document
+                .querySelector('[data-duxt-context-heading]')
+                ?.textContent?.trim() === text,
+            opened.text,
+            { timeout: 3_000 }
+          )
+          .then(() => true)
+          .catch(() => false);
+        if (!followed)
+          failures.push(
+            at(
+              doc,
+              `does not name "${opened.text}" in the context bar once it is read.`
+            )
+          );
+      }
+      await page
+        .getByRole('button', { name: 'Open navigation', exact: true })
+        .click();
       await page.locator('[data-duxt-sheet-scope]').waitFor();
       await expectFits(doc, 'scope sheet', '[data-slot="sheet-content"]');
       // #221: the version picker in the sheet is one line, the height of
@@ -859,7 +918,9 @@ async function mobile(browser: Browser, width: number): Promise<string[]> {
         timeout: 60_000
       });
       await hydrated(page);
-      await page.locator('[data-duxt-context-scope]').click();
+      await page
+        .getByRole('button', { name: 'Open navigation', exact: true })
+        .click();
       await page.locator('[data-duxt-sheet-scope]').waitFor();
       const fit = await page
         .locator('[data-duxt-sheet-scope] [data-duxt-version-trigger]')
@@ -905,9 +966,17 @@ async function mobile(browser: Browser, width: number): Promise<string[]> {
       timeout: 60_000
     });
     await hydrated(page);
-    const scope = (
-      (await page.locator('[data-duxt-context-scope]').textContent()) ?? ''
-    )
+    await page
+      .getByRole('button', { name: 'Open navigation', exact: true })
+      .click();
+    // The sheet names the scope as its level's title in `picker` mode; in
+    // `groups` mode it opens on the tree, where the edition switch says it.
+    const sheet = page.locator('[data-slot="sheet-content"]');
+    await sheet.waitFor();
+    const named = sheet
+      .locator('[data-duxt-sheet-level-title]')
+      .or(sheet.locator('[data-duxt-edition-switch] [aria-current="page"]'));
+    const scope = ((await named.first().textContent()) ?? '')
       .replace(/\s+/g, ' ')
       .trim();
     // The edition first; the version after it is whatever `DuxtVersion` shows.
@@ -915,9 +984,11 @@ async function mobile(browser: Browser, width: number): Promise<string[]> {
       failures.push(
         at(edition, `names its scope "${scope}", not the edition "PHP" first.`)
       );
-    else await expectFits(edition, 'context bar', '[data-duxt-context-bar]');
+    await page.keyboard.press('Escape');
+    if (await page.locator('[data-duxt-context-bar]').count())
+      await expectFits(edition, 'context bar', '[data-duxt-context-bar]');
 
-    // A page without a scope draws no bar at all.
+    // The landing page has no outline to follow and draws no bar.
     await page.goto(url('/'), { waitUntil: 'networkidle', timeout: 60_000 });
     await hydrated(page);
     if (await page.locator('[data-duxt-context-bar]').count())
