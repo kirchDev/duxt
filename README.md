@@ -15,7 +15,7 @@ duxt is a Nuxt layer: extend it and your docs/ folder becomes a site, with theme
 [![Node Version](https://img.shields.io/node/v/@kirchdev/duxt.svg?style=flat-square&color=8993be)](https://www.npmjs.com/package/@kirchdev/duxt)
 [![License: MIT](https://img.shields.io/npm/l/@kirchdev/duxt.svg?style=flat-square&color=10b981)](LICENSE)
 
-**[📖 Documentation](https://duxt.app)**
+**[📚 Documentation](https://duxt.app)**
 
 </div>
 

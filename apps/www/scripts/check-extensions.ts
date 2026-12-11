@@ -336,12 +336,13 @@ try {
   await page.locator('[data-page-type-template="category"]').waitFor();
   await page.getByRole('link', { name: 'Open article', exact: true }).click();
   await page.locator('[data-page-type-template="article"]').waitFor();
-  // A moved page: only the server knows where `/getting-started` went.
+  // A moved page: only the server knows where `/getting-started` went — to
+  // the first page of the edition served at the root, whichever that is.
   await page.getByRole('link', { name: 'Open docs', exact: true }).click();
-  await page
-    .getByRole('heading', { name: 'Introduction', exact: true })
-    .waitFor();
-  assert.equal(new URL(page.url()).pathname, '/getting-started/introduction');
+  await page.waitForURL((url) =>
+    /^\/getting-started\/[^/]+$/.test(url.pathname)
+  );
+  await page.getByRole('heading', { level: 1 }).first().waitFor();
   assert.equal(
     await page.locator('[data-page-type-layout="fixture"]').count(),
     0

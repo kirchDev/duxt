@@ -339,6 +339,17 @@ export default defineAppConfig({
         to: '/about',
         icon: 'lucide:heart'
       },
+      {
+        label: {
+          'en-GB': 'Contributing',
+          'de-DE': 'Mitwirken',
+          'es-ES': 'Contribuir',
+          'fr-FR': 'Contribuer',
+          'pt-PT': 'Contribuir'
+        },
+        to: '/contributing',
+        icon: 'lucide:hand-helping'
+      },
 
       // THE SECOND SOURCE'S OWN PART, in the same list — the row is filtered by
       // the area the reader is in, so this one is invisible on every page of

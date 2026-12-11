@@ -222,7 +222,7 @@ export async function checkComparison(origin: string, page: Page) {
   assert.match(markdown, /^\| Offline +\| Yes +\| No +\| +No +\| +Yes \|$/m);
   assert.match(
     markdown,
-    /Partly \(only with `--auto`, see \[the introduction\]/
+    /Partly \(only with `--auto`, see \[the installation\]/
   );
   assert.match(markdown, /^\| Licence +\| MIT +\| GPL +\|/m);
   assert.match(

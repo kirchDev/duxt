@@ -147,7 +147,7 @@ export async function checkDocsStructure(page: Page, origin: string) {
         path !== '/' && snapshot.some((other) => other.startsWith(`${path}/`))
     )
   );
-  assert.equal(formerIndexes.size, 11, 'the snapshot names 11 folders');
+  assert.equal(formerIndexes.size, 12, 'the snapshot names 12 folders');
   const pages = snapshot.filter((path) => !formerIndexes.has(path));
 
   const checked = Object.entries(TREES);
