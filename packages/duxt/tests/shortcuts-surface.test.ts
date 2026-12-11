@@ -117,12 +117,8 @@ describe('every shortcut has a word in every language', () => {
 describe('the documentation names the keys the layer binds', () => {
   // The repository's own documentation, at the workspace root.
   const docsDir = `${root}../../docs`;
-  // The translations keep the tree before the feature-page rewrite until they
-  // are generated from the English tree again.
   const pageOf = (locale: string) =>
-    locale
-      ? `${locale}/05.customization/4.keyboard-shortcuts.md`
-      : '05.customization/3.keyboard-shortcuts.md';
+    `${locale ? `${locale}/` : ''}05.customization/3.keyboard-shortcuts.md`;
 
   const locales = [
     '',

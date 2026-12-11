@@ -5,9 +5,6 @@ import { describe, expect, it } from 'vitest';
 // The repository's own documentation, at the workspace root.
 const docs = join(import.meta.dirname, '..', '..', '..', 'docs');
 const locales = ['de', 'es', 'fr', 'pt'];
-// The translations keep the tree before the feature-page rewrite until they
-// are generated from the English tree again. Empty this list in that change.
-const awaitingRegeneration = new Set(['de', 'es', 'fr', 'pt']);
 
 function markdownFiles(root: string, directory = root): string[] {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -26,10 +23,7 @@ describe('the project-owned documentation locales', () => {
     .sort();
 
   for (const locale of locales)
-    it.skipIf(awaitingRegeneration.has(locale))(
-      `${locale} carries the same canonical page paths`,
-      () => {
-        expect(markdownFiles(join(docs, locale)).sort()).toEqual(source);
-      }
-    );
+    it(`${locale} carries the same canonical page paths`, () => {
+      expect(markdownFiles(join(docs, locale)).sort()).toEqual(source);
+    });
 });

@@ -14,10 +14,6 @@ import before from './fixtures/docs-paths.json' with { type: 'json' };
  * purpose. A page may be added; one that leaves it has moved a URL, which is a
  * decision of its own, and it keeps that URL working through a `redirectFrom`
  * entry on the page it moved to.
- *
- * The translations still have the tree before that rewrite until they are
- * generated from it again, so the path checks read the English tree alone
- * until then (`pathsChecked`).
  */
 const docs = join(import.meta.dirname, '..', '..', '..', 'docs');
 const trees = ['', 'de', 'es', 'fr', 'pt'];
@@ -59,7 +55,6 @@ const redirectsOf = (yaml: string) =>
 
 describe.each(trees)('the documentation tree %s (#223)', (tree) => {
   const root = join(docs, tree);
-  const pathsChecked = tree === '';
   const files = walk(root);
   const pages = files.filter((file) => file.endsWith('.md'));
   // Every folder on the way to a page, including one that holds only
@@ -110,19 +105,16 @@ describe.each(trees)('the documentation tree %s (#223)', (tree) => {
       folders.some((folder) => urlOf(`${folder}.md`) === path)
   );
 
-  it.runIf(pathsChecked)(
-    'keeps every page path it had, or redirects it once',
-    () => {
-      expect(
-        (before as string[]).filter(
-          (path) =>
-            !served.has(path) &&
-            !formerIndexes.includes(path) &&
-            claims.filter((claim) => claim.from === path).length !== 1
-        )
-      ).toEqual([]);
-    }
-  );
+  it('keeps every page path it had, or redirects it once', () => {
+    expect(
+      (before as string[]).filter(
+        (path) =>
+          !served.has(path) &&
+          !formerIndexes.includes(path) &&
+          claims.filter((claim) => claim.from === path).length !== 1
+      )
+    ).toEqual([]);
+  });
 
   it('keeps one level below a section, and a section short enough to scan', () => {
     expect(folders.filter((folder) => folder.includes('/'))).toEqual([]);
@@ -148,7 +140,7 @@ describe.each(trees)('the documentation tree %s (#223)', (tree) => {
     ]);
   });
 
-  it.runIf(pathsChecked).each([
+  it.each([
     ['04.content-types/1.openapi.md', 'api-reference', 'app/app.config.ts'],
     ['04.content-types/2.bruno.md', 'api-reference', 'app/app.config.ts'],
     ['04.content-types/4.terraform.md', 'tfplugindocs', 'app/app.config.ts'],
@@ -192,19 +184,15 @@ describe.each(trees)('the documentation tree %s (#223)', (tree) => {
     expect(claims.filter((claim) => served.has(claim.from))).toEqual([]);
   });
 
-  it.runIf(pathsChecked)(
-    'redirects every former index URL to a page in its folder',
-    () => {
-      // The section names that outlived the move to topic pages.
-      expect(formerIndexes.length).toBeGreaterThan(1);
-      for (const path of formerIndexes) {
-        const owners = claims.filter((claim) => claim.from === path);
-        expect(owners.length, `${path} is claimed once`).toBe(1);
-        expect(
-          owners[0]!.to.startsWith(`${path}/`),
-          `${path} stays inside`
-        ).toBe(true);
-      }
+  it('redirects every former index URL to a page in its folder', () => {
+    // The section names that outlived the move to topic pages.
+    expect(formerIndexes.length).toBeGreaterThan(1);
+    for (const path of formerIndexes) {
+      const owners = claims.filter((claim) => claim.from === path);
+      expect(owners.length, `${path} is claimed once`).toBe(1);
+      expect(owners[0]!.to.startsWith(`${path}/`), `${path} stays inside`).toBe(
+        true
+      );
     }
-  );
+  });
 });

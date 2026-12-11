@@ -150,9 +150,7 @@ export async function checkDocsStructure(page: Page, origin: string) {
   assert.equal(formerIndexes.size, 11, 'the snapshot names 11 folders');
   const pages = snapshot.filter((path) => !formerIndexes.has(path));
 
-  // The translations keep the tree before the feature-page rewrite until they
-  // are generated from it again; until then the snapshot is English only.
-  const checked = Object.entries(TREES).filter(([tree]) => tree === '');
+  const checked = Object.entries(TREES);
   for (const [tree, lead] of checked) {
     const root = join(docs, tree);
     const byUrl = folders(root);
