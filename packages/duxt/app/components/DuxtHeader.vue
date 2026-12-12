@@ -40,7 +40,7 @@ const {
 } = scope;
 // Decision logs that are sections of their own, and where the reader is (#265).
 const { logs, lookup } = useDuxtSectionRow();
-const scopeLink = computed<DuxtLink>(() => ({
+const scopeLink = computed<DuxtReadonlyLink>(() => ({
   label: scopeLabel.value,
   icon: currentSection.value?.icon
 }));
@@ -57,7 +57,7 @@ const { toggle: toggleTheme } = useDuxtThemeToggle();
  * that renders a navigation entry has to go through this, or the entry renders
  * as an anchor with no href.
  */
-function linkTarget(link: DuxtLink) {
+function linkTarget(link: DuxtReadonlyLink) {
   return link.to ?? menuAnchor(duxt.sections?.[0] ?? {}) ?? '/';
 }
 
@@ -76,7 +76,7 @@ function isActive(to?: string) {
  * are. Such an entry stands for the whole documentation, so it is active
  * wherever ANY section is.
  */
-function entryActive(link: DuxtLink) {
+function entryActive(link: DuxtReadonlyLink) {
   if (link.to) return isActive(link.to);
 
   // THE ROOT AREA'S sections, not every entry the site declared: a to-less
@@ -155,13 +155,13 @@ const sheet = computed(() =>
 );
 
 /** A group owns the page when any of its children does. */
-function groupActive(link: DuxtLink) {
+function groupActive(link: DuxtReadonlyLink) {
   return menuOwns(link, path.value);
 }
 
 const sheetLevels = useTemplateRef('sheetLevels');
 
-function openLevel(link: DuxtLink, event: Event) {
+function openLevel(link: DuxtReadonlyLink, event: Event) {
   sheetLevels.value?.drill(link, event);
 }
 

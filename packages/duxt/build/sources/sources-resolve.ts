@@ -1184,12 +1184,14 @@ export function routePrefix(
  * Never empty while `sources` is not: a route whose manifest has not arrived
  * still has to query something, and an empty chain 404s a page that exists.
  */
-export function sourcesForRoute(
+export function sourcesForRoute<
+  T extends Pick<DuxtResolvedSource, 'prefix' | 'locale' | 'isDefaultLocale'>
+>(
   path: string,
   locale: string | undefined,
-  sources: DuxtResolvedSource[],
+  sources: readonly T[],
   fallbackLocale?: string | string[]
-): DuxtResolvedSource[] {
+): T[] {
   if (!sources.length) return [];
 
   const prefix = routePrefix(path, sources);
@@ -1212,7 +1214,7 @@ export function sourcesForRoute(
             code === undefined ? source.isDefaultLocale : source.locale === code
           )
         )
-        .filter(Boolean) as DuxtResolvedSource[]
+        .filter(Boolean) as T[]
     )
   ];
 

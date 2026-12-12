@@ -192,7 +192,7 @@ export const humanizeSlug = (value: string) =>
  * same project, and the version caption already tells them apart.
  */
 export function sourceDisplayNames(
-  sources: DuxtSearchSourceInput[],
+  sources: readonly DuxtSearchSourceInput[],
   siteName: string
 ): Map<string, string> {
   const named = sources.map((source) => ({
