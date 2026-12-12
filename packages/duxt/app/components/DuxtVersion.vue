@@ -165,10 +165,12 @@ function pathIn(version: { to?: string }) {
              long one used to take the whole line, leaving the version at zero
              width and the chevron outside the button (review of #221). The
              caption shrinks and truncates instead, and its full text stays in
-             the accessible name and in `title`. -->
+             the accessible name and in `title`. The label's `me-auto` sets
+             the caption against the chevron, in the column the menu's
+             lifecycle words below it use. -->
         <span
           data-duxt-version-label
-          class="max-w-[60%] shrink-0 truncate font-mono text-sm font-medium"
+          class="me-auto max-w-[60%] shrink-0 truncate font-mono text-sm font-medium"
         >
           {{ label }}
         </span>
@@ -186,7 +188,7 @@ function pathIn(version: { to?: string }) {
         <Icon
           name="lucide:chevrons-up-down"
           data-duxt-version-chevron
-          class="ms-auto size-4 shrink-0 text-muted-foreground"
+          class="size-4 shrink-0 text-muted-foreground"
         />
       </button>
 
@@ -226,12 +228,15 @@ function pathIn(version: { to?: string }) {
           :class="version.label === current?.label ? '' : 'opacity-0'"
         />
         <span class="font-mono text-xs">{{ version.label }}</span>
-        <span
+        <!-- The same badge the trigger draws, so the entry being read and its
+             line in the list say their lifecycle the same way. -->
+        <UiBadge
           v-if="caption(version)"
-          class="ms-auto text-xs text-muted-foreground"
+          variant="secondary"
+          class="ms-auto px-1.5 py-0 text-[10px] font-normal"
         >
           {{ caption(version) }}
-        </span>
+        </UiBadge>
       </UiDropdownMenuItem>
     </UiDropdownMenuContent>
   </UiDropdownMenu>
