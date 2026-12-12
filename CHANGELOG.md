@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.21.1](https://github.com/kirchDev/duxt/compare/duxt@v0.21.0...duxt@v0.21.1) (2026-12-12)
+
+### Bug Fixes
+
+- **docs:** ship the explained partial marks ([c6ffebe](https://github.com/kirchDev/duxt/commit/c6ffebebeeccdac6fb24f45accb347d7a1c47213))
+
 ## [v0.21.0](https://github.com/kirchDev/duxt/compare/duxt@v0.20.1...duxt@v0.21.0) (2026-12-12)
 
 ### Features
