@@ -1,5 +1,12 @@
 # Changelog
 
+## [v0.20.1](https://github.com/kirchDev/duxt/compare/duxt@v0.20.0...duxt@v0.20.1) (2026-12-12)
+
+### Bug Fixes
+
+- **www:** scope legacy demo links to released docs ([961ddbc](https://github.com/kirchDev/duxt/commit/961ddbce7e642bcfdbddef9c710d3451ff6809f3))
+- **sources:** resolve legacy cross-source links in release docs ([89c5049](https://github.com/kirchDev/duxt/commit/89c5049c4c68bb193a0d7dd7c28ffd02d97ae1ce))
+
 ## [v0.20.0](https://github.com/kirchDev/duxt/compare/duxt@v0.19.0...duxt@v0.20.0) (2026-12-11)
 
 ### Features
