@@ -19,12 +19,14 @@ import {
 type VersionSource = Pick<
   DuxtResolvedSource,
   'status' | 'isDefault' | 'version' | 'repo' | 'prefix'
-> & {
-  generated?: Pick<
-    NonNullable<DuxtResolvedSource['generated']>,
-    'declaration' | 'versioning'
-  >;
-};
+> &
+  // The ref a release line was read at orders it (`compareEditions`).
+  Partial<Pick<DuxtResolvedSource, 'ref' | 'refKind'>> & {
+    generated?: Pick<
+      NonNullable<DuxtResolvedSource['generated']>,
+      'declaration' | 'versioning'
+    >;
+  };
 
 /**
  * What a reader needs to see first: work that may change, the edition they
