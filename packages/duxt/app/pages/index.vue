@@ -152,7 +152,8 @@ defineOgImage('Duxt', {
   title: landing.value?.headline ?? duxt.title,
   description: landing.value?.description,
   site: duxt.title,
-  version: duxt.version ?? ''
+  version: duxt.version ?? '',
+  ...duxtOgBrand(duxt)
 });
 </script>
 

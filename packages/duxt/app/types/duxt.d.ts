@@ -1219,6 +1219,18 @@ declare global {
       alt?: DuxtText;
     };
     /**
+     * The social card every page gets (`OgImage/Duxt.satori.vue`).
+     *
+     * satori draws it, not a browser, so it cannot read the theme's CSS
+     * variables: the brand colour is given here as a hex value. Unset, the
+     * card draws its grid and glow in neutral grey. `theme` picks the card's
+     * ground; one image serves every reader, whatever their colour scheme.
+     */
+    ogImage?: {
+      accent?: string;
+      theme?: 'dark' | 'light';
+    };
+    /**
      * Which of the layer's locales this site serves. Omitted means all of them.
      *
      * Read at BUILD time — locales decide routes and hreflang, not just what a
