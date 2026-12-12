@@ -93,7 +93,7 @@ const linkComponent = resolveComponent('NuxtLink');
  * `index.vue` still has. Neither: the first section, framed — the window is the
  * one band worth drawing on a claim as thin as "there is a site behind this".
  */
-const demoTabs = computed<DuxtResolved<DuxtDemoTab>[]>(() => {
+const demoTabs = computed<readonly DuxtResolved<DuxtDemoTab>[]>(() => {
   const tabs = landing.value?.demo?.tabs;
   if (tabs?.length) return tabs;
 

@@ -148,7 +148,7 @@ export function sectionLookupPath(
  * gets none, because its sidebar is the tree, log included.
  */
 export function decisionLogSections(
-  sections: DuxtSection[],
+  sections: readonly DuxtReadonlySection[],
   tree: readonly ContentNavigationItem[] | null | undefined
 ): DuxtSection[] {
   if (!sections.length) return [];

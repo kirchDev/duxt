@@ -1,8 +1,8 @@
 <script setup lang="ts">
 // One cell of a mega menu: a column under its name, or a single entry.
-const props = defineProps<{ entry: DuxtLink }>();
+const props = defineProps<{ entry: DuxtReadonlyLink }>();
 
-const heading = computed<DuxtLink>(() => ({
+const heading = computed<DuxtReadonlyLink>(() => ({
   label: props.entry.label,
   to: props.entry.to,
   icon: props.entry.icon,

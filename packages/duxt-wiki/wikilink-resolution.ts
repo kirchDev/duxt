@@ -11,7 +11,7 @@ export { collectionWantedRoute } from './wanted-routes';
 
 export interface WikiLinkContext {
   source: DuxtResolvedSource;
-  sources: DuxtResolvedSource[];
+  sources: readonly DuxtResolvedSource[];
   locale?: string;
   fallbackLocale?: string | string[];
 }
@@ -31,7 +31,7 @@ type WikiLinkScope = {
  * never sees another's answers; the results are only ever read.
  */
 const scopes = new WeakMap<
-  DuxtResolvedSource[],
+  readonly DuxtResolvedSource[],
   WeakMap<DuxtResolvedSource, Map<string, WikiLinkScope>>
 >();
 

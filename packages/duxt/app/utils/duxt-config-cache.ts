@@ -28,6 +28,14 @@ type Plain = Record<string, unknown>;
 /** How many positions are kept; a reader goes back and forth between a few. */
 const LIMIT = 32;
 
+function freezeTree<T>(value: T): T {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    for (const child of Object.values(value)) freezeTree(child);
+    Object.freeze(value);
+  }
+  return value;
+}
+
 export interface DuxtConfigCache {
   /** The config as one component sees it, for one path in one locale. */
   resolve(
@@ -80,7 +88,9 @@ export function createDuxtConfigCache(): DuxtConfigCache {
       if (!sources.has(locale)) {
         sources.set(
           locale,
-          resolveDuxtTexts(merged.resolvedSources ?? [], locale, lookup)
+          freezeTree(
+            resolveDuxtTexts(merged.resolvedSources ?? [], locale, lookup)
+          )
         );
       }
 
@@ -97,15 +107,15 @@ export function createDuxtConfigCache(): DuxtConfigCache {
         const json = JSON.stringify(value) ?? 'undefined';
         const known = previous.get(key);
         if (known && known.json === json) texts[key] = known.value;
-        else previous.set(key, { json, value });
+        else previous.set(key, { json, value: freezeTree(value) });
       }
 
-      const result = {
+      const result = Object.freeze({
         ...texts,
         ...('resolvedSources' in merged
           ? { resolvedSources: sources.get(locale) }
           : {})
-      } as DuxtConfigResolved;
+      }) as DuxtConfigResolved;
 
       results.set(id, result);
       if (results.size > LIMIT) {

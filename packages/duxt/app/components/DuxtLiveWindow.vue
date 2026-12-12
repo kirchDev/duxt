@@ -30,7 +30,7 @@ import type { DuxtPlayback } from '@duxt/composables/useDuxtPlayback';
 const props = withDefaults(
   defineProps<{
     /** The pages behind the tab bar. One entry draws no tab bar at all. */
-    tabs?: DuxtResolved<DuxtDemoTab>[];
+    tabs?: readonly DuxtResolved<DuxtDemoTab>[];
     /** Window height, any CSS length. */
     height?: string;
     /** The browser chrome. `false` leaves the page in a plain bordered box. */

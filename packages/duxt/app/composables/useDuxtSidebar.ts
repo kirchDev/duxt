@@ -27,7 +27,10 @@ export function useDuxtSidebar(
   const entries = computed(() => menuLinks(sections.value));
   const current = computed(() => currentSection(entries.value, lookup.value));
 
-  const named = (items: ContentNavigationItem[], section?: DuxtSection) =>
+  const named = (
+    items: ContentNavigationItem[],
+    section?: DuxtReadonlySection
+  ) =>
     nameOverviews(
       items,
       t('duxt.nav.overview'),

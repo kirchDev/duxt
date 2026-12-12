@@ -16,7 +16,7 @@ export interface WikiWantedPage {
 /** Derived from current rows only; no result is retained by runtime readers. */
 export function wikiMaintenance(
   pages: WikiPage[],
-  sources: DuxtResolvedSource[],
+  sources: readonly DuxtResolvedSource[],
   origins = pages,
   fallbackLocale?: string | string[],
   readerLocale?: string
