@@ -5,8 +5,8 @@ import type { ContentNavigationItem } from '@nuxt/content';
 // sidebar holds from `lg` up.
 defineProps<{
   items: ContentNavigationItem[];
-  groups: { section: DuxtSection; items: ContentNavigationItem[] }[];
-  current?: DuxtSection;
+  groups: { section: DuxtReadonlySection; items: ContentNavigationItem[] }[];
+  current?: DuxtReadonlySection;
   collapsible: boolean;
   switchable: boolean;
 }>();

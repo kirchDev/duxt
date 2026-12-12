@@ -4,16 +4,16 @@
 // how the reader knows where they are, and cutting it to a third hides
 // exactly that.
 const props = defineProps<{
-  sections: DuxtSection[];
-  current?: DuxtSection;
+  sections: readonly DuxtReadonlySection[];
+  current?: DuxtReadonlySection;
 }>();
 
 const localeLink = useDuxtLink();
 
-const sectionKey = (section: DuxtSection) =>
+const sectionKey = (section: DuxtReadonlySection) =>
   section.to ?? asText(section.label) ?? '';
 
-const isCurrent = (section: DuxtSection) =>
+const isCurrent = (section: DuxtReadonlySection) =>
   Boolean(props.current && sectionKey(props.current) === sectionKey(section));
 </script>
 

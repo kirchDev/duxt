@@ -9,7 +9,7 @@ import type { DuxtPlayback } from '@duxt/composables/useDuxtPlayback';
  * a second, hidden-from-assistive-technology copy over it.
  */
 const props = defineProps<{
-  steps: object[];
+  steps: readonly object[];
   title: string;
   loop?: boolean;
 }>();

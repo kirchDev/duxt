@@ -5,7 +5,7 @@
 // to spare.
 interface Level {
   id: number;
-  link: DuxtLink;
+  link: DuxtReadonlyLink;
   origin: HTMLElement | null;
   /** The reader's scope — the `scope` slot — rather than a menu (#197). */
   scope?: boolean;
@@ -13,7 +13,7 @@ interface Level {
 
 // `scope`: open with the scope level already in place, on a page that has
 // one. Not animated: it is where the sheet opens, not a step taken in it.
-const props = defineProps<{ scope?: DuxtLink }>();
+const props = defineProps<{ scope?: DuxtReadonlyLink }>();
 
 const levels = ref<Level[]>(
   props.scope ? [{ id: -1, link: props.scope, origin: null, scope: true }] : []
@@ -28,7 +28,7 @@ function focus(element?: HTMLElement | null) {
   element?.focus({ preventScroll: true });
 }
 
-async function drill(link: DuxtLink, event: Event, scope = false) {
+async function drill(link: DuxtReadonlyLink, event: Event, scope = false) {
   levels.value.push({
     id: nextId++,
     link,
