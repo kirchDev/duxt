@@ -45,6 +45,9 @@ export default defineAppConfig({
       alt: 'duxt'
     },
 
+    /** The social card in the brand colour of the dark theme (`brand.css`). */
+    ogImage: { accent: '#7D7BF5' },
+
     /**
      * The release is canonical; the work in `main` and the retained minor
      * release lines remain reachable as editions. Tags are resolved from the
