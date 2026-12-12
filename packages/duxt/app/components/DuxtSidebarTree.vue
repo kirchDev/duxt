@@ -6,18 +6,18 @@ import type { ContentNavigationItem } from '@nuxt/content';
 // sheet can mount it on open without an async setup.
 const props = defineProps<{
   items: ContentNavigationItem[];
-  groups: { section: DuxtSection; items: ContentNavigationItem[] }[];
-  current?: DuxtSection;
+  groups: { section: DuxtReadonlySection; items: ContentNavigationItem[] }[];
+  current?: DuxtReadonlySection;
   collapsible: boolean;
 }>();
 
 const path = useDuxtPath();
 const localeLink = useDuxtLink();
 
-const sectionKey = (section: DuxtSection) =>
+const sectionKey = (section: DuxtReadonlySection) =>
   section.to ?? asText(section.label) ?? '';
 
-const isCurrent = (section: DuxtSection) =>
+const isCurrent = (section: DuxtReadonlySection) =>
   Boolean(props.current && sectionKey(props.current) === sectionKey(section));
 
 /**

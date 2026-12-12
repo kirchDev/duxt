@@ -133,7 +133,8 @@ function nuxt(args: string[], variables: NodeJS.ProcessEnv = env) {
   });
   return {
     ...result,
-    output: result.output.slice(-8000),
+    // Keep the full log for assertions even when later warnings fill the tail.
+    outputTail: result.output.slice(-8000),
     ok: result.status === 0
   };
 }
@@ -349,7 +350,7 @@ try {
   const nodeBuild = nuxt(['build']);
   assert.ok(
     nodeBuild.ok,
-    `${CHECK}: Node build with an explicit prerender failed (exit ${nodeBuild.status}).\n${nodeBuild.output}`
+    `${CHECK}: Node build with an explicit prerender failed (exit ${nodeBuild.status}).\n${nodeBuild.outputTail}`
   );
   const nodeFiles = files(join(site, '.output/public'));
   assert.ok(
@@ -383,7 +384,7 @@ try {
     const generated = nuxt(['generate']);
     assert.ok(
       generated.ok,
-      `${CHECK}: \`nuxt generate\` failed with ${strategy} (exit ${generated.status}).\n${generated.output}`
+      `${CHECK}: \`nuxt generate\` failed with ${strategy} (exit ${generated.status}).\n${generated.outputTail}`
     );
     const output = join(site, '.output/public');
     const items = checkFeed(output, strategy, expected);
@@ -423,12 +424,12 @@ try {
   const unconfigured = nuxt(['generate'], {});
   assert.ok(
     !unconfigured.ok,
-    `${CHECK}: \`nuxt generate\` without a site URL has to fail.\n${unconfigured.output}`
+    `${CHECK}: \`nuxt generate\` without a site URL has to fail.\n${unconfigured.outputTail}`
   );
   for (const expected of [...ROOT_FILES, 'i18n.baseUrl', 'NUXT_SITE_URL'])
     assert.ok(
       unconfigured.output.includes(expected),
-      `${CHECK}: the failed export does not name ${expected}.\n${unconfigured.output}`
+      `${CHECK}: the failed export does not name ${expected}.\n${unconfigured.outputTail}`
     );
 
   config(
@@ -437,11 +438,11 @@ try {
   const tolerated = nuxt(['generate'], {});
   assert.ok(
     tolerated.ok,
-    `${CHECK}: with \`failOnError: false\` the site decides, and the build has to pass.\n${tolerated.output}`
+    `${CHECK}: with \`failOnError: false\` the site decides, and the build has to pass.\n${tolerated.outputTail}`
   );
   assert.ok(
     tolerated.output.includes('NUXT_SITE_URL'),
-    `${CHECK}: the tolerated failure still has to name the setting.\n${tolerated.output}`
+    `${CHECK}: the tolerated failure still has to name the setting.\n${tolerated.outputTail}`
   );
   for (const url of ROOT_FILES)
     assert.ok(
@@ -453,7 +454,7 @@ try {
   const generated = nuxt(['generate']);
   assert.ok(
     generated.ok,
-    `${CHECK}: \`nuxt generate\` failed (exit ${generated.status}).\n${generated.output}`
+    `${CHECK}: \`nuxt generate\` failed (exit ${generated.status}).\n${generated.outputTail}`
   );
   renameSync(join(site, '.output/public'), exported);
 
@@ -488,7 +489,7 @@ try {
   const built = nuxt(['build']);
   assert.ok(
     built.ok,
-    `${CHECK}: \`nuxt build\` failed (exit ${built.status}).\n${built.output}`
+    `${CHECK}: \`nuxt build\` failed (exit ${built.status}).\n${built.outputTail}`
   );
   const server = await serve();
   try {

@@ -9,7 +9,7 @@ import { isInside } from './version-paths';
 
 interface MenuNode {
   to?: string;
-  children?: MenuNode[];
+  children?: readonly MenuNode[];
 }
 
 /** Every destination an entry holds: its own, then those below it. */
@@ -29,7 +29,7 @@ export function menuAnchor(entry: MenuNode): string | undefined {
 export function menuLinks<T extends MenuNode>(entries: readonly T[]): T[] {
   return entries.flatMap((entry) => [
     ...(entry.to ? [entry] : []),
-    ...menuLinks((entry.children ?? []) as T[])
+    ...menuLinks((entry.children ?? []) as readonly T[])
   ]);
 }
 
@@ -45,7 +45,9 @@ export function menuOwns(entry: MenuNode, path: string): boolean {
  * a destination AND holds children would lose that destination, so the entry
  * leads its own menu instead.
  */
-export function menuEntries(link: DuxtLink): DuxtLink[] {
+export function menuEntries(
+  link: DuxtReadonlyLink
+): readonly DuxtReadonlyLink[] {
   const children = link.children ?? [];
   if (!link.to) return children;
 
@@ -67,12 +69,14 @@ export function menuEntries(link: DuxtLink): DuxtLink[] {
 }
 
 /** How an entry is drawn: what it asks for, else a card if it has an image. */
-export function menuDisplay(link: DuxtLink): NonNullable<DuxtLink['display']> {
+export function menuDisplay(
+  link: DuxtReadonlyLink
+): NonNullable<DuxtLink['display']> {
   return link.display ?? (link.image ? 'card' : 'row');
 }
 
 /** A mega menu's column count: as configured, else what its cells fill, to 4. */
-export function megaColumns(link: DuxtLink): number {
+export function megaColumns(link: DuxtReadonlyLink): number {
   const filled = (link.children ?? []).reduce(
     (total, cell) => total + Math.max(cell.span ?? 1, 1),
     0
@@ -81,7 +85,7 @@ export function megaColumns(link: DuxtLink): number {
 }
 
 export interface MegaCell {
-  entry: DuxtLink;
+  entry: DuxtReadonlyLink;
   span: number;
   divided: boolean;
 }
@@ -93,7 +97,7 @@ export interface MegaCell {
  * rule down the panel's own left edge is not between anything, and that depends
  * on the spans of every cell before it.
  */
-export function megaCells(link: DuxtLink): MegaCell[] {
+export function megaCells(link: DuxtReadonlyLink): MegaCell[] {
   const columns = megaColumns(link);
   let column = 0;
 

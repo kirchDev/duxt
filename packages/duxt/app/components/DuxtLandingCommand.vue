@@ -16,10 +16,11 @@ const props = defineProps<{
   command: string | DuxtResolved<DuxtLandingCommand>;
 }>();
 
-const choices = computed<DuxtResolved<DuxtLandingCommandChoice>[]>(() =>
-  typeof props.command === 'string'
-    ? [{ label: '', command: props.command }]
-    : (props.command.choices ?? [])
+const choices = computed<readonly DuxtResolved<DuxtLandingCommandChoice>[]>(
+  () =>
+    typeof props.command === 'string'
+      ? [{ label: '', command: props.command }]
+      : (props.command.choices ?? [])
 );
 const selectable = computed(() => choices.value.length > 1);
 const sync = computed(() =>

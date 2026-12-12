@@ -1,5 +1,5 @@
 <script setup lang="ts">
-defineProps<{ link: DuxtLink }>();
+defineProps<{ link: DuxtReadonlyLink }>();
 </script>
 
 <template>

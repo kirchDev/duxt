@@ -52,7 +52,7 @@ const { t, te } = useI18n();
  * `asText` because the config type keeps `DuxtText` even though
  * `useDuxtConfig` has already collapsed it to a string.
  */
-function caption(version: DuxtLink) {
+function caption(version: DuxtReadonlyLink) {
   const value = asText(version.description);
   if (!value) return undefined;
 
