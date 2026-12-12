@@ -92,15 +92,25 @@ function sharedConfig(
     messages?: { value?: Record<string, unknown> };
   };
 
+  let merged: DuxtConfig | undefined;
+
   return {
     // Tracked in development, where app.config is hot-reloaded in place.
     // Production never changes it, and walking it through the reactive proxy
     // costs every read a tracking step for nothing.
+    //
+    // And MERGED ONCE per app in production. The browser already did, because
+    // an untracked computed never runs again. A server render did not: Vue
+    // evaluates a computed again during SSR after any reactive write anywhere,
+    // and every evaluation built a new merged object, so the cache below saw a
+    // new config each time and resolved all of it again — two fifths of every
+    // prerendered page. Whether a server render saw a change to app.config
+    // made halfway through depended on such an unrelated write; now it does
+    // not, as in the browser.
     merged: computed(() =>
-      mergeDuxtConfig(
-        import.meta.dev ? appConfig.duxt : toRaw(appConfig).duxt,
-        duxtDefaults
-      )
+      import.meta.dev
+        ? mergeDuxtConfig(appConfig.duxt, duxtDefaults)
+        : (merged ??= mergeDuxtConfig(toRaw(appConfig).duxt, duxtDefaults))
     ),
     locale: computed(() => i18n.locale.value),
     // A token for the locale's messages, so a lazily loaded catalogue
