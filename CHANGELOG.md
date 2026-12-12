@@ -1,5 +1,9 @@
 # Changelog
 
+## [v0.21.2](https://github.com/kirchDev/duxt/compare/duxt@v0.21.1...duxt@v0.21.2) (2026-12-12)
+
+- Version bump without user facing changes.
+
 ## [v0.21.1](https://github.com/kirchDev/duxt/compare/duxt@v0.21.0...duxt@v0.21.1) (2026-12-12)
 
 ### Bug Fixes
