@@ -7,16 +7,20 @@ const consent = useDuxtConsent();
 /**
  * The layer's own line, in the middle.
  *
- * Version and repository come from duxt's `package.json`, read at build time —
- * the release tool bumps that file, and a second copy of the number is a copy
- * that is wrong from the first release onwards.
+ * Version and link come from duxt's `package.json` (its site, else its
+ * repository), read at build time: the release tool bumps that file, and a
+ * second copy of the number is a copy that is wrong from the first release
+ * onwards.
  *
  * Switchable, because a layer that cannot be told to stop naming itself is
  * adware. `poweredBy: false` drops it.
  */
 const poweredBy = computed(() =>
   duxt.poweredBy !== false && duxt.layerVersion
-    ? { version: duxt.layerVersion, to: duxt.layerRepository }
+    ? {
+        version: duxt.layerVersion,
+        to: duxt.layerHomepage ?? duxt.layerRepository
+      }
     : undefined
 );
 

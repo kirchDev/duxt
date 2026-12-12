@@ -327,10 +327,15 @@ function layerIdentity(layerDir: string) {
   try {
     const pkg = JSON.parse(
       readFileSync(new URL('package.json', `file://${layerDir}`), 'utf8')
-    ) as { version?: string; repository?: { url?: string } };
+    ) as {
+      version?: string;
+      homepage?: string;
+      repository?: { url?: string };
+    };
 
     return {
       layerVersion: pkg.version,
+      layerHomepage: pkg.homepage,
       layerRepository: pkg.repository?.url
         ?.replace(/^git\+/, '')
         .replace(/\.git$/, '')

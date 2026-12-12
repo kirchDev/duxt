@@ -1466,11 +1466,12 @@ declare global {
     /** Build-resolved page renderers from duxt.build.ts, serializable only. */
     resolvedPageTypes?: Record<string, { layout: string; template: string }>;
     /**
-     * GENERATED, not written. The layer's own version and repository, read out
-     * of its `package.json` by the duxt module — what the footer's "Powered by"
-     * line says and links to.
+     * GENERATED, not written. The layer's own version, site and repository,
+     * read out of its `package.json` by the duxt module — what the "Powered by"
+     * line says and links to: the site, or the repository where there is none.
      */
     layerVersion?: string;
+    layerHomepage?: string;
     layerRepository?: string;
     /** `false` drops the "Powered by duxt" line from the footer. */
     poweredBy?: boolean;
