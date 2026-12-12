@@ -143,6 +143,7 @@ function component(
     }),
     useDuxtConsent: () => ({ connected: vue.ref(false) }),
     useDuxtSheet: () => ({ open: vue.ref(false), atScope: vue.ref(false) }),
+    useDuxtOutline: () => ({ links: vue.ref([]), open: vue.ref(false) }),
     useDuxtThemeToggle: () => ({ toggle: () => {} }),
     useDuxtVersion: () => ({ switchable: false }),
     useDuxtEdition: () => ({ options: vue.ref([]) }),
@@ -159,9 +160,21 @@ function component(
     useSiteConfig: () => ({ url: siteUrl }),
     useActiveHeading: () => vue.ref(undefined)
   };
+  // The sheets the header opens on a phone. A server render draws neither —
+  // they wait for the mount — so the theme's sidebar is stood in for.
+  const modules: Record<string, unknown> = {
+    '@duxt/components/ui/sidebar': {
+      Sidebar: { render: () => null },
+      useSidebar: () => ({
+        isMobile: vue.ref(false),
+        openMobile: vue.ref(false),
+        setOpenMobile: () => {}
+      })
+    }
+  };
   const exports = {};
   new Function('require', 'exports', ...Object.keys(globals), code)(
-    require,
+    (id: string) => modules[id] ?? require(id),
     exports,
     ...Object.values(globals)
   );
@@ -358,7 +371,9 @@ describe('link checker markup', () => {
         const brands = payload.links.filter(
           (link: { link: string }) => link.link === '/de-DE'
         );
-        expect(brands.length).toBe(name === 'DuxtHeader' ? 2 : 1);
+        // One each: the header's phone menu, which named the brand a second
+        // time, is a sidebar now and draws nothing before the mount.
+        expect(brands.length).toBe(1);
         expect(
           brands.map((link: { textContent: string }) => link.textContent)
         ).toEqual(Array(brands.length).fill(duxt.logo?.alt || duxt.title));
