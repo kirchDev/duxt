@@ -73,14 +73,13 @@ interface Part {
   heading?: DuxtComparisonHeading;
   sections: DuxtComparisonSection[];
 }
-type Group =
-  | { node: VNode; table?: undefined }
-  | {
-      node?: undefined;
-      table: DuxtComparisonTable;
-      highlighted: number;
-      parts: Part[];
-    };
+/** A table of one or more parts, or a block that is no table. */
+interface Group {
+  node?: VNode;
+  table?: DuxtComparisonTable;
+  highlighted: number;
+  parts: Part[];
+}
 
 /**
  * ONE TABLE FOR A PAGE OF SECTIONS. A heading followed by a table, and tables
@@ -114,7 +113,7 @@ const groups = (): Group[] => {
     if (heading && next?.table) {
       add(next.table, next.highlighted, heading);
       at++;
-    } else out.push({ node });
+    } else out.push({ node, highlighted: -1, parts: [] });
   }
   return out;
 };
