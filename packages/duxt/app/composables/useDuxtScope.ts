@@ -25,7 +25,10 @@ export function useDuxtScope(
     () =>
       sourceForPath(
         path.value,
-        choices.value.map((choice) => ({ ...choice, prefix: choice.to ?? '' }))
+        choices.value.map((choice) => ({
+          ...choice,
+          prefix: choicePrefix(choice.to)
+        }))
       )?.label ?? duxt.version
   );
 

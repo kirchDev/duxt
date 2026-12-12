@@ -213,6 +213,16 @@ export function mergeDuxtConfig<T>(over: unknown, base: T): T {
   return result as T;
 }
 
+/** Copy the config tree while preserving callable values such as analytics hooks. */
+export function copyDuxtConfig<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(copyDuxtConfig) as T;
+  if (!isPlainObject(value)) return value;
+
+  return Object.fromEntries(
+    Object.entries(value).map(([key, entry]) => [key, copyDuxtConfig(entry)])
+  ) as T;
+}
+
 /**
  * How many ROWS a band draws, which is not always one.
  *

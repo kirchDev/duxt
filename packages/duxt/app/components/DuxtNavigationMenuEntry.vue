@@ -3,7 +3,7 @@ import { resolveDynamicComponent } from 'vue';
 
 // What a menu entry draws. Shadow this file to restyle every entry; set
 // `component` for just one, and `display` to pick among the shapes below.
-const props = defineProps<{ link: DuxtLink }>();
+const props = defineProps<{ link: DuxtReadonlyLink }>();
 
 const display = computed(() => menuDisplay(props.link));
 </script>

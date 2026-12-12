@@ -143,6 +143,7 @@ export const DEPLOYMENT_ROUTES: readonly DeploymentRoute[] = [
     probes: [
       'index.html',
       'getting-started/installation/index.html',
+      'getting-started/installation/_payload.json',
       'demo/wiki/index.html',
       'demo/wiki/lumen-harbour/index.html',
       'demo/wiki/category/beacons/index.html',
@@ -164,12 +165,28 @@ export const DEPLOYMENT_ROUTES: readonly DeploymentRoute[] = [
     fallback: 'Nitro sends a 301 to the first navigable page of the section.',
     probes: [
       'getting-started/index.html',
+      'getting-started/_payload.json',
       'contributing/index.html',
       'de-DE/contributing/index.html',
       `${fewReleases ? 'v0.5.0' : '0.5.x'}/guides/index.html`
     ],
     handlers: []
   },
+  ...(fewReleases
+    ? []
+    : ([
+        {
+          route: '/{release-tag}/**',
+          method: 'GET',
+          delivery: 'worker',
+          d1: false,
+          why: 'The full site publishes release lines at canonical URLs.',
+          fallback:
+            'The version-alias middleware sends a 301 to the corresponding line, preserving locale and query.',
+          probes: ['v0.15.0/*', 'de-DE/v0.15.0/*'],
+          handlers: []
+        }
+      ] satisfies DeploymentRoute[])),
   {
     route: '/llms.txt',
     method: 'GET',

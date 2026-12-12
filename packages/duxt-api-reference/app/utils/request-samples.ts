@@ -665,7 +665,7 @@ export const duxtDefaultRequestSamples = [
  * list, or a consumer could never drop `curl`.
  */
 export function resolveRequestSamples(
-  configured?: (string | DuxtRequestSample)[]
+  configured?: readonly (string | DuxtRequestSample)[]
 ): DuxtRequestSample[] {
   const shipped = new Map(
     duxtRequestSamples.map((sample) => [sample.id, sample])

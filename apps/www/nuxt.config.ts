@@ -486,6 +486,9 @@ export default defineNuxtConfig({
             prerender: {
               crawlLinks: true,
               routes: ['/', '/sitemap.xml'],
+              // Nuxt queues the plain payload and also preloads it with `_b` in
+              // HTML. Nitro fetches both but cannot write a query-string route.
+              ignore: [/\/_payload\.json\?_b=/],
 
               /*
                * A BROKEN LINK COSTS ONE PAGE, NOT THE DEPLOY.

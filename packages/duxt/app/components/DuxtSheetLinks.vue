@@ -3,11 +3,11 @@
 // deeper, which `DuxtSheetDrill` draws. In a mega menu's level a column is not a
 // further level: it stands under its name, as it does in the panel.
 defineProps<{
-  links: DuxtLink[];
+  links: readonly DuxtReadonlyLink[];
   grouped?: boolean;
 }>();
 
-const emit = defineEmits<{ drill: [link: DuxtLink, event: Event] }>();
+const emit = defineEmits<{ drill: [link: DuxtReadonlyLink, event: Event] }>();
 
 const path = useDuxtPath();
 const localeLink = useDuxtLink();
@@ -18,7 +18,7 @@ function current(to?: string) {
   return to !== '/' && isInside(path.value, to) ? 'true' : undefined;
 }
 
-const keyOf = (link: DuxtLink) => link.to ?? asText(link.label) ?? '';
+const keyOf = (link: DuxtReadonlyLink) => link.to ?? asText(link.label) ?? '';
 </script>
 
 <template>

@@ -1,11 +1,12 @@
-import type { ComputedRef } from 'vue';
+import { isReactive, type ComputedRef } from 'vue';
+import { copyDuxtConfig } from '../utils/duxt-config';
 import { createDuxtConfigCache } from '../utils/duxt-config-cache';
 
 /**
  * The layer's config, with the consumer's app.config merged over it and every
  * text field resolved for the current locale.
  *
- * Two things happen here that a component should never have to know about:
+ * Each reader gets a readonly view of the app's config snapshot.
  *
  *  - Nuxt's own app.config merge APPENDS arrays instead of replacing them, so
  *    a consumer overriding `navigation` would get the layer's entries after
@@ -69,7 +70,11 @@ export function useDuxtConfig(): DuxtConfigResolved {
       key in resolved.value
         ? { enumerable: true, configurable: true, value: read(key) }
         : undefined,
-    set: () => false
+    set: () => false,
+    defineProperty: () => false,
+    deleteProperty: () => false,
+    setPrototypeOf: () => false,
+    preventExtensions: () => false
   });
 }
 
@@ -92,16 +97,19 @@ function sharedConfig(
     messages?: { value?: Record<string, unknown> };
   };
 
+  let merged: DuxtConfig | undefined;
+  const snapshot = (config: DuxtConfig | undefined) =>
+    copyDuxtConfig(mergeDuxtConfig(config, duxtDefaults));
+
   return {
-    // Tracked in development, where app.config is hot-reloaded in place.
-    // Production never changes it, and walking it through the reactive proxy
-    // costs every read a tracking step for nothing.
-    merged: computed(() =>
-      mergeDuxtConfig(
-        import.meta.dev ? appConfig.duxt : toRaw(appConfig).duxt,
-        duxtDefaults
-      )
-    ),
+    // Nuxt hot-reloads the browser's reactive app.config in place. Copying
+    // every branch tracks edits inside arrays and invalidates the snapshot.
+    // Server requests use a plain config. Keep their snapshot even when Vue
+    // reevaluates SSR computeds after unrelated reactive writes.
+    merged:
+      import.meta.dev && isReactive(appConfig)
+        ? computed(() => snapshot(appConfig.duxt))
+        : computed(() => (merged ??= snapshot(toRaw(appConfig).duxt))),
     locale: computed(() => i18n.locale.value),
     // A token for the locale's messages, so a lazily loaded catalogue
     // re-resolves the texts. Serialised rather than compared by identity:

@@ -106,6 +106,41 @@ export function duxtComparisonSections(
   return sections;
 }
 
+export interface DuxtComparisonHeading {
+  id?: string;
+  level: number;
+  nodes: VNode[];
+  text: string;
+}
+
+/**
+ * A heading written inside `::comparison`, between its tables: it names the
+ * section that the table after it holds. Its id is the anchor the outline links.
+ */
+export function duxtComparisonHeading(
+  node: VNode
+): DuxtComparisonHeading | undefined {
+  for (const level of [2, 3, 4]) {
+    if (!isTag(node, `h${level}`)) continue;
+    const id = node.props?.id;
+    return {
+      id: typeof id === 'string' && id ? id : undefined,
+      level,
+      nodes: children(node),
+      text: words(node).trim()
+    };
+  }
+  return undefined;
+}
+
+/** Two header rows naming the same products in the same order. */
+export const duxtComparisonSameHead = (
+  a: readonly Pick<DuxtComparisonCell, 'text'>[],
+  b: readonly Pick<DuxtComparisonCell, 'text'>[]
+): boolean =>
+  a.length === b.length &&
+  a.every((cell, index) => index === 0 || cell.text === b[index]!.text);
+
 /** The highlighted product's column, or -1. The feature names are not one. */
 export function duxtComparisonHighlight(
   head: readonly Pick<DuxtComparisonCell, 'text'>[],

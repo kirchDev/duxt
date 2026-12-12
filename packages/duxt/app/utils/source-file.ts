@@ -100,10 +100,14 @@ export function sourceLink(
  * v0.9.0 is edited as the German page on `main` and an API reference as the
  * API reference. The first such branch in manifest order wins.
  */
-export function editableEdition(
-  sources: DuxtResolvedSource[],
-  current: DuxtResolvedSource | undefined
-): DuxtResolvedSource | undefined {
+export function editableEdition<
+  T extends Pick<
+    DuxtResolvedSource,
+    'ref' | 'refKind' | 'repositoryUrl' | 'locale'
+  > & {
+    generated?: { declaration: number };
+  }
+>(sources: readonly T[], current: T | undefined): T | undefined {
   if (current?.refKind !== 'tag' || !current.repositoryUrl) return undefined;
 
   return sources.find(

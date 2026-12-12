@@ -45,7 +45,7 @@ const headerOffset = '3.75rem';
          that sets `--duxt-container-width: none` pins the sidebar and the
          contents to the window edges instead (`duxt.css`). -->
     <div
-      class="mx-auto flex w-full max-w-(--duxt-container-width) flex-1 gap-8 px-4 has-[[data-duxt-comparison-page]]:max-w-none lg:px-8"
+      class="mx-auto flex w-full max-w-(--duxt-container-width) flex-1 gap-8 px-4 lg:px-8"
     >
       <!-- A div, not an aside. The <nav> inside is the landmark and carries
            the label; a second, unnamed `complementary` around it only makes a
@@ -53,12 +53,12 @@ const headerOffset = '3.75rem';
       <div
         v-if="visible"
         data-duxt-sidebar-column
-        class="hidden w-56 shrink-0 lg:block"
+        class="hidden w-64 shrink-0 lg:-ms-4 lg:block"
       >
         <!-- A flex column rather than one scrolling box: the head stays put
              and only the tree under it scrolls. -->
         <div
-          class="sticky top-[var(--duxt-header-offset)] flex h-[calc(100vh-var(--duxt-header-offset))] flex-col pt-8"
+          class="sticky top-[var(--duxt-header-offset)] flex h-[calc(100vh-var(--duxt-header-offset))] flex-col pt-4"
         >
           <DuxtSidebar :label="$t('duxt.nav.docs')" />
         </div>

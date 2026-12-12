@@ -139,13 +139,17 @@ const { current, shouldIndex, preferredPath } = useDuxtVersion();
 //
 // `defineOgImage`, not `defineOgImageComponent`: the latter is deprecated in
 // nuxt-og-image v6 and warns once per render. Same arguments, same behaviour.
+const trail = await useDuxtBreadcrumb(() => path.value);
+// The card names the section the page sits in: the trail's first crumb, unless
+// that crumb is the page itself.
 defineOgImage('Duxt', {
   title: page.value.title,
   description: page.value.description,
   site: duxt.title,
-  version: current.value?.version ?? ''
+  version: current.value?.version ?? '',
+  section: trail.value.length > 1 ? trail.value[0]?.title : '',
+  ...duxtOgBrand(duxt)
 });
-const trail = await useDuxtBreadcrumb(() => path.value);
 
 /**
  * The half nuxt-seo-utils cannot infer.

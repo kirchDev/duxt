@@ -16,6 +16,18 @@ refuseGitDirectory(fileURLToPath(new URL('.', import.meta.url)), 'vitest');
 // environment and belongs in its own project once there is something worth
 // asserting about the markup.
 export default defineConfig({
+  // Nuxt normally supplies import.meta.dev. Let the SSR tests exercise both modes.
+  plugins: [
+    {
+      name: 'duxt-config-test-dev-mode',
+      enforce: 'pre',
+      transform(code, id) {
+        if (id.endsWith('/app/composables/useDuxtConfig.ts')) {
+          return code.replaceAll('import.meta.dev', 'import.meta.env.DEV');
+        }
+      }
+    }
+  ],
   resolve: {
     alias: {
       '@nuxtjs/sitemap/content': createRequire(

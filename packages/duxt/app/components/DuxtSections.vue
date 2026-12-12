@@ -17,11 +17,11 @@ const { sections, lookup, visible } = useDuxtSectionRow();
  */
 const active = computed(() => currentSection(sections.value, lookup.value));
 
-function isActive(section: DuxtSection) {
+function isActive(section: DuxtReadonlySection) {
   return Boolean(active.value && entryKey(active.value) === entryKey(section));
 }
 
-function entryKey(section: DuxtSection) {
+function entryKey(section: DuxtReadonlySection) {
   return section.to ?? asText(section.label);
 }
 
@@ -30,12 +30,12 @@ function entryKey(section: DuxtSection) {
  * the exact match announces `page` and an ancestor announces `true`, which is
  * the distinction `aria-current` exists to make.
  */
-function current(section: DuxtSection) {
+function current(section: DuxtReadonlySection) {
   if (!isActive(section)) return undefined;
   return path.value === section.to ? 'page' : 'true';
 }
 
-function chip(section: DuxtSection) {
+function chip(section: DuxtReadonlySection) {
   return isActive(section)
     ? 'bg-accent font-medium text-foreground'
     : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground';

@@ -28,15 +28,15 @@ const mark = computed(
     ({
       yes: {
         icon: 'lucide:check',
-        tone: 'bg-success/15 text-[color-mix(in_oklab,var(--success),var(--foreground)_30%)] dark:bg-success/30'
+        tone: 'bg-success/15 text-[color-mix(in_oklab,var(--success),var(--foreground)_30%)] dark:bg-success/70 dark:text-[color-mix(in_oklab,var(--success),var(--foreground)_85%)]'
       },
       no: {
         icon: 'lucide:x',
-        tone: 'bg-destructive/12 text-[color-mix(in_oklab,var(--destructive),var(--foreground)_10%)] dark:bg-destructive/30 dark:text-[color-mix(in_oklab,var(--destructive),var(--foreground)_40%)]'
+        tone: 'bg-destructive/12 text-[color-mix(in_oklab,var(--destructive),var(--foreground)_10%)] dark:bg-destructive/70 dark:text-[color-mix(in_oklab,var(--destructive),var(--foreground)_85%)]'
       },
       partly: {
         icon: 'lucide:minus',
-        tone: 'bg-warning/20 text-[color-mix(in_oklab,var(--warning),var(--foreground)_40%)] dark:bg-warning/25'
+        tone: 'bg-warning/20 text-[color-mix(in_oklab,var(--warning),var(--foreground)_40%)] dark:bg-warning/65 dark:text-[color-mix(in_oklab,var(--warning),var(--foreground)_85%)]'
       },
       unknown: {
         icon: 'lucide:question-mark',

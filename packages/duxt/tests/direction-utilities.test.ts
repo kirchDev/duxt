@@ -321,9 +321,9 @@ const PHYSICAL_ON_PURPOSE: Record<
 
   'components/OgImage/Duxt.satori.vue': [
     {
-      tokens: ['margin-left:'],
+      tokens: ['left:'],
       reason:
-        'Rendered by satori, not by a browser: it implements a CSS subset over yoga and knows no logical property at all — `marginInlineStart` appears nowhere in its dist, so the declaration would be dropped and the gap would vanish rather than mirror. The image is also a fixed composition at a fixed size rather than chrome a reader reads, and it carries no `dir` to follow.'
+        'The grid, the glow and the accent edge, laid at fixed spots of a fixed composition. Rendered by satori, not by a browser: it implements a CSS subset over yoga and knows no logical property at all — `marginInlineStart` appears nowhere in its dist, so a logical offset would be dropped and the layer would fall to the corner rather than mirror. The image is also a fixed composition at a fixed size rather than chrome a reader reads, and it carries no `dir` to follow.'
     }
   ],
 

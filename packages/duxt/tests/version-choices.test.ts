@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { versionChoices, versionRoots } from '../app/utils/version-choices';
+import {
+  choicePrefix,
+  versionChoices,
+  versionRoots
+} from '../app/utils/version-choices';
 import { resolveSources } from '../build/sources/sources-resolve';
-import { versionPath } from '../app/utils/version-paths';
+import { sourceForPath, versionPath } from '../app/utils/version-paths';
 
 const base = {
   collection: 'docs',
@@ -25,6 +29,46 @@ const v2 = source({
 const v1 = source({ repo: 'duxt', version: '1.x', prefix: '/1.x' });
 
 describe('versionChoices', () => {
+  it('orders release lines by the tag they were read at', () => {
+    const manifest = resolveSources([
+      {
+        repo: 'acme/docs',
+        path: 'docs',
+        refs: [
+          { tag: 'v0.19.0', label: '0.19.x' },
+          { tag: 'v0.9.2', label: '0.9.x' },
+          { tag: 'v0.18.0', label: '0.18.x' },
+          { tag: 'v0.10.1', label: '0.10.x' }
+        ]
+      }
+    ]);
+
+    expect(
+      versionChoices(manifest, manifest[0], undefined).map(
+        (choice) => choice.label
+      )
+    ).toEqual(['0.19.x', '0.18.x', '0.10.x', '0.9.x']);
+  });
+
+  it('finds the default version among the choices it is the root of', () => {
+    const manifest = resolveSources([
+      {
+        repo: 'acme/docs',
+        path: 'docs',
+        refs: [
+          { tag: 'v0.19.0', label: '0.19.x' },
+          { tag: 'v0.18.0', label: '0.18.x' }
+        ]
+      }
+    ]);
+    const choices = versionChoices(manifest, manifest[0], undefined).map(
+      (choice) => ({ ...choice, prefix: choicePrefix(choice.to) })
+    );
+
+    expect(sourceForPath('/guide/install', choices)?.label).toBe('0.19.x');
+    expect(sourceForPath('/0.18.x/guide', choices)?.label).toBe('0.18.x');
+  });
+
   it('keeps a single translated version as one badge choice', () => {
     const manifest = resolveSources([
       {

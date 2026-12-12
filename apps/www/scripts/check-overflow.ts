@@ -63,7 +63,7 @@ import {
  * `check:keyboard`, for the same reason — what it measures is the built site.
  */
 
-import type { Browser, Page } from 'playwright-core';
+import type { Browser, Locator, Page } from 'playwright-core';
 import { chromium } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
@@ -96,6 +96,9 @@ const CONTAINERS = [
  */
 /** A page in PHP with fallback links to both Go and Rust. */
 const EDITION_ROUTE = '/php/only-php';
+
+/** A sidebar opened as a sheet on a phone: the menu, or the page's outline. */
+const SHEET = '[data-mobile="true"][role="dialog"]';
 
 /** A demo fixture: ten products in one comparison table. */
 const TOOLS_ROUTE = '/demo/comparison';
@@ -459,13 +462,13 @@ function sidebarSpacing(): string[] {
       'gap above the first sidebar control',
       firstControl.getBoundingClientRect().top -
         header.getBoundingClientRect().bottom,
-      32
+      16
     ],
-    ['gap from the left edge to search', searchBox.left, 32],
+    ['gap from the left edge to search', searchBox.left, 16],
     [
       'gap from search to the inside of the divider',
       columnBox.right - divider - searchBox.right,
-      32
+      16
     ],
     [
       'offset from search to the left end of the line',
@@ -690,7 +693,7 @@ async function editionSheet(
     await page
       .getByRole('button', { name: 'Open navigation', exact: true })
       .click();
-    const sheet = page.locator('[data-slot="sheet-content"]');
+    const sheet = page.locator(SHEET);
     const switcher = sheet.locator('[data-duxt-edition-switch]');
     await switcher.waitFor();
     const measured = await sheet.evaluate((element) => {
@@ -775,8 +778,8 @@ async function toolsTable(browser: Browser, width: number): Promise<string[]> {
 }
 
 /**
- * The phone's own controls, open (#197): the context bar under the header,
- * its contents menu, the sheet it opens on the reader's scope, and the try-it
+ * The phone's own controls, open (#197): the outline the header opens as a
+ * sidebar, the menu sheet it opens on the reader's scope, and the try-it
  * drawer on an OpenAPI and a Bruno page. A control the sweep above only ever
  * sees closed is a width nothing measures.
  */
@@ -803,6 +806,15 @@ async function mobile(browser: Browser, width: number): Promise<string[]> {
     }, layer);
   }
 
+  // Waits out the open animation of a layer, so it is measured where it rests.
+  async function settled(layer: Locator) {
+    await layer.evaluate((element) =>
+      Promise.all(
+        element.getAnimations({ subtree: true }).map((run) => run.finished)
+      )
+    );
+  }
+
   async function expectFits(path: string, what: string, layer: string) {
     const measured = await wide(layer);
     if (measured.layer < 0) failures.push(at(path, `draws no ${what}.`));
@@ -824,58 +836,46 @@ async function mobile(browser: Browser, width: number): Promise<string[]> {
     const doc = '/getting-started/installation';
     await page.goto(url(doc), { waitUntil: 'networkidle', timeout: 60_000 });
     await hydrated(page);
-    const bar = page.locator('[data-duxt-context-bar]');
-    if (!(await bar.isVisible()))
-      failures.push(at(doc, 'shows no context bar.'));
+    // The outline opens from the header as a sidebar of its own, at the end
+    // side, and marks the heading being read.
+    const trigger = page.locator('[data-duxt-outline-trigger]');
+    const outline = page.locator(`${SHEET}:has(nav)`);
+    if (!(await trigger.isVisible()))
+      failures.push(at(doc, 'shows no outline button.'));
     else {
-      await expectFits(doc, 'context bar', '[data-duxt-context-bar]');
-      await page.locator('[data-duxt-context-toc]').click();
-      await page.getByRole('menu').waitFor();
-      await expectFits(doc, 'contents menu', '[role="menu"]');
-      // The menu is as wide as the bar that opened it, and the bar follows
-      // the heading being read rather than naming the first one.
-      const opened = await page.evaluate(() => {
+      await trigger.click();
+      await outline.waitFor();
+      // The sheet slides in from the end side; measured mid-slide it sits
+      // past the edge by however far it still has to travel.
+      await settled(outline);
+      await expectFits(doc, 'outline sidebar', SHEET);
+      const opened = await outline.evaluate((element) => {
         const items = [
-          ...document.querySelectorAll<HTMLAnchorElement>('[role="menu"] a')
+          ...element.querySelectorAll<HTMLAnchorElement>('nav a[href^="#"]')
         ];
         const last = items.at(-1);
         return {
-          bar: document
-            .querySelector('[data-duxt-context-bar]')!
-            .getBoundingClientRect().width,
-          // `offsetWidth`: the menu opens with a scale animation, and its
-          // box is the layout width only once that has finished.
-          menu: document.querySelector<HTMLElement>('[role="menu"]')!
-            .offsetWidth,
           id: last?.hash.slice(1) ?? '',
           text: last?.textContent?.trim() ?? '',
           count: items.length
         };
       });
-      if (Math.abs(opened.bar - opened.menu) > 1)
-        failures.push(
-          at(
-            doc,
-            `draws the contents menu ${opened.menu}px wide under a ${opened.bar}px bar.`
-          )
-        );
       await page.keyboard.press('Escape');
-      // The open menu locks the page's scroll; it is released once the menu
-      // has gone, and a scroll before that moves nothing.
-      await page.getByRole('menu').waitFor({ state: 'detached' });
+      await outline.waitFor({ state: 'detached' });
       if (opened.count < 2)
         failures.push(at(doc, 'lists fewer than two headings to follow.'));
       else {
         await page.evaluate((id) => {
           document.getElementById(id)?.scrollIntoView({ block: 'start' });
         }, opened.id);
+        await trigger.click();
         const followed = await page
           .waitForFunction(
-            (text) =>
+            ({ sheet, text }) =>
               document
-                .querySelector('[data-duxt-context-heading]')
+                .querySelector(`${sheet} nav a[aria-current="location"]`)
                 ?.textContent?.trim() === text,
-            opened.text,
+            { sheet: SHEET, text: opened.text },
             { timeout: 3_000 }
           )
           .then(() => true)
@@ -884,80 +884,74 @@ async function mobile(browser: Browser, width: number): Promise<string[]> {
           failures.push(
             at(
               doc,
-              `does not name "${opened.text}" in the context bar once it is read.`
+              `does not mark "${opened.text}" in the outline once it is read.`
             )
           );
+        await page.keyboard.press('Escape');
+        await outline.waitFor({ state: 'detached' });
       }
-      await page
-        .getByRole('button', { name: 'Open navigation', exact: true })
-        .click();
-      await page.locator('[data-duxt-sheet-scope]').waitFor();
-      await expectFits(doc, 'scope sheet', '[data-slot="sheet-content"]');
-      // #221: the version picker in the sheet is one line, the height of
-      // the search field (`h-8`) beside the sidebar's on a wide screen.
-      const picker = await page
-        .locator('[data-duxt-sheet-scope] [data-duxt-version-trigger]')
-        .evaluate((element) => element.getBoundingClientRect().height)
-        .catch(() => undefined);
-      if (picker !== 32)
-        failures.push(
-          at(
-            doc,
-            `draws the sheet's version picker ${picker}px tall, not 32px.`
-          )
-        );
-      // A caption is free text where a consumer configures `versions`, so
-      // give the one on screen a long one: the version number keeps a width,
-      // and the chevron stays inside the button (review of #221).
-      // `/demo/v2.x` is deprecated, so its picker carries a caption to
-      // lengthen; the current version of the docs has none.
-      await page.keyboard.press('Escape');
-      const captioned = '/demo/v2.x';
-      await page.goto(url(captioned), {
-        waitUntil: 'networkidle',
-        timeout: 60_000
-      });
-      await hydrated(page);
-      await page
-        .getByRole('button', { name: 'Open navigation', exact: true })
-        .click();
-      await page.locator('[data-duxt-sheet-scope]').waitFor();
-      const fit = await page
-        .locator('[data-duxt-sheet-scope] [data-duxt-version-trigger]')
-        .evaluate((button) => {
-          const caption = button.querySelector(
-            '[data-duxt-version-caption] span'
-          );
-          if (caption)
-            caption.textContent =
-              'Security fixes only until the end of the maintenance window';
-          const box = button.getBoundingClientRect();
-          const part = (selector: string) =>
-            button.querySelector(selector)?.getBoundingClientRect();
-          const label = part('[data-duxt-version-label]');
-          const chevron = part('[data-duxt-version-chevron]');
-          return {
-            caption: !!caption,
-            height: box.height,
-            label: label?.width ?? 0,
-            chevron: chevron ? chevron.right - box.right : Infinity
-          };
-        })
-        .catch(() => undefined);
-      if (
-        !fit?.caption ||
-        fit.height !== 32 ||
-        fit.label < 16 ||
-        fit.chevron > 0
-      )
-        failures.push(
-          at(
-            captioned,
-            `does not keep a long version caption inside the picker: ${JSON.stringify(fit)}.`
-          )
-        );
-      await page.keyboard.press('Escape');
     }
+    await page
+      .getByRole('button', { name: 'Open navigation', exact: true })
+      .click();
+    await page.locator('[data-duxt-sheet-scope]').waitFor();
+    await expectFits(doc, 'scope sheet', SHEET);
+    // #221: the version picker in the sheet is one line, the height of
+    // the search field (`h-8`) beside the sidebar's on a wide screen.
+    const picker = await page
+      .locator('[data-duxt-sheet-scope] [data-duxt-version-trigger]')
+      .evaluate((element) => element.getBoundingClientRect().height)
+      .catch(() => undefined);
+    if (picker !== 32)
+      failures.push(
+        at(doc, `draws the sheet's version picker ${picker}px tall, not 32px.`)
+      );
+    // A caption is free text where a consumer configures `versions`, so
+    // give the one on screen a long one: the version number keeps a width,
+    // and the chevron stays inside the button (review of #221).
+    // `/demo/v2.x` is deprecated, so its picker carries a caption to
+    // lengthen; the current version of the docs has none.
+    await page.keyboard.press('Escape');
+    const captioned = '/demo/v2.x';
+    await page.goto(url(captioned), {
+      waitUntil: 'networkidle',
+      timeout: 60_000
+    });
+    await hydrated(page);
+    await page
+      .getByRole('button', { name: 'Open navigation', exact: true })
+      .click();
+    await page.locator('[data-duxt-sheet-scope]').waitFor();
+    const fit = await page
+      .locator('[data-duxt-sheet-scope] [data-duxt-version-trigger]')
+      .evaluate((button) => {
+        const caption = button.querySelector(
+          '[data-duxt-version-caption] span'
+        );
+        if (caption)
+          caption.textContent =
+            'Security fixes only until the end of the maintenance window';
+        const box = button.getBoundingClientRect();
+        const part = (selector: string) =>
+          button.querySelector(selector)?.getBoundingClientRect();
+        const label = part('[data-duxt-version-label]');
+        const chevron = part('[data-duxt-version-chevron]');
+        return {
+          caption: !!caption,
+          height: box.height,
+          label: label?.width ?? 0,
+          chevron: chevron ? chevron.right - box.right : Infinity
+        };
+      })
+      .catch(() => undefined);
+    if (!fit?.caption || fit.height !== 32 || fit.label < 16 || fit.chevron > 0)
+      failures.push(
+        at(
+          captioned,
+          `does not keep a long version caption inside the picker: ${JSON.stringify(fit)}.`
+        )
+      );
+    await page.keyboard.press('Escape');
 
     // On an edition page the scope names the edition (review of #212).
     const edition = '/php/install';
@@ -971,7 +965,7 @@ async function mobile(browser: Browser, width: number): Promise<string[]> {
       .click();
     // The sheet names the scope as its level's title in `picker` mode; in
     // `groups` mode it opens on the tree, where the edition switch says it.
-    const sheet = page.locator('[data-slot="sheet-content"]');
+    const sheet = page.locator(SHEET);
     await sheet.waitFor();
     const named = sheet
       .locator('[data-duxt-sheet-level-title]')
@@ -985,14 +979,12 @@ async function mobile(browser: Browser, width: number): Promise<string[]> {
         at(edition, `names its scope "${scope}", not the edition "PHP" first.`)
       );
     await page.keyboard.press('Escape');
-    if (await page.locator('[data-duxt-context-bar]').count())
-      await expectFits(edition, 'context bar', '[data-duxt-context-bar]');
 
-    // The landing page has no outline to follow and draws no bar.
+    // The landing page has no outline to open and shows no button for one.
     await page.goto(url('/'), { waitUntil: 'networkidle', timeout: 60_000 });
     await hydrated(page);
-    if (await page.locator('[data-duxt-context-bar]').count())
-      failures.push(at('/', 'draws a context bar on the landing page.'));
+    if (await page.locator('[data-duxt-outline-trigger]').isVisible())
+      failures.push(at('/', 'shows an outline button on the landing page.'));
 
     for (const path of [
       '/demo/openapi/demo/echoconsignment',

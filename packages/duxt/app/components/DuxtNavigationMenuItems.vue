@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The inside of a navbar menu. Calls itself for an entry with children, so a
 // menu goes as deep as the configuration does.
-defineProps<{ items: DuxtLink[] }>();
+defineProps<{ items: readonly DuxtReadonlyLink[] }>();
 
 const path = useDuxtPath();
 const localeLink = useDuxtLink();

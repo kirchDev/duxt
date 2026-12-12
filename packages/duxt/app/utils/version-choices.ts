@@ -16,13 +16,25 @@ import {
   parseVersionTag
 } from '../../build/sources/sources-resolve';
 
+type VersionSource = Pick<
+  DuxtResolvedSource,
+  'status' | 'isDefault' | 'version' | 'repo' | 'prefix'
+> &
+  // The ref a release line was read at orders it (`compareEditions`).
+  Partial<Pick<DuxtResolvedSource, 'ref' | 'refKind'>> & {
+    generated?: Pick<
+      NonNullable<DuxtResolvedSource['generated']>,
+      'declaration' | 'versioning'
+    >;
+  };
+
 /**
  * What a reader needs to see first: work that may change, the edition they
  * normally read, then retired documentation. Version number only breaks ties
  * inside one lifecycle group — a branch such as `main` therefore stays above
  * the default release without pretending to be a semver tag.
  */
-function lifecycleOrder(source: DuxtResolvedSource): number {
+function lifecycleOrder(source: VersionSource): number {
   if (source.status === 'upcoming') return 0;
   if (source.isDefault) return 1;
   if (source.status === 'current' || source.status === 'maintained') return 2;
@@ -30,7 +42,7 @@ function lifecycleOrder(source: DuxtResolvedSource): number {
   return 4;
 }
 
-function compareEditions(a: DuxtResolvedSource, b: DuxtResolvedSource): number {
+function compareEditions(a: VersionSource, b: VersionSource): number {
   const lifecycle = lifecycleOrder(a) - lifecycleOrder(b);
   if (lifecycle) return lifecycle;
 
@@ -38,12 +50,26 @@ function compareEditions(a: DuxtResolvedSource, b: DuxtResolvedSource): number {
   const bVersion = b.version!;
 
   // The shared comparator knows full tags, component-prefixed ones included.
+  // A release line is labelled `0.18.x` but published from a tag, so the tag
+  // it was read at orders it: by label, `0.9.x` would sort above `0.18.x`.
+  const aTag = a.refKind === 'tag' && a.ref ? a.ref : aVersion;
+  const bTag = b.refKind === 'tag' && b.ref ? b.ref : bVersion;
+  if (parseVersionTag(aTag) && parseVersionTag(bTag))
+    return compareVersionTags(aTag, bTag);
+
   // Demo editions such as `v3.x` are deliberately not tags, but still sort
-  // newest-first inside their group.
-  return parseVersionTag(aVersion) && parseVersionTag(bVersion)
-    ? compareVersionTags(aVersion, bVersion)
-    : bVersion.localeCompare(aVersion);
+  // newest-first inside their group, numbers compared as numbers.
+  return bVersion.localeCompare(aVersion, undefined, { numeric: true });
 }
+
+/**
+ * The prefix a choice's `to` stands for: the default version's `/` is the
+ * root, which `sourceForPath` reads as the empty prefix. Read as `/`, no page
+ * of the default version was inside it, and the switcher fell back to the
+ * package's version for its label.
+ */
+export const choicePrefix = (to: string | undefined) =>
+  !to || to === '/' ? '' : to;
 
 /**
  * Are these two collections versions of the SAME thing?
@@ -59,14 +85,14 @@ function compareEditions(a: DuxtResolvedSource, b: DuxtResolvedSource): number {
  * single generated section reading exactly as it did.
  */
 export const sameArtefact = (
-  a: DuxtResolvedSource | undefined,
-  b: DuxtResolvedSource | undefined
+  a: { generated?: { declaration: number } } | undefined,
+  b: { generated?: { declaration: number } } | undefined
 ) => a?.generated?.declaration === b?.generated?.declaration;
 
 function versionedSources(
-  sources: DuxtResolvedSource[],
-  current: DuxtResolvedSource
-): DuxtResolvedSource[] {
+  sources: readonly VersionSource[],
+  current: VersionSource
+): VersionSource[] {
   return sources.filter(
     (source) =>
       source.version &&
@@ -76,10 +102,10 @@ function versionedSources(
 }
 
 export function versionChoices(
-  sources: DuxtResolvedSource[],
-  current: DuxtResolvedSource | undefined,
-  configured: DuxtLink[] | undefined
-): DuxtLink[] {
+  sources: readonly VersionSource[],
+  current: VersionSource | undefined,
+  configured: readonly DuxtReadonlyLink[] | undefined
+): readonly DuxtReadonlyLink[] {
   // A GLOBAL generated section — the changelog (#220) — has no version of its
   // own and serves one URL, so every entry would move the reader off it. A
   // per-version one — the API reference — is scoped below like any other
@@ -126,8 +152,8 @@ export function versionChoices(
  * version from the menu, but its root still needs to seed its own navigation.
  */
 export function versionRoots(
-  sources: DuxtResolvedSource[],
-  current: DuxtResolvedSource | undefined
+  sources: readonly VersionSource[],
+  current: VersionSource | undefined
 ): string[] {
   if (!current || current.generated?.versioning === 'global') return [];
 

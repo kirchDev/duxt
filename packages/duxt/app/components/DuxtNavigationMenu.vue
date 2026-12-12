@@ -5,7 +5,7 @@ import type { ComponentPublicInstance } from 'vue';
 // slot, because the two rows do not look alike; what opens is the same.
 const props = withDefaults(
   defineProps<{
-    link: DuxtLink;
+    link: DuxtReadonlyLink;
     align?: 'start' | 'center' | 'end';
   }>(),
   { align: 'center' }

@@ -1,3 +1,5 @@
+import type { DeepReadonly } from 'vue';
+
 declare global {
   /**
    * A configured string: a literal, an i18n key, or a per-locale record.
@@ -39,31 +41,26 @@ declare global {
   type DuxtCollectionArg = Parameters<typeof queryCollection>[0];
 
   /**
-   * The same config after `useDuxtConfig()` has resolved it: every `DuxtText`
-   * has collapsed to a string.
+   * The readonly config snapshot after `useDuxtConfig()` resolves every
+   * `DuxtText` to a string.
    *
    * Two types rather than one because they are genuinely two things — what a
    * consumer WRITES may be a key or a record, what a component READS is always
    * a word. Without the split every template would have to narrow a union it
    * can never actually receive.
    */
-  type DuxtResolved<T> = [NonNullable<T>] extends [DuxtText]
-    ? // Both halves: an object of optional strings, `legal`, takes a record too.
-      [DuxtText] extends [NonNullable<T>]
+  type DuxtResolved<T> = unknown extends T
+    ? T
+    : // Match both directions to distinguish DuxtText from strings and records.
+      [NonNullable<T>, DuxtText] extends [DuxtText, NonNullable<T>]
       ? undefined extends T
         ? string | undefined
         : string
-      : T
-    : // A FUNCTION IS AN OBJECT, and the mapped type below turns one into `{}` —
-      // it has no own enumerable keys to map. Harmless while every field was
-      // data; `DuxtRequestSample.generate` is a function a consumer writes, and
-      // without this branch the config type says it cannot be called.
-      T extends (...args: never[]) => unknown
-      ? T
-      : T extends readonly (infer U)[]
-        ? DuxtResolved<U>[]
+      : // Preserve callable config values such as DuxtRequestSample.generate.
+        T extends (...args: never[]) => unknown
+        ? T
         : T extends object
-          ? { [K in keyof T]: DuxtResolved<T[K]> }
+          ? { readonly [K in keyof T]: DuxtResolved<T[K]> }
           : T;
 
   type DuxtConfigResolved = DuxtResolved<DuxtConfig>;
@@ -584,6 +581,9 @@ declare global {
      */
     pageIcon?: string;
   }
+
+  type DuxtReadonlyLink = DeepReadonly<DuxtLink>;
+  type DuxtReadonlySection = DeepReadonly<DuxtSection>;
 
   /** How a folder of architecture decision records is shown. */
   interface DuxtDecisionLog {
@@ -1217,6 +1217,18 @@ declare global {
       src?: string;
       srcDark?: string;
       alt?: DuxtText;
+    };
+    /**
+     * The social card every page gets (`OgImage/Duxt.satori.vue`).
+     *
+     * satori draws it, not a browser, so it cannot read the theme's CSS
+     * variables: the brand colour is given here as a hex value. Unset, the
+     * card draws its grid and glow in neutral grey. `theme` picks the card's
+     * ground; one image serves every reader, whatever their colour scheme.
+     */
+    ogImage?: {
+      accent?: string;
+      theme?: 'dark' | 'light';
     };
     /**
      * Which of the layer's locales this site serves. Omitted means all of them.

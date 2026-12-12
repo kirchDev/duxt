@@ -12,7 +12,7 @@
 /** The source whose prefix the path is inside. Longest prefix wins. */
 export function sourceForPath<T extends { prefix: string }>(
   path: string,
-  sources: T[]
+  sources: readonly T[]
 ): T | undefined {
   return (
     [...sources]

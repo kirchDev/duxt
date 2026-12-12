@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { useMounted } from '@vueuse/core';
+import { Sidebar, useSidebar } from '@duxt/components/ui/sidebar';
+
 const duxt = useDuxtConfig();
 const colorMode = useColorMode();
 const path = useDuxtPath();
@@ -40,7 +43,7 @@ const {
 } = scope;
 // Decision logs that are sections of their own, and where the reader is (#265).
 const { logs, lookup } = useDuxtSectionRow();
-const scopeLink = computed<DuxtLink>(() => ({
+const scopeLink = computed<DuxtReadonlyLink>(() => ({
   label: scopeLabel.value,
   icon: currentSection.value?.icon
 }));
@@ -57,7 +60,7 @@ const { toggle: toggleTheme } = useDuxtThemeToggle();
  * that renders a navigation entry has to go through this, or the entry renders
  * as an anchor with no href.
  */
-function linkTarget(link: DuxtLink) {
+function linkTarget(link: DuxtReadonlyLink) {
   return link.to ?? menuAnchor(duxt.sections?.[0] ?? {}) ?? '/';
 }
 
@@ -76,7 +79,7 @@ function isActive(to?: string) {
  * are. Such an entry stands for the whole documentation, so it is active
  * wherever ANY section is.
  */
-function entryActive(link: DuxtLink) {
+function entryActive(link: DuxtReadonlyLink) {
   if (link.to) return isActive(link.to);
 
   // THE ROOT AREA'S sections, not every entry the site declared: a to-less
@@ -120,6 +123,11 @@ const { options: editions } = useDuxtEdition();
 // search in those cases.
 const sidebarHead = inject(duxtSidebarHeadKey, ref(false));
 
+// The page's outline, on the end side below `xl` where the contents column is
+// gone — the same sidebar as the menu, mirrored. The page publishes its
+// headings (`DuxtPageOutline`); the button shows only where it marked some.
+const { links: outlineLinks, open: outlineOpen } = useDuxtOutline();
+
 // Shared, so a control outside the header can open the sheet.
 const { open: sheetOpen, atScope } = useDuxtSheet();
 const route = useRoute();
@@ -128,12 +136,66 @@ watch(sheetOpen, (open) => {
   if (!open) atScope.value = false;
 });
 
+// Closed by navigating, the page takes focus; closed any other way, it goes
+// back to the burger that opened it — the sheet has no trigger of its own to
+// return it to, since the button sits outside the sidebar.
+let navigated = false;
 watch(
   () => route.fullPath,
   () => {
+    if (sheetOpen.value) navigated = true;
     sheetOpen.value = false;
+    outlineOpen.value = false;
   }
 );
+const menuButton = useTemplateRef<{ $el: HTMLElement }>('menuButton');
+const outlineButton = useTemplateRef<{ $el: HTMLElement }>('outlineButton');
+// The outline's links are anchors on this page: the route's hash changes and
+// the watcher above closes the sheet, and the heading jumped to is where the
+// reader is. Closed any other way, focus goes back to its button.
+watch(outlineOpen, (open) => {
+  if (open) return;
+  setTimeout(() => {
+    const active = document.activeElement;
+    if (!active || active === document.body) outlineButton.value?.$el?.focus();
+  });
+});
+watch(sheetOpen, (open) => {
+  if (open) return;
+  const skip = navigated;
+  navigated = false;
+  if (skip) return;
+  setTimeout(() => {
+    const active = document.activeElement;
+    if (!active || active === document.body) menuButton.value?.$el?.focus();
+  });
+});
+
+// The menu is shadcn's sidebar in its sheet form: below `lg`, where the burger
+// is drawn and the desktop column and navbar are gone. Rendered only there —
+// from `lg` up the layout draws the column itself, and the sidebar's own
+// desktop form would be a second one. The provider closes the sheet when the
+// window widens past the breakpoint, so it cannot reappear on the way back.
+// `useDuxtSheet()` stays the one switch other controls open it with.
+const sheetSidebar = (open: Ref<boolean>) =>
+  defineComponent({
+    inheritAttrs: false,
+    setup(_, { attrs, slots }) {
+      const { isMobile, openMobile, setOpenMobile } = useSidebar();
+      watch(open, (value) => setOpenMobile(value), { immediate: true });
+      watch(openMobile, (value) => {
+        open.value = value;
+      });
+      // After hydration: the server cannot know the width, and a closed sheet
+      // draws nothing, so waiting for the mount costs nothing but a mismatch.
+      const mounted = useMounted();
+      return () =>
+        mounted.value && isMobile.value ? h(Sidebar, attrs, slots) : null;
+    }
+  });
+const MenuSidebar = sheetSidebar(sheetOpen);
+
+const OutlineSidebar = sheetSidebar(outlineOpen);
 
 // The navbar entries as links, plus only the sections no entry stands for —
 // see `buildSheetNavigation`. Without the sections the edition being read does
@@ -155,13 +217,13 @@ const sheet = computed(() =>
 );
 
 /** A group owns the page when any of its children does. */
-function groupActive(link: DuxtLink) {
+function groupActive(link: DuxtReadonlyLink) {
   return menuOwns(link, path.value);
 }
 
 const sheetLevels = useTemplateRef('sheetLevels');
 
-function openLevel(link: DuxtLink, event: Event) {
+function openLevel(link: DuxtReadonlyLink, event: Event) {
   sheetLevels.value?.drill(link, event);
 }
 
@@ -186,20 +248,26 @@ function current(to?: string) {
       class="mx-auto grid h-14 max-w-(--duxt-container-width) grid-cols-[auto_1fr_auto] items-center gap-4 px-4 lg:grid-cols-[1fr_auto_1fr] lg:px-8"
     >
       <div class="flex items-center gap-2">
-        <UiSheet v-model:open="sheetOpen">
-          <UiSheetTrigger as-child>
-            <UiButton
-              variant="ghost"
-              size="icon"
-              class="lg:hidden"
-              :aria-label="$t('duxt.nav.open')"
-            >
-              <Icon name="lucide:menu" class="size-5" />
-            </UiButton>
-          </UiSheetTrigger>
-          <UiSheetContent side="start" class="flex w-80 flex-col gap-0 p-0">
+        <UiSidebarProvider mobile-query="(width < 64rem)" class="contents">
+          <UiButton
+            variant="ghost"
+            size="icon"
+            ref="menuButton"
+            class="lg:hidden"
+            :aria-label="$t('duxt.nav.open')"
+            :aria-expanded="sheetOpen"
+            @click="sheetOpen = true"
+          >
+            <Icon name="lucide:menu" class="size-5" />
+          </UiButton>
+          <MenuSidebar
+            side="start"
+            :title="duxt.title"
+            :description="$t('duxt.nav.menu')"
+            mobile-class="flex w-80 flex-col gap-0 bg-background p-0 [&>button]:flex"
+          >
             <UiSheetHeader class="border-b pe-14">
-              <UiSheetTitle class="flex items-center gap-2">
+              <div class="flex items-center gap-2">
                 <NuxtLink
                   :to="localeLink('/')"
                   :aria-label="duxt.logo?.alt || duxt.title"
@@ -214,7 +282,7 @@ function current(to?: string) {
                      strip of its own with a control that cannot be used. Only
                      text, so a heading may hold it. -->
                 <DuxtVersion v-if="!switchable" />
-              </UiSheetTitle>
+              </div>
             </UiSheetHeader>
 
             <!-- Its own strip under the header rather than beside the brand:
@@ -403,12 +471,13 @@ function current(to?: string) {
                 </UiTooltipContent>
               </UiTooltip>
             </UiSheetFooter>
-          </UiSheetContent>
-        </UiSheet>
+          </MenuSidebar>
+        </UiSidebarProvider>
 
         <NuxtLink
           :to="localeLink('/')"
           :aria-label="duxt.logo?.alt || duxt.title"
+          data-duxt-header-brand
           class="flex items-center gap-2 text-[15px] font-semibold tracking-tight"
         >
           <DuxtBrand />
@@ -536,6 +605,33 @@ function current(to?: string) {
             {{ themeLabel }}
           </UiTooltipContent>
         </UiTooltip>
+
+        <!-- The mirror of the burger: the page's outline below `xl`. Drawn on
+             the server and hidden until a page marks an outline (`duxt.css`),
+             so it neither pops in after hydration nor shows on a page with
+             nothing to list. -->
+        <UiSidebarProvider mobile-query="(width < 80rem)" class="contents">
+          <UiButton
+            ref="outlineButton"
+            data-duxt-outline-trigger
+            variant="ghost"
+            size="icon"
+            class="hidden"
+            :aria-label="$t('duxt.toc.title')"
+            :aria-expanded="outlineOpen"
+            @click="outlineOpen = true"
+          >
+            <Icon name="lucide:panel-right" class="size-5 rtl:-scale-x-100" />
+          </UiButton>
+          <OutlineSidebar
+            side="end"
+            :title="$t('duxt.toc.title')"
+            :description="$t('duxt.toc.title')"
+            mobile-class="w-80 gap-0 bg-background p-0 [&>button]:flex"
+          >
+            <DuxtOutlineNav :links="outlineLinks" />
+          </OutlineSidebar>
+        </UiSidebarProvider>
       </div>
     </div>
   </header>

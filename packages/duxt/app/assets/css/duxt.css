@@ -267,7 +267,7 @@
     @variant lg {
       &:has([data-duxt-sidebar]) {
         box-sizing: content-box;
-        padding-inline-end: calc(--spacing(6) - 1px);
+        padding-inline-end: calc(--spacing(2) - 1px);
       }
 
       & > :has(> [data-duxt-sidebar]) {
@@ -278,7 +278,7 @@
       & > :has(> [data-duxt-sidebar] > [data-duxt-sidebar-head]) {
         /* The sticky offset is taller than the header's row and border. */
         padding-block-start: calc(
-          --spacing(8) + --spacing(14) + 1px - var(--duxt-header-offset)
+          --spacing(4) + --spacing(14) + 1px - var(--duxt-header-offset)
         );
       }
 
@@ -354,10 +354,26 @@
   --typeset-flow: 1.25em;
 }
 
-/* Top-level comparison tables use the space alongside the docs sidebar.
-   Prose and examples nested inside it keep the usual reading measure. */
-.duxt-comparison-content > :not([data-duxt-comparison]) {
+/* A comparison page: its tables take the whole width between the sidebar and
+   the contents column, and everything else — the banners, the header, the
+   prose and the headings between the tables — keeps the reading measure,
+   centred in that width like any other page's article. */
+.duxt-comparison-article > :not(.typeset),
+.duxt-comparison-article
+  .duxt-comparison-content
+  > :not([data-duxt-comparison]) {
   max-inline-size: var(--container-3xl);
+  margin-inline: auto;
+}
+
+/* A heading that names the table under it starts where that table starts:
+   centred over the reading measure, it stood in the middle of a table that
+   runs past both sides of it, belonging to neither. */
+.duxt-comparison-article
+  .duxt-comparison-content
+  > :is(h2, h3, h4):has(+ [data-duxt-comparison]) {
+  max-inline-size: none;
+  margin-inline: 0;
 }
 
 /* Kept from the hand-written prose: a heading anchor in the margin, and code
@@ -714,6 +730,24 @@ main:has(.duxt-flush-footer) + footer {
 
 ::view-transition-new(root) {
   z-index: 9999;
+}
+
+/* The header's outline button, below `xl` and only on a page that marked an
+   outline (`DuxtPageOutline`). */
+@media (width < 80rem) {
+  :root:has([data-duxt-outline]) [data-duxt-outline-trigger] {
+    display: inline-flex;
+  }
+}
+
+/* The sidebar column reaches a step further out than the page's padding
+   (`layouts/docs.vue`); the brand above it follows, so the logo and the search
+   under it start on one line. Read from the page rather than passed to the
+   header, which renders in every layout and knows none of them. */
+@media (width >= 64rem) {
+  :root:has([data-duxt-sidebar-column]) [data-duxt-header-brand] {
+    margin-inline-start: calc(-1 * --spacing(4));
+  }
 }
 
 /* Below `lg` the context bar (#197) pins under the header: an anchor jump
