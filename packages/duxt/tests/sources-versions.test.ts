@@ -64,6 +64,19 @@ describe('compareVersionTags', () => {
     expect(parseVersionTag('@v1.2.3')).toBeUndefined();
     expect(parseVersionTag('duxt@')).toBeUndefined();
   });
+
+  it('reads dash-prefixed tags without splitting a pre-release', () => {
+    expect(parseVersionTag('@acme/my-sdk-v1.2.3-rc-v2.0.0')).toEqual({
+      component: '@acme/my-sdk',
+      version: 'v1.2.3-rc-v2.0.0',
+      numbers: [1, 2, 3],
+      pre: 'rc-v2.0.0'
+    });
+    expect(parseVersionTag('v1.2.3-rc-v2.0.0')?.component).toBeUndefined();
+    expect(parseVersionTag('1.2.3')?.version).toBe('1.2.3');
+    expect(parseVersionTag('sdk-1.2.3')).toBeUndefined();
+    expect(parseVersionTag('-v1.2.3')).toBeUndefined();
+  });
 });
 
 describe('component-prefixed tags', () => {
