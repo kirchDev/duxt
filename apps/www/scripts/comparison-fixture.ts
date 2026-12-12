@@ -11,31 +11,69 @@ export async function checkComparison(origin: string, page: Page) {
     if (/hydration/i.test(message.text())) problems.push(message.text());
   };
   page.on('console', onConsole);
-  await page.setViewportSize({ width: 320, height: 800 });
+  await page.setViewportSize({ width: 1440, height: 800 });
   await page.goto(`${origin}${COMPARISON_ROUTE}`);
   await hydrated(page);
 
-  const tables = page.locator('[data-duxt-comparison]');
-  const table = tables.first();
+  const article = page.getByRole('article');
   const toc = page.getByRole('navigation', { name: 'On this page' });
-  assert.equal(await page.locator('article table').count(), 2);
-  assert.equal(
-    await page.locator('h2 + [data-duxt-comparison] table').count(),
-    2
-  );
   assert.deepEqual(await toc.getByRole('link').allTextContents(), [
     'Products',
     'Support'
   ]);
-  await toc.getByRole('link', { name: 'Support' }).click();
-  await page.waitForURL((url) => url.hash === '#support');
-  assert.ok(
-    await page
-      .locator('h2#support + [data-duxt-comparison]')
-      .getByRole('rowheader', { name: 'Email support' })
-      .isVisible()
+
+  // The sticky header and section band are visual copies. Each heading in
+  // the fixture has one data table and the copies stay out of the role tree.
+  assert.equal(await article.getByRole('table').count(), 2);
+  const products = article.locator('h2#products + [data-duxt-comparison]');
+  const support = article.locator('h2#support + [data-duxt-comparison]');
+  for (const [section, name, row] of [
+    [support, 'Support', 'Email support'],
+    [products, 'Products', 'Offline']
+  ] as const) {
+    const heading = toc.getByRole('link', { name, exact: true });
+    const hash = `#${name.toLowerCase()}`;
+    assert.equal(await heading.getAttribute('href'), hash);
+    await heading.click();
+    await page.waitForURL((url) => url.hash === hash);
+    const data = section.getByRole('table');
+    assert.equal(await data.count(), 1);
+    assert.ok(
+      await data.getByRole('rowheader', { name: row, exact: true }).isVisible()
+    );
+    const bar = section.locator('[data-duxt-comparison-bar]');
+    assert.equal(await bar.getAttribute('aria-hidden'), 'true');
+    assert.notEqual(await bar.getAttribute('inert'), null);
+    assert.ok(await bar.locator('thead').isVisible());
+    assert.equal(await bar.getByRole('table').count(), 0);
+  }
+  const table = products.getByRole('table');
+  const supportTable = support.getByRole('table');
+  assert.equal(await table.getByRole('columnheader').count(), 5);
+  assert.equal(await supportTable.getByRole('columnheader').count(), 2);
+  assert.equal(
+    await supportTable.locator('tbody').getByRole('cell').count(),
+    2
   );
-  await toc.getByRole('link', { name: 'Products' }).click();
+  assert.equal(await table.getByRole('button').count(), 4);
+  assert.equal(await supportTable.getByRole('button').count(), 0);
+
+  const scroller = products.getByRole('group', { name: 'Comparison table' });
+  const [wide, contents, intro] = await Promise.all([
+    scroller.boundingBox(),
+    toc.boundingBox(),
+    page
+      .getByText('Compare the tools by capability', { exact: false })
+      .boundingBox()
+  ]);
+  assert.ok(wide && contents && intro);
+  assert.ok(wide.width > intro.width, 'The table extends beyond the prose');
+  assert.ok(
+    wide.x + wide.width <= contents.x,
+    'The outline sits beside the table'
+  );
+  assert.ok(wide.x >= 16, 'The table has a viewport gutter');
+
   const cells = (row: string) =>
     table
       .getByRole('row')
@@ -46,6 +84,7 @@ export async function checkComparison(origin: string, page: Page) {
   // The words are in the cells, whatever the icons look like.
   assert.equal((await cell('Offline', 0).innerText()).trim(), 'Yes');
   assert.equal((await cell('Offline', 1).innerText()).trim(), 'No');
+  assert.equal(await cells('Offline').getByRole('button').count(), 0);
   const citations = [
     [2, 'https://example.com/offline'],
     [3, 'https://example.com/available']
@@ -54,7 +93,6 @@ export async function checkComparison(origin: string, page: Page) {
     const cited = cell('Offline', column);
     const link = cited.getByRole('link', { name: 'Source' });
     assert.equal(await link.getAttribute('href', { timeout: 5000 }), href);
-    assert.equal(await cited.getByRole('button').count(), 0);
   }
   assert.match(await cell('Automatic updates', 2).innerText(), /Yes\s*, since/);
   assert.equal((await cell('Licence', 1).innerText()).trim(), 'GPL');
@@ -76,8 +114,7 @@ export async function checkComparison(origin: string, page: Page) {
       ),
     Array.from({ length: 7 }, () => [1])
   );
-  assert.equal(await tables.nth(1).getByRole('cell').count(), 3);
-  assert.equal(await tables.nth(1).locator('[data-highlighted]').count(), 0);
+  assert.equal(await supportTable.locator('[data-highlighted]').count(), 0);
 
   // The word over the features is read out and not shown.
   const corner = await table
@@ -103,10 +140,13 @@ export async function checkComparison(origin: string, page: Page) {
     ]
   );
 
-  // A product's link holds its logo, which is no zoomable figure.
+  // The readable header keeps the link and the sticky header draws its logo.
   const product = table.getByRole('link', { name: 'acme', exact: true });
-  assert.equal(await product.getAttribute('href'), 'https://example.com/acme');
-  const logo = await product.locator('img').boundingBox();
+  const productUrl = 'https://example.com/acme';
+  assert.equal(await product.getAttribute('href'), productUrl);
+  const logo = await products
+    .locator(`[data-duxt-comparison-bar] thead a[href="${productUrl}"] img`)
+    .boundingBox();
   assert.ok(
     logo && logo.height === 20,
     `A small logo: ${JSON.stringify(logo)}`
@@ -114,7 +154,7 @@ export async function checkComparison(origin: string, page: Page) {
   assert.equal(await table.locator('thead button').count(), 0);
 
   // The keyboard scrolls the products while the feature names stay.
-  const scroller = table.getByRole('group', { name: 'Comparison table' });
+  await page.setViewportSize({ width: 320, height: 800 });
   const feature = table.getByRole('rowheader', { name: 'Offline' });
   const before = await feature.boundingBox();
   await scroller.focus();
@@ -171,26 +211,6 @@ export async function checkComparison(origin: string, page: Page) {
 
   // Pointing opens an explanation and leaving closes it, unless a click kept it.
   await page.setViewportSize({ width: 1440, height: 800 });
-  const [wide, contents, intro] = await Promise.all([
-    scroller.boundingBox(),
-    toc.boundingBox(),
-    page
-      .getByText('Compare the tools by capability', { exact: false })
-      .boundingBox()
-  ]);
-  assert.ok(wide && contents && intro);
-  assert.ok(
-    wide.width > intro.width + 150,
-    'The table extends beyond the prose'
-  );
-  assert.ok(
-    contents.y + contents.height <= wide.y,
-    'The contents sit above the table'
-  );
-  assert.ok(
-    wide.x >= 16 && wide.x + wide.width <= 1424,
-    'The table has viewport gutters'
-  );
   const away = () => page.mouse.move(2, 2);
   await explain.hover();
   await dialog.waitFor();
@@ -246,6 +266,7 @@ export async function checkComparison(origin: string, page: Page) {
     viewport: { width: 412, height: 800 }
   });
   const touch = await phone.newPage();
+  touch.on('console', onConsole);
   await touch.goto(`${origin}${COMPARISON_ROUTE}`);
   await hydrated(touch);
   const no = touch.getByRole('button', { name: 'Explain “No”' });
