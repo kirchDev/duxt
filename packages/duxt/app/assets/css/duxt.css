@@ -296,6 +296,14 @@
   [data-duxt-page-columns] > :first-child {
     margin-inline: auto;
   }
+
+  /* The article's track takes all the width beside the contents column, and
+     the article centres in it, as it did in the flex row. */
+  @media (width >= 80rem) {
+    [data-duxt-page-columns][data-duxt-page-aside] {
+      grid-template-columns: minmax(0, 1fr) 14rem;
+    }
+  }
 }
 
 /* The editor's own syntax colours, taken from the two Shiki themes the fences
@@ -354,10 +362,24 @@
   --typeset-flow: 1.25em;
 }
 
-/* Top-level comparison tables use the space alongside the docs sidebar.
-   Prose and examples nested inside it keep the usual reading measure. */
-.duxt-comparison-content > :not([data-duxt-comparison]) {
+/* A comparison page: its tables take the whole width between the sidebar and
+   the contents column, and everything else — the banners, the header, the
+   prose and the headings between the tables — keeps the reading measure,
+   centred in that width like any other page's article. */
+.duxt-comparison-article > :not(.typeset),
+.duxt-comparison-article .duxt-comparison-content > :not([data-duxt-comparison]) {
   max-inline-size: var(--container-3xl);
+  margin-inline: auto;
+}
+
+/* A heading that names the table under it starts where that table starts:
+   centred over the reading measure, it stood in the middle of a table that
+   runs past both sides of it, belonging to neither. */
+.duxt-comparison-article
+  .duxt-comparison-content
+  > :is(h2, h3, h4):has(+ [data-duxt-comparison]) {
+  max-inline-size: none;
+  margin-inline: 0;
 }
 
 /* Kept from the hand-written prose: a heading anchor in the margin, and code
