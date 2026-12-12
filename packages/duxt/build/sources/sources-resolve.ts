@@ -244,6 +244,8 @@ export interface DuxtSourceReleases {
   select: 'all' | 'minor' | 'major' | 'line';
   /** Include SemVer pre-releases; stable releases are the default. */
   prereleases?: boolean;
+  /** Earliest version to discover, inclusive (for example `v0.10.0`). */
+  min?: string;
   /**
    * Each line's label and URL segment, `{line}` standing for `2` or `0.6`.
    * Defaults to `'{line}.x'` under `line`; `minor` and `major` keep the tag

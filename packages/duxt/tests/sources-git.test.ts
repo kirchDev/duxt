@@ -143,6 +143,74 @@ describe('resolveLatestRefs', () => {
     ]);
   });
 
+  it('includes the minimum version and newer releases in SemVer order', () => {
+    const [source] = resolveLatestRefs([
+      {
+        repo: 'acme/family',
+        tagComponent: ['duxt', 'duxt-typesense', 'duxt-meilisearch'],
+        releases: { select: 'all', min: 'v0.10.0' }
+      }
+    ]);
+
+    expect(source!.refs).toEqual([
+      { tag: 'duxt-typesense@v0.10.1' },
+      { tag: 'duxt@v0.10.0' }
+    ]);
+  });
+
+  it('applies the minimum to pre-releases even when they are enabled', () => {
+    const [source] = resolveLatestRefs([
+      {
+        repo: 'acme/monorepo',
+        tagComponent: 'duxt',
+        releases: { select: 'all', prereleases: true, min: '0.5.1' }
+      }
+    ]);
+
+    expect(source!.refs).toEqual([{ tag: 'duxt-v0.5.1' }]);
+  });
+
+  it('filters line redirects at the minimum and still publishes explicit refs', () => {
+    const [source] = resolveLatestRefs([
+      {
+        repo: 'acme/lines',
+        releases: { select: 'line', min: 'v0.6.4' },
+        refs: [{ tag: 'v0.5.3', label: 'legacy' }]
+      }
+    ]);
+
+    expect(source!.refs).toEqual([
+      { tag: 'v2.4.1', label: '2.x' },
+      { tag: 'v1.9.2', label: '1.x' },
+      { tag: 'v0.6.4', label: '0.6.x' },
+      { tag: 'v0.5.3', label: 'legacy' }
+    ]);
+    expect(source!.releaseAliases).toEqual({
+      'v2.4.1': ['v2.4.1', 'v2.0.0'],
+      'v1.9.2': ['v1.9.2', 'v1.0.0'],
+      'v0.6.4': ['v0.6.4']
+    });
+  });
+
+  it.each(['v1.2', 'latest', ''])(
+    'rejects invalid releases.min %j before reading tags',
+    (min) => {
+      expect(() =>
+        resolveLatestRefs([
+          { repo: 'acme/offline', releases: { select: 'all', min } }
+        ])
+      ).toThrow(/releases\.min.*acme\/offline.*SemVer/);
+    }
+  );
+
+  it('names the minimum when all releases are older than it', () => {
+    expect(() =>
+      resolveLatestRefs([
+        { repo: 'acme/releases', releases: { select: 'all', min: 'v3.0.0' } }
+      ])
+    ).toThrow(/no SemVer tags.*releases\.min "v3\.0\.0"/);
+  });
+
   it('keeps one newest stable release per selected line', () => {
     const [minor] = resolveLatestRefs([
       { repo: 'acme/releases', releases: { select: 'minor' } }

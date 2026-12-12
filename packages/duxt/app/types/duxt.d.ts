@@ -224,6 +224,8 @@ declare global {
     releases?: {
       select: 'all' | 'minor' | 'major' | 'line';
       prereleases?: boolean;
+      /** Earliest version to discover, inclusive (for example `v0.10.0`). */
+      min?: string;
       /**
        * The label, and so the URL segment, of each line, with `{line}` for
        * `2` or `0.6`. `'{line}.x'` under `line`; the tag under `minor` and

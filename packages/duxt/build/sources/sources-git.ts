@@ -232,8 +232,10 @@ function releaseTags(
   releases: DuxtSourceReleases,
   component: string | readonly string[] | undefined
 ): SelectedRelease[] {
+  const { min } = releases;
   const parsed = versionTags(tags, component)
     .filter((entry) => releases.prereleases || !entry.version.pre)
+    .filter(({ tag }) => min === undefined || compareVersionTags(tag, min) <= 0)
     .sort((left, right) => compareVersionTags(left.tag, right.tag));
 
   const select = releases.select;
@@ -264,9 +266,10 @@ function lineLabel(
  * over a tag a maintainer has written out by hand.
  */
 function resolveReleaseRefs(source: DuxtSource): DuxtSource {
-  if (!source.releases) return source;
+  const { releases } = source;
+  if (!releases) return source;
 
-  if (source.releases.select === 'all' && source.releases.label) {
+  if (releases.select === 'all' && releases.label) {
     throw new Error(
       `duxt: releases on ${source.repo ?? 'this repository'} name a \`label\` ` +
         "with `select: 'all'`, which publishes every release on its own and " +
@@ -274,16 +277,25 @@ function resolveReleaseRefs(source: DuxtSource): DuxtSource {
     );
   }
 
+  const { min } = releases;
+  if (min !== undefined && (typeof min !== 'string' || !parseVersionTag(min))) {
+    throw new Error(
+      `duxt: releases.min on ${source.repo ?? 'this repository'} must be ` +
+        'a SemVer version such as "v0.10.0".'
+    );
+  }
+
   const selected = releaseTags(
-    tagsFor(source, `releases selection "${source.releases.select}"`),
-    source.releases,
+    tagsFor(source, `releases selection "${releases.select}"`),
+    releases,
     source.tagComponent
   );
   if (!selected.length) {
     throw new Error(
-      `duxt: releases selection "${source.releases.select}" on ` +
+      `duxt: releases selection "${releases.select}" on ` +
         `${source.repo ?? 'this repository'} found no SemVer tags to publish` +
-        `${componentClause(source)}.`
+        componentClause(source) +
+        (min === undefined ? '.' : ` at or above releases.min "${min}".`)
     );
   }
 
@@ -292,7 +304,7 @@ function resolveReleaseRefs(source: DuxtSource): DuxtSource {
   // fallback; marking it explicit would make discovery outrank that option.
   const discovered: Exclude<DuxtRef, string>[] = selected.map(
     ({ tag, line }) => {
-      const label = lineLabel(source.releases!, line);
+      const label = lineLabel(releases, line);
       return label ? { tag, label } : { tag };
     }
   );
