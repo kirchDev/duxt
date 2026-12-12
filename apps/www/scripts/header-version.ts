@@ -27,7 +27,7 @@ export async function checkHeaderVersion(browser: Browser, origin: string) {
         await page
           .getByRole('button', { name: 'Open navigation', exact: true })
           .click();
-        const sheet = page.locator('[data-slot="sheet-content"]');
+        const sheet = page.locator('[data-mobile="true"][role="dialog"]');
         await sheet.waitFor();
         const trigger = sheet
           .locator('[data-duxt-version-trigger]')

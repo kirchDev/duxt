@@ -23,7 +23,7 @@ const shell = (page: Page) =>
       source: count('a', /^(Edit this page|View source)$/) > 0,
       contents: count('nav[aria-label="On this page"]') > 0,
       aside: count('main a', /^Star on GitHub/) > 0,
-      control: count('[data-duxt-context-toc]') > 0
+      control: count('[data-duxt-outline]') > 0
     };
   });
 
@@ -88,17 +88,18 @@ export async function checkReleasePages(page: Page, origin: string) {
   await page.goto(`${origin}/demo/changelog`);
   assert.equal(await page.locator('[data-duxt-release]').count(), 0);
 
-  // On a phone a release has no headings to follow, so it draws no context
-  // bar; the sheet still opens on the reader's scope.
+  // On a phone a release has no headings to follow, so it marks no outline
+  // and the header shows no button for one; the sheet still opens on the
+  // reader's scope.
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto(`${origin}/demo/changelog/v0.5.0`);
   await hydrated(page);
-  assert.equal(await page.locator('[data-duxt-context-bar]').count(), 0);
+  assert.equal(await page.locator('[data-duxt-outline]').count(), 0);
   await page
     .getByRole('button', { name: 'Open navigation', exact: true })
     .click();
   await page
-    .locator('[data-slot="sheet-content"] [data-duxt-sheet-scope]')
+    .locator('[data-mobile="true"][role="dialog"] [data-duxt-sheet-scope]')
     .waitFor();
 
   page.off('console', listen);
