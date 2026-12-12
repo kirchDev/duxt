@@ -367,7 +367,9 @@
    prose and the headings between the tables — keeps the reading measure,
    centred in that width like any other page's article. */
 .duxt-comparison-article > :not(.typeset),
-.duxt-comparison-article .duxt-comparison-content > :not([data-duxt-comparison]) {
+.duxt-comparison-article
+  .duxt-comparison-content
+  > :not([data-duxt-comparison]) {
   max-inline-size: var(--container-3xl);
   margin-inline: auto;
 }
