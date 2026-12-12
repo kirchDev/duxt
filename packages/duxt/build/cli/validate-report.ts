@@ -43,6 +43,7 @@ export interface PageRecord {
 export interface SourceRecord {
   collection: string;
   prefix: string;
+  rootLinks?: readonly string[];
   locale?: string;
   isDefaultLocale?: boolean;
   /** The artefact a generated section was read from, for its findings. */
@@ -138,8 +139,9 @@ export function linkWarnings(
   //
   //    Resolved exactly as `ProseA` resolves them at render time: an absolute
   //    path written in a page is relative to that page's OWN source. `~/` is
-  //    the one explicit website-root form. Checking a normal path bare as a
-  //    fallback would green-light a rendered 404 from a prefixed source.
+  //    the explicit website-root form, with rootLinks for legacy Markdown.
+  //    Checking any other path bare as a fallback would green-light a
+  //    rendered 404 from a prefixed source.
   //
   //    PER LANGUAGE, and that is not a refinement. Every language of one source
   //    serves IDENTICAL content paths — the locale lives in front of the URL,
@@ -157,8 +159,8 @@ export function linkWarnings(
     known.set(page.path, list);
   }
 
-  const prefixOf = new Map(
-    sources.map((source) => [source.collection, source.prefix])
+  const sourceOf = new Map(
+    sources.map((source) => [source.collection, source])
   );
   const originals = new Set(
     sources
@@ -189,7 +191,7 @@ export function linkWarnings(
   };
 
   for (const page of pages) {
-    const prefix = prefixOf.get(page.collection) ?? '';
+    const source = sourceOf.get(page.collection);
     const targets =
       typeof sectionTargets === 'function'
         ? sectionTargets(page.collection)
@@ -214,7 +216,11 @@ export function linkWarnings(
       // a heading that was already there.
       const anchor = fragment && decodeAnchor(fragment);
       const requestedPath = target
-        ? resolveDocumentationPath(target, prefix)
+        ? resolveDocumentationPath(
+            target,
+            source?.prefix ?? '',
+            source?.rootLinks
+          )
         : target;
       const renderedTarget = requestedPath
         ? (targets[stripTrailingSlash(requestedPath)] ?? requestedPath)

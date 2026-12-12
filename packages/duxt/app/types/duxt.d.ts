@@ -138,6 +138,8 @@ declare global {
     pageType?: string;
     /** Folder holding the Markdown, relative to the repository root. */
     path?: string;
+    /** Legacy Markdown link paths to resolve from the website root. */
+    rootLinks?: readonly string[];
     /**
      * Whether this source's Markdown is published as documentation pages.
      *
@@ -448,6 +450,7 @@ declare global {
     pageType?: string;
     collection: string;
     prefix: string;
+    rootLinks?: readonly string[];
     repo?: string;
     version?: string;
     /** The source's display name, as written — see `DuxtSourceInput.name`. */

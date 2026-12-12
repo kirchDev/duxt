@@ -152,16 +152,24 @@ test('page Markdown is matched by suffix, not by one example path', () => {
 test('a build that wrote only the pages of the current edition is reported', () => {
   // A crawl that stops at the unprefixed edition leaves `main` and every
   // released version to the Worker, and nothing else in the build says so.
-  const edition = /^(?:[a-z]{2}-[A-Z]{2}\/)?(?:main|v\d+\.\d+\.\d+)\//;
+  const fewReleases = process.env.DUXT_DOCS_RELEASES === 'few';
+  const edition =
+    /^(?:[a-z]{2}-[A-Z]{2}\/)?(?:main|v\d+\.\d+\.\d+|0\.\d+\.x)\//;
   const findings = verifyDeploymentRoutes(
     matchingArtifact().filter((file) => !edition.test(file))
   ).join('\n');
 
   expect(findings).toContain('`main/index.html`');
   expect(findings).toContain('`main/writing/pages/index.html`');
-  expect(findings).toContain('`v0.15.0/discovery/ai/index.html`');
-  // A dotted edition root, which the crawler reads as a file named `.0`.
-  expect(findings).toContain('`v0.5.0/index.html`');
+  expect(findings).toContain(
+    fewReleases
+      ? '`v0.15.0/discovery/ai/index.html`'
+      : '`0.15.x/discovery/ai/index.html`'
+  );
+  // The crawler reads a dotted edition root as a path with a file extension.
+  expect(findings).toContain(
+    fewReleases ? '`v0.5.0/index.html`' : '`0.5.x/index.html`'
+  );
   expect(findings).toContain('`de-DE/main/writing/pages/index.html`');
 });
 

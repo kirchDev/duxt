@@ -14,6 +14,8 @@ export interface DuxtSource {
   pageType?: string;
   /** Folder holding the Markdown, relative to the repository root. */
   path?: string;
+  /** Legacy Markdown link paths to resolve from the website root. */
+  rootLinks?: readonly string[];
   /**
    * Whether this source's Markdown is published as documentation pages.
    *
@@ -353,6 +355,7 @@ export interface DuxtResolvedSource {
   collection: string;
   /** URL prefix it serves; '' for the root. */
   prefix: string;
+  rootLinks?: readonly string[];
   /**
    * The source's own segment, where it has one — because the list holds more
    * than one repository, or because the source named a `slug`.
@@ -815,6 +818,7 @@ export function resolveSources(
     resolved.push({
       collection,
       prefix,
+      ...(source.rootLinks?.length ? { rootLinks: source.rootLinks } : {}),
       repo: segmented(source) ? repoSlug(source) : undefined,
       ...(source.slug ? { slug: source.slug } : {}),
       version,
