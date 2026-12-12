@@ -98,6 +98,8 @@ export interface ExemptHandler {
   readonly why: string;
 }
 
+const fewReleases = process.env.DUXT_DOCS_RELEASES === 'few';
+
 /**
  * THE AUTHORITATIVE CLASSIFICATION. Verified by `pnpm check:routes` against the
  * `.output/public` of a `NITRO_PRESET=cloudflare-module` build.
@@ -144,12 +146,11 @@ export const DEPLOYMENT_ROUTES: readonly DeploymentRoute[] = [
       'demo/wiki/index.html',
       'demo/wiki/lumen-harbour/index.html',
       'demo/wiki/category/beacons/index.html',
-      // The editions beside the current one. `main`, and the two releases
-      // `FEW_RELEASES` in `app/site-sources.ts` keeps in every build.
+      // The full build serves these two releases under their line names.
       'main/index.html',
       'main/writing/pages/index.html',
-      'v0.15.0/discovery/ai/index.html',
-      'v0.5.0/index.html',
+      `${fewReleases ? 'v0.15.0' : '0.15.x'}/discovery/ai/index.html`,
+      `${fewReleases ? 'v0.5.0' : '0.5.x'}/index.html`,
       'de-DE/main/writing/pages/index.html'
     ],
     handlers: ['/**']
@@ -165,7 +166,7 @@ export const DEPLOYMENT_ROUTES: readonly DeploymentRoute[] = [
       'getting-started/index.html',
       'contributing/index.html',
       'de-DE/contributing/index.html',
-      'v0.5.0/guides/index.html'
+      `${fewReleases ? 'v0.5.0' : '0.5.x'}/guides/index.html`
     ],
     handlers: []
   },
