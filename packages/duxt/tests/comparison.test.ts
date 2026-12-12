@@ -6,7 +6,9 @@ import { describe, expect, it } from 'vitest';
 import { Text, h } from 'vue';
 import type { VNode } from 'vue';
 import {
+  duxtComparisonHeading,
   duxtComparisonHighlight,
+  duxtComparisonSameHead,
   duxtComparisonSections,
   duxtComparisonTable
 } from '../app/utils/comparison';
@@ -307,6 +309,41 @@ describe('the table read off the slot', () => {
     expect(duxtComparisonHighlight(head, undefined)).toBe(-1);
     expect(duxtComparisonHighlight([{ text: 'Feature' }], 'feature')).toBe(-1);
   });
+
+  it('reads a heading between the tables as the section it names', () => {
+    expect(
+      duxtComparisonHeading(mdc('h2', { id: 'cost' }, 'Cost'))
+    ).toMatchObject({ id: 'cost', level: 2, text: 'Cost' });
+    expect(duxtComparisonHeading(mdc('h4', {}, 'Cost'))).toMatchObject({
+      id: undefined,
+      level: 4
+    });
+    // Neither a heading the outline leaves out nor any other block.
+    expect(duxtComparisonHeading(mdc('h5', {}, 'Cost'))).toBeUndefined();
+    expect(duxtComparisonHeading(mdc('p', {}, 'Cost'))).toBeUndefined();
+  });
+
+  it('joins tables that name the same products, whatever their first cell', () => {
+    const head = (...names: string[]) => names.map((text) => ({ text }));
+    expect(
+      duxtComparisonSameHead(
+        head('Feature', 'acme', 'other'),
+        head('', 'acme', 'other')
+      )
+    ).toBe(true);
+    expect(
+      duxtComparisonSameHead(
+        head('Feature', 'acme', 'other'),
+        head('Feature', 'other', 'acme')
+      )
+    ).toBe(false);
+    expect(
+      duxtComparisonSameHead(
+        head('Feature', 'acme'),
+        head('Feature', 'acme', 'other')
+      )
+    ).toBe(false);
+  });
 });
 
 it('frames the highlighted column with square corners', () => {
@@ -316,12 +353,12 @@ it('frames the highlighted column with square corners', () => {
     ),
     'utf8'
   );
-  const frame = /const frame\s*=\s*'([^']*)'/.exec(component)?.[1];
-  const head = /column === highlighted && \[\s*frame,\s*'([^']*)'/.exec(
-    component
-  )?.[1];
+  // The column is drawn in three parts: its cells, its head, and its stretch
+  // across a section's band. Each is checked, so that none rounds a corner.
+  const parts = ['frame', 'frameHead', 'frameBand'].map(
+    (name) => new RegExp(`const ${name}\\s*=\\s*'([^']*)'`).exec(component)?.[1]
+  );
 
-  expect(frame).toBeDefined();
-  expect(head).toBeDefined();
-  expect(`${frame} ${head}`).not.toMatch(/(^|[\s:])rounded/);
+  expect(parts).not.toContain(undefined);
+  expect(parts.join(' ')).not.toMatch(/(^|[\s:])rounded/);
 });
