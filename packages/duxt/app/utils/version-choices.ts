@@ -38,12 +38,26 @@ function compareEditions(a: DuxtResolvedSource, b: DuxtResolvedSource): number {
   const bVersion = b.version!;
 
   // The shared comparator knows full tags, component-prefixed ones included.
+  // A release line is labelled `0.18.x` but published from a tag, so the tag
+  // it was read at orders it: by label, `0.9.x` would sort above `0.18.x`.
+  const aTag = a.refKind === 'tag' && a.ref ? a.ref : aVersion;
+  const bTag = b.refKind === 'tag' && b.ref ? b.ref : bVersion;
+  if (parseVersionTag(aTag) && parseVersionTag(bTag))
+    return compareVersionTags(aTag, bTag);
+
   // Demo editions such as `v3.x` are deliberately not tags, but still sort
-  // newest-first inside their group.
-  return parseVersionTag(aVersion) && parseVersionTag(bVersion)
-    ? compareVersionTags(aVersion, bVersion)
-    : bVersion.localeCompare(aVersion);
+  // newest-first inside their group, numbers compared as numbers.
+  return bVersion.localeCompare(aVersion, undefined, { numeric: true });
 }
+
+/**
+ * The prefix a choice's `to` stands for: the default version's `/` is the
+ * root, which `sourceForPath` reads as the empty prefix. Read as `/`, no page
+ * of the default version was inside it, and the switcher fell back to the
+ * package's version for its label.
+ */
+export const choicePrefix = (to: string | undefined) =>
+  !to || to === '/' ? '' : to;
 
 /**
  * Are these two collections versions of the SAME thing?

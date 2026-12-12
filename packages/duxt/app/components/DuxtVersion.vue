@@ -32,7 +32,10 @@ const { choices: versions } = useDuxtVersion();
 const current = computed(() =>
   sourceForPath(
     path.value,
-    versions.value.map((version) => ({ ...version, prefix: version.to ?? '' }))
+    versions.value.map((version) => ({
+      ...version,
+      prefix: choicePrefix(version.to)
+    }))
   )
 );
 
