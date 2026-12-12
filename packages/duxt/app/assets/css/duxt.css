@@ -296,14 +296,6 @@
   [data-duxt-page-columns] > :first-child {
     margin-inline: auto;
   }
-
-  /* The article's track takes all the width beside the contents column, and
-     the article centres in it, as it did in the flex row. */
-  @media (width >= 80rem) {
-    [data-duxt-page-columns][data-duxt-page-aside] {
-      grid-template-columns: minmax(0, 1fr) 14rem;
-    }
-  }
 }
 
 /* The editor's own syntax colours, taken from the two Shiki themes the fences

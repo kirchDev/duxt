@@ -53,12 +53,7 @@ const measure = computed(() =>
     :data-duxt-comparison-page="comparison ? '' : undefined"
     :data-duxt-page-aside="column ? '' : undefined"
     class="flex min-w-0 flex-1 justify-center gap-10"
-    :class="
-      column &&
-      (measure && !comparison
-        ? 'xl:grid xl:grid-cols-[minmax(0,48rem)_14rem]'
-        : 'xl:grid xl:grid-cols-[minmax(0,1fr)_14rem]')
-    "
+    :class="column && 'xl:grid xl:grid-cols-[minmax(0,1fr)_14rem]'"
   >
     <!-- A GRID from `xl`, where the contents column shows: its track holds
          the column's place before the column is parsed. The browser paints a
@@ -74,9 +69,12 @@ const measure = computed(() =>
          tables; everything else in it keeps the reading measure, centred
          (`duxt.css`). -->
     <!-- `xl:w-full`: stretched into its grid track, a comparison article
-         still took its tables' minimum width and ran under the column. -->
+         still took its tables' minimum width and ran under the column.
+         `xl:mx-auto`: the article's track takes all the width beside the
+         contents column, which so stands at the end of the block, and an
+         article with a reading measure centres in it as in the flex row. -->
     <article
-      class="min-w-0 flex-1 py-8 xl:w-full"
+      class="min-w-0 flex-1 py-8 xl:mx-auto xl:w-full"
       :class="
         comparison ? !controls.fullWidth && 'duxt-comparison-article' : measure
       "
