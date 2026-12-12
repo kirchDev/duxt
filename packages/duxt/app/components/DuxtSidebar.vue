@@ -31,7 +31,7 @@ const { switchable } = useDuxtVersion();
     <div
       v-if="picker.length || controls || editions.length > 1"
       data-duxt-sidebar-head
-      class="flex shrink-0 flex-col gap-2 pe-2 pb-4"
+      class="flex shrink-0 flex-col gap-2 pe-2 pb-3"
     >
       <DuxtSectionPicker v-if="picker.length" :sections="picker" :current />
 
@@ -50,7 +50,7 @@ const { switchable } = useDuxtVersion();
       data-duxt-sidebar-tree
       class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pe-2"
       :class="{
-        'border-t pt-4': picker.length || controls || editions.length > 1
+        'border-t pt-3': picker.length || controls || editions.length > 1
       }"
     >
       <DuxtSidebarTree

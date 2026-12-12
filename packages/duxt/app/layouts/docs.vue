@@ -53,12 +53,12 @@ const headerOffset = '3.75rem';
       <div
         v-if="visible"
         data-duxt-sidebar-column
-        class="hidden w-56 shrink-0 lg:block"
+        class="hidden w-64 shrink-0 lg:-ms-4 lg:block"
       >
         <!-- A flex column rather than one scrolling box: the head stays put
              and only the tree under it scrolls. -->
         <div
-          class="sticky top-[var(--duxt-header-offset)] flex h-[calc(100vh-var(--duxt-header-offset))] flex-col pt-8"
+          class="sticky top-[var(--duxt-header-offset)] flex h-[calc(100vh-var(--duxt-header-offset))] flex-col pt-4"
         >
           <DuxtSidebar :label="$t('duxt.nav.docs')" />
         </div>

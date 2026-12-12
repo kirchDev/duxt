@@ -48,7 +48,7 @@ function setOpen(key: string, value: boolean) {
 
 <template>
   <div v-if="props.groups.length" class="text-[13px]">
-    <ul class="space-y-3">
+    <ul class="space-y-1">
       <li
         v-for="group in props.groups"
         :key="sectionKey(group.section)"
@@ -68,7 +68,7 @@ function setOpen(key: string, value: boolean) {
                 : undefined
           "
           data-duxt-sidebar-group-link
-          class="flex items-center gap-2 rounded-md px-2 py-1.5 font-semibold transition-colors hover:bg-accent"
+          class="flex items-center gap-2 rounded-md px-3 py-1.5 font-semibold transition-colors hover:bg-accent"
           :class="isCurrent(group.section) ? 'text-primary' : 'text-foreground'"
         >
           <Icon
@@ -85,7 +85,7 @@ function setOpen(key: string, value: boolean) {
           @update:open="(value) => setOpen(sectionKey(group.section), value)"
         >
           <UiCollapsibleTrigger
-            class="group flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 font-semibold text-foreground transition-colors hover:bg-accent"
+            class="group flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 font-semibold text-foreground transition-colors hover:bg-accent"
           >
             <Icon
               v-if="group.section.icon"
@@ -110,7 +110,7 @@ function setOpen(key: string, value: boolean) {
 
         <template v-else>
           <p
-            class="flex items-center gap-2 px-2 py-1.5 font-semibold text-foreground"
+            class="flex items-center gap-2 px-3 py-1.5 font-semibold text-foreground"
           >
             <Icon
               v-if="group.section.icon"

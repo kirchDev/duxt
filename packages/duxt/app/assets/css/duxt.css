@@ -267,7 +267,7 @@
     @variant lg {
       &:has([data-duxt-sidebar]) {
         box-sizing: content-box;
-        padding-inline-end: calc(--spacing(6) - 1px);
+        padding-inline-end: calc(--spacing(2) - 1px);
       }
 
       & > :has(> [data-duxt-sidebar]) {
@@ -278,7 +278,7 @@
       & > :has(> [data-duxt-sidebar] > [data-duxt-sidebar-head]) {
         /* The sticky offset is taller than the header's row and border. */
         padding-block-start: calc(
-          --spacing(8) + --spacing(14) + 1px - var(--duxt-header-offset)
+          --spacing(4) + --spacing(14) + 1px - var(--duxt-header-offset)
         );
       }
 
@@ -721,6 +721,16 @@ main:has(.duxt-flush-footer) + footer {
 @media (width < 80rem) {
   :root:has([data-duxt-outline]) [data-duxt-outline-trigger] {
     display: inline-flex;
+  }
+}
+
+/* The sidebar column reaches a step further out than the page's padding
+   (`layouts/docs.vue`); the brand above it follows, so the logo and the search
+   under it start on one line. Read from the page rather than passed to the
+   header, which renders in every layout and knows none of them. */
+@media (width >= 64rem) {
+  :root:has([data-duxt-sidebar-column]) [data-duxt-header-brand] {
+    margin-inline-start: calc(-1 * --spacing(4));
   }
 }
 

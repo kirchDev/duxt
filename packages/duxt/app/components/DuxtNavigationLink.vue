@@ -50,7 +50,7 @@ const indent = computed(() =>
     :to="localeLink(item.path)"
     :aria-current="path === item.path ? 'page' : active ? 'true' : undefined"
     :style="indent"
-    class="-ms-px flex items-center gap-2 border-s px-2 py-1.5 leading-5 transition-colors"
+    class="-ms-px flex items-center gap-2 rounded-e-md border-s px-2 py-1.5 leading-5 transition-colors hover:bg-accent"
     :class="[
       active
         ? 'font-medium text-primary'
@@ -61,7 +61,7 @@ const indent = computed(() =>
         ? 'border-transparent'
         : active
           ? 'border-primary'
-          : 'border-transparent hover:border-primary/60'
+          : 'border-transparent'
     ]"
   >
     <Icon v-if="iconOf(item)" :name="iconOf(item)!" class="size-4 shrink-0" />

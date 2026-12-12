@@ -177,7 +177,7 @@ function setOpen(item: ContentNavigationItem, value: boolean) {
          lies on it with a segment of its own, and the current page lights
          its segment in `primary`. That line is what tells a child from a
          heading. A tree under a group heading draws it from the top. -->
-    <ul class="space-y-0.5" :class="{ 'ms-3.5 border-s': props.nested }">
+    <ul class="space-y-0.5" :class="{ 'ms-4.5 border-s': props.nested }">
       <!-- `data-duxt-navigation-folder` and `-title` mark a folder and its
            own label, so a check can read the tree as drawn (#223). -->
       <li
@@ -230,8 +230,8 @@ function setOpen(item: ContentNavigationItem, value: boolean) {
               isGroup(item)
                 ? 'rounded-md font-medium text-foreground hover:bg-accent'
                 : [
-                    '-ms-px border-s border-transparent hover:text-foreground',
-                    { 'hover:border-primary/60': props.depth === 1 },
+                    '-ms-px rounded-e-md border-s border-transparent hover:bg-accent hover:text-foreground',
+
                     contains(item) ? 'text-foreground' : 'text-muted-foreground'
                   ]
             "

@@ -477,6 +477,7 @@ function current(to?: string) {
         <NuxtLink
           :to="localeLink('/')"
           :aria-label="duxt.logo?.alt || duxt.title"
+          data-duxt-header-brand
           class="flex items-center gap-2 text-[15px] font-semibold tracking-tight"
         >
           <DuxtBrand />
