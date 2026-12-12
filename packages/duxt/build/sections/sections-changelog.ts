@@ -33,6 +33,7 @@
  */
 import { stringify as stringifyYaml } from 'yaml';
 import { frontmatterBlock } from '../content/frontmatter';
+import { changelogText } from './changelog-text';
 import type { DuxtContributor } from '../git/git-contributors';
 import {
   contributorsForVersion,
@@ -220,7 +221,8 @@ function parseChangelog(
   input: DuxtSectionInput,
   context: DuxtSectionContext
 ): DuxtSectionPage[] {
-  const lines = input.text().split(/\r?\n/);
+  // Commit subjects, not authored Markdown: a `<name>` in one is text.
+  const lines = changelogText(input.text()).split(/\r?\n/);
   const headings = headingsOf(lines);
   const starts = headings.filter((heading) => release(heading.text));
 
