@@ -15,6 +15,15 @@ export interface SidebarProps {
   variant?: 'sidebar' | 'floating' | 'inset';
   collapsible?: 'offcanvas' | 'icon' | 'none';
   class?: HTMLAttributes['class'];
+  /**
+   * The sheet's name below the breakpoint, for a screen reader. Upstream's
+   * fixed English "Sidebar" is the default; a site that is not in English
+   * names it in its own language.
+   */
+  title?: string;
+  description?: string;
+  /** Classes for the sheet below the breakpoint, where `class` does not reach. */
+  mobileClass?: HTMLAttributes['class'];
 }
 
 export { default as Sidebar } from './Sidebar.vue';

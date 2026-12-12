@@ -38,6 +38,17 @@ export async function checkHeaderVersion(browser: Browser, origin: string) {
           VERSION,
           `${where}: the menu names the version`
         );
+
+        // Widened past `lg`, the burger is gone and the sheet with it.
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await sheet
+          .waitFor({ state: 'detached', timeout: 10_000 })
+          .catch(() => {
+            throw new Error(
+              `${where}: the menu stays open once the window is wide`
+            );
+          });
+        await page.setViewportSize({ width, height: 900 });
       }
     } finally {
       await context.close();

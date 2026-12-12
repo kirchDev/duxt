@@ -716,6 +716,14 @@ main:has(.duxt-flush-footer) + footer {
   z-index: 9999;
 }
 
+/* The header's outline button, below `xl` and only on a page that marked an
+   outline (`DuxtPageOutline`). */
+@media (width < 80rem) {
+  :root:has([data-duxt-outline]) [data-duxt-outline-trigger] {
+    display: inline-flex;
+  }
+}
+
 /* Below `lg` the context bar (#197) pins under the header: an anchor jump
    lands below both rather than under them. */
 @media (width < 64rem) {

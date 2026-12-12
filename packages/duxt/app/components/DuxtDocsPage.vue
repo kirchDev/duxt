@@ -62,10 +62,9 @@ const measure = computed(() =>
       class="min-w-0 flex-1 py-8"
       :class="comparison ? undefined : measure"
     >
-      <!-- Below `lg`: the scope and the contents, where the sidebar head
-           and this page's right column are not (#197). Up to `xl`: the
-           contents alone. -->
-      <DuxtContextBar :links="comparison ? [] : outline" />
+      <!-- Below `xl`, where this page's right column is not, the header
+           opens the outline as a sidebar. -->
+      <DuxtPageOutline :links="comparison ? [] : outline" />
 
       <DuxtAnnouncements placement="above-content" />
 

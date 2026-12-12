@@ -84,9 +84,9 @@ const aside = computed(
 <template>
   <div v-if="page" class="flex min-w-0 flex-1 gap-10">
     <div class="min-w-0 flex-1 py-8">
-      <!-- Below `lg`: the scope and the contents (#197). Whatever the layout
-           says about the right column, a phone has none. -->
-      <DuxtContextBar :links="generated" />
+      <!-- Below `xl` the header opens the outline as a sidebar. Whatever
+           the layout says about the right column, a phone has none. -->
+      <DuxtPageOutline :links="generated" />
 
       <DuxtAnnouncements placement="above-content" />
 

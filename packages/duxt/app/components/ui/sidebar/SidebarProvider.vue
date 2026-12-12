@@ -2,7 +2,7 @@
 import type { HTMLAttributes, Ref } from 'vue';
 import { defaultDocument, useMediaQuery, useVModel } from '@vueuse/core';
 import { TooltipProvider } from 'reka-ui';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { cn } from '@duxt/lib/utils';
 import {
   provideSidebarContext,
@@ -17,12 +17,19 @@ const props = withDefaults(
     defaultOpen?: boolean;
     open?: boolean;
     class?: HTMLAttributes['class'];
+    /**
+     * Below what the sidebar is a sheet. Upstream's 768px, unless the layout
+     * hides its column at another width: the two have to agree, or between them
+     * there is neither a column nor a way to open the sheet.
+     */
+    mobileQuery?: string;
   }>(),
   {
     defaultOpen: !defaultDocument?.cookie.includes(
       `${SIDEBAR_COOKIE_NAME}=false`
     ),
-    open: undefined
+    open: undefined,
+    mobileQuery: '(max-width: 768px)'
   }
 );
 
@@ -30,8 +37,14 @@ const emits = defineEmits<{
   'update:open': [open: boolean];
 }>();
 
-const isMobile = useMediaQuery('(max-width: 768px)');
+const isMobile = useMediaQuery(() => props.mobileQuery);
 const openMobile = ref(false);
+
+// A window widened past the breakpoint has no sheet left to show: closed, so
+// it does not reappear the moment the window narrows again.
+watch(isMobile, (mobile) => {
+  if (!mobile) openMobile.value = false;
+});
 
 const open = useVModel(props, 'open', emits, {
   defaultValue: props.defaultOpen ?? false,
