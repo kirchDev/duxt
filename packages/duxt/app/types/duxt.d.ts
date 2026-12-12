@@ -224,6 +224,8 @@ declare global {
     releases?: {
       select: 'all' | 'minor' | 'major' | 'line';
       prereleases?: boolean;
+      /** Earliest version to discover, inclusive (for example `v0.10.0`). */
+      min?: string;
       /**
        * The label, and so the URL segment, of each line, with `{line}` for
        * `2` or `0.6`. `'{line}.x'` under `line`; the tag under `minor` and
@@ -233,9 +235,8 @@ declare global {
     };
     /**
      * The one package whose tags this source publishes, in a repository that
-     * tags `<component>@vX.Y.Z` — `'duxt'` reads `duxt@v0.4.0` and ignores
-     * `duxt-typesense@v0.1.0`. Applies to `latest` and `releases`; plain
-     * `vX.Y.Z` tags still count.
+     * tags `<component>@vX.Y.Z` or `<component>-vX.Y.Z`. Applies to `latest`
+     * and `releases`; plain `vX.Y.Z` tags still count.
      */
     tagComponent?: string | readonly string[];
     /**
