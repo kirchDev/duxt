@@ -29,6 +29,7 @@ interface RunContext {
 }
 
 interface Step {
+  if?: string;
   uses?: string;
   name?: string;
   run?: string;
@@ -260,6 +261,35 @@ describe('deploy time limit', () => {
   it('stops a stuck upload as well', () => {
     expect(publish()['timeout-minutes']).toBeGreaterThan(0);
     expect(publish()['timeout-minutes']).toBeLessThanOrEqual(30);
+  });
+});
+
+describe('deploy OG image cache', () => {
+  it('keeps new images from a finished Nitro build when artifact validation fails', () => {
+    const steps = build().steps;
+    const restore = steps.find(
+      (step) =>
+        step.uses?.startsWith('actions/cache/restore@') &&
+        step.name === 'Restore the rendered OG images'
+    );
+    const save = steps.find((step) =>
+      step.uses?.startsWith('actions/cache/save@')
+    );
+
+    expect(restore?.id).toBe('og-restore');
+    expect(save?.with).toEqual({
+      key: '${{ steps.og.outputs.key }}',
+      path: '${{ steps.og.outputs.path }}'
+    });
+    expect(save?.if?.trim().split(/\s*&&\s*/)).toEqual([
+      '!cancelled()',
+      "steps.og-restore.outputs.cache-hit != 'true'",
+      'steps.og-report.outputs.rendered > 0',
+      "hashFiles('apps/www/.output/nitro.json') != ''"
+    ]);
+    expect(steps.indexOf(save!)).toBeGreaterThan(
+      steps.findIndex((step) => step.id === 'og-report')
+    );
   });
 });
 

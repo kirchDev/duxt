@@ -128,6 +128,29 @@ test('a worker route written into the artifact is reported', () => {
   expect(findings).toHaveLength(1);
 });
 
+test('a section redirect with a static payload is reported', () => {
+  const findings = verifyDeploymentRoutes([
+    ...matchingArtifact(),
+    'getting-started/_payload.json'
+  ]);
+
+  expect(findings).toHaveLength(1);
+  expect(findings[0]).toContain('/{section}');
+});
+
+test.runIf(process.env.DUXT_DOCS_RELEASES !== 'few')(
+  'a localized release alias with prerendered assets is reported',
+  () => {
+    const findings = verifyDeploymentRoutes([
+      ...matchingArtifact(),
+      'de-DE/v0.15.0/discovery/ai/_payload.json'
+    ]);
+
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toContain('/{release-tag}/**');
+  }
+);
+
 test('an asset route missing from the artifact is reported', () => {
   const anchor = DEPLOYMENT_ROUTES.find((entry) => entry.delivery === 'asset')!;
   const findings = verifyDeploymentRoutes(
@@ -313,7 +336,7 @@ test('a bundle with no manifest in it fails open', () => {
 
 test('the classification carries the handler each row accounts for', () => {
   for (const entry of DEPLOYMENT_ROUTES) {
-    if (entry.route === '/{page}.md' || entry.route === '/{section}')
+    if (['/{page}.md', '/{section}', '/{release-tag}/**'].includes(entry.route))
       expect(entry.handlers).toEqual([]);
     else expect(entry.handlers.length).toBeGreaterThan(0);
   }
