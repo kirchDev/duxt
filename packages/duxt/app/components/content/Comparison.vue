@@ -236,7 +236,7 @@ onBeforeUnmount(() => cancelAnimationFrame(pending));
                   <th
                     v-for="(cell, column) in table.head"
                     :key="column"
-                    class="pt-3 pb-2.5 text-sm font-medium [&_a]:no-underline [&_a:has(img)]:inline-flex [&_a:has(img)]:items-center"
+                    class="pt-3 pb-2.5 text-sm font-medium text-balance wrap-break-word whitespace-normal [&_a]:no-underline [&_a:has(img)]:inline-flex [&_a:has(img)]:items-center"
                     :class="[
                       column === 0 && feature,
                       column === highlighted && frameHead,
