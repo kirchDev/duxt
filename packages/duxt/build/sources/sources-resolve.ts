@@ -65,9 +65,9 @@ export interface DuxtSource {
    * A release-please monorepo tags every published package on its own —
    * `duxt@v0.4.0` beside `duxt-typesense@v0.1.0` — so "the newest tag" means
    * nothing until it says whose. Naming a component restricts `latest` and
-   * `releases` to that package's `<component>@…` tags. Plain `vX.Y.Z` tags
-   * still count: they are the history from before the repository adopted
-   * component tags, and dropping them would unpublish every earlier release.
+   * `releases` to that package's `<component>@vX.Y.Z` or `<component>-vX.Y.Z`
+   * tags. Plain `vX.Y.Z` tags still count: they are the history from before
+   * the repository adopted component tags.
    *
    * Unset, every tag that reads as a version is a candidate, prefixed or not.
    *
@@ -955,37 +955,37 @@ export interface DuxtVersionTag {
 /**
  * Read a tag as a version, or answer `undefined` for anything that is not one.
  *
- * TWO SHAPES, because release tooling writes two. A single-package repository
- * tags `v1.2.3`; a release-please monorepo tags `<component>@v1.2.3`, one
- * component per published package. Everything that orders or selects releases
- * reads a tag through this one function, so `latest`, release discovery and
- * the switcher's order cannot disagree about which tags are versions — the
- * drift that would let a site's `latest` stay on the last plain tag, silently,
- * after the first component tag was cut.
+ * Read plain tags and component tags such as `sdk@v1.2.3` and `sdk-v1.2.3`.
+ * `latest`, release discovery and the switcher all use this parser.
  *
  * The component is everything before the LAST `@`, so a scoped package name
  * (`@acme/sdk@v1.0.0`) keeps its own.
  *
- * SPLIT BY INDEX, NOT BY ONE PATTERN. A tag name is input from whatever
- * repository a site points at, and a single expression with a component and a
- * pre-release that could each take the other's `@` gave the engine overlapping
- * ways to split one string — CodeQL's js/polynomial-redos. Cutting at the last
- * `@` first leaves the pattern nothing to choose between, and the pre-release
- * keeps to semver's own characters, so an `@` after the version makes the tag
- * not a version rather than part of its pre-release.
+ * Find the component separator before matching the version. A single pattern
+ * with overlapping component and pre-release captures can backtrack across
+ * an untrusted tag name (CodeQL's js/polynomial-redos).
  */
 export function parseVersionTag(value: string): DuxtVersionTag | undefined {
   const tag = value.trim();
-  const at = tag.lastIndexOf('@');
-  if (at === 0) return undefined;
+  const versionPattern = /^(v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.+-]+))?)$/;
+  let separator = tag.lastIndexOf('@');
+  let match =
+    separator === 0 ? null : versionPattern.exec(tag.slice(separator + 1));
 
-  const match = /^(v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.+-]+))?)$/.exec(
-    tag.slice(at + 1)
-  );
+  if (!match) {
+    // A version can only start in the trailing run of version characters.
+    // The first complete version core there keeps any later `-v` in its pre-release.
+    const tail = tag.split(/[^0-9A-Za-z.+-]/).at(-1)!;
+    const dash = tail.search(/-v\d+\.\d+\.\d+(?=-|$)/);
+    if (dash === -1) return undefined;
+    separator = tag.length - tail.length + dash;
+    if (separator === 0) return undefined;
+    match = versionPattern.exec(tag.slice(separator + 1));
+  }
   if (!match) return undefined;
 
   return {
-    component: at > 0 ? tag.slice(0, at) : undefined,
+    component: separator > 0 ? tag.slice(0, separator) : undefined,
     version: match[1]!,
     numbers: [Number(match[2]), Number(match[3]), Number(match[4])],
     pre: match[5]

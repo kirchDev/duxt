@@ -233,9 +233,8 @@ declare global {
     };
     /**
      * The one package whose tags this source publishes, in a repository that
-     * tags `<component>@vX.Y.Z` — `'duxt'` reads `duxt@v0.4.0` and ignores
-     * `duxt-typesense@v0.1.0`. Applies to `latest` and `releases`; plain
-     * `vX.Y.Z` tags still count.
+     * tags `<component>@vX.Y.Z` or `<component>-vX.Y.Z`. Applies to `latest`
+     * and `releases`; plain `vX.Y.Z` tags still count.
      */
     tagComponent?: string | readonly string[];
     /**
