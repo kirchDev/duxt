@@ -36,6 +36,30 @@ describe('resolveSources', () => {
     expect(resolved[0]!.prefix).toBe('');
   });
 
+  it('carries root links to each resolved ref and locale of their source', () => {
+    const rootLinks = ['/demo', '/demo/wiki'];
+    const resolved = resolveSources([
+      {
+        repo: 'acme/docs',
+        refs: [{ tag: 'v1.0.0' }, { tag: 'v0.9.0' }],
+        locales: ['en', 'de'],
+        rootLinks
+      },
+      { repo: 'acme/docs', refs: ['main'], locales: ['en', 'de'] }
+    ]);
+
+    expect(
+      resolved.map(({ ref, locale, rootLinks }) => [ref, locale, rootLinks])
+    ).toEqual([
+      ['v1.0.0', 'en', rootLinks],
+      ['v1.0.0', 'de', rootLinks],
+      ['v0.9.0', 'en', rootLinks],
+      ['v0.9.0', 'de', rootLinks],
+      ['main', 'en', undefined],
+      ['main', 'de', undefined]
+    ]);
+  });
+
   it('prefixes every version except the default once there are several', () => {
     const resolved = resolveSources([
       { repo: 'acme/docs', path: 'docs', refs: ['main', 'v1.x', 'v2.x'] }
