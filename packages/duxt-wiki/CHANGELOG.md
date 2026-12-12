@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.21.0](https://github.com/kirchDev/duxt/compare/duxt-wiki@v0.15.0...duxt-wiki@v0.21.0) (2026-12-12)
+
+### Bug Fixes
+
+- **config:** make resolved config types deeply readonly ([3cc617b](https://github.com/kirchDev/duxt/commit/3cc617b6b283221e32e603346ff39a918e8804ed))
+
 ## [v0.15.0](https://github.com/kirchDev/duxt/compare/duxt-wiki@v0.14.2...duxt-wiki@v0.15.0) (2026-12-07)
 
 ### Breaking Changes

@@ -1,5 +1,29 @@
 # Changelog
 
+## [v0.21.0](https://github.com/kirchDev/duxt/compare/duxt@v0.20.1...duxt@v0.21.0) (2026-12-12)
+
+### Features
+
+- **seo:** draw the social card in the site's brand ([80ddf6c](https://github.com/kirchDev/duxt/commit/80ddf6cc563a1aaeacdb5ac586fda91163c1a957))
+- **comparison:** join sectioned tables under one sticky header ([70a6bde](https://github.com/kirchDev/duxt/commit/70a6bdebec693962acc385d2a56c23c120913b45))
+- **navigation:** widen the sidebar column and tighten its spacing ([58dd0dd](https://github.com/kirchDev/duxt/commit/58dd0dd6c62dfafc6325ba33c80e3fc48ee2d968))
+- **navigation:** open the menu and the page outline as sidebars ([9e5f36a](https://github.com/kirchDev/duxt/commit/9e5f36af982be12ce00048a0a675c0455074713a))
+- **navigation:** show lifecycle badges in the version menu ([c28e5b0](https://github.com/kirchDev/duxt/commit/c28e5b063fd3884c4fa132059e80bb0df6bec8cb))
+
+### Bug Fixes
+
+- **navigation:** let release lines keep the ref they are ordered by ([85e711e](https://github.com/kirchDev/duxt/commit/85e711e041573e435617c51eedcdd3afe94ede21))
+- **config:** make resolved config types deeply readonly ([3cc617b](https://github.com/kirchDev/duxt/commit/3cc617b6b283221e32e603346ff39a918e8804ed))
+- **checks:** assert against the full static export log ([ce52d73](https://github.com/kirchDev/duxt/commit/ce52d73330eefbeda01e7c04c3af26de669d8d3d))
+- **config:** share immutable app config snapshots ([50724a2](https://github.com/kirchDev/duxt/commit/50724a2fc3b88a4a34bbc8358bba807661cb0541))
+- **prerender:** merge the app config once per server render (#348) ([9616c1f](https://github.com/kirchDev/duxt/commit/9616c1fde9b55c040addba5c688a59b04e7fb05b))
+- **layout:** centre the page block inside a set container width ([3768345](https://github.com/kirchDev/duxt/commit/3768345763a1f32800ebdcf72811698135f3b8c1))
+- **comparison:** give every comparison group the same shape ([1ce736d](https://github.com/kirchDev/duxt/commit/1ce736db7c728c25a4ea05a3c45dad57923e1897))
+- **navigation:** keep the scroll position when a page is reloaded ([61a743c](https://github.com/kirchDev/duxt/commit/61a743c794530a665092c74fa88931f066eea49e))
+- **comparison:** draw the answer marks in full colour in dark mode ([eefcb9a](https://github.com/kirchDev/duxt/commit/eefcb9ad22400d4cb2df0d48263be575d7c8347d))
+- **comparison:** keep both sidebars beside the comparison page ([19f8449](https://github.com/kirchDev/duxt/commit/19f8449318ac902122d6e5deea85edc4bfe4131e))
+- **navigation:** sort release lines by tag and name the default version ([8773678](https://github.com/kirchDev/duxt/commit/87736786bb295a776274586eea6ab88c5f491e37))
+
 ## [v0.20.1](https://github.com/kirchDev/duxt/compare/duxt@v0.20.0...duxt@v0.20.1) (2026-12-12)
 
 ### Bug Fixes
