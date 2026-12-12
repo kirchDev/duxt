@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { report } from '../build/cli/validate-report';
+import { linkWarnings, report } from '../build/cli/validate-report';
 
 const page = (over: Partial<Parameters<typeof report>[1][number]>) => ({
   collection: 'docs',
@@ -10,6 +10,26 @@ const page = (over: Partial<Parameters<typeof report>[1][number]>) => ({
   anchors: new Set<string>(),
   links: [] as { href: string }[],
   ...over
+});
+
+it('validates a configured root link from a prefixed source at the site root', () => {
+  const archive = { collection: 'docs_archive', prefix: '/v1' };
+  const demo = { collection: 'docs_demo', prefix: '/demo' };
+  const pages = [
+    page({
+      collection: archive.collection,
+      path: '/v1/guide',
+      links: [{ href: '/demo' }]
+    }),
+    page({ collection: demo.collection, path: '/demo' })
+  ];
+
+  expect(linkWarnings([archive, demo], pages)).toEqual([
+    '"docs/guide.md" links to "/v1/demo", which no page serves.'
+  ]);
+  expect(
+    linkWarnings([{ ...archive, rootLinks: ['/demo'] }, demo], pages)
+  ).toEqual([]);
 });
 
 describe('report', () => {

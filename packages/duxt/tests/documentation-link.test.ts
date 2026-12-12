@@ -21,4 +21,17 @@ describe('resolveDocumentationPath', () => {
       '/reference/openapi'
     );
   });
+
+  it('resolves configured legacy links from the site root', () => {
+    const rootLinks = ['/demo', '/demo/wiki'];
+    expect(resolveDocumentationPath('/demo', '/0.15.x', rootLinks)).toBe(
+      '/demo'
+    );
+    expect(resolveDocumentationPath('/demo/wiki', '/0.13.x', rootLinks)).toBe(
+      '/demo/wiki'
+    );
+    expect(resolveDocumentationPath('/demo/other', '/0.13.x', rootLinks)).toBe(
+      '/0.13.x/demo/other'
+    );
+  });
 });
