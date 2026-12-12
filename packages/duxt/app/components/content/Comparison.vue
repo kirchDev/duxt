@@ -118,6 +118,12 @@ const groups = (): Group[] => {
   return out;
 };
 
+/** How many products the first table names, held to the widths CSS knows. */
+const products = () => {
+  const first = groups().find((group) => group.table)?.table;
+  return first ? Math.min(Math.max(first.head.length - 1, 3), 11) : undefined;
+};
+
 /** Every row group of a table, the band of its part on the first. */
 const bodies = (parts: Part[]) =>
   parts.flatMap(({ heading, sections }) =>
@@ -186,12 +192,27 @@ onBeforeUnmount(() => cancelAnimationFrame(pending));
 </script>
 
 <template>
-  <div ref="root" data-duxt-comparison>
+  <!-- The products of its first table, for the heading above it to take the
+       table's width (`duxt.css`). -->
+  <div
+    ref="root"
+    data-duxt-comparison
+    :data-duxt-comparison-products="products()"
+  >
     <template
       v-for="({ node, table, highlighted, parts }, at) in groups()"
       :key="at"
     >
-      <div v-if="table" data-duxt-comparison-group class="relative mt-10">
+      <!-- AS WIDE AS ITS PRODUCTS NEED, between the reading measure and the
+           whole width the page gives it. Three products in a table as wide as
+           the screen stood an arm's length apart; a table never narrower than
+           the prose keeps it lined up with the text around it. -->
+      <div
+        v-if="table"
+        data-duxt-comparison-group
+        class="relative mx-auto mt-10 w-full max-w-[max(var(--container-3xl),calc(15rem+var(--duxt-comparison-products)*9rem))]"
+        :style="{ '--duxt-comparison-products': table.head.length - 1 }"
+      >
         <!-- The header the reader sees. Inert, so that its links are not a
              second stop for the keyboard; the padding keeps the rows that
              scroll under it clear of the site header. -->
