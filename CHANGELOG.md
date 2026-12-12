@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.22.0](https://github.com/kirchDev/duxt/compare/duxt@v0.21.2...duxt@v0.22.0) (2026-12-12)
+
+### Features
+
+- **sources:** read <name>-vX.Y.Z tags and publish releases from a minimum version (#378) ([4911ad6](https://github.com/kirchDev/duxt/commit/4911ad65b16191de45ee764172bfca6d294903ad))
+
 ## [v0.21.2](https://github.com/kirchDev/duxt/compare/duxt@v0.21.1...duxt@v0.21.2) (2026-12-12)
 
 - Version bump without user facing changes.
