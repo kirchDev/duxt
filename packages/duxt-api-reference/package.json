@@ -1,7 +1,7 @@
 {
   "$schema": "https://www.schemastore.org/package.json",
   "name": "@kirchdev/duxt-api-reference",
-  "version": "0.15.0",
+  "version": "0.21.0",
   "description": "API reference for duxt: OpenAPI documents and Bruno collections as pages, with a try-it client and request samples.",
   "keywords": [
     "bruno",
