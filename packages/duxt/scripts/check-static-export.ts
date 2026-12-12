@@ -12,6 +12,7 @@ import {
 import { createServer } from 'node:net';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { JSDOM } from 'jsdom';
 import {
   browserPath,
   hydrated,
@@ -213,6 +214,10 @@ function sitePath(href: string): string | undefined {
 const machineFile = (path: string) =>
   path.endsWith('.md') || ROOT_FILES.includes(path);
 
+function headingText(html: string): string | undefined {
+  return JSDOM.fragment(html).querySelector('h1')?.textContent?.trim();
+}
+
 function checkFeed(
   dir: string,
   strategy: string,
@@ -252,9 +257,8 @@ function checkFeed(
         `${CHECK}: ${strategy} permalink GUID for ${link}`
       );
       const html = readFileSync(join(dir, path, 'index.html'), 'utf8');
-      const heading = /<h1\b[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1];
       assert.equal(
-        heading?.trim(),
+        headingText(html),
         title,
         `${CHECK}: ${strategy} ${link} does not render ${title}.`
       );
@@ -471,7 +475,7 @@ try {
     join(exported, 'de-DE/guide/index.html'),
     'utf8'
   );
-  assert.match(translatedGuide, /<h1[^>]*>Deutsches Handbuch<\/h1>/);
+  assert.equal(headingText(translatedGuide), 'Deutsches Handbuch');
   const written = files(exported);
   assert.deepEqual(
     written.filter((url) => url.endsWith('.md')).toSorted(),
