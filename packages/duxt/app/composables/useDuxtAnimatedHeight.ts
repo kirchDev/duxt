@@ -22,18 +22,15 @@
  */
 
 /**
- * The step the height moves in — a line of code plus its leading.
+ * THE HEIGHT IS THE CONTENT'S, to the pixel.
  *
- * A threshold on the CHANGE was the first attempt and it still jumped: below it
- * the box snapped, above it the box slid, and a reader switching tabs got both.
- * A grid removes the small changes instead of deciding what to do about them. A
- * reflow of two pixels lands on the same step and is not a height change at
- * all; a different file is at least one step away and always animates.
- *
- * The buffer it adds is never more than a line's worth of space under the last
- * line.
+ * It once moved on a grid of 24px, so that a reflow of two pixels landed on the
+ * same step and did not count as a change. That also left up to a line's worth
+ * of empty box under the last line: a one-line command, 52px tall, stood in a
+ * block of 72. A small change now animates like a large one, over the same
+ * 300ms, which a reader does not see as a jump; the settle window below is what
+ * keeps the steps on the way to a new file from being followed.
  */
-const HEIGHT_STEP = 24;
 
 /**
  * How long a measurement has to hold still before it counts.
@@ -62,10 +59,9 @@ export function useDuxtAnimatedHeight(
     // has to include what that border takes; the content's height does not.
     const borderHeight = box.offsetHeight - box.clientHeight;
 
-    const step = (height: number) =>
-      Math.ceil((height + borderHeight) / HEIGHT_STEP) * HEIGHT_STEP;
+    const boxHeight = (height: number) => Math.ceil(height + borderHeight);
 
-    let last = step(content.offsetHeight);
+    let last = boxHeight(content.offsetHeight);
 
     // PIN THE STARTING HEIGHT, without animating to it.
     //
@@ -82,7 +78,7 @@ export function useDuxtAnimatedHeight(
     let settle: ReturnType<typeof setTimeout> | undefined;
 
     const observer = new ResizeObserver(() => {
-      const next = step(content.offsetHeight);
+      const next = boxHeight(content.offsetHeight);
       if (next === last) return;
 
       // NOTHING FADES. The content used to be hidden while the box travelled and
@@ -104,7 +100,7 @@ export function useDuxtAnimatedHeight(
       // animation, from the height before the click to the height after it.
       clearTimeout(settle);
       settle = setTimeout(() => {
-        const settled = step(content.offsetHeight);
+        const settled = boxHeight(content.offsetHeight);
 
         if (settled !== last) {
           last = settled;
