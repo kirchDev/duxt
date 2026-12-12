@@ -120,7 +120,7 @@ const { options: editions } = useDuxtEdition();
 // search in those cases.
 const sidebarHead = inject(duxtSidebarHeadKey, ref(false));
 
-// Shared, so the context bar can open the sheet on the reader's scope.
+// Shared, so a control outside the header can open the sheet.
 const { open: sheetOpen, atScope } = useDuxtSheet();
 const route = useRoute();
 
@@ -135,9 +135,9 @@ watch(
   }
 );
 
-// One tree instead of two lists: the sections become children of the entry
-// that stands for the documentation. See `buildSheetNavigation`. Without the
-// sections the edition being read does not have — see `sectionsInEdition`.
+// The navbar entries as links, plus only the sections no entry stands for —
+// see `buildSheetNavigation`. Without the sections the edition being read does
+// not have — see `sectionsInEdition`.
 const sheet = computed(() =>
   buildSheetNavigation(
     duxt.navigation,
@@ -237,16 +237,13 @@ function current(to?: string) {
                  scope — version and tree — as a level of its own. On a phone
                  the sidebar is hidden, so without this none of it is
                  reachable. -->
-            <!-- Picker mode opens on the site's top level, the reader's scope one
-                 step in; the context bar opens it on that step directly. Groups
-                 mode opens on the tree, the site's navigation below it (#197). -->
+            <!-- Picker mode opens on the reader's scope where the page has one,
+                 the site's top level one step back; elsewhere on the top level.
+                 Groups mode opens on the tree, the site's navigation below it
+                 (#197). -->
             <DuxtSheetDrill
               ref="sheetLevels"
-              :scope="
-                atScope && mode === 'picker' && scopeLabel
-                  ? scopeLink
-                  : undefined
-              "
+              :scope="mode === 'picker' && scopeLabel ? scopeLink : undefined"
             >
               <template v-if="scopeLabel && mode === 'groups'">
                 <DuxtSheetScope

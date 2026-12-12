@@ -1,4 +1,9 @@
 import { contentCacheFile, readContentCacheAt } from '../content/content-cache';
+import {
+  readSectionRouting,
+  sectionTargetsByCollection,
+  type SectionRouting
+} from '../content/section-routing';
 import { readDuxtSiteBuildConfig } from '../config/duxt-app-config';
 import { duxtManifest, duxtSectionTypes } from '../sections/sections-resolve';
 import { readSectionReports } from '../sections/section-reports';
@@ -33,6 +38,7 @@ import { readReportNotes, type DuxtReportNotes } from './report-notes';
 export interface DuxtReportOptions {
   /** The site being reported on — where `app.config.ts` and `.data/` live. */
   rootDir?: string;
+  sectionRouting?: SectionRouting;
 }
 
 export interface DuxtReport {
@@ -76,8 +82,15 @@ export async function duxtReport(
     contentCacheFile(rootDir),
     sources.map((source) => source.collection)
   );
+  const sectionTargets = sectionTargetsByCollection(
+    options.sectionRouting ?? readSectionRouting(rootDir),
+    sources
+  );
+  const documents = cached?.filter(
+    (page) => !sectionTargets.get(page.collection)?.[page.path]
+  );
 
-  const pages = cached?.map((entry) => {
+  const pages = documents?.map((entry) => {
     const collected: Collected = {
       anchors: new Set<string>(),
       links: [],
@@ -122,7 +135,11 @@ export async function duxtReport(
 
   const additionalNotes = cached ? readReportNotes(rootDir, cached) : undefined;
   const findings = pages
-    ? report(sources, pages)
+    ? report(
+        sources,
+        pages,
+        (collection) => sectionTargets.get(collection) ?? {}
+      )
     : { errors: [], warnings: [], notes: [] };
   findings.warnings.push(...(additionalNotes?.warnings ?? []));
   return {

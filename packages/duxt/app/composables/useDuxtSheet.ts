@@ -1,11 +1,12 @@
 /**
  * The mobile sheet's open state, shared so a control outside the header can
- * open it (#197): the context bar under the header opens it on the reader's
- * scope — the section's level with its version and tree — rather than on the
- * site's top level the burger opens.
+ * open it. On a page with a scope the sheet opens on it — the section's level
+ * with its version and tree — with the site's top level one step back; the
+ * burger and `openScope()` therefore land in the same place, and `atScope` is
+ * kept for callers that set it.
  *
- * `useState`, so the header and the bar read one value; both start closed on
- * the server, so nothing about it reaches the rendered HTML.
+ * `useState`, so the header and any other control read one value; both start
+ * closed on the server, so nothing about it reaches the rendered HTML.
  */
 export function useDuxtSheet() {
   const open = useState('duxt-sheet-open', () => false);

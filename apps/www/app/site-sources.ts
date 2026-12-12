@@ -36,11 +36,7 @@ const OFFLINE = process.env.DUXT_OFFLINE === '1';
 /** The version a release tag is shown and addressed as: `duxt@v0.15.0` → `v0.15.0`. */
 const offlineEditionVersion = (tag: string) => tag.slice(tag.indexOf('@') + 1);
 
-// This repository's documentation at its release lines and the unreleased
-// branch. `repo` deliberately makes Content fetch each ref: a versioned source
-// cannot read several revisions from this checkout.
 const DUXT_DOCS = {
-  repo: 'kirchDev/duxt',
   path: 'docs',
   // What the search captions call this source. Without it the fallback
   // is `title` above, which says "duxt" — the SITE. These are its
@@ -54,11 +50,17 @@ const DUXT_DOCS = {
     fr: 'Documentation duxt',
     pt: 'Documentação do duxt'
   },
-  statusDefaults: {
-    latest: 'current',
-    branch: 'upcoming',
-    tag: 'deprecated'
-  },
+  // Both Portuguese locales use `docs/pt/`. English (UK) is the original
+  // tree at `docs/`, also used as the fallback for English (US).
+  locales: ['en-GB', 'de', 'es', 'fr', 'pt']
+} satisfies DuxtSourceInput;
+
+const DUXT_DOCS_RELEASES = {
+  ...DUXT_DOCS,
+  repo: 'kirchDev/duxt',
+  // Historical tags use bare links to the separately versioned demo.
+  rootLinks: ['/demo', '/demo/wiki'],
+  statusDefaults: { latest: 'current', tag: 'deprecated' },
   // This repository tags each published package on its own — `duxt@v0.10.0`
   // beside `duxt-typesense@v0.10.0` — so `latest` and the release selection
   // have to say whose tags they mean. The three are one family on a linked
@@ -70,24 +72,14 @@ const DUXT_DOCS = {
   ...(process.env.DUXT_DOCS_RELEASES === 'few'
     ? {
         refs: [
-          { branch: 'main' },
           { tag: 'latest', default: true },
           ...FEW_RELEASES.map((tag) => ({ tag, locales: ['en-GB', 'de'] }))
         ]
       }
     : {
-        releases: { select: 'minor' as const },
-        refs: [{ branch: 'main' }, { tag: 'latest', default: true }]
+        releases: { select: 'line' as const },
+        refs: [{ tag: 'latest', default: true }]
       }),
-
-  // FOUR languages over one tree, named by LANGUAGE rather than locale.
-  // `docs/pt/` serves both `pt-PT` and `pt-BR`, and `en-US` reads the
-  // original through `fallbackLocale` — the same rule the locale FILES in
-  // nuxt.config already follow, so seven locales need four folders.
-  //
-  // `en-GB` is the tree in `docs/` itself and takes no folder of its own,
-  // which keeps every URL this site already serves where it is.
-  locales: ['en-GB', 'de', 'es', 'fr', 'pt'],
 
   // An artefact that is not Markdown, published as pages of the site.
   //
@@ -125,27 +117,23 @@ const DUXT_DOCS = {
  */
 const DUXT_DOCS_OFFLINE: DuxtSourceInput[] = [
   {
-    path: DUXT_DOCS.path,
-    name: DUXT_DOCS.name,
-    locales: DUXT_DOCS.locales,
-    generated: DUXT_DOCS.generated,
+    ...DUXT_DOCS,
+    generated: DUXT_DOCS_RELEASES.generated,
     version: `v${layerVersion}`,
     default: true,
     origin: { repo: 'kirchDev/duxt', ref: 'main' }
   },
   {
-    path: DUXT_DOCS.path,
-    name: DUXT_DOCS.name,
-    locales: DUXT_DOCS.locales,
+    ...DUXT_DOCS,
     version: 'main',
     status: 'upcoming',
     origin: { repo: 'kirchDev/duxt', ref: 'main' }
   },
   ...FEW_RELEASES.map((tag) => ({
+    ...DUXT_DOCS,
     // Where `scripts/offline-editions.ts` unpacks the tag.
     path: `apps/www/.data/offline-editions/${offlineEditionVersion(tag)}/docs`,
-    name: DUXT_DOCS.name,
-    locales: DUXT_DOCS.locales,
+    rootLinks: DUXT_DOCS_RELEASES.rootLinks,
     version: offlineEditionVersion(tag),
     status: 'deprecated' as const,
     // Unpacked files have no commits of their own to read.
@@ -157,7 +145,7 @@ const DUXT_DOCS_OFFLINE: DuxtSourceInput[] = [
 /**
  * IN `nuxt dev`, THE `main` EDITION IS THIS CHECKOUT.
  *
- * Every edition of `DUXT_DOCS` is downloaded — released editions from their
+ * In production every edition is downloaded — released editions from their
  * tags, `main` from the branch on GitHub — so an edit to `docs/` changed nothing
  * a dev server showed: the page was the pushed branch, and the working tree was
  * read by no collection at all.
@@ -180,24 +168,21 @@ const DUXT_DOCS_OFFLINE: DuxtSourceInput[] = [
  */
 const DUXT_DOCS_EDITIONS: DuxtSourceInput[] = OFFLINE
   ? DUXT_DOCS_OFFLINE
-  : process.env.NODE_ENV === 'development'
-    ? [
-        {
-          ...DUXT_DOCS,
-          refs: DUXT_DOCS.refs.filter(
-            (ref) => !('branch' in ref && ref.branch === 'main')
-          )
-        },
-        {
-          path: DUXT_DOCS.path,
-          name: DUXT_DOCS.name,
-          locales: DUXT_DOCS.locales,
-          version: 'main',
-          status: 'upcoming',
-          origin: { repo: 'kirchDev/duxt', ref: 'main' }
-        }
-      ]
-    : [DUXT_DOCS];
+  : [
+      DUXT_DOCS_RELEASES,
+      process.env.NODE_ENV === 'development'
+        ? {
+            ...DUXT_DOCS,
+            version: 'main',
+            status: 'upcoming',
+            origin: { repo: DUXT_DOCS_RELEASES.repo, ref: 'main' }
+          }
+        : {
+            ...DUXT_DOCS,
+            repo: DUXT_DOCS_RELEASES.repo,
+            refs: [{ branch: 'main', status: 'upcoming' }]
+          }
+    ];
 
 /**
  * THE CHECKOUT, AS AN EDITION OF ITS OWN — in the build the checks read, never
@@ -220,9 +205,7 @@ const DUXT_DOCS_CHECKOUT: DuxtSourceInput[] =
   process.env.NODE_ENV !== 'development'
     ? [
         {
-          path: DUXT_DOCS.path,
-          name: DUXT_DOCS.name,
-          locales: DUXT_DOCS.locales,
+          ...DUXT_DOCS,
           version: 'checkout',
           status: 'upcoming',
           origin: { repo: 'kirchDev/duxt', ref: 'main' }

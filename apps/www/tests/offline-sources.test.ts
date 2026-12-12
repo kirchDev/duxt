@@ -43,13 +43,16 @@ const remote = (sources: Source[]) =>
 const documentation = (sources: Source[]) =>
   sources
     .filter((source) => !source.slug)
-    .map(({ path, version, status, default: isDefault, history }) => ({
-      path,
-      version,
-      status,
-      default: isDefault,
-      history
-    }));
+    .map(
+      ({ path, version, status, default: isDefault, history, rootLinks }) => ({
+        path,
+        version,
+        status,
+        default: isDefault,
+        history,
+        rootLinks
+      })
+    );
 
 it('reads every source off this disk under the offline switch', async () => {
   const offline = await sourcesFor({
@@ -66,13 +69,15 @@ it('reads every source off this disk under the offline switch', async () => {
       path: 'apps/www/.data/offline-editions/v0.15.0/docs',
       version: 'v0.15.0',
       status: 'deprecated',
-      history: false
+      history: false,
+      rootLinks: ['/demo', '/demo/wiki']
     },
     {
       path: 'apps/www/.data/offline-editions/v0.5.0/docs',
       version: 'v0.5.0',
       status: 'deprecated',
-      history: false
+      history: false,
+      rootLinks: ['/demo', '/demo/wiki']
     },
     { path: 'docs', version: 'checkout', status: 'upcoming' }
   ]);
@@ -98,9 +103,23 @@ it('keeps the release pages on the default edition offline', async () => {
 });
 
 it('downloads its editions and the provider reference without the switch', async () => {
-  for (const env of [{}, { DUXT_OFFLINE: '0' }, { DUXT_DOCS_RELEASES: 'few' }])
+  for (const env of [
+    {},
+    { DUXT_OFFLINE: '0' },
+    { DUXT_DOCS_RELEASES: 'few' }
+  ]) {
+    const sources = remote(await sourcesFor(env));
     expect(
-      remote(await sourcesFor(env)).map((source) => source.repo),
+      sources.map((source) => source.repo),
       JSON.stringify(env)
-    ).toEqual(['kirchDev/duxt', 'kirchDev/terraform-provider-linear']);
+    ).toEqual([
+      'kirchDev/duxt',
+      'kirchDev/duxt',
+      'kirchDev/terraform-provider-linear'
+    ]);
+    const [releases, main] = sources;
+    expect(releases!.rootLinks).toEqual(['/demo', '/demo/wiki']);
+    expect(main!.refs).toEqual([{ branch: 'main', status: 'upcoming' }]);
+    expect(main!.rootLinks).toBeUndefined();
+  }
 });

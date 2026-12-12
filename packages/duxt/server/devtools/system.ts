@@ -156,7 +156,10 @@ export function redirectsPanel(): string {
   const rules = config.nitro?.routeRules;
   if (!rules) return renderRedirects();
 
-  const ours = new Set(redirectTables.redirects);
+  const ours = new Set([
+    ...redirectTables.redirects,
+    ...Object.keys(redirectTables.sectionTargets)
+  ]);
 
   const redirects: RedirectRule[] = Object.entries(rules)
     .filter(([, rule]) => rule?.redirect)

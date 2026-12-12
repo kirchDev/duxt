@@ -1,3 +1,8 @@
+import { spawnSync } from 'node:child_process';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { expect, test } from 'vitest';
 import {
   DEPLOYMENT_ROUTES,
@@ -75,6 +80,47 @@ test('an artifact that matches the table reports nothing', () => {
   expect(verifyDeploymentRoutes(matchingArtifact())).toEqual([]);
 });
 
+test('only a small Worker entry that defers loading Nitro passes', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'duxt-worker-entry-'));
+  // Use the native ESM loader, just as the Cloudflare build check does.
+  const check = (entry: string) =>
+    spawnSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '--eval',
+        'const { verifyWorkerEntry } = await import(process.argv[1]); await verifyWorkerEntry(new URL(process.argv[2]));',
+        new URL('../scripts/check-routes.ts', import.meta.url).href,
+        pathToFileURL(entry).href
+      ],
+      { encoding: 'utf8' }
+    );
+  try {
+    const eager = join(dir, 'eager.mjs');
+    const lazy = join(dir, 'lazy.mjs');
+    const inlined = join(dir, 'inlined.mjs');
+    const handler =
+      "export default { fetch() { return import('./nitro.mjs') } };";
+    await Promise.all([
+      writeFile(join(dir, 'nitro.mjs'), 'export default {};'),
+      writeFile(eager, `import './nitro.mjs';\n${handler}`),
+      writeFile(lazy, handler),
+      writeFile(inlined, handler + ' '.repeat(4096))
+    ]);
+
+    const eagerResult = check(eager);
+    expect(eagerResult.status).toBe(1);
+    expect(eagerResult.stderr).toContain('eagerly imports ./nitro.mjs');
+    const lazyResult = check(lazy);
+    expect(lazyResult.status).toBe(0);
+    const inlinedResult = check(inlined);
+    expect(inlinedResult.status).toBe(1);
+    expect(inlinedResult.stderr).toContain('limit 4096');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test('a worker route written into the artifact is reported', () => {
   const findings = verifyDeploymentRoutes([...matchingArtifact(), 'llms.txt']);
 
@@ -106,16 +152,24 @@ test('page Markdown is matched by suffix, not by one example path', () => {
 test('a build that wrote only the pages of the current edition is reported', () => {
   // A crawl that stops at the unprefixed edition leaves `main` and every
   // released version to the Worker, and nothing else in the build says so.
-  const edition = /^(?:[a-z]{2}-[A-Z]{2}\/)?(?:main|v\d+\.\d+\.\d+)\//;
+  const fewReleases = process.env.DUXT_DOCS_RELEASES === 'few';
+  const edition =
+    /^(?:[a-z]{2}-[A-Z]{2}\/)?(?:main|v\d+\.\d+\.\d+|0\.\d+\.x)\//;
   const findings = verifyDeploymentRoutes(
     matchingArtifact().filter((file) => !edition.test(file))
   ).join('\n');
 
   expect(findings).toContain('`main/index.html`');
   expect(findings).toContain('`main/writing/pages/index.html`');
-  expect(findings).toContain('`v0.15.0/discovery/ai/index.html`');
-  // A dotted edition root, which the crawler reads as a file named `.0`.
-  expect(findings).toContain('`v0.5.0/index.html`');
+  expect(findings).toContain(
+    fewReleases
+      ? '`v0.15.0/discovery/ai/index.html`'
+      : '`0.15.x/discovery/ai/index.html`'
+  );
+  // The crawler reads a dotted edition root as a path with a file extension.
+  expect(findings).toContain(
+    fewReleases ? '`v0.5.0/index.html`' : '`0.5.x/index.html`'
+  );
   expect(findings).toContain('`de-DE/main/writing/pages/index.html`');
 });
 
@@ -259,9 +313,8 @@ test('a bundle with no manifest in it fails open', () => {
 
 test('the classification carries the handler each row accounts for', () => {
   for (const entry of DEPLOYMENT_ROUTES) {
-    // The `.md` twin is a middleware, and a middleware has no route of its own
-    // in the manifest — it is the one row that can name none.
-    if (entry.route === '/{page}.md') expect(entry.handlers).toEqual([]);
+    if (entry.route === '/{page}.md' || entry.route === '/{section}')
+      expect(entry.handlers).toEqual([]);
     else expect(entry.handlers.length).toBeGreaterThan(0);
   }
 });

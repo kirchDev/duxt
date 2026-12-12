@@ -184,15 +184,10 @@ describe.each(trees)('the documentation tree %s (#223)', (tree) => {
     expect(claims.filter((claim) => served.has(claim.from))).toEqual([]);
   });
 
-  it('redirects every former index URL to a page in its folder', () => {
-    // The section names that outlived the move to topic pages.
+  it('leaves former index URLs to the section redirect', () => {
     expect(formerIndexes.length).toBeGreaterThan(1);
-    for (const path of formerIndexes) {
-      const owners = claims.filter((claim) => claim.from === path);
-      expect(owners.length, `${path} is claimed once`).toBe(1);
-      expect(owners[0]!.to.startsWith(`${path}/`), `${path} stays inside`).toBe(
-        true
-      );
-    }
+    expect(
+      claims.filter((claim) => formerIndexes.includes(claim.from))
+    ).toEqual([]);
   });
 });

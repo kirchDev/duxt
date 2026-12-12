@@ -36,10 +36,13 @@ const to = computed(() => {
   const href = props.href ?? '';
   if (external.value || !internal.value) return href;
 
-  const prefix = source.value?.prefix ?? '';
   const [pathAndQuery, hash] = href.split('#');
   const [path, query] = pathAndQuery!.split('?');
-  const resolved = resolveDocumentationPath(path!, prefix);
+  const resolved = resolveDocumentationPath(
+    path!,
+    source.value?.prefix ?? '',
+    source.value?.rootLinks
+  );
 
   return `${localeLink(resolved)}${query ? `?${query}` : ''}${hash ? `#${hash}` : ''}`;
 });

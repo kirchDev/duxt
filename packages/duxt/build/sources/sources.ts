@@ -59,6 +59,11 @@ export const pageSchema = z.object({
   layout: z.string().optional(),
   /** The latest release of a generated changelog overview. */
   release: z.string().optional(),
+  /**
+   * The version a page, or a folder through its `.navigation.yml`, arrived in:
+   * a badge beside its title and its sidebar entry, shown as `:since` shows.
+   */
+  since: z.string().optional(),
   //
   // `navigation` is NOT declared here, deliberately. Content's own page schema
   // already carries it — `boolean | { title, description, icon }`, defaulting

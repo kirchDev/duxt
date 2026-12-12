@@ -259,8 +259,12 @@ describe('the layer draws exactly this much text', () => {
         'links',
         'navigation',
         'packageManagers',
+        // The reading-progress switch: a boolean, no text.
+        'progress',
         'search',
         'sections',
+        // Whether older lines' `since` badges show: a boolean, no text.
+        'since',
         'shortcuts',
         // The sidebar's mode and whether groups fold: no text.
         'sidebar',

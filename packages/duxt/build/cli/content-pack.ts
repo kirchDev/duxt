@@ -15,9 +15,11 @@ import {
   readContentCache,
   invalidateContentCache
 } from '../content/content-cache';
+import { writeSectionRouting } from '../content/section-routing';
 import { documentationMediaDirectory } from '../sources/documentation-media';
 import {
   pageRedirectRules,
+  duxtRedirectTables,
   localeSegments,
   recordedReservedRoutes
 } from '../../modules/redirects';
@@ -94,7 +96,10 @@ export async function duxtContentPack(
       throw new Error(
         `duxt: source history metadata could not be refreshed: ${unresolvedHistory.join(', ')}. No bundle was published.`
       );
-    const { findings } = await duxtReport({ rootDir: root });
+    const { findings } = await duxtReport({
+      rootDir: root,
+      sectionRouting: duxtRedirectTables(nuxt)
+    });
     if (findings.errors.length)
       throw new Error(
         `duxt: the documentation did not validate.\n  - ${findings.errors.join('\n  - ')}`
@@ -176,6 +181,7 @@ export async function duxtContentPack(
       resolve(options.publish ?? '.output/duxt-content')
     );
     try {
+      writeSectionRouting(root, duxtRedirectTables(nuxt));
       await emitDuxtSearchRecords(nuxt);
     } catch (error) {
       throw new Error(

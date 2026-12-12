@@ -45,7 +45,7 @@ const headerOffset = '3.75rem';
          that sets `--duxt-container-width: none` pins the sidebar and the
          contents to the window edges instead (`duxt.css`). -->
     <div
-      class="mx-auto flex w-full max-w-(--duxt-container-width) flex-1 gap-8 px-4 lg:px-8"
+      class="mx-auto flex w-full max-w-(--duxt-container-width) flex-1 gap-8 px-4 has-[[data-duxt-comparison-page]]:max-w-none lg:px-8"
     >
       <!-- A div, not an aside. The <nav> inside is the landmark and carries
            the label; a second, unnamed `complementary` around it only makes a

@@ -41,6 +41,22 @@ vi.mock('node:child_process', () => ({
       ].join('\n');
     }
 
+    // Two lines before 1.0 and two after it, each with patches.
+    if (url.endsWith('/lines')) {
+      return [
+        'v0.5.0',
+        'v0.5.3',
+        'v0.6.0',
+        'v0.6.4',
+        'v1.0.0',
+        'v1.9.2',
+        'v2.0.0',
+        'v2.4.1'
+      ]
+        .map((tag) => `deadbeef\trefs/tags/${tag}`)
+        .join('\n');
+    }
+
     return url.endsWith('/legacy')
       ? 'deadbeef\trefs/tags/v0.2.0\n'
       : url.endsWith('/empty')
@@ -142,6 +158,108 @@ describe('resolveLatestRefs', () => {
       { tag: 'v1.3.4' }
     ]);
     expect(major!.refs).toEqual([{ tag: 'v2.1.0' }, { tag: 'v1.4.2' }]);
+  });
+
+  it('keeps one release per SemVer line: a major from 1.0, a minor before', () => {
+    const [source] = resolveLatestRefs([
+      { repo: 'acme/lines', releases: { select: 'line' } }
+    ]);
+
+    expect(source!.refs).toEqual([
+      { tag: 'v2.4.1', label: '2.x' },
+      { tag: 'v1.9.2', label: '1.x' },
+      { tag: 'v0.6.4', label: '0.6.x' },
+      { tag: 'v0.5.3', label: '0.5.x' }
+    ]);
+    // `major` folds every 0.x release into one line; `line` does not.
+    const [major] = resolveLatestRefs([
+      { repo: 'acme/lines', releases: { select: 'major' } }
+    ]);
+    expect(major!.refs).toEqual([
+      { tag: 'v2.4.1' },
+      { tag: 'v1.9.2' },
+      { tag: 'v0.6.4' }
+    ]);
+  });
+
+  it('names every line from one label template', () => {
+    const [line] = resolveLatestRefs([
+      { repo: 'acme/lines', releases: { select: 'line', label: 'v{line}' } }
+    ]);
+    const [minor] = resolveLatestRefs([
+      { repo: 'acme/releases', releases: { select: 'minor', label: '{line}' } }
+    ]);
+
+    expect(line!.refs!.map((ref) => (ref as { label: string }).label)).toEqual([
+      'v2',
+      'v1',
+      'v0.6',
+      'v0.5'
+    ]);
+    expect(minor!.refs).toContainEqual({ tag: 'v1.4.2', label: '1.4' });
+  });
+
+  it('refuses a label template where nothing is grouped', () => {
+    expect(() =>
+      resolveLatestRefs([
+        { repo: 'acme/lines', releases: { select: 'all', label: '{line}.x' } }
+      ])
+    ).toThrow(/label.*all/i);
+  });
+
+  it('keeps the line label beneath an explicit ref for its tag', () => {
+    const [source] = resolveLatestRefs([
+      {
+        repo: 'acme/lines',
+        releases: { select: 'line' },
+        refs: [
+          { tag: 'v1.9.2', status: 'deprecated' },
+          { tag: 'v0.5.3', label: 'legacy' }
+        ]
+      }
+    ]);
+
+    expect(source!.refs).toContainEqual({
+      tag: 'v1.9.2',
+      label: '1.x',
+      status: 'deprecated'
+    });
+    expect(source!.refs).toContainEqual({ tag: 'v0.5.3', label: 'legacy' });
+  });
+
+  it("records each line's releases for the redirects", () => {
+    const [source] = resolveLatestRefs([
+      { repo: 'acme/lines', releases: { select: 'line' } }
+    ]);
+
+    expect(source!.releaseAliases).toEqual({
+      'v2.4.1': ['v2.4.1', 'v2.0.0'],
+      'v1.9.2': ['v1.9.2', 'v1.0.0'],
+      'v0.6.4': ['v0.6.4', 'v0.6.0'],
+      'v0.5.3': ['v0.5.3', 'v0.5.0']
+    });
+    // Every release is its own version under `all`: nothing to redirect.
+    const [all] = resolveLatestRefs([
+      { repo: 'acme/lines', releases: { select: 'all' } }
+    ]);
+    expect(all!.releaseAliases).toBeUndefined();
+  });
+
+  it('gives `latest` the name of the line it falls in', () => {
+    const [source] = resolveLatestRefs([
+      {
+        repo: 'acme/lines',
+        releases: { select: 'line' },
+        refs: [{ tag: 'latest', default: true }]
+      }
+    ]);
+
+    expect(source!.refs).toContainEqual(
+      expect.objectContaining({ tag: 'v2.4.1', label: '2.x', default: true })
+    );
+    expect(
+      source!.refs!.filter((ref) => (ref as { tag?: string }).tag === 'v2.4.1')
+    ).toHaveLength(1);
   });
 
   it('only includes prereleases when explicitly requested', () => {

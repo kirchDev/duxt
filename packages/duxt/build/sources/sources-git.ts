@@ -202,29 +202,61 @@ const componentClause = (source: DuxtSource) => {
     : ` for the components ${names.map((name) => `"${name}"`).join(', ')}`;
 };
 
+/**
+ * The line a release belongs to under a selection: `2.1` for `minor`, `2` for
+ * `major`. `line` is SemVer's own promise — a major from 1.0 on, a minor
+ * before it, where every minor may break — so `0.6` and `2`.
+ */
+function releaseLine(
+  version: DuxtVersionTag,
+  select: Exclude<DuxtSourceReleases['select'], 'all'>
+): string {
+  const [major = 0, minor = 0] = version.numbers;
+  if (select === 'major') return String(major);
+  if (select === 'line' && major > 0) return String(major);
+  return `${major}.${minor}`;
+}
+
+/** One selected release: its tag, its line, and the line's other releases. */
+interface SelectedRelease {
+  tag: string;
+  /** Absent under `all`, which groups nothing. */
+  line?: string;
+  /** The line's other tags, newest first — the URLs it replaces. */
+  older: string[];
+}
+
 /** Tags selected by a source's explicit release policy, newest first. */
 function releaseTags(
   tags: string[],
   releases: DuxtSourceReleases,
   component: string | readonly string[] | undefined
-): string[] {
+): SelectedRelease[] {
   const parsed = versionTags(tags, component)
     .filter((entry) => releases.prereleases || !entry.version.pre)
     .sort((left, right) => compareVersionTags(left.tag, right.tag));
 
-  if (releases.select === 'all') return parsed.map((entry) => entry.tag);
+  const select = releases.select;
+  if (select === 'all') return parsed.map(({ tag }) => ({ tag, older: [] }));
 
-  const selected = new Set<string>();
-  const result: string[] = [];
+  const byLine = new Map<string, SelectedRelease>();
   for (const entry of parsed) {
-    const [major, minor] = entry.version.numbers;
-    const line =
-      releases.select === 'major' ? String(major) : `${major}.${minor}`;
-    if (selected.has(line)) continue;
-    selected.add(line);
-    result.push(entry.tag);
+    const line = releaseLine(entry.version, select);
+    const kept = byLine.get(line);
+    if (kept) kept.older.push(entry.tag);
+    else byLine.set(line, { tag: entry.tag, line, older: [] });
   }
-  return result;
+  return [...byLine.values()];
+}
+
+/** The label a selection gives a line: `{line}.x` under `line`, the tag otherwise. */
+function lineLabel(
+  releases: DuxtSourceReleases,
+  line: string | undefined
+): string | undefined {
+  const template =
+    releases.label ?? (releases.select === 'line' ? '{line}.x' : undefined);
+  return template && line ? template.replaceAll('{line}', line) : undefined;
 }
 
 /**
@@ -234,12 +266,20 @@ function releaseTags(
 function resolveReleaseRefs(source: DuxtSource): DuxtSource {
   if (!source.releases) return source;
 
-  const tags = releaseTags(
+  if (source.releases.select === 'all' && source.releases.label) {
+    throw new Error(
+      `duxt: releases on ${source.repo ?? 'this repository'} name a \`label\` ` +
+        "with `select: 'all'`, which publishes every release on its own and " +
+        'has no line to name. Drop the label, or select `line`, `minor` or `major`.'
+    );
+  }
+
+  const selected = releaseTags(
     tagsFor(source, `releases selection "${source.releases.select}"`),
     source.releases,
     source.tagComponent
   );
-  if (!tags.length) {
+  if (!selected.length) {
     throw new Error(
       `duxt: releases selection "${source.releases.select}" on ` +
         `${source.repo ?? 'this repository'} found no SemVer tags to publish` +
@@ -250,21 +290,40 @@ function resolveReleaseRefs(source: DuxtSource): DuxtSource {
   // Keep the newest selected stable tag first. `resolveSources` already makes
   // the first ref the default and lets sourceOptions.defaultRef replace that
   // fallback; marking it explicit would make discovery outrank that option.
-  const refs: DuxtRef[] = tags.map((tag) => ({ tag }));
-  const indexByTag = new Map(tags.map((tag, index) => [tag, index]));
+  const discovered: Exclude<DuxtRef, string>[] = selected.map(
+    ({ tag, line }) => {
+      const label = lineLabel(source.releases!, line);
+      return label ? { tag, label } : { tag };
+    }
+  );
+  const refs: DuxtRef[] = [...discovered];
+  const indexByTag = new Map(selected.map(({ tag }, index) => [tag, index]));
 
   for (const ref of source.refs ?? []) {
     if (refIsTag(ref)) {
       const index = indexByTag.get(refName(ref));
       if (index !== undefined) {
-        refs[index] = ref;
+        // What the maintainer wrote wins, field by field: a line's
+        // `status: 'deprecated'` keeps the label the selection gave it.
+        if (typeof ref === 'object')
+          refs[index] = { ...discovered[index], ...ref };
         continue;
       }
     }
     refs.push(ref);
   }
 
-  return { ...source, refs };
+  // Every release of each line, the published one first, for the redirects
+  // that send a release's own URL to its line (`modules/redirects.ts`).
+  const releaseAliases = Object.fromEntries(
+    selected
+      .filter(({ line }) => line !== undefined)
+      .map(({ tag, older }) => [tag, [tag, ...older]])
+  );
+
+  return Object.keys(releaseAliases).length
+    ? { ...source, refs, releaseAliases }
+    : { ...source, refs };
 }
 
 /**
@@ -298,6 +357,17 @@ export function resolveLatestRefs(sources: DuxtSource[]): DuxtSource[] {
       );
     }
 
+    // A release selection may already name the line `latest` falls in —
+    // `0.18.x` — and the default version keeps that name rather than
+    // switching to the bare tag.
+    const discovered = source.refs.find(
+      (ref) => !isLatestRef(ref) && refIsTag(ref) && refName(ref) === newest
+    );
+    const discoveredLabel =
+      discovered && typeof discovered === 'object'
+        ? discovered.label
+        : undefined;
+
     return {
       ...source,
       refs: source.refs.flatMap((ref) => {
@@ -307,7 +377,9 @@ export function resolveLatestRefs(sources: DuxtSource[]): DuxtSource[] {
             // The resolved tag is the switcher's normal label: `latest` says
             // how the source was selected, not which release a reader sees.
             // A caller may still deliberately supply a custom label.
-            label: typeof ref === 'object' ? ref.label : undefined,
+            label:
+              (typeof ref === 'object' ? ref.label : undefined) ??
+              discoveredLabel,
             // `latest` stops being distinguishable from an ordinary tag after
             // resolution, so settle its source-level default while that fact
             // still exists. An explicit ref or all-refs source status wins.

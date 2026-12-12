@@ -8,6 +8,13 @@ import {
 } from '../build/sections/sections-resolve';
 import { resolveLatestRefs } from '../build/sources/sources-git';
 import { readContentCache } from '../build/content/content-cache';
+import { sectionRedirects } from '../build/content/section-redirects';
+import {
+  writeSectionRouting,
+  type SectionRouting
+} from '../build/content/section-routing';
+import { isNavigationMeta } from '../build/content/navigation-meta';
+import { localeCodesOf, splitLocalePath } from '../app/utils/locale-path';
 import {
   editionRedirectRules,
   recordEditions,
@@ -19,6 +26,8 @@ import {
   retiredSections,
   type DuxtRetiredSection
 } from '../build/sections/sections-retired';
+import { versionAliases } from '../build/sources/version-aliases';
+import type { DuxtVersionAlias } from '../build/sources/version-alias-redirect';
 
 /**
  * `redirectFrom` in a page's frontmatter, turned into route rules.
@@ -50,7 +59,7 @@ import {
  * One object per build, filled by this module and by the content-bundles
  * module after it, and serialised only when Nitro bundles `#duxt/redirects`.
  */
-export interface DuxtRedirectTables {
+export interface DuxtRedirectTables extends SectionRouting {
   /** The paths whose rule this module wrote — see the devtools panel. */
   redirects: string[];
   /** Those rules, for a server that answers them itself. */
@@ -77,6 +86,11 @@ export interface DuxtRedirectTables {
     locales: string[];
     reserved: string[];
   };
+  /**
+   * The releases a line took in, by their former prefix — read by
+   * `server/middleware/version-aliases.ts`.
+   */
+  versionAliases: { aliases: DuxtVersionAlias[]; locales: string[] };
 }
 
 export function duxtRedirectTables(nuxt: Nuxt): DuxtRedirectTables {
@@ -86,7 +100,10 @@ export function duxtRedirectTables(nuxt: Nuxt): DuxtRedirectTables {
     imageRedirects: {},
     redirectOverrides: [],
     prerendered: [],
-    retiredSections: { sections: [], locales: [], reserved: [] }
+    sectionTargets: {},
+    sectionLocales: [],
+    retiredSections: { sections: [], locales: [], reserved: [] },
+    versionAliases: { aliases: [], locales: [] }
   });
 }
 
@@ -97,7 +114,13 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
     filename: 'types/duxt-redirects.d.ts',
     write: true,
     getContents: () =>
-      `declare module '#duxt/redirects' { const tables: { redirects: string[]; imageRedirects: Record<string, { redirect: { to: string; statusCode: 301 } }>; redirectOverrides: string[]; prerendered: string[]; retiredSections?: { sections: { from: string; to: string; pages: string[]; kept: string[] }[]; locales: string[]; reserved: string[] } }; export default tables; }\n`
+      `declare module '#duxt/redirects' { const tables: { redirects: string[]; imageRedirects: Record<string, { redirect: { to: string; statusCode: 301 } }>; redirectOverrides: string[]; prerendered: string[]; sectionTargets: Record<string, string>; retiredSections?: { sections: { from: string; to: string; pages: string[]; kept: string[] }[]; locales: string[]; reserved: string[] }; versionAliases?: { aliases: { from: string; to: string }[]; locales: string[] } }; export default tables; }\n` +
+      `declare module '#build/duxt-section-targets.mjs' { const targets: Record<string, string>; export default targets; }\n`
+  });
+  nuxt.options.build.templates.push({
+    filename: 'duxt-section-targets.mjs',
+    getContents: () =>
+      `export default ${JSON.stringify(tables.sectionTargets)};\n`
   });
   nuxt.hook('prepare:types', ({ references }) => {
     references.push({
@@ -131,6 +154,7 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
   let configured:
     | { pages: Parameters<typeof pageRedirectRules>[0]; reserved: string[] }
     | undefined;
+  const generatedSectionRules: DuxtRedirectTables['imageRedirects'] = {};
   const frontmatterRules = () =>
     configured
       ? pageRedirectRuleSets(
@@ -140,6 +164,11 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
           localeSegments(nuxt)
         ).frontmatter
       : {};
+
+  const publishSections = () => {
+    if (configured) writeSectionRouting(nuxt.options.rootDir, tables);
+  };
+  nuxt.hook('build:done', publishSections);
 
   // `nitro:config` rather than `build:done`: route rules are read when Nitro is
   // configured — the prerenderer is created from this very config — and
@@ -154,10 +183,12 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
       '#duxt/redirects': () => `export default ${JSON.stringify(tables)};`
     };
 
-    const pages = readContentCache(
+    const cached = readContentCache(
       nuxt,
-      sources.map((source) => source.collection)
+      sources.map((source) => source.collection),
+      true
     );
+    const pages = cached?.filter((page) => !isNavigationMeta(page.path));
 
     const reserved = await reservedRoutes(
       nuxt,
@@ -173,13 +204,44 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
       locales: localeSegments(nuxt),
       reserved
     };
+    // A line's former releases (`releases.select`), likewise unconditional.
+    tables.versionAliases = {
+      aliases: versionAliases(declared, sources),
+      locales: localeSegments(nuxt)
+    };
 
-    if (!pages?.length) return;
-    // Kept until the prerender ends, so only what the rules read: the parsed
-    // pages themselves came to about 600 MB of heap on duxt.app, held through
-    // the server bundle that follows the prerender.
-    configured = { pages: redirectSourcePages(pages), reserved };
-
+    if (!cached || !pages?.length) return;
+    const i18n = nuxt.options.i18n as
+      | {
+          strategy?: string;
+          defaultLocale?: string;
+          fallbackLocale?: string | string[];
+        }
+      | undefined;
+    const sectionLocales =
+      i18n?.strategy === 'no_prefix'
+        ? []
+        : [
+            ...new Set(
+              nuxt.options._layers.flatMap(({ config }) =>
+                localeCodesOf(
+                  (
+                    config as {
+                      i18n?: { locales?: (string | { code: string })[] };
+                    }
+                  ).i18n?.locales
+                )
+              )
+            )
+          ].filter(
+            (code) =>
+              (!config?.locales || config.locales.includes(code)) &&
+              (code !== i18n?.defaultLocale ||
+                i18n?.strategy === 'prefix' ||
+                i18n?.strategy === 'prefix_and_default')
+          );
+    tables.sectionLocales = sectionLocales;
+    tables.sectionDefaultLocale = i18n?.defaultLocale;
     const sets = pageRedirectRuleSets(
       pages,
       sources,
@@ -188,6 +250,42 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
       reserved
     );
     const rules = { ...sets.edition, ...sets.frontmatter };
+
+    for (const [path, to] of Object.entries(
+      sectionRedirects(
+        cached,
+        sources,
+        editions,
+        sectionLocales,
+        i18n?.defaultLocale,
+        i18n?.fallbackLocale
+      )
+    )) {
+      if (reserved.some((route) => routeMatches(route, path))) continue;
+      const rule = nitro.routeRules?.[path];
+      if (sets.frontmatter[path]) {
+        if (!rule)
+          tables.sectionTargets[path] = sets.frontmatter[path].redirect.to;
+        continue;
+      }
+      if (!answersNothing(rule)) continue;
+      const destination =
+        i18n?.strategy === 'prefix' &&
+        i18n.defaultLocale &&
+        !splitLocalePath(path, sectionLocales).locale
+          ? `/${i18n.defaultLocale}${to}`
+          : to;
+      tables.sectionTargets[path] = destination;
+      const generated = {
+        redirect: { to: destination, statusCode: 301 as const }
+      };
+      generatedSectionRules[path] = generated;
+      (nitro.routeRules ??= {})[path] = { ...rule, ...generated };
+    }
+    // Kept until the prerender ends, so only what the rules read: the parsed
+    // pages themselves came to about 600 MB of heap on duxt.app, held through
+    // the server bundle that follows the prerender.
+    configured = { pages: redirectSourcePages(pages), reserved };
 
     if (!Object.keys(rules).length) return;
 
@@ -255,6 +353,16 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
       options.runtimeConfig?.nitro?.routeRules,
       options._config?.routeRules
     ];
+    const claimedSections = Object.fromEntries(
+      Object.entries(generatedSectionRules).filter(([path]) =>
+        reserved.some((route) => routeMatches(route, path))
+      )
+    );
+    withdrawRedirects(holders, claimedSections);
+    for (const path of Object.keys(claimedSections)) {
+      delete generatedSectionRules[path];
+      delete tables.sectionTargets[path];
+    }
     const dropped = tables.redirects.filter((path) => !(path in rules));
     withdrawRedirects(
       holders,
@@ -288,13 +396,40 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
   // server builds a router with all of them for every request it renders.
   // `pages:resolved` runs after Nuxt's own `pages:extend`, which adds them.
   nuxt.hook('pages:resolved', (pages) => {
-    const kept = withoutRedirectStubs(pages, new Set(tables.redirects));
+    const kept = withoutRedirectStubs(
+      pages,
+      new Set([...tables.redirects, ...Object.keys(tables.sectionTargets)])
+    );
     if (kept.length !== pages.length) pages.splice(0, pages.length, ...kept);
   });
 
   // A Nitro module registers its handlers while Nitro is created, after
   // `nitro:config` (review of #203, round 6), so its routes are reserved here.
   nuxt.hook('nitro:init', (nitro) => {
+    // On a file host a 301 becomes Nitro's tiny refresh document. On a
+    // server, writing that document would mask the HTTP redirect at the edge.
+    if (nitro.options.static) {
+      nitro.hooks.hook('prerender:routes', (routes) => {
+        for (const [from, to] of Object.entries(tables.sectionTargets)) {
+          routes.add(from);
+          routes.add(to);
+        }
+      });
+    }
+    nitro.hooks.hook('prerender:generate', (route) => {
+      const target = tables.sectionTargets[staticPathKey(route.route)];
+      if (!target) return;
+      if (!nitro.options.static) {
+        route.skip = true;
+        return;
+      }
+      if (!route.contents?.includes('<meta http-equiv="refresh"')) return;
+      const destination = JSON.stringify(target).replaceAll('<', '\\u003c');
+      route.contents = route.contents.replace(
+        '<head>',
+        `<head><script>location.replace(${destination}+location.search+location.hash)</script>`
+      );
+    });
     const options = nitro.options as unknown as Options;
     const dev = options.dev ?? nuxt.options.dev;
     const known = recordedReservedRoutes(nuxt as Nuxt) ?? [];
@@ -338,14 +473,16 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
             !(path in frontmatter) &&
             patterns.some((pattern) => routeMatches(pattern, path))
         );
-        if (!editionOwned.length) return;
-        config.routeRules = { ...config.routeRules };
-        withdrawRedirects(
-          [config.routeRules],
-          Object.fromEntries(
-            editionOwned.map((path) => [path, tables.imageRedirects[path]!])
+        const held = Object.fromEntries(
+          Object.entries(generatedSectionRules).filter(([path]) =>
+            patterns.some((pattern) => routeMatches(pattern, path))
           )
         );
+        for (const path of editionOwned)
+          held[path] = tables.imageRedirects[path]!;
+        if (!Object.keys(held).length) return;
+        config.routeRules = { ...config.routeRules };
+        withdrawRedirects([config.routeRules], held);
       }
     );
     nitro.hooks.hook(
@@ -369,6 +506,7 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
           )
         ];
         reconcile(options, servedRoutes(handlers(), envs, written));
+        publishSections();
       }
     );
   });
