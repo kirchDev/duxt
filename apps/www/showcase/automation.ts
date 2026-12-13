@@ -14,6 +14,7 @@ import {
 import {
   captureLabel,
   issueFields,
+  packageDeclaration,
   submissionEntry,
   submissionLabel,
   updateLabel,
@@ -96,12 +97,14 @@ function proofFor(entry: SiteEntry) {
   return {
     website: entry.website,
     repository: entry.repository,
-    duxt: entry.verified.duxt
+    duxt: entry.verified.duxt,
+    declaredPackages: entry.declaredPackages
   };
 }
 function signature(entry: SiteEntry) {
+  const { website, repository, duxt } = proofFor(entry);
   return createHash('sha256')
-    .update(JSON.stringify(proofFor(entry)))
+    .update(JSON.stringify({ website, repository, duxt }))
     .digest('hex');
 }
 function entryHash(website: string) {
@@ -164,6 +167,7 @@ async function proposeIssue(issue: NonNullable<Event['issue']>): Promise<Plan> {
     }
 
     const newWebsite = fields.get('New website') ?? old.website;
+    const packageInput = fields.get('Companion packages');
     const moved = newWebsite !== old.website;
     if (moved && entries.some((site) => site.website === newWebsite)) {
       throw new Error('The new address is already listed.');
@@ -216,6 +220,7 @@ async function proposeIssue(issue: NonNullable<Event['issue']>): Promise<Plan> {
           ? type === 'Official'
           : old.official,
       repository,
+      declaredPackages: packageDeclaration(packageInput, old.declaredPackages),
       operators: operatorInput
         ? [
             ...new Set([
@@ -252,6 +257,9 @@ async function proposeIssue(issue: NonNullable<Event['issue']>): Promise<Plan> {
         operator: result.operator,
         at: today
       };
+    } else if (packageInput !== undefined) {
+      const { packages } = await inspectSite(proofFor(entry), proofSources);
+      entry.packages = packages;
     }
     if (!moved && json(entry) === json(old))
       throw new Error('The request does not change the entry.');

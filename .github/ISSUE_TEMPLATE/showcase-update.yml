@@ -59,6 +59,11 @@ body:
     attributes:
       label: Repository path
       description: Enter '.' for the root of the repository.
+  - type: input
+    id: packages
+    attributes:
+      label: Companion packages
+      description: If your site has no duxt-packages meta tag, enter the full names of the companion layers your site extends, separated by commas. Leave blank to keep your declaration or enter none to clear it.
   - type: dropdown
     id: proof
     attributes:

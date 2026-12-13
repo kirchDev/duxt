@@ -54,6 +54,11 @@ body:
     attributes:
       label: Repository path
       description: Path to the duxt site in the repository, such as apps/docs.
+  - type: input
+    id: packages
+    attributes:
+      label: Companion packages
+      description: If your site has no duxt-packages meta tag, enter the full names of the companion layers your site extends, separated by commas. List a public repository that shows those dependencies. Leave blank if you use none.
   - type: dropdown
     id: proof
     attributes:

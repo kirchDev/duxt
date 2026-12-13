@@ -48,7 +48,10 @@ export function github(token: string | undefined) {
     return result?.role_name === 'maintain' ? 'maintain' : result?.permission;
   }
 
-  async function repositoryPackages(repository: SiteRepository) {
+  async function repositoryPackages(
+    repository: SiteRepository,
+    required: string[]
+  ) {
     const { name, path } = repository;
     const repo = await api<{ private: boolean; default_branch: string }>(
       `/repos/${name}`
@@ -61,7 +64,7 @@ export function github(token: string | undefined) {
     const names = new Set(
       dependencies(manifest && JSON.parse(manifest.toString('utf8')))
     );
-    if (names.has('@kirchdev/duxt')) return [...names];
+    if (required.every((name) => names.has(name))) return [...names];
 
     const locks = await Promise.all([
       contents(name, 'pnpm-lock.yaml', ref),

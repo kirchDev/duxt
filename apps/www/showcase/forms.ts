@@ -4,6 +4,18 @@ export const submissionLabel = 'showcase: add';
 export const updateLabel = 'showcase: update or remove';
 export const captureLabel = 'showcase: capture approved';
 
+export function packageDeclaration(
+  input: string | undefined,
+  previous?: string[]
+) {
+  if (input === undefined) return previous;
+  if (input === 'none') return undefined;
+  return input
+    .split(',')
+    .map((name) => name.trim())
+    .sort();
+}
+
 export function issueFields(body: string) {
   const values = new Map<string, string>();
   const headings = new Set<string>();
@@ -49,6 +61,7 @@ export function submissionEntry(
     official: official === 'Official',
     ...(repo ? { repository: { name: repo, ...(path ? { path } : {}) } } : {}),
     packages: [],
+    declaredPackages: packageDeclaration(fields.get('Companion packages')),
     operators: [login],
     verified: {
       duxt: proof === 'Public repository' ? 'repository' : 'meta-tag',

@@ -13,12 +13,16 @@ type Proof = {
   website: string;
   duxt: SiteEntry['verified']['duxt'];
   repository?: SiteRepository;
+  declaredPackages?: string[];
 };
 
 export interface ProofSources {
   page: (website: string) => Promise<string>;
   wellKnown: (website: string) => Promise<string[]>;
-  repositoryPackages: (repository: SiteRepository) => Promise<string[]>;
+  repositoryPackages: (
+    repository: SiteRepository,
+    required: string[]
+  ) => Promise<string[]>;
   repositoryPermission: (
     repository: SiteRepository,
     login: string
@@ -64,28 +68,36 @@ export async function inspectSite(proof: Proof, sources: ProofSources) {
   folderForWebsite(proof.website);
   const html = await sources.page(proof.website);
   const metadata = tags(html);
+  const declared = metadata.packages.length
+    ? []
+    : (proof.declaredPackages ?? []);
+  const required = [...declared];
   if (proof.duxt === 'repository') {
     if (!proof.repository)
       throw new Error('Repository proof requires a public repository.');
-    const names = await sources.repositoryPackages(proof.repository);
-    if (!names.includes('@kirchdev/duxt')) {
-      throw new Error(
-        'The repository does not show @kirchdev/duxt at the specified path.'
-      );
-    }
-    return {
-      packages: [
-        ...new Set(names.filter((name) => packagePattern.test(name)))
-      ].sort(),
-      metadata
-    };
-  }
-
-  if (!metadata.generator.includes('duxt')) {
+    required.unshift('@kirchdev/duxt');
+  } else if (!metadata.generator.includes('duxt')) {
     throw new Error(
       'The site did not publish the duxt generator tag in its initial HTML.'
     );
   }
+  if (required.length) {
+    if (!proof.repository)
+      throw new Error(
+        'Provide a public repository to verify declared packages.'
+      );
+    const installed = await sources.repositoryPackages(
+      proof.repository,
+      required
+    );
+    const missing = required.find((name) => !installed.includes(name));
+    if (missing)
+      throw new Error(
+        `The repository does not show ${missing} at the specified path.`
+      );
+  }
+
+  if (!metadata.packages.length) return { packages: declared, metadata };
   const packages = metadata.packages[0]?.split(',') ?? [];
   if (
     metadata.packages.length > 1 ||

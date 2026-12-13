@@ -34,6 +34,7 @@ export interface SiteEntry {
   official: boolean;
   repository?: SiteRepository;
   packages: string[];
+  declaredPackages?: string[];
   operators: string[];
   verified: {
     duxt: 'repository' | 'meta-tag';

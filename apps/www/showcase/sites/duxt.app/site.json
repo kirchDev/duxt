@@ -7,11 +7,12 @@
   "repository": { "name": "kirchDev/duxt", "path": "apps/www" },
   "packages": [
     "@kirchdev/duxt-api-reference",
-    "@kirchdev/duxt-consent",
-    "@kirchdev/duxt-meilisearch",
-    "@kirchdev/duxt-posthog",
     "@kirchdev/duxt-tfplugindocs",
-    "@kirchdev/duxt-typesense",
+    "@kirchdev/duxt-wiki"
+  ],
+  "declaredPackages": [
+    "@kirchdev/duxt-api-reference",
+    "@kirchdev/duxt-tfplugindocs",
     "@kirchdev/duxt-wiki"
   ],
   "operators": ["tituskirch"],
