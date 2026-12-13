@@ -70,10 +70,11 @@ const eventFile = process.env.GITHUB_EVENT_PATH!;
 const date = new Date();
 const today = date.toISOString().slice(0, 10);
 const forge = github(process.env.GH_TOKEN);
-const publicGithub = github(undefined);
 const proofSources = {
   ...webProofSources,
-  repositoryPackages: publicGithub.repositoryPackages,
+  // Read with the workflow's token: unauthenticated, the shared runners
+  // exhaust GitHub's per-address limit and every read answers HTTP 403.
+  repositoryPackages: forge.repositoryPackages,
   repositoryPermission: async (repository: { name: string }, login: string) =>
     ['write', 'maintain', 'admin'].includes(
       (await forge.permission(repository.name, login).catch(() => undefined)) ??
