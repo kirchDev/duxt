@@ -26,7 +26,7 @@ The root `package.json` is the full list; every package task delegates to `turbo
 - **Markdown components are MDC, not MDX**, in `app/components/content/`.
 - **No SQLite driver is installed** (`node:sqlite`); the fallback is `@libsql/client`, never `better-sqlite3`. Never set a deprecated `content.experimental` option — `tests/sqlite-connector.test.ts` fails on any.
 - **The layer reads the deployed database only through `queryCollection()`.** No driver import under `server/` or `app/` (`tests/content-database.test.ts`); build-time readers read `content._localDatabase`, never `content.database`. Do not claim `pglite` works without a run.
-- **One hook, `duxt:search:records`; extensions are Nuxt layers.** A second hook needs a consumer that cannot be written without it. Integration contributions are build-only `duxt.build.ts` files; parsers never go in `app.config.ts`.
+- **Extensions are Nuxt layers.** The hooks are `duxt:search:records` at build time and `duxt:health:checks` at runtime. A new hook needs a consumer that cannot be written without it. Integration contributions are build-only `duxt.build.ts` files; parsers never go in `app.config.ts`.
 - **Consent meets in `useDuxtConsent`**: service layers and consent tools never import each other, and the core asks and stores nothing.
 - **MCP tools reach the request through `useEvent()`** — the handler's `extra` carries no H3 event. Keep `tests/mcp-tools.test.ts` building `extra` as a proxy that throws on any field the SDK does not define.
 - **An assertion must be able to fail for the reason it names**, in every check and fixture.
