@@ -61,6 +61,7 @@ export default async function duxtConfig(_options: unknown, nuxt: Nuxt) {
 
   rememberDuxtBuildDirectories(nuxt.options.rootDir, dirs);
   const config = readDuxtBuildConfig(dirs);
+  writeGeneratorMeta(nuxt, config?.generator);
   if (config?.math) {
     const { setupMarkdownMath } = await import('../build/math/setup-math');
     setupMarkdownMath(nuxt);
@@ -323,15 +324,53 @@ function writeGrammars(nuxt: Nuxt, config?: DuxtBuildConfig): void {
   });
 }
 
+function writeGeneratorMeta(
+  nuxt: Nuxt,
+  generator: DuxtBuildConfig['generator']
+) {
+  const meta: Record<string, string> = {};
+  if (generator !== false) {
+    meta.generator = 'duxt';
+    if (generator?.packages !== false) {
+      const companions = new Set<string>();
+      for (const layer of nuxt.options._layers.slice(1)) {
+        const name = readLayerPackage(layer.cwd)?.name;
+        if (typeof name === 'string' && /^@kirchdev\/duxt-.+$/.test(name))
+          companions.add(name);
+      }
+      if (companions.size)
+        meta['duxt-packages'] = [...companions].sort().join(',');
+    }
+  }
+  nuxt.options.build.templates.push({
+    filename: 'duxt-generator-meta.ts',
+    write: true,
+    getContents: () =>
+      `const meta: Record<string, string> = ${JSON.stringify(meta)};\nexport default meta;\n`
+  });
+}
+
+interface LayerPackage {
+  name?: string;
+  version?: string;
+  homepage?: string;
+  repository?: { url?: string };
+}
+
+function readLayerPackage(layerDir: string): LayerPackage | undefined {
+  try {
+    return JSON.parse(
+      readFileSync(join(layerDir, 'package.json'), 'utf8')
+    ) as LayerPackage;
+  } catch {
+    return undefined;
+  }
+}
+
 function layerIdentity(layerDir: string) {
   try {
-    const pkg = JSON.parse(
-      readFileSync(new URL('package.json', `file://${layerDir}`), 'utf8')
-    ) as {
-      version?: string;
-      homepage?: string;
-      repository?: { url?: string };
-    };
+    const pkg = readLayerPackage(layerDir);
+    if (!pkg) return {};
 
     return {
       layerVersion: pkg.version,
