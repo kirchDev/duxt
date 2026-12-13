@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { stageConsumerSite } from './consumer-site.ts';
+import { checkConsumerDev } from './consumer-dev.ts';
 
 /**
  * Does a site build against the layer AS PUBLISHED (#179)?
@@ -29,6 +30,8 @@ try {
     join(site, 'docs/index.md'),
     '---\ntitle: Consumer\n---\n\nA site that only extends the published layer.\n'
   );
+
+  await checkConsumerDev(consumer);
 
   const built = consumer.nuxt(['build']);
   if (built.status !== 0) {

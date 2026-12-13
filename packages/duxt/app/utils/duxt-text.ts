@@ -30,6 +30,7 @@ const TEXT_KEYS = new Set([
   'badge',
   'copyright',
   'description',
+  'featuresTitle',
   'group',
   'headline',
   // A heading whose list is a sibling rather than a child, so it cannot be

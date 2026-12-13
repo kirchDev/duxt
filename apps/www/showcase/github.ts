@@ -51,32 +51,19 @@ export function github(token: string | undefined) {
   /**
    * The workflow's token reads collaborators of its own repository only, so
    * `permission` answers nothing for a site's repository elsewhere. What any
-   * token can read is who owns the repository and who shows their membership
-   * of the organisation that does; either counts as operating the site.
+   * token can read is who owns the repository and which organisations a login
+   * shows its membership of; either counts as operating the site. Only the
+   * login goes into the request: the repository's name can come from a site's
+   * entry file and is compared here, never sent.
    */
   async function publicOperator(repo: string, login: string) {
-    return repositoryOperator(repo, login, async (org, member) => {
-      const response = await fetch(
-        new URL(
-          `/orgs/${encodeURIComponent(org)}/public_members/${encodeURIComponent(member)}`,
-          'https://api.github.com'
-        ),
-        {
-          headers: {
-            Accept: 'application/vnd.github+json',
-            ...(token ? { Authorization: `Bearer ${token}` } : {})
-          },
-          redirect: 'manual',
-          signal: AbortSignal.timeout(15_000)
-        }
-      );
-      if (response.status >= 500) {
-        throw new Error(
-          `GitHub returned HTTP ${response.status} for /orgs/${org}/public_members.`
-        );
-      }
-      return response.status === 204;
-    });
+    return repositoryOperator(repo, login, async (member) =>
+      (
+        (await api<{ login: string }[]>(
+          `/users/${encodeURIComponent(member)}/orgs?per_page=100`
+        )) ?? []
+      ).map((org) => org.login)
+    );
   }
 
   async function repositoryPackages(
@@ -132,12 +119,14 @@ export function github(token: string | undefined) {
 export async function repositoryOperator(
   repo: string,
   login: string,
-  publicMember: (org: string, login: string) => Promise<boolean>
+  publicOrganisations: (login: string) => Promise<string[]>
 ) {
-  const owner = repo.split('/')[0] ?? '';
+  const owner = (repo.split('/')[0] ?? '').toLowerCase();
   if (!owner || !login) return false;
-  if (owner.toLowerCase() === login.toLowerCase()) return true;
-  return publicMember(owner, login);
+  if (owner === login.toLowerCase()) return true;
+  return (await publicOrganisations(login)).some(
+    (org) => org.toLowerCase() === owner
+  );
 }
 
 function dependencies(manifest: unknown) {
