@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.23.0](https://github.com/kirchDev/duxt/compare/duxt-api-reference@v0.21.0...duxt-api-reference@v0.23.0) (2026-12-13)
+
+### Bug Fixes
+
+- **api-reference:** generate the utilities its components use (#395) ([6c86dbb](https://github.com/kirchDev/duxt/commit/6c86dbb956dc86b34635b41e81399be5b197036c))
+
 ## [v0.21.0](https://github.com/kirchDev/duxt/compare/duxt-api-reference@v0.15.0...duxt-api-reference@v0.21.0) (2026-12-12)
 
 ### Bug Fixes

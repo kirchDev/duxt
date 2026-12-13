@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.23.0](https://github.com/kirchDev/duxt/compare/duxt-typesense@v0.15.0...duxt-typesense@v0.23.0) (2026-12-13)
+
+### Features
+
+- **health:** add runtime liveness and readiness probes (#385) ([4e5342d](https://github.com/kirchDev/duxt/commit/4e5342dfe9e5c587335e519acbd159c54d942293))
+
 ## [v0.15.0](https://github.com/kirchDev/duxt/compare/duxt-typesense@v0.14.2...duxt-typesense@v0.15.0) (2026-12-07)
 
 ### Breaking Changes
