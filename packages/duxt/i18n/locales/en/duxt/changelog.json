@@ -8,6 +8,7 @@
       "contributors": "Contributors",
       "last": "Last release",
       "more": "and {count} more",
+      "none": "No user-facing changes",
       "kind": "Kind of change",
       "reset": "Reset",
       "history": "Release history",
