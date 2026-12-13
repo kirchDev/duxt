@@ -452,6 +452,20 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
     // server, writing that document would mask the HTTP redirect at the edge.
     if (nitro.options.static) {
       nitro.hooks.hook('prerender:routes', (routes) => {
+        // The crawler cannot discover old URLs once links point to the new
+        // page. Seed the frontmatter redirects still owned by the layer and
+        // let Nitro apply the site's prerender rules and ignore list.
+        const frontmatter = frontmatterRules();
+        for (const from of tables.redirects) {
+          if (
+            !isLiteralPath(from) ||
+            tables.health.includes(staticPathKey(from))
+          )
+            continue;
+          const target = frontmatter[from]?.redirect.to;
+          if (target && nitro.options.routeRules[from]?.redirect?.to === target)
+            routes.add(from);
+        }
         for (const [from, to] of Object.entries(tables.sectionTargets)) {
           routes.add(from);
           routes.add(to);
