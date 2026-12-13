@@ -75,11 +75,14 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - id: artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: showcase-plan
-      - run: node apps/www/showcase/automation.ts publish
+          path: ${{ runner.temp }}/showcase-plan
+      - run: node apps/www/showcase/automation.ts publish "$ARTIFACT_DIR"
         env:
+          ARTIFACT_DIR: ${{ steps.artifact.outputs.download-path }}
           GH_TOKEN: ${{ github.token }}
 
   prepare-capture:
@@ -135,10 +138,14 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - id: artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: capture-target
-      - run: node apps/www/showcase/automation.ts capture
+          path: ${{ runner.temp }}/showcase-capture-target
+      - run: node apps/www/showcase/automation.ts capture "$ARTIFACT_DIR"
+        env:
+          ARTIFACT_DIR: ${{ steps.artifact.outputs.download-path }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: capture
@@ -164,11 +171,14 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
       - run: pnpm install --frozen-lockfile
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - id: artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: capture
-      - run: node apps/www/showcase/automation.ts publish-capture
+          path: ${{ runner.temp }}/showcase-capture
+      - run: node apps/www/showcase/automation.ts publish-capture "$ARTIFACT_DIR"
         env:
+          ARTIFACT_DIR: ${{ steps.artifact.outputs.download-path }}
           GH_TOKEN: ${{ github.token }}
 
   maintain-issues:

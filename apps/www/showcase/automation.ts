@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import { captureWebsite } from './capture.ts';
 import {
   captureRequest,
@@ -535,7 +535,7 @@ async function prepare(event: Event) {
     );
 }
 
-async function publishCapture(event: Event) {
+async function publishCapture(event: Event, capture: string) {
   const pull = event.pull_request!;
   const candidate = await captureCandidate(pull.number, pull.head.sha);
   if (!candidate)
@@ -543,7 +543,7 @@ async function publishCapture(event: Event) {
   const temporary = mkdtempSync(join(tmpdir(), 'showcase-preview-'));
   try {
     const destination = join(temporary, previewName);
-    convertCapture('capture.png', destination);
+    convertCapture(capture, destination);
     await commit(
       pull.head.ref,
       candidate.head,
@@ -609,9 +609,18 @@ async function closeIssue(event: Event) {
   }
 }
 
-async function main(mode: string | undefined) {
+async function main(mode: string | undefined, artifactDirectory?: string) {
+  function artifactFile(name: string) {
+    if (!artifactDirectory || !isAbsolute(artifactDirectory)) {
+      throw new Error('Provide an absolute showcase artifact directory.');
+    }
+    return join(artifactDirectory, name);
+  }
+
   if (mode === 'capture') {
-    const { website } = readJson<{ website: string }>('capture-target.json');
+    const { website } = readJson<{ website: string }>(
+      artifactFile('capture-target.json')
+    );
     writeFileSync('capture.png', await captureWebsite(website));
     return;
   }
@@ -634,14 +643,16 @@ async function main(mode: string | undefined) {
       writeFileSync('showcase-health.json', json(health));
     }
   } else if (mode === 'publish') {
+    const { proposals, reply: response } = readJson<Plan>(
+      artifactFile('showcase-plan.json')
+    );
     await setupLabels();
-    const { proposals, reply: response } = readJson<Plan>('showcase-plan.json');
     if (response) await reply(response.issue, response.text);
     for (const proposal of proposals) await createDraft(proposal);
   } else if (mode === 'prepare') {
     await prepare(event);
   } else if (mode === 'publish-capture') {
-    await publishCapture(event);
+    await publishCapture(event, artifactFile('capture.png'));
   } else if (mode === 'setup') {
     const permission = await forge.permission(repo, event.sender.login);
     if (permission === 'admin' || permission === 'maintain')
@@ -653,4 +664,4 @@ async function main(mode: string | undefined) {
   }
 }
 
-if (import.meta.main) await main(process.argv[2]);
+if (import.meta.main) await main(process.argv[2], process.argv[3]);
