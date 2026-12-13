@@ -9,6 +9,7 @@ export const showcaseLabels = {
 const messages = {
   'en-GB': {
     hero: 'sites built with duxt',
+    singularHero: 'site built with duxt',
     intro:
       'Explore how teams and communities document their projects with duxt.',
     search: 'Search sites',
@@ -36,6 +37,7 @@ const messages = {
   },
   'de-DE': {
     hero: 'Websites mit duxt',
+    singularHero: 'Website mit duxt',
     intro:
       'Entdecke, wie Teams und Communities ihre Projekte mit duxt dokumentieren.',
     search: 'Websites suchen',
@@ -63,6 +65,7 @@ const messages = {
   },
   'es-ES': {
     hero: 'sitios creados con duxt',
+    singularHero: 'sitio creado con duxt',
     intro:
       'Descubre cómo los equipos y las comunidades documentan sus proyectos con duxt.',
     search: 'Buscar sitios',
@@ -90,6 +93,7 @@ const messages = {
   },
   'fr-FR': {
     hero: 'sites créés avec duxt',
+    singularHero: 'site créé avec duxt',
     intro:
       'Découvrez comment les équipes et les communautés documentent leurs projets avec duxt.',
     search: 'Rechercher des sites',
@@ -117,6 +121,7 @@ const messages = {
   },
   'pt-PT': {
     hero: 'sites criados com duxt',
+    singularHero: 'site criado com duxt',
     intro:
       'Descobre como as equipas e as comunidades documentam os seus projetos com duxt.',
     search: 'Pesquisar sites',

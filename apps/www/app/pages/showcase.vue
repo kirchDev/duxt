@@ -146,7 +146,8 @@ const issueForms = 'https://github.com/kirchDev/duxt/issues/new';
       </div>
       <div class="mx-auto max-w-4xl px-6 py-20 text-center sm:py-28">
         <h1 class="text-4xl font-bold tracking-tight sm:text-6xl">
-          <span class="text-primary">{{ sites.length }}</span> {{ text.hero }}
+          <span class="text-primary">{{ sites.length }}</span>
+          {{ sites.length === 1 ? text.singularHero : text.hero }}
         </h1>
         <p class="mx-auto mt-5 max-w-xl text-lg text-muted-foreground">
           {{ text.intro }}
