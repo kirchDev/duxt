@@ -1,3 +1,5 @@
+import { showcaseLabels } from '../showcase/messages.ts';
+
 // Theme and navigation belong to the consuming site. Source declarations live
 // in the content layer selected by nuxt.config.ts, so Content's build loader
 // and Nuxt's runtime app config see the same public or check-only sources.
@@ -73,7 +75,7 @@ export default defineAppConfig({
     // section shows them on their own.
     decisionLog: { section: 'contributing' },
 
-    // Written out in full, both entries: `mergeDuxtConfig` REPLACES an array
+    // Written out in full: `mergeDuxtConfig` REPLACES an array
     // rather than merging into it, so naming `navigation` at all means naming
     // every entry. The layer ships only the generic Docs entry; the Resources
     // dropdown below is duxt's own: links that leave the site, which belong to
@@ -85,6 +87,7 @@ export default defineAppConfig({
     // back to one section.
     navigation: [
       { label: 'Docs', icon: 'lucide:book-open-text' },
+      { label: showcaseLabels, icon: 'lucide:layout-grid', to: '/showcase' },
       {
         label: {
           'en-GB': 'Resources',

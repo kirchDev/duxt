@@ -1,0 +1,26 @@
+{
+  "name": "duxt",
+  "website": "https://duxt.app",
+  "description": "Versioned documentation, OpenAPI and Terraform references, and a wiki built with duxt.",
+  "category": "library",
+  "official": true,
+  "repository": { "name": "kirchDev/duxt", "path": "apps/www" },
+  "packages": [
+    "@kirchdev/duxt-api-reference",
+    "@kirchdev/duxt-tfplugindocs",
+    "@kirchdev/duxt-wiki"
+  ],
+  "declaredPackages": [
+    "@kirchdev/duxt-api-reference",
+    "@kirchdev/duxt-tfplugindocs",
+    "@kirchdev/duxt-wiki"
+  ],
+  "operators": ["tituskirch"],
+  "verified": {
+    "duxt": "repository",
+    "operator": "repository-permission",
+    "at": "2026-12-13"
+  },
+  "added": "2026-12-13",
+  "previewAlt": "duxt homepage with its versioned documentation heading and starter commands"
+}

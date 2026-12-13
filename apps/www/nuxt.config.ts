@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineNuxtConfig } from 'nuxt/config';
+import { publishedShowcase } from './showcase/entries.ts';
 import { fileURLToPath } from 'node:url';
 import { refuseGitDirectory } from '../../scripts/git-dir-guard.ts';
 import { claimNuxtProcess } from './scripts/nuxt-process-guard.ts';
@@ -359,7 +360,7 @@ export default defineNuxtConfig({
     : {}),
   compatibilityDate: '2026-09-02',
 
-  appConfig: { duxt: { version } },
+  appConfig: { duxt: { version }, wwwShowcase: publishedShowcase() },
   ...(devCi ? { sourcemap: { client: false, server: false } } : {}),
 
   /**
@@ -476,7 +477,11 @@ export default defineNuxtConfig({
         ? {
             prerender: {
               crawlLinks: true,
-              routes: ['/', '/sitemap.xml'],
+              routes: [
+                '/',
+                '/sitemap.xml',
+                ...ROUTE_LOCALES.map((locale) => `${locale}/showcase`)
+              ],
               // Nuxt queues the plain payload and also preloads it with `_b` in
               // HTML. Nitro fetches both but cannot write a query-string route.
               ignore: [/\/_payload\.json\?_b=/],

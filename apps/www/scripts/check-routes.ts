@@ -162,6 +162,8 @@ export const DEPLOYMENT_ROUTES: readonly DeploymentRoute[] = [
       'not a classified fallback.',
     probes: [
       'index.html',
+      'showcase/index.html',
+      'de-DE/showcase/index.html',
       'getting-started/installation/index.html',
       'getting-started/installation/_payload.json',
       'demo/wiki/index.html',
