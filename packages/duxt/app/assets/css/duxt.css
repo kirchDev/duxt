@@ -206,6 +206,16 @@
     @apply bg-background text-foreground;
   }
 
+  /* The scrollbar's room is kept even when a page is short enough to have
+     none. A search that filters a list, a section that collapses, a route to a
+     shorter page: each took the scrollbar away and moved the whole page
+     sideways by its width. Reka's scroll lock is told not to pad the body for
+     the same reason (`app.vue`), or opening a menu would move it the other
+     way. */
+  html {
+    scrollbar-gutter: stable;
+  }
+
   /* The one line that tells the BROWSER which theme is on. Without it every
      piece of native UI — scrollbars first, then form controls and the canvas
      behind a short page — is drawn light on a dark site, which is why a
