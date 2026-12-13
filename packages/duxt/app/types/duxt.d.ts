@@ -1477,6 +1477,8 @@ declare global {
     layerRepository?: string;
     /** `false` drops the "Powered by duxt" line from the footer. */
     poweredBy?: boolean;
+    /** Build-time HTML metadata. `false` disables both automatic tags. */
+    generator?: false | { packages?: boolean };
     /** Overrides the versions derived from `sources`, when they need labels. */
     versions?: { label: DuxtText; to?: string; description?: DuxtText }[];
     /**
