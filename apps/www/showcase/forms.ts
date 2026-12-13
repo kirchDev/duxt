@@ -73,6 +73,13 @@ export function submissionEntry(
   });
 }
 
+export const recaptureOption = 'Capture a new screenshot of the site.';
+
+/** Whether an update request asks for a fresh preview of an unmoved site. */
+export function recaptureRequested(fields: Map<string, string>) {
+  return fields.get('New preview') === `- [x] ${recaptureOption}`;
+}
+
 export function listedWebsite(fields: Map<string, string>) {
   const website = fields.get('Current website') ?? '';
   folderForWebsite(website);
