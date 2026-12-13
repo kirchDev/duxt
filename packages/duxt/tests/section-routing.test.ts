@@ -22,6 +22,7 @@ vi.mock('../build/content/content-cache', () => ({
 }));
 vi.mock('../build/config/duxt-app-config', () => {
   const config = () => ({
+    health: false,
     locales: ['en-GB', 'de-DE'],
     sources: [fixtureSource()]
   });

@@ -5,6 +5,8 @@ const database = vi.hoisted(
   () => new Map<string, Record<string, { rawbody: string }>>()
 );
 const setHeader = vi.hoisted(() => vi.fn());
+const redirectTables = vi.hoisted(() => ({ health: [] as string[] }));
+vi.mock('#duxt/redirects', () => ({ default: redirectTables }));
 
 vi.mock('h3', () => ({
   defineEventHandler: (handler: unknown) => handler,
@@ -41,6 +43,7 @@ const request = (path: string) =>
   } as never);
 
 beforeEach(() => {
+  redirectTables.health = [];
   database.clear();
   vi.clearAllMocks();
   runtime.public.i18n.locales = ['en-GB', { code: 'de-DE' }];
@@ -54,6 +57,12 @@ beforeEach(() => {
   database.set('docs_de', {
     '/getting-started': { rawbody: 'duxt ist eine Nuxt-Ebene.' }
   });
+});
+
+it('leaves a configured health path to its server handler', async () => {
+  redirectTables.health = ['/getting-started.md'];
+  expect(await request('/getting-started.md?verbose')).toBeUndefined();
+  expect(setHeader).not.toHaveBeenCalled();
 });
 
 it('serves the German collection for a regional Markdown URL', async () => {

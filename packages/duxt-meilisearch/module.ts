@@ -4,6 +4,8 @@ import { syncMeilisearch } from './sync';
 import type { MeilisearchSearchOptions } from './search';
 
 export interface DuxtMeilisearchOptions extends Partial<MeilisearchSearchOptions> {
+  /** Opt in to probing the service on each readiness request. */
+  health?: boolean;
   /** Build-only key; possession alone never enables synchronization. */
   syncKey?: string;
   /** Build-only global task-read credential, never published to the browser. */
@@ -57,6 +59,15 @@ export default function duxtMeilisearchModule(_options: unknown, nuxt: Nuxt) {
     throw new Error(
       'duxt-meilisearch requires a separate search-only browser key'
     );
+  if (options.health === true) {
+    nuxt.hook('nitro:config', (nitro) => {
+      (nitro.runtimeConfig ??= {}).duxtMeilisearchHealth =
+        `${host.replace(/\/+$/, '')}/health`;
+      (nitro.plugins ??= []).push(
+        fileURLToPath(new URL('./health.ts', import.meta.url))
+      );
+    });
+  }
   if (searchKey) {
     nuxt.options.runtimeConfig.public.duxtMeilisearch = {
       host,
