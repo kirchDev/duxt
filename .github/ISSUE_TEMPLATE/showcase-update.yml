@@ -23,6 +23,7 @@ body:
     id: description
     attributes:
       label: Description
+      description: At most 160 characters. Leave empty to keep the current one.
   - type: dropdown
     id: category
     attributes:
@@ -74,6 +75,13 @@ body:
       description: Confirm this if moving to a new website.
       options:
         - label: I consent to a screenshot of this page and weekly checks.
+  - type: checkboxes
+    id: recapture
+    attributes:
+      label: New preview
+      description: Operators can ask for a new screenshot of the current website, for example after a redesign. A maintainer approves the capture.
+      options:
+        - label: Capture a new screenshot of the site.
   - type: textarea
     id: reason
     attributes:
