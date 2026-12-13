@@ -8,6 +8,7 @@
       "contributors": "Colaboradores",
       "last": "Última versão",
       "more": "e mais {count}",
+      "none": "Sem alterações visíveis",
       "kind": "Tipo de alteração",
       "reset": "Repor",
       "history": "Histórico de versões",

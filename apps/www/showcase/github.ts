@@ -48,6 +48,37 @@ export function github(token: string | undefined) {
     return result?.role_name === 'maintain' ? 'maintain' : result?.permission;
   }
 
+  /**
+   * The workflow's token reads collaborators of its own repository only, so
+   * `permission` answers nothing for a site's repository elsewhere. What any
+   * token can read is who owns the repository and who shows their membership
+   * of the organisation that does; either counts as operating the site.
+   */
+  async function publicOperator(repo: string, login: string) {
+    return repositoryOperator(repo, login, async (org, member) => {
+      const response = await fetch(
+        new URL(
+          `/orgs/${encodeURIComponent(org)}/public_members/${encodeURIComponent(member)}`,
+          'https://api.github.com'
+        ),
+        {
+          headers: {
+            Accept: 'application/vnd.github+json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {})
+          },
+          redirect: 'manual',
+          signal: AbortSignal.timeout(15_000)
+        }
+      );
+      if (response.status >= 500) {
+        throw new Error(
+          `GitHub returned HTTP ${response.status} for /orgs/${org}/public_members.`
+        );
+      }
+      return response.status === 204;
+    });
+  }
+
   async function repositoryPackages(
     repository: SiteRepository,
     required: string[]
@@ -94,7 +125,19 @@ export function github(token: string | undefined) {
     return [...names];
   }
 
-  return { api, contents, permission, repositoryPackages };
+  return { api, contents, permission, publicOperator, repositoryPackages };
+}
+
+/** The repository's owner, or a public member of the organisation that owns it. */
+export async function repositoryOperator(
+  repo: string,
+  login: string,
+  publicMember: (org: string, login: string) => Promise<boolean>
+) {
+  const owner = repo.split('/')[0] ?? '';
+  if (!owner || !login) return false;
+  if (owner.toLowerCase() === login.toLowerCase()) return true;
+  return publicMember(owner, login);
 }
 
 function dependencies(manifest: unknown) {
