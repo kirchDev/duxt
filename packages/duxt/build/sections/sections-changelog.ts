@@ -33,10 +33,11 @@
  */
 import { stringify as stringifyYaml } from 'yaml';
 import { frontmatterBlock } from '../content/frontmatter';
+import { compileReleaseDateFormat, isoReleaseDate } from './changelog-date';
 import { changelogText } from './changelog-text';
 import type { DuxtContributor } from '../git/git-contributors';
 import {
-  contributorsForVersion,
+  compileReleaseTagTemplate,
   releaseContributors
 } from '../git/git-contributors';
 import type {
@@ -87,7 +88,9 @@ const LINK = /\[([^\]]*)\]\([^)]*\)/g;
 const RELEASE_LINK = /^\[[^\]]*\]\((https?:\/\/[^)\s]+)(?:[ \t]+"[^"]*")?\)/;
 
 /** What is left of a release heading once its link is gone: version, date. */
-const RELEASE = /^(v?\d[\w.+-]*)(?:[ \t]+\((\d{4}-\d{2}-\d{2})\))?$/;
+const RELEASE = /^(v?\d[\w.+-]*)(?:[ \t]+\((.*)\))?$/;
+const COMPONENT_PREFIX = /^(@?[\w./-]+)[ \t]+(?=\[?v?\d+\.\d)/;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** A list item at the top level of a group — one entry of the release. */
 const ENTRY = /^(?:[-*+]|\d+[.)])[ \t]+\S/;
@@ -106,17 +109,27 @@ const GRANULARITIES = ['split', 'flat'] as const;
  * it — so the type that reads a key is the only place left that can say a key
  * is not one it knows.
  */
-const OPTIONS = ['granularity'] as const;
+const OPTIONS = [
+  'granularity',
+  'dateFormat',
+  'tagComponent',
+  'tagTemplate'
+] as const;
 
 type Granularity = (typeof GRANULARITIES)[number];
 
-interface Release {
+interface ReleaseHeading {
   /** The version exactly as the changelog wrote it. */
   version: string;
+  component?: string;
   /** The release date, when the heading carried one. */
   date?: string;
+  releaseDateLabel?: string;
   /** The diff against the release before it, when the heading linked one. */
   compare?: string;
+}
+
+interface Release extends ReleaseHeading {
   /** The lines under the heading, up to the next release. */
   body: string[];
 }
@@ -174,9 +187,11 @@ export const changelogSectionType: DuxtSectionType = {
    * so the question is answered from the declaration's own options.
    */
   layout: (options) =>
-    granularityOf(options) === 'split' ? DUXT_CHANGELOG_LAYOUT : undefined,
+    optionsOf(options).granularity === 'split'
+      ? DUXT_CHANGELOG_LAYOUT
+      : undefined,
   pageType: (options) =>
-    granularityOf(options) === 'split' ? 'changelog' : 'docs',
+    optionsOf(options).granularity === 'split' ? 'changelog' : 'docs',
   icon: 'lucide:tag'
 };
 
@@ -189,7 +204,7 @@ export const changelogSectionType: DuxtSectionType = {
  * A misspelled KEY is that same failure one character away, and is named in the
  * same words — see `OPTIONS`.
  */
-function granularityOf(options: DuxtSectionOptions): Granularity {
+function optionsOf(options: DuxtSectionOptions) {
   // Here rather than beside the caller because this is the ONE place the type
   // reads its options at all: both the layout question and the parser come
   // through it, so a section that is never built still names the typo.
@@ -214,41 +229,63 @@ function granularityOf(options: DuxtSectionOptions): Granularity {
     );
   }
 
-  return value as Granularity;
+  const { tagComponent } = options;
+  if (
+    tagComponent !== undefined &&
+    (typeof tagComponent !== 'string' ||
+      !tagComponent ||
+      /\s/.test(tagComponent))
+  ) {
+    throw new Error(
+      'duxt: a changelog section needs a nonempty component name for tagComponent.'
+    );
+  }
+
+  return {
+    granularity: value as Granularity,
+    parseDate: compileReleaseDateFormat(options.dateFormat),
+    tagComponent,
+    readTag: compileReleaseTagTemplate(options.tagTemplate)
+  };
 }
 
 function parseChangelog(
   input: DuxtSectionInput,
   context: DuxtSectionContext
 ): DuxtSectionPage[] {
+  const text = input.text();
   // Commit subjects, not authored Markdown: a `<name>` in one is text.
-  const lines = changelogText(input.text()).split(/\r?\n/);
-  const headings = headingsOf(lines);
-  const starts = headings.filter((heading) => release(heading.text));
+  const lines = changelogText(text).split(/\r?\n/);
+  const { granularity, parseDate, tagComponent, readTag } = optionsOf(
+    context.options
+  );
+  const headings = headingsOf(text.split(/\r?\n/));
+  const starts = headings.flatMap((heading) => {
+    const parsed = release(heading);
+    return parsed ? [{ ...parsed, line: heading.line }] : [];
+  });
 
-  const newest = starts[0] ? release(starts[0].text)?.version : undefined;
-
-  if (granularityOf(context.options) === 'flat') {
-    return [flat(lines, context, newest && label(newest))];
+  if (granularity === 'flat') {
+    return [flat(lines, context, starts[0] && releaseLabel(starts[0]))];
   }
 
   reportNearMisses(headings, starts, context);
-  const releases: Release[] = starts.map((heading, index) => {
-    const parsed = release(heading.text)!;
+  const releases: Release[] = starts.map(({ line, ...parsed }, index) => {
     const end = starts[index + 1]?.line ?? lines.length;
 
     return {
-      version: parsed.version,
-      date: parsed.date,
-      compare: parsed.compare,
-      body: lines.slice(heading.line + 1, end)
+      ...parsed,
+      date:
+        parsed.date ??
+        (parsed.releaseDateLabel && parseDate?.(parsed.releaseDateLabel)),
+      body: lines.slice(line + 1, end)
     };
   });
 
   // Newest first by semantic version, whatever order the file wrote them in
   // and whether or not a heading carries the `v`. Only when every release IS a
   // version: a history of named releases keeps the order it was written in.
-  if (releases.every((entry) => semver(entry.version))) {
+  if (releases.every((entry) => !entry.component && semver(entry.version))) {
     releases.sort((a, b) => compareSemver(b.version, a.version));
   }
 
@@ -270,7 +307,14 @@ function parseChangelog(
       releases,
       segments,
       context,
-      input.root ? releaseContributors(input.root) : undefined
+      input.root
+        ? releaseContributors(
+            input.root,
+            releases,
+            tagComponent ?? context.tagComponent,
+            readTag
+          )
+        : undefined
     ),
     ...releases.map((entry, position) =>
       page(
@@ -375,7 +419,7 @@ function scan(
  * throw for the reason every other content finding is one: the site renders,
  * and a changelog this layer did not write is not the build's to reject.
  */
-const NEAR_RELEASE = /^\[?v?\d+\.\d/;
+const NEAR_RELEASE = /^(?:@?[\w./-]+[ \t]+)?\[?v?\d+\.\d/;
 
 function reportNearMisses(
   headings: { line: number; text: string }[],
@@ -401,18 +445,34 @@ function reportNearMisses(
   }
 }
 
-function release(
-  text: string
-): { version: string; date?: string; compare?: string } | undefined {
-  const trimmed = text.trim();
-
-  const match = RELEASE.exec(trimmed.replace(LINK, '$1').trim());
+function release(heading: {
+  level: number;
+  text: string;
+}): ReleaseHeading | undefined {
+  const trimmed = heading.text.trim();
+  const prefix = heading.level === 1 ? COMPONENT_PREFIX.exec(trimmed) : null;
+  const versionAndDate = trimmed.slice(prefix?.[0].length ?? 0);
+  const match = RELEASE.exec(
+    versionAndDate.replace(/^\[([^\]]*)\]\([^)]*\)/, '$1')
+  );
   if (!match) return undefined;
+  const writtenDate = match[2];
+  const iso = writtenDate !== undefined && ISO_DATE.test(writtenDate);
+  if (
+    writtenDate !== undefined &&
+    !iso &&
+    (heading.level !== 1 || !writtenDate.trim())
+  ) {
+    return undefined;
+  }
 
+  const date = iso ? isoReleaseDate(writtenDate) : undefined;
   return {
+    component: prefix?.[1],
     version: match[1]!,
-    date: match[2],
-    compare: RELEASE_LINK.exec(trimmed)?.[1]
+    date,
+    releaseDateLabel: date ? undefined : writtenDate,
+    compare: RELEASE_LINK.exec(versionAndDate)?.[1]
   };
 }
 
@@ -479,17 +539,18 @@ function index(
   releases: Release[],
   segments: Map<Release, string>,
   context: DuxtSectionContext,
-  contributors?: Map<string, DuxtContributor[]>
+  contributors?: Map<Release, DuxtContributor[]>
 ): DuxtSectionPage {
   const body = trim(withoutTitle(preamble));
 
   const props = {
     releases: releases.map((entry) => {
-      const people = contributorsForVersion(contributors, entry.version);
+      const people = contributors?.get(entry);
 
       return {
-        version: label(entry.version),
+        version: releaseLabel(entry),
         date: entry.date,
+        releaseDateLabel: entry.releaseDateLabel,
         to: `${context.prefix}/${segments.get(entry)!}`,
         groups: groupsOf(trim(entry.body)).groups.map((group) => ({
           name: group.name,
@@ -523,7 +584,7 @@ function index(
       // and parsing the file again there would make the two answers drift.
       frontmatterBlock({
         title: context.label,
-        release: releases[0] && label(releases[0].version)
+        release: releases[0] && releaseLabel(releases[0])
       }),
       '',
       // NO `<h1>` OF ITS OWN. The page draws the docs header — breadcrumb,
@@ -556,8 +617,9 @@ function page(entry: Release, order: string, segment: string): DuxtSectionPage {
     file: `${order}.${segment}.md`,
     body: [
       frontmatterBlock({
-        title: label(entry.version),
+        title: releaseLabel(entry),
         date: entry.date,
+        releaseDateLabel: entry.releaseDateLabel,
         compare: entry.compare
       }),
       '',
@@ -591,6 +653,10 @@ export function label(version: string): string {
   return /^\d/.test(version) && semver(version) ? `v${version}` : version;
 }
 
+function releaseLabel({ component, version }: ReleaseHeading): string {
+  return component ? `${component} ${label(version)}` : label(version);
+}
+
 /**
  * The URL segment one release is served at.
  *
@@ -605,6 +671,16 @@ function segment(version: string): string {
   return slugify(/^\d/.test(version) ? `v${version}` : version);
 }
 
+function releaseSegment(
+  entry: { component?: string; version: string },
+  version = entry.version
+): string {
+  const value = segment(version);
+  return entry.component
+    ? slugify(`${entry.component}-${value}`).toLowerCase()
+    : value;
+}
+
 /**
  * Every release's segment, none shared.
  *
@@ -616,10 +692,10 @@ function segment(version: string): string {
  * colliding after that is numbered in the order the history lists it. A
  * segment only one release has is never handed to another as a fallback.
  */
-export function segmentsOf<T extends { version: string }>(
+export function segmentsOf<T extends { component?: string; version: string }>(
   releases: T[]
 ): Map<T, string> {
-  const plain = releases.map((entry) => segment(entry.version));
+  const plain = releases.map((entry) => releaseSegment(entry));
   const count = new Map<string, number>();
   for (const value of plain) count.set(value, (count.get(value) ?? 0) + 1);
 
@@ -644,7 +720,7 @@ export function segmentsOf<T extends { version: string }>(
       continue;
     }
     if (entry.version.includes('+')) {
-      value = segment(entry.version.replace('+', '-build-'));
+      value = releaseSegment(entry, entry.version.replace('+', '-build-'));
     }
     let candidate = value;
     for (let n = 2; taken.has(candidate); n++) candidate = `${value}-${n}`;
@@ -714,7 +790,7 @@ function withoutTitle(lines: string[]): string[] {
  */
 function titleOf(lines: string[]): number | undefined {
   for (const heading of headingsOf(lines)) {
-    if (release(heading.text)) return undefined;
+    if (release(heading)) return undefined;
     if (heading.level === 1) return heading.line;
   }
 

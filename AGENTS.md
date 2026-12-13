@@ -1,6 +1,6 @@
 # AGENTS.md
 
-`duxt` is a Nuxt documentation layer on Nuxt Content v3, published as `@kirchdev/duxt` and consumed with `extends: ['@kirchdev/duxt']`, beside the companion layers in `packages/duxt-*`. `apps/www` is the development site and reads the build in its scripts and tests. The layout is in [`docs/11.contributing/1.repository.md`](docs/11.contributing/1.repository.md).
+`duxt` is a Nuxt documentation layer on Nuxt Content v3, published as `@kirchdev/duxt` and consumed with `extends: ['@kirchdev/duxt']`, beside the companion layers in `packages/duxt-*`. `apps/www` is the development site and reads the build in its scripts and tests. The layout is in [`docs/11.contributing/0.development.md`](docs/11.contributing/0.development.md).
 
 **Path convention:** a path starting with `app/`, `build/`, `i18n/`, `modules/`, `server/` or `tests/`, and a bare `nuxt.config.ts`/`content.config.ts`, is relative to `packages/duxt`. Everything else is relative to the repo root.
 

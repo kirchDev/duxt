@@ -82,14 +82,14 @@ Clés de configuration, frontmatter, options de source, composants Markdown et d
 
 ## À propos de duxt
 
-Icônes, identité visuelle, remerciements et sécurité des dépendances.
+Icônes, remerciements et sécurité des dépendances.
 
 ::page-cards{path="/about"}
 ::
 
 ## Contribuer
 
-Comment le dépôt duxt est organisé, vérifié, branché, publié et déployé.
+Développement, vérifications, publication, déploiement et identité visuelle de duxt.
 
 ::page-cards{path="/contributing"}
 ::

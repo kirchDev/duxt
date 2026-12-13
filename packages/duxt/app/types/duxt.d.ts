@@ -333,8 +333,8 @@ declare global {
      * The knobs this TYPE offers, as this site turns them.
      *
      * Opaque to the layer: what a key means is the type's own business — the
-     * `changelog` type reads `granularity` here (`split`, the default, or
-     * `flat`), an API reference would read something else entirely. A type
+     * `changelog` type reads `granularity`, `dateFormat`, `tagComponent` and
+     * `tagTemplate` here. An API reference reads its own options. A type
      * names the option it does not recognise rather than ignoring it.
      */
     options?: Record<string, unknown>;
@@ -1477,6 +1477,8 @@ declare global {
     layerRepository?: string;
     /** `false` drops the "Powered by duxt" line from the footer. */
     poweredBy?: boolean;
+    /** Build-time HTML metadata. `false` disables both automatic tags. */
+    generator?: false | { packages?: boolean };
     /** Overrides the versions derived from `sources`, when they need labels. */
     versions?: { label: DuxtText; to?: string; description?: DuxtText }[];
     /**

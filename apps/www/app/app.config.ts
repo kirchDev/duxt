@@ -47,8 +47,8 @@ export default defineAppConfig({
       alt: 'duxt'
     },
 
-    /** The social card in the brand colour of the dark theme (`brand.css`). */
-    ogImage: { accent: '#7D7BF5' },
+    /** The social card uses the dark accent from docs/_assets/brand/brand.json. */
+    ogImage: { accent: '#7d7bf5' },
 
     /**
      * The release is canonical; the work in `main` and the retained minor

@@ -27,6 +27,7 @@ const props = withDefaults(
     releases?: {
       version: string;
       date?: string;
+      releaseDateLabel?: string;
       to: string;
       groups?: { name: string; count: number }[];
       /**
@@ -114,8 +115,9 @@ function toggle(name: string) {
  * The release day, in the reader's language — shared with the meta row a
  * release page draws, so one release cannot be dated two different ways.
  */
-const formatted = (value?: string) =>
-  formatDate(value, locale.value, { calendarDay: true });
+const formatted = (release?: { date?: string; releaseDateLabel?: string }) =>
+  release?.releaseDateLabel ??
+  formatDate(release?.date, locale.value, { calendarDay: true });
 /** How many groups a row names before it starts counting the rest. */
 const SHOWN_GROUPS = 3;
 
@@ -176,7 +178,7 @@ const stats = computed(() => ({
   ).size,
   // The last day something shipped — the one figure here that is not a count,
   // and the one a reader checks first on a project they are considering.
-  last: formatted(shown.value[0]?.date)
+  last: formatted(shown.value[0])
 }));
 
 /** The newest release the file lists — marked wherever the filter puts it. */
@@ -546,13 +548,14 @@ const rows = computed(() =>
                  scans down rather than reads across, and the right edge is
                  where a column of dates lines up without competing with the
                  version for the left one. -->
-            <time
-              v-if="release.date"
+            <component
+              :is="release.date ? 'time' : 'span'"
+              v-if="release.date || release.releaseDateLabel"
               :datetime="release.date"
               class="text-xs text-muted-foreground tabular-nums sm:col-start-3 sm:row-start-1"
             >
-              {{ formatted(release.date) }}
-            </time>
+              {{ formatted(release) }}
+            </component>
           </span>
 
           <!-- WHAT the release carried and WHO carried it, in one cell. They

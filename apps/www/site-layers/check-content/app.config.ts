@@ -50,6 +50,14 @@ export default defineAppConfig({
             label: 'Release URLs',
             slug: 'release-urls',
             navigation: false
+          },
+          {
+            type: 'changelog',
+            path: 'apps/www/fixtures/build-extension/bumpthis-releases.md',
+            label: 'Shared releases',
+            slug: 'shared-releases',
+            navigation: false,
+            options: { dateFormat: '%B %d, %Y' }
           }
         ]
       },

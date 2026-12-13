@@ -119,6 +119,7 @@ const DUXT_DOCS_OFFLINE: DuxtSourceInput[] = [
   {
     ...DUXT_DOCS,
     generated: DUXT_DOCS_RELEASES.generated,
+    tagComponent: DUXT_DOCS_RELEASES.tagComponent,
     version: `v${layerVersion}`,
     default: true,
     origin: { repo: 'kirchDev/duxt', ref: 'main' }

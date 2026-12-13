@@ -1,8 +1,8 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/wordmark-dark.svg">
-  <img src=".github/assets/wordmark-light.svg" alt="duxt" width="200" />
+  <source media="(prefers-color-scheme: dark)" srcset="docs/_assets/brand/wordmark-dark.svg">
+  <img src="docs/_assets/brand/wordmark.svg" alt="duxt" width="200" />
 </picture>
 
 **Versioned docs, from the repositories you already have**
@@ -37,18 +37,13 @@ pnpm add -D @kirchdev/duxt
 
 In a Nuxt project, add the `extends` line above to `nuxt.config.ts`. The [installation guide](https://duxt.app/getting-started/installation) starts from the starter template and lists what the build needs; sources, versions, languages, the theme and everything else are in the [documentation](https://duxt.app).
 
-## 🎨 Assets & branding
-
-The mark is the package name with its first letter bracketed — `[d]uxt` — because that is how the package is written where it is used: `extends: ['@kirchdev/duxt']`, an array with one entry.
-
-> [!NOTE]
-> The wordmark is **AI-assisted placeholder artwork** — a stand-in to be replaced at some point, with no fixed timeline. No image generator was involved: it is typeset, not drawn.
-
-Every asset, the colour values, the construction and the font licensing are in [About duxt → Branding](https://duxt.app/about/branding).
-
 ## 🤝 Contributing
 
 PRs welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## 🎨 Assets & Branding
+
+The [duxt wordmark](docs/_assets/brand/wordmark.svg) is provisional artwork typeset in Geist Bold. The [Branding page](https://duxt.app/contributing/branding) documents the colours, font licence and rebuild command.
 
 ## 🛣️ Versioning
 
