@@ -31,6 +31,7 @@ export default defineNuxtConfig({
     }
   ],
   modules: [layer('./module.ts')],
+  css: [layer('./app/assets/css/api-reference.css')],
   i18n: {
     langDir: 'locales',
     locales: [
