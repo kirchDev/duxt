@@ -249,6 +249,8 @@ async function navigation(browser: Browser) {
   console.log(
     'Wiki demo: inline contents keyboard controls, category navigation and authored German link to visible English fallback passed.'
   );
+  // The German page can set the cookie that redirects the landing route.
+  await page.context().clearCookies({ name: 'duxt_locale' });
   // #222: on a 2,560 px window the landing page stops at 90rem = 1440px
   // although the docs span the window — header, bands and the preview frame
   // alike — and goes to the window's edges only with `duxt.landing.wide`,
