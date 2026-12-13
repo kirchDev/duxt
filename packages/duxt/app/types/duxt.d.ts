@@ -1205,6 +1205,8 @@ declare global {
 
   interface DuxtConfig {
     title: DuxtText;
+    /** Base path of the runtime health endpoints. Defaults to /health. */
+    health?: string | false;
     /**
      * A wordmark shown in the header and footer instead of the icon-and-title
      * pair. Unset by default, and deliberately so: the layer ships no branding,

@@ -220,6 +220,35 @@ try {
   assert.equal(late.headers.get('x-module-rule'), 'edition-fixture');
   const owned = await fetch(`${origin}/php/owned-old`, { redirect: 'manual' });
   assert.equal(owned.headers.get('x-owned'), 'edition-fixture');
+  const ready = await fetch(`${origin}/health/ready`, { redirect: 'manual' });
+  assert.equal(ready.status, 200, 'readiness reaches the runtime');
+  assert.equal(ready.headers.get('cache-control'), 'no-store');
+  assert.equal(await ready.text(), 'OK');
+  const unhealthy = await fetch(`${origin}/health/ready?verbose`, {
+    headers: { accept: 'application/health+json', 'x-fixture-health': 'fail' }
+  });
+  assert.equal(unhealthy.status, 503);
+  assert.equal(unhealthy.headers.get('cache-control'), 'no-store');
+  assert.equal(
+    unhealthy.headers.get('content-type'),
+    'application/health+json'
+  );
+  assert.equal(unhealthy.headers.get('vary'), 'Accept');
+  assert.deepEqual(await unhealthy.json(), {
+    status: 'fail',
+    checks: {
+      content: [{ status: 'pass' }],
+      'edition-fixture': [{ status: 'fail' }]
+    }
+  });
+  const head = await fetch(`${origin}/health/ready`, {
+    method: 'HEAD',
+    headers: { accept: 'application/json', 'x-fixture-health': 'fail' }
+  });
+  assert.equal(head.status, 503);
+  assert.equal(head.headers.get('content-type'), 'application/json');
+  assert.equal(head.headers.get('cache-control'), 'no-store');
+  assert.equal(await head.text(), '');
   // A route in a relative scan directory is served, so it keeps its URL, as
   // do a Nitro module's handler and a scheduled prerender handler's files.
   for (const [path, body] of [

@@ -485,6 +485,10 @@ try {
   );
   for (const url of ROOT_FILES)
     assert.ok(isFile(url), `${CHECK}: the export has no ${url}.`);
+  for (const url of ['/health', '/health/ready']) {
+    for (const path of [url, `${url}.html`, `${url}/index.html`])
+      assert.equal(isFile(path), false, `${CHECK}: the export wrote ${path}`);
+  }
 
   const built = nuxt(['build']);
   assert.ok(
@@ -493,6 +497,10 @@ try {
   );
   const server = await serve();
   try {
+    const health = await server.get('/health');
+    assert.equal(health.status, 200);
+    assert.equal(health.headers.get('cache-control'), 'no-store');
+    assert.equal(await health.text(), 'OK');
     for (const url of [...ROOT_FILES, ...MARKDOWN]) {
       const response = await server.get(url);
       assert.equal(response.status, 200, `${CHECK}: the server answers ${url}`);

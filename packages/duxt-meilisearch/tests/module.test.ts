@@ -120,3 +120,11 @@ it('does not allow a Pages build with missing production branch metadata to writ
     vi.unstubAllEnvs();
   }
 });
+
+it('installs the runtime health probe only after explicit opt-in', () => {
+  for (const health of [undefined, true]) {
+    const { hooks, run } = fixture({ host: 'https://search.example', health });
+    run();
+    expect(hooks.has('nitro:config')).toBe(health === true);
+  }
+});

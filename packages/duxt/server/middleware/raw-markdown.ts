@@ -1,4 +1,6 @@
 import { defineEventHandler, setHeader } from 'h3';
+import redirectTables from '#duxt/redirects';
+import { staticPathKey } from '../../modules/runtime/content-bundles/static-path';
 import { duxtDocPage } from '../utils/doc-page';
 import { duxtLocaleSetup, duxtSources } from '../utils/mcp-docs';
 import { duxtPageMarkdown } from '../utils/page-markdown';
@@ -18,6 +20,7 @@ import { duxtPageMarkdown } from '../utils/page-markdown';
 export default defineEventHandler(async (event) => {
   const path = event.path?.split('?')[0];
   if (!path?.endsWith('.md')) return;
+  if (redirectTables.health?.includes(staticPathKey(path))) return;
 
   const found = await duxtDocPage(
     event,
