@@ -149,6 +149,8 @@ export const pageSchema = z.object({
    * reference page does not, and falls back to its last commit.
    */
   date: z.string().optional(),
+  /** The changelog's written date when it uses a non-ISO format. */
+  releaseDateLabel: z.string().optional(),
   /**
    * The diff this page was cut from — a changelog release links the commits it
    * carries, taken off the heading release-please wrapped the version in.

@@ -25,6 +25,8 @@ import type { DuxtEditions } from '../sources/editions';
 /** The build-time half of `app.config`'s `duxt` key. */
 export interface DuxtBuildConfig extends DuxtBuildContribution {
   math?: boolean;
+  health?: string | false;
+  generator?: false | { packages?: boolean };
   /** Documentation sources — one folder, or many, in this repo or others. */
   sources?: DuxtSource[];
   /** How those sources become URL prefixes. */

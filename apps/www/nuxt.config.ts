@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineNuxtConfig } from 'nuxt/config';
+import { publishedShowcase } from './showcase/entries.ts';
 import { fileURLToPath } from 'node:url';
 import { refuseGitDirectory } from '../../scripts/git-dir-guard.ts';
 import { claimNuxtProcess } from './scripts/nuxt-process-guard.ts';
@@ -359,7 +360,7 @@ export default defineNuxtConfig({
     : {}),
   compatibilityDate: '2026-09-02',
 
-  appConfig: { duxt: { version } },
+  appConfig: { duxt: { version }, wwwShowcase: publishedShowcase() },
   ...(devCi ? { sourcemap: { client: false, server: false } } : {}),
 
   /**
@@ -394,19 +395,10 @@ export default defineNuxtConfig({
   // overrides need — same specificity, later wins.
   css: ['~/assets/css/brand.css'],
 
-  // This site's own branding, not the layer's. The layer stays unbranded on
-  // purpose — a consumer extending it wants their own mark in the tab, so the
-  // icons live here in the consuming site rather than in the published package.
-  //
-  // The SVG carries the whole job: one file, sharp at every size, and its own
-  // `prefers-color-scheme` rule inside so the mark lightens against a dark tab
-  // strip. The PNG exists only because iOS ignores SVG icons.
+  // The site favicon follows the browser colour scheme.
   app: {
     head: {
-      link: [
-        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
-        { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' }
-      ]
+      link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }]
     }
   },
 
@@ -485,7 +477,11 @@ export default defineNuxtConfig({
         ? {
             prerender: {
               crawlLinks: true,
-              routes: ['/', '/sitemap.xml'],
+              routes: [
+                '/',
+                '/sitemap.xml',
+                ...ROUTE_LOCALES.map((locale) => `${locale}/showcase`)
+              ],
               // Nuxt queues the plain payload and also preloads it with `_b` in
               // HTML. Nitro fetches both but cannot write a query-string route.
               ignore: [/\/_payload\.json\?_b=/],

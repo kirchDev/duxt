@@ -1,6 +1,7 @@
 import { defineEventHandler, sendRedirect } from 'h3';
 import redirectTables from '#duxt/redirects';
 import { versionAliasLocation } from '../../build/sources/version-alias-redirect';
+import { staticPathKey } from '../../modules/runtime/content-bundles/static-path';
 
 /**
  * A release's former URL — `/v0.17.1/…` — answered with a 301 to the same page
@@ -15,6 +16,7 @@ import { versionAliasLocation } from '../../build/sources/version-alias-redirect
 export default defineEventHandler((event) => {
   const aliases = redirectTables.versionAliases;
   if (!aliases?.aliases.length) return;
+  if (redirectTables.health?.includes(staticPathKey(event.path))) return;
 
   const target = versionAliasLocation(
     event.path,

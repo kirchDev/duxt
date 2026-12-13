@@ -28,6 +28,12 @@ import {
 } from '../build/sections/sections-retired';
 import { versionAliases } from '../build/sources/version-aliases';
 import type { DuxtVersionAlias } from '../build/sources/version-alias-redirect';
+import {
+  healthPageConflicts,
+  healthRoutes,
+  validateHealthRoutes,
+  registerHealthRoutes
+} from '../build/config/health';
 
 /**
  * `redirectFrom` in a page's frontmatter, turned into route rules.
@@ -60,6 +66,7 @@ import type { DuxtVersionAlias } from '../build/sources/version-alias-redirect';
  * module after it, and serialised only when Nitro bundles `#duxt/redirects`.
  */
 export interface DuxtRedirectTables extends SectionRouting {
+  health: string[];
   /** The paths whose rule this module wrote — see the devtools panel. */
   redirects: string[];
   /** Those rules, for a server that answers them itself. */
@@ -96,6 +103,7 @@ export interface DuxtRedirectTables extends SectionRouting {
 export function duxtRedirectTables(nuxt: Nuxt): DuxtRedirectTables {
   const holder = nuxt as Nuxt & { _duxtRedirectTables?: DuxtRedirectTables };
   return (holder._duxtRedirectTables ??= {
+    health: [],
     redirects: [],
     imageRedirects: {},
     redirectOverrides: [],
@@ -114,7 +122,7 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
     filename: 'types/duxt-redirects.d.ts',
     write: true,
     getContents: () =>
-      `declare module '#duxt/redirects' { const tables: { redirects: string[]; imageRedirects: Record<string, { redirect: { to: string; statusCode: 301 } }>; redirectOverrides: string[]; prerendered: string[]; sectionTargets: Record<string, string>; retiredSections?: { sections: { from: string; to: string; pages: string[]; kept: string[] }[]; locales: string[]; reserved: string[] }; versionAliases?: { aliases: { from: string; to: string }[]; locales: string[] } }; export default tables; }\n` +
+      `declare module '#duxt/redirects' { const tables: { health: string[]; redirects: string[]; imageRedirects: Record<string, { redirect: { to: string; statusCode: 301 } }>; redirectOverrides: string[]; prerendered: string[]; sectionTargets: Record<string, string>; retiredSections?: { sections: { from: string; to: string; pages: string[]; kept: string[] }[]; locales: string[]; reserved: string[] }; versionAliases?: { aliases: { from: string; to: string }[]; locales: string[] } }; export default tables; }\n` +
       `declare module '#build/duxt-section-targets.mjs' { const targets: Record<string, string>; export default targets; }\n`
   });
   nuxt.options.build.templates.push({
@@ -139,6 +147,10 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
   ].filter(Boolean) as string[];
 
   const config = readDuxtBuildConfig(dirs);
+  const health = healthRoutes(config?.health, isLiteralPath);
+  let healthOwners: DuxtServerHandler[] = [];
+  let healthPages: ReturnType<typeof healthPageConflicts> = new Map();
+  let healthRedirects: Record<string, unknown> = {};
   const declared = resolveLatestRefs(config?.sources ?? [{ path: 'docs' }]);
   const editions = resolveEditions(declared, config?.editions);
   const sources = recordEditions(
@@ -190,10 +202,23 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
     );
     const pages = cached?.filter((page) => !isNavigationMeta(page.path));
 
-    const reserved = await reservedRoutes(
-      nuxt,
-      await resolvedNitro(nuxt, nitro)
+    const resolved = await resolvedNitro(nuxt, nitro);
+    const handlerEnv = nitroEnvs(
+      resolved.options.dev ?? nuxt.options.dev,
+      resolved.options.preset
     );
+    const handlers = await siteServerHandlers(nuxt, resolved);
+    const reserved = servedRoutes(handlers, handlerEnv);
+    tables.health = [...health.keys()];
+    healthOwners = handlers.filter(
+      (handler) =>
+        handler.route &&
+        health.has(staticPathKey(handler.route)) &&
+        servedRoutes([handler], handlerEnv).length
+    );
+    reserved.push(...tables.health.filter((path) => !reserved.includes(path)));
+    const locales = localeSegments(nuxt);
+    healthPages = healthPageConflicts(health, pages ?? [], locales);
     (nuxt as Nuxt & { _duxtReservedRoutes?: string[] })._duxtReservedRoutes =
       reserved;
 
@@ -201,13 +226,13 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
     // a site with no frontmatter redirects still has them.
     tables.retiredSections = {
       sections: retiredSections(sources, pages ?? []),
-      locales: localeSegments(nuxt),
+      locales,
       reserved
     };
     // A line's former releases (`releases.select`), likewise unconditional.
     tables.versionAliases = {
       aliases: versionAliases(declared, sources),
-      locales: localeSegments(nuxt)
+      locales
     };
 
     if (!cached || !pages?.length) return;
@@ -246,8 +271,13 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
       pages,
       sources,
       editions,
-      localeSegments(nuxt),
+      locales,
       reserved
+    );
+    healthRedirects = Object.fromEntries(
+      Object.entries(sets.frontmatter).filter(([path]) =>
+        health.has(staticPathKey(path))
+      )
     );
     const rules = { ...sets.edition, ...sets.frontmatter };
 
@@ -406,10 +436,36 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
   // A Nitro module registers its handlers while Nitro is created, after
   // `nitro:config` (review of #203, round 6), so its routes are reserved here.
   nuxt.hook('nitro:init', (nitro) => {
+    if (health.size) {
+      const handlerEnv = nitroEnvs(nitro.options.dev, nitro.options.preset);
+      const ownHealth = registerHealthRoutes(nitro, health, [
+        ...healthOwners,
+        ...nitro.options.handlers.filter(
+          (handler) => servedRoutes([handler], handlerEnv).length
+        )
+      ]);
+      if (ownHealth.length) {
+        validateHealthRoutes(nitro, ownHealth, healthPages, healthRedirects);
+      }
+    }
     // On a file host a 301 becomes Nitro's tiny refresh document. On a
     // server, writing that document would mask the HTTP redirect at the edge.
     if (nitro.options.static) {
       nitro.hooks.hook('prerender:routes', (routes) => {
+        // The crawler cannot discover old URLs once links point to the new
+        // page. Seed the frontmatter redirects still owned by the layer and
+        // let Nitro apply the site's prerender rules and ignore list.
+        const frontmatter = frontmatterRules();
+        for (const from of tables.redirects) {
+          if (
+            !isLiteralPath(from) ||
+            tables.health.includes(staticPathKey(from))
+          )
+            continue;
+          const target = frontmatter[from]?.redirect.to;
+          if (target && nitro.options.routeRules[from]?.redirect?.to === target)
+            routes.add(from);
+        }
         for (const [from, to] of Object.entries(tables.sectionTargets)) {
           routes.add(from);
           routes.add(to);
@@ -505,7 +561,10 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
             servedRoutes(prerenderOnly(), envs, written).map(staticPathKey)
           )
         ];
-        reconcile(options, servedRoutes(handlers(), envs, written));
+        reconcile(options, [
+          ...tables.health,
+          ...servedRoutes(handlers(), envs, written)
+        ]);
         publishSections();
       }
     );
@@ -684,6 +743,7 @@ export interface DuxtNitro {
 /** A handler as Nitro and Nuxt declare it: `env` is one condition or several. */
 export interface DuxtServerHandler {
   route?: string;
+  handler?: string;
   middleware?: boolean;
   env?: string | readonly string[];
 }
@@ -805,6 +865,18 @@ export async function reservedRoutes(
   nitro: DuxtNitro,
   scanner?: NitroScanner
 ): Promise<string[]> {
+  return servedRoutes(
+    await siteServerHandlers(nuxt, nitro, scanner),
+    // Nothing prerendered is reserved here: only what the prerender writes.
+    nitroEnvs(nitro.options.dev ?? nuxt.options.dev, nitro.options.preset)
+  );
+}
+
+async function siteServerHandlers(
+  nuxt: Pick<Nuxt, 'options'>,
+  nitro: DuxtNitro,
+  scanner?: NitroScanner
+): Promise<DuxtServerHandler[]> {
   const { scanServerRoutes } = scanner ?? (await importNitropack(nuxt));
   const scan = (dir: string, prefix?: string) =>
     scanServerRoutes(nitro as never, dir, prefix);
@@ -812,18 +884,11 @@ export async function reservedRoutes(
     scan(nitro.options.apiDir || 'api', nitro.options.apiBaseURL || '/api'),
     scan(nitro.options.routesDir || 'routes')
   ]);
-  return servedRoutes(
-    [
-      ...scanned.flat(),
-      ...(nitro.options.handlers ?? []),
-      ...((nuxt.options.serverHandlers ?? []) as DuxtServerHandler[])
-    ],
-    // Nothing prerendered is reserved here: only what the prerender WRITES
-    // is, settled after it (`prerender:done`). A build whose prerender writes
-    // nothing, or never finishes, keeps every edition redirect (review of
-    // #203, round 10).
-    nitroEnvs(nitro.options.dev ?? nuxt.options.dev, nitro.options.preset)
-  );
+  return [
+    ...scanned.flat(),
+    ...(nitro.options.handlers ?? []),
+    ...((nuxt.options.serverHandlers ?? []) as DuxtServerHandler[])
+  ];
 }
 
 /**

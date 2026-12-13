@@ -241,7 +241,8 @@ export async function checkInfoboxLayout(browser: Browser, origin: string) {
           lead: lead.getBoundingClientRect().toJSON()
         };
       });
-      assert.equal(geometry.overflow, 0, `${width}px: no document overflow`);
+      // A kept scrollbar gutter makes this negative on a page that fits.
+      assert.ok(geometry.overflow <= 0, `${width}px: no document overflow`);
       assert.ok(
         geometry.after.top >= geometry.box.bottom,
         `${width}px: float ends before article metadata/backlinks`
@@ -286,13 +287,13 @@ export async function checkInfoboxLayout(browser: Browser, origin: string) {
       if (width < 1024) {
         await page.goto(origin + '/wiki/infobox-catalog');
         await hydrated(page);
-        assert.equal(
-          await page.evaluate(
+        assert.ok(
+          (await page.evaluate(
             () =>
               document.documentElement.scrollWidth -
               document.documentElement.clientWidth
-          ),
-          0
+          )) <= 0,
+          'nothing scrolls sideways'
         );
         assert.equal(
           await page

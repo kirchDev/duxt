@@ -22,6 +22,7 @@ vi.mock('../build/content/content-cache', () => ({
 }));
 vi.mock('../build/config/duxt-app-config', () => {
   const config = () => ({
+    health: false,
     locales: ['en-GB', 'de-DE'],
     sources: [fixtureSource()]
   });
@@ -58,7 +59,8 @@ function fixtureSource() {
 async function configure(
   pages: CachedPage[],
   routeRules: Record<string, unknown> = {},
-  translated = false
+  translated = false,
+  staticOutput = true
 ) {
   input.pages = pages;
   input.translated = translated;
@@ -90,7 +92,7 @@ async function configure(
   await hooks.get('nitro:config')!(nitro);
   const prerenderHooks = new Map<string, (route: object) => void>();
   await hooks.get('nitro:init')!({
-    options: { static: true, scanDirs: [] },
+    options: { ...nitro, static: staticOutput, scanDirs: [] },
     hooks: {
       hook: (name: string, handler: (route: object) => void) =>
         prerenderHooks.set(name, handler)
@@ -197,6 +199,55 @@ it('redirects an overview while serving and indexing the translated index articl
     expect.objectContaining({ url: '/de-DE/guides', title: 'Anleitungen' })
   );
 });
+
+it.each([true, false])(
+  'schedules unlinked redirect sources only for static output (%s)',
+  async (staticOutput) => {
+    const siteRedirect = { redirect: { to: '/guides/start' } };
+    const { nitro, prerenderHooks } = await configure(
+      [
+        page('/guides/start', '1.guides/1.start', {
+          redirectFrom: [
+            '/old-start',
+            '/claimed',
+            '/replaced',
+            '/wild/**',
+            '/:id'
+          ]
+        })
+      ],
+      {
+        '/claimed': siteRedirect,
+        '/de-DE/claimed': { prerender: false }
+      },
+      false,
+      staticOutput
+    );
+    expect(nitro.routeRules).toHaveProperty(
+      '/old-start.redirect.to',
+      '/guides/start'
+    );
+    nitro.routeRules['/replaced'] = { redirect: { to: '/site-choice' } };
+    nitro.routeRules['/de-DE/replaced'] = { headers: { 'x-site': 'own' } };
+
+    const routes = new Set(['/']);
+    prerenderHooks.get('prerender:routes')?.(routes);
+
+    expect([...routes].sort()).toEqual(
+      staticOutput
+        ? [
+            '/',
+            '/de-DE/guides',
+            '/de-DE/guides/start',
+            '/de-DE/old-start',
+            '/guides',
+            '/guides/start',
+            '/old-start'
+          ]
+        : ['/']
+    );
+  }
+);
 
 it('preserves the query and fragment on a static section redirect', async () => {
   const { prerenderHooks } = await configure([

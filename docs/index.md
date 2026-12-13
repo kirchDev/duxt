@@ -82,14 +82,14 @@ Configuration keys, frontmatter, source options, Markdown and layer components, 
 
 ## About duxt
 
-Icons, branding, credits and dependency security.
+Icons, credits and dependency security.
 
 ::page-cards{path="/about"}
 ::
 
 ## Contributing
 
-How the duxt repository is laid out, checked, branched, released and deployed.
+Development, checks, releases, deployment and branding for duxt.
 
 ::page-cards{path="/contributing"}
 ::

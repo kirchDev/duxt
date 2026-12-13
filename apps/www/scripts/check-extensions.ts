@@ -14,6 +14,7 @@ import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import { JSDOM } from 'jsdom';
 import { startBuiltServer } from './built-server.ts';
 import { checkTerminals } from './terminal-fixture.ts';
 import { checkInstallChoice } from './install-choice-check.ts';
@@ -220,6 +221,35 @@ try {
   assert.equal(late.headers.get('x-module-rule'), 'edition-fixture');
   const owned = await fetch(`${origin}/php/owned-old`, { redirect: 'manual' });
   assert.equal(owned.headers.get('x-owned'), 'edition-fixture');
+  const ready = await fetch(`${origin}/health/ready`, { redirect: 'manual' });
+  assert.equal(ready.status, 200, 'readiness reaches the runtime');
+  assert.equal(ready.headers.get('cache-control'), 'no-store');
+  assert.equal(await ready.text(), 'OK');
+  const unhealthy = await fetch(`${origin}/health/ready?verbose`, {
+    headers: { accept: 'application/health+json', 'x-fixture-health': 'fail' }
+  });
+  assert.equal(unhealthy.status, 503);
+  assert.equal(unhealthy.headers.get('cache-control'), 'no-store');
+  assert.equal(
+    unhealthy.headers.get('content-type'),
+    'application/health+json'
+  );
+  assert.equal(unhealthy.headers.get('vary'), 'Accept');
+  assert.deepEqual(await unhealthy.json(), {
+    status: 'fail',
+    checks: {
+      content: [{ status: 'pass' }],
+      'edition-fixture': [{ status: 'fail' }]
+    }
+  });
+  const head = await fetch(`${origin}/health/ready`, {
+    method: 'HEAD',
+    headers: { accept: 'application/json', 'x-fixture-health': 'fail' }
+  });
+  assert.equal(head.status, 503);
+  assert.equal(head.headers.get('content-type'), 'application/json');
+  assert.equal(head.headers.get('cache-control'), 'no-store');
+  assert.equal(await head.text(), '');
   // A route in a relative scan directory is served, so it keeps its URL, as
   // do a Nitro module's handler and a scheduled prerender handler's files.
   for (const [path, body] of [
@@ -274,6 +304,35 @@ try {
     assert.ok(
       (/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1] ?? '').includes(title),
       `${segment} is the page of ${title}`
+    );
+  }
+  const sharedReleases = '/extension-fixture/shared-releases';
+  const readRelease = async (path: string) => {
+    const response = await fetch(`${origin}${path}`);
+    assert.equal(response.status, 200, `${path} is served`);
+    return new JSDOM(await response.text()).window.document;
+  };
+  const shared = await readRelease(sharedReleases);
+  for (const [segment, title, written, date] of [
+    ['core-v1.3.0', 'core v1.3.0', 'February 03, 2026', '2026-02-03'],
+    ['cli-v1.3.0', 'cli v1.3.0', '2026 Week 05', null]
+  ] as const) {
+    const path = `${sharedReleases}/${segment}`;
+    const row = shared.querySelector(`main a[href="${path}"]`);
+    assert.ok(row?.textContent?.includes(title));
+    assert.ok(row?.textContent?.includes(written));
+    assert.equal(
+      row?.querySelector('time')?.getAttribute('datetime') ?? null,
+      date
+    );
+
+    const release = await readRelease(path);
+    assert.equal(release.querySelector('main h1')?.textContent?.trim(), title);
+    const facts = release.querySelector('[data-duxt-release]');
+    assert.ok(facts?.textContent?.includes(written));
+    assert.equal(
+      facts?.querySelector('time')?.getAttribute('datetime') ?? null,
+      date
     );
   }
   const llms = await (await fetch(`${origin}/llms.txt`)).text();

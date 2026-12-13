@@ -75,7 +75,7 @@ export async function checkDecisionLog(page: Page, origin: string) {
     );
     assert.deepEqual(
       await crumbs(page),
-      [`${locale}${HOME}/repository`, `${locale}${LOG}`, 'page'],
+      [`${locale}${HOME}/development`, `${locale}${LOG}`, 'page'],
       `${locale}${RECORD} leads back to the log`
     );
     assert.ok(
@@ -86,7 +86,7 @@ export async function checkDecisionLog(page: Page, origin: string) {
 
   // The released docs draw the same entry, also the releases before #265,
   // whose log is a page inside the folder.
-  await open('/contributing/repository');
+  await open('/contributing');
   const released = page.locator(
     '[data-duxt-sidebar-group="/contributing"] a[href^="/adr"]'
   );

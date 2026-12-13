@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import {
   cpSync,
   existsSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
   renameSync,
@@ -45,6 +46,7 @@ import { stageConsumerSite } from './consumer-site.ts';
  */
 const CHECK = 'check:static-export';
 const ORIGIN = 'https://static-export.example';
+const COMPANIONS = '@kirchdev/duxt-a,@kirchdev/duxt-z';
 const fixture = fileURLToPath(
   new URL('./static-export-fixture', import.meta.url)
 );
@@ -117,10 +119,27 @@ function files(dir: string): string[] {
 const isFile = (url: string) =>
   statSync(join(exported, url), { throwIfNoEntry: false })?.isFile() ?? false;
 
-function config(options = '', strategy = 'prefix') {
+function config(options = '', strategy = 'prefix', layers: string[] = []) {
   writeFileSync(
     join(site, 'nuxt.config.ts'),
-    `export default defineNuxtConfig({ extends: [${JSON.stringify(consumer.layer)}], i18n: { strategy: ${JSON.stringify(strategy)}, trailingSlash: true }${options} });\n`
+    `export default defineNuxtConfig({ extends: ${JSON.stringify([consumer.layer, ...layers])}, i18n: { strategy: ${JSON.stringify(strategy)}, trailingSlash: true }${options} });\n`
+  );
+}
+
+function writeLayer(dir: string, name?: string, config = '{}') {
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'nuxt.config.ts'), `export default ${config};\n`);
+  if (name)
+    writeFileSync(
+      join(dir, 'package.json'),
+      JSON.stringify({ name, version: '1.2.3' })
+    );
+}
+
+function setFixtureGenerator(generator: false | { packages: false }) {
+  writeFileSync(
+    join(site, 'app/app.config.ts'),
+    `import fixture from './fixture-config';\nexport default { duxt: { ...fixture.duxt, generator: ${JSON.stringify(generator)} } };\n`
   );
 }
 
@@ -194,7 +213,8 @@ async function serve() {
   }
 
   return {
-    get: (url: string) => fetch(`${base}${encodeURI(url)}`),
+    get: (url: string, init?: RequestInit) =>
+      fetch(`${base}${encodeURI(url)}`, init),
     stop: () =>
       new Promise<void>((resolve) => {
         child.once('exit', () => resolve());
@@ -217,6 +237,18 @@ const machineFile = (path: string) =>
 
 function headingText(html: string): string | undefined {
   return JSDOM.fragment(html).querySelector('h1')?.textContent?.trim();
+}
+
+function headMeta(html: string, name: string) {
+  const { window } = new JSDOM(html);
+  try {
+    return Array.from(
+      window.document.head.querySelectorAll(`meta[name="${name}"]`),
+      (tag) => tag.getAttribute('content')
+    );
+  } finally {
+    window.close();
+  }
 }
 
 function checkFeed(
@@ -309,7 +341,19 @@ async function checkHydratedPages(
         title,
         `${CHECK}: page ${path} after hydration in a ${locale} browser`
       );
+      const meta = (name: string) =>
+        page
+          .locator(`head meta[name="${name}"]`)
+          .evaluateAll((tags) =>
+            tags.map((tag) => tag.getAttribute('content'))
+          );
+      if (path === '/generator-fixture') {
+        assert.deepEqual(await meta('generator'), ['Consumer']);
+        assert.deepEqual(await meta('duxt-packages'), [COMPANIONS]);
+      }
       if (path === '/news/first') {
+        assert.deepEqual(await meta('generator'), ['duxt']);
+        assert.deepEqual(await meta('duxt-packages'), [COMPANIONS]);
         const documentStart = await page.evaluate(() => performance.timeOrigin);
         await page
           .locator('a:is([href="/news"], [href="/news/"]):visible')
@@ -330,6 +374,8 @@ async function checkHydratedPages(
           documentStart,
           `${CHECK}: article and overview links navigate in the same document`
         );
+        assert.deepEqual(await meta('generator'), ['duxt']);
+        assert.deepEqual(await meta('duxt-packages'), [COMPANIONS]);
       }
       await page.close();
     }
@@ -362,8 +408,22 @@ try {
     [],
     `${CHECK}: Node emitted Markdown assets while prerendering ${translatedArticle}`
   );
+  const prerendered = readFileSync(
+    join(site, '.output/public', translatedArticle, 'index.html'),
+    'utf8'
+  );
+  assert.deepEqual(headMeta(prerendered, 'generator'), ['duxt']);
   const nodeServer = await serve();
   try {
+    const missingPage = await nodeServer.get('/missing-generator-fixture', {
+      headers: { accept: 'text/html' }
+    });
+    assert.equal(missingPage.status, 404);
+    assert.match(missingPage.headers.get('content-type') ?? '', /^text\/html/);
+    const html = await missingPage.text();
+    assert.deepEqual(headMeta(html, 'generator'), ['duxt']);
+    assert.deepEqual(headMeta(html, 'duxt-packages'), []);
+
     const response = await nodeServer.get(translatedMarkdown);
     assert.equal(
       response.status,
@@ -375,12 +435,51 @@ try {
     await nodeServer.stop();
   }
 
+  writeLayer(
+    join(site, 'generator-z'),
+    '@kirchdev/duxt-z',
+    `{ extends: ['../generator-a'] }`
+  );
+  writeLayer(join(site, 'generator-a'), '@kirchdev/duxt-a');
+  writeLayer(join(site, 'generator-z-copy'), '@kirchdev/duxt-z');
+  writeLayer(join(site, 'generator-missing'));
+  writeLayer(join(site, 'generator-other'), '@fixture/unrelated');
+  writeLayer(
+    join(site, 'node_modules/@kirchdev/duxt-unextended'),
+    '@kirchdev/duxt-unextended'
+  );
+  const layers = [
+    './generator-z',
+    './generator-z-copy',
+    './generator-missing',
+    './generator-other'
+  ];
+  mkdirSync(join(site, 'app/pages'));
+  writeFileSync(
+    join(site, 'app/pages/generator-fixture.vue'),
+    `<script setup lang="ts">
+useHead({ meta: [{ key: 'custom-generator', name: 'generator', content: 'Consumer' }] });
+</script>
+<template><h1>Consumer page</h1></template>
+`
+  );
+  cpSync(join(site, 'app/app.config.ts'), join(site, 'app/fixture-config.ts'));
+
   for (const [strategy, expected] of Object.entries({
     no_prefix: { ...ENGLISH_FEED, ...GERMAN_FEED },
     prefix_except_default: { ...ENGLISH_FEED, ...GERMAN_FEED },
     prefix_and_default: PREFIXED_FEED
   })) {
-    config('', strategy);
+    if (strategy === 'prefix_except_default')
+      setFixtureGenerator({ packages: false });
+    if (strategy === 'prefix_and_default') setFixtureGenerator(false);
+    const options =
+      strategy === 'no_prefix'
+        ? ", nitro: { prerender: { routes: ['/generator-fixture'] } }"
+        : strategy === 'prefix_and_default'
+          ? ", app: { head: { meta: [{ name: 'duxt-packages', content: 'Consumer' }] } }"
+          : '';
+    config(options, strategy, layers);
     const generated = nuxt(['generate']);
     assert.ok(
       generated.ok,
@@ -388,15 +487,34 @@ try {
     );
     const output = join(site, '.output/public');
     const items = checkFeed(output, strategy, expected);
+    const article = readFileSync(
+      join(output, translatedArticle, 'index.html'),
+      'utf8'
+    );
+    assert.deepEqual(
+      headMeta(article, 'generator'),
+      strategy === 'prefix_and_default' ? [] : ['duxt']
+    );
+    assert.deepEqual(
+      headMeta(article, 'duxt-packages'),
+      strategy === 'no_prefix'
+        ? [COMPANIONS]
+        : strategy === 'prefix_and_default'
+          ? ['Consumer']
+          : []
+    );
     if (strategy === 'no_prefix') {
-      await checkHydratedPages(output, [
-        ...items,
-        ['/news', 'Nachrichtenübersicht']
-      ]);
-      const article = readFileSync(
-        join(output, translatedArticle, 'index.html'),
+      const custom = readFileSync(
+        join(output, 'generator-fixture/index.html'),
         'utf8'
       );
+      assert.deepEqual(headMeta(custom, 'generator'), ['Consumer']);
+      assert.deepEqual(headMeta(custom, 'duxt-packages'), [COMPANIONS]);
+      await checkHydratedPages(output, [
+        ...items,
+        ['/news', 'Nachrichtenübersicht'],
+        ['/generator-fixture', 'Consumer page']
+      ]);
       assert.equal(
         /<link[^>]+type="text\/markdown"[^>]+href="([^"]+)"/.exec(article)?.[1],
         translatedMarkdown,
@@ -414,6 +532,7 @@ try {
       );
     }
   }
+  cpSync(join(site, 'app/fixture-config.ts'), join(site, 'app/app.config.ts'));
 
   // A static export needs the public URL its three root files are written
   // against. Without one the routes fail and name the setting: Nuxt's default
@@ -466,6 +585,7 @@ try {
       `${CHECK}: ${from} redirects on a file host`
     );
     assert.ok(html.includes(`url=${to}`), `${CHECK}: ${from} points to ${to}`);
+    assert.deepEqual(headMeta(html, 'generator'), []);
     assert.ok(isFile(`${to}/index.html`), `${CHECK}: ${to} was exported`);
   }
   const suffix = '?from=nav&tag=one&tag=two#setup';
@@ -485,6 +605,10 @@ try {
   );
   for (const url of ROOT_FILES)
     assert.ok(isFile(url), `${CHECK}: the export has no ${url}.`);
+  for (const url of ['/health', '/health/ready']) {
+    for (const path of [url, `${url}.html`, `${url}/index.html`])
+      assert.equal(isFile(path), false, `${CHECK}: the export wrote ${path}`);
+  }
 
   const built = nuxt(['build']);
   assert.ok(
@@ -493,6 +617,10 @@ try {
   );
   const server = await serve();
   try {
+    const health = await server.get('/health');
+    assert.equal(health.status, 200);
+    assert.equal(health.headers.get('cache-control'), 'no-store');
+    assert.equal(await health.text(), 'OK');
     for (const url of [...ROOT_FILES, ...MARKDOWN]) {
       const response = await server.get(url);
       assert.equal(response.status, 200, `${CHECK}: the server answers ${url}`);

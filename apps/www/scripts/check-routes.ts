@@ -120,6 +120,26 @@ const fewReleases = process.env.DUXT_DOCS_RELEASES === 'few';
  */
 export const DEPLOYMENT_ROUTES: readonly DeploymentRoute[] = [
   {
+    route: '/health',
+    method: 'GET',
+    delivery: 'worker',
+    d1: false,
+    why: 'Nitro runs the liveness probe for each request with prerendering disabled.',
+    fallback: 'Nitro returns the liveness probe at request time.',
+    probes: ['health', 'health.html', 'health/index.html'],
+    handlers: ['/health']
+  },
+  {
+    route: '/health/ready',
+    method: 'GET',
+    delivery: 'worker',
+    d1: true,
+    why: 'Nitro runs dependency checks for each readiness request with prerendering disabled.',
+    fallback: 'Nitro returns the readiness probe at request time.',
+    probes: ['health/ready', 'health/ready.html', 'health/ready/index.html'],
+    handlers: ['/health/ready']
+  },
+  {
     route: '/{page}',
     method: 'GET',
     delivery: 'asset',
@@ -142,6 +162,8 @@ export const DEPLOYMENT_ROUTES: readonly DeploymentRoute[] = [
       'not a classified fallback.',
     probes: [
       'index.html',
+      'showcase/index.html',
+      'de-DE/showcase/index.html',
       'getting-started/installation/index.html',
       'getting-started/installation/_payload.json',
       'demo/wiki/index.html',

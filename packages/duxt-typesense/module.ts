@@ -4,6 +4,8 @@ import { syncTypesense } from './sync';
 import type { TypesenseSearchOptions } from './search';
 
 export interface DuxtTypesenseOptions extends Partial<TypesenseSearchOptions> {
+  /** Opt in to probing the service on each readiness request. */
+  health?: boolean;
   /** Build-only secret: never copied to runtimeConfig. */
   adminKey?: string;
 }
@@ -51,6 +53,15 @@ export default function duxtTypesenseModule(_options: unknown, nuxt: Nuxt) {
     throw new Error(
       'duxt-typesense requires a separate search-only browser key'
     );
+  if (options.health === true) {
+    nuxt.hook('nitro:config', (nitro) => {
+      (nitro.runtimeConfig ??= {}).duxtTypesenseHealth =
+        `${endpoint.replace(/\/+$/, '')}/health`;
+      (nitro.plugins ??= []).push(
+        fileURLToPath(new URL('./health.ts', import.meta.url))
+      );
+    });
+  }
   if (searchKey) {
     nuxt.options.runtimeConfig.public.duxtTypesense = {
       endpoint,
