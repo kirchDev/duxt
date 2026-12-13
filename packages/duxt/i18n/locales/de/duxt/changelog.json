@@ -8,6 +8,7 @@
       "contributors": "Mitwirkende",
       "last": "Letztes Release",
       "more": "und {count} weitere",
+      "none": "Keine sichtbaren Änderungen",
       "kind": "Änderungsart",
       "reset": "Zurücksetzen",
       "history": "Versionsverlauf",
