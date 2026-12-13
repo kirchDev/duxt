@@ -95,7 +95,9 @@ describe('the app shells', () => {
        * dialog opened in either shell would move the page sideways.
        */
       it('leaves the body unpadded while reka locks the scroll', () => {
-        expect(shell(name)).toMatch(/<ConfigProvider\b[^>]*\s:scroll-body="false"/);
+        expect(shell(name)).toMatch(
+          /<ConfigProvider\b[^>]*\s:scroll-body="false"/
+        );
       });
 
       it('resolves it through the one shared composable', () => {
