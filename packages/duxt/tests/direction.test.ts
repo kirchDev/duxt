@@ -86,7 +86,16 @@ describe('the app shells', () => {
        * leaves every menu, select and tooltip laid out the other way.
        */
       it('hands the same direction to reka, which never reads the document', () => {
-        expect(shell(name)).toContain('<ConfigProvider :dir="direction">');
+        expect(shell(name)).toMatch(/<ConfigProvider\b[^>]*\s:dir="direction"/);
+      });
+
+      /**
+       * The page keeps its scrollbar gutter (`duxt.css`). Reka's scroll lock
+       * pads the body by the scrollbar's width on top of it, so a menu or a
+       * dialog opened in either shell would move the page sideways.
+       */
+      it('leaves the body unpadded while reka locks the scroll', () => {
+        expect(shell(name)).toMatch(/<ConfigProvider\b[^>]*\s:scroll-body="false"/);
       });
 
       it('resolves it through the one shared composable', () => {
