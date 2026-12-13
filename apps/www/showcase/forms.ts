@@ -1,7 +1,8 @@
 import { folderForWebsite, parseSiteEntry, type SiteEntry } from './entries.ts';
 
 export const submissionLabel = 'showcase: add';
-export const updateLabel = 'showcase: update or remove';
+export const updateLabel = 'showcase: update';
+export const removeLabel = 'showcase: remove';
 export const captureLabel = 'showcase: capture approved';
 
 export function packageDeclaration(
@@ -72,11 +73,8 @@ export function submissionEntry(
   });
 }
 
-export function updateRequest(fields: Map<string, string>) {
+export function listedWebsite(fields: Map<string, string>) {
   const website = fields.get('Current website') ?? '';
   folderForWebsite(website);
-  const action = fields.get('Action');
-  if (action !== 'Update' && action !== 'Remove')
-    throw new Error('Choose Update or Remove.');
-  return { website, action };
+  return website;
 }

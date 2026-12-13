@@ -1,20 +1,13 @@
-name: Update or remove a showcase entry
-description: Correct a listing, move its website, or request removal.
+name: Update a showcase entry
+description: Correct a listing or move its website.
 title: '[Showcase] '
-labels: ['showcase: update or remove']
+labels: ['showcase: update']
 body:
   - type: input
     id: current
     attributes:
       label: Current website
       description: Enter the exact URL currently listed on the showcase.
-    validations:
-      required: true
-  - type: dropdown
-    id: action
-    attributes:
-      label: Action
-      options: [Update, Remove]
     validations:
       required: true
   - type: input

@@ -19,7 +19,7 @@ concurrency:
 jobs:
   plan:
     if: >-
-      github.event_name == 'schedule' || (github.event_name == 'issues' && (contains(github.event.issue.labels.*.name, 'showcase: add') || contains(github.event.issue.labels.*.name, 'showcase: update or remove')))
+      github.event_name == 'schedule' || (github.event_name == 'issues' && (contains(github.event.issue.labels.*.name, 'showcase: add') || contains(github.event.issue.labels.*.name, 'showcase: update') || contains(github.event.issue.labels.*.name, 'showcase: remove')))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
