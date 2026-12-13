@@ -191,7 +191,7 @@ defineOgImage('Duxt', {
         </div>
 
         <div
-          class="mx-auto max-w-5xl px-4 pt-12 pb-8 text-center sm:pt-20 lg:pt-[clamp(2.5rem,5svh,5rem)]"
+          class="mx-auto max-w-5xl px-4 pt-8 pb-6 text-center sm:pt-20 sm:pb-8 lg:pt-[clamp(2.5rem,5svh,5rem)]"
         >
           <!-- `as-child` around a link when the badge points somewhere: a pill
              a reader can click has to BE the anchor, not sit inside one, or
@@ -226,7 +226,7 @@ defineOgImage('Duxt', {
 
           <p
             v-if="landing?.description"
-            class="mx-auto mt-4 max-w-2xl text-lg text-muted-foreground text-pretty sm:text-xl"
+            class="mx-auto mt-4 max-w-2xl text-base text-muted-foreground text-pretty sm:text-xl"
           >
             {{ landing.description }}
           </p>
