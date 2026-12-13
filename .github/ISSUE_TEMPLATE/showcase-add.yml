@@ -1,0 +1,70 @@
+name: Add a site to the showcase
+description: List a public website you operate that is built with duxt.
+title: '[Showcase] '
+labels: ['showcase: add']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Only the site's operators can submit it. Prove you operate the site through write access to its repository,
+        by listing your GitHub login in the site's `/.well-known/duxt-showcase.json` as `{"operators":["your-login"]}`,
+        or with a `duxt-showcase` meta tag on a site under a path. Ask the operators to submit a site you do not operate.
+  - type: input
+    id: name
+    attributes:
+      label: Site name
+    validations:
+      required: true
+  - type: input
+    id: website
+    attributes:
+      label: Website
+      description: Canonical HTTPS URL in lowercase, with no trailing slash, port, query or fragment.
+    validations:
+      required: true
+  - type: input
+    id: description
+    attributes:
+      label: Description
+      description: Describe what the site shows off in one short sentence.
+    validations:
+      required: true
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options: [library, framework, cli, product, infrastructure, community]
+    validations:
+      required: true
+  - type: dropdown
+    id: official
+    attributes:
+      label: Site type
+      description: Choose Official for a project's own documentation and Community for a site such as a community wiki.
+      options: [Official, Community]
+    validations:
+      required: true
+  - type: input
+    id: repository
+    attributes:
+      label: Public GitHub repository
+      description: 'Use owner/repository. Required when using repository proof.'
+  - type: input
+    id: path
+    attributes:
+      label: Repository path
+      description: Path to the duxt site in the repository, such as apps/docs.
+  - type: dropdown
+    id: proof
+    attributes:
+      label: Duxt proof
+      options: [Public repository, Generator meta tag]
+    validations:
+      required: true
+  - type: checkboxes
+    id: consent
+    attributes:
+      label: Capture and recheck consent
+      options:
+        - label: I consent to a screenshot of this page and weekly checks.
+          required: true

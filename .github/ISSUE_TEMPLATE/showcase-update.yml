@@ -1,0 +1,84 @@
+name: Update or remove a showcase entry
+description: Correct a listing, move its website, or request removal.
+title: '[Showcase] '
+labels: ['showcase: update or remove']
+body:
+  - type: input
+    id: current
+    attributes:
+      label: Current website
+      description: Enter the exact URL currently listed on the showcase.
+    validations:
+      required: true
+  - type: dropdown
+    id: action
+    attributes:
+      label: Action
+      options: [Update, Remove]
+    validations:
+      required: true
+  - type: input
+    id: website
+    attributes:
+      label: New website
+      description: Canonical HTTPS URL. Leave empty to keep the current address.
+  - type: input
+    id: name
+    attributes:
+      label: Site name
+  - type: input
+    id: description
+    attributes:
+      label: Description
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        [
+          Keep current category,
+          library,
+          framework,
+          cli,
+          product,
+          infrastructure,
+          community
+        ]
+  - type: dropdown
+    id: official
+    attributes:
+      label: Site type
+      options: [Keep current site type, Official, Community]
+  - type: input
+    id: repository
+    attributes:
+      label: Public GitHub repository
+      description: "Use owner/repository. Enter 'none' to remove it."
+  - type: input
+    id: path
+    attributes:
+      label: Repository path
+      description: Enter '.' for the root of the repository.
+  - type: dropdown
+    id: proof
+    attributes:
+      label: Duxt proof
+      options: [Keep current proof, Public repository, Generator meta tag]
+  - type: input
+    id: operators
+    attributes:
+      label: Additional operators
+      description: Operators can add GitHub logins, separated by commas.
+  - type: checkboxes
+    id: consent
+    attributes:
+      label: Capture and recheck consent
+      description: Confirm this if moving to a new website.
+      options:
+        - label: I consent to a screenshot of this page and weekly checks.
+  - type: textarea
+    id: reason
+    attributes:
+      label: Reason for the request
+    validations:
+      required: true
