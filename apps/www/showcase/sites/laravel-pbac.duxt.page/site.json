@@ -1,0 +1,21 @@
+{
+  "name": "laravel-pbac",
+  "website": "https://laravel-pbac.duxt.page",
+  "description": "Roles and permissions for Laravel in PHP, Go and Rust. A role can belong to an organisation, a team or any other model.",
+  "category": "library",
+  "official": true,
+  "repository": {
+    "name": "kirchDev/laravel-pbac",
+    "path": "apps/www"
+  },
+  "packages": [],
+  "operators": [
+    "tituskirch"
+  ],
+  "verified": {
+    "duxt": "repository",
+    "operator": "repository-permission",
+    "at": "2026-12-13"
+  },
+  "added": "2026-12-13"
+}
