@@ -1,0 +1,21 @@
+{
+  "name": "TitusKirch skills",
+  "website": "https://tituskirch-skills.duxt.page",
+  "description": "Reusable skills for Claude Code, Codex, Cursor and OpenCode: issues, implementation, review, docs and repo upkeep, read from one committed config.",
+  "category": "library",
+  "official": true,
+  "repository": {
+    "name": "TitusKirch/skills",
+    "path": "apps/www"
+  },
+  "packages": [],
+  "operators": [
+    "tituskirch"
+  ],
+  "verified": {
+    "duxt": "repository",
+    "operator": "repository-permission",
+    "at": "2026-12-13"
+  },
+  "added": "2026-12-13"
+}
