@@ -1,5 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { readFileSync, statSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  fstatSync,
+  openSync,
+  readFileSync,
+  writeFileSync
+} from 'node:fs';
 
 export const captureWidth = 1920;
 export const captureHeight = 1080;
@@ -24,10 +30,20 @@ export function readCapture(data: Buffer) {
 }
 
 export function convertCapture(source: string, destination: string) {
-  if (statSync(source).size > maxCaptureBytes) {
-    throw new Error('The screenshot exceeds 5 MiB.');
+  const screenshot = openSync(source, 'r');
+  let input: Buffer;
+  try {
+    const stat = fstatSync(screenshot);
+    if (!stat.isFile()) {
+      throw new Error('The screenshot must be a regular file.');
+    }
+    if (stat.size > maxCaptureBytes) {
+      throw new Error('The screenshot exceeds 5 MiB.');
+    }
+    input = readCapture(readFileSync(screenshot));
+  } finally {
+    closeSync(screenshot);
   }
-  const input = readCapture(readFileSync(source));
   const output = execFileSync(
     'ffmpeg',
     [
