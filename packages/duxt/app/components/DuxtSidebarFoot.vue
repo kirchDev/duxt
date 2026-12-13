@@ -23,7 +23,7 @@ const shown = computed(() => sidebarShowsVersion(duxt));
          drops a whitespace-only text node with a newline in it, and a version
          belongs to the name it follows. -->
     <a
-      :href="duxt.layerRepository"
+      :href="duxt.layerHomepage ?? duxt.layerRepository"
       target="_blank"
       rel="noopener"
       class="transition-colors hover:text-foreground"
