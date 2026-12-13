@@ -1,8 +1,16 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { describe, expect, it } from 'vitest';
 import { changelogSectionType } from '../build/sections/sections-changelog';
 import type { DuxtSectionOptions } from '../build/sections/sections-resolve';
-import { duxtSectionInput } from '../build/sections/sections-resolve';
+import {
+  duxtSectionInput,
+  resolveGeneratedSections,
+  sectionPages
+} from '../build/sections/sections-resolve';
 
 const parse = (artefact: string, options: DuxtSectionOptions = {}) =>
   changelogSectionType.parse(duxtSectionInput('CHANGELOG.md', artefact), {
@@ -23,6 +31,142 @@ const props = (body: string) => {
 
   return block ? parseYaml(block[1]!) : undefined;
 };
+
+function withTagHistory(
+  commits: [name: string, ...tags: string[]][],
+  observe: (root: string) => void
+) {
+  const root = mkdtempSync(join(tmpdir(), 'duxt-changelog-tags-'));
+  const git = (...args: string[]) => execFileSync('git', ['-C', root, ...args]);
+  const commit = (name: string) =>
+    git(
+      '-c',
+      `user.name=${name}`,
+      '-c',
+      `user.email=${name.toLowerCase()}@example.test`,
+      '-c',
+      'commit.gpgsign=false',
+      'commit',
+      '-qm',
+      name,
+      '--allow-empty'
+    );
+
+  try {
+    git('init', '-q');
+    for (const [name, ...tags] of commits) {
+      commit(name);
+      for (const tag of tags) git('update-ref', `refs/tags/${tag}`, 'HEAD');
+    }
+    observe(root);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+function changelogContributors(
+  root: string,
+  artefact: string,
+  options: DuxtSectionOptions = {},
+  tagComponent?: string | string[]
+) {
+  const input = { ...duxtSectionInput('CHANGELOG.md', artefact), root };
+  const [entry] = resolveGeneratedSections([
+    {
+      path: 'docs',
+      tagComponent,
+      generated: [
+        { type: 'changelog', label: 'Releases', path: 'CHANGELOG.md', options }
+      ]
+    }
+  ]);
+  const [overview] = sectionPages(entry!, changelogSectionType, input);
+  return props(overview!.body).releases.map(
+    (release: { contributors: unknown }) => release.contributors
+  );
+}
+
+it('credits a shared release across an unrelated component tag', () => {
+  withTagHistory(
+    [
+      ['Original', 'core-v1.2.0'],
+      ['CoreWork'],
+      ['CliWork', 'cli@v1.3.0'],
+      ['Current', 'core@1.3.0'],
+      ['Unreleased']
+    ],
+    (root) => {
+      const artefact =
+        '# core 1.3.0 (2026-03-01)\n\n# cli 1.3.0 (2026-02-01)\n\n# core 1.2.0 (2026-01-01)\n\n# docs 1.3.0 (2026-01-01)';
+      expect(
+        changelogContributors(root, artefact, {}, ['core', 'cli'])
+      ).toEqual([
+        [{ name: 'Current' }, { name: 'CliWork' }, { name: 'CoreWork' }],
+        [{ name: 'CliWork' }, { name: 'CoreWork' }, { name: 'Original' }],
+        [{ name: 'Original' }],
+        undefined
+      ]);
+    }
+  );
+});
+
+it('uses the first family member tagged for a version and allows a per-file selection', () => {
+  withTagHistory(
+    [
+      ['Legacy', 'v0.5.0'],
+      ['Prior', 'duxt@v0.17.0'],
+      ['Core', 'duxt@v0.18.0'],
+      ['Companion', 'duxt-typesense@v0.18.0'],
+      ['PostHog', 'duxt-posthog@v0.18.0']
+    ],
+    (root) => {
+      const artefact = '## v0.18.0\n\n## v0.17.0\n\n## v0.5.0';
+      const family = ['duxt', 'duxt-typesense'];
+      expect(changelogContributors(root, artefact, {}, family)).toEqual([
+        [{ name: 'Core' }],
+        [{ name: 'Prior' }],
+        [{ name: 'Legacy' }]
+      ]);
+      expect(
+        changelogContributors(
+          root,
+          '## v0.18.0',
+          { tagComponent: 'duxt-posthog' },
+          family
+        )[0]?.[0]
+      ).toEqual({ name: 'PostHog' });
+      expect(changelogContributors(root, artefact)).toEqual([
+        undefined,
+        [{ name: 'Prior' }, { name: 'Legacy' }],
+        [{ name: 'Legacy' }]
+      ]);
+    }
+  );
+});
+
+it('uses custom tag namespaces and gives the exact plain tag priority without a component', () => {
+  withTagHistory(
+    [
+      ['Plain', 'v1.2.0'],
+      ['First', 'core/1.2.0'],
+      ['Peer', 'peer/1.3.0', 'peer-v1.2.0'],
+      ['Second', 'core/1.3.0']
+    ],
+    (root) => {
+      expect(changelogContributors(root, '## 1.2.0')).toEqual([
+        [{ name: 'Plain' }]
+      ]);
+      expect(
+        changelogContributors(root, '# core 1.3.0\n\n# core 1.2.0', {
+          tagTemplate: '{component}/{version}'
+        })
+      ).toEqual([
+        [{ name: 'Second' }, { name: 'Peer' }],
+        [{ name: 'First' }, { name: 'Plain' }]
+      ]);
+    }
+  );
+});
 
 /** The shape release-please writes, minor and patch releases both. */
 const CHANGELOG = `# Changelog
@@ -93,6 +237,40 @@ describe('the changelog type', () => {
       '2.v0.1.1.md',
       '3.v0.1.0.md'
     ]);
+  });
+
+  it('publishes shared changelog releases in file order with qualified URLs', () => {
+    const [overview, core, cli, ordinary] = parse(
+      [
+        '# core 1.3.0 (2026-02-03)',
+        '## Bug fixes',
+        '- A core fix',
+        '# cli 1.3.0 (2026-02-03)',
+        '## Bug Fixes',
+        '- A CLI fix',
+        '## v2.0.0 (2026-01-03)',
+        '- An ordinary release'
+      ].join('\n\n')
+    );
+
+    expect([core?.file, cli?.file, ordinary?.file]).toEqual([
+      '1.core-v1.3.0.md',
+      '2.cli-v1.3.0.md',
+      '3.v2.0.0.md'
+    ]);
+    expect(overview!.body).toContain('release: "core v1.3.0"');
+    expect(
+      props(overview!.body).releases.map(
+        ({ version, to }: { version: string; to: string }) => [version, to]
+      )
+    ).toEqual([
+      ['core v1.3.0', '/releases/core-v1.3.0'],
+      ['cli v1.3.0', '/releases/cli-v1.3.0'],
+      ['v2.0.0', '/releases/v2.0.0']
+    ]);
+    expect(core!.body).toContain('title: "core v1.3.0"');
+    expect(core!.body).toContain('A core fix');
+    expect(cli!.body).toContain('A CLI fix');
   });
 
   it('orders the pages newest first', () => {
@@ -265,6 +443,55 @@ describe('the changelog type', () => {
     const [, first] = parse('# Changelog\n\n## 3.0.0\n\nnote\n');
 
     expect(first!.body).not.toContain('date:');
+  });
+
+  it('keeps a custom release date verbatim on the overview and release page', () => {
+    const [overview, release] = parse(
+      '# 1.3.0 (February 03, 2026)\n\n- A fix\n'
+    );
+
+    expect(release?.body).toContain('releaseDateLabel: "February 03, 2026"');
+    expect(release?.body).not.toContain('\ndate:');
+    expect(props(overview!.body).releases[0]).toEqual({
+      version: 'v1.3.0',
+      to: '/releases/v1.3.0',
+      releaseDateLabel: 'February 03, 2026',
+      groups: []
+    });
+  });
+
+  it.each([
+    ['%B %d, %Y', 'February 29, 2028', 'February 30, 2028', '2028-02-29'],
+    ['%d/%m/%Y', '03/02/2026', '3/2/2026', '2026-02-03'],
+    ['%Y day %j', '2028 day 060', '2026 day 366', '2028-02-29'],
+    ['%G-W%V-%u', '2026-W01-1', '2025-W53-1', '2025-12-29'],
+    [
+      '%A %^b %-d, %Y',
+      'Tuesday FEB 3, 2026',
+      'Monday FEB 3, 2026',
+      '2026-02-03'
+    ]
+  ])(
+    'decodes dates matching %s and keeps other dates as labels',
+    (dateFormat, written, mismatch, date) => {
+      const [overview, release, other] = parse(
+        `# core 1.3.0 (${written})\n\n# core 1.2.0 (${mismatch})\n`,
+        { dateFormat }
+      );
+
+      expect(release?.body).toContain(`date: "${date}"`);
+      expect(release?.body).toContain(`releaseDateLabel: "${written}"`);
+      expect(other?.body).not.toContain('\ndate:');
+      expect(props(overview!.body).releases).toMatchObject([
+        { date, releaseDateLabel: written },
+        { releaseDateLabel: mismatch }
+      ]);
+      expect(props(overview!.body).releases[1]).not.toHaveProperty('date');
+    }
+  );
+
+  it('rejects a date format that does not encode a complete day', () => {
+    expect(() => layout({ dateFormat: '%B %Y' })).toThrow(/dateFormat/);
   });
 
   it('keeps one release out of the next', () => {
@@ -567,6 +794,14 @@ describe('the flat changelog', () => {
     expect(only!.body).toContain('# 1.0.0 (2026-01-01)');
   });
 
+  it('keeps the first heading of a shared changelog with a custom date', () => {
+    const heading = '# core 1.3.0 (February 03, 2026)';
+    const [only] = flat(`${heading}\n\n## Bug fixes\n\n- A fix\n`);
+
+    expect(only!.body).toContain(heading);
+    expect(only!.body).toContain('## Bug fixes');
+  });
+
   it('names a granularity it does not have', () => {
     expect(() => parse(CHANGELOG, { granularity: 'timeline' })).toThrow(
       /granularity/
@@ -587,6 +822,15 @@ describe('the flat changelog', () => {
     // section that is never built, so both entry points have to ask.
     expect(() => layout({ granularty: 'flat' })).toThrow(/granularty/);
   });
+
+  it.each([
+    'tags/{component}',
+    '../v{version}',
+    'v{ver}',
+    '{version}/{version}'
+  ])('rejects the invalid Git tag template %s', (tagTemplate) =>
+    expect(() => layout({ tagTemplate })).toThrow(/tagTemplate/)
+  );
 });
 
 describe('a heading that reads like a release but is not one', () => {
