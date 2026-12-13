@@ -6,6 +6,11 @@
     { "text": "]", "color": "accent" },
     { "text": "uxt", "color": "text" }
   ],
+  "faviconSegments": [
+    { "text": "[", "color": "accent" },
+    { "text": "d", "color": "text" },
+    { "text": "]", "color": "accent" }
+  ],
   "colors": {
     "text": { "light": "#15171e", "dark": "#e8ebf2" },
     "accent": { "light": "#4f46e5", "dark": "#7d7bf5" }
