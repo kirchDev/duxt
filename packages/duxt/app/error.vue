@@ -85,7 +85,8 @@ const elsewhere = computed(
        otherwise be left with the `ltr` default. The tooltip provider likewise:
        the header's icon controls carry tooltips, and without one a client-side
        navigation to this page threw before it could draw. -->
-  <ConfigProvider :dir="direction">
+  <!-- `scroll-body` off for the reason `app.vue` gives. -->
+  <ConfigProvider :dir="direction" :scroll-body="false">
     <UiTooltipProvider>
       <NuxtLayout>
         <div
