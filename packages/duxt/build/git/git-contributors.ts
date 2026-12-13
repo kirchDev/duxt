@@ -155,14 +155,18 @@ const ARGUMENTS = [
 export function parseReleaseContributors(
   output: string
 ): Map<string, DuxtContributor[]> {
-  const commits: {
-    hash: string;
-    parents: string[];
-    author: DuxtCommitAuthor;
-    merge: boolean;
-    tags: string[];
-  }[] = [];
-  const tagGroups: string[][] = [];
+  return contributorsByTag(parseHistory(output));
+}
+
+interface ReleaseCommit {
+  hash: string;
+  parents: string[];
+  author: DuxtCommitAuthor;
+  tags: string[];
+}
+
+function parseHistory(output: string): ReleaseCommit[] {
+  const commits: ReleaseCommit[] = [];
 
   for (const record of output.split(RECORD)) {
     if (!record.trim()) continue;
@@ -176,24 +180,29 @@ export function parseReleaseContributors(
       hash: hash ?? '',
       parents: (parents ?? '').trim().split(/\s+/).filter(Boolean),
       author: { name: name ?? '', email: email ?? '' },
-      merge: (parents ?? '').trim().includes(' '),
       tags
     });
-
-    if (tags.length) tagGroups.push(tags);
   }
+  return commits;
+}
 
+function contributorsByTag(
+  commits: ReleaseCommit[],
+  included?: Set<string>
+): Map<string, DuxtContributor[]> {
   /** The release each reachable commit belongs to, newest group numbered 0. */
   const owners = new Map<string, number>();
-  const authors = tagGroups.map(() => [] as DuxtCommitAuthor[]);
-  let group = 0;
+  const groups: { tags: string[]; authors: DuxtCommitAuthor[] }[] = [];
 
   // Seed every boundary before walking. A newer release reaches an older tag's
   // commit too; the larger number there is what stops that propagation.
   for (const commit of commits) {
-    if (!commit.tags.length) continue;
-    owners.set(commit.hash, group);
-    group += 1;
+    const tags = included
+      ? commit.tags.filter((tag) => included.has(tag))
+      : commit.tags;
+    if (!tags.length) continue;
+    owners.set(commit.hash, groups.length);
+    groups.push({ tags, authors: [] });
   }
 
   for (const commit of commits) {
@@ -202,8 +211,8 @@ export function parseReleaseContributors(
 
     // A merge carries more than one parent. It sets and propagates the boundary
     // but says nothing itself; apps are omitted for the same reason as before.
-    if (!commit.merge && !isGitHubApp(commit.author)) {
-      authors[owner]!.push(commit.author);
+    if (commit.parents.length < 2 && !isGitHubApp(commit.author)) {
+      groups[owner]!.authors.push(commit.author);
     }
 
     for (const parent of commit.parents) {
@@ -213,8 +222,8 @@ export function parseReleaseContributors(
   }
 
   const contributors = new Map<string, DuxtContributor[]>();
-  for (const [index, tags] of tagGroups.entries()) {
-    const people = contributorsOf(authors[index]!);
+  for (const { tags, authors } of groups) {
+    const people = contributorsOf(authors);
     for (const tag of tags) contributors.set(tag, people);
   }
 
@@ -230,7 +239,7 @@ export function parseReleaseContributors(
  */
 function tagsOf(decoration: string): string[] {
   return decoration
-    .split(',')
+    .split(', ')
     .map((entry) => entry.trim())
     .filter((entry) => entry.startsWith('tag: '))
     .map((entry) => entry.slice('tag: '.length).trim())
@@ -293,7 +302,7 @@ export function localHistoryFor(url: string, root: string): string | undefined {
 }
 
 /** One answer per repository, read the first time a section asks for it. */
-const cache = new Map<string, Map<string, DuxtContributor[]>>();
+const cache = new Map<string, ReleaseCommit[]>();
 
 /**
  * The releases of the checkout at `root`, by tag.
@@ -306,16 +315,14 @@ const cache = new Map<string, Map<string, DuxtContributor[]>>();
  * all mean what they mean in `modules/git-meta.ts`: the page shows what it
  * showed before this module existed.
  */
-export function releaseContributors(
-  root: string
-): Map<string, DuxtContributor[]> {
+function releaseHistory(root: string): ReleaseCommit[] {
   const cached = cache.get(root);
   if (cached) return cached;
 
-  let found: Map<string, DuxtContributor[]>;
+  let found: ReleaseCommit[];
 
   try {
-    found = parseReleaseContributors(
+    found = parseHistory(
       execFileSync('git', ['-C', root, ...ARGUMENTS], {
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'ignore'],
@@ -325,11 +332,168 @@ export function releaseContributors(
       })
     );
   } catch {
-    found = new Map();
+    found = [];
   }
 
   cache.set(root, found);
   return found;
+}
+
+interface ReleaseIdentity {
+  version: string;
+  component?: string;
+}
+
+interface ReleaseTag extends ReleaseIdentity {
+  name: string;
+}
+
+type ReadTag = (tag: string) => ReleaseIdentity | undefined;
+
+const VERSION = 'v?\\d[\\w.+-]*';
+const BARE_TAG = new RegExp(`^${VERSION}$`);
+const COMPONENT_VERSION = /-v(?=\d+(?:\.\d|$))/;
+
+function standardTag(tag: string): ReleaseIdentity | undefined {
+  if (/^v?\d+\.\d/.test(tag) && BARE_TAG.test(tag)) return { version: tag };
+  const at = tag.lastIndexOf('@');
+  if (at > 0 && BARE_TAG.test(tag.slice(at + 1))) {
+    return { component: tag.slice(0, at), version: tag.slice(at + 1) };
+  }
+  const dash = tag.search(COMPONENT_VERSION);
+  if (dash > 0 && BARE_TAG.test(tag.slice(dash + 1))) {
+    return { component: tag.slice(0, dash), version: tag.slice(dash + 1) };
+  }
+  return BARE_TAG.test(tag) ? { version: tag } : undefined;
+}
+
+export function compileReleaseTagTemplate(
+  template: unknown
+): ReadTag | undefined {
+  if (template === undefined) return undefined;
+  const invalid = () =>
+    new Error(
+      'duxt: a changelog section needs a valid Git tagTemplate with one {version} and at most one {component}.'
+    );
+  if (typeof template !== 'string') throw invalid();
+  const parts = template.split(/(\{version\}|\{component\})/);
+  const ref = template
+    .replaceAll('{version}', '1.0.0')
+    .replaceAll('{component}', 'core');
+  if (
+    parts.filter((part) => part === '{version}').length !== 1 ||
+    parts.filter((part) => part === '{component}').length > 1 ||
+    /[\s~^:?*[\\{}]|\.\./.test(ref) ||
+    [...ref].some(
+      (char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127
+    ) ||
+    ref.endsWith('.') ||
+    ref
+      .split('/')
+      .some((part) => !part || part.startsWith('.') || part.endsWith('.lock'))
+  ) {
+    throw invalid();
+  }
+
+  const pattern = parts
+    .map((part) => {
+      if (part === '{version}') return `(?<version>${VERSION})`;
+      if (part === '{component}') return '(?<component>.+?)';
+      return RegExp.escape(part);
+    })
+    .join('');
+  const matcher = new RegExp(`^${pattern}$`);
+  return (tag) => {
+    const match = matcher.exec(tag)?.groups;
+    if (!match) return undefined;
+    const standard = standardTag(tag);
+    return {
+      component:
+        match.component ??
+        (standard &&
+        bareVersion(standard.version) === bareVersion(match.version!)
+          ? standard.component
+          : undefined),
+      version: match.version!
+    };
+  };
+}
+
+const bareVersion = (version: string) => version.replace(/^v/, '');
+
+/** Read the checkout once, then use only the selected component or family's tags as boundaries. */
+export function releaseContributors<T extends ReleaseIdentity>(
+  root: string,
+  releases: T[],
+  components?: string | readonly string[],
+  readTag: ReadTag = standardTag
+): Map<T, DuxtContributor[]> {
+  const history = releaseHistory(root);
+  const byComponent = new Map<string | undefined, ReleaseTag[]>();
+  const byVersion = new Map<string, ReleaseTag[]>();
+  for (const name of new Set(history.flatMap((commit) => commit.tags))) {
+    const identity = readTag(name);
+    if (!identity) continue;
+    const tag = { name, ...identity };
+    const version = bareVersion(tag.version);
+    if (!byVersion.has(version)) byVersion.set(version, []);
+    if (!byComponent.has(tag.component)) byComponent.set(tag.component, []);
+    byVersion.get(version)!.push(tag);
+    byComponent.get(tag.component)!.push(tag);
+  }
+
+  const family =
+    typeof components === 'string' ? [components] : (components ?? []);
+  const plain = byComponent.get(undefined) ?? [];
+  const byLine = new Map<string, Map<string, DuxtContributor[]>>();
+  const result = new Map<T, DuxtContributor[]>();
+
+  for (const release of releases) {
+    const version = bareVersion(release.version);
+    const matches = byVersion.get(version) ?? [];
+    const preferred = release.component ? [release.component] : family;
+    let owners: readonly (string | undefined)[];
+    if (preferred.length) {
+      owners = release.component ? preferred : [...preferred, undefined];
+    } else {
+      const candidates = [...new Set(matches.map((tag) => tag.component))];
+      if (candidates.includes(undefined)) owners = [undefined];
+      else if (candidates.length === 1) owners = candidates;
+      else continue;
+    }
+
+    const owner = owners.findIndex((component) =>
+      matches.some((tag) => tag.component === component)
+    );
+    if (owner < 0) continue;
+    const choices = new Map(
+      matches
+        .filter((tag) => tag.component === owners[owner])
+        .map((tag) => [tag.version, tag])
+    );
+    const chosen = contributorsForVersion(choices, release.version)!;
+    const line = JSON.stringify(owners);
+    if (!byLine.has(line)) {
+      const boundaries = new Map<string, ReleaseTag[]>();
+      for (const member of owners) {
+        const tags =
+          member === undefined ? plain : (byComponent.get(member) ?? []);
+        for (const tag of tags) {
+          const key = bareVersion(tag.version);
+          const sameVersion = boundaries.get(key);
+          if (!sameVersion) boundaries.set(key, [tag]);
+          else if (sameVersion[0]!.component === member) sameVersion.push(tag);
+        }
+      }
+      const names = new Set(
+        [...boundaries.values()].flat().map((tag) => tag.name)
+      );
+      byLine.set(line, contributorsByTag(history, names));
+    }
+    const contributors = byLine.get(line)!.get(chosen.name);
+    if (contributors?.length) result.set(release, contributors);
+  }
+  return result;
 }
 
 /**
@@ -341,13 +505,13 @@ export function releaseContributors(
  * cannot see (one cut after the build, or a hand-written fixture), and the
  * honest answer for it is no contributors rather than someone else's.
  */
-export function contributorsForVersion(
-  releases: Map<string, DuxtContributor[]> | undefined,
+export function contributorsForVersion<T>(
+  releases: Map<string, T> | undefined,
   version: string
-): DuxtContributor[] | undefined {
+): T | undefined {
   if (!releases) return undefined;
 
-  const bare = version.replace(/^v/, '');
+  const bare = bareVersion(version);
 
   return (
     releases.get(version) ?? releases.get(`v${bare}`) ?? releases.get(bare)

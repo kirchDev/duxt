@@ -46,8 +46,13 @@ const changelog = computed(
 const release = computed(() => {
   if (!changelog.value || !controls.value.pageInfo) return undefined;
 
-  const { date, compare } = page.value as { date?: string; compare?: string };
-  const released = formatDate(date, locale.value, { calendarDay: true });
+  const { date, releaseDateLabel, compare } = page.value as {
+    date?: string;
+    releaseDateLabel?: string;
+    compare?: string;
+  };
+  const released =
+    releaseDateLabel ?? formatDate(date, locale.value, { calendarDay: true });
 
   return released || compare ? { date, released, compare } : undefined;
 });
@@ -171,9 +176,13 @@ const aside = computed(
           data-duxt-release
           class="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-muted-foreground"
         >
-          <time v-if="release.released" :datetime="release.date">
+          <component
+            :is="release.date ? 'time' : 'span'"
+            v-if="release.released"
+            :datetime="release.date"
+          >
             {{ $t('duxt.page.released', { date: release.released }) }}
-          </time>
+          </component>
           <a
             v-if="release.compare"
             :href="release.compare"

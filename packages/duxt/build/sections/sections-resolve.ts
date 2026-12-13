@@ -297,6 +297,8 @@ export interface DuxtSectionContext {
   prefix: string;
   /** The declaration's own `options`, empty where it named none. */
   options: DuxtSectionOptions;
+  /** Component tags selected by the source that declares the section. */
+  tagComponent?: DuxtSource['tagComponent'];
   /**
    * What the type could not make sense of, but carried on past.
    *
@@ -477,6 +479,7 @@ export interface DuxtGeneratedMeta {
   layout?: string;
   /** The declaration's own options, where it named any. */
   options?: DuxtSectionOptions;
+  tagComponent?: DuxtSource['tagComponent'];
   /** The type's versioning policy — `global` suppresses the switcher. */
   versioning: 'global' | 'per-version';
   /** The type's localisation policy. */
@@ -734,6 +737,9 @@ export function resolveGeneratedSections(
               versioning: type.versioning,
               localisation: type.localisation,
               remote: base.remote,
+              ...(declared.type === 'changelog' && source.tagComponent
+                ? { tagComponent: source.tagComponent }
+                : {}),
               ...(retired.length ? { retired: [...new Set(retired)] } : {}),
               // Only when the site named some: an empty object where there was
               // `undefined` is a different value in the manifest every page
@@ -869,6 +875,7 @@ export function sectionPages(
     remote: entry.generated!.remote,
     prefix: entry.prefix,
     options: entry.generated!.options ?? {},
+    tagComponent: entry.generated!.tagComponent,
     warn: (message) => {
       // Deduplicated here rather than in each type: one unresolvable `$ref` is
       // reached from every operation that uses it, and a report that says the
