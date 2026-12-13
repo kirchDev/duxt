@@ -25,7 +25,7 @@ pnpm install   # wires husky hooks
 
 Run the site with `pnpm --filter www dev`, and stop it before `pnpm build:app`, `pnpm check` or `pnpm typecheck:app`: they share Content's cache and Nuxt's build artifacts, and a conflicting command exits naming the owning PID. After a crash, retry once that process has exited. Never delete a live process's lock, `.data`, SQLite or WAL files — a lock's age is no proof its owner stopped.
 
-Run everything from the root. How the repository is laid out and checked is in the [contributing pages](https://duxt.app/contributing/repository) of the documentation.
+Run everything from the root. The [development guide](https://duxt.app/contributing/development) covers the repository layout and checks.
 
 ## Checks
 
@@ -50,7 +50,7 @@ Husky runs `lint-staged` (oxlint + oxfmt) and commitlint on commit. If a hook fa
 
 ## Releases
 
-release-me on `main` turns `feat:` and `fix:` commits into one shared release PR for the packages they touch; merging it tags the releases, and npm publishes each tagged version it lacks. You need not bump versions or edit the changelog — details are in [Branching and releases](https://duxt.app/contributing/branching-and-releases).
+release-me on `main` turns `feat:` and `fix:` commits into one shared release PR for the packages they touch; merging it tags the releases, and npm publishes each tagged version it lacks. You need not bump versions or edit the changelog — details are in [Releases](https://duxt.app/contributing/releases).
 
 ## Agent instructions
 
