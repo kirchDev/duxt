@@ -6,8 +6,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Only the site's operators can submit it. Prove you operate the site through write access to its repository,
-        by listing your GitHub login in the site's `/.well-known/duxt-showcase.json` as `{"operators":["your-login"]}`,
+        Only the site's operators can submit it. Prove you operate the site by owning its public repository or by showing
+        your membership of the organisation that owns it, by listing your GitHub login in the site's `/.well-known/duxt-showcase.json` as `{"operators":["your-login"]}`,
         or with a `duxt-showcase` meta tag on a site under a path. Ask the operators to submit a site you do not operate.
   - type: input
     id: name

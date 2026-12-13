@@ -78,7 +78,7 @@ const proofSources = {
     ['write', 'maintain', 'admin'].includes(
       (await forge.permission(repository.name, login).catch(() => undefined)) ??
         ''
-    )
+    ) || (await forge.publicOperator(repository.name, login))
 };
 
 function paths(website: string) {
