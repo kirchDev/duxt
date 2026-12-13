@@ -1,5 +1,20 @@
 # Changelog
 
+## [v0.23.0](https://github.com/kirchDev/duxt/compare/duxt@v0.22.1...duxt@v0.23.0) (2026-12-13)
+
+### Features
+
+- **duxt:** add DuxtDialogDrawer (#398) ([0af23a9](https://github.com/kirchDev/duxt/commit/0af23a9364bbef5fd23601c1e61816cfd8ba18f9))
+- **changelog:** read bumpthis release histories (#389) ([f63cc52](https://github.com/kirchDev/duxt/commit/f63cc5247645b1f656aec9f259e4c1f6f94de82e))
+- **seo:** add duxt generator metadata (#388) ([29d94c3](https://github.com/kirchDev/duxt/commit/29d94c340ea28951340456f3e506e6cab0188275))
+- **health:** add runtime liveness and readiness probes (#385) ([4e5342d](https://github.com/kirchDev/duxt/commit/4e5342dfe9e5c587335e519acbd159c54d942293))
+
+### Bug Fixes
+
+- **duxt:** keep the header's hover when a route changes layout (#397) ([0dc469f](https://github.com/kirchDev/duxt/commit/0dc469fc18d25145f63857a8f15817bc76cc8d9a))
+- **duxt:** keep the page still when its scrollbar comes and goes (#396) ([11198ac](https://github.com/kirchDev/duxt/commit/11198acd405afe3a2bf7ca6c652d8815278cdd62))
+- **duxt:** prerender frontmatter redirects in static builds (#393) ([1997cc5](https://github.com/kirchDev/duxt/commit/1997cc5b90384c74cf178fc4eefd554ecb806ed4))
+
 ## [v0.22.1](https://github.com/kirchDev/duxt/compare/duxt@v0.22.0...duxt@v0.22.1) (2026-12-13)
 
 ### Bug Fixes
