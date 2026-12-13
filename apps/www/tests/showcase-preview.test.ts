@@ -1,13 +1,13 @@
 import { expect, it } from 'vitest';
-import { captureWidth, readCapture } from '../showcase/preview.ts';
+import { readCapture } from '../showcase/preview.ts';
 
-it('rejects a screenshot unless its PNG header has the agreed 16:9 dimensions', () => {
+it('accepts a 1920 × 1080 capture and rejects an already scaled screenshot', () => {
   const png = Buffer.alloc(33);
-  Buffer.from('89504e470d0a1a0a0000000d4948445200000500000002d0', 'hex').copy(
+  Buffer.from('89504e470d0a1a0a0000000d494844520000078000000438', 'hex').copy(
     png
   );
-  expect(captureWidth).toBe(1280);
   expect(() => readCapture(png)).not.toThrow();
-  png.writeUInt32BE(721, 20);
-  expect(() => readCapture(png)).toThrow('1280 × 720');
+  png.writeUInt32BE(1280, 16);
+  png.writeUInt32BE(720, 20);
+  expect(() => readCapture(png)).toThrow('1920 × 1080');
 });

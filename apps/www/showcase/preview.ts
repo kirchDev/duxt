@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 
-export const captureWidth = 1280;
-export const captureHeight = 720;
+export const captureWidth = 1920;
+export const captureHeight = 1080;
 export const maxCaptureBytes = 5 * 1024 * 1024;
 export const maxPreviewBytes = 350 * 1024;
 
@@ -16,7 +16,9 @@ export function readCapture(data: Buffer) {
     data.readUInt32BE(16) !== captureWidth ||
     data.readUInt32BE(20) !== captureHeight
   ) {
-    throw new Error('Expected a 1280 × 720 PNG screenshot under 5 MiB.');
+    throw new Error(
+      `Expected a ${captureWidth} × ${captureHeight} PNG screenshot under 5 MiB.`
+    );
   }
   return data;
 }
@@ -40,6 +42,8 @@ export function convertCapture(source: string, destination: string) {
       'pipe:0',
       '-frames:v',
       '1',
+      '-vf',
+      'scale=1280:720:flags=lanczos',
       '-map_metadata',
       '-1',
       '-c:v',
