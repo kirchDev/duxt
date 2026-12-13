@@ -1,0 +1,21 @@
+{
+  "name": "forgemap",
+  "website": "https://forgemap.dev",
+  "description": "CLI that keeps a local layout of repositories grouped by forge, namespace and name.",
+  "category": "cli",
+  "official": true,
+  "repository": {
+    "name": "kirchDev/forgemap",
+    "path": "apps/www"
+  },
+  "packages": [],
+  "operators": [
+    "tituskirch"
+  ],
+  "verified": {
+    "duxt": "repository",
+    "operator": "repository-permission",
+    "at": "2026-12-13"
+  },
+  "added": "2026-12-13"
+}
