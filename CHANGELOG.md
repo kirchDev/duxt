@@ -1,5 +1,15 @@
 # Changelog
 
+## [v0.22.1](https://github.com/kirchDev/duxt/compare/duxt@v0.22.0...duxt@v0.22.1) (2026-12-13)
+
+### Bug Fixes
+
+- **changelog:** show a tag that is no HTML element as text ([43e87df](https://github.com/kirchDev/duxt/commit/43e87df545c53869ff7c29c65d2ae5bb9302df03))
+- **footer:** link "Powered by duxt" to duxt.app ([1d74df4](https://github.com/kirchDev/duxt/commit/1d74df466c59d75f6dd124dd7797b1dee22eb80b))
+- **code-group:** size the block to its code ([f980367](https://github.com/kirchDev/duxt/commit/f980367ae47665bdae33b647497bab264ed3ec79))
+- **comparison:** wrap long product names in the header ([d01f8b1](https://github.com/kirchDev/duxt/commit/d01f8b1d1158f218101b15514817494983caa023))
+- **comparison:** grow a table only as far as its products need ([a8112c7](https://github.com/kirchDev/duxt/commit/a8112c7d50d859675286ca0439943e4f304703a9))
+
 ## [v0.22.0](https://github.com/kirchDev/duxt/compare/duxt@v0.21.2...duxt@v0.22.0) (2026-12-12)
 
 ### Features
