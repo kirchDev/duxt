@@ -519,7 +519,7 @@ const rows = computed(() =>
       >
         <NuxtLink
           :to="localeLink(release.to)"
-          class="group grid grid-cols-[1fr_auto] items-baseline gap-x-4 gap-y-1.5 rounded-lg px-3 py-3 transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:grid-cols-[9rem_1fr_auto_auto]"
+          class="group grid grid-cols-[1fr_auto] items-baseline gap-x-4 gap-y-1.5 px-3 py-3 transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:grid-cols-[9rem_1fr_auto_auto]"
         >
           <span class="flex items-baseline gap-3 sm:contents">
             <!-- ONE CELL for the version and its badge, so the two stand a
@@ -585,6 +585,13 @@ const rows = computed(() =>
                   {{ group.count }}
                 </span>
               </span>
+
+              <!-- A release with no group is a version bump with nothing to
+                   list. Said in words, or the row is a version and a date
+                   beside an empty gap that reads as a page still loading. -->
+              <template v-if="!named.length">
+                {{ $t('duxt.changelog.none') }}
+              </template>
 
               <template v-if="rest">
                 <span aria-hidden="true" class="px-1 text-muted-foreground/50">
