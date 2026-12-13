@@ -97,6 +97,7 @@ describe('resolveDuxtTexts', () => {
         landing: {
           headline: record,
           description: record,
+          featuresTitle: record,
           highlightsTitle: record,
           stats: [{ value: '7', label: record }],
           demo: { tabs: [{ label: record, to: '/guide' }] },
@@ -120,6 +121,7 @@ describe('resolveDuxtTexts', () => {
 
     expect(landing.headline).toBe('Rund um die Inhalte');
     expect(landing.description).toBe('Rund um die Inhalte');
+    expect(landing.featuresTitle).toBe('Rund um die Inhalte');
     expect(landing.highlightsTitle).toBe('Rund um die Inhalte');
     expect(landing.stats[0]!.label).toBe('Rund um die Inhalte');
     expect(landing.demo.tabs[0]!.label).toBe('Rund um die Inhalte');

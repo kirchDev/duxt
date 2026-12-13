@@ -159,101 +159,107 @@ defineOgImage('Duxt', {
 
 <template>
   <div>
-    <!-- HERO. Three layers behind the words, all of them `aria-hidden` and
+    <!-- The header is h-14 plus its border. The demo takes the remaining
+         desktop space before the iframe mounts. -->
+    <div class="lg:flex lg:min-h-[calc(100svh-3.5rem-1px)] lg:flex-col">
+      <!-- HERO. Three layers behind the words, all of them `aria-hidden` and
          none of them able to take a click: the grid, two colour washes and a
          fade into the page below. They are a background, not content.
          
          The washes are `blur-3xl` circles rather than an image: they are
          right in both themes because they are the theme's own primary colour
          at 20% over the theme's own background, and they cost no request. -->
-    <section class="relative isolate overflow-hidden">
-      <div
-        aria-hidden="true"
-        class="pointer-events-none absolute inset-0 -z-10"
-      >
+      <section class="relative isolate overflow-hidden">
         <div
-          class="absolute inset-0 bg-[linear-gradient(to_right,var(--color-border)_1px,transparent_1px),linear-gradient(to_bottom,var(--color-border)_1px,transparent_1px)] bg-[size:3rem_3rem] opacity-40 [mask-image:radial-gradient(ellipse_at_center,black,transparent_70%)]"
-        />
-        <div
-          class="absolute -top-40 left-1/2 size-[36rem] -translate-x-1/2 rounded-full bg-primary/20 blur-3xl"
-        />
-        <div
-          class="absolute top-20 -right-32 size-[28rem] rounded-full bg-primary/10 blur-3xl"
-        />
-        <!-- The bottom edge. Without it the grid stops on a hard line across
+          aria-hidden="true"
+          class="pointer-events-none absolute inset-0 -z-10"
+        >
+          <div
+            class="absolute inset-0 bg-[linear-gradient(to_right,var(--color-border)_1px,transparent_1px),linear-gradient(to_bottom,var(--color-border)_1px,transparent_1px)] bg-[size:3rem_3rem] opacity-40 [mask-image:radial-gradient(ellipse_at_center,black,transparent_70%)]"
+          />
+          <div
+            class="absolute -top-40 left-1/2 size-[36rem] -translate-x-1/2 rounded-full bg-primary/20 blur-3xl"
+          />
+          <div
+            class="absolute top-20 -right-32 size-[28rem] rounded-full bg-primary/10 blur-3xl"
+          />
+          <!-- The bottom edge. Without it the grid stops on a hard line across
              the page, which reads as a section border nobody drew. -->
-        <div
-          class="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-b from-transparent to-background"
-        />
-      </div>
-
-      <div
-        class="mx-auto max-w-5xl px-4 pt-24 pb-12 text-center sm:pt-32 sm:pb-16"
-      >
-        <!-- `as-child` around a link when the badge points somewhere: a pill
-             a reader can click has to BE the anchor, not sit inside one, or
-             the hover and focus rings belong to two different boxes. -->
-        <UiBadge
-          v-if="badge"
-          :variant="badge.variant ?? 'secondary'"
-          class="mb-6"
-          :as-child="Boolean(badge.to)"
-        >
-          <NuxtLink
-            v-if="badge.to"
-            :to="localeLink(badge.to)"
-            :target="badge.external ? '_blank' : undefined"
-            :rel="badge.external ? 'noopener' : undefined"
-          >
-            <Icon v-if="badge.icon" :name="badge.icon" class="size-3" />
-            {{ badge.label }}
-          </NuxtLink>
-
-          <template v-else>
-            <Icon v-if="badge.icon" :name="badge.icon" class="size-3" />
-            {{ badge.label }}
-          </template>
-        </UiBadge>
-
-        <h1
-          class="text-4xl font-semibold tracking-tight text-balance sm:text-6xl lg:text-7xl"
-        >
-          {{ landing?.headline ?? duxt.title }}
-        </h1>
-
-        <p
-          v-if="landing?.description"
-          class="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground text-pretty sm:text-xl"
-        >
-          {{ landing.description }}
-        </p>
-
-        <div class="mt-10 flex flex-wrap items-center justify-center gap-3">
-          <UiButton
-            v-for="(action, index) in landing?.actions ?? []"
-            :key="index"
-            as-child
-            size="lg"
-            :variant="action.variant ?? 'default'"
-          >
-            <NuxtLink
-              :to="localeLink(actionTarget(action))"
-              :target="action.external ? '_blank' : undefined"
-              :rel="action.external ? 'noopener' : undefined"
-            >
-              <Icon v-if="action.icon" :name="action.icon" class="size-4" />
-              {{ action.label }}
-            </NuxtLink>
-          </UiButton>
+          <div
+            class="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-b from-transparent to-background"
+          />
         </div>
 
-        <DuxtLandingCommand
-          v-if="landing?.command"
-          :command="landing.command"
-          class="mt-8"
-        />
+        <div
+          class="mx-auto max-w-5xl px-4 pt-12 pb-8 text-center sm:pt-20 lg:pt-[clamp(2.5rem,5svh,5rem)]"
+        >
+          <!-- `as-child` around a link when the badge points somewhere: a pill
+             a reader can click has to BE the anchor, not sit inside one, or
+             the hover and focus rings belong to two different boxes. -->
+          <UiBadge
+            v-if="badge"
+            :variant="badge.variant ?? 'secondary'"
+            class="mb-4"
+            :as-child="Boolean(badge.to)"
+          >
+            <NuxtLink
+              v-if="badge.to"
+              :to="localeLink(badge.to)"
+              :target="badge.external ? '_blank' : undefined"
+              :rel="badge.external ? 'noopener' : undefined"
+            >
+              <Icon v-if="badge.icon" :name="badge.icon" class="size-3" />
+              {{ badge.label }}
+            </NuxtLink>
 
-        <!-- THE NUMBERS. A <dl>, because that is what a value and the words
+            <template v-else>
+              <Icon v-if="badge.icon" :name="badge.icon" class="size-3" />
+              {{ badge.label }}
+            </template>
+          </UiBadge>
+
+          <h1
+            class="text-4xl font-semibold tracking-tight text-balance sm:text-6xl lg:text-[clamp(3.75rem,6svh,4.5rem)]"
+          >
+            {{ landing?.headline ?? duxt.title }}
+          </h1>
+
+          <p
+            v-if="landing?.description"
+            class="mx-auto mt-4 max-w-2xl text-lg text-muted-foreground text-pretty sm:text-xl"
+          >
+            {{ landing.description }}
+          </p>
+
+          <div
+            v-if="landing?.actions?.length"
+            class="mt-6 flex flex-wrap items-center justify-center gap-3"
+          >
+            <UiButton
+              v-for="(action, index) in landing?.actions ?? []"
+              :key="index"
+              as-child
+              size="lg"
+              :variant="action.variant ?? 'default'"
+            >
+              <NuxtLink
+                :to="localeLink(actionTarget(action))"
+                :target="action.external ? '_blank' : undefined"
+                :rel="action.external ? 'noopener' : undefined"
+              >
+                <Icon v-if="action.icon" :name="action.icon" class="size-4" />
+                {{ action.label }}
+              </NuxtLink>
+            </UiButton>
+          </div>
+
+          <DuxtLandingCommand
+            v-if="landing?.command"
+            :command="landing.command"
+            class="mt-5"
+          />
+
+          <!-- THE NUMBERS. A <dl>, because that is what a value and the words
              naming it are — and it is what puts "7" and "locales" in one entry
              for a screen reader rather than two adjacent strings.
 
@@ -263,57 +269,59 @@ defineOgImage('Duxt', {
              A row that wraps and centres is right for all of them;
              `sm:grid-cols-4` was right for exactly one and left a hole
              otherwise. -->
-        <dl
-          v-if="landing?.stats?.length"
-          class="mx-auto mt-14 flex max-w-3xl flex-wrap items-start justify-center gap-x-14 gap-y-8"
-        >
-          <div
-            v-for="stat in landing.stats"
-            :key="stat.value"
-            class="min-w-28 text-center"
+          <dl
+            v-if="landing?.stats?.length"
+            class="mx-auto mt-6 flex max-w-3xl flex-wrap items-start justify-center gap-x-4 gap-y-4 sm:gap-x-14"
           >
-            <dt class="sr-only">{{ stat.label }}</dt>
-            <dd>
-              <span
-                class="block text-2xl font-semibold tracking-tight sm:text-3xl"
-              >
-                {{ stat.value }}
-              </span>
-              <span
-                aria-hidden="true"
-                class="mt-1 flex items-center justify-center gap-1.5 text-xs text-muted-foreground"
-              >
-                <Icon v-if="stat.icon" :name="stat.icon" class="size-3.5" />
-                {{ stat.label }}
-              </span>
-            </dd>
-          </div>
-        </dl>
-      </div>
-    </section>
+            <div
+              v-for="stat in landing.stats"
+              :key="stat.value"
+              class="text-center sm:min-w-28"
+            >
+              <dt class="sr-only">{{ stat.label }}</dt>
+              <dd>
+                <span
+                  class="block text-2xl font-semibold tracking-tight sm:text-3xl"
+                >
+                  {{ stat.value }}
+                </span>
+                <span
+                  aria-hidden="true"
+                  class="mt-1 flex items-center justify-center gap-1.5 text-xs text-muted-foreground"
+                >
+                  <Icon v-if="stat.icon" :name="stat.icon" class="size-3.5" />
+                  {{ stat.label }}
+                </span>
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </section>
 
-    <!-- THE LIVE DEMO. Not a picture of the documentation — the
+      <!-- THE LIVE DEMO. Not a picture of the documentation — the
          documentation, in a frame, operable, with a tab bar over it: the
          reader flips between the guide, the API reference and the changelog
          without leaving this page. -->
-    <section
-      class="mx-auto max-w-(--duxt-container-width) px-4 pb-12 sm:pb-16 lg:px-8"
-      aria-labelledby="duxt-demo"
-    >
-      <h2 id="duxt-demo" class="sr-only">
-        {{ $t('duxt.defaults.landing.demoTitle') }}
-      </h2>
+      <section
+        class="mx-auto flex w-full max-w-(--duxt-container-width) flex-col px-4 pb-8 [--duxt-landing-demo-height:22rem] sm:[--duxt-landing-demo-height:32rem] lg:grow lg:px-8 lg:[--duxt-landing-demo-height:clamp(16rem,30svh,22rem)]"
+        aria-labelledby="duxt-demo"
+      >
+        <h2 id="duxt-demo" class="sr-only">
+          {{ $t('duxt.defaults.landing.demoTitle') }}
+        </h2>
 
-      <DuxtLiveWindow
-        :tabs="demoTabs"
-        :height="demoHeight"
-        :poster="poster?.src"
-        :poster-dark="poster?.srcDark"
-        :poster-alt="poster?.alt"
-        :live="poster?.live ?? true"
-        prefetch
-      />
-    </section>
+        <DuxtLiveWindow
+          :tabs="demoTabs"
+          :height="demoHeight || 'var(--duxt-landing-demo-height)'"
+          :class="{ 'lg:grow': !demoHeight }"
+          :poster="poster?.src"
+          :poster-dark="poster?.srcDark"
+          :poster-alt="poster?.alt"
+          :live="poster?.live ?? true"
+          prefetch
+        />
+      </section>
+    </div>
 
     <!-- THE BANDS. Separated by their own spacing rather than by a rule: a
          line across the page between two halves of one argument cuts the
@@ -333,8 +341,15 @@ defineOgImage('Duxt', {
       <!-- The cards are h3s and the hero above them is the h1: without a
            heading here the document skips a level, which is what a screen
            reader's heading list reads as a missing section. -->
-      <h2 id="duxt-features" class="sr-only">
-        {{ $t('duxt.defaults.landing.featuresTitle') }}
+      <h2
+        id="duxt-features"
+        :class="
+          landing.featuresTitle
+            ? 'mb-10 text-center text-2xl font-semibold tracking-tight'
+            : 'sr-only'
+        "
+      >
+        {{ landing.featuresTitle || $t('duxt.defaults.landing.featuresTitle') }}
       </h2>
 
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

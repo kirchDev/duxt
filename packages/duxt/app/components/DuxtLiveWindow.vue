@@ -218,7 +218,7 @@ const title = computed(
   <div
     ref="root"
     data-duxt-window
-    class="overflow-hidden rounded-xl border bg-background shadow-sm"
+    class="flex flex-col overflow-hidden rounded-xl border bg-background shadow-sm"
   >
     <!-- The window's own frame. The address bar is a <div>, not an input: it
          says which page is inside, and a text field a reader can type into but
@@ -318,7 +318,7 @@ const title = computed(
          with viewport breakpoints a half-width window on a wide screen drew the
          full desktop page squeezed into it. -->
     <div
-      class="relative @container h-[44rem] max-lg:h-[36rem] max-sm:h-[28rem]"
+      class="relative @container h-[44rem] grow max-lg:h-[36rem] max-sm:h-[28rem]"
       :style="height ? { height } : undefined"
     >
       <template v-for="(tab, index) in tabs" :key="index">

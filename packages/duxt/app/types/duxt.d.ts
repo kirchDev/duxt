@@ -782,25 +782,15 @@ declare global {
      */
     showcase?: DuxtShowcase[];
     features?: DuxtFeature[];
+    /** Visible heading over the feature cards. Defaults to a screen-reader label. */
+    featuresTitle?: DuxtText;
     /**
      * The closing list: everything that is real but does not earn a band of its
      * own. An icon, a line, no link — a reader who wants one of these will find
      * it in the navigation.
      */
     highlights?: DuxtFeature[];
-    /**
-     * The visible heading over that list.
-     *
-     * A CONFIG FIELD rather than one of the layer's own strings, and the line
-     * between the two is whether a reader sees it. `featuresTitle` is shipped
-     * because it is `sr-only` — a name the document outline needs and nobody
-     * reads. The heading over the supporting capabilities is prose on the page,
-     * and prose on the page belongs to the site that wrote the list underneath
-     * it.
-     *
-     * Unset, the list draws no heading and its entries are paragraphs rather
-     * than headings, so the outline gains nothing to explain.
-     */
+    /** Visible heading over the highlights list, which has no heading by default. */
     highlightsTitle?: DuxtText;
   }
 

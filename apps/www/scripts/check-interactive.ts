@@ -274,6 +274,27 @@ async function navigation(browser: Browser) {
     }));
   };
   const contained = await landingWidth('');
+  const featuresTitle = page.locator('h2#duxt-features');
+  assert.equal(
+    await featuresTitle.textContent(),
+    'What duxt brings to your docs'
+  );
+  assert.ok(
+    (await featuresTitle.boundingBox())!.height > 1,
+    'The configured features heading is visible above the cards'
+  );
+  const firstBand = await page
+    .getByRole('heading', {
+      name: 'One line, and the folder is a site',
+      exact: true
+    })
+    .evaluate(
+      (heading) => heading.closest('section')!.getBoundingClientRect().top
+    );
+  assert.ok(
+    firstBand >= 1200,
+    `The first landing band starts below the viewport: ${firstBand}px`
+  );
   assert.equal(contained.mode, 'contained');
   assert.ok(contained.bands > 0, 'the landing page draws its bands');
   assert.ok(
