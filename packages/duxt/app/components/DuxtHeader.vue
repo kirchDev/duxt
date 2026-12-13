@@ -236,11 +236,26 @@ function current(to?: string) {
   if (path.value === to) return 'page';
   return isActive(to) ? 'true' : undefined;
 }
+
+/**
+ * Every layout draws its own header, so a route into another layout mounts a
+ * new one under a pointer that is already there. The link under it is hovered
+ * from the first frame, but its background faded in from nothing, and the
+ * hover the reader was looking at blinked out for a moment. Transitions stay
+ * off until the header has painted once.
+ */
+const settling = ref(true);
+onMounted(() =>
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => (settling.value = false))
+  )
+);
 </script>
 
 <template>
   <header
     class="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur-md"
+    :data-duxt-settling="settling || undefined"
   >
     <!-- One row: identity and site-wide controls. The sections and the version
          sit in the sidebar head beside the tree they change. -->

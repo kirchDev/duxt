@@ -216,6 +216,13 @@
     scrollbar-gutter: stable;
   }
 
+  /* A header that has just been mounted shows its states at once (see
+     `DuxtHeader`). */
+  [data-duxt-settling],
+  [data-duxt-settling] * {
+    transition: none !important;
+  }
+
   /* The one line that tells the BROWSER which theme is on. Without it every
      piece of native UI — scrollbars first, then form controls and the canvas
      behind a short page — is drawn light on a dark site, which is why a
