@@ -82,14 +82,14 @@ Konfigurationsschlüssel, Frontmatter, Quelloptionen, Markdown- und Ebenen-Kompo
 
 ## Über duxt
 
-Icons, Marke, Danksagungen und Abhängigkeitssicherheit.
+Icons, Danksagungen und Abhängigkeitssicherheit.
 
 ::page-cards{path="/about"}
 ::
 
 ## Mitwirken
 
-Wie das duxt-Repository aufgebaut ist und wie es geprüft, verzweigt, veröffentlicht und ausgeliefert wird.
+Entwicklung, Prüfungen, Releases, Bereitstellung und Branding für duxt.
 
 ::page-cards{path="/contributing"}
 ::

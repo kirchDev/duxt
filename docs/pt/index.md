@@ -82,14 +82,14 @@ Chaves de configuração, frontmatter, opções de fonte, componentes Markdown e
 
 ## Sobre o duxt
 
-Ícones, marca, créditos e segurança das dependências.
+Ícones, créditos e segurança das dependências.
 
 ::page-cards{path="/about"}
 ::
 
 ## Contribuir
 
-Como o repositório do duxt está organizado, verificado, ramificado, lançado e implementado.
+Desenvolvimento, verificações, lançamentos, implementação e identidade visual do duxt.
 
 ::page-cards{path="/contributing"}
 ::
