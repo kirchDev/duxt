@@ -14,11 +14,12 @@ import {
 import {
   captureLabel,
   issueFields,
+  listedWebsite,
   packageDeclaration,
+  removeLabel,
   submissionEntry,
   submissionLabel,
-  updateLabel,
-  updateRequest
+  updateLabel
 } from './forms.ts';
 import { github } from './github.ts';
 import { convertCapture } from './preview.ts';
@@ -114,7 +115,12 @@ function entryHash(website: string) {
 async function proposeIssue(issue: NonNullable<Event['issue']>): Promise<Plan> {
   const add = has(issue.labels, submissionLabel);
   const update = has(issue.labels, updateLabel);
-  if (issue.state !== 'open' || add === update) return { proposals: [] };
+  const remove = has(issue.labels, removeLabel);
+  if (
+    issue.state !== 'open' ||
+    [add, update, remove].filter(Boolean).length !== 1
+  )
+    return { proposals: [] };
 
   try {
     const fields = issueFields(issue.body ?? '');
@@ -142,7 +148,7 @@ async function proposeIssue(issue: NonNullable<Event['issue']>): Promise<Plan> {
       };
     }
 
-    const { website, action } = updateRequest(fields);
+    const website = listedWebsite(fields);
     const old = entries.find((site) => site.website === website);
     if (!old) throw new Error('This address is absent from the showcase.');
     const fromOperator =
@@ -154,7 +160,7 @@ async function proposeIssue(issue: NonNullable<Event['issue']>): Promise<Plan> {
     const note = fromOperator
       ? 'Request from a site operator.'
       : 'Request from outside the site’s operators.';
-    if (action === 'Remove') {
+    if (remove) {
       return fromOperator
         ? { proposals: [{ website, old, issue: issue.number, note }] }
         : {
@@ -564,10 +570,8 @@ async function publishCapture(event: Event, capture: string) {
 async function setupLabels() {
   for (const [name, description] of [
     [submissionLabel, 'A request to add a site to the duxt showcase'],
-    [
-      updateLabel,
-      'A request to update or remove a site from the duxt showcase'
-    ],
+    [updateLabel, 'A request to update a site in the duxt showcase'],
+    [removeLabel, 'A request to remove a site from the duxt showcase'],
     [captureLabel, 'A maintainer has approved capturing the preview']
   ] as const) {
     if (
@@ -596,7 +600,9 @@ async function closeIssue(event: Event) {
   );
   if (
     issue?.state === 'open' &&
-    (has(issue.labels, submissionLabel) || has(issue.labels, updateLabel))
+    [submissionLabel, updateLabel, removeLabel].some((label) =>
+      has(issue.labels, label)
+    )
   ) {
     await forge.api(`/repos/${repo}/issues/${number}`, {
       method: 'PATCH',
