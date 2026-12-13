@@ -1,8 +1,10 @@
 import { expect, it } from 'vitest';
 import { repositoryOperator } from '../showcase/github.ts';
 
-const members = (pairs: string[]) => async (org: string, login: string) =>
-  pairs.includes(`${org}/${login}`);
+const members = (pairs: string[]) => async (login: string) =>
+  pairs
+    .filter((pair) => pair.endsWith(`/${login}`))
+    .map((pair) => pair.split('/')[0]!);
 
 it('counts the owner of a personal repository as its operator', async () => {
   await expect(
