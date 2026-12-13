@@ -82,14 +82,14 @@ Claves de configuración, frontmatter, opciones de fuente, componentes Markdown 
 
 ## Acerca de duxt
 
-Iconos, marca, créditos y seguridad de dependencias.
+Iconos, créditos y seguridad de dependencias.
 
 ::page-cards{path="/about"}
 ::
 
 ## Contribuir
 
-Cómo se organiza, se comprueba, se ramifica, se publica y se despliega el repositorio de duxt.
+Desarrollo, comprobaciones, publicación, despliegue e identidad visual de duxt.
 
 ::page-cards{path="/contributing"}
 ::

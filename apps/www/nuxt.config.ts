@@ -394,19 +394,10 @@ export default defineNuxtConfig({
   // overrides need — same specificity, later wins.
   css: ['~/assets/css/brand.css'],
 
-  // This site's own branding, not the layer's. The layer stays unbranded on
-  // purpose — a consumer extending it wants their own mark in the tab, so the
-  // icons live here in the consuming site rather than in the published package.
-  //
-  // The SVG carries the whole job: one file, sharp at every size, and its own
-  // `prefers-color-scheme` rule inside so the mark lightens against a dark tab
-  // strip. The PNG exists only because iOS ignores SVG icons.
+  // The site favicon follows the browser colour scheme.
   app: {
     head: {
-      link: [
-        { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
-        { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' }
-      ]
+      link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }]
     }
   },
 
