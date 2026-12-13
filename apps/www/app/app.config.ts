@@ -1865,6 +1865,14 @@ Creates and manages an Acme widget.
       // reason `sections` above is written out: `duxt.defaults.*` is the layer's
       // private namespace, and a consumer reaching into it turns an internal
       // rename into a silent break.
+      featuresTitle: {
+        'en-GB': 'What duxt brings to your docs',
+        'de-DE': 'Was duxt für deine Dokumentation mitbringt',
+        'es-ES': 'Qué aporta duxt a tu documentación',
+        'fr-FR': 'Ce que duxt apporte à votre documentation',
+        'pt-PT': 'O que o duxt traz à tua documentação',
+        'pt-BR': 'O que o duxt traz para a sua documentação'
+      },
       features: [
         {
           title: {
@@ -2052,13 +2060,6 @@ Creates and manages an Acme widget.
         }
       ],
 
-      /**
-       * The heading over that list — written HERE, not shipped by the layer.
-       *
-       * The rule is whether a reader sees the string: `featuresTitle` is
-       * `sr-only`, so the layer may own it; this one is a line of prose on the
-       * page, and prose on the page is the site's.
-       */
       highlightsTitle: {
         'en-GB': 'The publishing system around your content',
         'de-DE': 'Das Veröffentlichungssystem rund um deine Inhalte',

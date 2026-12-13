@@ -163,8 +163,8 @@ function component(
   // The sheets the header opens on a phone. A server render draws neither —
   // they wait for the mount — so the theme's sidebar is stood in for.
   const modules: Record<string, unknown> = {
-    '@duxt/components/ui/sidebar': {
-      Sidebar: { render: () => null },
+    './ui/sidebar/Sidebar.vue': { default: { render: () => null } },
+    './ui/sidebar/utils': {
       useSidebar: () => ({
         isMobile: vue.ref(false),
         openMobile: vue.ref(false),

@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { useMounted } from '@vueuse/core';
-import { Sidebar, useSidebar } from '@duxt/components/ui/sidebar';
+import Sidebar from './ui/sidebar/Sidebar.vue';
+// Vite can prebundle the sidebar barrel while Nuxt loads SidebarProvider.vue
+// directly. Import the shared context from the same source as the provider.
+import { useSidebar } from './ui/sidebar/utils';
 
 const duxt = useDuxtConfig();
 const colorMode = useColorMode();

@@ -249,6 +249,8 @@ async function navigation(browser: Browser) {
   console.log(
     'Wiki demo: inline contents keyboard controls, category navigation and authored German link to visible English fallback passed.'
   );
+  // The German page can set the cookie that redirects the landing route.
+  await page.context().clearCookies({ name: 'duxt_locale' });
   // #222: on a 2,560 px window the landing page stops at 90rem = 1440px
   // although the docs span the window — header, bands and the preview frame
   // alike — and goes to the window's edges only with `duxt.landing.wide`,
@@ -274,6 +276,27 @@ async function navigation(browser: Browser) {
     }));
   };
   const contained = await landingWidth('');
+  const featuresTitle = page.locator('h2#duxt-features');
+  assert.equal(
+    await featuresTitle.textContent(),
+    'What duxt brings to your docs'
+  );
+  assert.ok(
+    (await featuresTitle.boundingBox())!.height > 1,
+    'The configured features heading is visible above the cards'
+  );
+  const firstBand = await page
+    .getByRole('heading', {
+      name: 'One line, and the folder is a site',
+      exact: true
+    })
+    .evaluate(
+      (heading) => heading.closest('section')!.getBoundingClientRect().top
+    );
+  assert.ok(
+    firstBand >= 1200,
+    `The first landing band starts below the viewport: ${firstBand}px`
+  );
   assert.equal(contained.mode, 'contained');
   assert.ok(contained.bands > 0, 'the landing page draws its bands');
   assert.ok(
