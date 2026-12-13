@@ -528,11 +528,7 @@ async function prepare(event: Event) {
   if (permission !== 'admin' && permission !== 'maintain') return;
   const pull = event.pull_request;
   const capture = await captureCandidate(pull.number, pull.head.sha);
-  if (capture)
-    writeFileSync(
-      'capture-target.json',
-      json({ website: capture.entry.website, head: capture.head })
-    );
+  return capture?.entry.website;
 }
 
 async function publishCapture(event: Event, capture: string) {
@@ -609,19 +605,17 @@ async function closeIssue(event: Event) {
   }
 }
 
-async function main(mode: string | undefined, artifactDirectory?: string) {
+async function main(mode: string | undefined, input?: string) {
   function artifactFile(name: string) {
-    if (!artifactDirectory || !isAbsolute(artifactDirectory)) {
+    if (!input || !isAbsolute(input)) {
       throw new Error('Provide an absolute showcase artifact directory.');
     }
-    return join(artifactDirectory, name);
+    return join(input, name);
   }
 
   if (mode === 'capture') {
-    const { website } = readJson<{ website: string }>(
-      artifactFile('capture-target.json')
-    );
-    writeFileSync('capture.png', await captureWebsite(website));
+    if (!input) throw new Error('Provide a showcase capture website.');
+    writeFileSync('capture.png', await captureWebsite(input));
     return;
   }
   const event = readJson<Event>(eventFile);
@@ -650,7 +644,8 @@ async function main(mode: string | undefined, artifactDirectory?: string) {
     if (response) await reply(response.issue, response.text);
     for (const proposal of proposals) await createDraft(proposal);
   } else if (mode === 'prepare') {
-    await prepare(event);
+    const website = await prepare(event);
+    if (website) console.log(website);
   } else if (mode === 'publish-capture') {
     await publishCapture(event, artifactFile('capture.png'));
   } else if (mode === 'setup') {

@@ -15,15 +15,10 @@ const workflow = parse(
     new URL('../../../.github/workflows/showcase.yml', import.meta.url),
     'utf8'
   )
-) as { jobs: Record<string, { steps: Step[] }> };
+) as { jobs: Record<string, { if?: string; steps: Step[] }> };
 
 it.each([
   { job: 'publish', artifact: 'showcase-plan', directory: 'showcase-plan' },
-  {
-    job: 'capture',
-    artifact: 'capture-target',
-    directory: 'showcase-capture-target'
-  },
   { job: 'publish-capture', artifact: 'capture', directory: 'showcase-capture' }
 ])(
   '$job reads its artifact outside the checkout',
@@ -49,3 +44,17 @@ it.each([
     );
   }
 );
+
+it('passes the approved website to browser capture without extracting an artifact', () => {
+  const capture = workflow.jobs.capture!;
+  expect(capture.steps).not.toContainEqual(
+    expect.objectContaining({
+      uses: expect.stringMatching(/^actions\/download-artifact@/)
+    })
+  );
+  expect(capture.if).toBe("needs.prepare-capture.outputs.website != ''");
+  expect(capture.steps).toContainEqual({
+    run: 'node apps/www/showcase/automation.ts capture "$CAPTURE_WEBSITE"',
+    env: { CAPTURE_WEBSITE: '${{ needs.prepare-capture.outputs.website }}' }
+  });
+});
