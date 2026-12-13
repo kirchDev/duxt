@@ -640,13 +640,13 @@ try {
   assert.ok(create.searchParams.get('value')?.includes('title: "Wanted Wiki"'));
   for (const width of [320, 412]) {
     await page.setViewportSize({ width, height: 800 });
-    assert.equal(
-      await page.evaluate(
+    assert.ok(
+      (await page.evaluate(
         () =>
           document.documentElement.scrollWidth -
           document.documentElement.clientWidth
-      ),
-      0
+      )) <= 0,
+      'nothing scrolls sideways'
     );
   }
   phase('browser foreign wanted');

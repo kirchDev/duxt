@@ -116,7 +116,9 @@ useSchemaOrg([
        consulting the document, so `<html dir>` alone leaves every menu, select,
        tooltip and scroll area laid out left-to-right under a right-to-left
        page. Renderless — it draws no element and changes no landmark. -->
-  <ConfigProvider :dir="direction">
+  <!-- `scroll-body` off: the page keeps its scrollbar gutter (`duxt.css`), so
+       padding the body while a menu or dialog locks the scroll would shift it. -->
+  <ConfigProvider :dir="direction" :scroll-body="false">
     <!-- One provider for every tooltip in the layer, including controls such as
          DuxtLocale when a consumer renders them outside the stock header. -->
     <UiTooltipProvider>

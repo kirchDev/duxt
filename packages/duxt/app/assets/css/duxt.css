@@ -206,6 +206,16 @@
     @apply bg-background text-foreground;
   }
 
+  /* The scrollbar's room is kept even when a page is short enough to have
+     none. A search that filters a list, a section that collapses, a route to a
+     shorter page: each took the scrollbar away and moved the whole page
+     sideways by its width. Reka's scroll lock is told not to pad the body for
+     the same reason (`app.vue`), or opening a menu would move it the other
+     way. */
+  html {
+    scrollbar-gutter: stable;
+  }
+
   /* A header that has just been mounted shows its states at once (see
      `DuxtHeader`). */
   [data-duxt-settling],
