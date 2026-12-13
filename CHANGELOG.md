@@ -1,5 +1,15 @@
 # Changelog
 
+## [v0.24.0](https://github.com/kirchDev/duxt/compare/duxt@v0.23.0...duxt@v0.24.0) (2026-12-13)
+
+### Features
+
+- **duxt:** fill the first screen and label landing features (#409) ([9f3aa99](https://github.com/kirchDev/duxt/commit/9f3aa99f45dae1636df4647556c6d17db3ed381d))
+
+### Bug Fixes
+
+- **changelog:** say so when a release lists no changes (#401) ([6196640](https://github.com/kirchDev/duxt/commit/619664004f0f45e7ed689e903722cb591c3a831b))
+
 ## [v0.23.0](https://github.com/kirchDev/duxt/compare/duxt@v0.22.1...duxt@v0.23.0) (2026-12-13)
 
 ### Features
