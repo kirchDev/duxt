@@ -1773,8 +1773,11 @@ async function checkSectionRedirects(page: Page, origin: string) {
     ['/guides', '/sources/sources'],
     ['/de-DE/guides', '/de-DE/sources/sources'],
     ...versionedGuides,
-    ['/checkout/contributing', '/checkout/contributing/repository'],
-    ['/de-DE/checkout/contributing', '/de-DE/checkout/contributing/repository'],
+    ['/checkout/contributing', '/checkout/contributing/development'],
+    [
+      '/de-DE/checkout/contributing',
+      '/de-DE/checkout/contributing/development'
+    ],
     ['/demo/nesting/harbour', '/demo/nesting/harbour/arrival'],
     ['/demo/v2.x/nesting', '/demo/v2.x/nesting/harbour/arrival']
   ]) {
