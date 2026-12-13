@@ -40,3 +40,26 @@ export function filterShowcase<T extends ShowcaseSite>(
     );
   });
 }
+
+function group(chip: Chip) {
+  if (chip === 'official' || chip === 'community') return 'kind';
+  return chip.startsWith('category:') ? 'category' : 'package';
+}
+
+/**
+ * How many sites a chip would show. Kinds and categories widen within their
+ * group, so a chip counts against the other groups only; packages narrow, so
+ * a package chip counts against every other selected chip.
+ */
+export function chipCount<T extends ShowcaseSite>(
+  sites: readonly T[],
+  search: string,
+  chips: readonly Chip[],
+  chip: Chip
+): number {
+  const own = group(chip);
+  const others = chips.filter(
+    (other) => other !== chip && (own === 'package' || group(other) !== own)
+  );
+  return filterShowcase(sites, search, [...others, chip]).length;
+}

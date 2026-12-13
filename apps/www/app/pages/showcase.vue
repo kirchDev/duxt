@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { filterShowcase, type Chip } from '../../showcase/filter';
+import { refDebounced } from '@vueuse/core';
+import { chipCount, filterShowcase, type Chip } from '../../showcase/filter';
 import {
   showcaseLabels,
   showcaseLanguage,
@@ -63,17 +64,32 @@ const chips = computed<{ id: Chip; label: string; icon: string }[]>(() => [
 ]);
 
 const search = ref('');
-const order = ref(0);
+// The grid follows the search once typing pauses, not on every key: each
+// keystroke otherwise started a new round of cards leaving and arriving.
+const query = refDebounced(search, 150);
+const sortFields = [
+  ['added', 'calendar-days'],
+  ['name', 'arrow-down-a-z']
+] as const;
+type SortField = (typeof sortFields)[number][0];
+const sortField = ref<SortField>('added');
+const descending = ref(true);
+watch(sortField, (field) => (descending.value = field === 'added'));
+const sortIndex = computed(() =>
+  sortFields.findIndex(([field]) => field === sortField.value)
+);
+const sortIcon = computed(() => sortFields[sortIndex.value]![1]);
+const sortLabel = computed(() => text.value.sortFields[sortIndex.value]);
 const selected = ref<Chip[]>([]);
 const searchInput = useTemplateRef<HTMLInputElement>('searchInput');
 
 const collator = computed(() => new Intl.Collator(locale.value));
 const visibleSites = computed(() =>
-  filterShowcase(sites, search.value, selected.value).sort((a, b) => {
-    const direction = order.value % 2 === 0 ? 1 : -1;
+  filterShowcase(sites, query.value, selected.value).sort((a, b) => {
     const name = collator.value.compare(a.name, b.name);
-    const added = b.added.localeCompare(a.added);
-    return direction * (order.value < 2 ? added || name : name || added);
+    const added = a.added.localeCompare(b.added);
+    const order = sortField.value === 'added' ? added || name : name || added;
+    return descending.value ? -order : order;
   })
 );
 
@@ -84,8 +100,7 @@ function multiSelection(id: Chip) {
 }
 
 function count(id: Chip) {
-  const others = selected.value.filter((chip) => chip !== id);
-  return filterShowcase(sites, search.value, [...others, id]).length;
+  return chipCount(sites, query.value, selected.value, id);
 }
 
 function toggle(id: Chip, event: MouseEvent) {
@@ -121,218 +136,431 @@ onBeforeUnmount(() => window.removeEventListener('keydown', focusSearch));
 
 const mosaic = computed(() =>
   Array.from(
-    { length: sites.length ? 6 : 0 },
+    { length: sites.length ? 10 : 0 },
     (_, index) => sites[index % sites.length]!
   )
 );
 const issueForms = 'https://github.com/kirchDev/duxt/issues/new';
+const scenePreviews = sites.slice(0, 2).map((site) => preview(site.preview)!);
+const submitOpen = ref(false);
+
+/*
+ * Where the grid asks for a site. The tile closes the list, filling what is
+ * left of the last row. On a long list a strip comes in as well, after every
+ * 24 sites, but only where at least 12 more follow, so it never stands just
+ * above the tile. 24 fills whole rows at two, three and four columns alike,
+ * so the strip always falls between rows, wherever the server put it.
+ */
+const bandEvery = 24;
+const tiles = computed(() =>
+  visibleSites.value.flatMap((site, index) => {
+    const shown = index + 1;
+    const band =
+      shown % bandEvery === 0 && visibleSites.value.length - shown >= 12;
+    return [
+      { key: site.website, site },
+      ...(band ? [{ key: `#band-${shown}`, site: undefined }] : [])
+    ];
+  })
+);
+
+/*
+ * Tiles that stay slide to their new cells, tiles that go fade out, tiles that
+ * come fade in (the timing is in the styles below).
+ *
+ * A leaving tile is lifted out of the flow and fades WHERE IT STOOD. Where it
+ * stood has to be read before the grid is rearranged: by the time a tile
+ * starts to leave, the tiles that stay already sit in their new cells, and the
+ * leaving one, measured then, was pinned over one of them.
+ */
+const placed = new Map<string, DOMRect>();
+watch(
+  () => visibleSites.value.map((site) => site.website).join(' '),
+  () => {
+    placed.clear();
+    for (const tile of grid.value?.children ?? []) {
+      const element = tile as HTMLElement;
+      if (!element.dataset.tile) continue;
+      placed.set(
+        element.dataset.tile,
+        new DOMRect(
+          element.offsetLeft,
+          element.offsetTop,
+          element.offsetWidth,
+          element.offsetHeight
+        )
+      );
+    }
+  },
+  { flush: 'pre' }
+);
+function pin(tile: Element) {
+  const element = tile as HTMLElement;
+  const at = placed.get(element.dataset.tile ?? '');
+  if (!at) return;
+  Object.assign(element.style, {
+    position: 'absolute',
+    left: `${at.x}px`,
+    top: `${at.y}px`,
+    width: `${at.width}px`,
+    height: `${at.height}px`
+  });
+}
+
+/*
+ * The grid's height is animated as a real height: growing happens at once,
+ * shrinking is eased, so the footer does not jump while cards fade out.
+ */
+const grid = useTemplateRef<HTMLElement>('grid');
+const gridHeight = ref(0);
+const gridDuration = ref('0ms');
+let gridObserver: ResizeObserver | undefined;
+onMounted(() => {
+  gridObserver = new ResizeObserver(([entry]) => {
+    const next = Math.round(entry!.borderBoxSize[0]!.blockSize);
+    gridDuration.value = next > gridHeight.value ? '0ms' : '320ms';
+    gridHeight.value = next;
+  });
+  if (grid.value) gridObserver.observe(grid.value);
+});
+onBeforeUnmount(() => gridObserver?.disconnect());
+const shellStyle = computed(() =>
+  gridHeight.value
+    ? {
+        height: `${gridHeight.value}px`,
+        transitionDuration: gridDuration.value
+      }
+    : undefined
+);
 </script>
 
 <template>
   <div>
-    <section class="showcase-hero relative isolate border-b border-border">
+    <section
+      class="showcase-hero relative isolate overflow-hidden"
+      :aria-label="title"
+    >
       <div
         aria-hidden="true"
-        class="showcase-mosaic pointer-events-none absolute inset-0 -z-10 grid grid-cols-3 gap-3 p-4"
+        class="showcase-mosaic pointer-events-none absolute inset-x-0 top-0 -z-10 flex flex-col gap-3 py-3"
       >
-        <img
-          v-for="(site, index) in mosaic"
-          :key="index"
-          :src="preview(site.preview)"
-          width="1280"
-          height="720"
-          alt=""
-        />
+        <div
+          v-for="row in 2"
+          :key="row"
+          class="showcase-drift flex w-max gap-3"
+        >
+          <img
+            v-for="(site, index) in [...mosaic, ...mosaic]"
+            :key="index"
+            :src="preview(site.preview)"
+            width="1280"
+            height="720"
+            alt=""
+            class="aspect-video w-44 rounded-lg border border-border object-cover sm:w-56"
+          />
+        </div>
       </div>
-      <div class="mx-auto max-w-4xl px-6 py-20 text-center sm:py-28">
-        <h1 class="text-4xl font-bold tracking-tight sm:text-6xl">
+      <div class="mx-auto max-w-4xl px-6 pt-16 text-center sm:pt-24">
+        <h1 class="text-3xl font-bold tracking-tight sm:text-5xl">
           <span class="text-primary">{{ sites.length }}</span>
           {{ sites.length === 1 ? text.singularHero : text.hero }}
         </h1>
-        <p class="mx-auto mt-5 max-w-xl text-lg text-muted-foreground">
+        <p class="mx-auto mt-4 max-w-xl text-muted-foreground sm:text-lg">
           {{ text.intro }}
         </p>
       </div>
+      <div class="mx-auto max-w-5xl px-6 pt-8 pb-6">
+        <div class="mx-auto flex max-w-3xl flex-wrap justify-center gap-2">
+          <label class="relative min-w-48 grow">
+            <span class="sr-only">{{ text.search }}</span>
+            <Icon
+              name="lucide:search"
+              class="pointer-events-none absolute start-3 top-3 size-4 text-muted-foreground"
+            />
+            <input
+              ref="searchInput"
+              v-model="search"
+              type="search"
+              :placeholder="text.search"
+              class="h-10 w-full rounded-md border border-input bg-background px-9 focus-visible:outline-2 focus-visible:outline-primary [&::-webkit-search-cancel-button]:cursor-pointer"
+            />
+            <kbd
+              aria-hidden="true"
+              class="pointer-events-none absolute end-3 top-2 rounded border border-border px-1 text-sm text-muted-foreground"
+              >/</kbd
+            >
+          </label>
+          <div class="flex gap-2">
+            <UiSelect v-model="sortField">
+              <UiSelectTrigger
+                :aria-label="text.sort"
+                class="!h-10 w-40 shrink-0 justify-between gap-2"
+              >
+                <span class="flex items-center gap-2">
+                  <Icon :name="`lucide:${sortIcon}`" class="size-4" />
+                  {{ sortLabel }}
+                </span>
+              </UiSelectTrigger>
+              <UiSelectContent>
+                <UiSelectItem
+                  v-for="([field, icon], index) in sortFields"
+                  :key="field"
+                  :value="field"
+                >
+                  <span class="flex items-center gap-2">
+                    <Icon :name="`lucide:${icon}`" class="size-4" />
+                    {{ text.sortFields[index] }}
+                  </span>
+                </UiSelectItem>
+              </UiSelectContent>
+            </UiSelect>
+            <UiButton
+              variant="outline"
+              size="icon-lg"
+              :aria-label="descending ? text.descending : text.ascending"
+              :title="descending ? text.descending : text.ascending"
+              @click="descending = !descending"
+            >
+              <Icon
+                :name="
+                  descending
+                    ? 'lucide:arrow-down-wide-narrow'
+                    : 'lucide:arrow-up-narrow-wide'
+                "
+              />
+            </UiButton>
+          </div>
+        </div>
+
+        <!-- A second click in quick succession is a double click to the browser,
+             which selects the word under it; `select-none` alone did not stop
+             that in every browser, so the default of such a press is dropped. -->
+        <fieldset
+          class="mt-5 select-none"
+          aria-describedby="showcase-multi"
+          @mousedown="$event.detail > 1 && $event.preventDefault()"
+        >
+          <legend class="sr-only">{{ text.filters }}</legend>
+          <p id="showcase-multi" class="sr-only">{{ text.multi }}</p>
+          <div class="flex flex-wrap justify-center gap-1.5">
+            <button
+              v-for="chip in chips"
+              :key="chip.id"
+              type="button"
+              :aria-pressed="selected.includes(chip.id)"
+              :disabled="!selected.includes(chip.id) && count(chip.id) === 0"
+              :title="text.multi"
+              class="inline-flex cursor-pointer select-none items-center gap-1.5 rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-primary disabled:pointer-events-none disabled:opacity-45 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary"
+              @click="toggle(chip.id, $event)"
+            >
+              <Icon :name="`lucide:${chip.icon}`" class="size-3.5" />
+              {{ chip.label }}
+              <span class="tabular-nums text-muted-foreground">{{
+                count(chip.id)
+              }}</span>
+            </button>
+          </div>
+          <!-- Its own row, so the chips never move when it appears. -->
+          <div class="mt-2 flex justify-center">
+            <button
+              type="button"
+              :class="{ invisible: !search && !selected.length }"
+              class="inline-flex cursor-pointer select-none items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-primary"
+              @click="clear"
+            >
+              <Icon name="lucide:x" class="size-3.5" />
+              {{ text.clear }}
+            </button>
+          </div>
+        </fieldset>
+      </div>
     </section>
 
-    <section class="mx-auto max-w-7xl px-6 py-10" :aria-label="title">
-      <div class="flex flex-wrap gap-3">
-        <label class="relative min-w-48 grow">
-          <span class="sr-only">{{ text.search }}</span>
-          <Icon
-            name="lucide:search"
-            class="pointer-events-none absolute start-3 top-3 size-4 text-muted-foreground"
-          />
-          <input
-            ref="searchInput"
-            v-model="search"
-            type="search"
-            :placeholder="text.search"
-            class="h-10 w-full rounded-md border border-input bg-background px-9 focus-visible:outline-2 focus-visible:outline-primary"
-          />
-          <kbd
-            aria-hidden="true"
-            class="pointer-events-none absolute end-3 top-2 rounded border border-border px-1 text-sm text-muted-foreground"
-            >/</kbd
-          >
-        </label>
-        <label>
-          <span class="sr-only">{{ text.sort }}</span>
-          <select
-            v-model="order"
-            class="h-10 rounded-md border border-input bg-background px-3 focus-visible:outline-2 focus-visible:outline-primary"
-          >
-            <option
-              v-for="(label, index) in text.order"
-              :key="index"
-              :value="index"
+    <section class="mx-auto max-w-7xl px-6 pb-10">
+      <div class="flex justify-end">
+        <DuxtDialogDrawer
+          v-model:open="submitOpen"
+          :title="text.ask"
+          :description="text.guide"
+          content-class="sm:max-w-md"
+        >
+          <template #trigger>
+            <UiButton size="sm" variant="outline">
+              <Icon name="lucide:plus" />
+              {{ text.submit }}
+            </UiButton>
+          </template>
+          <template #media>
+            <div
+              class="showcase-glow flex justify-center bg-card px-12 pt-6 pb-2"
             >
-              {{ label }}
-            </option>
-          </select>
-        </label>
-      </div>
-
-      <fieldset class="mt-4">
-        <legend class="sr-only">{{ text.filters }}</legend>
-        <div class="flex flex-wrap gap-2">
-          <button
-            v-for="chip in chips"
-            :key="chip.id"
-            type="button"
-            :aria-pressed="selected.includes(chip.id)"
-            :disabled="!selected.includes(chip.id) && count(chip.id) === 0"
-            class="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-45 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary"
-            @click="toggle(chip.id, $event)"
-          >
-            <Icon :name="`lucide:${chip.icon}`" class="size-4" />
-            {{ chip.label }}
-            <span class="tabular-nums text-muted-foreground">{{
-              count(chip.id)
-            }}</span>
-          </button>
-        </div>
-      </fieldset>
-
-      <div class="mt-3 flex flex-wrap items-baseline gap-x-4 gap-y-2 text-sm">
-        <p class="text-muted-foreground">{{ text.multi }}</p>
-        <button
-          v-if="search || selected.length"
-          type="button"
-          class="text-primary underline underline-offset-4"
-          @click="clear"
-        >
-          {{ text.clear }}
-        </button>
-      </div>
-
-      <div class="mt-8 flex justify-end">
-        <a
-          href="#submit"
-          class="inline-flex items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline"
-        >
-          {{ text.submit }} <Icon name="lucide:arrow-down" class="size-4" />
-        </a>
-      </div>
-
-      <TransitionGroup
-        name="showcase-tile"
-        tag="div"
-        class="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
-      >
-        <a
-          v-for="site in visibleSites"
-          :key="site.website"
-          :href="site.website"
-          class="group flex min-w-0 flex-col rounded-xl border border-border bg-card text-card-foreground shadow-sm hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-        >
-          <img
-            :src="preview(site.preview)"
-            :alt="site.previewAlt ?? ''"
-            width="1280"
-            height="720"
-            class="aspect-video w-full rounded-t-xl border-b border-border object-cover"
-            loading="lazy"
-          />
-          <div class="flex flex-1 flex-col gap-3 p-4">
-            <div class="flex flex-wrap items-baseline justify-between gap-2">
-              <h2
-                class="break-words text-base font-semibold group-hover:text-primary"
+              <ShowcaseScene :previews="scenePreviews" class="max-w-xs" />
+            </div>
+          </template>
+          <template #footer>
+            <UiButton as-child class="w-full">
+              <a
+                :href="`${issueForms}?template=showcase-add.yml`"
+                target="_blank"
+                rel="noopener"
               >
-                {{ site.name }}
-              </h2>
-              <span
-                class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium"
-                :class="
-                  site.official
-                    ? 'bg-primary/10 text-primary'
-                    : 'bg-muted text-muted-foreground'
-                "
-              >
-                <Icon
-                  :name="
-                    site.official ? 'lucide:badge-check' : 'lucide:users-round'
-                  "
-                  class="size-3"
+                <Icon name="lucide:plus" />
+                <span><DuxtLinkLabel :label="text.add" external /></span>
+              </a>
+            </UiButton>
+          </template>
+        </DuxtDialogDrawer>
+      </div>
+
+      <p role="status" class="sr-only">
+        {{ visibleSites.length ? '' : text.empty }}
+      </p>
+      <div class="showcase-shell mt-4" :style="shellStyle">
+        <div
+          ref="grid"
+          :style="{ '--count': visibleSites.length }"
+          class="showcase-grid relative grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+        >
+          <TransitionGroup name="tile" @before-leave="pin">
+            <!-- One flat list, not a <template v-for> with the strip inside:
+                 a fragment per site renders differently on the server and the
+                 client inside a TransitionGroup, and hydration mixed the cards
+                 up. -->
+            <component
+              :is="site ? 'a' : 'aside'"
+              v-for="{ key, site } in tiles"
+              :key="key"
+              :data-tile="key"
+              v-bind="
+                site
+                  ? { href: site.website, target: '_blank', rel: 'noopener' }
+                  : { 'aria-label': text.ask }
+              "
+              :class="
+                site
+                  ? 'showcase-site group flex min-w-0 flex-col rounded-xl border border-border bg-card text-card-foreground shadow-sm hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
+                  : 'showcase-band col-span-full flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border border-border bg-card px-5 py-4'
+              "
+            >
+              <template v-if="site">
+                <img
+                  :src="preview(site.preview)"
+                  :alt="site.previewAlt ?? ''"
+                  width="1280"
+                  height="720"
+                  class="aspect-video w-full rounded-t-xl border-b border-border object-cover"
+                  loading="lazy"
                 />
-                {{ site.official ? text.official : text.community }}
-              </span>
-            </div>
-            <p class="line-clamp-2 text-sm text-muted-foreground">
-              {{ site.description }}
-            </p>
-            <div class="mt-auto flex flex-wrap gap-1.5 text-xs">
-              <span class="rounded-md border border-border px-1.5 py-0.5">{{
-                categoryLabel(site.category)
-              }}</span>
-              <span
-                v-for="name in site.packages"
-                :key="name"
-                class="rounded-md bg-muted px-1.5 py-0.5"
-                >{{ packageLabel(name) }}</span
-              >
-            </div>
-            <span
-              class="flex items-start gap-1.5 break-all text-xs text-muted-foreground"
+                <div class="flex flex-1 flex-col gap-3 p-4">
+                  <div
+                    class="flex flex-wrap items-baseline justify-between gap-2"
+                  >
+                    <h2
+                      class="break-words text-base font-semibold group-hover:text-primary"
+                    >
+                      {{ site.name }}
+                    </h2>
+                    <span
+                      class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium"
+                      :class="
+                        site.official
+                          ? 'bg-primary/10 text-primary'
+                          : 'bg-muted text-muted-foreground'
+                      "
+                    >
+                      <Icon
+                        :name="
+                          site.official
+                            ? 'lucide:badge-check'
+                            : 'lucide:users-round'
+                        "
+                        class="size-3"
+                      />
+                      {{ site.official ? text.official : text.community }}
+                    </span>
+                  </div>
+                  <p class="line-clamp-2 text-sm text-muted-foreground">
+                    {{ site.description }}
+                  </p>
+                  <div class="mt-auto flex flex-wrap gap-1.5 text-xs">
+                    <span
+                      class="rounded-md border border-border px-1.5 py-0.5"
+                      >{{ categoryLabel(site.category) }}</span
+                    >
+                    <span
+                      v-for="name in site.packages"
+                      :key="name"
+                      class="rounded-md bg-muted px-1.5 py-0.5"
+                      >{{ packageLabel(name) }}</span
+                    >
+                  </div>
+                  <span class="break-all text-xs text-muted-foreground">
+                    <DuxtLinkLabel :label="site.website.slice(8)" external />
+                  </span>
+                </div>
+              </template>
+              <template v-else>
+                <Icon name="lucide:plus" class="size-5 shrink-0 text-primary" />
+                <p class="min-w-0 flex-1 text-sm">
+                  <span class="font-semibold">{{ text.ask }}</span>
+                  {{ ' ' }}
+                  <span class="text-muted-foreground">{{ text.bandHint }}</span>
+                </p>
+                <UiButton size="sm" @click="submitOpen = true">
+                  <Icon name="lucide:plus" />
+                  {{ text.bandAction }}
+                </UiButton>
+              </template>
+            </component>
+            <!-- Keyed by the count it is placed for: when the count moves it,
+                   the old tile fades out where it stood and the new one in. -->
+            <section
+              id="submit"
+              :key="`#submit-${visibleSites.length}`"
+              :data-tile="`#submit-${visibleSites.length}`"
+              aria-labelledby="showcase-submit"
+              class="showcase-submit @container min-h-[22.5rem] scroll-mt-24"
             >
-              <Icon name="lucide:external-link" class="size-3.5 shrink-0" />
-              {{ site.website.slice(8) }}
-            </span>
-          </div>
-        </a>
-      </TransitionGroup>
-
-      <Transition name="showcase-tile">
-        <p
-          v-if="!visibleSites.length"
-          role="status"
-          class="rounded-xl border border-dashed border-border px-4 py-12 text-center text-muted-foreground"
-        >
-          {{ text.empty }}
-        </p>
-      </Transition>
-
-      <section
-        id="submit"
-        class="mt-16 scroll-mt-24 rounded-xl border border-border bg-muted/40 p-6 sm:p-8"
-      >
-        <h2 class="text-xl font-semibold">{{ text.submit }}</h2>
-        <p class="mt-2 max-w-2xl text-sm text-muted-foreground">
-          {{ text.guide }}
-        </p>
-        <div class="mt-4 flex flex-wrap gap-4 text-sm">
-          <a
-            :href="`${issueForms}?template=showcase-add.yml`"
-            class="font-medium text-primary underline underline-offset-4"
-            >{{ text.add }}</a
-          >
-          <a
-            :href="`${issueForms}?template=showcase-update.yml`"
-            class="font-medium text-primary underline underline-offset-4"
-            >{{ text.update }}</a
-          >
+              <div
+                class="showcase-glow flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card @lg:flex-row @lg:items-center @lg:gap-6 @lg:p-6 @4xl:gap-12 @4xl:px-10"
+              >
+                <ShowcaseScene
+                  :previews="scenePreviews"
+                  class="shrink-0 overflow-hidden @lg:w-[42%] @lg:max-w-80 @lg:overflow-visible"
+                />
+                <div class="flex flex-1 flex-col gap-2 p-4 @lg:p-0">
+                  <h2
+                    id="showcase-submit"
+                    class="text-base font-semibold @lg:text-xl"
+                  >
+                    {{ visibleSites.length ? text.ask : text.none }}
+                  </h2>
+                  <p
+                    class="line-clamp-3 max-w-xl text-sm text-muted-foreground @lg:line-clamp-none"
+                    :title="text.guide"
+                  >
+                    {{ text.guide }}
+                  </p>
+                  <div class="mt-auto flex flex-wrap gap-2 pt-2 @lg:mt-2">
+                    <UiButton as-child size="sm">
+                      <a
+                        :href="`${issueForms}?template=showcase-add.yml`"
+                        target="_blank"
+                        rel="noopener"
+                      >
+                        <Icon name="lucide:plus" />
+                        <span
+                          ><DuxtLinkLabel :label="text.add" external
+                        /></span>
+                      </a>
+                    </UiButton>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </TransitionGroup>
         </div>
-      </section>
+      </div>
     </section>
   </div>
 </template>
@@ -346,44 +574,122 @@ const issueForms = 'https://github.com/kirchDev/duxt/issues/new';
   );
 }
 
+.showcase-shell {
+  transition-property: height;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.showcase-glow {
+  background-image: radial-gradient(
+    circle at 50% 20%,
+    color-mix(in srgb, var(--primary) 16%, transparent),
+    transparent 60%
+  );
+}
+
+@container (min-width: 32rem) {
+  .showcase-glow {
+    background-image: radial-gradient(
+      circle at 20% 50%,
+      color-mix(in srgb, var(--primary) 16%, transparent),
+      transparent 60%
+    );
+  }
+}
+
 .showcase-mosaic {
-  clip-path: inset(0);
-  mask-image: radial-gradient(ellipse at center, transparent 26%, black 97%);
+  mask-image: linear-gradient(to bottom, black, transparent 85%);
   opacity: 0.12;
 }
 
-.showcase-mosaic img {
-  border-radius: 0.75rem;
-  transform: translateY(-18%) rotate(-7deg) scale(1.05);
+/* Each row holds its images twice, so sliding by half loops seamlessly. */
+.showcase-drift {
+  animation: showcase-drift 90s linear infinite;
 }
 
-.showcase-tile-enter-active {
-  transition: opacity 240ms ease 160ms;
+.showcase-drift:nth-child(2) {
+  animation-direction: reverse;
+  margin-inline-start: -6rem;
 }
 
-.showcase-tile-leave-active {
+@keyframes showcase-drift {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/*
+ * A leaving tile is taken out of the flow and fades where it stood, while the
+ * tiles that stay move to their new cells at once. It goes underneath them, so
+ * it is covered rather than drawn across the tile now standing there.
+ */
+.showcase-grid > * {
+  position: relative;
+  z-index: 1;
+}
+
+.tile-leave-active {
+  z-index: 0;
+  pointer-events: none;
   transition:
-    opacity 160ms ease,
-    transform 160ms ease;
+    opacity 0.15s ease-in,
+    scale 0.15s ease-in;
 }
 
-.showcase-tile-enter-from,
-.showcase-tile-leave-to {
+.tile-enter-active {
+  transition:
+    opacity 0.25s ease-out 0.05s,
+    scale 0.25s ease-out 0.05s;
+}
+
+/* A tile that stays slides to its new cell rather than jumping there. */
+.tile-move {
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tile-enter-from,
+.tile-leave-to {
   opacity: 0;
+  scale: 0.97;
 }
 
-.showcase-tile-leave-to {
-  transform: scale(0.97);
+/*
+ * The submit tile fills what is left of the last row, or the whole row where
+ * the last one is full or nothing matched. It reads the count of visible
+ * sites, so the server render already sizes it.
+ */
+.showcase-submit {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 40rem) {
+  .showcase-submit {
+    grid-column: span calc(2 - mod(var(--count), 2));
+  }
+}
+
+@media (min-width: 64rem) {
+  .showcase-submit {
+    grid-column: span calc(3 - mod(var(--count), 3));
+  }
+}
+
+@media (min-width: 80rem) {
+  .showcase-submit {
+    grid-column: span calc(4 - mod(var(--count), 4));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .showcase-tile-enter-active,
-  .showcase-tile-leave-active {
-    transition: none;
+  .showcase-drift {
+    animation: none;
   }
 
-  .showcase-tile-leave-to {
-    transform: none;
+  .showcase-shell,
+  .tile-enter-active,
+  .tile-leave-active,
+  .tile-move {
+    transition: none;
   }
 }
 </style>
