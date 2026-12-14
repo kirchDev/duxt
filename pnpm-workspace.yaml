@@ -188,6 +188,8 @@ patchedDependencies:
   '@nuxt/vite-builder@4.6.4': patches/@nuxt__vite-builder@4.6.4.patch
   # Let the Workers site set the sitemap header date from its inputs.
   '@nuxtjs/sitemap@9.3.0': patches/@nuxtjs__sitemap@9.3.0.patch
+  # Serialize the Workers site's async data and errors in key order.
+  nuxt@4.6.4: patches/nuxt@4.6.4.patch
   # Stage the Worker’s independent SSR transforms during its prerender crawl.
   'nitropack@2.13.6': patches/nitropack@2.13.6.patch
   # Carry the cache identity of the OG images written by the Workers build.
