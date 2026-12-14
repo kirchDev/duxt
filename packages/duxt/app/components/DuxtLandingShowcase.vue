@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import showcaseComponents from '#build/duxt-showcase-components';
+
 /**
  * One feature, given a whole band: its prose on one side and the thing itself
  * on the other.
@@ -28,6 +30,16 @@ const reversed = computed(
 );
 
 const demo = computed(() => props.showcase.demo);
+
+const showcaseComponent = computed(() => {
+  if (demo.value.type !== 'component') return;
+  const { name } = demo.value;
+  if (!Object.hasOwn(showcaseComponents, name))
+    throw new Error(
+      `duxt: landing.showcase component ${JSON.stringify(name)} was not registered at build time.`
+    );
+  return showcaseComponents[name];
+});
 
 /**
  * Whether the CLIENT lays the band out rather than this component.
@@ -72,7 +84,10 @@ const files = computed(() =>
           ? ''
           : showcase.full
             ? 'flex flex-col gap-8'
-            : 'grid items-center gap-8 lg:grid-cols-2 lg:gap-16'
+            : [
+                'grid gap-8 lg:grid-cols-2 lg:gap-16',
+                demo.type === 'component' ? 'items-start' : 'items-center'
+              ]
       "
     >
       <!-- THE PROSE. `lg:order-2` rather than a reordered DOM: the reading
@@ -118,6 +133,12 @@ const files = computed(() =>
           v-else-if="demo.type === 'terminal'"
           :tabs="[{ ...demo, label: showcase.title }]"
           :height="demo.height ?? duxtTerminalHeight(demo)"
+        />
+
+        <component
+          v-else-if="demo.type === 'component'"
+          :is="showcaseComponent"
+          v-bind="demo.props"
         />
 
         <!-- THE CLIENT, ON ITS OWN. Not the page it lives on: the panel sits

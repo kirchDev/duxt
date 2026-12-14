@@ -1,11 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { inspect } from 'node:util';
 import type { Nuxt } from '@nuxt/schema';
 import { bundledLanguagesInfo } from 'shiki/langs';
 import { enableWriteAheadLog } from '../build/content/content-cache';
 import type { DuxtBuildConfig } from '../build/config/duxt-app-config';
 import {
+  readDuxtAppConfig,
   readDuxtBuildConfig,
   rememberDuxtBuildDirectories
 } from '../build/config/duxt-app-config';
@@ -157,6 +159,7 @@ export default async function duxtConfig(_options: unknown, nuxt: Nuxt) {
     }
   });
 
+  writeShowcaseComponents(nuxt);
   writeGrammars(nuxt, config);
   checkSourceLocales(nuxt, config, resolvedSources);
   restrictLocales(nuxt, config?.locales);
@@ -170,6 +173,65 @@ export default async function duxtConfig(_options: unknown, nuxt: Nuxt) {
   shareSiteUrl(nuxt);
   nameMcpServer(nuxt, config?.title);
   excludeOldVersionsFromSitemap(nuxt, resolvedSources);
+}
+
+function writeShowcaseComponents(nuxt: Nuxt): void {
+  const names = new Set<string>();
+  nuxt.options.build.templates.push({
+    filename: 'duxt-showcase-components.ts',
+    write: true,
+    getContents: () => {
+      const entries = [...names].sort();
+      const imports = entries.map((name, index) => `${name} as Demo${index}`);
+      const members = entries.map(
+        (name, index) => `  ${JSON.stringify(name)}: Demo${index}`
+      );
+      return [
+        "import type { Component } from 'vue';",
+        ...(imports.length
+          ? [`import { ${imports.join(', ')} } from '#components';`]
+          : []),
+        `const components: Readonly<Record<string, Component | undefined>> = {\n${members.join(',\n')}\n};`,
+        'export default components;',
+        ''
+      ].join('\n');
+    }
+  });
+
+  nuxt.hook('modules:done', () => {
+    nuxt.hook('app:templates', ({ components, configs }) => {
+      const registered = new Set(
+        components
+          .filter((component) => !component.island)
+          .map((component) => component.pascalName)
+      );
+      // Nuxt appends the showcase arrays from its config files and inline options.
+      const bands = [
+        ...configs.flatMap(
+          (file) => readDuxtAppConfig(file)?.landing?.showcase ?? []
+        ),
+        ...((nuxt.options.appConfig.duxt as DuxtBuildConfig | undefined)
+          ?.landing?.showcase ?? [])
+      ];
+      names.clear();
+      for (const [index, band] of bands.entries()) {
+        if (band?.demo?.type !== 'component') continue;
+        const { name } = band.demo;
+        if (typeof name !== 'string' || !name || !registered.has(name)) {
+          const value =
+            typeof name === 'string'
+              ? JSON.stringify(name)
+              : name === undefined
+                ? '<missing>'
+                : inspect(name, { depth: 0, customInspect: false });
+          throw new Error(
+            `duxt: landing.showcase band ${index + 1} has invalid component name ${value}. Use the exact PascalCase name of a component registered by Nuxt.`
+          );
+        }
+        names.add(name);
+      }
+    });
+  });
 }
 
 /**

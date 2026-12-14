@@ -27,16 +27,22 @@ const props = withDefaults(
 );
 
 const shows = useDuxtSince();
+const { t } = useI18n();
+/** The badge shows the version alone; what it means is its accessible name. */
+const label = computed(() => t('duxt.page.since', { version: props.version }));
 </script>
 
 <template>
   <UiBadge
     v-if="shows(props.version)"
     data-duxt-since
-    variant="secondary"
-    class="font-mono text-[10px]"
+    role="img"
+    :aria-label="label"
+    :title="label"
+    class="gap-0.5 px-1.5 py-0 font-mono text-[10px] leading-4"
     :class="props.inline ? 'ms-2 align-middle' : 'shrink-0'"
   >
-    {{ $t('duxt.page.since', { version: props.version }) }}
+    <Icon name="lucide:rocket" aria-hidden="true" />
+    {{ props.version }}
   </UiBadge>
 </template>

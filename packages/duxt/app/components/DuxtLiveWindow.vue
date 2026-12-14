@@ -72,6 +72,9 @@ const isPage = (tab?: PageTab | TerminalTab): tab is PageTab =>
 const terminal = computed(() =>
   current.value && !isPage(current.value) ? current.value : undefined
 );
+const paneHeight = computed(
+  () => props.height || (terminal.value && duxtTerminalHeight(terminal.value))
+);
 const playbacks = shallowReactive<Record<number, DuxtPlayback>>({});
 
 /**
@@ -218,7 +221,7 @@ const title = computed(
   <div
     ref="root"
     data-duxt-window
-    class="flex flex-col overflow-hidden rounded-xl border bg-background shadow-sm"
+    class="overflow-hidden rounded-xl border bg-background shadow-sm"
   >
     <!-- The window's own frame. The address bar is a <div>, not an input: it
          says which page is inside, and a text field a reader can type into but
@@ -308,18 +311,17 @@ const title = computed(
       </button>
     </div>
 
-    <!-- THE BOX OWNS THE HEIGHT, not whatever happens to be inside it. The
-         frame is mounted late and the poster is absolutely positioned, so with
-         the height on the frame the band would have none at all until the frame
-         arrived, and then jump to a page's worth. -->
+    <!-- Reserve the iframe's height before it mounts. Written terminals
+         get their height from the complete transcript rendered in the pane. -->
     <!-- `@container`, because what is inside is sized by THIS BOX and not by
          the browser window. The frame gets that for free — an iframe carries a
          viewport of its own — but the poster is drawn in this document, and
          with viewport breakpoints a half-width window on a wide screen drew the
          full desktop page squeezed into it. -->
     <div
-      class="relative @container h-[44rem] grow max-lg:h-[36rem] max-sm:h-[28rem]"
-      :style="height ? { height } : undefined"
+      class="relative @container h-[44rem] max-lg:h-[36rem] max-sm:h-[28rem]"
+      :class="{ 'min-h-28': terminal && !height }"
+      :style="paneHeight ? { height: paneHeight } : undefined"
     >
       <template v-for="(tab, index) in tabs" :key="index">
         <div v-if="!isPage(tab)" v-show="index === active" class="h-full">
