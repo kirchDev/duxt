@@ -516,16 +516,11 @@ const clients = computed(() =>
   samples.value.filter((entry) => entry.group === group.value)
 );
 
-/**
- * The sample, coloured the way every other block on the page is.
- *
- * A STABLE KEY with `shown` watched, rather than the code in the key: the
- * sample is rewritten on every keystroke, and keying on it would leave one
- * cache entry per character typed. This way the server highlights what it
- * renders and the client replaces it as the request changes.
- */
+// Vue can give components on different pages the same ID. Scope the shared
+// prerender cache key to the page and keep it stable as the reader types.
+const samplePage = useRoute().path;
 const { data: sampleHtml } = await useAsyncData(
-  `duxt-openapi-sample-${id}`,
+  `duxt-openapi-sample-${samplePage}-${id}`,
   () => {
     const lang = duxtCodeLang(shown.value.language);
 

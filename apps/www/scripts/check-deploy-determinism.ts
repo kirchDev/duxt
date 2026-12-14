@@ -60,6 +60,25 @@ function build() {
   const errors = devtoolsPayload[errorsRef[1]] as Record<string, unknown>;
   if (Object.keys(errors).some((key) => key.startsWith('i-')))
     throw new Error('Icon cache misses changed the prerendered error keys');
+
+  for (const [page, expected] of [
+    ['demo/bruno/ping', 'Accept: application/json'],
+    ['demo/openapi/consignments/cancelconsignment', 'curl -X DELETE '],
+    ['demo/openapi/demo/echoconsignment', 'Content-Type: application/json']
+  ] as const) {
+    const route = `fr-FR/${page}`;
+    const html = readFileSync(
+      join(output, 'public', route, 'index.html'),
+      'utf8'
+    );
+    const sample = html
+      .match(
+        /<div class="duxt-code-body duxt-code-body-sm[^"\n]*"[^>]*>\s*<pre\b.*?<\/pre>/s
+      )?.[0]
+      ?.replace(/<[^>]+>/g, '');
+    if (!sample?.includes(expected))
+      throw new Error(`The rendered request sample for /${route} is incorrect`);
+  }
 }
 
 try {
