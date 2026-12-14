@@ -517,6 +517,16 @@ export default defineNuxtConfig({
         });
       });
     },
+    'vite:extendConfig'(config, { isServer }) {
+      if (!cloudflare || !isServer) return;
+      const build = (config.build ??= {});
+      const rolldown = (build.rolldownOptions ??= {});
+      const output = (rolldown.output ??= {});
+      // Preserve source export names to keep SSR chunk paths repeatable.
+      for (const options of Array.isArray(output) ? output : [output]) {
+        options.minifyInternalExports = false;
+      }
+    },
     'nitro:build:before'(nitro) {
       if (nitro.options.preset !== 'cloudflare-module') return;
       const dir = join(nitro.options.buildDir, 'dist/server');
