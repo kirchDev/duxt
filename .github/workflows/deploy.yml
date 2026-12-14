@@ -379,7 +379,9 @@ jobs:
       # together with `.output/public`.
       - name: Publish to Cloudflare
         id: publish
-        run: pnpm publish:www
+        run: |
+          pnpm publish:www
+          echo "finished=$(date -u +%FT%T.%3NZ)" >> "$GITHUB_OUTPUT"
 
       # Restores every collection now, one at a time, instead of leaving a
       # dozen at once to the first reader of a docs page. Reported, not gated:
@@ -387,17 +389,21 @@ jobs:
       # the Worker itself — see
       # `packages/duxt/server/plugins/content-restore-recovery.ts`.
       - name: Warm Content collections
+        id: warmup
         if: ${{ !cancelled() && steps.publish.outcome == 'success' }}
-        run: node apps/www/scripts/warm-content.ts https://duxt.app
+        run: |
+          started=$(date +%s%3N)
+          trap 'echo "ms=$(($(date +%s%3N) - started))" >> "$GITHUB_OUTPUT"' EXIT
+          node apps/www/scripts/warm-content.ts https://duxt.app
 
-      # Freshness is REPORTED, NOT GATED — see the header of the script. The
-      # upload has already happened when this runs, so nothing it prints can
-      # fail the deploy, and there is no threshold for it to fail against.
       - name: Deployment summary
         if: ${{ !cancelled() && steps.publish.outcome == 'success' }}
+        continue-on-error: true
         env:
           DEPLOY_SHA: ${{ needs.build.outputs.sha }}
           DEPLOY_COMMITTED_AT: ${{ needs.build.outputs.committed-at }}
+          DEPLOY_PUBLISHED_AT: ${{ steps.publish.outputs.finished }}
+          DEPLOY_WARMUP_MS: ${{ steps.warmup.outputs.ms }}
           DEPLOY_TRIGGER: ${{ github.event_name }}
           DEPLOY_WORKER: duxt-www
-        run: node apps/www/scripts/deploy-summary.ts >> "$GITHUB_STEP_SUMMARY"
+        run: node apps/www/scripts/deploy-summary.ts

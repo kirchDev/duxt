@@ -1,3 +1,8 @@
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { deploymentSummary, elapsed } from '../scripts/deploy-summary';
 
@@ -49,6 +54,41 @@ describe('deploymentSummary', () => {
     expect(summary).toContain('| Commit | `0123456` |');
     expect(summary).toContain('| Worker | `duxt-www` |');
     expect(summary).toContain('| Trigger | `push` |');
+  });
+
+  it('uses publication time and warns when an automatic deploy misses ten minutes', () => {
+    const root = mkdtempSync(join(tmpdir(), 'deploy-summary-'));
+    try {
+      const path = join(root, 'summary.md');
+      const result = spawnSync(
+        process.execPath,
+        [
+          fileURLToPath(
+            new URL('../scripts/deploy-summary.ts', import.meta.url)
+          )
+        ],
+        {
+          encoding: 'utf8',
+          env: {
+            GITHUB_STEP_SUMMARY: path,
+            DEPLOY_SHA: publication.sha,
+            DEPLOY_WORKER: publication.worker,
+            DEPLOY_TRIGGER: publication.trigger,
+            DEPLOY_COMMITTED_AT: publication.committedAt,
+            DEPLOY_PUBLISHED_AT: '2026-09-11T10:10:01Z',
+            DEPLOY_WARMUP_MS: '150000'
+          }
+        }
+      );
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain('::warning::');
+      const summary = readFileSync(path, 'utf8');
+      expect(summary).toContain('| Time to publish | 10m 1s |');
+      expect(summary).toContain('| Time to publish target | Missed |');
+      expect(summary).toContain('| Content warm-up | 2m 30s |');
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
   });
 
   it('still reports a deploy whose freshness cannot be measured', () => {
