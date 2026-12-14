@@ -93,6 +93,15 @@ const siteBuild = [
 ];
 const siteScript = (...names: string[]) =>
   new RegExp(`^apps/www/scripts/(?:${names.join('|')})\\.ts$`);
+const workerDeterminism = [
+  ...siteBuild,
+  /^apps\/www\/(?:build\/|wrangler\.jsonc$)/,
+  siteScript(
+    'check-deploy-determinism',
+    'compare-deploy-output',
+    'worker-build-id'
+  )
+];
 const builtServer = siteScript('built-server');
 const browser = siteScript('browser');
 const wikiFixture = siteScript('wiki-fixture');
@@ -212,6 +221,7 @@ export function ciGatePlan(
     ),
     ...Object.fromEntries(site),
     'build:app': site.some(([, run]) => run),
+    'check:deploy-determinism': affected(workerDeterminism),
     'check:security': true
   };
 }
