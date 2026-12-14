@@ -9,9 +9,7 @@
     "path": "apps/www"
   },
   "packages": [],
-  "operators": [
-    "tituskirch"
-  ],
+  "operators": ["tituskirch"],
   "verified": {
     "duxt": "repository",
     "operator": "repository-permission",
