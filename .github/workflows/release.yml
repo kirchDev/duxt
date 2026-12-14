@@ -216,7 +216,7 @@ jobs:
             );
 
             // A prerelease for every package this push changed, and none on the
-            // merge of bumpthis's release pull request, as `identify` found it.
+            // merge of the bumpthis release pull request, as `identify` found it.
             const releaseCommit = (process.env.RELEASE_PR ?? "") !== "";
             const before = process.env.BEFORE ?? "";
             const known = /^[0-9a-f]{40}$/.test(before) && !/^0+$/.test(before) &&
