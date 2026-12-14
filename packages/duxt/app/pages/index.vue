@@ -159,9 +159,9 @@ defineOgImage('Duxt', {
 
 <template>
   <div>
-    <!-- The header is h-14 plus its border. The demo takes the remaining
-         desktop space before the iframe mounts. -->
-    <div class="lg:flex lg:min-h-[calc(100svh-3.5rem-1px)] lg:flex-col">
+    <!-- A short demo leaves space below it before the showcase. The header
+         is h-14 plus its border. -->
+    <div class="min-h-[calc(100svh-3.5rem-1px)]">
       <!-- HERO. Three layers behind the words, all of them `aria-hidden` and
          none of them able to take a click: the grid, two colour washes and a
          fade into the page below. They are a background, not content.
@@ -169,7 +169,9 @@ defineOgImage('Duxt', {
          The washes are `blur-3xl` circles rather than an image: they are
          right in both themes because they are the theme's own primary colour
          at 20% over the theme's own background, and they cost no request. -->
-      <section class="relative isolate overflow-hidden">
+      <section
+        class="relative isolate overflow-hidden lg:grid lg:min-h-[calc(66svh-3.5rem-1px)] lg:items-center lg:[--duxt-hero-gap:clamp(1.25rem,calc(5svh-1.6rem),2.5rem)]"
+      >
         <div
           aria-hidden="true"
           class="pointer-events-none absolute inset-0 -z-10"
@@ -191,7 +193,7 @@ defineOgImage('Duxt', {
         </div>
 
         <div
-          class="mx-auto max-w-5xl px-4 pt-8 pb-6 text-center sm:pt-20 sm:pb-8 lg:pt-[clamp(2.5rem,5svh,5rem)]"
+          class="mx-auto max-w-5xl px-4 pt-8 pb-6 text-center sm:pt-20 sm:pb-8 lg:py-[calc(var(--duxt-hero-gap)+1.5rem)]"
         >
           <!-- `as-child` around a link when the badge points somewhere: a pill
              a reader can click has to BE the anchor, not sit inside one, or
@@ -199,7 +201,7 @@ defineOgImage('Duxt', {
           <UiBadge
             v-if="badge"
             :variant="badge.variant ?? 'secondary'"
-            class="mb-4"
+            class="mb-4 lg:mb-(--duxt-hero-gap)"
             :as-child="Boolean(badge.to)"
           >
             <NuxtLink
@@ -226,14 +228,14 @@ defineOgImage('Duxt', {
 
           <p
             v-if="landing?.description"
-            class="mx-auto mt-4 max-w-2xl text-base text-muted-foreground text-pretty sm:text-xl"
+            class="mx-auto mt-4 max-w-2xl text-base text-muted-foreground text-pretty sm:text-xl lg:mt-(--duxt-hero-gap)"
           >
             {{ landing.description }}
           </p>
 
           <div
             v-if="landing?.actions?.length"
-            class="mt-6 flex flex-wrap items-center justify-center gap-3"
+            class="mt-6 flex flex-wrap items-center justify-center gap-3 lg:mt-(--duxt-hero-gap)"
           >
             <UiButton
               v-for="(action, index) in landing?.actions ?? []"
@@ -256,7 +258,7 @@ defineOgImage('Duxt', {
           <DuxtLandingCommand
             v-if="landing?.command"
             :command="landing.command"
-            class="mt-5"
+            class="mt-5 lg:mt-(--duxt-hero-gap)"
           />
 
           <!-- THE NUMBERS. A <dl>, because that is what a value and the words
@@ -271,7 +273,7 @@ defineOgImage('Duxt', {
              otherwise. -->
           <dl
             v-if="landing?.stats?.length"
-            class="mx-auto mt-6 flex max-w-3xl flex-wrap items-start justify-center gap-x-4 gap-y-4 sm:gap-x-14"
+            class="mx-auto mt-6 flex max-w-3xl flex-wrap items-start justify-center gap-x-4 gap-y-4 sm:gap-x-14 lg:mt-[calc(var(--duxt-hero-gap)+0.5rem)]"
           >
             <div
               v-for="stat in landing.stats"
@@ -303,7 +305,7 @@ defineOgImage('Duxt', {
          reader flips between the guide, the API reference and the changelog
          without leaving this page. -->
       <section
-        class="mx-auto flex w-full max-w-(--duxt-container-width) flex-col px-4 pb-8 [--duxt-landing-demo-height:22rem] sm:[--duxt-landing-demo-height:32rem] lg:grow lg:px-8 lg:[--duxt-landing-demo-height:clamp(16rem,30svh,22rem)]"
+        class="mx-auto max-w-(--duxt-container-width) px-4 pb-8 sm:pb-12 lg:px-8"
         aria-labelledby="duxt-demo"
       >
         <h2 id="duxt-demo" class="sr-only">
@@ -312,8 +314,7 @@ defineOgImage('Duxt', {
 
         <DuxtLiveWindow
           :tabs="demoTabs"
-          :height="demoHeight || 'var(--duxt-landing-demo-height)'"
-          :class="{ 'lg:grow': !demoHeight }"
+          :height="demoHeight"
           :poster="poster?.src"
           :poster-dark="poster?.srcDark"
           :poster-alt="poster?.alt"

@@ -815,7 +815,7 @@ declare global {
    */
   interface DuxtLandingDemo {
     tabs: DuxtDemoTab[];
-    /** Window height, any CSS length. Defaults to a responsive clamp. */
+    /** Pane height override for all tabs. Defaults to the active tab's height. */
     height?: string;
   }
 
@@ -1049,7 +1049,7 @@ declare global {
   interface DuxtPreview {
     /** The page to embed. Defaults to the first section. */
     to?: string;
-    /** Window height, any CSS length. Defaults to a responsive clamp. */
+    /** Window height, any CSS length. Defaults to a fixed height per breakpoint. */
     height?: string;
     /**
      * A screenshot shown until the live page is up — or instead of it, where
