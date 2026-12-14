@@ -518,8 +518,8 @@ export default defineNuxtConfig({
       });
     },
     'vite:extendConfig'(config, { isServer }) {
-      if (!cloudflare || !isServer) return;
-      const build = (config.build ??= {});
+      const { build } = config;
+      if (!cloudflare || !isServer || !build) return;
       const rolldown = (build.rolldownOptions ??= {});
       const output = (rolldown.output ??= {});
       // Preserve source export names to keep SSR chunk paths repeatable.
