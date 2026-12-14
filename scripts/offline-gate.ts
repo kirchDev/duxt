@@ -36,7 +36,7 @@ const inputs = {
   test: [
     toolchain,
     workspaceSource,
-    /^(?:\.github\/workflows\/|\.tituskirch-skills\.json$|tsconfig\.json$|CHANGELOG\.md$|\.git(?:ignore|attributes)$)/
+    /^(?:\.github\/(?:workflows|actions)\/|\.tituskirch-skills\.json$|tsconfig\.json$|CHANGELOG\.md$|\.git(?:ignore|attributes)$)/
   ],
   'check:policy': [
     /^\.claude\/settings\.json$/,

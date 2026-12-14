@@ -1,0 +1,19 @@
+name: Save the live OG image cache
+description: Save witnessed images from the completed Workers build
+inputs:
+  key:
+    description: Cache key from the build
+    required: true
+  path:
+    description: OG image cache path
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: node apps/www/scripts/deploy-og-cache.ts apps/www "$RUNNER_TEMP/www-og-usage.jsonl"
+
+    - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        key: ${{ inputs.key }}
+        path: ${{ inputs.path }}

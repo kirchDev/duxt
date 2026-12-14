@@ -43,6 +43,8 @@ interface Step {
   name?: string;
   run?: string;
   id?: string;
+  background?: boolean;
+  cancel?: string;
   with?: Record<string, string>;
   env?: Record<string, string>;
 }
@@ -274,7 +276,11 @@ describe('deploy publication', () => {
         if (!step?.run) throw new Error('Missing archive command');
         execFileSync('bash', ['-e', '-c', step.run], {
           cwd,
-          env: { ...process.env, RUNNER_TEMP: root }
+          env: {
+            ...process.env,
+            RUNNER_TEMP: root,
+            GITHUB_OUTPUT: join(root, 'outputs')
+          }
         });
       }
 
@@ -342,24 +348,30 @@ describe('deploy OG image cache', () => {
         step.uses?.startsWith('actions/cache/restore@') &&
         step.name === 'Restore the rendered OG images'
     );
-    const save = steps.find((step) =>
-      step.uses?.startsWith('actions/cache/save@')
+    const save = steps.find((step) => step.id === 'og-save');
+    const cancel = steps.find((step) => step.cancel === save?.id);
+    const recovery = steps.find((step) =>
+      step.name?.startsWith('Retain the completed OG cache')
     );
 
     expect(restore?.id).toBe('og-restore');
+    expect(save?.background).toBe(true);
+    expect(save?.if).toContain("steps.build.outcome == 'success'");
     expect(save?.with).toEqual({
       key: '${{ steps.og.outputs.key }}',
       path: '${{ steps.og.outputs.path }}'
     });
-    expect(save?.if?.trim().split(/\s*&&\s*/)).toEqual([
-      '!cancelled()',
-      "steps.og-restore.outputs.cache-hit != 'true'",
-      'steps.og-report.outputs.rendered > 0',
-      "hashFiles('apps/www/.output/nitro.json') != ''"
-    ]);
-    expect(steps.indexOf(save!)).toBeGreaterThan(
-      steps.findIndex((step) => step.id === 'og-report')
+    expect(steps.indexOf(save!)).toBeLessThan(
+      steps.findIndex((step) => step.id === 'validate')
     );
+    expect(steps.indexOf(cancel!)).toBeGreaterThan(
+      steps.findIndex((step) =>
+        step.uses?.startsWith('actions/upload-artifact@')
+      )
+    );
+    expect(steps.indexOf(recovery!)).toBeGreaterThan(steps.indexOf(cancel!));
+    expect(recovery?.if).toContain("steps.validate.outcome == 'failure'");
+    expect(recovery?.uses).toBe(save?.uses);
   });
 });
 

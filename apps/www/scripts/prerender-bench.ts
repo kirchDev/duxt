@@ -96,6 +96,10 @@ export function prerenderConcurrency(raw: string | undefined): number {
  */
 const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
 
+export function stripBuildLogAnsi(line: string): string {
+  return line.replaceAll(ANSI, '');
+}
+
 /** Nitro's closing line for the crawl, and the only timing this trusts. */
 const PRERENDERED = /Prerendered (\d+) routes in ([\d.]+) seconds/;
 
@@ -158,7 +162,7 @@ export function parsePrerenderLog(log: string): ParsedPrerenderLog {
   let current: string | undefined;
 
   for (const raw of log.split('\n')) {
-    const line = raw.replaceAll(ANSI, '');
+    const line = stripBuildLogAnsi(raw);
 
     const route = ROUTE.exec(line);
     if (route) {
