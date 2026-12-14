@@ -299,16 +299,15 @@ jobs:
       # risking an upload, and it is paid on every deploy. `retention-days: 1`
       # keeps it from also being paid in storage — nothing reads this artefact
       # after the publish job that follows it.
+      - name: Pack the build
+        run: tar --zstd -cf "$RUNNER_TEMP/www-output.tar.zst" -C apps/www .output
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: www-output
-          path: apps/www/.output
+          path: ${{ runner.temp }}/www-output.tar.zst
+          compression-level: 0
           retention-days: 1
-          # Nitro emits dotfiles into `.output/public` — `_headers`' neighbours,
-          # and whatever a module drops under `.well-known`. The action skips
-          # hidden files unless told otherwise, and a deploy missing one of them
-          # fails at the edge rather than here.
-          include-hidden-files: true
           if-no-files-found: error
 
   publish:
@@ -357,7 +356,10 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: www-output
-          path: apps/www/.output
+          path: ${{ runner.temp }}
+
+      - name: Unpack the build
+        run: tar --zstd -xf "$RUNNER_TEMP/www-output.tar.zst" -C apps/www
 
       # The Cloudflare deploy token from the kirchDev-ci Bitwarden project. It
       # needs `Workers Scripts: Edit` AND `D1: Edit`; the D1 half is newer than
