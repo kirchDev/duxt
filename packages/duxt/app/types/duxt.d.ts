@@ -941,9 +941,17 @@ declare global {
   type DuxtDemo =
     | DuxtDemoFrame
     | DuxtDemoCode
+    | DuxtDemoComponent
     | DuxtDemoImage
     | DuxtDemoOperation
     | DuxtDemoTerminal;
+
+  interface DuxtDemoComponent {
+    type: 'component';
+    /** The exact PascalCase name Nuxt registers at build time. */
+    name: string;
+    props?: Record<string, unknown>;
+  }
 
   /** A terminal session, in the window the hero uses. */
   type DuxtDemoTerminal = DuxtTerminalSession & {
