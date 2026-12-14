@@ -1,5 +1,12 @@
 # Changelog
 
+## [v0.25.0](https://github.com/kirchDev/duxt/compare/duxt@v0.24.1...duxt@v0.25.0) (2026-12-14)
+
+### Features
+
+- **mermaid:** open a diagram in the image viewer to zoom and pan (#427) ([23d6561](https://github.com/kirchDev/duxt/commit/23d656137307659c5eb92dbabfc4c6cca0e07242))
+- **since:** show the version alone in an accent badge with a rocket (#425) ([398a0d2](https://github.com/kirchDev/duxt/commit/398a0d2426009922b5801bcc35743b901086c4b2))
+
 ## [v0.24.1](https://github.com/kirchDev/duxt/compare/duxt@v0.24.0...duxt@v0.24.1) (2026-12-14)
 
 ### Bug Fixes
