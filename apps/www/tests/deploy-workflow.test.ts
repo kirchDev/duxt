@@ -131,7 +131,7 @@ const publish = () => workflow.jobs.publish!;
 /**
  * The one build condition this workflow is allowed to carry.
  *
- * A release-please merge first fires `push`, while its tag does not exist, and
+ * A release pull request's merge first fires `push`, while its tag does not exist, and
  * then `release`, when it does. The first build must stand down. Keeping the
  * evaluator deliberately narrow makes a rewritten condition fail loudly.
  */

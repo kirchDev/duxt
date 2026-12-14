@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 
 // Floating refs allowed by decision. None at present: release-me, the last one,
-// is pinned since v0.5.0 carried what duxt needed. An entry here names the exact
+// was pinned from v0.5.0 until bumpthis replaced it. An entry here names the exact
 // `<workflow>: <reference>` line it excuses.
 const FLOATING = new Set<string>();
 

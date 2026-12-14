@@ -1,0 +1,57 @@
+# bumpthis cuts the releases: one release pull request on `bumpthis/release/main`
+# for every changed package, and the tags and GitHub releases once it merges.
+# Publishing to npm stays in `.github/workflows/release.yml` (#428).
+changelog-commit-links = true
+changelog-issue-references = true
+# Readers install the layer. The companion layers extend it.
+latest-release = "duxt"
+
+# One version line for the layer and its companion layers: a release takes the
+# family's highest version plus the bump, and only changed packages release.
+[version-families]
+duxt = [
+  "duxt",
+  "duxt-api-reference",
+  "duxt-consent",
+  "duxt-meilisearch",
+  "duxt-posthog",
+  "duxt-tfplugindocs",
+  "duxt-typesense",
+  "duxt-wiki"
+]
+
+# The layer's changelog is the repository's: the site and the README link it.
+[changelog-files]
+duxt = "CHANGELOG.md"
+
+[components.duxt]
+path = "packages/duxt"
+tag-template = "duxt@v{version}"
+
+[components.duxt-api-reference]
+path = "packages/duxt-api-reference"
+tag-template = "duxt-api-reference@v{version}"
+
+[components.duxt-consent]
+path = "packages/duxt-consent"
+tag-template = "duxt-consent@v{version}"
+
+[components.duxt-meilisearch]
+path = "packages/duxt-meilisearch"
+tag-template = "duxt-meilisearch@v{version}"
+
+[components.duxt-posthog]
+path = "packages/duxt-posthog"
+tag-template = "duxt-posthog@v{version}"
+
+[components.duxt-tfplugindocs]
+path = "packages/duxt-tfplugindocs"
+tag-template = "duxt-tfplugindocs@v{version}"
+
+[components.duxt-typesense]
+path = "packages/duxt-typesense"
+tag-template = "duxt-typesense@v{version}"
+
+[components.duxt-wiki]
+path = "packages/duxt-wiki"
+tag-template = "duxt-wiki@v{version}"
