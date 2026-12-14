@@ -349,17 +349,15 @@ const retiredGuideRoutes = Object.fromEntries(
 
 export default defineNuxtConfig({
   // A production build beside a prepared `.nuxt` moves its build directory
-  // into `node_modules/.cache`, and the offline gate's dependencies are mounted
-  // read-only. DevTools also writes its workspace file there during typecheck.
+  // into `node_modules/.cache`. Pin the directory for Workers and for the
+  // offline gate, whose dependency mount is read-only.
+  ...(cloudflare || process.env.DUXT_OFFLINE === '1'
+    ? { buildDir: '.nuxt' }
+    : {}),
   ...(process.env.DUXT_OFFLINE === '1'
-    ? {
-        buildDir: '.nuxt',
-        experimental: { chromeDevtoolsProjectSettings: false }
-      }
+    ? { experimental: { chromeDevtoolsProjectSettings: false } }
     : {}),
-  ...(determinismDir
-    ? { buildDir: '.nuxt', linkChecker: { runOnBuild: false } }
-    : {}),
+  ...(determinismDir ? { linkChecker: { runOnBuild: false } } : {}),
 
   // By name, not by path: this is what a consumer writes, so the package's
   // exports map and files allowlist are exercised by the development site.
