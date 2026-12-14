@@ -17,6 +17,8 @@ function build() {
     env: {
       ...process.env,
       NITRO_PRESET: 'cloudflare-module',
+      NODE_OPTIONS:
+        `${process.env.NODE_OPTIONS || ''} --max-old-space-size=8192`.trim(),
       NUXT_PUBLIC_I18N_BASE_URL: 'https://duxt.app',
       NUXT_SITE_URL: 'https://duxt.app',
       DUXT_DOCS_RELEASES: 'all',
