@@ -1,4 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 import { parse } from 'yaml';
@@ -23,14 +26,59 @@ it('runs every task of `pnpm check` in exactly one CI job', () => {
 });
 
 it('makes the gate wait for every other CI job', () => {
-  const jobs = read('.github/workflows/ci.yml').split(/^jobs:$/m)[1]!;
-  const names = [...jobs.matchAll(/^ {2}([\w-]+):$/gm)].map(
-    (match) => match[1]!
-  );
-  const needs = jobs.match(/^ {4}needs: \[(.+)\]$/m)![1]!.split(', ');
-  expect([...needs, 'gate'].toSorted()).toEqual(names.toSorted());
+  const { jobs } = parse(read('.github/workflows/ci.yml')) as {
+    jobs: { gate: { needs: string[]; steps: { run: string }[] } };
+  };
+  const { needs, steps } = jobs.gate;
+  expect([...needs, 'gate'].toSorted()).toEqual(Object.keys(jobs).toSorted());
   // The gate compares against one `success` per job it waits for.
-  expect(jobs).toContain(`'${needs.map(() => 'success').join(' ')}'`);
+  expect(steps[0]?.run).toContain(`'${needs.map(() => 'success').join(' ')}'`);
+});
+
+it('passes only selected tasks from an independent matrix row and rejects a missing task flag', () => {
+  const { jobs } = parse(read('.github/workflows/ci.yml')) as {
+    jobs: { independent: { steps: { id?: string; run?: string }[] } };
+  };
+  const step = jobs.independent.steps.find(({ id }) => id === 'select');
+  expect(step?.run).toBeTruthy();
+  const run = (tasks: string, plan: string) => {
+    const root = mkdtempSync(join(tmpdir(), 'duxt-ci-output-'));
+    try {
+      const output = join(root, 'output');
+      const result = spawnSync(
+        'bash',
+        ['-e', '-o', 'pipefail', '-c', step!.run!],
+        {
+          env: {
+            ...process.env,
+            ASSIGNED: tasks,
+            PLAN: plan,
+            GITHUB_OUTPUT: output
+          },
+          encoding: 'utf8'
+        }
+      );
+      return {
+        ...result,
+        output: result.status === 0 ? readFileSync(output, 'utf8') : ''
+      };
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  };
+
+  const selected = run(
+    'lint format check:security',
+    '{"lint":false,"format":true,"check:security":true}'
+  );
+  expect(selected.status, selected.stderr).toBe(0);
+  expect(selected.output).toBe('tasks=format check:security\n');
+  const empty = run('check:consumer', '{"check:consumer":false}');
+  expect(empty.status, empty.stderr).toBe(0);
+  expect(empty.output).toBe('tasks=\n');
+  const missing = run('lint format', '{"lint":false}');
+  expect(missing.status).toBeGreaterThan(0);
+  expect(missing.stderr).toContain('Missing or invalid flag for format');
 });
 
 it('reuses the same run’s build when only the failed jobs are rerun', () => {
@@ -86,10 +134,10 @@ it('reuses the same run’s build when only the failed jobs are rerun', () => {
 
 it('waits for a successful build through Actions without polling the jobs API', () => {
   const { jobs } = parse(read('.github/workflows/ci.yml')) as {
-    jobs: { site: { needs?: string; steps: { run?: string }[] } };
+    jobs: { site: { needs?: string[]; steps: { run?: string }[] } };
   };
 
-  expect(jobs.site.needs).toBe('build');
+  expect(jobs.site.needs).toEqual(['plan', 'build']);
   for (const step of jobs.site.steps) {
     expect(step.run ?? '').not.toMatch(/\bgh\s+api\b/);
   }
