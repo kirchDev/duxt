@@ -72,24 +72,188 @@ export const OFFLINE_EXCLUSIONS: Record<string, string> = {
   'check:infobox': 'Needs the full Node site and multiple content packs.'
 };
 
-/** Compare the candidate snapshot with the branch point, including local edits. */
-export function changedOfflinePaths(repository: string): string[] | undefined {
-  const git = (...args: string[]) =>
+const ciControl =
+  /^\.github\/workflows\/ci\.yml$|^scripts\/(?:ci-tasks\.sh|ci-plan\.ts|offline-gate\.ts)$/;
+const ciToolchain = [toolchain, /^(?:\.npmrc|tsconfig\.json)$/];
+const packedLayer = [
+  /^packages\/duxt\/(?:app|bin|build|i18n|modules|public|server)\//,
+  /^packages\/duxt\/(?:components\.json|package\.json|(?:content\.config|duxt\.build|mdc\.config|nuxt\.config)\.ts)$/
+];
+const siteBuild = [
+  ...ciToolchain,
+  ...packedLayer,
+  /^(?:docs\/|CHANGELOG\.md$)/,
+  /^apps\/www\/(?:app|content|demo|fixtures|i18n|layers|modules|public|server|showcase|site-layers)\//,
+  /^apps\/www\/(?:package\.json|tsconfig\.json|(?:app\.config|content\.config|duxt\.build|mdc\.config|nuxt\.config)\.ts)$/,
+  /^packages\/duxt-(?:api-reference|consent|posthog|tfplugindocs|wiki)\/(?!tests\/|vitest\.config\.ts$)/,
+  /^apps\/www\/scripts\/(?:nuxt-process-guard|prerender-bench)\.ts$/,
+  /^scripts\/git-dir-guard\.ts$/
+];
+const siteScript = (...names: string[]) =>
+  new RegExp(`^apps/www/scripts/(?:${names.join('|')})\\.ts$`);
+const builtServer = siteScript('built-server');
+const browser = siteScript('browser');
+const wikiFixture = siteScript('wiki-fixture');
+const infoboxFixture = siteScript('infobox-fixture');
+const wikiDemo = siteScript('wiki-demo');
+const comparison = siteScript('comparison-fixture');
+const terminals = siteScript('terminal-fixture');
+const fullHistory = siteScript('full-history');
+const stagedPack = siteScript('staged-content-pack');
+const siteChecks = {
+  'check:a11y': [
+    siteScript('check-a11y'),
+    browser,
+    wikiFixture,
+    infoboxFixture,
+    wikiDemo,
+    comparison,
+    terminals
+  ],
+  'check:seo': [siteScript('check-seo', 'static-seo'), wikiFixture],
+  'check:images': [
+    siteScript('check-images'),
+    browser,
+    wikiFixture,
+    infoboxFixture
+  ],
+  'check:keyboard': [siteScript('check-keyboard'), browser, wikiFixture],
+  'check:overflow': [
+    siteScript('check-overflow', 'math-fixture'),
+    browser,
+    wikiFixture,
+    infoboxFixture,
+    wikiDemo,
+    comparison,
+    terminals
+  ],
+  'check:interactive': [
+    siteScript(
+      'check-interactive',
+      'consent',
+      'decision-log',
+      'docs-page-info',
+      'docs-structure',
+      'header-version',
+      'release-pages',
+      'since-badges',
+      'posthog',
+      'mermaid-widths'
+    ),
+    browser,
+    wikiFixture,
+    wikiDemo,
+    /^apps\/www\/tests\/fixtures\/docs-paths\.json$/
+  ],
+  'check:extensions': [
+    siteScript('check-extensions', 'install-choice-check', 'tab-icons-check'),
+    browser,
+    wikiFixture,
+    comparison,
+    terminals,
+    fullHistory,
+    stagedPack
+  ],
+  'check:wiki': [siteScript('check-wiki', 'wiki-assertions'), fullHistory],
+  'check:wikilinks': [
+    siteScript('check-wikilinks'),
+    browser,
+    fullHistory,
+    stagedPack
+  ],
+  'check:infobox': [
+    siteScript('check-infobox'),
+    browser,
+    infoboxFixture,
+    fullHistory
+  ]
+};
+const consumerPack = [
+  ...ciToolchain,
+  ...packedLayer,
+  browser,
+  /^(?:README\.md|LICENSE)$/,
+  /^packages\/duxt\/scripts\/consumer-site\.ts$/
+];
+const consumerChecks = {
+  'check:consumer': [
+    ...consumerPack,
+    /^packages\/duxt\/scripts\/(?:check-consumer\.ts|consumer-dev\.ts|consumer-showcase\.vue)$/
+  ],
+  'check:static-export': [
+    ...consumerPack,
+    /^packages\/duxt\/scripts\/(?:check-static-export\.ts$|static-export-fixture\/)/
+  ]
+};
+
+export function ciGatePlan(
+  paths: string[] | undefined
+): Record<string, boolean> {
+  const all = !paths?.length || paths.some((path) => ciControl.test(path));
+  const affected = (patterns: RegExp[]) =>
+    all ||
+    (paths?.some((path) => patterns.some((pattern) => pattern.test(path))) ??
+      false);
+  const allSiteChecks = affected(siteBuild) || affected([builtServer]);
+  const site = Object.entries(siteChecks).map(
+    ([task, patterns]) => [task, allSiteChecks || affected(patterns)] as const
+  );
+  return {
+    ...Object.fromEntries(
+      OFFLINE_STEPS.map((task) => [task, affected(inputs[task])])
+    ),
+    ...Object.fromEntries(
+      Object.entries(consumerChecks).map(([task, patterns]) => [
+        task,
+        affected(patterns)
+      ])
+    ),
+    ...Object.fromEntries(site),
+    'build:app': site.some(([, run]) => run),
+    'check:security': true
+  };
+}
+
+const gitIn =
+  (repository: string) =>
+  (...args: string[]) =>
     execFileSync('git', args, {
       cwd: repository,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe']
     });
+
+const changedPaths = (git: ReturnType<typeof gitIn>, ...revisions: string[]) =>
+  git('diff', '--name-only', '--no-renames', '-z', ...revisions, '--');
+
+/** Use the event's immutable revisions, even if the base branch moves. */
+export function changedCiPaths(
+  repository: string,
+  base: string,
+  head: string
+): string[] | undefined {
+  const git = gitIn(repository);
+  const sha = /^[a-f0-9]{40}$/;
+  if (!sha.test(base) || !sha.test(head)) return undefined;
+  try {
+    if (git('rev-parse', '--is-shallow-repository').trim() !== 'false')
+      return undefined;
+    const mergeBase = git('merge-base', '--all', base, head).trim();
+    if (!sha.test(mergeBase)) return undefined;
+    const paths = changedPaths(git, mergeBase, head);
+    if (!paths.endsWith('\0') || paths.includes('\ufffd')) return undefined;
+    return paths.slice(0, -1).split('\0');
+  } catch {
+    return undefined;
+  }
+}
+
+/** Compare the candidate snapshot with the branch point, including local edits. */
+export function changedOfflinePaths(repository: string): string[] | undefined {
+  const git = gitIn(repository);
   try {
     const base = git('merge-base', 'HEAD', OFFLINE_BASE).trim();
-    const tracked = git(
-      'diff',
-      '--name-only',
-      '--no-renames',
-      '-z',
-      base,
-      '--'
-    );
+    const tracked = changedPaths(git, base);
     const untracked = git('ls-files', '--others', '--exclude-standard', '-z');
     const paths = [
       ...new Set((tracked + untracked).split('\0').filter(Boolean))
