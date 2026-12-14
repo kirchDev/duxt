@@ -14,7 +14,7 @@ on:
     branches:
       - main
   # This follows the normal main deploy. The release tag exists by then, so a
-  # build-time `latest` source cannot race release-me and read the prior tag.
+  # build-time `latest` source cannot race bumpthis and read the prior tag.
   release:
     types:
       - published
@@ -31,7 +31,7 @@ on:
 # overwrite the release build that resolved `latest` correctly.
 #
 # The consequence, stated rather than hidden: the version badge comes from
-# `package.json`, which release-me bumps, so between a promotion and its
+# `package.json`, which bumpthis bumps, so between a promotion and its
 # release the site shows the last released number while documenting what is
 # already on main. main only moves when the promotion PR merges, so that window
 # is short — but it is real, and it is the price of this trigger.
@@ -62,7 +62,9 @@ jobs:
     # A release merge fires this workflow before its tags exist. The
     # published-release events fire it again once they are available, so only
     # those runs may build and publish the release commit. `chore: release` is
-    # release-me's title; `chore(main): release` stays for release-please's.
+    # the squashed title of bumpthis's release pull request, `chore: release
+    # main`, and release-me's before it; `chore(main): release` stays for
+    # release-please's.
     if: >-
       ${{
         github.event_name != 'push'
@@ -74,7 +76,7 @@ jobs:
     # drops it rather than finishing it and queueing an upload nobody wants —
     # every push to main therefore shares one group.
     #
-    # ONE BUILD PER RELEASED COMMIT. release-me publishes one GitHub release
+    # ONE BUILD PER RELEASED COMMIT. bumpthis publishes one GitHub release
     # per component, and a linked family released together publishes up to
     # three for the same commit, each firing this workflow. They would build
     # the same `main` three times over, so they share a group keyed by the

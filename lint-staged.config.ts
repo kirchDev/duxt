@@ -9,7 +9,7 @@ const config: Configuration = {
     // The same list `.oxfmtrc.json` ignores, and it has to be repeated here:
     // handed a file it ignores, oxfmt exits non-zero with "expected at least
     // one target file" and the hook fails on a file it was never going to
-    // touch. CHANGELOG.md is the one that bites — release-please writes it,
+    // touch. CHANGELOG.md is the one that bites — bumpthis writes it,
     // and any package in this workspace may have one.
     const files = filenames.filter(
       (f) =>

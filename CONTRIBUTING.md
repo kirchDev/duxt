@@ -50,7 +50,7 @@ Husky runs `lint-staged` (oxlint + oxfmt) and commitlint on commit. If a hook fa
 
 ## Releases
 
-release-me on `main` turns `feat:` and `fix:` commits into one shared release PR for the packages they touch; merging it tags the releases, and npm publishes each tagged version it lacks. You need not bump versions or edit the changelog — details are in [Releases](https://duxt.app/contributing/releases).
+bumpthis on `main` turns `feat:` and `fix:` commits into one shared release PR for the packages they touch; merging it tags the releases, and npm publishes each tagged version it lacks. You need not bump versions or edit the changelog — details are in [Releases](https://duxt.app/contributing/releases).
 
 ## Agent instructions
 

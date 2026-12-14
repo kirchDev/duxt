@@ -64,7 +64,7 @@ Commands, coverage and runtime limits: [`docs/11.contributing/3.checks.md`](docs
 - **The workspace hides what a consumer meets**: the root `tsconfig.json` maps `@duxt/*`, and `defineProps<T>()` resolves through tsconfig, not Vite's alias. `check:consumer` and `tests/sfc-prop-types.test.ts` cover it.
 - **A layer dependency the site must reach belongs in `publicHoistPattern`**, or `nuxt typecheck` types Content queries as `never` and the Workers build loses `onig.wasm`.
 - **oxfmt breaks MDC**: `docs/**/*.md`, `README.md`, `AGENTS.md` and changelogs stay out of it, and `lint-staged.config.ts` repeats that list.
-- **A `feat:` or `fix:` confined to root `docs/` or `apps/www` releases nothing** — release-me credits a component only with commits touching its `path`.
+- **A `feat:` or `fix:` confined to root `docs/` or `apps/www` releases nothing** — bumpthis credits a component only with commits touching its `path`.
 - **Workers-only rules are guarded by `NITRO_PRESET.startsWith('cloudflare')`** in `apps/www/nuxt.config.ts`; the origin is pinned twice (`i18n.baseUrl` and `runtimeConfig.public.i18n.baseUrl`). Hostname, route and D1 belong to the OpenTofu estate; CI's deploy token has no D1 rights.
 - **`packages/duxt` must not be `"private": true`**; the root is.
 

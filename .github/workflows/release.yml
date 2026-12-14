@@ -1,13 +1,14 @@
 # yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
 
-# release-me cuts the releases, configured in `release-me.yaml`: one shared
-# release pull request for every changed package, versioned as one linked
-# family. This file carries its own jobs, and this header is the written
-# argument AGENTS.md asks of a workflow that does.
+# bumpthis cuts the releases, configured in `bumpthis.toml`: one managed
+# release pull request on `bumpthis/release/main` for every changed package,
+# versioned as one family, and the tags and GitHub releases once it merges.
+# This file carries its own jobs, and this header is the written argument
+# AGENTS.md asks of a workflow that does.
 #
-# WHY RELEASE-ME IS AN OWN JOB. kirchDev/workflows has no body for it yet; the
-# release-please body it replaces lived there. A central `_release-me.yml`
-# taking the token and the action pin would let this job become a call again.
+# WHY BUMPTHIS IS AN OWN JOB. kirchDev/workflows has no body for it yet. A
+# central body taking the Release App and the action pin would let these jobs
+# become a call again.
 #
 # WHY THE PUBLISH JOBS ARE OWN BODIES. The central `_publish-npm.yml` publishes
 # the repository ROOT: it runs `pnpm publish` where it checks out, and derives a
@@ -21,81 +22,145 @@
 # THE REGISTRY DECIDES A STABLE PUBLISH, NOT AN OUTPUT. Every workspace package
 # under `packages/` that is not private is a candidate, and one is published
 # when its `package.json` version has a `<component>@v<version>` tag and npm
-# does not have that version yet. A package release-me did not release has
+# does not have that version yet. A package bumpthis did not release has
 # neither a new tag nor a new version, so nothing unchanged is ever published,
 # and a publish that failed halfway is picked up again by the next push to main.
-# release-me's own `components` output could gate it, but it would not retry.
+# bumpthis's release output could gate it, but it would not retry. Moving the
+# publish into bumpthis is #428.
 name: Release
 
 # npm's trusted publisher for all three packages names THIS FILE: renaming it
 # breaks every publish until each package's trusted publisher on npmjs.com is
-# moved to the new name. It was `release-please.yml` until the switch to
-# release-me, and npm has to be pointed at `release.yml` when that lands.
+# moved to the new name.
 on:
   push:
     branches:
       - main
-  # A release label added to or removed from a release pull request reruns
-  # release-me at once instead of on the next push.
-  pull_request:
-    types: [labeled, unlabeled]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  release-me:
-    name: Release Me
-    # A push to main, or a label change on release-me's own release pull
-    # request. The label list is release-me.yaml's, spelled out: a workflow
-    # condition cannot read the configuration.
-    if: >-
-      (github.event_name == 'push' && github.ref_name == 'main') ||
-      (github.event_name == 'pull_request' &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.event.pull_request.head.ref, 'release-me/') &&
-      contains(fromJSON('["autorelease: pending", "autorelease: tagged"]'), github.event.label.name))
+  identify:
+    name: Find the merged release pull request
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      pull-requests: write
+      pull-requests: read
+    outputs:
+      pr: ${{ steps.merge.outputs.pr }}
     steps:
-      # The Release App, the same identity release-please used: its release
-      # pull requests trigger CI, which a GITHUB_TOKEN-opened one would not.
-      - name: Fetch Release App PEM from Bitwarden
+      - name: Find the managed pull request merged at this commit
+        id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Every push to main merges a pull request, but GitHub can list it a
+          # moment later.
+          for delay in 5 10 20 40 0; do
+            pulls=$(gh api --paginate "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" |
+              jq -c '.[] | select(.merged_at and .merge_commit_sha == env.GITHUB_SHA and .base.ref == "main")')
+            [ -z "$pulls" ] || break
+            sleep "$delay"
+          done
+          if [ -z "$pulls" ]; then
+            echo "::error::No merged pull request found for $GITHUB_SHA. Rerun all jobs."
+            exit 1
+          fi
+          jq -r 'select(.head.repo.full_name == env.GITHUB_REPOSITORY and .head.ref == "bumpthis/release/main") | "pr=\(.number)"' <<< "$pulls" >> "$GITHUB_OUTPUT"
+        shell: bash
+
+  # Any other merge into main opens or refreshes the release pull request. The
+  # Release App opens it, so its checks start, which a GITHUB_TOKEN-opened one
+  # would not, and signs its commit for the signed-commit protection.
+  prepare:
+    name: Prepare the release pull request
+    needs: identify
+    if: needs.identify.outputs.pr == ''
+    concurrency: bumpthis-prepare-main
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Fetch the Release App key
+        id: key
         uses: bitwarden/sm-action@1238aae8fc64b212641190a9227c8a734ab1a793 # v3.0.1
         with:
           access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
           cloud_region: eu
+          # Keep the key out of the environment of the following steps.
+          set_env: false
           secrets: |
-            3a3459f0-c986-4ff3-a36b-b4550012d41e > KIRCHDEV_RELEASE_APP_PEM
+            3a3459f0-c986-4ff3-a36b-b4550012d41e > RELEASE_APP_PEM
 
-      - name: Mint Release App token
-        id: app-token
+      - name: Mint a Release App token for this repository
+        id: app
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          client-id: 'Iv23li3hNqtsZ8fDlwqH'
-          private-key: ${{ env.KIRCHDEV_RELEASE_APP_PEM }}
+          client-id: Iv23li3hNqtsZ8fDlwqH
+          private-key: ${{ steps.key.outputs.RELEASE_APP_PEM }}
+          permission-contents: write
+          permission-pull-requests: write
 
+      - uses: kirchDev/bumpthis@d33173096732791010f165527a17ad435040594f # v0.6.7
+        env:
+          GITHUB_TOKEN: ${{ steps.app.outputs.token }}
+        with:
+          version: bumpthis-v0.6.7
+          command: release-pr --github-app-signing 287319172+kirchdev-release --project ${{ github.repository }} --target main --write
+
+  # The merge of the release pull request tags the releases and writes the
+  # GitHub releases. The publishes below read the tags it pushed.
+  release:
+    name: Tag and release
+    needs: identify
+    if: needs.identify.outputs.pr != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          token: ${{ steps.app-token.outputs.token }}
-          # A label event checks out the base branch, never the merge ref.
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref || github.sha }}
           fetch-depth: 0
+          persist-credentials: false
 
-      # Pinned like every other action. v0.5.0 is the first release that creates
-      # the release commit through the GitHub API, so the commit is signed and
-      # the release pull request passes signed-commit protection.
-      - uses: ostendorf-cloud/release-me/action@31ce7e6832baa796d74fba552dac7b66f48915ad # v0.5.3
+      - name: Fetch the Release App key
+        id: key
+        uses: bitwarden/sm-action@1238aae8fc64b212641190a9227c8a734ab1a793 # v3.0.1
         with:
-          token: ${{ steps.app-token.outputs.token }}
+          access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
+          cloud_region: eu
+          set_env: false
+          secrets: |
+            3a3459f0-c986-4ff3-a36b-b4550012d41e > RELEASE_APP_PEM
+
+      - name: Mint a Release App token for this repository
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: Iv23li3hNqtsZ8fDlwqH
+          private-key: ${{ steps.key.outputs.RELEASE_APP_PEM }}
+          permission-contents: write
+          permission-pull-requests: read
+
+      - uses: kirchDev/bumpthis@d33173096732791010f165527a17ad435040594f # v0.6.7
+        env:
+          GITHUB_TOKEN: ${{ steps.app.outputs.token }}
+        with:
+          version: bumpthis-v0.6.7
+          command: release --github-app-signing 287319172+kirchdev-release --project ${{ github.repository }} --target main --pr ${{ needs.identify.outputs.pr }} --write
 
   plan:
     name: Plan the publishes
-    needs: release-me
-    if: github.event_name == 'push' && github.ref_name == 'main'
+    needs: [identify, release]
+    # After the tags exist, and on every other push too, when `release` is
+    # skipped: a publish that failed halfway is picked up again.
+    if: ${{ !cancelled() && needs.identify.result == 'success' && needs.release.result != 'failure' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -117,7 +182,7 @@ jobs:
         id: plan
         env:
           BEFORE: ${{ github.event.before }}
-          HEAD_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          RELEASE_PR: ${{ needs.identify.outputs.pr }}
         run: |
           node --input-type=module -e '
             import { execFileSync } from "node:child_process";
@@ -137,7 +202,7 @@ jobs:
                 return { dir, name: manifest.name, version: manifest.version, private: manifest.private === true };
               })
               .filter((pkg) => !pkg.private)
-              // release-please strips the scope to name the component.
+              // The tag template in bumpthis.toml: the name without its scope.
               .map((pkg) => ({ ...pkg, tag: `${pkg.name.replace(/^@[^/]+\//, "")}@v${pkg.version}` }));
 
             const published = (pkg) => {
@@ -151,9 +216,8 @@ jobs:
             );
 
             // A prerelease for every package this push changed, and none on the
-            // merge of the shared release-me release pull request (branch release-me/main).
-            const message = process.env.HEAD_COMMIT_MESSAGE ?? "";
-            const releaseCommit = /^Merge pull request #\d+ from [^/\s]+\/release-me\//.test(message);
+            // merge of bumpthis's release pull request, as `identify` found it.
+            const releaseCommit = (process.env.RELEASE_PR ?? "") !== "";
             const before = process.env.BEFORE ?? "";
             const known = /^[0-9a-f]{40}$/.test(before) && !/^0+$/.test(before) &&
               succeeds("git", ["cat-file", "-e", `${before}^{commit}`]);

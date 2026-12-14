@@ -47,7 +47,7 @@ The [duxt wordmark](docs/_assets/brand/wordmark.svg) is provisional artwork type
 
 ## 🛣️ Versioning
 
-[Semantic Versioning](https://semver.org/) via [release-me](https://github.com/ostendorf-cloud/release-me) — see [CHANGELOG.md](CHANGELOG.md).
+[Semantic Versioning](https://semver.org/) via [bumpthis](https://bumpthis.dev) — see [CHANGELOG.md](CHANGELOG.md).
 
 ## 📄 License
 
