@@ -33,6 +33,30 @@ describe('resolveDuxtText', () => {
 });
 
 describe('resolveDuxtTexts', () => {
+  it('translates showcase prose while passing component names and props through', () => {
+    const demo = {
+      type: 'component',
+      name: 'PlaygroundPrediction',
+      props: {
+        title: 'nav.guide',
+        options: [{ name: { 'en-GB': 'Stable', 'de-DE': 'Stabil' } }],
+        terminal: [{ message: 'nav.guide' }]
+      }
+    };
+    const keys: string[] = [];
+    const resolved = resolveDuxtTexts(
+      { landing: { showcase: [{ title: 'nav.guide', demo }] } },
+      'de-DE',
+      (key) => {
+        keys.push(key);
+        return lookup(key) ?? 'Translated component name';
+      }
+    );
+
+    expect(resolved.landing.showcase).toEqual([{ title: 'Anleitung', demo }]);
+    expect(keys).toEqual(['nav.guide']);
+  });
+
   it('resolves text keys and leaves everything else alone', () => {
     const resolved = resolveDuxtTexts(
       {

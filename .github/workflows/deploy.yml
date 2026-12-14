@@ -14,7 +14,7 @@ on:
     branches:
       - main
   # This follows the normal main deploy. The release tag exists by then, so a
-  # build-time `latest` source cannot race bumpthis and read the prior tag.
+  # build-time `latest` source cannot race release-me and read the prior tag.
   release:
     types:
       - published
@@ -31,7 +31,7 @@ on:
 # overwrite the release build that resolved `latest` correctly.
 #
 # The consequence, stated rather than hidden: the version badge comes from
-# `package.json`, which bumpthis bumps, so between a promotion and its
+# `package.json`, which release-me bumps, so between a promotion and its
 # release the site shows the last released number while documenting what is
 # already on main. main only moves when the promotion PR merges, so that window
 # is short — but it is real, and it is the price of this trigger.
@@ -43,9 +43,9 @@ on:
 # publication was still uploading, so a burst of pushes to main delivered the
 # newest state one full build-and-upload late, every time.
 #
-# The two halves want opposite answers, so they are now two jobs with a policy
-# each: a build is disposable and a newer push supersedes it, a publication is
-# not and is never interrupted. See each job's `concurrency` block.
+# A newer automatic build supersedes an older automatic build. A publication
+# that has started runs to completion. The two jobs enforce those policies
+# independently.
 
 permissions:
   contents: read
@@ -62,32 +62,19 @@ jobs:
     # A release merge fires this workflow before its tags exist. The
     # published-release events fire it again once they are available, so only
     # those runs may build and publish the release commit. `chore: release` is
-    # the squashed title of bumpthis's release pull request, `chore: release
-    # main`, and release-me's before it; `chore(main): release` stays for
-    # release-please's.
+    # release-me's title; `chore(main): release` stays for release-please's.
     if: >-
       ${{
         github.event_name != 'push'
         || !startsWith(github.event.head_commit.message, 'chore(main): release')
         && !startsWith(github.event.head_commit.message, 'chore: release')
       }}
-    # DISPOSABLE WORK, BUT ONLY WHEN A COMMIT ASKED FOR IT. A newer push to
-    # main makes this build's artefact stale before it exists, so the runner
-    # drops it rather than finishing it and queueing an upload nobody wants —
-    # every push to main therefore shares one group.
-    #
-    # ONE BUILD PER RELEASED COMMIT. bumpthis publishes one GitHub release
-    # per component, and a linked family released together publishes up to
-    # three for the same commit, each firing this workflow. They would build
-    # the same `main` three times over, so they share a group keyed by the
-    # released commit and only the last one runs to the end.
-    #
-    # Anything else is somebody asking for production to be refreshed on
-    # purpose: a first run, a rotated token, a hostname `infrastructure` has
-    # just applied. Those get `github.run_id`, which no other run can collide
-    # with, so `cancel-in-progress` has nothing to match and they always publish.
+    # Pushes and published releases supersede one another, including releases
+    # published together for one commit. A push can pick up the release's tag
+    # because `latest` resolves during the build. A manual dispatch has its own
+    # group so it can build alongside automatic deployments.
     concurrency:
-      group: deploy-www-build-${{ github.event_name == 'push' && 'main' || github.event_name == 'release' && github.sha || github.run_id }}
+      group: deploy-www-build-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'main' }}
       cancel-in-progress: true
     outputs:
       # The publish job checks out `main` and unpacks an artefact; neither tells
@@ -342,12 +329,8 @@ jobs:
     # over it. GitHub keeps a single pending job per group, so when two builds
     # finish behind one upload it is the newer one that gets to go next.
     #
-    # The accepted edge, stated rather than hidden: a manual or release build
-    # is never superseded, so one started before a push can publish after it
-    # and leave production a commit behind until the next deploy. Both build
-    # `main`, so the gap is whatever landed in between — and the alternative is
-    # a manual deploy that a push can silently throw away, which is the thing
-    # the Run button exists to rule out.
+    # A manual build can finish after a push and publish its earlier checkout
+    # of `main` after the push's artefact.
     concurrency:
       group: deploy-www-publish
       cancel-in-progress: false
