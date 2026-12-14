@@ -17,8 +17,9 @@ import { hydrated } from './browser.ts';
 const badges = (page: Page, scope: string) =>
   page
     .locator(`${scope} [data-duxt-since]`)
-    .allTextContents()
-    .then((texts) => texts.map((text) => text.trim()));
+    .evaluateAll((nodes) =>
+      nodes.map((node) => node.getAttribute('aria-label')?.trim() ?? '')
+    );
 
 export async function checkSinceBadges(page: Page, origin: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
