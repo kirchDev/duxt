@@ -1,5 +1,11 @@
 # Changelog
 
+## [v0.24.1](https://github.com/kirchDev/duxt/compare/duxt@v0.24.0...duxt@v0.24.1) (2026-12-14)
+
+### Bug Fixes
+
+- **duxt:** give terminal-only hero demos a reading width (#423) ([d02f1c3](https://github.com/kirchDev/duxt/commit/d02f1c3962dfd152c52f3c57169a380c6c0781c4))
+
 ## [v0.24.0](https://github.com/kirchDev/duxt/compare/duxt@v0.23.0...duxt@v0.24.0) (2026-12-13)
 
 ### Features
