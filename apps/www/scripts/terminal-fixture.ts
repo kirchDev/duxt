@@ -281,9 +281,11 @@ export async function checkTerminals(browser: Browser, origin: string) {
     'Neither steps nor a hidden recording load the player'
   );
   await landing.getByRole('tab', { name: 'Recording' }).click();
+  const heroRecording = terminal(landing, 'Recording');
+  await heroRecording.scrollIntoViewIfNeeded();
   await reaches(landing, 'Recording', 'playing');
   assert.equal(
-    (await terminal(landing, 'Recording').boundingBox())!.height,
+    (await heroRecording.boundingBox())!.height,
     24 * 16,
     'A recording reserves its own fixed pane'
   );
