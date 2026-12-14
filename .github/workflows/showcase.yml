@@ -164,6 +164,9 @@ jobs:
         with:
           name: capture
           path: ${{ runner.temp }}/showcase-capture
+      # The runner image no longer ships ffmpeg, which turns the screenshot into the WebP preview.
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends ffmpeg
       - run: node apps/www/showcase/automation.ts publish-capture "$ARTIFACT_DIR"
         env:
           ARTIFACT_DIR: ${{ steps.artifact.outputs.download-path }}

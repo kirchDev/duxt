@@ -4,6 +4,7 @@ import { parse } from 'yaml';
 
 type Step = {
   id?: string;
+  name?: string;
   uses?: string;
   run?: string;
   with?: Record<string, string>;
@@ -57,4 +58,16 @@ it('passes the approved website to browser capture without extracting an artifac
     run: 'node apps/www/showcase/automation.ts capture "$CAPTURE_WEBSITE"',
     env: { CAPTURE_WEBSITE: '${{ needs.prepare-capture.outputs.website }}' }
   });
+});
+
+it('installs ffmpeg before publish-capture converts the screenshot', () => {
+  const steps = workflow.jobs['publish-capture']!.steps;
+  const install = steps.findIndex((step) =>
+    /apt-get install\b.*\bffmpeg\b/.test(step.run ?? '')
+  );
+  const convert = steps.findIndex((step) =>
+    step.run?.startsWith('node apps/www/showcase/automation.ts publish-capture')
+  );
+  expect(install).toBeGreaterThan(-1);
+  expect(install).toBeLessThan(convert);
 });
