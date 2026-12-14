@@ -91,6 +91,8 @@ jobs:
             tasks: check:consumer
           - name: Static export
             tasks: check:static-export
+          - name: Workers determinism
+            tasks: check:deploy-determinism
     steps:
       - name: Select this job’s checks
         id: select
@@ -109,6 +111,7 @@ jobs:
         if: steps.select.outputs.tasks != ''
         with:
           persist-credentials: false
+          fetch-depth: ${{ matrix.tasks == 'check:deploy-determinism' && '0' || '1' }}
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         if: steps.select.outputs.tasks != ''

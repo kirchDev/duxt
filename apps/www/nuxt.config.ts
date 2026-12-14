@@ -1,12 +1,18 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { defineNuxtConfig } from 'nuxt/config';
+import { useNuxt } from 'nuxt/kit';
 import { publishedShowcase } from './showcase/entries.ts';
 import { fileURLToPath } from 'node:url';
 import { refuseGitDirectory } from '../../scripts/git-dir-guard.ts';
 import { claimNuxtProcess } from './scripts/nuxt-process-guard.ts';
 import { prerenderConcurrency } from './scripts/prerender-bench.ts';
+import {
+  setWorkerBuildId,
+  timeWorkerSources,
+  workerSourceTimestamp
+} from './scripts/worker-build-id.ts';
 import {
   duxtOgImageBuildCache,
   duxtOgImageFingerprint,
@@ -75,6 +81,11 @@ const version = (() => {
  * the ordinary Node server. `pnpm --filter www deploy` sets the variable.
  */
 const cloudflare = (process.env.NITRO_PRESET ?? '').startsWith('cloudflare');
+const determinismDir = cloudflare
+  ? process.env.DUXT_DEPLOY_DETERMINISM_DIR
+  : undefined;
+let workerBuildDate: string | undefined;
+let workerCompilationStart: number;
 
 /**
  * Which Content database adapter this build targets.
@@ -230,6 +241,9 @@ const ogImage = cloudflare
  */
 const ogImageCache = duxtOgImageBuildCache({
   rootDir: siteDir,
+  ...(determinismDir
+    ? { dir: relative(siteDir, join(determinismDir, 'og-cache')) }
+    : {}),
   fingerprint: duxtOgImageFingerprint({
     options: ogImage,
     dependencies: duxtOgImageRendererVersions(siteDir)
@@ -260,6 +274,44 @@ const ROUTE_LOCALES = [
   '/pt-PT',
   '/pt-BR'
 ];
+
+const determinismRoutes = determinismDir
+  ? new Set([
+      ...ROUTE_LOCALES.flatMap((locale) =>
+        [
+          '',
+          '/showcase',
+          '/main',
+          '/demo',
+          '/demo/main',
+          '/demo/v2.x',
+          '/demo/v1.x'
+        ].map((path) => locale + path || '/')
+      ),
+      '/0.15.x/discovery/ai',
+      '/de-DE/0.5.x',
+      '/main/writing/pages',
+      '/de-DE/main/writing/pages',
+      '/demo/wiki',
+      '/demo/wiki/lumen-harbour',
+      '/demo/wiki/category/beacons',
+      '/demo/openapi',
+      '/demo/terraform',
+      '/getting-started/installation',
+      '/getting-started',
+      '/sitemap_index.xml'
+    ])
+  : undefined;
+
+function outsideDeterminismRoutes(path: string) {
+  const page = path.replace(/\/_payload\.json$/, '') || '/';
+  return (
+    !determinismRoutes?.has(page) &&
+    !/^\/(?:_og\/s\/|__sitemap__\/(?!nuxt-content-urls\.json$)|__nuxt_content\/)/.test(
+      path
+    )
+  );
+}
 const DEMO_MOVES: [string, string][] = [
   ['/tf', '/demo/terraform'],
   ['/demo/collection', '/demo/bruno'],
@@ -303,6 +355,9 @@ export default defineNuxtConfig({
         buildDir: '.nuxt',
         experimental: { chromeDevtoolsProjectSettings: false }
       }
+    : {}),
+  ...(determinismDir
+    ? { buildDir: '.nuxt', linkChecker: { runOnBuild: false } }
     : {}),
 
   // By name, not by path: this is what a consumer writes, so the package's
@@ -373,6 +428,12 @@ export default defineNuxtConfig({
    * prerender outright with "You must provide a site URL".
    */
   i18n: { baseUrl: 'https://duxt.app' },
+  ...(cloudflare
+    ? {
+        sitemap: { credits: false },
+        plugins: [join(siteDir, 'build/prerender-payload.server.ts')]
+      }
+    : {}),
 
   /**
    * THE SAME ORIGIN AGAIN, AND IT IS NOT A DUPLICATE. `@nuxtjs/i18n` copies its
@@ -439,7 +500,136 @@ export default defineNuxtConfig({
   },
 
   hooks: {
+    'modules:before'() {
+      if (!cloudflare) return;
+      const nuxt = useNuxt();
+      if (nuxt.options.dev || nuxt.options._prepare) return;
+      process.env.DUXT_DEPLOY_SITEMAP_TIMESTAMP = new Date(
+        workerSourceTimestamp(join(siteDir, '../..')) * 1000
+      ).toISOString();
+      nuxt.hooks.beforeEach(({ name }) => {
+        if (name !== 'modules:done') return;
+        const sourceTime = timeWorkerSources(nuxt);
+        // Register after Content so failed preparations retain their error.
+        nuxt.hooks.hookOnce('modules:done', () => {
+          console.log(`Remote Content source preparation: ${sourceTime()}ms`);
+          workerBuildDate = setWorkerBuildId(nuxt);
+        });
+      });
+    },
+    'nitro:build:before'(nitro) {
+      if (nitro.options.preset !== 'cloudflare-module') return;
+      const dir = join(nitro.options.buildDir, 'dist/server');
+      const assetName =
+        /^(?:import\.meta\.ROLLDOWN_FILE_URL_|preview_default(?:\$\d+)?$)/;
+      for (const path of readdirSync(dir, {
+        recursive: true,
+        encoding: 'utf8'
+      })) {
+        if (!/\.map(?:\.json)?$/.test(path)) continue;
+        const file = join(dir, path);
+        const map = JSON.parse(readFileSync(file, 'utf8')) as {
+          names?: string[];
+        };
+        // Rolldown assigns these asset references in module completion order.
+        if (!map.names?.some((name) => assetName.test(name))) continue;
+        map.names = map.names.map((name) =>
+          assetName.test(name) ? 'asset' : name
+        );
+        writeFileSync(file, JSON.stringify(map));
+      }
+    },
+    'nitro:build:public-assets'(nitro) {
+      if (nitro.options.preset !== 'cloudflare-module' || !workerBuildDate)
+        return;
+      const { alias, output } = nitro.options;
+      const manifest = alias['#app-manifest']!;
+      const latest = join(dirname(manifest), '../latest.json');
+      const published = join(output.publicDir, '_nuxt/builds');
+      for (const path of [
+        manifest,
+        latest,
+        join(published, 'meta', basename(manifest)),
+        join(published, 'latest.json')
+      ]) {
+        const data = JSON.parse(readFileSync(path, 'utf8'));
+        data.timestamp = Date.parse(workerBuildDate);
+        writeFileSync(path, JSON.stringify(data));
+      }
+      workerCompilationStart = performance.now();
+    },
     'nitro:init'(nitro) {
+      if (nitro.options.preset === 'cloudflare-module') {
+        if (determinismRoutes) {
+          const sources = useNuxt().options.appConfig.duxt?.resolvedSources as
+            | readonly {
+                version?: string;
+                prefix: string;
+                isDefaultLocale: boolean;
+              }[]
+            | undefined;
+          if (!sources?.length)
+            throw new Error('The deployment check needs the resolved editions');
+          nitro.hooks.hook('prerender:routes', (routes) => {
+            for (const source of sources) {
+              if (!source.version || !source.isDefaultLocale) continue;
+              const route = source.prefix || '/';
+              determinismRoutes.add(route);
+              routes.add(route);
+            }
+          });
+        }
+        // The build's Node renderer can load the same pinned icon sets as the
+        // client. Keep network timeouts out of prerendered HTML and payloads.
+        const iconBundle = nitro.options.alias['#nuxt-icon-server-bundle'];
+        if (iconBundle) {
+          nitro.hooks.hook('prerender:config', (config) => {
+            const localCollections = [
+              'flag',
+              'lucide',
+              'simple-icons',
+              'vscode-icons'
+            ];
+            const loaders = localCollections.map(
+              (name) =>
+                `${JSON.stringify(name)}: () => import('@iconify-json/${name}/icons.json', { with: { type: 'json' } }).then(m => m.default)`
+            );
+            config.virtual = {
+              ...config.virtual,
+              '#nuxt-icon-server-bundle': `
+                import { collections as remote } from ${JSON.stringify(iconBundle)};
+                export const collections = { ...remote, ${loaders.join(', ')} };
+              `
+            };
+          });
+        }
+        if (process.env.DUXT_DEPLOY_UNSTAGED !== '1') {
+          Object.assign(nitro, {
+            [Symbol.for('duxt.stageWorkerTransforms')]: true
+          });
+        }
+        if (workerBuildDate) {
+          Object.assign(nitro, {
+            [Symbol.for('duxt.workerBuildDate')]: workerBuildDate
+          });
+        }
+        nitro.hooks.hook('prerender:done', ({ prerenderedRoutes }) => {
+          prerenderedRoutes.sort((left, right) =>
+            left.route.localeCompare(right.route)
+          );
+        });
+        nitro.hooks.hook('compiled', ({ options }) => {
+          if (!workerBuildDate) return;
+          const path = join(options.output.dir, 'nitro.json');
+          const data = JSON.parse(readFileSync(path, 'utf8'));
+          data.date = workerBuildDate;
+          writeFileSync(path, JSON.stringify(data, null, 2));
+          if (workerCompilationStart)
+            console.log(
+              `Final Worker compilation: ${Math.round(performance.now() - workerCompilationStart)}ms`
+            );
+        });
+      }
       if (!nitro.options.static) return;
       nitro.hooks.hook('prerender:routes', (routes) => {
         for (const [from, { redirect }] of Object.entries(retiredGuideRoutes)) {
@@ -475,16 +665,24 @@ export default defineNuxtConfig({
         { prerender: { crawlLinks: false, routes: prerenderRoutes } }
       : cloudflare
         ? {
+            plugins: [join(siteDir, 'build/sitemap-order.ts')],
+            ...(determinismDir
+              ? { output: { dir: join(determinismDir, 'output') } }
+              : {}),
             prerender: {
               crawlLinks: true,
               routes: [
                 '/',
                 '/sitemap.xml',
-                ...ROUTE_LOCALES.map((locale) => `${locale}/showcase`)
+                ...ROUTE_LOCALES.map((locale) => `${locale}/showcase`),
+                ...(determinismRoutes ?? [])
               ],
               // Nuxt queues the plain payload and also preloads it with `_b` in
               // HTML. Nitro fetches both but cannot write a query-string route.
-              ignore: [/\/_payload\.json\?_b=/],
+              ignore: [
+                /\/_payload\.json\?_b=/,
+                ...(determinismRoutes ? [outsideDeterminismRoutes] : [])
+              ],
 
               /*
                * A BROKEN LINK COSTS ONE PAGE, NOT THE DEPLOY.

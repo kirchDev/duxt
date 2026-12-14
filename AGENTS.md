@@ -55,7 +55,7 @@ Commands, coverage and runtime limits: [`docs/11.contributing/3.checks.md`](docs
 - **Never rename `release.yml`** — it is the npm trusted publisher's file name.
 - **Never allow a permission rule that runs arbitrary code**, and keep `turbo` out of `allow`. Change `.claude/settings.json` and `.codex/rules/default.rules` together; `pnpm check:policy` proves parity.
 - **Never change a route's side in prose** — `DEPLOYMENT_ROUTES` in `apps/www/scripts/check-routes.ts` is authoritative.
-- **Never patch core payload fields from the layer**, and change prerender concurrency (8) only on a verdict from `prerender-bench.yml`.
+- **Never patch core payload fields from the layer.** The `apps/www` Workers build derives `buildId` from its inputs and pins `prerenderedAt`. Change prerender concurrency (8) only on a verdict from `prerender-bench.yml`.
 
 ## Traps
 

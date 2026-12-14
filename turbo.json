@@ -54,6 +54,9 @@
     "check:consumer": {
       "cache": false
     },
+    "check:deploy-determinism": {
+      "cache": false
+    },
     "check:static-export": {
       "cache": false
     },
