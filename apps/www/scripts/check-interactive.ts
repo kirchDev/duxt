@@ -14,7 +14,7 @@ import { checkHeaderVersion } from './header-version.ts';
 import { checkReleasePages } from './release-pages.ts';
 import { checkSinceBadges } from './since-badges.ts';
 import { checkPostHog } from './posthog.ts';
-import { checkMermaidWidths } from './mermaid-widths.ts';
+import { checkMermaidViewer, checkMermaidWidths } from './mermaid-widths.ts';
 
 const executablePath = browserPath();
 if (!executablePath) throw new Error(missingBrowser('check:interactive'));
@@ -1080,6 +1080,7 @@ async function components(browser: Browser, apiOrigin: string) {
     .evaluateAll((nodes) => nodes.map((node) => node.id));
   assert.equal(new Set(ids).size, 3);
   await checkMermaidWidths(page);
+  await checkMermaidViewer(page);
   const diagram = page.locator('[data-reactive-diagram]');
   await page.locator('#diagram-source').fill('graph TD; Changed --> New');
   await diagram.locator('svg').filter({ hasText: 'Changed' }).waitFor();
@@ -1098,7 +1099,7 @@ async function components(browser: Browser, apiOrigin: string) {
   assert.equal(await diagram.locator('svg').count(), 0);
   assert.match((await diagram.textContent()) ?? '', /invalid diagram syntax/);
   console.log(
-    'Mermaid: multiple instances, reactive source, overlapping themes, mathematical labels and authored error fallback passed.'
+    'Mermaid: multiple instances, the viewer, reactive source, overlapping themes, mathematical labels and authored error fallback passed.'
   );
 
   // SYNCED TABS. What a group shows is read off the markup a reader sees —

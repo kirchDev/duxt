@@ -11,6 +11,14 @@ import { renderDuxtMermaid } from '../../utils/mermaid-render';
  *
  * The theme follows the site's own: mermaid takes a base theme at init, so the
  * colour mode is read and the diagram is re-rendered when it changes.
+ *
+ * A wide diagram fitted to the prose column is often unreadable, so it opens
+ * into `DuxtMediaViewer`, the lightbox an image opens into, and zooms and pans
+ * the same way. It has no intrinsic size, so the viewer box takes the SVG's
+ * `viewBox` ratio — on its content box, so the padding does not eat into a
+ * wide diagram's height — and fits the stage with container units; its surface is the
+ * page's own background, because the diagram is drawn for the site's theme
+ * and would vanish on the viewer's dark surface in light mode.
  */
 const props = defineProps<{ code?: string }>();
 
@@ -19,6 +27,20 @@ const colorMode = useColorMode();
 const source = ref('');
 const failed = ref(false);
 const svg = ref('');
+const open = ref(false);
+const { t } = useI18n();
+const label = computed(() => t('duxt.page.diagram.zoom'));
+
+/** Width over height, read from the rendered `viewBox`; square until there is one. */
+const ratio = computed(() => {
+  const box = /viewBox="[\d.-]+\s+[\d.-]+\s+([\d.]+)\s+([\d.]+)"/.exec(
+    svg.value
+  );
+  const width = Number(box?.[1]);
+  const height = Number(box?.[2]);
+  return width > 0 && height > 0 ? width / height : 1;
+});
+
 const id = `duxt-mermaid-${useId().replace(/[^A-Za-z0-9_-]/g, '_')}`;
 let revision = 0;
 let mounted = false;
@@ -71,14 +93,45 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="my-6 flex justify-center overflow-x-auto rounded-lg border p-4">
+  <div class="my-6 rounded-lg border">
+    <!-- Kept in the DOM while the diagram shows: `onUpdated` reads the
+         authored source from it. -->
     <div
       ref="authored"
       :hidden="Boolean(svg)"
+      class="flex justify-center overflow-x-auto p-4"
       :class="{ 'text-sm whitespace-pre': failed }"
     >
       <slot>{{ code }}</slot>
     </div>
-    <div v-if="svg" class="w-full [&>svg]:mx-auto" v-html="svg" />
+    <button
+      v-if="svg"
+      type="button"
+      class="group ring-offset-background relative block w-full cursor-zoom-in rounded-lg p-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
+      :aria-label="label"
+      @click="open = true"
+    >
+      <span class="block w-full overflow-x-auto [&>svg]:mx-auto" v-html="svg" />
+      <span
+        aria-hidden="true"
+        class="pointer-events-none absolute top-2 end-2 flex size-7 items-center justify-center rounded-md border bg-background text-muted-foreground shadow-sm transition-colors group-hover:text-foreground"
+      >
+        <Icon name="lucide:zoom-in" class="size-4" />
+      </span>
+    </button>
+
+    <DuxtMediaViewer v-if="svg" v-model:open="open" :title="label">
+      <template #default="{ media }">
+        <div
+          v-bind="media"
+          class="box-content bg-background p-6 [&>svg]:size-full [&>svg]:max-w-none!"
+          :style="{
+            aspectRatio: ratio,
+            width: `min(100cqw - 3rem, 80rem, (100cqh - 3rem) * ${ratio})`
+          }"
+          v-html="svg"
+        />
+      </template>
+    </DuxtMediaViewer>
   </div>
 </template>
