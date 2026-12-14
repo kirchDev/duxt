@@ -1,0 +1,203 @@
+diff --git a/dist/core/index.mjs b/dist/core/index.mjs
+index 0da6b49..04116df 100644
+--- a/dist/core/index.mjs
++++ b/dist/core/index.mjs
+@@ -29,7 +29,7 @@ import { createStorage as createStorage$1, builtinDrivers } from 'unstorage';
+ import { pathToFileURL } from 'node:url';
+ import mime from 'mime';
+ import { toRouteMatcher, createRouter } from 'radix3';
+-import { getRollupConfig } from 'nitropack/rollup';
++import { getRollupConfig, stageWorkerTransforms } from 'nitropack/rollup';
+ import { watch } from 'chokidar';
+ import { debounce } from 'perfect-debounce';
+ import * as rollup from 'rollup';
+@@ -2044,6 +2044,9 @@ async function prerender(nitro) {
+       return;
+     }
+   }
++  if (nitro[Symbol.for("duxt.stageWorkerTransforms")]) {
++    stageWorkerTransforms(nitro);
++  }
+   nitro.logger.info("Initializing prerenderer");
+   nitro._prerenderedRoutes = [];
+   nitro._prerenderMeta = nitro._prerenderMeta || {};
+diff --git a/dist/rollup/index.mjs b/dist/rollup/index.mjs
+index e0a5f42..3909c5f 100644
+--- a/dist/rollup/index.mjs
++++ b/dist/rollup/index.mjs
+@@ -254,7 +254,41 @@ const defaultLoaders = {
+   ".tsx": "tsx",
+   ".jsx": "jsx"
+ };
+-function esbuild(options) {
++const stagedWorkerTransforms = new WeakMap();
++function workerTransformOptions(nitro) {
++  return {
++    target: "es2019",
++    sourceMap: nitro.options.sourceMap,
++    ...nitro.options.esbuild?.options,
++    supported: {
++      "import-attributes": true,
++      ...nitro.options.esbuild?.options?.supported
++    }
++  };
++}
++function stageWorkerTransforms(nitro) {
++  const options = workerTransformOptions(nitro);
++  const started = Date.now();
++  const staged = { options: JSON.stringify(options), modules: new Map() };
++  stagedWorkerTransforms.set(nitro, staged);
++  const { compile, loaderFor } = esbuildCompiler(options);
++  void globby("**/*.{js,ts,tsx,jsx}", {
++    cwd: join(nitro.options.buildDir, "dist/server"),
++    absolute: true
++  }).then(async (paths) => {
++    await runParallel(new Set(paths), async (id) => {
++      const loader = loaderFor(id);
++      if (!loader) {
++        return;
++      }
++      const code = await readFile(id, "utf8");
++      const result = await compile(code, id, loader);
++      staged.modules.set(id, { code, result });
++    }, { concurrency: 2 });
++    nitro.logger.info(`Staged Worker transforms: ${staged.modules.size} modules in ${Date.now() - started}ms`);
++  }).catch((error) => nitro.logger.warn("Worker transform staging was unavailable:", error));
++}
++function esbuildCompiler(options) {
+   const {
+     include,
+     exclude,
+@@ -283,35 +317,54 @@ function esbuild(options) {
+     include || INCLUDE_REGEXP,
+     exclude || EXCLUDE_REGEXP
+   );
++  return {
++    loaderFor: (id) => filter(id) ? loaders[extname(id)] : void 0,
++    compile: (code, id, loader) => transform(code, {
++      sourcemap: sourceMap === "hidden" ? "external" : sourceMap,
++      ...transformOptions,
++      loader,
++      sourcefile: id
++    }),
++    minify,
++    target: transformOptions.target
++  };
++}
++function esbuild(options, staged) {
++  const { compile, loaderFor, minify, target } = esbuildCompiler(options);
++  const modules = staged?.options === JSON.stringify(options) ? staged.modules : void 0;
++  let reused = 0;
+   return {
+     name: "esbuild",
+     async transform(code, id) {
+-      if (!filter(id)) {
+-        return null;
+-      }
+-      const ext = extname(id);
+-      const loader = loaders[ext];
++      const loader = loaderFor(id);
+       if (!loader) {
+         return null;
+       }
+-      const result = await transform(code, {
+-        sourcemap: sourceMap === "hidden" ? "external" : sourceMap,
+-        ...transformOptions,
+-        loader,
+-        sourcefile: id
+-      });
++      // Nitro's earlier plugins can change the source before it gets here.
++      const candidate = modules?.get(id);
++      const hit = candidate?.code === code;
++      const result = hit ? candidate.result : await compile(code, id, loader);
++      if (hit) {
++        reused++;
++      }
+       printWarnings(id, result, this);
+       return result.code && {
+         code: result.code,
+         map: result.map || null
+       };
+     },
++    buildEnd() {
++      if (modules) {
++        consola.info(`Reused ${reused} staged Worker transforms`);
++        modules.clear();
++      }
++    },
+     async renderChunk(code) {
+       if (minify) {
+         const result = await transform(code, {
+           loader: "js",
+           minify: true,
+-          target: transformOptions.target
++          target
+         });
+         if (result.code) {
+           return {
+@@ -1237,6 +1290,7 @@ function publicAssets(nitro) {
+     {
+       // #nitro-internal-virtual/public-assets-data
+       "#nitro-internal-virtual/public-assets-data": async () => {
++        const buildDate = nitro[Symbol.for("duxt.workerBuildDate")];
+         const assets = {};
+         const files = await globby("**", {
+           cwd: nitro.options.output.publicDir,
+@@ -1267,7 +1321,7 @@ function publicAssets(nitro) {
+               type: nitro._prerenderMeta?.[assetId]?.contentType || mimeType,
+               encoding,
+               etag,
+-              mtime: stat.mtime.toJSON(),
++              mtime: buildDate ?? stat.mtime.toJSON(),
+               size: stat.size,
+               path: relative(nitro.options.output.serverDir, fullPath),
+               data: nitro.options.serveStatic === "inline" ? assetData.toString("base64") : void 0
+@@ -1289,7 +1343,8 @@ function publicAssets(nitro) {
+             }
+           }
+         }
+-        return `export default ${JSON.stringify(assets, null, 2)};`;
++        const ordered = buildDate ? Object.fromEntries(Object.keys(assets).sort().map((key) => [key, assets[key]])) : assets;
++        return `export default ${JSON.stringify(ordered, null, 2)};`;
+       },
+       // #nitro-internal-virtual/public-assets-node
+       "#nitro-internal-virtual/public-assets-node": () => {
+@@ -1509,11 +1564,12 @@ function serverAssets(nitro) {
+               type += "; charset=utf-8";
+             }
+             const etag = createEtag(await promises.readFile(fsPath));
+-            const mtime = await promises.stat(fsPath).then((s) => s.mtime.toJSON());
++            const mtime = nitro[Symbol.for("duxt.workerBuildDate")] ?? await promises.stat(fsPath).then((s) => s.mtime.toJSON());
+             assets[id].meta = { type, etag, mtime };
+           }
+         }
+-        return getAssetProd(assets);
++        const ordered = nitro[Symbol.for("duxt.workerBuildDate")] ? Object.fromEntries(Object.keys(assets).sort().map((key) => [key, assets[key]])) : assets;
++        return getAssetProd(ordered);
+       }
+     },
+     nitro.vfs
+@@ -1943,16 +1999,7 @@ const getRollupConfig = (nitro) => {
+     })
+   );
+   rollupConfig.plugins.push(
+-    esbuild({
+-      target: "es2019",
+-      sourceMap: nitro.options.sourceMap,
+-      ...nitro.options.esbuild?.options,
+-      supported: {
+-        // esbuild drops import attributes for every `esXXXX` target.
+-        "import-attributes": true,
+-        ...nitro.options.esbuild?.options?.supported
+-      }
+-    })
++    esbuild(workerTransformOptions(nitro), stagedWorkerTransforms.get(nitro))
+   );
+   rollupConfig.plugins.push(
+     dynamicRequire({
+@@ -2153,4 +2200,4 @@ export const plugins = [
+   return rollupConfig;
+ };
+ 
+-export { getRollupConfig };
++export { getRollupConfig, stageWorkerTransforms };

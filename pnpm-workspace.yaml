@@ -184,6 +184,14 @@ patchedDependencies:
   # and `pnpm --filter www dev` runs out of heap while building the server.
   # Production builds are untouched. Drop once upstream fixes it.
   '@nuxt/nitro-server@4.6.4': patches/@nuxt__nitro-server@4.6.4.patch
+  # Emit the Workers site's SSR style lookup in component order.
+  '@nuxt/vite-builder@4.6.4': patches/@nuxt__vite-builder@4.6.4.patch
+  # Let the Workers site set the sitemap header date from its inputs.
+  '@nuxtjs/sitemap@9.3.0': patches/@nuxtjs__sitemap@9.3.0.patch
+  # Stage the Worker’s independent SSR transforms during its prerender crawl.
+  'nitropack@2.13.6': patches/nitropack@2.13.6.patch
+  # Carry the cache identity of the OG images written by the Workers build.
+  'nuxt-og-image@7.3.1': patches/nuxt-og-image@7.3.1.patch
   # Resolve an upload hash to the first path in one pass over the manifest.
   # Drop once Wrangler indexes the manifest itself.
   'wrangler@4.171.1': patches/wrangler@4.171.1.patch
