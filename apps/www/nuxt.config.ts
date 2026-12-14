@@ -289,6 +289,7 @@ const determinismRoutes = determinismDir
         ].map((path) => locale + path || '/')
       ),
       '/0.15.x/discovery/ai',
+      '/0.12.x/reference/devtools',
       '/de-DE/0.5.x',
       '/main/writing/pages',
       '/de-DE/main/writing/pages',

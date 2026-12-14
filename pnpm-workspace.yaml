@@ -184,6 +184,8 @@ patchedDependencies:
   # and `pnpm --filter www dev` runs out of heap while building the server.
   # Production builds are untouched. Drop once upstream fixes it.
   '@nuxt/nitro-server@4.6.4': patches/@nuxt__nitro-server@4.6.4.patch
+  # Store a prerendered icon through the same path on cold and warm loads.
+  '@nuxt/icon@2.6.5': patches/@nuxt__icon@2.6.5.patch
   # Emit the Workers site's SSR style lookup in component order.
   '@nuxt/vite-builder@4.6.4': patches/@nuxt__vite-builder@4.6.4.patch
   # Let the Workers site set the sitemap header date from its inputs.

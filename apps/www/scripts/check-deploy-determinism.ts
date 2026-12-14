@@ -40,6 +40,26 @@ function build() {
     wikiPayload[data['duxt-navigation-docs_demo_wiki-docs_demo_wiki-']!];
   if (!Array.isArray(navigation) || !navigation.length)
     throw new Error('The rendered wiki payload is missing its navigation');
+
+  const devtoolsHtml = readFileSync(
+    join(output, 'public/0.12.x/reference/devtools/index.html'),
+    'utf8'
+  );
+  const inlinePayload = devtoolsHtml.match(
+    /<script[^>]+id="__NUXT_DATA__"[^>]*>(.*?)<\/script>/s
+  )?.[1];
+  if (!inlinePayload) throw new Error('The devtools payload is missing');
+  const devtoolsPayload = JSON.parse(inlinePayload) as [
+    { _errors: number },
+    ...unknown[]
+  ];
+  const errorsRef = devtoolsPayload[devtoolsPayload[0]._errors] as [
+    'ShallowReactive',
+    number
+  ];
+  const errors = devtoolsPayload[errorsRef[1]] as Record<string, unknown>;
+  if (Object.keys(errors).some((key) => key.startsWith('i-')))
+    throw new Error('Icon cache misses changed the prerendered error keys');
 }
 
 try {
