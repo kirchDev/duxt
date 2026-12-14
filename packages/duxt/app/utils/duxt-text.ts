@@ -176,6 +176,10 @@ export function resolveDuxtTexts<T>(
 
   const result: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(node)) {
+    if (key === 'demo' && value?.type === 'component') {
+      result[key] = value;
+      continue;
+    }
     if (key === 'terminal' && Array.isArray(value)) {
       result[key] = resolveTerminalSteps(value, locale, lookup);
       continue;

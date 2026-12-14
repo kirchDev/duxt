@@ -1,0 +1,19 @@
+{
+  "name": "gitignore-sync",
+  "website": "https://gitignore-sync.dev",
+  "description": "gitignore-sync looks after one region of the file and updates it whenever you run it. Every line you wrote yourself stays.",
+  "category": "cli",
+  "official": true,
+  "repository": {
+    "name": "kirchDev/gitignore-sync",
+    "path": "apps/www"
+  },
+  "packages": [],
+  "operators": ["tituskirch"],
+  "verified": {
+    "duxt": "repository",
+    "operator": "repository-permission",
+    "at": "2026-12-13"
+  },
+  "added": "2026-12-13"
+}

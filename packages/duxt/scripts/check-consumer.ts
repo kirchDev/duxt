@@ -1,4 +1,10 @@
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs';
 import { join } from 'node:path';
 import { stageConsumerSite } from './consumer-site.ts';
 import { checkConsumerDev } from './consumer-dev.ts';
@@ -29,6 +35,24 @@ try {
   writeFileSync(
     join(site, 'docs/index.md'),
     '---\ntitle: Consumer\n---\n\nA site that only extends the published layer.\n'
+  );
+
+  mkdirSync(join(site, 'app/components'), { recursive: true });
+  copyFileSync(
+    new URL('./consumer-showcase.vue', import.meta.url),
+    join(site, 'app/components/FixtureShowcaseDemo.vue')
+  );
+  writeFileSync(
+    join(site, 'app/app.config.ts'),
+    `export default defineAppConfig({
+    duxt: { landing: { showcase: [
+      { title: 'First showcase', demo: { type: 'component', name: 'FixtureShowcaseDemo', props: { label: 'First demo' } } },
+      { title: 'Second showcase', demo: { type: 'component', name: 'FixtureShowcaseDemo', props: { label: 'Second demo' } } },
+      { title: 'Reversed showcase', reverse: true, demo: { type: 'component', name: 'FixtureShowcaseDemo' } },
+      { title: 'Right showcase', reverse: false, demo: { type: 'component', name: 'FixtureShowcaseDemo' } },
+      { title: 'Full showcase', full: true, demo: { type: 'component', name: 'FixtureShowcaseDemo' } }
+    ] } }
+  });\n`
   );
 
   await checkConsumerDev(consumer);

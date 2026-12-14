@@ -15,7 +15,7 @@ import { parse } from 'yaml';
  *
  * So the workflow is read as GitHub reads it: the expressions are evaluated
  * against the trigger contexts, and what falls out is checked against the
- * decisions on issue #46. The evaluator below understands one expression shape
+ * deploy policy. The evaluator below understands one expression shape
  * and THROWS on anything else — an unreadable expression has to fail this test,
  * never quietly pass it.
  */
@@ -131,7 +131,7 @@ const publish = () => workflow.jobs.publish!;
 /**
  * The one build condition this workflow is allowed to carry.
  *
- * A release-please merge first fires `push`, while its tag does not exist, and
+ * A release pull request's merge first fires `push`, while its tag does not exist, and
  * then `release`, when it does. The first build must stand down. Keeping the
  * evaluator deliberately narrow makes a rewritten condition fail loudly.
  */
@@ -188,38 +188,36 @@ describe('deploy build supersession', () => {
     expect(concurrency['cancel-in-progress']).toBe(true);
   });
 
-  it('leaves a manual run in a group of its own, so no push cancels it', () => {
-    // A manual deploy is somebody asking for production to be refreshed — a
-    // rotated token, a hostname that has just been applied. It serializes with
-    // a running publication, but a push landing meanwhile must not discard it.
+  it('leaves each manual run in a group separate from automatic builds', () => {
     const { group } = build().concurrency!;
 
     expect(interpolate(group, dispatch('7'))).not.toBe(
       interpolate(group, push('aaa', '1'))
+    );
+    expect(interpolate(group, dispatch('7'))).not.toBe(
+      interpolate(group, release('9', 'eee'))
     );
     expect(interpolate(group, dispatch('7'))).not.toBe(
       interpolate(group, dispatch('8'))
     );
   });
 
-  it('builds the releases of one commit once, apart from any push', () => {
-    // The release build is what makes `latest` resolve from the new tag, so a
-    // push must not cancel it. A linked family released together publishes one
-    // release per component for the same commit; those would build the same
-    // `main` three times, so they share one group and only the last finishes.
+  it('puts pushes and published releases in the same build group', () => {
     const { group } = build().concurrency!;
 
-    expect(interpolate(group, release('9', 'eee'))).not.toBe(
+    expect(interpolate(group, release('9', 'eee'))).toBe(
       interpolate(group, push('aaa', '1'))
     );
+  });
+
+  it('keeps only one overlapping release build across components and commits', () => {
+    const { group } = build().concurrency!;
+
     expect(interpolate(group, release('9', 'eee'))).toBe(
       interpolate(group, release('10', 'eee'))
     );
-    expect(interpolate(group, release('9', 'eee'))).not.toBe(
+    expect(interpolate(group, release('9', 'eee'))).toBe(
       interpolate(group, release('11', 'fff'))
-    );
-    expect(interpolate(group, release('9', 'eee'))).not.toBe(
-      interpolate(group, dispatch('9'))
     );
   });
 });
