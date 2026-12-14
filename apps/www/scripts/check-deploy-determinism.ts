@@ -32,7 +32,10 @@ function build() {
       'utf8'
     )
   ) as [{ data: number }, ...unknown[]];
-  const data = wikiPayload[wikiPayload[0].data] as Record<string, number>;
+  const dataRef = wikiPayload[wikiPayload[0].data];
+  if (!Array.isArray(dataRef) || dataRef[0] !== 'ShallowReactive')
+    throw new Error('The rendered wiki payload lost its reactive data');
+  const data = wikiPayload[dataRef[1] as number] as Record<string, number>;
   const navigation =
     wikiPayload[data['duxt-navigation-docs_demo_wiki-docs_demo_wiki-']!];
   if (!Array.isArray(navigation) || !navigation.length)

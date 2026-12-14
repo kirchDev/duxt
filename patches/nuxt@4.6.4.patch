@@ -1,16 +1,19 @@
 diff --git a/dist/runtime/server/renderer/payload.js b/dist/runtime/server/renderer/payload.js
 --- a/dist/runtime/server/renderer/payload.js
 +++ b/dist/runtime/server/renderer/payload.js
-@@ -3,9 +3,19 @@
+@@ -3,9 +3,22 @@
  import { NUXT_JSON_PAYLOADS, NUXT_NO_SSR, appId, multiApp } from "nuxt/internal/renderer-config";
  import devalue from "@nuxt/devalue";
++import { isReactive, isShallow, reactive, shallowReactive } from "vue";
  // src/runtime/server/renderer/payload.ts
 +function orderedPayload(payload) {
 +	if (!import.meta.prerender || !process.env.NITRO_PRESET?.startsWith("cloudflare")) return payload;
 +	const ordered = { ...payload };
 +	for (const field of ["data", "_errors"]) {
 +		const values = payload[field];
-+		if (values) ordered[field] = Object.fromEntries(Object.keys(values).sort().map((key) => [key, values[key]]));
++		if (!values) continue;
++		const sorted = Object.fromEntries(Object.keys(values).sort().map((key) => [key, values[key]]));
++		ordered[field] = isReactive(values) ? isShallow(values) ? shallowReactive(sorted) : reactive(sorted) : sorted;
 +	}
 +	return ordered;
 +}
@@ -22,7 +25,7 @@ diff --git a/dist/runtime/server/renderer/payload.js b/dist/runtime/server/rende
  		statusCode: event.res.status,
  		statusMessage: event.res.statusText,
  		headers: {
-@@ -15,7 +25,7 @@
+@@ -15,7 +28,7 @@
  	};
  }
  function renderPayloadJsonScript(opts) {
@@ -31,7 +34,7 @@ diff --git a/dist/runtime/server/renderer/payload.js b/dist/runtime/server/rende
  	if (import.meta.dev) warnOnLargePayload(opts.ssrContext, opts.data, contents.length);
  	const payload = {
  		"type": "application/json",
-@@ -45,7 +55,7 @@
+@@ -45,7 +58,7 @@
  }
  function renderPayloadScript(opts) {
  	opts.data.config = opts.ssrContext.config;
