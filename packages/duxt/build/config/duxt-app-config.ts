@@ -62,8 +62,38 @@ export interface DuxtBuildConfig extends DuxtBuildContribution {
    * structurally for the reason `title` is.
    */
   landing?: {
-    showcase?: { demo?: { type?: string; files?: { language?: string }[] } }[];
+    showcase?: {
+      demo?: { type?: string; files?: { language?: string }[]; name?: unknown };
+    }[];
   };
+}
+
+// Reuse the loader without caching the executed app config across Nuxt restarts.
+const jiti = createJiti(import.meta.url, {
+  interopDefault: true,
+  moduleCache: false,
+  nativeModules: ['nuxt', '@nuxt/kit']
+});
+
+export function readDuxtAppConfig(file: string): DuxtBuildConfig | undefined {
+  const globals = globalThis as {
+    defineAppConfig?: (value: unknown) => unknown;
+  };
+  const had = 'defineAppConfig' in globals;
+  globals.defineAppConfig ??= (value: unknown) => value;
+
+  try {
+    const loaded = jiti(file) as {
+      duxt?: DuxtBuildConfig;
+      default?: { duxt?: DuxtBuildConfig };
+    };
+    return loaded.duxt ?? loaded.default?.duxt;
+  } catch (error) {
+    // App config can use runtime-only APIs that cannot be executed here.
+    console.warn(`[duxt] could not read ${file}: ${(error as Error).message}`);
+  } finally {
+    if (!had) delete globals.defineAppConfig;
+  }
 }
 
 /**
@@ -86,66 +116,27 @@ export interface DuxtBuildConfig extends DuxtBuildContribution {
 export function readDuxtBuildConfig(
   dirs: string[]
 ): DuxtBuildConfig | undefined {
-  // NO MODULE CACHE. `nuxi dev` restarts Nuxt inside the same process when a
-  // config file changes, and jiti's default hands every later read the module
-  // it loaded first — so an edited `app.config.ts` kept building collections
-  // from the options the dev server started with, until the process was killed.
-  const jiti = createJiti(import.meta.url, {
-    interopDefault: true,
-    moduleCache: false,
-    nativeModules: ['nuxt', '@nuxt/kit']
-  });
-
-  // `defineAppConfig` is a Nuxt auto-import that does not exist in plain Node.
-  // It is the identity function, so a stub is the whole of it.
-  const globals = globalThis as {
-    defineAppConfig?: (value: unknown) => unknown;
-  };
-  const had = 'defineAppConfig' in globals;
-  globals.defineAppConfig ??= (value: unknown) => value;
-
   const directories = [...new Set([...dirs, duxtLayerDirectory])];
   let result: DuxtBuildConfig = {};
-  try {
-    for (const dir of [...directories].reverse()) {
-      if (!dir) continue;
+  for (const dir of [...directories].reverse()) {
+    if (!dir) continue;
 
-      const file = [
-        join(dir, 'app', 'app.config.ts'),
-        join(dir, 'app.config.ts')
-      ].find((candidate) => existsSync(candidate));
+    const file = [
+      join(dir, 'app', 'app.config.ts'),
+      join(dir, 'app.config.ts')
+    ].find((candidate) => existsSync(candidate));
+    const duxt = file && readDuxtAppConfig(file);
+    if (duxt) result = mergeConfig(result, duxt);
 
-      if (file)
-        try {
-          const loaded = jiti(file) as
-            | { duxt?: DuxtBuildConfig }
-            | { default?: { duxt?: DuxtBuildConfig } };
-
-          const duxt =
-            (loaded as { duxt?: DuxtBuildConfig }).duxt ??
-            (loaded as { default?: { duxt?: DuxtBuildConfig } }).default?.duxt;
-
-          if (duxt) result = mergeConfig(result, duxt);
-        } catch (error) {
-          // A consumer's app.config may touch something that only exists inside
-          // the Nuxt runtime. Falling through to the layer's own defaults is the
-          // behaviour without this reader at all — a warning, not a dead build.
-          console.warn(
-            `[duxt] could not read ${file}: ${(error as Error).message}`
-          );
-        }
-      const contribution = readDuxtContributions([dir]);
-      const previous = result.pageSchema;
-      result = mergeConfig(result, contribution);
-      if (contribution.pageSchema && previous) {
-        result.pageSchema = (schema) => ({
-          ...previous(schema),
-          ...contribution.pageSchema!(schema)
-        });
-      }
+    const contribution = readDuxtContributions([dir]);
+    const previous = result.pageSchema;
+    result = mergeConfig(result, contribution);
+    if (contribution.pageSchema && previous) {
+      result.pageSchema = (schema) => ({
+        ...previous(schema),
+        ...contribution.pageSchema!(schema)
+      });
     }
-  } finally {
-    if (!had) delete globals.defineAppConfig;
   }
 
   return result;

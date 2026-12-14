@@ -10,6 +10,78 @@ import {
 } from '../../../apps/www/scripts/browser.ts';
 import type { ConsumerSite } from './consumer-site.ts';
 
+async function checkShowcase(page: Parameters<typeof hydrated>[0]) {
+  const sections = page.getByRole('region', { name: / showcase$/ });
+  const location = (title: string) => {
+    const section = sections.filter({
+      has: page.getByRole('heading', { name: title, exact: true })
+    });
+    return section.evaluate((element) => {
+      const heading = element.querySelector('h2')!.getBoundingClientRect();
+      const demo = element
+        .querySelector('[data-fixture-showcase-demo]')!
+        .getBoundingClientRect();
+      return {
+        headingX: heading.x,
+        headingY: heading.y,
+        demoX: demo.x,
+        demoY: demo.y
+      };
+    });
+  };
+
+  const narrow = await location('Second showcase');
+  assert.ok(narrow.headingY < narrow.demoY, 'Narrow bands put prose first');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const [title, left] of [
+    ['First showcase', false],
+    ['Second showcase', true],
+    ['Reversed showcase', true],
+    ['Right showcase', false]
+  ] as const) {
+    const { headingX, headingY, demoX, demoY } = await location(title);
+    assert.equal(demoX < headingX, left, title);
+    assert.equal(demoY, headingY, `${title} top-aligns prose and demo`);
+  }
+  const full = await location('Full showcase');
+  assert.equal(
+    full.headingX,
+    full.demoX,
+    'The full band starts at the prose edge'
+  );
+  assert.ok(
+    full.headingY < full.demoY,
+    'The full band puts prose above the demo'
+  );
+
+  const first = page.getByRole('button', {
+    name: 'First demo: 0',
+    exact: true
+  });
+  await first.click();
+  await page
+    .getByRole('button', { name: 'First demo: 1', exact: true })
+    .waitFor();
+  assert.equal(
+    await page
+      .getByRole('button', { name: 'Second demo: 0', exact: true })
+      .count(),
+    1
+  );
+  assert.equal(
+    await page
+      .getByRole('button', { name: 'Default demo: 0', exact: true })
+      .count(),
+    3
+  );
+  const grown = await location('First showcase');
+  assert.equal(
+    grown.demoY,
+    grown.headingY,
+    'Growing a demo keeps the prose top-aligned'
+  );
+}
+
 export async function checkConsumerDev({ site, layer }: ConsumerSite) {
   const executable = browserPath();
   if (!executable) throw new Error(missingBrowser('check:consumer'));
@@ -86,6 +158,11 @@ export async function checkConsumerDev({ site, layer }: ConsumerSite) {
         200,
         'The consumer homepage answers in dev'
       );
+      const html = await response!.text();
+      assert.ok(
+        /<button[^>]*>First demo: 0<\/button>/.test(html),
+        'A configured component renders in the server HTML'
+      );
       await hydrated(page);
       assert.equal(errors.size, 0, [...errors].join('\n'));
       const features = page.getByRole('heading', {
@@ -101,6 +178,8 @@ export async function checkConsumerDev({ site, layer }: ConsumerSite) {
       await page.getByRole('button', { name: 'Open navigation' }).click();
       await page.getByRole('dialog').waitFor({ state: 'visible' });
       assert.equal(errors.size, 0, [...errors].join('\n'));
+      await page.keyboard.press('Escape');
+      await checkShowcase(page);
     } finally {
       await browser.close();
     }
