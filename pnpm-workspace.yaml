@@ -184,3 +184,6 @@ patchedDependencies:
   # and `pnpm --filter www dev` runs out of heap while building the server.
   # Production builds are untouched. Drop once upstream fixes it.
   '@nuxt/nitro-server@4.6.4': patches/@nuxt__nitro-server@4.6.4.patch
+  # Resolve an upload hash to the first path in one pass over the manifest.
+  # Drop once Wrangler indexes the manifest itself.
+  'wrangler@4.171.1': patches/wrangler@4.171.1.patch
