@@ -297,6 +297,16 @@ async function navigation(browser: Browser) {
     firstBand >= 1200,
     `The first landing band starts below the viewport: ${firstBand}px`
   );
+  const demo = await page
+    .locator('[aria-labelledby="duxt-demo"] [data-duxt-window]')
+    .boundingBox();
+  assert.ok(
+    demo &&
+      demo.y >= 1200 * 0.55 &&
+      demo.y <= 1200 * 0.7 &&
+      demo.y + demo.height > 1200,
+    `The browser window starts in the lower part of the hero and extends below the viewport: ${JSON.stringify(demo)}`
+  );
   assert.equal(contained.mode, 'contained');
   assert.ok(contained.bands > 0, 'the landing page draws its bands');
   assert.ok(
