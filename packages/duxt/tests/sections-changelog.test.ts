@@ -230,6 +230,35 @@ describe('the changelog type', () => {
     expect(changelogSectionType.artefact).toBe('required');
   });
 
+  it('drops the old title a prepending tool left below its newest release', () => {
+    const pages = parse(
+      [
+        '# 0.25.0 (2026-12-14)',
+        '',
+        '## Features',
+        '',
+        '- **mermaid:** open a diagram in the viewer',
+        '',
+        '# Changelog',
+        '',
+        '## [v0.24.1](https://example.com/compare) (2026-12-13)',
+        '',
+        '### Bug Fixes',
+        '',
+        '- **duxt:** give hero demos a reading width',
+        ''
+      ].join('\n')
+    );
+
+    expect(pages.map((page) => page.file)).toEqual([
+      'index.md',
+      '1.v0.25.0.md',
+      '2.v0.24.1.md'
+    ]);
+    expect(pages[1]!.body).toContain('open a diagram in the viewer');
+    expect(pages[1]!.body).not.toContain('Changelog');
+  });
+
   it('gives the section an index page and one page per release', () => {
     expect(parse(CHANGELOG).map((page) => page.file)).toEqual([
       'index.md',
