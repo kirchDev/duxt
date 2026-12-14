@@ -106,6 +106,15 @@ const demoTabs = computed<readonly DuxtResolved<DuxtDemoTab>[]>(() => {
   return [{ label: t('duxt.defaults.landing.preview'), to }];
 });
 
+/**
+ * A terminal is as tall as its transcript, and a transcript's lines are short:
+ * at the full container width the window is mostly empty space to the right.
+ * Terminal-only demos take a reading width instead; a page needs the room.
+ */
+const terminalOnly = computed(() =>
+  demoTabs.value.every((tab) => !('to' in tab))
+);
+
 const demoHeight = computed(
   () => landing.value?.demo?.height ?? landing.value?.preview?.height
 );
@@ -313,6 +322,7 @@ defineOgImage('Duxt', {
         </h2>
 
         <DuxtLiveWindow
+          :class="{ 'mx-auto max-w-4xl': terminalOnly }"
           :tabs="demoTabs"
           :height="demoHeight"
           :poster="poster?.src"
