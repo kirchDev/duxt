@@ -1,5 +1,11 @@
 import { expect, it } from 'vitest';
-import { issueFields, submissionEntry } from '../showcase/forms.ts';
+import { readFileSync } from 'node:fs';
+import {
+  issueFields,
+  recaptureOption,
+  recaptureRequested,
+  submissionEntry
+} from '../showcase/forms.ts';
 
 it('rejects duplicate form headings even when the first value is empty', () => {
   const submitted =
@@ -48,4 +54,28 @@ it('keeps form declarations separate from resolved showcase packages', () => {
     declaredPackages: ['@kirchdev/duxt-api-reference', '@kirchdev/duxt-wiki'],
     packages: []
   });
+});
+
+it('reads a new preview request only when its box is ticked', () => {
+  const body = (mark: string) =>
+    `### Current website\n\nhttps://example.com\n\n### New preview\n\n- [${mark}] ${recaptureOption}`;
+  expect(recaptureRequested(issueFields(body('x')))).toBe(true);
+  expect(recaptureRequested(issueFields(body(' ')))).toBe(false);
+  expect(
+    recaptureRequested(
+      issueFields('### Current website\n\nhttps://example.com')
+    )
+  ).toBe(false);
+});
+
+it('offers the new preview option the parser reads', () => {
+  const form = readFileSync(
+    new URL(
+      '../../../.github/ISSUE_TEMPLATE/showcase-update.yml',
+      import.meta.url
+    ),
+    'utf8'
+  );
+  expect(form).toContain('label: New preview');
+  expect(form).toContain(`- label: ${recaptureOption}`);
 });

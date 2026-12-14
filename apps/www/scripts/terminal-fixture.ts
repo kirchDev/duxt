@@ -199,7 +199,48 @@ export async function checkTerminals(browser: Browser, origin: string) {
   const link = missing.getByRole('link');
   assert.ok((await link.boundingBox())!.width > 100, 'The link is visible');
 
-  // The landing page: one height for every tab, and the steps load no player.
+  // Both transcripts reserve room on the server, including the short one in
+  // a tall viewport. The spacer leaves the next band outside that viewport.
+  const stillLanding = await browser.newPage({
+    javaScriptEnabled: false,
+    viewport: { width: 2560, height: 1271 }
+  });
+  const transcriptHeight = async (size: 'short' | 'long') => {
+    await stillLanding.goto(`${origin}/?fixture-landing=terminal-${size}`);
+    const pane = stillLanding.locator(
+      '[aria-labelledby="duxt-demo"] [data-duxt-terminal]'
+    );
+    const { height, content } = await pane.evaluate((element) => ({
+      height: element.clientHeight,
+      content: element.scrollHeight
+    }));
+    assert.equal(
+      height,
+      content,
+      `The ${size} transcript fits on the first render`
+    );
+    const band = stillLanding.getByRole('heading', {
+      name: 'One line, and the folder is a site',
+      exact: true
+    });
+    assert.ok(
+      (await band.boundingBox())!.y >= 1271,
+      'The showcase follows the first screen'
+    );
+    return height;
+  };
+  const shortHeight = await transcriptHeight('short');
+  assert.ok(
+    shortHeight > 90 && shortHeight < 160,
+    `A short transcript reserves a compact pane (${shortHeight}px)`
+  );
+  assert.ok(
+    (await transcriptHeight('long')) > shortHeight * 3,
+    'A long transcript gets a taller pane'
+  );
+  await stillLanding.close();
+
+  // Switching tabs changes the pane height. Playback within a tab keeps it.
   await page.emulateMedia({ colorScheme: 'light' });
   const landing = await context.newPage();
   const urls = requestsOf(landing);
@@ -207,9 +248,20 @@ export async function checkTerminals(browser: Browser, origin: string) {
   await hydrated(landing);
   const hero = landing.locator('[data-duxt-window]').first();
   await hero.scrollIntoViewIfNeeded();
-  await reaches(landing, 'gitignore-sync', 'ended');
   const heroHeight = async () => (await hero.boundingBox())!.height;
   const terminalHeight = await heroHeight();
+  await reaches(landing, 'gitignore-sync', 'playing');
+  assert.equal(
+    await heroHeight(),
+    terminalHeight,
+    'Typing keeps the reserved window height'
+  );
+  await reaches(landing, 'gitignore-sync', 'ended');
+  assert.equal(
+    await heroHeight(),
+    terminalHeight,
+    'The complete transcript fits in the same window'
+  );
   assert.equal(
     await landing.locator('iframe').count(),
     0,
@@ -218,9 +270,9 @@ export async function checkTerminals(browser: Browser, origin: string) {
   await landing.getByRole('tab', { name: 'Guide' }).click();
   await landing.locator('iframe').waitFor();
   assert.equal(
-    await heroHeight(),
-    terminalHeight,
-    'A page has the same height'
+    (await hero.locator('iframe').boundingBox())!.height,
+    44 * 16,
+    'A desktop browser pane uses the fixed frame height'
   );
   await landing.waitForLoadState('networkidle');
   assert.deepEqual(
@@ -229,8 +281,14 @@ export async function checkTerminals(browser: Browser, origin: string) {
     'Neither steps nor a hidden recording load the player'
   );
   await landing.getByRole('tab', { name: 'Recording' }).click();
+  const heroRecording = terminal(landing, 'Recording');
+  await heroRecording.scrollIntoViewIfNeeded();
   await reaches(landing, 'Recording', 'playing');
-  assert.equal(await heroHeight(), terminalHeight, 'So has a recording');
+  assert.equal(
+    (await heroRecording.boundingBox())!.height,
+    24 * 16,
+    'A recording reserves its own fixed pane'
+  );
   assert.ok(loaded(urls).length > 0, 'An opened recording loads the player');
   await reaches(landing, 'Recording', 'ended');
   await landing

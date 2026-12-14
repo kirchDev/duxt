@@ -15,6 +15,7 @@ import {
   captureLabel,
   issueFields,
   listedWebsite,
+  recaptureRequested,
   packageDeclaration,
   removeLabel,
   submissionEntry,
@@ -201,6 +202,9 @@ async function proposeIssue(issue: NonNullable<Event['issue']>): Promise<Plan> {
           : undefined;
     if (repoPath && !repository)
       throw new Error('A repository path requires a repository.');
+    const recapture = !moved && recaptureRequested(fields);
+    if (recapture && !fromOperator)
+      throw new Error('Only an entry operator can request a new preview.');
     const operatorInput = fields.get('Additional operators');
     if (operatorInput && !fromOperator)
       throw new Error('Only an entry operator can add operators.');
@@ -268,11 +272,18 @@ async function proposeIssue(issue: NonNullable<Event['issue']>): Promise<Plan> {
       const { packages } = await inspectSite(proofFor(entry), proofSources);
       entry.packages = packages;
     }
-    if (!moved && json(entry) === json(old))
+    if (!moved && !recapture && json(entry) === json(old))
       throw new Error('The request does not change the entry.');
     return {
       proposals: [
-        { website, entry, old, capture: moved, issue: issue.number, note }
+        {
+          website,
+          entry,
+          old,
+          capture: moved || recapture,
+          issue: issue.number,
+          note
+        }
       ]
     };
   } catch (error) {
