@@ -13,6 +13,9 @@
         "no": "Nein",
         "thanks": "Vielen Dank."
       },
+      "diagram": {
+        "zoom": "Diagramm vergrößern"
+      },
       "image": {
         "close": "Bildansicht schließen",
         "original": "Original in neuem Tab öffnen",

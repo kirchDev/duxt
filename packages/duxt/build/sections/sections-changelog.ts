@@ -270,6 +270,7 @@ function parseChangelog(
   }
 
   reportNearMisses(headings, starts, context);
+  const displaced = displacedTitles(headings, starts);
   const releases: Release[] = starts.map(({ line, ...parsed }, index) => {
     const end = starts[index + 1]?.line ?? lines.length;
 
@@ -278,7 +279,9 @@ function parseChangelog(
       date:
         parsed.date ??
         (parsed.releaseDateLabel && parseDate?.(parsed.releaseDateLabel)),
-      body: lines.slice(line + 1, end)
+      body: lines
+        .slice(line + 1, end)
+        .filter((_, offset) => !displaced.has(line + 1 + offset))
     };
   });
 
@@ -777,6 +780,41 @@ function withoutTitle(lines: string[]): string[] {
   if (title === undefined) return lines;
 
   return [...lines.slice(0, title), ...lines.slice(title + 1)];
+}
+
+/**
+ * The file's own title, pushed below the releases a tool prepended above it.
+ *
+ * A tool that prepends its sections to the file as it found it — bumpthis
+ * does — leaves the old `# Changelog` between its newest release and the
+ * first one the previous tool wrote. Read in place, that title is the last
+ * line of the newest release, and its page draws a second `<h1>`. It is the
+ * title rather than content when it is a level-1 heading that is no release,
+ * comes after a release, and is followed by a release with nothing but blank
+ * lines between: a release's own text never ends on a bare `#` heading.
+ */
+function displacedTitles(
+  headings: { line: number; level: number; text: string }[],
+  starts: { line: number }[]
+): Set<number> {
+  const first = starts[0]?.line;
+  const releaseLines = new Set(starts.map((start) => start.line));
+  const lines = new Set<number>();
+  if (first === undefined) return lines;
+
+  headings.forEach((heading, position) => {
+    const next = headings[position + 1];
+    if (
+      heading.level === 1 &&
+      heading.line > first &&
+      !releaseLines.has(heading.line) &&
+      next !== undefined &&
+      releaseLines.has(next.line)
+    )
+      lines.add(heading.line);
+  });
+
+  return lines;
 }
 
 /**
