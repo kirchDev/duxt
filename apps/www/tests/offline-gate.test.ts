@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 import {
   changedOfflinePaths,
+  ciGatePlan,
   OFFLINE_BASE,
   offlineGatePlan,
   OFFLINE_EXCLUSIONS,
@@ -44,6 +45,93 @@ it('skips unrelated tasks with reasons for a policy-only change', () => {
   );
 });
 
+it('selects only the affected tasks for a change to an unrelated workflow', () => {
+  const plan = ciGatePlan(['.github/workflows/release.yml']);
+  expect(Object.keys(plan).toSorted()).toEqual(chained.toSorted());
+  expect(
+    Object.keys(plan)
+      .filter((task) => plan[task])
+      .toSorted()
+  ).toEqual(['check:security', 'format', 'test']);
+});
+
+it.each([
+  '.github/workflows/ci.yml',
+  'scripts/ci-tasks.sh',
+  'scripts/offline-gate.ts',
+  'scripts/ci-plan.ts'
+])('runs the complete CI chain when %s changes', (path) => {
+  const plan = ciGatePlan([path]);
+  expect(chained.filter((task) => plan[task])).toEqual(chained);
+});
+
+it.each([
+  ['standalone unit test', ['packages/duxt/tests/path.test.ts'], []],
+  [
+    'site documentation',
+    ['docs/index.md'],
+    [
+      'build:app',
+      'check:a11y',
+      'check:seo',
+      'check:images',
+      'check:keyboard',
+      'check:overflow',
+      'check:interactive',
+      'check:extensions',
+      'check:wiki',
+      'check:wikilinks',
+      'check:infobox'
+    ]
+  ],
+  [
+    'site fixture',
+    ['apps/www/fixtures/wiki-fixture/docs/target.md'],
+    [
+      'build:app',
+      'check:a11y',
+      'check:seo',
+      'check:images',
+      'check:keyboard',
+      'check:overflow',
+      'check:interactive',
+      'check:extensions',
+      'check:wiki',
+      'check:wikilinks',
+      'check:infobox'
+    ]
+  ],
+  [
+    'mixed checks',
+    [
+      'apps/www/scripts/check-keyboard.ts',
+      'packages/duxt/scripts/static-export-fixture/docs/index.md'
+    ],
+    ['build:app', 'check:keyboard', 'check:static-export']
+  ],
+  [
+    'shared site check helper',
+    ['apps/www/scripts/staged-content-pack.ts'],
+    ['build:app', 'check:extensions', 'check:wikilinks']
+  ],
+  [
+    'shared consumer helper',
+    ['packages/duxt/scripts/consumer-site.ts'],
+    ['check:consumer', 'check:static-export']
+  ]
+])(
+  'selects the CI-only work affected by a %s',
+  (_scenario, paths, expected) => {
+    const plan = ciGatePlan(paths);
+    expect(plan['check:security']).toBe(true);
+    expect(
+      Object.keys(OFFLINE_EXCLUSIONS)
+        .filter((task) => task !== 'check:security' && plan[task])
+        .toSorted()
+    ).toEqual(expected.toSorted());
+  }
+);
+
 it.each([
   '.babelrc',
   'review-example.json5',
@@ -71,6 +159,80 @@ function gitFixture(root: string) {
   git('init', '--quiet', '--template=');
   return { env, git };
 }
+
+it('plans from the event revisions, counting both sides of a rename and a deletion', () => {
+  const root = mkdtempSync(join(tmpdir(), 'duxt-ci-diff-'));
+  try {
+    const { env, git } = gitFixture(root);
+    const commit = (message: string) => {
+      git('add', '-A');
+      git(
+        '-c',
+        'user.name=CI fixture',
+        '-c',
+        'user.email=ci@example.com',
+        'commit',
+        '-m',
+        message
+      );
+      return git('rev-parse', 'HEAD').toString().trim();
+    };
+    const headDir = 'apps/www/scripts';
+    mkdirSync(join(root, headDir), { recursive: true });
+    writeFileSync(join(root, headDir, 'check-images.ts'), 'export {};\n');
+    writeFileSync(join(root, headDir, 'check-seo.ts'), 'export {};\n');
+    const fork = commit('common revision');
+    mkdirSync(join(root, 'docs'));
+    writeFileSync(join(root, 'docs/index.md'), '# Base-only change\n');
+    const base = commit('advance base');
+    git('switch', '--detach', fork);
+    git('mv', `${headDir}/check-images.ts`, `${headDir}/check-keyboard.ts`);
+    git('rm', `${headDir}/check-seo.ts`);
+    const head = commit('change the checks');
+    git('switch', '--detach', base);
+
+    const plan = (target: string, from = base, to = head) =>
+      JSON.parse(
+        execFileSync(
+          process.execPath,
+          [
+            fileURLToPath(
+              new URL('../../../scripts/ci-plan.ts', import.meta.url)
+            ),
+            target,
+            from,
+            to
+          ],
+          { cwd: root, env, encoding: 'utf8' }
+        )
+      ) as Record<string, boolean>;
+    const selected = plan('dev');
+    expect(
+      Object.keys(OFFLINE_EXCLUSIONS)
+        .filter((task) => selected[task])
+        .toSorted()
+    ).toEqual([
+      'build:app',
+      'check:images',
+      'check:keyboard',
+      'check:security',
+      'check:seo'
+    ]);
+    for (const full of [
+      plan('main'),
+      plan('dev', '0'.repeat(40)),
+      plan('dev', base, base)
+    ]) {
+      expect(
+        Object.keys(full)
+          .filter((task) => full[task])
+          .toSorted()
+      ).toEqual(chained.toSorted());
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 it('selects tasks from changes since dev, including a deletion and an untracked file', () => {
   const root = mkdtempSync(join(tmpdir(), 'duxt-offline-diff-'));
