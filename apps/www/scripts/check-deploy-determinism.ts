@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, renameSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,6 +26,17 @@ function build() {
     },
     stdio: 'inherit'
   });
+  const wikiPayload = JSON.parse(
+    readFileSync(
+      join(output, 'public/demo/wiki/lumen-harbour/_payload.json'),
+      'utf8'
+    )
+  ) as [{ data: number }, ...unknown[]];
+  const data = wikiPayload[wikiPayload[0].data] as Record<string, number>;
+  const navigation =
+    wikiPayload[data['duxt-navigation-docs_demo_wiki-docs_demo_wiki-']!];
+  if (!Array.isArray(navigation) || !navigation.length)
+    throw new Error('The rendered wiki payload is missing its navigation');
 }
 
 try {
