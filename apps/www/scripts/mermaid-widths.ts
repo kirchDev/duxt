@@ -55,3 +55,25 @@ export async function checkMermaidWidths(page: Page) {
     `Narrow diagram must be centered: ${JSON.stringify(narrow)}`
   );
 }
+
+/**
+ * A diagram opens into the same viewer as an image, larger than the column it
+ * was fitted to, and Escape closes it. Measured against the diagram's own
+ * in-page width, so a viewer that opened at column size fails.
+ */
+export async function checkMermaidViewer(page: Page) {
+  const svg = page
+    .locator('[data-diagram-demo] svg[aria-roledescription]')
+    .filter({ hasText: 'CUSTOMER_ACCOUNT' });
+  const inPage = (await svg.boundingBox())?.width ?? 0;
+  await svg.locator('xpath=ancestor::button[1]').click();
+  const viewed = page.locator('[role="dialog"] [data-viewer-image] svg');
+  await viewed.waitFor();
+  const inViewer = (await viewed.boundingBox())?.width ?? 0;
+  assert.ok(
+    inPage > 0 && inViewer > inPage * 1.2,
+    `The viewer must show the diagram larger than the page: ${JSON.stringify({ inPage, inViewer })}`
+  );
+  await page.keyboard.press('Escape');
+  await viewed.waitFor({ state: 'detached' });
+}
