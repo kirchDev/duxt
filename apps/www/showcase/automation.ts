@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { captureWebsite } from './capture.ts';
+import { committedJson } from './committed-json.ts';
 import {
   captureRequest,
   folderForWebsite,
@@ -457,10 +458,14 @@ async function createDraft(proposal: Proposal) {
     );
   }
   if (entry) {
-    additions.push(addition(paths(entry.website).entry, json(entry)));
+    const entryPath = paths(entry.website).entry;
+    additions.push(addition(entryPath, await committedJson(entryPath, entry)));
     if (capture)
       additions.push(
-        addition(captureRequest, json({ website: entry.website }))
+        addition(
+          captureRequest,
+          await committedJson(captureRequest, { website: entry.website })
+        )
       );
   }
 
