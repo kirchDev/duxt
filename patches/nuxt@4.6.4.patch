@@ -43,3 +43,20 @@ diff --git a/dist/runtime/server/renderer/payload.js b/dist/runtime/server/rende
  	if (opts.src) {
  		const escapedSrc = escapeJsString(opts.src);
  		const singleAppPayload = `import p from "${escapedSrc}";window.__NUXT__={...p,...(${nuxtData})}`;
+diff --git a/dist/runtime/server/renderer/index.js b/dist/runtime/server/renderer/index.js
+--- a/dist/runtime/server/renderer/index.js
++++ b/dist/runtime/server/renderer/index.js
+@@ -323,6 +323,13 @@
+ 	const hints = [];
+ 	for (const l of getPreloadLinks(ssrContext, renderer.rendererContext, dependencyOptions)) if (!excludeHrefs.has(l.href)) hints.push(l);
+ 	for (const l of getPrefetchLinks(ssrContext, renderer.rendererContext, dependencyOptions)) if (!excludeHrefs.has(l.href)) hints.push(l);
++	if (import.meta.prerender && process.env.NITRO_PRESET?.startsWith("cloudflare")) {
++		const entryHrefs = new Set(getPreloadLinks({}, renderer.rendererContext, dependencyOptions).map((link) => link.href));
++		const isRouteModule = (link) => link.rel === "modulepreload" && !entryHrefs.has(link.href);
++		const modules = hints.filter(isRouteModule).sort((a, b) => a.href < b.href ? -1 : a.href > b.href ? 1 : 0);
++		let index = 0;
++		for (let i = 0; i < hints.length; i++) if (isRouteModule(hints[i])) hints[i] = modules[index++];
++	}
+ 	if (hints.length) ssrContext.head.push({ link: hints });
+ 	if (!NO_SCRIPTS) ssrContext.head.push({ script: _PAYLOAD_INLINE ? NUXT_JSON_PAYLOADS ? renderPayloadJsonScript({
+ 		ssrContext,

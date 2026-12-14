@@ -290,6 +290,7 @@ const determinismRoutes = determinismDir
       ),
       '/0.15.x/discovery/ai',
       '/0.12.x/reference/devtools',
+      '/0.12.x/reference/components/controls/duxt-locale',
       '/de-DE/0.5.x',
       '/main/writing/pages',
       '/de-DE/main/writing/pages',
