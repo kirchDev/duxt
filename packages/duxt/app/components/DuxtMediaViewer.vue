@@ -245,7 +245,7 @@ const zoomButton =
 /** What the slot binds to each element that is the picture. */
 const media = computed(() => ({
   'data-viewer-image': '',
-  draggable: 'false',
+  draggable: false,
   class: [
     'm-auto rounded-lg shadow-2xl ring-1 ring-white/10 select-none',
     dragging.value
