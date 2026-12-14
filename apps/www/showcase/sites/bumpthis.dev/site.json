@@ -1,0 +1,19 @@
+{
+  "name": "bumpthis",
+  "website": "https://bumpthis.dev",
+  "description": "bumpthis reads Conventional Commits to predict the next version, explain the bump and publish your release.",
+  "category": "cli",
+  "official": true,
+  "repository": {
+    "name": "kirchDev/bumpthis",
+    "path": "apps/www"
+  },
+  "packages": [],
+  "operators": ["tituskirch"],
+  "verified": {
+    "duxt": "repository",
+    "operator": "repository-permission",
+    "at": "2026-12-13"
+  },
+  "added": "2026-12-13"
+}
