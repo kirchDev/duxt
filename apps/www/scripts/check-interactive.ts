@@ -14,7 +14,7 @@ import { checkHeaderVersion } from './header-version.ts';
 import { checkReleasePages } from './release-pages.ts';
 import { checkSinceBadges } from './since-badges.ts';
 import { checkPostHog } from './posthog.ts';
-import { checkMermaidWidths } from './mermaid-widths.ts';
+import { checkMermaidViewer, checkMermaidWidths } from './mermaid-widths.ts';
 
 const executablePath = browserPath();
 if (!executablePath) throw new Error(missingBrowser('check:interactive'));
@@ -296,6 +296,16 @@ async function navigation(browser: Browser) {
   assert.ok(
     firstBand >= 1200,
     `The first landing band starts below the viewport: ${firstBand}px`
+  );
+  const demo = await page
+    .locator('[aria-labelledby="duxt-demo"] [data-duxt-window]')
+    .boundingBox();
+  assert.ok(
+    demo &&
+      demo.y >= 1200 * 0.55 &&
+      demo.y <= 1200 * 0.7 &&
+      demo.y + demo.height > 1200,
+    `The browser window starts in the lower part of the hero and extends below the viewport: ${JSON.stringify(demo)}`
   );
   assert.equal(contained.mode, 'contained');
   assert.ok(contained.bands > 0, 'the landing page draws its bands');
@@ -1070,6 +1080,7 @@ async function components(browser: Browser, apiOrigin: string) {
     .evaluateAll((nodes) => nodes.map((node) => node.id));
   assert.equal(new Set(ids).size, 3);
   await checkMermaidWidths(page);
+  await checkMermaidViewer(page);
   const diagram = page.locator('[data-reactive-diagram]');
   await page.locator('#diagram-source').fill('graph TD; Changed --> New');
   await diagram.locator('svg').filter({ hasText: 'Changed' }).waitFor();
@@ -1088,7 +1099,7 @@ async function components(browser: Browser, apiOrigin: string) {
   assert.equal(await diagram.locator('svg').count(), 0);
   assert.match((await diagram.textContent()) ?? '', /invalid diagram syntax/);
   console.log(
-    'Mermaid: multiple instances, reactive source, overlapping themes, mathematical labels and authored error fallback passed.'
+    'Mermaid: multiple instances, the viewer, reactive source, overlapping themes, mathematical labels and authored error fallback passed.'
   );
 
   // SYNCED TABS. What a group shows is read off the markup a reader sees —
