@@ -1,14 +1,10 @@
 <script setup lang="ts">
-import type { publishedShowcase } from '../../showcase/entries';
-import { showcasePreview } from '../utils/showcase-preview';
+import entries from '#build/duxt-gallery-entries.mjs';
 
 const { locale } = useI18n();
-const sites = useAppConfig().wwwShowcase as ReturnType<
-  typeof publishedShowcase
->;
 const newest = computed(() => {
   const collator = new Intl.Collator(locale.value);
-  return sites
+  return entries
     .toSorted(
       (left, right) =>
         right.added.localeCompare(left.added) ||
@@ -20,14 +16,14 @@ const newest = computed(() => {
 
 <template>
   <ul class="grid gap-4 sm:grid-cols-3">
-    <li v-for="site in newest" :key="site.website" class="min-w-0">
+    <li v-for="site in newest" :key="site.id" class="min-w-0">
       <NuxtLink
         :to="site.website"
         external
         class="group block overflow-hidden rounded-xl border bg-card hover:border-foreground/30"
       >
         <img
-          :src="showcasePreview(site.preview)"
+          :src="site.preview"
           alt=""
           loading="lazy"
           decoding="async"

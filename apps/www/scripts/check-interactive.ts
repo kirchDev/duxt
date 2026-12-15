@@ -95,7 +95,8 @@ try {
     components(browser, apiOrigin),
     checkPostHog(browser, origin),
     checkConsent(browser, origin),
-    checkLanding(browser)
+    checkLanding(browser),
+    checkLandingShowcase(browser)
   ]);
 } catch (error) {
   for (const builtServer of [server, docsServer]) {
@@ -110,6 +111,46 @@ try {
     await Promise.all([server.stop(), docsServer?.stop()]);
     api.closeAllConnections();
     await new Promise<void>((resolve) => api.close(() => resolve()));
+  }
+}
+
+async function checkLandingShowcase(browser: Browser) {
+  const page = await browser.newPage();
+  try {
+    await page.goto(`${origin}/de-DE`);
+    await hydrated(page);
+    const strip = page.getByRole('region', { name: 'Mit duxt gebaut' });
+    const cards = strip.getByRole('listitem').getByRole('link');
+    await cards.first().waitFor();
+    const shown = await cards.evaluateAll((links) =>
+      links.map((link) => ({
+        href: link.getAttribute('href'),
+        preview: link.querySelector('img')?.getAttribute('src')
+      }))
+    );
+    assert.equal(shown.length, 3, 'The strip shows three published sites');
+    assert.ok(
+      shown.every(({ preview }) => preview),
+      'Each site has a capture'
+    );
+
+    await strip.getByRole('link', { name: 'Zur Showcase-Übersicht' }).click();
+    await page.waitForURL(`${origin}/de-DE/showcase`);
+    const galleryCards = page.locator('a.showcase-site');
+    await galleryCards.nth(2).waitFor();
+    const newest = await galleryCards.evaluateAll((links) =>
+      links.slice(0, 3).map((link) => ({
+        href: link.getAttribute('href'),
+        preview: link.querySelector('img')?.getAttribute('src')
+      }))
+    );
+    assert.deepEqual(
+      shown,
+      newest,
+      'The strip uses the newest gallery captures'
+    );
+  } finally {
+    await page.close();
   }
 }
 

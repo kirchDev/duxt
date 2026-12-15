@@ -1,4 +1,5 @@
 {
+  "kind": "website",
   "name": "bumpthis",
   "website": "https://bumpthis.dev",
   "description": "bumpthis reads Conventional Commits to predict the next version, explain the bump and publish your release.",
