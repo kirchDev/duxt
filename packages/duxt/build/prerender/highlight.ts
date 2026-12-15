@@ -10,8 +10,9 @@ const context = globalThis as typeof globalThis & {
 
 export function setupPrerenderHighlight(nuxt: Nuxt) {
   const content = nuxt.options.content;
-  const highlight = content?.build?.markdown?.highlight;
-  if (!content || !highlight || !highlight.langs?.length) return;
+  if (!content) return;
+  const highlight = content.build?.markdown?.highlight;
+  if (!highlight || !highlight.langs?.length) return;
 
   const languages = highlight.langs.flatMap((language): LanguageInput[] => {
     if (typeof language !== 'string') return [language];
@@ -32,6 +33,7 @@ export function setupPrerenderHighlight(nuxt: Nuxt) {
 
   // Content's ordinary parse cache may contain tokens from lazy grammar loads.
   const database = content._localDatabase ?? { type: 'sqlite' as const };
+  if (database.type !== 'sqlite') return;
   const filename = database.filename ?? '.data/content/contents.sqlite';
   if (filename === ':memory:') return;
   content._localDatabase = { ...database, filename: `${filename}.prerender` };
