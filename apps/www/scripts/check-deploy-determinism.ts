@@ -5,6 +5,7 @@ import { mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { JSDOM } from 'jsdom';
 
 const root = mkdtempSync(join(tmpdir(), 'duxt-deploy-determinism-'));
 const cwd = fileURLToPath(new URL('../', import.meta.url));
@@ -87,11 +88,9 @@ function build() {
       join(output, 'public', route, 'index.html'),
       'utf8'
     );
-    const sample = html
-      .match(
-        /<div class="duxt-code-body duxt-code-body-sm[^"\n]*"[^>]*>\s*<pre\b.*?<\/pre>/s
-      )?.[0]
-      ?.replace(/<[^>]+>/g, '');
+    const sample = JSDOM.fragment(html).querySelector(
+      'div.duxt-code-body.duxt-code-body-sm > pre'
+    )?.textContent;
     if (!sample?.includes(expected))
       throw new Error(`The rendered request sample for /${route} is incorrect`);
   }
