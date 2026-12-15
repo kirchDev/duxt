@@ -83,6 +83,23 @@ const version = (() => {
  * the ordinary Node server. `pnpm --filter www deploy` sets the variable.
  */
 const cloudflare = (process.env.NITRO_PRESET ?? '').startsWith('cloudflare');
+
+/**
+ * PostHog on the deployed site, behind the consent banner.
+ *
+ * The project key comes from the build environment (`DUXT_POSTHOG_KEY`, a
+ * repository variable in the deploy workflow), never from the source: a fork
+ * or a local Workers build has none, and without a key the layer loads
+ * nothing and the banner has no service to ask about. The key is public by
+ * design, so a variable is enough; it only lives outside the source so that
+ * no other build sends events to duxt.app's project. `apps/demo` uses the same
+ * project.
+ */
+const siteAnalytics = {
+  key: process.env.DUXT_POSTHOG_KEY || undefined,
+  region: 'eu',
+  mode: 'consent'
+} as const;
 const determinismDir = cloudflare
   ? process.env.DUXT_DEPLOY_DETERMINISM_DIR
   : undefined;
@@ -326,7 +343,11 @@ export default defineNuxtConfig({
     // automatically, including entries omitted from extends. Both Content's
     // loader and the runtime app config read only this selected source layer.
     ...(cloudflare
-      ? ['./site-layers/site-content']
+      ? [
+          './site-layers/site-content',
+          '@kirchdev/duxt-posthog',
+          '@kirchdev/duxt-consent'
+        ]
       : [
           './site-layers/check-content',
           '@kirchdev/duxt-api-reference',
@@ -371,7 +392,10 @@ export default defineNuxtConfig({
     : {}),
   compatibilityDate: '2026-09-02',
 
-  appConfig: { duxt: { version }, gallery: showcaseGallery },
+  appConfig: {
+    duxt: { version, ...(cloudflare ? { posthog: siteAnalytics } : {}) },
+    gallery: showcaseGallery
+  },
   ...(devCi ? { sourcemap: { client: false, server: false } } : {}),
 
   /**

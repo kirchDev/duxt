@@ -542,6 +542,10 @@ export default defineAppConfig({
         ]
       }
     ],
-    sections: [{ label: 'Docs', to: '/docs', icon: 'lucide:book-open-text' }]
+    sections: [{ label: 'Docs', to: '/docs', icon: 'lucide:book-open-text' }],
+    legal: {
+      imprint: 'https://kirch.dev/impressum',
+      privacyPolicy: 'https://kirch.dev/datenschutz'
+    }
   }
 });
