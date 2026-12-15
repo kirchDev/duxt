@@ -220,7 +220,7 @@ export async function checkTerminals(browser: Browser, origin: string) {
       `The ${size} transcript fits on the first render`
     );
     const band = stillLanding.getByRole('heading', {
-      name: 'One line, and the folder is a site',
+      name: 'Set up duxt',
       exact: true
     });
     assert.ok(

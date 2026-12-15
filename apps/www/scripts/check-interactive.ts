@@ -400,18 +400,13 @@ async function navigation(browser: Browser) {
     }));
   };
   const contained = await landingWidth('');
-  const featuresTitle = page.locator('h2#duxt-features');
-  assert.equal(
-    await featuresTitle.textContent(),
-    'What duxt brings to your docs'
-  );
-  assert.ok(
-    (await featuresTitle.boundingBox())!.height > 1,
-    'The configured features heading is visible above the cards'
-  );
+  assert.equal(await page.locator('#duxt-features').count(), 0);
+  await page
+    .getByRole('heading', { name: 'Highlights', exact: true })
+    .waitFor();
   const firstBand = await page
     .getByRole('heading', {
-      name: 'One line, and the folder is a site',
+      name: 'Set up duxt',
       exact: true
     })
     .evaluate(
@@ -442,6 +437,11 @@ async function navigation(browser: Browser) {
     `the landing footer keeps the container width, rule included: ${JSON.stringify(contained)}`
   );
   const wide = await landingWidth('?fixture-landing=wide');
+  const featureGrid = page.getByRole('region', { name: 'Fixture features' });
+  await featureGrid
+    .getByRole('heading', { name: 'Fixture features' })
+    .waitFor();
+  await featureGrid.getByText('Fixture feature', { exact: true }).waitFor();
   assert.equal(wide.mode, 'wide');
   assert.ok(
     wide.widest > 2400,
@@ -1153,8 +1153,9 @@ async function navigation(browser: Browser) {
 async function checkPendingLiveWindow(browser: Browser) {
   const page = await browser.newPage();
   const release = Promise.withResolvers<void>();
+  const demo = '/demo/v2.x/versions';
   try {
-    await page.route('**/getting-started/installation', async (route) => {
+    await page.route(`**${demo}`, async (route) => {
       await release.promise;
       await route.continue();
     });
@@ -1166,7 +1167,7 @@ async function checkPendingLiveWindow(browser: Browser) {
     const iframe = preview.locator('iframe');
     await iframe.waitFor({ state: 'attached' });
     const previewPath = await iframe.getAttribute('src');
-    assert.ok(previewPath?.endsWith('/getting-started/installation'));
+    assert.ok(previewPath?.endsWith(demo));
     assert.equal(
       await iframe.evaluate(
         (frame: HTMLIFrameElement) => frame.contentWindow?.location.href
