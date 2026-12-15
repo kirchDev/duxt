@@ -1,4 +1,5 @@
 {
+  "kind": "website",
   "name": "duxt",
   "website": "https://duxt.app",
   "description": "Versioned documentation, OpenAPI and Terraform references, and a wiki built with duxt.",
@@ -7,11 +8,13 @@
   "repository": { "name": "kirchDev/duxt", "path": "apps/www" },
   "packages": [
     "@kirchdev/duxt-api-reference",
+    "@kirchdev/duxt-gallery",
     "@kirchdev/duxt-tfplugindocs",
     "@kirchdev/duxt-wiki"
   ],
   "declaredPackages": [
     "@kirchdev/duxt-api-reference",
+    "@kirchdev/duxt-gallery",
     "@kirchdev/duxt-tfplugindocs",
     "@kirchdev/duxt-wiki"
   ],

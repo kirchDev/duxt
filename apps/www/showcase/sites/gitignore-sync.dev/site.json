@@ -1,4 +1,5 @@
 {
+  "kind": "website",
   "name": "gitignore-sync",
   "website": "https://gitignore-sync.dev",
   "description": "gitignore-sync looks after one region of the file and updates it whenever you run it. Every line you wrote yourself stays.",
