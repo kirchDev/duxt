@@ -55,6 +55,7 @@ it.each([
         join(root, 'nuxt.config.ts'),
         `export default defineNuxtConfig(${JSON.stringify({
           modules: [join(layer, 'modules/config.ts')],
+          experimental: { chromeDevtoolsProjectSettings: false },
           ...(input === 'nuxt.config.ts' ? { appConfig: config } : {})
         })})`
       );

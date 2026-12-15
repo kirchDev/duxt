@@ -206,7 +206,7 @@ const requestUrl = useRequestURL({
 });
 
 const href = computed(
-  () => location.value?.href ?? `${requestUrl.origin}${target.value}`
+  () => location.value?.href ?? new URL(target.value, requestUrl.origin).href
 );
 
 /** The frame's current page, falling back to the one it was pointed at. */

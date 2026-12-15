@@ -27,7 +27,11 @@ const shell = (page: Page) =>
     };
   });
 
-export async function checkReleasePages(page: Page, origin: string) {
+export async function checkReleasePages(
+  page: Page,
+  origin: string,
+  demoOrigin: string
+) {
   const none = { source: false, contents: false, aside: false, control: false };
   const all = { source: true, contents: true, aside: true, control: true };
   const mismatches: string[] = [];
@@ -45,7 +49,10 @@ export async function checkReleasePages(page: Page, origin: string) {
     ['/demo/changelog-flat', all],
     ['/getting-started/installation', all]
   ] as const) {
-    const response = await page.goto(`${origin}${path}`);
+    const host = path.startsWith('/demo/') ? demoOrigin : origin;
+    const response = await page.goto(
+      `${host}${path.replace(/^\/demo\//, '/')}`
+    );
     assert.equal(response?.status(), 200, `${path} serves`);
     await hydrated(page);
     assert.deepEqual(await shell(page), expected, `The shell of ${path}`);
@@ -54,17 +61,17 @@ export async function checkReleasePages(page: Page, origin: string) {
   // The date and the diff, in the header and in the reader's language. The
   // server sends them, so they are there without JavaScript.
   for (const [path, released, compare] of [
-    ['/demo/changelog/v0.5.0', 'Released on 8 Sept 2026', 'Compare changes'],
+    ['/changelog/v0.5.0', 'Released on 8 Sept 2026', 'Compare changes'],
     [
-      '/de-DE/demo/changelog/v0.5.0',
+      '/de-DE/changelog/v0.5.0',
       'Veröffentlicht am 08.09.2026',
       'Änderungen vergleichen'
     ]
   ] as const) {
-    const html = await (await fetch(`${origin}${path}`)).text();
+    const html = await (await fetch(`${demoOrigin}${path}`)).text();
     assert.ok(html.includes(released), `${path} is served with its date`);
 
-    await page.goto(`${origin}${path}`);
+    await page.goto(`${demoOrigin}${path}`);
     await hydrated(page);
     const facts = page.locator('main header:has(h1) [data-duxt-release]');
     const date = facts.locator('time');
@@ -85,14 +92,14 @@ export async function checkReleasePages(page: Page, origin: string) {
   }
 
   // The overview is no release, so it has neither.
-  await page.goto(`${origin}/demo/changelog`);
+  await page.goto(`${demoOrigin}/changelog`);
   assert.equal(await page.locator('[data-duxt-release]').count(), 0);
 
   // On a phone a release has no headings to follow, so it marks no outline
   // and the header shows no button for one; the sheet still opens on the
   // reader's scope.
   await page.setViewportSize({ width: 320, height: 800 });
-  await page.goto(`${origin}/demo/changelog/v0.5.0`);
+  await page.goto(`${demoOrigin}/changelog/v0.5.0`);
   await hydrated(page);
   assert.equal(await page.locator('[data-duxt-outline]').count(), 0);
   await page

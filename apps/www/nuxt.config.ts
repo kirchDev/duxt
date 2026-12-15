@@ -119,7 +119,7 @@ const adapter = process.env.DUXT_CONTENT_ADAPTER;
  * A verification lever, not a deployment setting: the Cloudflare branch ignores
  * it, because a deploy must crawl the whole site.
  *
- *     NITRO_PRESET=static DUXT_PRERENDER_ROUTES=/demo/images pnpm --filter www build
+ *     NITRO_PRESET=static DUXT_PRERENDER_ROUTES=/getting-started/installation pnpm --filter www build
  */
 const prerenderRoutes = (process.env.DUXT_PRERENDER_ROUTES ?? '')
   .split(',')
@@ -239,19 +239,6 @@ const ogImageCache = duxtOgImageBuildCache({
 
 // Consumes the layer exactly as a downstream repo does. Modules, the Content
 // driver and the theme all arrive with the extend.
-/**
- * THE DEMO AREA'S OLD URLS, redirected to where its parts live now.
- *
- * The Terraform provider reference used to be an area of its own at `/tf`, and
- * the demo's API reference and Bruno collection sat at `/demo/api` and
- * `/demo/collection`. All three are parts of `/demo` now, under the name of the
- * thing they render. `redirectFrom` cannot say this: none of these pages has
- * frontmatter this site writes — two are generated, one is another repository's.
- *
- * One rule per locale segment, because i18n puts the locale in front of the
- * path and a route rule matches the path as requested. The API reference is
- * versioned, so each version's segment moves too.
- */
 const ROUTE_LOCALES = [
   '',
   '/en-US',
@@ -261,29 +248,6 @@ const ROUTE_LOCALES = [
   '/pt-PT',
   '/pt-BR'
 ];
-const DEMO_MOVES: [string, string][] = [
-  ['/tf', '/demo/terraform'],
-  ['/demo/collection', '/demo/bruno'],
-  ...['', '/main', '/v2.x', '/v1.x'].map((version): [string, string] => [
-    `/demo${version}/api`,
-    `/demo${version}/openapi`
-  ])
-];
-const movedDemoRoutes = Object.fromEntries(
-  ROUTE_LOCALES.flatMap((locale) =>
-    DEMO_MOVES.flatMap(([from, to]) => [
-      [
-        `${locale}${from}`,
-        { redirect: { to: `${locale}${to}`, statusCode: 301 } }
-      ],
-      [
-        `${locale}${from}/**`,
-        { redirect: { to: `${locale}${to}/**`, statusCode: 301 } }
-      ]
-    ])
-  )
-);
-
 // The retired Guides section started with the multi-repository guide.
 const retiredGuideRoutes = Object.fromEntries(
   ROUTE_LOCALES.map((locale) => [
@@ -312,9 +276,7 @@ export default defineNuxtConfig({
   // exports map and files allowlist are exercised by the development site.
   extends: [
     '@kirchdev/duxt',
-    '@kirchdev/duxt-api-reference',
     '@kirchdev/duxt-gallery',
-    '@kirchdev/duxt-tfplugindocs',
     '@kirchdev/duxt-wiki',
     // Optional layers stay outside layers/: Nuxt discovers that directory
     // automatically, including entries omitted from extends. Both Content's
@@ -323,6 +285,7 @@ export default defineNuxtConfig({
       ? ['./site-layers/site-content']
       : [
           './site-layers/check-content',
+          '@kirchdev/duxt-api-reference',
           './fixtures/wiki-fixture',
           './fixtures/build-extension',
           '@kirchdev/duxt-posthog',
@@ -423,7 +386,7 @@ export default defineNuxtConfig({
    *
    * The short of it: documentation pages are files, and `llms.txt`,
    * `llms-full.txt`, `rss.xml`, every `…/page.md`, `/mcp` and
-   * `/demo/echo` are not — nor are `robots.txt`, `/mcp/deeplink`,
+   * the legacy demo redirects are handled on request, as are `robots.txt`, `/mcp/deeplink`,
    * `/mcp/badge.svg` and the sitemap's `nuxt-content-urls.json`. A page nobody
    * links to is served by the Worker and is still correct — just slower, and
    * that is the right failure.
@@ -433,8 +396,15 @@ export default defineNuxtConfig({
    * check rather than quietly joining this sentence.
    */
   routeRules: {
-    ...movedDemoRoutes,
     ...retiredGuideRoutes,
+    ...Object.fromEntries(
+      ROUTE_LOCALES.flatMap((locale) =>
+        ['/demo', '/demo/**', '/tf', '/tf/**'].map((path) => [
+          `${locale}${path}`,
+          { prerender: false }
+        ])
+      )
+    ),
     ...(cloudflare
       ? {
           '/**': { prerender: true }
@@ -494,16 +464,8 @@ export default defineNuxtConfig({
                * A BROKEN LINK COSTS ONE PAGE, NOT THE DEPLOY.
                *
                * Nuxt's default is to exit the build on the first prerender error,
-               * and crawling every link finds every dead one by construction: this
-               * site currently reaches `/demo/openapi/shipments` and its two
-               * operations — unversioned paths the versioned demo section links to
-               * and nothing serves — 42 times across the locales.
-               *
-               * That wants fixing where the links are generated, and it is not
-               * worth a documentation site that cannot ship until it is. Such a
-               * page is left to the Worker, which answers it exactly as it would
-               * have anyway. Every one of them is still printed, so the list does
-               * not go quiet.
+               * and crawling every link can discover historical broken links.
+               * Nitro reports those errors and continues rendering the remaining pages.
                */
               failOnError: false,
 

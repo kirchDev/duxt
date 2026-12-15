@@ -81,10 +81,12 @@ it('reads every source off this disk under the offline switch', async () => {
     },
     { path: 'docs', version: 'checkout', status: 'upcoming' }
   ]);
+  const { demoSources } = await import('../../demo/app/site-sources');
+  expect(remote(demoSources as Source[])).toEqual([]);
   expect(
-    offline.find((source) => source.slug === 'demo/terraform')
+    demoSources.find((source) => source.slug === 'terraform')
   ).toMatchObject({
-    path: 'apps/www/fixtures/offline-terraform/docs',
+    path: 'apps/demo/fixtures/offline-terraform/docs',
     flavor: 'tfplugindocs',
     name: 'Terraform Provider'
   });
@@ -112,10 +114,10 @@ it('downloads its editions and the provider reference without the switch', async
     expect(
       sources.map((source) => source.repo),
       JSON.stringify(env)
-    ).toEqual([
-      'kirchDev/duxt',
-      'kirchDev/duxt',
-      'kirchDev/terraform-provider-linear'
+    ).toEqual(['kirchDev/duxt', 'kirchDev/duxt']);
+    const { demoSources } = await import('../../demo/app/site-sources');
+    expect(remote(demoSources as Source[])).toMatchObject([
+      { repo: 'kirchDev/terraform-provider-linear', slug: 'terraform' }
     ]);
     const [releases, main] = sources;
     expect(releases!.rootLinks).toEqual(['/demo', '/demo/wiki']);

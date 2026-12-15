@@ -39,7 +39,7 @@ describe('the probes', () => {
     ).toEqual(['/does-not-exist-xyz', '/llms.txt', '/rss.xml']);
     expect(
       PROBES.filter((probe) => !probe.target).map((probe) => probe.route)
-    ).toEqual(['/demo/echo', '/writing/pages']);
+    ).toEqual(['/health', '/writing/pages']);
   });
 });
 
@@ -100,8 +100,8 @@ describe('report', () => {
   });
 
   it('gives the Worker control no target, however slow it is', () => {
-    const result = report(rounds({ '/demo/echo': [2.2, 2.1, 2.3] }));
-    const echo = result.rows.find((row) => row.route === '/demo/echo')!;
+    const result = report(rounds({ '/health': [2.2, 2.1, 2.3] }));
+    const echo = result.rows.find((row) => row.route === '/health')!;
 
     expect(echo.met).toBeUndefined();
     expect(result.confirmed).toBe(true);

@@ -3,7 +3,7 @@ title: Sprint mode
 description: A body-authored infobox with grouped facts and image zoom.
 ---
 
-::infobox{title="Sprint facts" image="/demo/screenshot.png" type="mode"}
+::infobox{title="Sprint facts" image="/fixture-assets/screenshot.png" type="mode"}
 
 :::infobox-row{label="Status" key="status"}
 **Available**

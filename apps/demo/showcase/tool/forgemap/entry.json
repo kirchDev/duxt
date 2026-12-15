@@ -1,0 +1,6 @@
+{
+  "kind": "tool",
+  "name": "Forgemap",
+  "description": "A CLI that renders a map of a software project.",
+  "added": "2026-12-15"
+}

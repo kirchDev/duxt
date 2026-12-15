@@ -5,6 +5,33 @@ export default defineAppConfig({
     sources: [
       ...siteSources,
       {
+        path: 'apps/www/fixtures/wiki-fixture/reference',
+        slug: 'fixture-reference',
+        name: 'Fixture reference',
+        history: false,
+        generated: [
+          {
+            type: 'openapi',
+            path: 'apps/demo/content/v3.yaml',
+            label: 'OpenAPI',
+            slug: 'openapi',
+            navigation: false,
+            versions: [
+              {
+                version: 'v3.x',
+                path: 'apps/demo/content/v3.yaml',
+                default: true
+              },
+              {
+                version: 'v1.x',
+                path: 'apps/demo/content/v1.yaml',
+                status: 'eol'
+              }
+            ]
+          }
+        ]
+      },
+      {
         path: 'apps/www/fixtures/wiki-fixture/docs',
         slug: 'wiki',
         pageType: 'article',

@@ -35,7 +35,7 @@ export const PROBES: readonly Probe[] = [
   { route: '/llms.txt', status: 200, target: true, what: 'the index' },
   { route: '/rss.xml', status: 200, target: true, what: 'the feed' },
   {
-    route: '/demo/echo',
+    route: '/health',
     status: 200,
     target: false,
     what: 'Worker control, reads no Content'

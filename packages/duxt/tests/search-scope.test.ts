@@ -76,14 +76,13 @@ it('selects the page resolver language chain for every chosen edition', () => {
   ).toEqual(['de', 'fr', 'en']);
 });
 
-it('includes the real www Terraform, API and release sources from getting-started', () => {
+it('includes the real www reference fixtures and release sources from getting-started', () => {
   const config = wwwSearchConfig();
   const sources = config.manifest;
   const current = sources.find((entry) => entry.collection === 'docs');
   const active = searchSources(sources, current, 'en-GB');
   const established = new Set([
-    'demo',
-    'demo/terraform',
+    'fixture-reference',
     'wiki',
     'page-types',
     'extension-fixture'
@@ -101,17 +100,13 @@ it('includes the real www Terraform, API and release sources from getting-starte
       '/wiki',
       '/page-types',
       '/extension-fixture',
-      '/demo',
-      '/demo/terraform',
+      '/fixture-reference',
       '/releases',
       '/extension-fixture/fixture-section',
       '/extension-fixture/inherited-layer-section',
       '/extension-fixture/release-urls',
       '/extension-fixture/shared-releases',
-      '/demo/openapi',
-      '/demo/bruno',
-      '/demo/changelog',
-      '/demo/changelog-flat',
+      '/fixture-reference/openapi',
       ...additional
     ].sort()
   );
