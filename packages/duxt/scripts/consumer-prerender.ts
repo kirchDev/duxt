@@ -49,10 +49,26 @@ export function checkConsumerPrerender() {
       join(site, 'docs/guide.md'),
       '---\ntitle: Guide\n---\n\nThe guide content.\n\n[Crawl-only entry](/catalog/linked.json)\n\n[Retired entry](/catalog/retired.json)\n'
     );
+    for (const [folder, title] of [
+      ['docs/de-DE', 'Anleitung'],
+      ['legacy', 'Legacy guide'],
+      ['legacy/de-DE', 'Ältere Anleitung']
+    ]) {
+      mkdirSync(join(site, folder), { recursive: true });
+      writeFileSync(
+        join(site, folder, 'guide.md'),
+        `---\ntitle: ${title}\n---\n`
+      );
+    }
     mkdirSync(join(site, 'app'));
     writeFileSync(
       join(site, 'app/app.config.ts'),
-      "export default defineAppConfig({ duxt: { locales: ['en-GB', 'de-DE'], sources: [{ path: 'docs', history: false }] } });\n"
+      `const locales = ['en-GB', 'de-DE'];
+const origin = { repo: 'example/fixture' };
+export default defineAppConfig({ duxt: { locales, sources: [
+  { path: 'docs', version: 'main', origin, locales, history: false },
+  { path: 'legacy', version: 'v1', origin, locales, history: false }
+] } });\n`
     );
     writeFileSync(
       join(site, 'pin-prerendered-at.server.ts'),
@@ -83,8 +99,13 @@ export default defineNuxtConfig({
   ogImage: { enabled: false },
   sitemap: { credits: false },
   ...(buildId ? { buildId, runtimeConfig: { app: { buildId } }, plugins: ['./pin-prerendered-at.server.ts'] } : {}),
-  nitro: { prerender: { crawlLinks: true, failOnError: false, routes: ['/', '/guide', '/sitemap.xml'] } },
+  nitro: { prerender: { concurrency: 1, crawlLinks: true, failOnError: false, routes: ['/', '/guide', '/sitemap.xml', '/v1/guide', '/de-DE/v1/guide'] } },
   hooks: {
+    'modules:done'() {
+      // Use local copies of the branch and tag without downloading a remote.
+      for (const source of useNuxt().options.appConfig.duxt.resolvedSources)
+        source.refKind = source.version === 'v1' ? 'tag' : 'branch';
+    },
     'prerender:routes': ({ routes }) => routes.add('/catalog/entry'),
     'nitro:build:before'() {
       if (!snapshot) return;
@@ -117,6 +138,21 @@ export default defineNuxtConfig({
     const output = join(site, '.output');
     const ordinary = consumer.nuxt(['build'], { NUXT_TELEMETRY_DISABLED: '1' });
     assert.equal(ordinary.status, 0, ordinary.output);
+    for (const [page, file] of [
+      ['v1/guide', 'guide.md'],
+      ['de-DE/v1/guide', 'de-DE/guide.md']
+    ]) {
+      const html = readFileSync(
+        join(output, 'public', page, 'index.html'),
+        'utf8'
+      );
+      assert(
+        html.includes(
+          `https://github.com/example/fixture/edit/main/docs/${file}`
+        ),
+        `the edit link on /${page} points to its own language on main`
+      );
+    }
     assert.match(ordinary.output, /\/catalog\/retired\.json[^\n]*\n[^\n]*404/);
     assert(!existsSync(join(output, 'public/catalog/retired.json')));
     assert(
