@@ -47,17 +47,24 @@ export function checkConsumerPrerender() {
     );
     writeFileSync(
       join(site, 'docs/guide.md'),
-      '---\ntitle: Guide\n---\n\nThe guide content.\n\n[Crawl-only entry](/catalog/linked.json)\n\n[Retired entry](/catalog/retired.json)\n'
+      '---\ntitle: Guide\n---\n\nThe guide content.\n\n:partial{name="intro"}\n\n[Crawl-only entry](/catalog/linked.json)\n\n[Retired entry](/catalog/retired.json)\n'
     );
-    for (const [folder, title] of [
-      ['docs/de-DE', 'Anleitung'],
-      ['legacy', 'Legacy guide'],
-      ['legacy/de-DE', 'Ältere Anleitung']
+    for (const [folder, title, intro] of [
+      ['docs', 'Guide', 'Introduction to the current edition.'],
+      ['docs/de-DE', 'Anleitung', 'Einführung in die aktuelle Ausgabe.'],
+      ['legacy', 'Legacy guide', 'Introduction to the legacy edition.'],
+      ['legacy/de-DE', 'Ältere Anleitung', 'Einführung in die ältere Ausgabe.']
     ]) {
-      mkdirSync(join(site, folder), { recursive: true });
+      mkdirSync(join(site, folder, '_partials'), { recursive: true });
+      if (folder !== 'docs') {
+        writeFileSync(
+          join(site, folder, 'guide.md'),
+          `---\ntitle: ${title}\n---\n\n:partial{name="intro"}\n`
+        );
+      }
       writeFileSync(
-        join(site, folder, 'guide.md'),
-        `---\ntitle: ${title}\n---\n`
+        join(site, folder, '_partials/intro.md'),
+        `---\ntitle: Introduction\n---\n\n${intro}\n`
       );
     }
     mkdirSync(join(site, 'app'));
@@ -138,9 +145,9 @@ export default defineNuxtConfig({
     const output = join(site, '.output');
     const ordinary = consumer.nuxt(['build'], { NUXT_TELEMETRY_DISABLED: '1' });
     assert.equal(ordinary.status, 0, ordinary.output);
-    for (const [page, file] of [
-      ['v1/guide', 'guide.md'],
-      ['de-DE/v1/guide', 'de-DE/guide.md']
+    for (const [page, file, intro] of [
+      ['v1/guide', 'guide.md', 'Introduction to the legacy edition.'],
+      ['de-DE/v1/guide', 'de-DE/guide.md', 'Einführung in die ältere Ausgabe.']
     ]) {
       const html = readFileSync(
         join(output, 'public', page, 'index.html'),
@@ -151,6 +158,10 @@ export default defineNuxtConfig({
           `https://github.com/example/fixture/edit/main/docs/${file}`
         ),
         `the edit link on /${page} points to its own language on main`
+      );
+      assert(
+        html.includes(intro),
+        `/${page} renders its own edition and language of the partial`
       );
     }
     assert.match(ordinary.output, /\/catalog\/retired\.json[^\n]*\n[^\n]*404/);
