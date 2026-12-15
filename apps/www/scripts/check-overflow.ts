@@ -63,7 +63,7 @@ import {
  * `check:keyboard`, for the same reason — what it measures is the built site.
  */
 
-import type { Browser, Locator, Page } from 'playwright-core';
+import type { Browser, Locator } from 'playwright-core';
 import { chromium } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
@@ -418,7 +418,12 @@ async function pass(
 
       if (route.path === EDITION_ROUTE && width >= 1024)
         failures.push(
-          ...(await editionLabels(page, `${width}px (${container.name})`))
+          ...(await checkEditionSwitcher(
+            page.locator(
+              '[data-duxt-sidebar-column] [data-duxt-edition-switch]'
+            ),
+            `  ${EDITION_ROUTE} at ${width}px (${container.name})`
+          ))
         );
 
       if (
@@ -635,13 +640,23 @@ async function shape(
   }
 }
 
-async function editionLabels(page: Page, viewport: string): Promise<string[]> {
-  const where = `  ${EDITION_ROUTE} at ${viewport}`;
-  const switcher = page.locator(
-    '[data-duxt-sidebar-column] [data-duxt-edition-switch]'
-  );
+async function checkEditionSwitcher(
+  switcher: Locator,
+  where: string
+): Promise<string[]> {
   if (!(await switcher.isVisible()))
-    return [`${where}: the sidebar edition switcher is missing.`];
+    return [`${where}: the edition switcher is missing.`];
+
+  const failures: string[] = [];
+  const explanation = switcher.getByText(
+    'This page is missing in Go and Rust. The closest page opens instead.',
+    { exact: true }
+  );
+  if (
+    !(await explanation.isVisible()) ||
+    ((await explanation.boundingBox())?.height ?? 0) <= 1
+  )
+    failures.push(`${where}: the fallback explanation must be visible.`);
 
   const expected = ['PHP', 'Go', 'Rust'];
   const labels = await switcher.getByRole('link').evaluateAll((links) =>
@@ -672,10 +687,10 @@ async function editionLabels(page: Page, viewport: string): Promise<string[]> {
     labels.some(({ text }, i) => text !== expected[i])
   )
     return [
+      ...failures,
       `${where}: the switcher must show ${expected.join(', ')} in order.`
     ];
 
-  const failures: string[] = [];
   for (const { text, top, lines, fits } of labels) {
     if (lines !== 1 || !fits)
       failures.push(
@@ -714,6 +729,7 @@ async function editionSheet(
     const sheet = page.locator(SHEET);
     const switcher = sheet.locator('[data-duxt-edition-switch]');
     await switcher.waitFor();
+    const failures = await checkEditionSwitcher(switcher, where);
     const measured = await sheet.evaluate((element) => {
       const nav = element.querySelector('[data-duxt-edition-switch]')!;
       const de = document.documentElement;
@@ -724,12 +740,13 @@ async function editionSheet(
         right: nav.getBoundingClientRect().right - de.clientWidth
       };
     });
-    return Object.entries(measured)
-      .filter(([, value]) => value > 0.5)
-      .map(
-        ([part, value]) =>
+    for (const [part, value] of Object.entries(measured)) {
+      if (value > 0.5)
+        failures.push(
           `${where}: the ${part} overflows by ${Math.round(value)}px.`
-      );
+        );
+    }
+    return failures;
   } catch (error) {
     return [`${where} could not be measured: ${String(error)}`];
   } finally {
