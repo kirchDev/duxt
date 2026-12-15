@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
@@ -14,6 +14,21 @@ const kinds = [
     requiresWebsite: true
   }
 ];
+
+async function writeToolEntry(directory: string) {
+  const folder = join(directory, 'tool', 'hammer');
+  await mkdir(folder, { recursive: true });
+  await writeFile(
+    join(folder, 'entry.json'),
+    JSON.stringify({
+      kind: 'tool',
+      name: 'Hammer',
+      description: 'An example entry',
+      added: '2026-12-15'
+    })
+  );
+  return join(folder, 'preview.webp');
+}
 
 it('loads a tool without a website and a documentation site on a path', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'duxt-gallery-'));
@@ -72,18 +87,7 @@ it('loads a tool without a website and a documentation site on a path', async ()
 it('rejects a preview that is WebP but has the wrong aspect ratio', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'duxt-gallery-'));
   try {
-    const folder = join(directory, 'tool', 'hammer');
-    const preview = join(folder, 'preview.webp');
-    await mkdir(folder, { recursive: true });
-    await writeFile(
-      join(folder, 'entry.json'),
-      JSON.stringify({
-        kind: 'tool',
-        name: 'Hammer',
-        description: 'An example entry',
-        added: '2026-12-15'
-      })
-    );
+    const preview = await writeToolEntry(directory);
     await sharp({
       create: { width: 16, height: 16, channels: 3, background: 'white' }
     })
@@ -96,3 +100,26 @@ it('rejects a preview that is WebP but has the wrong aspect ratio', async () => 
     await rm(directory, { recursive: true, force: true });
   }
 });
+
+it.skipIf(process.platform === 'win32')(
+  'rejects a symlink to a valid WebP preview',
+  async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'duxt-gallery-'));
+    try {
+      const preview = await writeToolEntry(directory);
+      const target = join(directory, 'valid.webp');
+      await sharp({
+        create: { width: 16, height: 9, channels: 3, background: 'white' }
+      })
+        .webp()
+        .toFile(target);
+      await symlink(target, preview);
+
+      await expect(loadGallery(directory, { kinds })).rejects.toThrow(
+        `${preview}: Expected a regular WebP file under 350 KiB.`
+      );
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  }
+);

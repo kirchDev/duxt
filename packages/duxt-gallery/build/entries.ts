@@ -1,4 +1,5 @@
-import { lstat, readdir, readFile } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { lstat, open, readdir, readFile } from 'node:fs/promises';
 import { basename, dirname, join, relative, sep } from 'node:path';
 import sharp from 'sharp';
 import { z } from 'zod';
@@ -71,19 +72,39 @@ async function* findEntries(
 }
 
 async function validatePreview(path: string) {
+  const regularFileMessage = 'Expected a regular WebP file under 350 KiB.';
   try {
-    const stat = await lstat(path);
+    // O_NONBLOCK lets the regular-file check reject a FIFO without waiting.
+    await using file = await open(
+      path,
+      constants.O_RDONLY |
+        (constants.O_NOFOLLOW ?? 0) |
+        (constants.O_NONBLOCK ?? 0)
+    );
+    const stat = await file.stat();
     if (!stat.isFile() || stat.size > maxPreviewBytes) {
-      throw new Error('Expected a regular WebP file under 350 KiB.');
+      throw new Error(regularFileMessage);
     }
-    const image = sharp(await readFile(path));
+    // On Windows, compare the directory entry to the open file before reading.
+    if (constants.O_NOFOLLOW === undefined) {
+      const named = await lstat(path);
+      if (!named.isFile() || named.dev !== stat.dev || named.ino !== stat.ino) {
+        throw new Error(regularFileMessage);
+      }
+    }
+    const buffer = await file.readFile();
+    if (buffer.length > maxPreviewBytes) throw new Error(regularFileMessage);
+    const image = sharp(buffer);
     const { format, width, height, pageHeight } = await image.metadata();
     if (format !== 'webp' || width * 9 !== (pageHeight ?? height) * 16) {
       throw new Error('Expected a 16:9 WebP preview.');
     }
     await image.resize(1, 1).toBuffer();
   } catch (error) {
-    throw new Error(`${path}: ${(error as Error).message}`, { cause: error });
+    const { code, message } = error as NodeJS.ErrnoException;
+    const detail =
+      code === 'ELOOP' || code === 'EISDIR' ? regularFileMessage : message;
+    throw new Error(`${path}: ${detail}`, { cause: error });
   }
 }
 
