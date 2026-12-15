@@ -6,7 +6,10 @@ import { useNuxt } from 'nuxt/kit';
 import { assertShowcaseReady } from './showcase/entries.ts';
 import { showcaseGallery } from './showcase/messages.ts';
 import { fileURLToPath } from 'node:url';
-import { beginSourceSnapshot } from '../../packages/duxt/build/prerender/source-snapshot';
+import {
+  beginSourceSnapshot,
+  hasSourceSnapshot
+} from '../../packages/duxt/build/prerender/source-snapshot';
 import { readPlan } from '../../packages/duxt/build/prerender/plan';
 import { restoreClient } from '../../packages/duxt/build/prerender/inputs';
 import { setupPrerenderHighlight } from '../../packages/duxt/build/prerender/highlight';
@@ -497,11 +500,14 @@ export default defineNuxtConfig({
         // Register after Content so failed preparations retain their error.
         nuxt.hooks.hookOnce('modules:done', () => {
           console.log(`Remote Content source preparation: ${sourceTime()}ms`);
-          workerBuildDate = setWorkerBuildId(nuxt);
-          if (baseline) {
-            nuxt.options.buildId = baseline.buildId;
-            nuxt.options.runtimeConfig.app.buildId = baseline.buildId;
-          }
+          workerBuildDate = setWorkerBuildId(
+            nuxt,
+            baseline
+              ? baseline.buildId
+              : hasSourceSnapshot()
+                ? false
+                : undefined
+          );
         });
       });
     },

@@ -34,6 +34,10 @@ export function beginSourceSnapshot(directory: string, capture: boolean) {
   };
 }
 
+export function hasSourceSnapshot() {
+  return Boolean(context[key]);
+}
+
 export function writeSourceSnapshotTags() {
   const snapshot = context[key]!;
   writeFileSync(
