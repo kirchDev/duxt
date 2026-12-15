@@ -127,7 +127,7 @@ jobs:
       # it. In `pnpm check` the typecheck before the tests has written it.
       - name: Generate the site's types
         if: steps.select.outputs.tasks == 'test'
-        run: pnpm --filter www exec nuxt prepare
+        run: pnpm --filter www --filter demo exec nuxt prepare
 
       - name: Run the checks
         if: steps.select.outputs.tasks != ''
