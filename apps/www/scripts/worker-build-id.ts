@@ -10,7 +10,9 @@ type ContentManifest = {
     name: string;
     source?: {
       cwd: string;
+      prefix: string;
       repository?: unknown;
+      getKeys?: () => Promise<string[]>;
       prepare?: (options: { rootDir: string }) => Promise<void>;
     }[];
   }[];
@@ -30,6 +32,33 @@ function contentManifest(nuxt: Nuxt) {
     ? (manifest as { options?: { manifest?: ContentManifest } }).options
         ?.manifest
     : undefined;
+}
+
+export function sampleWorkerDocs(nuxt: Nuxt, routes: ReadonlySet<string>) {
+  for (const collection of contentManifest(nuxt)?.collections ?? []) {
+    for (const source of collection.source ?? []) {
+      const { getKeys, repository, prefix } = source;
+      if (
+        !getKeys ||
+        !repository ||
+        typeof repository !== 'object' ||
+        !('url' in repository) ||
+        repository.url !== 'https://github.com/kirchDev/duxt'
+      )
+        continue;
+
+      // Keep every collection and its home page. The fixed crawl names the
+      // other documentation pages whose inputs the check needs.
+      source.getKeys = async () =>
+        (await getKeys.call(source)).filter((key) => {
+          if (key === 'index.md' || key === '.navigation.yml') return true;
+          const path = key
+            .replace(/(^|\/)\d+\./g, '$1')
+            .replace(/(?:(?:^|\/)index)?\.md$/, '');
+          return routes.has(`${prefix}/${path}`);
+        });
+    }
+  }
 }
 
 export function timeWorkerSources(nuxt: Nuxt) {

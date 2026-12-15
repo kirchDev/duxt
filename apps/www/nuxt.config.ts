@@ -10,6 +10,7 @@ import { refuseGitDirectory } from '../../scripts/git-dir-guard.ts';
 import { claimNuxtProcess } from './scripts/nuxt-process-guard.ts';
 import { prerenderConcurrency } from './scripts/prerender-bench.ts';
 import {
+  sampleWorkerDocs,
   setWorkerBuildId,
   timeWorkerSources,
   workerSourceTimestamp
@@ -516,6 +517,7 @@ export default defineNuxtConfig({
       ).toISOString();
       nuxt.hooks.beforeEach(({ name }) => {
         if (name !== 'modules:done') return;
+        if (determinismRoutes) sampleWorkerDocs(nuxt, determinismRoutes);
         const sourceTime = timeWorkerSources(nuxt);
         // Register after Content so failed preparations retain their error.
         nuxt.hooks.hookOnce('modules:done', () => {
@@ -577,13 +579,31 @@ export default defineNuxtConfig({
             | undefined;
           if (!sources?.length)
             throw new Error('The deployment check needs the resolved editions');
+          const sampleHomes = new Set([
+            ...ROUTE_LOCALES.map((locale) => locale || '/'),
+            ...sources
+              .filter(
+                ({ version, isDefaultLocale }) => version && isDefaultLocale
+              )
+              .map(({ prefix }) => prefix || '/')
+          ]);
           nitro.hooks.hook('prerender:routes', (routes) => {
-            for (const source of sources) {
-              if (!source.version || !source.isDefaultLocale) continue;
-              const route = source.prefix || '/';
+            for (const route of sampleHomes) {
               determinismRoutes.add(route);
               routes.add(route);
             }
+          });
+          nitro.hooks.hook('prerender:done', ({ prerenderedRoutes }) => {
+            const rendered = new Set(
+              prerenderedRoutes.map(({ route }) => route)
+            );
+            const missing = [...sampleHomes].filter(
+              (route) => !rendered.has(route)
+            );
+            if (missing.length)
+              throw new Error(
+                `Missing determinism sample pages: ${missing.join(', ')}`
+              );
           });
         }
         // The build's Node renderer can load the same pinned icon sets as the

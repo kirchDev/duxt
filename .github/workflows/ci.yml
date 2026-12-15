@@ -126,6 +126,21 @@ jobs:
         if: steps.select.outputs.tasks != ''
         run: pnpm install --frozen-lockfile
 
+      - name: Resolve the Workers check's remote-source cache key
+        if: steps.select.outputs.tasks == 'check:deploy-determinism'
+        id: worker-sources
+        env:
+          DUXT_DOCS_RELEASES: all
+        run: node ./packages/duxt/bin/duxt-cache-key.mjs --root apps/www --github >> "$GITHUB_OUTPUT"
+
+      - name: Restore remote sources for the Workers check
+        if: steps.worker-sources.outputs.cacheable == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.worker-sources.outputs.paths }}
+          key: ${{ steps.worker-sources.outputs.key }}
+          restore-keys: duxt-content-v1-
+
       # `apps/www/tsconfig.json` extends the one Nuxt generates, and vitest reads
       # it. In `pnpm check` the typecheck before the tests has written it.
       - name: Generate the site's types

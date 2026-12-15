@@ -81,21 +81,22 @@ const packedLayer = [
   /^packages\/duxt\/(?:app|bin|build|i18n|modules|public|server)\//,
   /^packages\/duxt\/(?:components\.json|package\.json|(?:content\.config|duxt\.build|mdc\.config|nuxt\.config)\.ts)$/
 ];
-const siteBuild = [
+const sharedSiteInputs = [
   ...ciToolchain,
   ...packedLayer,
-  /^(?:docs\/|CHANGELOG\.md$)/,
   /^apps\/www\/(?:app|content|demo|fixtures|i18n|layers|modules|public|server|showcase|site-layers)\//,
   /^apps\/www\/(?:package\.json|tsconfig\.json|(?:app\.config|content\.config|duxt\.build|mdc\.config|nuxt\.config)\.ts)$/,
   /^packages\/duxt-(?:api-reference|consent|gallery|posthog|tfplugindocs|wiki)\/(?!tests\/|vitest\.config\.ts$)/,
   /^apps\/www\/scripts\/(?:nuxt-process-guard|prerender-bench)\.ts$/,
   /^scripts\/git-dir-guard\.ts$/
 ];
+const siteBuild = [...sharedSiteInputs, /^(?:docs\/|CHANGELOG\.md$)/];
 const siteScript = (...names: string[]) =>
   new RegExp(`^apps/www/scripts/(?:${names.join('|')})\\.ts$`);
 const workerDeterminism = [
-  ...siteBuild,
+  ...sharedSiteInputs,
   /^apps\/www\/(?:build\/|wrangler\.jsonc$)/,
+  /^\.github\/(?:workflows\/deploy\.yml$|actions\/save-deploy-og-cache\/)/,
   siteScript(
     'check-deploy-determinism',
     'compare-deploy-output',
