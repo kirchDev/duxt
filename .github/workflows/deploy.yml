@@ -316,11 +316,10 @@ jobs:
 
   publish:
     name: Publish www
-    # A cancelled or failed build never reaches here, which is what keeps an
-    # older artefact from going out behind a newer commit: if the newest build
-    # fails, production stays on the last published version rather than falling
-    # back to a stale one that happens to be sitting in a queue.
+    # Give the demo its first chance to go live. The www publish command checks
+    # the live demo before it uploads the redirects.
     needs: [build, publish-demo]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     # The upload and the warm-up take minutes. An upload that hangs holds the
     # publish group, and every newer build waits behind it.
