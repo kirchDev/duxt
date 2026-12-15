@@ -42,7 +42,7 @@ const chain = computed(() =>
 );
 
 const { data: partial } = await useAsyncData(
-  // The same name can resolve differently across editions and languages.
+  // Different language fallbacks can resolve the same name to different content.
   () => `duxt-partial-${JSON.stringify([props.name, ...chain.value])}`,
   async () => {
     const name = props.name;
