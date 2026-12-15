@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { legacyDemoRedirect } from '../server/utils/legacy-demo.ts';
 
@@ -31,6 +32,22 @@ describe('links to the old demo', () => {
       location: `https://demo.duxt.page${to}`,
       status
     });
+  });
+
+  it('lets the docs player fetch the recording after the legacy redirect', () => {
+    expect(legacyDemoRedirect('/demo/terminal.cast')).toEqual({
+      location: 'https://demo.duxt.page/assets/terminal.cast',
+      status: 301
+    });
+    const publicDir = new URL('../../demo/public/', import.meta.url);
+    expect(existsSync(new URL('assets/terminal.cast', publicDir))).toBe(true);
+    const headersFile = new URL('_headers', publicDir);
+    const headers = existsSync(headersFile)
+      ? readFileSync(headersFile, 'utf8')
+      : '';
+    expect(headers).toMatch(
+      /^\/assets\/terminal\.cast\n[ \t]+Access-Control-Allow-Origin: https:\/\/duxt\.app$/m
+    );
   });
 
   it('leaves other docs paths alone', () => {
