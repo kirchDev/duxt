@@ -50,7 +50,7 @@ function build() {
   )?.[1];
   if (!inlinePayload) throw new Error('The devtools payload is missing');
   const devtoolsPayload = JSON.parse(inlinePayload) as [
-    { _errors: number },
+    { _errors: number; state: number },
     ...unknown[]
   ];
   const errorsRef = devtoolsPayload[devtoolsPayload[0]._errors] as [
@@ -60,6 +60,22 @@ function build() {
   const errors = devtoolsPayload[errorsRef[1]] as Record<string, unknown>;
   if (Object.keys(errors).some((key) => key.startsWith('i-')))
     throw new Error('Icon cache misses changed the prerendered error keys');
+
+  const [, stateIndex] = devtoolsPayload[devtoolsPayload[0].state] as [
+    'Reactive',
+    number
+  ];
+  const stateKeys = Object.keys(
+    devtoolsPayload[stateIndex] as Record<string, unknown>
+  );
+  const orderedStateKeys = stateKeys.toSorted();
+  if (
+    !stateKeys.includes('$sduxt-outline') ||
+    stateKeys.some((key, index) => key !== orderedStateKeys[index])
+  )
+    throw new Error(
+      'The prerendered state must contain the outline in key order'
+    );
 
   for (const [page, expected] of [
     ['demo/bruno/ping', 'Accept: application/json'],

@@ -9,7 +9,7 @@ diff --git a/dist/runtime/server/renderer/payload.js b/dist/runtime/server/rende
 +function orderedPayload(payload) {
 +	if (!import.meta.prerender || !process.env.NITRO_PRESET?.startsWith("cloudflare")) return payload;
 +	const ordered = { ...payload };
-+	for (const field of ["data", "_errors"]) {
++	for (const field of ["data", "state", "_errors"]) {
 +		const values = payload[field];
 +		if (!values) continue;
 +		const sorted = Object.fromEntries(Object.keys(values).sort().map((key) => [key, values[key]]));
