@@ -30,53 +30,57 @@ const origin = 'http://127.0.0.1:3138';
 const generatedLinks = [
   [
     'Generated current',
-    '/demo/openapi/consignments/listconsignments',
+    '/fixture-reference/openapi/consignments/listconsignments',
     'List consignments'
   ],
   [
     'Generated current path',
-    '/demo/openapi/consignments/listconsignments',
+    '/fixture-reference/openapi/consignments/listconsignments',
     'List consignments'
   ],
   [
     'Generated old',
-    '/demo/v1.x/openapi/shipments/listshipments',
+    '/fixture-reference/v1.x/openapi/shipments/listshipments',
     'List shipments'
   ],
   [
     'Generated old path',
-    '/demo/v1.x/openapi/shipments/listshipments',
+    '/fixture-reference/v1.x/openapi/shipments/listshipments',
     'List shipments'
   ],
   [
     'Generated before escape',
-    '/demo/openapi/consignments/listconsignments',
+    '/fixture-reference/openapi/consignments/listconsignments',
     'List consignments'
   ],
   [
     'Generated after escape',
-    '/demo/openapi/consignments/listconsignments',
+    '/fixture-reference/openapi/consignments/listconsignments',
     'List consignments'
   ],
   [
     'Generated after tilde',
-    '/demo/openapi/consignments/listconsignments',
+    '/fixture-reference/openapi/consignments/listconsignments',
     'List consignments'
   ],
   [
     'Generated twin',
-    '/demo/openapi/consignments/listconsignments',
+    '/fixture-reference/openapi/consignments/listconsignments',
     'List consignments'
   ],
   [
     'Generated in strike',
-    '/demo/openapi/consignments/listconsignments',
+    '/fixture-reference/openapi/consignments/listconsignments',
     'List consignments'
   ]
 ] as const;
 const generatedWanted = [
-  ['/demo/openapi', 'Generated missing', 'Generated wanted'],
-  ['/demo/v1.x/openapi', 'Generated old missing', 'Generated old wanted']
+  ['/fixture-reference/openapi', 'Generated missing', 'Generated wanted'],
+  [
+    '/fixture-reference/v1.x/openapi',
+    'Generated old missing',
+    'Generated old wanted'
+  ]
 ] as const;
 const server = startBuiltServer({
   port: 3138,
@@ -85,6 +89,10 @@ const server = startBuiltServer({
     NUXT_SITE_URL: origin,
     NUXT_PUBLIC_I18N_BASE_URL: origin,
     DUXT_CONTENT_BUNDLE_DIR: bundles,
+    NUXT_IPX_FS_DIR: JSON.stringify([
+      join(bundles, 'active/media'),
+      join(site, '.output/public')
+    ]),
     NUXT_DUXT_CONTENT_BUNDLES_POLL_SECONDS: '1',
     NUXT_DUXT_CONTENT_BUNDLES_STATUS_ROUTE: 'true'
   }
@@ -191,7 +199,7 @@ async function outputs(changed = false) {
   );
   assert.ok(doc.querySelector(`a[href="${target}#details"]`));
   assert.ok(doc.querySelector('a[href="/wiki/wikilink-disambiguation"]'));
-  assert.ok(doc.querySelector('a[href="/demo/images"]'));
+  assert.ok(doc.querySelector('a[href="/fixture-reference/images"]'));
   for (const locale of ['', '/de-DE']) {
     const localized = locale
       ? new JSDOM(await get(`${locale}/wiki/wikilinks`)).window.document
@@ -252,7 +260,7 @@ async function outputs(changed = false) {
       node.textContent?.startsWith('Occurrence direct:')
     );
     assert.ok(
-      ordinary?.querySelector(`a[href="${locale}/demo/images"]`),
+      ordinary?.querySelector(`a[href="${locale}/fixture-reference/images"]`),
       'ordinary Markdown link keeps precedence'
     );
     assert.ok(
@@ -305,7 +313,7 @@ async function outputs(changed = false) {
     );
     assert.equal(
       visible.match(
-        /\[\[~\/demo\/openapi\/List consignments\|Generated twin\]\]/g
+        /\[\[~\/fixture-reference\/openapi\/List consignments\|Generated twin\]\]/g
       )?.length,
       2,
       'same-spelling escaped twins stay literal'
@@ -323,13 +331,13 @@ async function outputs(changed = false) {
     )
   );
   assert.ok(
-    [...doc.querySelectorAll('main a[href="/demo/images"]')].some(
+    [...doc.querySelectorAll('main a[href="/fixture-reference/images"]')].some(
       (node) => node.textContent === 'ordinary generated prose'
     )
   );
   assert.equal(
     doc.querySelector(
-      'a[data-wiki-red-link][href="/demo/wanted?title=Foreign%20missing"]'
+      'a[data-wiki-red-link][href="/fixture-reference/wanted?title=Foreign%20missing"]'
     )?.textContent,
     'Foreign wanted'
   );
@@ -374,7 +382,9 @@ async function outputs(changed = false) {
     assert.ok(text.includes('[ResolvedWiki](/wiki/wikilink-disambiguation)'));
     assert.ok(
       text.includes('SharedWiki · [ResolvedWiki]') &&
-        text.includes('Wanted Wiki · [~/demo/Images](/demo/images)')
+        text.includes(
+          'Wanted Wiki · [~/fixture-reference/Images](/fixture-reference/images)'
+        )
     );
     assert.ok(text.includes('[[Fenced literal]]'));
     assert.ok(text.includes('Foreign wanted'));
@@ -383,12 +393,12 @@ async function outputs(changed = false) {
     assert.ok(text.includes('~~Wiki strike~~'));
     assert.ok(
       text.includes(
-        `Occurrence anchor: [ordinary [[WikiAlias]]](~/demo/images) and \\[[WikiAlias]] and [WikiAlias](${target}).`
+        `Occurrence anchor: [ordinary [[WikiAlias]]](~/fixture-reference/images) and \\[[WikiAlias]] and [WikiAlias](${target}).`
       )
     );
     assert.ok(
       text.includes(
-        `Occurrence direct: [[WikiAlias]](~/demo/images) and [WikiAlias](${target}) and \\[[WikiAlias]].`
+        `Occurrence direct: [[WikiAlias]](~/fixture-reference/images) and [WikiAlias](${target}) and \\[[WikiAlias]].`
       )
     );
     assert.ok(
@@ -405,7 +415,7 @@ async function outputs(changed = false) {
     );
     assert.equal(
       text.split(
-        '[Generated twin](/demo/openapi/consignments/listconsignments)'
+        '[Generated twin](/fixture-reference/openapi/consignments/listconsignments)'
       ).length - 1,
       2,
       'two valid twin occurrences per English page'
@@ -530,7 +540,7 @@ try {
     !existsSync(join(site, '.output/public/wiki/wikilinks/index.html')),
     'Node articles remain live SSR beside the static utility page'
   );
-  const foreignStatic = join(site, '.output/public/demo/wanted');
+  const foreignStatic = join(site, '.output/public/fixture-reference/wanted');
   assert.deepEqual(
     readdirSync(foreignStatic, { recursive: true, encoding: 'utf8' }).filter(
       (name) => name.endsWith('.html')
@@ -650,7 +660,7 @@ try {
     );
   }
   phase('browser foreign wanted');
-  await page.goto(`${origin}/demo/wanted?title=Foreign%20missing`);
+  await page.goto(`${origin}/fixture-reference/wanted?title=Foreign%20missing`);
   await hydrated(page);
   assert.equal(
     await page.locator('[data-wiki-wanted] h2').textContent(),
@@ -669,14 +679,14 @@ try {
   assert.equal(
     new URL((await page.locator('link[rel="canonical"]').getAttribute('href'))!)
       .pathname,
-    '/demo/wanted'
+    '/fixture-reference/wanted'
   );
   assert.equal(
     new URL((await page.locator('link[rel="canonical"]').getAttribute('href'))!)
       .search,
     ''
   );
-  await page.goto(`${origin}/demo/wanted`);
+  await page.goto(`${origin}/fixture-reference/wanted`);
   await hydrated(page);
   assert.ok(
     !(await page.locator('[data-wiki-wanted]').textContent())?.includes(
@@ -728,7 +738,7 @@ try {
   phase('sitemap');
   const sitemapIndex = await get('/sitemap.xml');
   assert.ok(!sitemapIndex.includes('/wiki/wanted'));
-  assert.ok(!sitemapIndex.includes('/demo/wanted'));
+  assert.ok(!sitemapIndex.includes('/fixture-reference/wanted'));
   const sitemapPaths = [
     ...sitemapIndex.matchAll(/<loc>([^<]+\.xml)<\/loc>/g)
   ].map((match) => new URL(match[1]!).pathname);
@@ -737,7 +747,8 @@ try {
     // two-minute read on a busy machine; what is asserted is its content.
     const xml = await get(path, 240_000);
     assert.ok(
-      !xml.includes('/wiki/wanted') && !xml.includes('/demo/wanted'),
+      !xml.includes('/wiki/wanted') &&
+        !xml.includes('/fixture-reference/wanted'),
       'wanted excluded from sitemap'
     );
     for (const [prefix] of generatedWanted)

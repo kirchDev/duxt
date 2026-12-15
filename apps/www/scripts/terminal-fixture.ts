@@ -78,7 +78,9 @@ export async function checkTerminals(browser: Browser, origin: string) {
     ),
     markdown
   );
-  assert.ok(markdown.includes('[forgemap, recorded](/demo/terminal.cast)'));
+  assert.ok(
+    markdown.includes('[forgemap, recorded](/fixture-assets/terminal.cast)')
+  );
 
   // Without JavaScript: the text, and a link to the recording.
   const plain = await browser.newPage({ javaScriptEnabled: false });
@@ -88,7 +90,7 @@ export async function checkTerminals(browser: Browser, origin: string) {
     'The finished session is visible without JavaScript'
   );
   assert.ok(
-    await plain.locator('a[href="/demo/terminal.cast"]').isVisible(),
+    await plain.locator('a[href="/fixture-assets/terminal.cast"]').isVisible(),
     'The recording is a link without JavaScript'
   );
   const opacity = (page: Page) =>

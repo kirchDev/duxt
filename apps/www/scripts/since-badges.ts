@@ -24,7 +24,7 @@ const badges = (page: Page, scope: string) =>
 export async function checkSinceBadges(page: Page, origin: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  await page.goto(`${origin}/demo/nesting/harbour/arrival`);
+  await page.goto(`${origin}/docs/nesting/harbour/arrival`);
   await hydrated(page);
   assert.deepEqual(
     await badges(page, 'nav[aria-label="Documentation"]'),
@@ -32,7 +32,7 @@ export async function checkSinceBadges(page: Page, origin: string) {
     'the Harbour folder (v3.1.0) and its Moorings page (v3.2.0) arrived within v3.x and show their badges in the sidebar'
   );
 
-  await page.goto(`${origin}/demo/versions`);
+  await page.goto(`${origin}/docs/versions`);
   await hydrated(page);
   assert.deepEqual(
     await badges(page, 'main h1'),
@@ -40,7 +40,7 @@ export async function checkSinceBadges(page: Page, origin: string) {
     'a page since v2.1.0 draws no badge on v3.x, whose whole line has it'
   );
 
-  await page.goto(`${origin}/demo/v2.x/versions`);
+  await page.goto(`${origin}/docs/v2.x/versions`);
   await hydrated(page);
   assert.deepEqual(
     await badges(page, 'main h1'),

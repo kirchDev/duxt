@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import type { Page, Response } from 'playwright-core';
 
-export const MATH_ROUTE = '/demo/math';
+export const MATH_ROUTE = '/docs/math';
 const ASSET_PATH = '/_duxt/math/';
 const FRACTION = String.raw`\frac{numerator}{denominator}`;
 const DISPLAY = [
@@ -95,7 +95,7 @@ export async function checkMathAssetsAndExports(page: Page, origin: string) {
   page.on('request', record);
   page.on('response', recordResponse);
   try {
-    await page.goto(`${origin}/demo`, { waitUntil: 'networkidle' });
+    await page.goto(`${origin}/docs`, { waitUntil: 'networkidle' });
     assert.equal(
       mathAssets.length,
       0,

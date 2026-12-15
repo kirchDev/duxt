@@ -1,6 +1,11 @@
 import { fileURLToPath } from 'node:url';
 
 export default defineNuxtConfig({
+  plugins: [
+    fileURLToPath(
+      new URL('../../../fixtures/container-width.ts', import.meta.url)
+    )
+  ],
   nitro: {
     // A scan directory beyond the layers' `server/`, written RELATIVE: Nitro
     // resolves it against its own `srcDir` — the site's `server/` — not the

@@ -41,4 +41,4 @@ The fourth level is available when requested.
 
 [Unpaged category](/wiki/category/unpaged) · [Disambiguation](/wiki/disambiguation) · [Modes](/wiki/category/modes)
 
-![Wiki image](/demo/screenshot.png){width="2560" height="1440"}
+![Wiki image](/fixture-assets/screenshot.png){width="2560" height="1440"}

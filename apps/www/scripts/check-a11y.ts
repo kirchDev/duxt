@@ -2,7 +2,11 @@
 import { TERMINAL_LANDING, TERMINAL_ROUTE } from './terminal-fixture.ts';
 import { COMPARISON_ROUTE } from './comparison-fixture.ts';
 import { checkWikiFixtures, WIKI_ROUTES } from './wiki-fixture.ts';
-import { checkInfoboxFixtures, INFOBOX_ROUTES } from './infobox-fixture.ts';
+import {
+  checkDemoInfoboxScope,
+  checkInfoboxFixtures,
+  INFOBOX_ROUTES
+} from './infobox-fixture.ts';
 import { assertWikiDemo, WIKI_DEMO_SHOWCASE_ROUTES } from './wiki-demo.ts';
 
 /**
@@ -72,33 +76,6 @@ const ROUTES = [
   // an `<h2>` a component renders is outside the outline Content builds, so
   // nothing but a rendered page can say whether the order still holds.
   '/releases/v0.1.0',
-  '/demo/changelog',
-  '/demo/changelog/v0.5.0',
-  // The fixture changelog at the other granularity — one page, in the ordinary
-  // docs layout. A type that names no layout for the options it was given is a
-  // decision only a rendered page proves, and its headings run three levels
-  // deep where the split pages run two.
-  '/demo/changelog-flat',
-  // The OTHER shape a generated section has: a type that names a layout draws
-  // its own page, so neither the docs header nor the docs sidebar is what is
-  // being checked here — the reference layout and a parser's operation page
-  // are, and nothing else on this list would catch a heading order or an
-  // unlabelled control in either.
-  '/demo/openapi',
-  '/demo/openapi/consignments/listconsignments',
-  // The SECOND type in that layout, and the reason it is worth a third entry
-  // here rather than trusted to the two above: the request page draws the same
-  // client from different props, and the overview draws two controls — a
-  // download and an outbound link — that no other page on this list has.
-  '/demo/bruno',
-  '/demo/bruno/consignments/create-a-consignment',
-  // THE ONLY PAGE THAT RENDERS AN IMAGE. Every `![…]` in the component
-  // reference sits inside a fenced code block, so without this route the gate
-  // never reaches `ProseImg` at all — and what it draws is a `<button>` around
-  // an image with a decorative indicator inside it, which is precisely the
-  // shape axe has an opinion about: the button's name, the image's
-  // alternative, and whether the indicator is hidden from the tree.
-  '/demo/images',
   // The video embeds, each a frame that needs a title.
   '/page-types/videos',
   // The same page with the placeholders of `@kirchdev/duxt-consent`.
@@ -112,30 +89,66 @@ const ROUTES = [
   // A table drawn by a component, its row headers and buttons included.
   COMPARISON_ROUTE,
   // The actual three-level outline and footnote/backlink, rather than fenced examples.
-  '/demo/wiki-foundations',
   ...WIKI_ROUTES,
   ...INFOBOX_ROUTES,
-  ...WIKI_DEMO_SHOWCASE_ROUTES,
   '/does-not-exist'
 ];
 
 const PORT = 3123;
+const demoPort = 3133;
+const demoRoutes = [
+  '/',
+  '/changelog',
+  '/changelog/v0.5.0',
+  // The fixture changelog at the other granularity — one page, in the ordinary
+  // docs layout. A type that names no layout for the options it was given is a
+  // decision only a rendered page proves, and its headings run three levels
+  // deep where the split pages run two.
+  '/changelog-flat',
+  // The OTHER shape a generated section has: a type that names a layout draws
+  // its own page, so neither the docs header nor the docs sidebar is what is
+  // being checked here — the reference layout and a parser's operation page
+  // are, and nothing else on this list would catch a heading order or an
+  // unlabelled control in either.
+  '/openapi',
+  '/openapi/consignments/listconsignments',
+  // The SECOND type in that layout, and the reason it is worth a third entry
+  // here rather than trusted to the two above: the request page draws the same
+  // client from different props, and the overview draws two controls — a
+  // download and an outbound link — that no other page on this list has.
+  '/bruno',
+  '/bruno/consignments/create-a-consignment',
+  // THE ONLY PAGE THAT RENDERS AN IMAGE. Every `![…]` in the component
+  // reference sits inside a fenced code block, so without this route the gate
+  // never reaches `ProseImg` at all — and what it draws is a `<button>` around
+  // an image with a decorative indicator inside it, which is precisely the
+  // shape axe has an opinion about: the button's name, the image's
+  // alternative, and whether the indicator is hidden from the tree.
+  '/docs/images',
+  '/docs/wiki-foundations',
+  ...WIKI_DEMO_SHOWCASE_ROUTES
+];
 
 /** Rules jsdom cannot answer. Reported, never silently passed. */
 const NEEDS_LAYOUT = new Set(['color-contrast', 'target-size']);
 
 async function main() {
   const server = startBuiltServer({ port: PORT });
+  const demo = startBuiltServer({ port: demoPort, app: 'demo' });
 
   try {
-    await server.ready();
+    await Promise.all([server.ready(), demo.ready()]);
     await checkWikiFixtures(`http://localhost:${PORT}`);
     await checkInfoboxFixtures(`http://localhost:${PORT}`);
+    await checkDemoInfoboxScope(`http://localhost:${demoPort}`);
 
     const failures: string[] = [];
 
-    for (const route of ROUTES) {
-      failures.push(...(await check(route)));
+    for (const [route, port] of [
+      ...ROUTES.map((path) => [path, PORT] as const),
+      ...demoRoutes.map((path) => [path, demoPort] as const)
+    ]) {
+      failures.push(...(await check(route, port)));
     }
 
     if (failures.length) {
@@ -147,7 +160,7 @@ async function main() {
     }
 
     console.log(
-      `Accessibility check passed over ${ROUTES.length} pages ` +
+      `Accessibility check passed over ${ROUTES.length + demoRoutes.length} pages ` +
         `(${[...NEEDS_LAYOUT].join(', ')} not run: no layout in jsdom).`
     );
   } catch (error) {
@@ -155,28 +168,28 @@ async function main() {
     if (server.stderr().trim()) console.error(server.stderr().trim());
     process.exitCode = 1;
   } finally {
-    await server.stop();
+    await Promise.all([server.stop(), demo.stop()]);
   }
 }
 
-async function check(route: string): Promise<string[]> {
+async function check(route: string, port: number): Promise<string[]> {
   // Ask for HTML explicitly. Without the header Nitro answers an error route
   // with JSON, and the check then reports the 404 page as having no title and
   // no language — which it would, if it were the thing being served.
-  const response = await fetch(`http://localhost:${PORT}${route}`, {
+  const response = await fetch(`http://localhost:${port}${route}`, {
     headers: { accept: 'text/html' }
   });
   const html = await response.text();
 
   const dom = new JSDOM(html, {
-    url: `http://localhost:${PORT}${route}`,
+    url: `http://localhost:${port}${route}`,
     pretendToBeVisual: true
   });
 
   const { window } = dom;
-  assertWikiDemo(window.document, route);
+  if (port === demoPort) assertWikiDemo(window.document, route);
 
-  if (route === '/demo/wiki-foundations') {
+  if (route === '/docs/wiki-foundations') {
     const document = window.document;
     const outline = document.querySelector('nav[aria-label="On this page"]');
     assert.ok(outline, 'wiki fixture renders a table of contents');

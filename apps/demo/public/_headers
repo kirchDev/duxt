@@ -1,0 +1,3 @@
+# Published docs also fetch this recording through the old /demo URL.
+/assets/terminal.cast
+  Access-Control-Allow-Origin: https://duxt.app

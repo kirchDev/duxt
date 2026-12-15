@@ -5,7 +5,6 @@ import { mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { JSDOM } from 'jsdom';
 
 const root = mkdtempSync(join(tmpdir(), 'duxt-deploy-determinism-'));
 const cwd = fileURLToPath(new URL('../', import.meta.url));
@@ -27,21 +26,6 @@ function build() {
     },
     stdio: 'inherit'
   });
-  const wikiPayload = JSON.parse(
-    readFileSync(
-      join(output, 'public/demo/wiki/lumen-harbour/_payload.json'),
-      'utf8'
-    )
-  ) as [{ data: number }, ...unknown[]];
-  const dataRef = wikiPayload[wikiPayload[0].data];
-  if (!Array.isArray(dataRef) || dataRef[0] !== 'ShallowReactive')
-    throw new Error('The rendered wiki payload lost its reactive data');
-  const data = wikiPayload[dataRef[1] as number] as Record<string, number>;
-  const navigation =
-    wikiPayload[data['duxt-navigation-docs_demo_wiki-docs_demo_wiki-']!];
-  if (!Array.isArray(navigation) || !navigation.length)
-    throw new Error('The rendered wiki payload is missing its navigation');
-
   const devtoolsHtml = readFileSync(
     join(output, 'public/0.12.x/reference/devtools/index.html'),
     'utf8'
@@ -77,23 +61,6 @@ function build() {
     throw new Error(
       'The prerendered state must contain the outline in key order'
     );
-
-  for (const [page, expected] of [
-    ['demo/bruno/ping', 'Accept: application/json'],
-    ['demo/openapi/consignments/cancelconsignment', 'curl -X DELETE '],
-    ['demo/openapi/demo/echoconsignment', 'Content-Type: application/json']
-  ] as const) {
-    const route = `fr-FR/${page}`;
-    const html = readFileSync(
-      join(output, 'public', route, 'index.html'),
-      'utf8'
-    );
-    const sample = JSDOM.fragment(html).querySelector(
-      'div.duxt-code-body.duxt-code-body-sm > pre'
-    )?.textContent;
-    if (!sample?.includes(expected))
-      throw new Error(`The rendered request sample for /${route} is incorrect`);
-  }
 }
 
 try {

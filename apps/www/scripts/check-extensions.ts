@@ -41,6 +41,10 @@ const server = startBuiltServer({
     NUXT_SITE_URL: origin,
     NUXT_PUBLIC_I18N_BASE_URL: origin,
     DUXT_CONTENT_BUNDLE_DIR: bundleDirectory,
+    NUXT_IPX_FS_DIR: JSON.stringify([
+      join(bundleDirectory, 'active/media'),
+      join(site, '.output/public')
+    ]),
     NUXT_DUXT_CONTENT_BUNDLES_POLL_SECONDS: '1'
   }
 });
@@ -338,7 +342,9 @@ try {
   const llms = await (await fetch(`${origin}/llms.txt`)).text();
   assert.match(llms, /extension-fixture\/fixture-section/);
   assert.match(llms, /extension-fixture\/inherited-layer-section/);
-  const home = await (await fetch(origin)).text();
+  const fixture = await fetch(`${origin}/?fixture-landing=operation`);
+  assert.equal(fixture.status, 200);
+  const home = await fixture.text();
   assert.match(home, /data-form-type="other"/);
   assert.match(home, /echoconsignment|\/echo/);
   for (const [path, expected] of [

@@ -1,0 +1,30 @@
+{
+  "name": "demo",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev",
+    "build": "nuxt build",
+    "build:cf": "NITRO_PRESET=cloudflare-module nuxt build && pnpm run check:routes",
+    "check:routes": "node scripts/check-routes.ts",
+    "publish:cf": "wrangler deploy",
+    "preview:cf": "pnpm run build:cf && wrangler dev",
+    "typecheck": "nuxt typecheck"
+  },
+  "dependencies": {
+    "@iconify-json/vscode-icons": "^1.2.105",
+    "@kirchdev/duxt": "workspace:*",
+    "@kirchdev/duxt-api-reference": "workspace:*",
+    "@kirchdev/duxt-gallery": "workspace:*",
+    "@kirchdev/duxt-tfplugindocs": "workspace:*",
+    "@kirchdev/duxt-wiki": "workspace:*",
+    "agents": "^0.35.0",
+    "nuxt": "^4.6.4"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3",
+    "vue-tsc": "^3.4.1",
+    "wrangler": "^4.171.1"
+  }
+}

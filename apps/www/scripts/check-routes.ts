@@ -155,20 +155,13 @@ export const DEPLOYMENT_ROUTES: readonly DeploymentRoute[] = [
     fallback:
       'A page nothing links to and navigation does not name is not written. The ' +
       'request falls through to the Worker, which renders it from D1 exactly as it ' +
-      'would have anyway — slower, and correct. THIS IS NOT COVER FOR A BROKEN ' +
-      'LINK: `prerender.failOnError` is off, so the crawl also prints and walks past ' +
-      'the `/demo/openapi/shipments` links the versioned demo section generates and ' +
-      'nothing serves. Those are a defect wanting a fix where they are generated, ' +
-      'not a classified fallback.',
+      'would have anyway.',
     probes: [
       'index.html',
       'showcase/index.html',
       'de-DE/showcase/index.html',
       'getting-started/installation/index.html',
       'getting-started/installation/_payload.json',
-      'demo/wiki/index.html',
-      'demo/wiki/lumen-harbour/index.html',
-      'demo/wiki/category/beacons/index.html',
       // The full build serves these two releases under their line names.
       'main/index.html',
       'main/writing/pages/index.html',
@@ -177,6 +170,17 @@ export const DEPLOYMENT_ROUTES: readonly DeploymentRoute[] = [
       'de-DE/main/writing/pages/index.html'
     ],
     handlers: ['/**']
+  },
+  {
+    route: '/demo/**',
+    method: 'ANY',
+    delivery: 'worker',
+    d1: false,
+    why: 'The legacy demo URLs redirect across hosts before request routing.',
+    fallback:
+      'Nitro sends a permanent redirect, preserving the method for echo requests.',
+    probes: ['demo/*', 'de-DE/demo/*'],
+    handlers: []
   },
   {
     route: '/{section}',
@@ -317,33 +321,6 @@ export const DEPLOYMENT_ROUTES: readonly DeploymentRoute[] = [
     fallback: 'None: every request runs.',
     probes: ['mcp/badge.svg'],
     handlers: ['/mcp/badge.svg']
-  },
-  {
-    route: '/demo/echo',
-    method: 'ANY',
-    delivery: 'worker',
-    d1: false,
-    why:
-      'The one endpoint behind the try-it clients of both API references. It ' +
-      'answers from the request alone — a POST from its body, every other method ' +
-      'on it or on any path under it by echoing what was sent — so nothing is ' +
-      'stored and no collection is read.',
-    fallback: 'None: every request runs.',
-    probes: ['demo/echo'],
-    handlers: ['/demo/echo', '/demo/echo/**:path']
-  },
-  {
-    route: '/demo/v2.x/changelog/feed.json',
-    method: 'ANY',
-    delivery: 'worker',
-    d1: false,
-    why:
-      'A fixture: a live handler under a prefix the per-version changelog ' +
-      'used to have, which the retired-changelog redirects (#220) must leave ' +
-      'alone. It answers a constant and reads nothing.',
-    fallback: 'None: every request runs.',
-    probes: ['demo/v2.x/changelog/feed.json'],
-    handlers: ['/demo/v2.x/changelog/feed.json']
   },
   {
     route: '/robots.txt',
@@ -542,18 +519,22 @@ function matchProbe(
  */
 export function verifyDeploymentRoutes(
   files: Iterable<string>,
-  routes: readonly DeploymentRoute[] = DEPLOYMENT_ROUTES
+  routes: readonly DeploymentRoute[] = DEPLOYMENT_ROUTES,
+  demo = false
 ): string[] {
   const listing = [...files];
   const present = new Set(listing);
   const findings: string[] = [];
 
   // A fixture cannot be published as either HTML or a prerendered endpoint,
-  // including its locale-prefixed variants. Nested /demo/wiki stays public.
+  // including its locale-prefixed variants. The demo app publishes its own wiki.
   const fixture =
-    /^(?:[a-z]{2}(?:-[A-Z]{2})?\/)?(?:wiki|page-types|extension-fixture|api\/(?:wiki-fixture|wikilinks-fixture|infobox-fixture|extension-fixture))(?:\/|\.|$)/;
+    /^(?:[a-z]{2}(?:-[A-Z]{2})?\/)?(?:wiki|fixture-reference|fixture-assets|page-types|extension-fixture|api\/(?:wiki-fixture|wikilinks-fixture|infobox-fixture|extension-fixture))(?:\/|\.|$)/;
   for (const file of listing)
-    if (fixture.test(file))
+    if (
+      fixture.test(file) &&
+      !(demo && /^(?:[a-z]{2}(?:-[A-Z]{2})?\/)?wiki(?:\/|\.|$)/.test(file))
+    )
       findings.push(
         `The Workers build publishes internal fixture asset \`${file}\`.`
       );
@@ -729,10 +710,13 @@ export async function verifyWorkerEntry(entry: URL): Promise<void> {
 }
 
 /** A request to a Worker-only endpoint forces Nitro to load in workerd. */
-export async function verifyWorkerRequest(configPath: string): Promise<void> {
+export async function verifyWorkerRequest(
+  configPath: string,
+  demo = false
+): Promise<void> {
   const { createTestHarness } = await import('wrangler');
   const server = createTestHarness({ workers: [{ configPath }] });
-  const path = '/demo/echo';
+  const path = demo ? '/echo' : '/health';
   const probe = 'worker-startup';
 
   try {
@@ -745,6 +729,22 @@ export async function verifyWorkerRequest(configPath: string): Promise<void> {
       throw new Error(
         `The Worker first request returned HTTP ${response.status}.`
       );
+
+    if (!demo) {
+      const legacy = await server.fetch(
+        '/demo/echo/readiness?probe=worker-startup',
+        { method: 'POST', redirect: 'manual' }
+      );
+      if (
+        legacy.status !== 308 ||
+        legacy.headers.get('location') !==
+          'https://demo.duxt.page/echo/readiness?probe=worker-startup'
+      )
+        throw new Error(
+          'The docs Worker did not preserve the legacy echo request when redirecting.'
+        );
+      return;
+    }
 
     const echo = (await response.json()) as {
       path?: string;
@@ -759,8 +759,12 @@ export async function verifyWorkerRequest(configPath: string): Promise<void> {
   }
 }
 
-async function main(): Promise<void> {
-  const output = fileURLToPath(new URL('../.output/', import.meta.url));
+export async function checkRoutes(
+  root = new URL('../', import.meta.url),
+  routes: readonly DeploymentRoute[] = DEPLOYMENT_ROUTES,
+  demo = false
+): Promise<void> {
+  const output = fileURLToPath(new URL('.output/', root));
 
   let preset: string | undefined;
   try {
@@ -771,8 +775,7 @@ async function main(): Promise<void> {
     ).preset;
   } catch {
     throw new Error(
-      'No build artifact at apps/www/.output. Run `pnpm --filter www build:cf` first — ' +
-        'this check reads the Cloudflare build, not the config.'
+      `No Cloudflare build artifact at ${output}. Run build:cf first.`
     );
   }
 
@@ -781,28 +784,26 @@ async function main(): Promise<void> {
   // proving nothing: that build prerenders no page at all.
   if (!preset?.startsWith('cloudflare')) {
     throw new Error(
-      `apps/www/.output was built with the \`${preset}\` preset. This check reads a Cloudflare ` +
-        'build — run `pnpm --filter www build:cf` first.'
+      `${output} was built with the \`${preset}\` preset. Run build:cf first.`
     );
   }
 
   if (preset === 'cloudflare-module') {
-    await verifyWorkerEntry(
-      new URL('../.output/server/index.mjs', import.meta.url)
-    );
+    await verifyWorkerEntry(new URL('.output/server/index.mjs', root));
     await verifyWorkerRequest(
-      fileURLToPath(new URL('../wrangler.jsonc', import.meta.url))
+      fileURLToPath(new URL('wrangler.jsonc', root)),
+      demo
     );
     console.log('The Cloudflare Worker answered its first request in workerd.');
   }
 
   const handlers = readHandlerRoutes(join(output, 'server'));
   const findings = [
-    ...verifyDeploymentRoutes(listFiles(join(output, 'public'))),
-    ...verifyHandlerCoverage(handlers)
+    ...verifyDeploymentRoutes(listFiles(join(output, 'public')), routes, demo),
+    ...verifyHandlerCoverage(handlers, routes)
   ];
 
-  for (const entry of DEPLOYMENT_ROUTES) {
+  for (const entry of routes) {
     const where = entry.delivery === 'asset' ? 'asset ' : 'Worker';
     console.log(
       `  ${where}  ${entry.d1 ? 'D1 ' : '   '}  ${entry.method.padEnd(4)} ${entry.route}`
@@ -820,10 +821,10 @@ async function main(): Promise<void> {
   }
 
   console.log(
-    `\n${DEPLOYMENT_ROUTES.length} routes verified against the ${preset} build artifact, ` +
+    `\n${routes.length} routes verified against the ${preset} build artifact, ` +
       `and all ${new Set(handlers).size} handlers it registers are classified or exempt. ` +
-      'The public wiki demo is present and internal fixtures are absent.'
+      'Internal fixtures are absent.'
   );
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
+if (process.argv[1] === fileURLToPath(import.meta.url)) await checkRoutes();

@@ -29,7 +29,7 @@
  * is already in `apps/www/.output`, so the adapter under test is whatever that build
  * was given. Build first:
  *
- *   DUXT_CONTENT_ADAPTER=libsql pnpm build:app
+ *   DUXT_CONTENT_ADAPTER=libsql pnpm exec turbo run build --filter=www
  *   DUXT_CONTENT_ADAPTER=libsql pnpm check:adapters
  *
  * With the variable unset it probes the default (`sqlite` through

@@ -4,7 +4,7 @@ import { hydrated } from './browser.ts';
 
 export async function checkDocsPageInfo(page: Page, origin: string) {
   const response = await page.goto(
-    `${origin}/demo/nesting/harbour/arrival?fixture-aside=empty`
+    `${origin}/docs/nesting/harbour/arrival?fixture-aside=empty`
   );
   assert.equal(response?.status(), 200, 'The heading-less docs page loads');
   await hydrated(page);

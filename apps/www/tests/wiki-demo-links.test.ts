@@ -57,43 +57,41 @@ test('public wiki Markdown links stay valid without the internal fixture sources
   const sources: SourceRecord[] = [
     {
       collection: 'wiki-demo',
-      prefix: '/demo/wiki',
+      prefix: '/wiki',
       locale: 'en-GB',
       isDefaultLocale: true
     },
-    { collection: 'wiki-demo-de', prefix: '/demo/wiki', locale: 'de' }
+    { collection: 'wiki-demo-de', prefix: '/wiki', locale: 'de' }
   ];
   const pages: PageRecord[] = [];
   for (const [folder, collection] of [
     ['wiki', 'wiki-demo'],
     ['wiki-de', 'wiki-demo-de']
   ] as const) {
-    const root = join(site, 'demo', folder);
+    const root = join(site, '../demo/content', folder);
     for (const file of markdown(root)) {
       const name = relative(root, file)
         .replace(/\.md$/, '')
         .replace(/(?:^|\/)index$/, '');
       pages.push(
-        await page(file, collection, `/demo/wiki${name ? `/${name}` : ''}`)
+        await page(file, collection, `/wiki${name ? `/${name}` : ''}`)
       );
     }
   }
   for (const [index, prefix] of [
-    '/demo',
-    '/demo/main',
-    '/demo/v2.x',
-    '/demo/v1.x'
+    '/docs',
+    '/docs/main',
+    '/docs/v2.x',
+    '/docs/v1.x'
   ].entries()) {
     const collection = `infobox-scope-${index}`;
     sources.push({ collection, prefix, isDefaultLocale: true });
     const scope = await page(
-      join(site, 'demo/docs/6.infobox-scope.md'),
+      join(site, '../demo/content/docs/6.infobox-scope.md'),
       collection,
       `${prefix}/infobox-scope`
     );
-    expect
-      .soft(scope.links)
-      .toContainEqual({ href: '~/demo/wiki/crown-light' });
+    expect.soft(scope.links).toContainEqual({ href: '~/wiki/crown-light' });
     pages.push(scope);
   }
   expect(linkWarnings(sources, pages)).toEqual([]);

@@ -121,40 +121,6 @@ export async function checkInfoboxFixtures(origin: string) {
       );
     }
   }
-  for (const path of [
-    '/demo/infobox-scope',
-    '/demo/main/infobox-scope',
-    '/demo/v2.x/infobox-scope'
-  ]) {
-    const response = await fetch(origin + path, {
-      headers: { accept: 'text/html' }
-    });
-    assert.equal(response.status, 200, `${path}: source/version scope fixture`);
-    const document = new JSDOM(await response.text()).window.document;
-    assert.ok(
-      document.querySelector('a[href="/demo/wiki/crown-light"]'),
-      'the root-escaped demo link opens the public wiki infobox example'
-    );
-    const prefix = path.slice(0, path.lastIndexOf('/'));
-    assert.equal(
-      document.querySelector(`a[href="${prefix}/demo/wiki/crown-light"]`),
-      null,
-      `${path}: the root escape never adds the current source or edition prefix`
-    );
-    const links = [
-      ...document.querySelectorAll('[data-infobox-query] tbody a')
-    ];
-    assert.deepEqual(
-      links.map((link) => link.textContent?.trim()),
-      ['Separate infobox source'],
-      `${path}: only its own source and version`
-    );
-    assert.deepEqual(
-      links.map((link) => link.getAttribute('href')),
-      [path],
-      `${path}: no other edition of the same row leaks into the table`
-    );
-  }
   const response = await fetch(origin + '/api/infobox-fixture');
   assert.equal(response.status, 200);
   const data = await response.json();
@@ -311,5 +277,42 @@ export async function checkInfoboxLayout(browser: Browser, origin: string) {
     } finally {
       await page.close();
     }
+  }
+}
+
+export async function checkDemoInfoboxScope(origin: string) {
+  for (const path of [
+    '/docs/infobox-scope',
+    '/docs/main/infobox-scope',
+    '/docs/v2.x/infobox-scope'
+  ]) {
+    const response = await fetch(origin + path, {
+      headers: { accept: 'text/html' }
+    });
+    assert.equal(response.status, 200, `${path}: source/version scope fixture`);
+    const document = new JSDOM(await response.text()).window.document;
+    assert.ok(
+      document.querySelector('a[href="/wiki/crown-light"]'),
+      'the root-escaped demo link opens the public wiki infobox example'
+    );
+    const prefix = path.slice(0, path.lastIndexOf('/'));
+    assert.equal(
+      document.querySelector(`a[href="${prefix}/wiki/crown-light"]`),
+      null,
+      `${path}: the root escape never adds the current source or edition prefix`
+    );
+    const links = [
+      ...document.querySelectorAll('[data-infobox-query] tbody a')
+    ];
+    assert.deepEqual(
+      links.map((link) => link.textContent?.trim()),
+      ['Separate infobox source'],
+      `${path}: only its own source and version`
+    );
+    assert.deepEqual(
+      links.map((link) => link.getAttribute('href')),
+      [path],
+      `${path}: no other edition of the same row leaks into the table`
+    );
   }
 }
