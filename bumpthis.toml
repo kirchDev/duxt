@@ -13,6 +13,7 @@ duxt = [
   "duxt",
   "duxt-api-reference",
   "duxt-consent",
+  "duxt-gallery",
   "duxt-meilisearch",
   "duxt-posthog",
   "duxt-tfplugindocs",
@@ -35,6 +36,10 @@ tag-template = "duxt-api-reference@v{version}"
 [components.duxt-consent]
 path = "packages/duxt-consent"
 tag-template = "duxt-consent@v{version}"
+
+[components.duxt-gallery]
+path = "packages/duxt-gallery"
+tag-template = "duxt-gallery@v{version}"
 
 [components.duxt-meilisearch]
 path = "packages/duxt-meilisearch"
