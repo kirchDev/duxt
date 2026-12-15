@@ -86,7 +86,7 @@ const diagram = `flowchart LR
 
     <div class="min-w-0 rounded-xl border bg-card p-4 sm:p-5">
       <LazyMermaid :code="diagram" hydrate-on-visible />
-      <p class="mt-4 flex flex-wrap items-center gap-2 text-sm">
+      <div class="mt-4 flex flex-wrap items-center gap-2 text-sm">
         <NuxtLink
           :to="localeLink('/demo/v2.x/versions')"
           class="underline decoration-border underline-offset-4 hover:decoration-current"
@@ -94,7 +94,7 @@ const diagram = `flowchart LR
           {{ label('versionsPage') }}
         </NuxtLink>
         <Since version="v2.1.0" :inline="false" />
-      </p>
+      </div>
     </div>
   </div>
 </template>

@@ -195,18 +195,29 @@ async function checkLanding(browser: Browser) {
       const closing = page.getByRole('region', {
         name: 'Build your docs with duxt'
       });
-      await closing.getByRole('combobox', { name: 'Install with' }).click();
+      const closingChoice = closing.getByRole('combobox', {
+        name: 'Install with'
+      });
+      await closingChoice.click();
       await page.getByRole('option', { name: 'npm', exact: true }).click();
+      await closingChoice.waitFor();
       const commands = page.getByRole('combobox', { name: 'Install with' });
       assert.equal(await commands.count(), 2);
       for (const command of await commands.all()) {
         assert.equal(await command.innerText(), 'npm');
       }
+      const hero = page.locator('section').filter({
+        has: page.getByRole('heading', { level: 1 })
+      });
+      const start = await hero
+        .getByRole('link', { name: 'Get started' })
+        .getAttribute('href');
+      assert.match(start ?? '', /\/getting-started\/installation$/);
       assert.equal(
         await closing
           .getByRole('link', { name: 'Get started' })
           .getAttribute('href'),
-        '/getting-started/installation'
+        start
       );
 
       await page.goto(`${origin}/demo/v2.x/versions`);
