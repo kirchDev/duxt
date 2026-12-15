@@ -30,7 +30,7 @@ const inputs = {
   ],
   'typecheck:app': [
     toolchain,
-    /^(?:apps\/(?:www|demo)\/|packages\/|docs\/|tsconfig\.json$|CHANGELOG\.md$)/,
+    /^(?:apps\/(?:www|demo|fixtures)\/|packages\/|docs\/|tsconfig\.json$|CHANGELOG\.md$)/,
     /^scripts\/git-dir-guard\.ts$/
   ],
   test: [
@@ -82,6 +82,7 @@ const packedLayer = [
 const siteBuild = [
   ...ciToolchain,
   ...packedLayer,
+  /^apps\/fixtures\//,
   /^(?:docs\/|CHANGELOG\.md$)/,
   /^apps\/(?:www|demo)\/(?:app|content|fixtures|i18n|layers|modules|public|server|showcase|site-layers)\//,
   /^apps\/(?:www|demo)\/(?:package\.json|tsconfig\.json|(?:app\.config|content\.config|duxt\.build|mdc\.config|nuxt\.config)\.ts)$/,

@@ -43,14 +43,12 @@ export default defineNuxtConfig({
   },
   ...(!cloudflare
     ? {
-        plugins: ['aside-links', 'container-width'].map((name) =>
+        plugins: [
+          fileURLToPath(new URL('./fixtures/aside-links.ts', import.meta.url)),
           fileURLToPath(
-            new URL(
-              `../www/fixtures/build-extension/app/plugins/${name}.ts`,
-              import.meta.url
-            )
+            new URL('../fixtures/container-width.ts', import.meta.url)
           )
-        )
+        ]
       }
     : {}),
   compatibilityDate: '2026-09-02',

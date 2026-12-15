@@ -102,7 +102,7 @@ jobs:
         env:
           DUXT_CONTENT_ADAPTER: ${{ matrix.adapter }}
           DUXT_CONTENT_DATABASE_URL: ${{ matrix.url }}
-        run: pnpm build:app
+        run: pnpm exec turbo run build --filter=www
 
       # The endpoints that cannot be a file: the `.md` middleware, `/mcp` and
       # the two `llms` routes. Each one calls `queryCollection()`, which is the

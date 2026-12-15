@@ -200,7 +200,7 @@ jobs:
           # parser code too, so edits to a transform still exercise that code.
           fingerprint=$(git ls-files --stage -- pnpm-lock.yaml pnpm-workspace.yaml patches \
             packages apps/www/package.json apps/www/nuxt.config.ts apps/www/duxt.build.ts \
-            apps/www/app apps/www/modules apps/www/fixtures apps/www/site-layers apps/demo | git hash-object --stdin)
+            apps/www/app apps/www/modules apps/www/fixtures apps/www/site-layers apps/demo apps/fixtures | git hash-object --stdin)
           echo "key=ci-content-parse-v1-$fingerprint" >> "$GITHUB_OUTPUT"
 
       # A dev push seeds a cache its incoming PRs can see. A PR's own cache
