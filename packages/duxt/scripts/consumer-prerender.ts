@@ -72,6 +72,7 @@ export function checkConsumerPrerender() {
 import { join } from 'node:path';
 import { useNuxt } from 'nuxt/kit';
 
+process.env.DUXT_DEPLOY_SITEMAP_TIMESTAMP = '2026-09-02T00:00:00.000Z';
 const snapshot = process.env.FIXTURE_CLIENT_SNAPSHOT;
 const buildId = snapshot && JSON.parse(readFileSync(join(snapshot, 'plan.json'), 'utf8')).buildId;
 export default defineNuxtConfig({
