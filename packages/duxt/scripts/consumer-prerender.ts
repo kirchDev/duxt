@@ -47,7 +47,7 @@ export function checkConsumerPrerender() {
     );
     writeFileSync(
       join(site, 'docs/guide.md'),
-      '---\ntitle: Guide\n---\n\nThe guide content.\n\n[Crawl-only entry](/catalog/linked.json)\n'
+      '---\ntitle: Guide\n---\n\nThe guide content.\n\n[Crawl-only entry](/catalog/linked.json)\n\n[Retired entry](/catalog/retired.json)\n'
     );
     mkdirSync(join(site, 'app'));
     writeFileSync(
@@ -63,7 +63,7 @@ export function checkConsumerPrerender() {
       mkdirSync(catalog, { recursive: true });
       writeFileSync(
         join(catalog, '[id].prerender.ts'),
-        "export default defineEventHandler(() => ({ value: 'Prerender-only entry' }));\n"
+        "export default defineEventHandler((event) => { if (getRouterParam(event, 'id') === 'retired.json') throw createError({ statusCode: 404 }); return { value: 'Prerender-only entry' }; });\n"
       );
     }
     writeFileSync(
@@ -83,7 +83,7 @@ export default defineNuxtConfig({
   ogImage: { enabled: false },
   sitemap: { credits: false },
   ...(buildId ? { buildId, runtimeConfig: { app: { buildId } }, plugins: ['./pin-prerendered-at.server.ts'] } : {}),
-  nitro: { prerender: { crawlLinks: true, routes: ['/', '/guide', '/sitemap.xml'] } },
+  nitro: { prerender: { crawlLinks: true, failOnError: false, routes: ['/', '/guide', '/sitemap.xml'] } },
   hooks: {
     'prerender:routes': ({ routes }) => routes.add('/catalog/entry'),
     'nitro:build:before'() {
@@ -117,6 +117,8 @@ export default defineNuxtConfig({
     const output = join(site, '.output');
     const ordinary = consumer.nuxt(['build'], { NUXT_TELEMETRY_DISABLED: '1' });
     assert.equal(ordinary.status, 0, ordinary.output);
+    assert.match(ordinary.output, /\/catalog\/retired\.json[^\n]*\n[^\n]*404/);
+    assert(!existsSync(join(output, 'public/catalog/retired.json')));
     assert(
       existsSync(join(output, 'public/catalog/linked.json')),
       ordinary.output

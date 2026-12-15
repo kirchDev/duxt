@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 type Manifest = {
   files: Record<string, string>;
@@ -8,11 +9,9 @@ type Manifest = {
 };
 type Timing = {
   part: number;
-  runner: number;
   download: number;
   start: number;
   end: number;
-  pack: number;
 };
 type Job = {
   name: string;
@@ -27,12 +26,14 @@ type Job = {
 };
 
 const temp = process.env.RUNNER_TEMP!;
-const publicDir = new URL('../.output/public/', import.meta.url).pathname;
+const publicDir = fileURLToPath(new URL('../.output/public/', import.meta.url));
 const json = <T>(path: string) => JSON.parse(readFileSync(path, 'utf8')) as T;
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 const page = (path: string) => path.endsWith('.html') && !path.startsWith('_');
 
 function manifest(elapsed: number): Manifest {
+  if (!Number.isFinite(elapsed) || elapsed <= 0)
+    throw new Error('Provide the elapsed time of the validated build.');
   const files: Manifest['files'] = {};
   for (const entry of readdirSync(publicDir, {
     recursive: true,

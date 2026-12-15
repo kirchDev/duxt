@@ -249,6 +249,8 @@ export function setupSplitPrerender(
     });
   }
   nuxt.hook('modules:before', () => {
+    if (command.operation !== 'assemble' && nuxt.options.linkChecker)
+      nuxt.options.linkChecker.runOnBuild = false;
     nuxt.options.plugins.push({ src: stageName, mode: 'server' });
     nuxt.options.nitro.output = {
       dir: command.operation === 'assemble' ? result : join(staging, 'nitro')
@@ -276,7 +278,9 @@ export function setupSplitPrerender(
     const snapshot = plan ? resolve(command.plan) : result;
     const publicDir = nitro.options.output.publicDir;
     const registrations = join(staging, 'registered-routes.json');
-    const unplanned = new Set<string>();
+    const discovered = new Set<string>();
+    const unavailable = new Set<string>();
+    const missing = new Set<string>();
     let eligible: ReturnType<typeof eligibleRoutes>;
     // This runs after the site's and Nuxt's route hooks, while the seed set is still mutable.
     nitro.hooks.afterEach(({ name, args }) => {
@@ -319,8 +323,9 @@ export function setupSplitPrerender(
           const route = planRoute(path);
           const page = payloadPage(route) ?? route;
           if (allowed.has(page) || generatedAsset(route)) return false;
-          if (!planned.has(page) && eligible(route)) unplanned.add(route);
-          return true;
+          if (planned.has(page) || !eligible(route)) return true;
+          discovered.add(route);
+          return false;
         });
       }
       // An empty shard and assembly both need Nitro's prerender lifecycle without fetching a page.
@@ -331,6 +336,16 @@ export function setupSplitPrerender(
     });
 
     if (plan && command.operation === 'render') {
+      nitro.hooks.afterEach(({ name, args }) => {
+        if (name !== 'prerender:generate') return;
+        const generated = args.at(-2) as WrittenRoute;
+        const route = planRoute(generated.route);
+        if (!discovered.has(route)) return;
+        // A successful probe would have produced a file in the ordinary crawl.
+        if (generated.error || generated.skip) unavailable.add(route);
+        else missing.add(route);
+        generated.skip = true;
+      });
       nitro.hooks.hook('prerender:config', (config) => {
         const plugin = join(staging, 'registered-routes.mjs');
         writeFileSync(plugin, registrationPlugin(registrations));
@@ -358,7 +373,8 @@ export function setupSplitPrerender(
           records,
           registrations,
           eligible,
-          unplanned
+          missing,
+          unavailable
         );
         writeJson(join(result, 'part.json'), {
           version: 1,
@@ -551,7 +567,8 @@ function checkDiscoveredRoutes(
   records: PrerenderFile[],
   receipt: string,
   eligible: (path: string) => boolean,
-  missing: Set<string>
+  missing: Set<string>,
+  unavailable: ReadonlySet<string>
 ) {
   const written = new Set(records.map(({ route }) => route));
   const planned = new Set(plan.routes.map(({ path }) => path));
@@ -563,6 +580,7 @@ function checkDiscoveredRoutes(
     const route = planRoute(path);
     if (
       !eligible(route) ||
+      unavailable.has(route) ||
       written.has(route) ||
       planned.has(payloadPage(route) ?? route)
     )

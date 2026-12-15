@@ -230,15 +230,14 @@ jobs:
       - name: Pack shard and timing
         env:
           PART: ${{ matrix.part }}
-          RUNNER_STARTED: ${{ steps.start.outputs.ms }}
           DOWNLOAD_STARTED: ${{ steps.download.outputs.ms }}
           RENDER_STARTED: ${{ steps.render.outputs.started }}
           RENDER_FINISHED: ${{ steps.render.outputs.finished }}
         run: |
-          jq -n --argjson part "$PART" --argjson runner "$RUNNER_STARTED" \
+          jq -n --argjson part "$PART" \
             --argjson download "$DOWNLOAD_STARTED" --argjson start "$RENDER_STARTED" \
-            --argjson end "$RENDER_FINISHED" --argjson packed "$(date +%s%3N)" \
-            '{part:$part, runner:$runner, download:$download, start:$start, end:$end, pack:$packed}' \
+            --argjson end "$RENDER_FINISHED" \
+            '{part:$part, download:$download, start:$start, end:$end}' \
             > "$RUNNER_TEMP/part/timing.json"
           grep -c 'createImage timeout' "$RUNNER_TEMP/render.log" > "$RUNNER_TEMP/part/og-timeouts" || test "$?" -eq 1
           tar --zstd -cf "$RUNNER_TEMP/shard-$PART.tar.zst" -C "$RUNNER_TEMP" part
