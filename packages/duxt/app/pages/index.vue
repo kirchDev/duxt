@@ -1,23 +1,4 @@
 <script setup lang="ts">
-/**
- * The landing page: its own route, full width, no sidebar. A consumer that
- * wants a different one drops an `index.vue` of its own — Nuxt's layer
- * override, no configuration.
- *
- * SIX BANDS, each of which draws nothing when its config is absent: the hero,
- * its numbers, the window, a band per feature, the grid, the closing list. A
- * site that sets only a headline gets a headline and a button, not five empty
- * sections.
- *
- * The middle of that is what the page is for. A grid of cards states four claims
- * in four words each; the bands between the window and the grid take one feature
- * at a time and put the feature ITSELF beside the sentence — a live page of the
- * API reference, the config that produced it. A reader who never leaves this
- * page has still seen the thing work.
- *
- * No closing call to action: the hero's buttons ARE the call, and repeating them
- * at the bottom asks a reader who just arrived to decide twice.
- */
 const duxt = useDuxtConfig();
 const localeLink = useDuxtLink();
 const { t } = useI18n();
@@ -414,19 +395,10 @@ defineOgImage('Duxt', {
       </div>
     </section>
 
-    <!-- THE SUPPORTING SYSTEM. One line each, no cards and no links: these are
-         real parts of publishing and reading the content, while a card apiece
-         would say they matter as much as the primary capabilities above.
-         
-         A <ul>, and the entries are paragraphs rather than headings: this is a
-         list of things, not a part of the document with sections under it — and
-         where the site names no heading for it, an outline entry per item would
-         be six sections a reader cannot navigate to. -->
-    <!-- `duxt-flush-footer`: the tint runs into the footer instead of stopping
-         four rems above it — see the rule in `duxt.css`. -->
     <section
-      v-if="landing?.highlights?.length"
-      class="duxt-flush-footer border-t bg-muted/20"
+      v-if="landing?.highlights?.length || landing?.highlightGroups?.length"
+      class="border-t bg-muted/20"
+      :class="{ 'duxt-flush-footer': !landing.closing }"
       :aria-labelledby="landing.highlightsTitle ? 'duxt-highlights' : undefined"
     >
       <div
@@ -440,9 +412,55 @@ defineOgImage('Duxt', {
           {{ landing.highlightsTitle }}
         </h2>
 
+        <div
+          v-if="landing.highlightGroups?.length"
+          class="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3"
+          :class="{ 'mt-10': landing.highlightsTitle }"
+        >
+          <div v-for="group in landing.highlightGroups" :key="group.title">
+            <component
+              :is="landing.highlightsTitle ? 'h3' : 'h2'"
+              class="border-b pb-3 font-semibold"
+            >
+              {{ group.title }}
+            </component>
+            <ul class="mt-4 space-y-4">
+              <li
+                v-for="item in group.items"
+                :key="item.title"
+                class="flex items-start gap-3"
+              >
+                <Icon
+                  :name="item.icon ?? 'lucide:check'"
+                  class="mt-0.5 size-4.5 shrink-0 text-primary"
+                />
+                <div>
+                  <NuxtLink
+                    :to="localeLink(item.to)"
+                    :target="item.external ? '_blank' : undefined"
+                    :rel="item.external ? 'noopener' : undefined"
+                    class="text-sm font-medium underline decoration-border underline-offset-4 hover:decoration-current"
+                  >
+                    {{ item.title }}
+                  </NuxtLink>
+                  <p
+                    v-if="item.description"
+                    class="mt-1 text-sm text-muted-foreground text-pretty"
+                  >
+                    {{ item.description }}
+                  </p>
+                </div>
+              </li>
+            </ul>
+          </div>
+        </div>
+
         <ul
+          v-if="landing.highlights?.length"
           class="grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-3"
-          :class="landing.highlightsTitle ? 'mt-10' : ''"
+          :class="{
+            'mt-10': landing.highlightsTitle || landing.highlightGroups?.length
+          }"
         >
           <li
             v-for="item in landing.highlights"
@@ -465,6 +483,43 @@ defineOgImage('Duxt', {
           </li>
         </ul>
       </div>
+    </section>
+
+    <section
+      v-if="landing?.closing"
+      class="duxt-flush-footer border-t bg-primary/5 px-4 py-16 text-center sm:py-20 lg:px-8"
+      aria-labelledby="duxt-closing"
+    >
+      <h2
+        id="duxt-closing"
+        class="text-3xl font-semibold tracking-tight text-balance"
+      >
+        {{ landing.closing.title }}
+      </h2>
+      <DuxtLandingCommand
+        v-if="landing.command"
+        :command="landing.command"
+        class="mt-6"
+      />
+      <UiButton
+        as-child
+        size="lg"
+        :variant="landing.closing.action.variant ?? 'default'"
+        class="mt-5"
+      >
+        <NuxtLink
+          :to="localeLink(actionTarget(landing.closing.action))"
+          :target="landing.closing.action.external ? '_blank' : undefined"
+          :rel="landing.closing.action.external ? 'noopener' : undefined"
+        >
+          <Icon
+            v-if="landing.closing.action.icon"
+            :name="landing.closing.action.icon"
+            class="size-4"
+          />
+          {{ landing.closing.action.label }}
+        </NuxtLink>
+      </UiButton>
     </section>
   </div>
 </template>

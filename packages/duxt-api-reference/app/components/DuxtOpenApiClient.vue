@@ -48,13 +48,14 @@ const props = defineProps<{
   securitySchemes?: DuxtOpenApiSecurityScheme[];
   /**
    * `panel` — one card, which is what the 23rem column beside an endpoint has
-   * room for. `split` — the form and the samples as two, for a place with the
+   * room for. `columns` pairs the form and samples. `split` puts them in
+   * separate rows, for a place with the
    * whole width and no column to be narrow in. `drawer` — the bottom drawer a
    * phone opens from its "Try it" bar (#197): Request, Response and cURL as
    * tabs, the send button and the status in a footer that never scrolls away.
    * See the template.
    */
-  layout?: 'panel' | 'split' | 'drawer';
+  layout?: 'panel' | 'split' | 'drawer' | 'columns';
   /**
    * Which side the FORM takes in the first of the two split rows; the samples
    * row then takes the other one.
@@ -69,6 +70,7 @@ const props = defineProps<{
 
 const split = computed(() => props.layout === 'split');
 const drawer = computed(() => props.layout === 'drawer');
+const columns = computed(() => props.layout === 'columns');
 
 const id = useId();
 const { t } = useI18n();
@@ -825,7 +827,9 @@ function gridColumns(element: HTMLElement): number {
         ? 'space-y-24 sm:space-y-32'
         : drawer
           ? 'flex min-h-0 flex-1 flex-col'
-          : 'rounded-lg border'
+          : columns
+            ? 'grid items-start gap-6 lg:grid-cols-2'
+            : 'rounded-lg border'
     "
   >
     <!-- The drawer's tabs. Hand-rolled rather than `ui/tabs`: the panes are
@@ -889,13 +893,15 @@ function gridColumns(element: HTMLElement): number {
                 'self-start rounded-lg border',
                 reverse ? 'lg:order-1' : 'lg:order-2'
               ]
-            : 'contents'
+            : columns
+              ? 'min-w-0 rounded-lg border'
+              : 'contents'
         "
       >
         <div v-if="!drawer" class="border-b px-4 py-3">
-          <h2 class="text-sm font-semibold">
+          <component :is="columns ? 'h3' : 'h2'" class="text-sm font-semibold">
             {{ $t('duxt.openapi.client.title') }}
-          </h2>
+          </component>
         </div>
 
         <!-- NOT A LOGIN, and password managers have to be told so. A `<form>`
@@ -1416,12 +1422,18 @@ function gridColumns(element: HTMLElement): number {
             ? ['min-w-0 self-start', reverse ? 'lg:order-2' : 'lg:order-1']
             : drawer
               ? 'min-h-0 flex-1 overflow-y-auto px-4 py-3'
-              : 'border-t px-4 py-3'
+              : columns
+                ? 'min-w-0 self-start'
+                : 'border-t px-4 py-3'
         "
       >
-        <h2 v-if="split" class="mb-2 text-sm font-semibold">
+        <component
+          :is="columns ? 'h3' : 'h2'"
+          v-if="split || columns"
+          class="mb-2 text-sm font-semibold"
+        >
           {{ $t('duxt.openapi.client.samples') }}
-        </h2>
+        </component>
 
         <!-- THE BOX FOLLOWS ITS CONTENT, but takes 300ms to get there.
 
