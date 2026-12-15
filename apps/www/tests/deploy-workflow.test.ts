@@ -424,6 +424,24 @@ describe('deploy source ref', () => {
       'baseline'
     ]);
   });
+
+  it('pins benchmark cache restores to the entry selected before either build', () => {
+    const inventory = split.jobs.inventory!;
+    const selection = inventory.steps.find((step) => step.id === 'measure-og');
+    expect(selection?.with).toHaveProperty('lookup-only', true);
+    expect(inventory.outputs?.['og-cache-key']).toBe(
+      '${{ steps.measure-og.outputs.cache-matched-key }}'
+    );
+    for (const job of [split.jobs.render!, split.jobs.baseline!]) {
+      const restore = job.steps.find((step) =>
+        step.name?.startsWith("Restore the benchmark's selected OG cache")
+      );
+      expect(restore?.with).toMatchObject({
+        key: '${{ needs.inventory.outputs.og-cache-key }}',
+        'fail-on-cache-miss': true
+      });
+    }
+  });
 });
 
 describe('deploy freshness report', () => {

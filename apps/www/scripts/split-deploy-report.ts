@@ -148,6 +148,10 @@ function report() {
 
   console.log('## Split prerender');
   console.log('');
+  if (process.env.MEASUREMENT === 'true')
+    console.log(
+      `- Both builds started with ${process.env.BENCHMARK_OG_CACHE ? `OG cache \`${process.env.BENCHMARK_OG_CACHE}\`` : 'cold OG caches'}.`
+    );
   console.log(
     `- ${parts} shards validated all ${routes.length} planned routes. Build ID \`${buildId}\`.`
   );

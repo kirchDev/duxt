@@ -63,6 +63,7 @@ jobs:
       started-at: ${{ steps.start.outputs.ms }}
       rendering-at: ${{ steps.plan.outputs.start }}
       shipped-at: ${{ steps.shipped.outputs.ms }}
+      og-cache-key: ${{ steps.measure-og.outputs.cache-matched-key }}
     steps:
       - name: Record inventory runner start
         id: start
@@ -93,6 +94,23 @@ jobs:
             echo "committed-at=$(git log -1 --format=%cI)"
             echo "sha=$(git rev-parse HEAD)"
           } >> "$GITHUB_OUTPUT"
+
+      - &og-key
+        name: Resolve OG cache key
+        id: og
+        run: |
+          node ./packages/duxt/bin/duxt-og-cache.mjs --root apps/www \
+            --run "$(git rev-parse HEAD)-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --github >> "$GITHUB_OUTPUT"
+
+      - name: Select a common OG cache for measurement
+        if: inputs.measure
+        id: measure-og
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.og.outputs.path }}
+          key: ${{ steps.og.outputs.key }}
+          restore-keys: ${{ steps.og.outputs['restore-keys'] }}
+          lookup-only: true
 
       - name: Resolve the remote-source cache key
         id: sources
@@ -173,12 +191,7 @@ jobs:
       - *setup-node
       - *install
 
-      - &og-key
-        name: Resolve OG cache key
-        id: og
-        run: |
-          node ./packages/duxt/bin/duxt-og-cache.mjs --root apps/www \
-            --run "$(git rev-parse HEAD)-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --github >> "$GITHUB_OUTPUT"
+      - *og-key
 
       - name: Restore rendered OG images
         if: '!inputs.measure'
@@ -187,6 +200,15 @@ jobs:
           path: ${{ steps.og.outputs.path }}
           key: ${{ steps.og.outputs.key }}
           restore-keys: ${{ steps.og.outputs['restore-keys'] }}
+
+      - &restore-measure-og
+        name: Restore the benchmark's selected OG cache
+        if: inputs.measure && needs.inventory.outputs.og-cache-key != ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.og.outputs.path }}
+          key: ${{ needs.inventory.outputs.og-cache-key }}
+          fail-on-cache-miss: true
 
       - &download-start
         name: Record download start
@@ -376,6 +398,8 @@ jobs:
           ASSEMBLY_DOWNLOAD: ${{ steps.download.outputs.ms }}
           ASSEMBLY_STARTED: ${{ steps.assemble.outputs.started }}
           ASSEMBLY_FINISHED: ${{ steps.validate.outputs.finished }}
+          MEASUREMENT: ${{ inputs.measure }}
+          BENCHMARK_OG_CACHE: ${{ needs.inventory.outputs.og-cache-key }}
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api --paginate --slurp \
@@ -412,6 +436,8 @@ jobs:
       - *setup-pnpm
       - *setup-node
       - *install
+      - *og-key
+      - *restore-measure-og
       - *download-inventory
       - *unpack-inventory
 
