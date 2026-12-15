@@ -47,7 +47,7 @@ export function checkConsumerPrerender() {
     );
     writeFileSync(
       join(site, 'docs/guide.md'),
-      '---\ntitle: Guide\n---\n\nThe guide content.\n\n:partial{name="intro"}\n\n[Crawl-only entry](/catalog/linked.json)\n\n[Retired entry](/catalog/retired.json)\n'
+      '---\ntitle: Guide\n---\n\nThe guide content.\n\n[Crawl-only entry](/catalog/linked.json)\n\n[Retired entry](/catalog/retired.json)\n'
     );
     for (const [folder, title] of [
       ['docs/de-DE', 'Anleitung'],
@@ -57,7 +57,7 @@ export function checkConsumerPrerender() {
       mkdirSync(join(site, folder), { recursive: true });
       writeFileSync(
         join(site, folder, 'guide.md'),
-        `---\ntitle: ${title}\n---\n\n:partial{name="intro"}\n`
+        `---\ntitle: ${title}\n---\n`
       );
     }
     for (const [folder, intro] of [
@@ -70,7 +70,15 @@ export function checkConsumerPrerender() {
         `---\ntitle: Introduction\n---\n\n${intro}\n`
       );
     }
-    mkdirSync(join(site, 'app'));
+    mkdirSync(join(site, 'app/pages'), { recursive: true });
+    writeFileSync(
+      join(site, 'app/pages/shared-intro.vue'),
+      `<script setup lang="ts">
+import Partial from '../../node_modules/${layer}/app/components/content/Partial.vue';
+definePageMeta({ layout: false });
+</script>
+<template><Partial name="intro" /></template>\n`
+    );
     writeFileSync(
       join(site, 'app/app.config.ts'),
       `const locales = ['en-GB', 'de-DE'];
@@ -109,7 +117,7 @@ export default defineNuxtConfig({
   ogImage: { enabled: false },
   sitemap: { credits: false },
   ...(buildId ? { buildId, runtimeConfig: { app: { buildId } }, plugins: ['./pin-prerendered-at.server.ts'] } : {}),
-  nitro: { prerender: { concurrency: 1, crawlLinks: true, failOnError: false, routes: ['/', '/guide', '/sitemap.xml', '/v1/guide', '/de-DE/v1/guide'] } },
+  nitro: { prerender: { concurrency: 1, crawlLinks: true, failOnError: false, routes: ['/', '/guide', '/sitemap.xml', '/v1/guide', '/de-DE/v1/guide', '/shared-intro', '/de-DE/shared-intro'] } },
   hooks: {
     'modules:done'() {
       // Use local copies of the branch and tag without downloading a remote.
@@ -148,9 +156,9 @@ export default defineNuxtConfig({
     const output = join(site, '.output');
     const ordinary = consumer.nuxt(['build'], { NUXT_TELEMETRY_DISABLED: '1' });
     assert.equal(ordinary.status, 0, ordinary.output);
-    for (const [page, file, intro] of [
-      ['v1/guide', 'guide.md', 'Introduction to duxt.'],
-      ['de-DE/v1/guide', 'de-DE/guide.md', 'Einführung in duxt.']
+    for (const [page, file] of [
+      ['v1/guide', 'guide.md'],
+      ['de-DE/v1/guide', 'de-DE/guide.md']
     ]) {
       const html = readFileSync(
         join(output, 'public', page, 'index.html'),
@@ -161,6 +169,15 @@ export default defineNuxtConfig({
           `https://github.com/example/fixture/edit/main/docs/${file}`
         ),
         `the edit link on /${page} points to its own language on main`
+      );
+    }
+    for (const [page, intro] of [
+      ['shared-intro', 'Introduction to duxt.'],
+      ['de-DE/shared-intro', 'Einführung in duxt.']
+    ]) {
+      const html = readFileSync(
+        join(output, 'public', page, 'index.html'),
+        'utf8'
       );
       assert(
         html.includes(intro),
