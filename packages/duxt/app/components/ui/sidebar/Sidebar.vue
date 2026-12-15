@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { SidebarProps } from '.';
 import { cn } from '@duxt/lib/utils';
-import { Sheet, SheetContent } from '@duxt/components/ui/sheet';
+import Sheet from '@duxt/components/ui/sheet/Sheet.vue';
+import SheetContent from '@duxt/components/ui/sheet/SheetContent.vue';
 import SheetDescription from '@duxt/components/ui/sheet/SheetDescription.vue';
 import SheetHeader from '@duxt/components/ui/sheet/SheetHeader.vue';
 import SheetTitle from '@duxt/components/ui/sheet/SheetTitle.vue';

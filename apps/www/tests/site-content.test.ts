@@ -33,6 +33,29 @@ test('docs Worker excludes the internal fixtures and the public demo', async () 
   ).toBe(false);
 });
 
+test('the latest release owns the root when a historical line resolves first', async () => {
+  const { content } = await site('cloudflare-module');
+  const manifest = duxtManifest(
+    [
+      {
+        repo: 'kirchDev/duxt',
+        path: 'docs',
+        refs: [
+          { tag: 'duxt@v0.24.1', label: '0.24.x' },
+          { tag: 'duxt@v0.25.0', label: '0.25.x', default: true },
+          { branch: 'main' }
+        ]
+      }
+    ],
+    content?.sourceOptions
+  );
+  expect(manifest.map(({ prefix, version }) => ({ prefix, version }))).toEqual([
+    { prefix: '/0.24.x', version: '0.24.x' },
+    { prefix: '', version: '0.25.x' },
+    { prefix: '/main', version: 'main' }
+  ]);
+});
+
 test('the ordinary gate build keeps both fixture layers and their sources', async () => {
   const { config, content } = await site('node-server');
   expect(content?.sources?.map((source) => source.slug)).toEqual(

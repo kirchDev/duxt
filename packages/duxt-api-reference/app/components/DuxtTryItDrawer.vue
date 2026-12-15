@@ -1,4 +1,10 @@
 <script setup lang="ts">
+import UiSheet from '@duxt/components/ui/sheet/Sheet.vue';
+import UiSheetContent from '@duxt/components/ui/sheet/SheetContent.vue';
+import UiSheetDescription from '@duxt/components/ui/sheet/SheetDescription.vue';
+import UiSheetHeader from '@duxt/components/ui/sheet/SheetHeader.vue';
+import UiSheetTitle from '@duxt/components/ui/sheet/SheetTitle.vue';
+import UiSheetTrigger from '@duxt/components/ui/sheet/SheetTrigger.vue';
 import type {
   DuxtOpenApiOperation,
   DuxtOpenApiSecurity,

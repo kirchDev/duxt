@@ -90,6 +90,7 @@ it.each([
     [
       'build:app',
       'check:a11y',
+      'check:deploy-determinism',
       'check:seo',
       'check:images',
       'check:keyboard',
@@ -100,6 +101,16 @@ it.each([
       'check:wikilinks',
       'check:infobox'
     ]
+  ],
+  [
+    'Worker output comparison change',
+    ['apps/www/scripts/compare-deploy-output.ts'],
+    ['check:deploy-determinism']
+  ],
+  [
+    'deployment workflow change',
+    ['.github/workflows/deploy.yml'],
+    ['check:deploy-determinism']
   ],
   [
     'mixed checks',

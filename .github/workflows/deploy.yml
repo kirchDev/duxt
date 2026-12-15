@@ -82,7 +82,19 @@ jobs:
       # freshness row gets a start time.
       committed-at: ${{ steps.source.outputs.committed-at }}
       sha: ${{ steps.source.outputs.sha }}
+      started-at: ${{ steps.build-start.outputs.ms }}
+      rendering-at: ${{ steps.build.outputs.started }}
+      build-ms: ${{ steps.build.outputs.ms }}
+      routes-ms: ${{ steps.validate.outputs.routes-ms }}
+      seo-ms: ${{ steps.validate.outputs.seo-ms }}
+      pack-ms: ${{ steps.pack.outputs.ms }}
+      packed-at: ${{ steps.pack.outputs.finished }}
+      shipped-at: ${{ steps.shipped.outputs.ms }}
     steps:
+      - name: Record build runner start
+        id: build-start
+        run: echo "ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # WHAT PRODUCTION IS, RATHER THAN WHAT STARTED THE RUN. A push builds
@@ -188,7 +200,7 @@ jobs:
         env:
           SOURCE_SHA: ${{ steps.source.outputs.sha }}
         run: |
-          node ./packages/duxt/bin/duxt-og-cache.mjs --root apps/www --run "$SOURCE_SHA" --github \
+          node ./packages/duxt/bin/duxt-og-cache.mjs --root apps/www --run "$SOURCE_SHA-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --github \
             >> "$GITHUB_OUTPUT"
 
       - name: Restore the rendered OG images
@@ -242,7 +254,8 @@ jobs:
           # exactly the one whose render count wants reporting, and the report
           # is a function of this timestamp.
           echo "started=$started" >> "$GITHUB_OUTPUT"
-          pnpm build:www 2>&1 | tee build.log
+          export DUXT_DEPLOY_OG_WITNESS="$RUNNER_TEMP/www-og-usage.jsonl"
+          pnpm --filter www run build:cf:nitro 2>&1 | tee build.log
           echo "ms=$(($(date +%s%3N) - started))" >> "$GITHUB_OUTPUT"
 
       # AFTER THE BUILD, WHETHER OR NOT IT PASSED. What this counts — images in
@@ -266,20 +279,29 @@ jobs:
           }
           report | tee -a "$GITHUB_STEP_SUMMARY"
           report --github >> "$GITHUB_OUTPUT"
+          node apps/www/scripts/deploy-summary.ts --build-log build.log >> "$GITHUB_STEP_SUMMARY"
 
-      # Asset validation can fail after Nitro has rendered the entire site.
-      # The image cache is keyed on the renderer and image inputs, so its work
-      # is still reusable even when that artifact cannot be published.
+      # The cache can overlap checks and artifact upload. It gets no extra
+      # time on a successful build's path to the publication runner.
       - name: Save the rendered OG images
-        if: >-
-          !cancelled()
-          && steps.og-restore.outputs.cache-hit != 'true'
-          && steps.og-report.outputs.rendered > 0
-          && hashFiles('apps/www/.output/nitro.json') != ''
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: og-save
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        background: true
+        continue-on-error: true
+        uses: ./.github/actions/save-deploy-og-cache
         with:
           path: ${{ steps.og.outputs.path }}
           key: ${{ steps.og.outputs.key }}
+
+      - name: Validate the site assets
+        id: validate
+        run: |
+          started=$(date +%s%3N)
+          pnpm --filter www run check:routes
+          echo "routes-ms=$(($(date +%s%3N) - started))" >> "$GITHUB_OUTPUT"
+          started=$(date +%s%3N)
+          pnpm --filter www run check:seo:static
+          echo "seo-ms=$(($(date +%s%3N) - started))" >> "$GITHUB_OUTPUT"
 
       # A MISSING OG IMAGE FAILS NOTHING, which is why it needs saying out loud.
       # A render that exceeds its budget is logged and dropped, the page ships
@@ -302,17 +324,37 @@ jobs:
       # risking an upload, and it is paid on every deploy. `retention-days: 1`
       # keeps it from also being paid in storage — nothing reads this artefact
       # after the publish job that follows it.
+      - name: Pack the build
+        id: pack
+        run: |
+          started=$(date +%s%3N)
+          tar --zstd -cf "$RUNNER_TEMP/www-output.tar.zst" -C apps/www .output
+          finished=$(date +%s%3N)
+          echo "ms=$((finished - started))" >> "$GITHUB_OUTPUT"
+          echo "finished=$finished" >> "$GITHUB_OUTPUT"
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: www-output
-          path: apps/www/.output
+          path: ${{ runner.temp }}/www-output.tar.zst
+          compression-level: 0
           retention-days: 1
-          # Nitro emits dotfiles into `.output/public` — `_headers`' neighbours,
-          # and whatever a module drops under `.well-known`. The action skips
-          # hidden files unless told otherwise, and a deploy missing one of them
-          # fails at the edge rather than here.
-          include-hidden-files: true
           if-no-files-found: error
+
+      - name: Record artifact upload completion
+        id: shipped
+        run: echo "ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
+
+      - name: Stop cache maintenance before publication
+        cancel: og-save
+
+      - name: Retain the completed OG cache after a validation failure
+        if: ${{ !cancelled() && steps.validate.outcome == 'failure' }}
+        continue-on-error: true
+        uses: ./.github/actions/save-deploy-og-cache
+        with:
+          path: ${{ steps.og.outputs.path }}
+          key: ${{ steps.og.outputs.key }}
 
   publish:
     name: Publish www
@@ -337,6 +379,10 @@ jobs:
       group: deploy-www-publish
       cancel-in-progress: false
     steps:
+      - name: Record publication runner start
+        id: publish-start
+        run: echo "ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
+
       # wrangler, `apps/www/wrangler.jsonc` and the workspace it resolves from. The
       # site itself is not rebuilt here; it arrives as the artefact below, so
       # this checkout is the build's exact COMMIT rather than `main` resolved a
@@ -356,10 +402,22 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Record artifact download start
+        id: download-start
+        run: echo "ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: www-output
-          path: apps/www/.output
+          path: ${{ runner.temp }}
+
+      - name: Unpack the build
+        id: unpack
+        run: |
+          started=$(date +%s%3N)
+          echo "started=$started" >> "$GITHUB_OUTPUT"
+          tar --zstd -xf "$RUNNER_TEMP/www-output.tar.zst" -C apps/www
+          echo "ms=$(($(date +%s%3N) - started))" >> "$GITHUB_OUTPUT"
 
       # The Cloudflare deploy token from the kirchDev-ci Bitwarden project. It
       # needs `Workers Scripts: Edit` to publish the artifact.
@@ -379,7 +437,11 @@ jobs:
       # together with `.output/public`.
       - name: Publish to Cloudflare
         id: publish
-        run: pnpm publish:www
+        run: |
+          started=$(date +%s%3N)
+          pnpm publish:www
+          echo "finished=$(date -u +%FT%T.%3NZ)" >> "$GITHUB_OUTPUT"
+          echo "ms=$(($(date +%s%3N) - started))" >> "$GITHUB_OUTPUT"
 
       # Restores every collection now, one at a time, instead of leaving a
       # dozen at once to the first reader of a docs page. Reported, not gated:
@@ -387,20 +449,37 @@ jobs:
       # the Worker itself — see
       # `packages/duxt/server/plugins/content-restore-recovery.ts`.
       - name: Warm Content collections
+        id: warmup
         if: ${{ !cancelled() && steps.publish.outcome == 'success' }}
-        run: node apps/www/scripts/warm-content.ts https://duxt.app
+        run: |
+          started=$(date +%s%3N)
+          trap 'echo "ms=$(($(date +%s%3N) - started))" >> "$GITHUB_OUTPUT"' EXIT
+          node apps/www/scripts/warm-content.ts https://duxt.app
 
-      # Freshness is REPORTED, NOT GATED — see the header of the script. The
-      # upload has already happened when this runs, so nothing it prints can
-      # fail the deploy, and there is no threshold for it to fail against.
       - name: Deployment summary
         if: ${{ !cancelled() && steps.publish.outcome == 'success' }}
+        continue-on-error: true
         env:
           DEPLOY_SHA: ${{ needs.build.outputs.sha }}
           DEPLOY_COMMITTED_AT: ${{ needs.build.outputs.committed-at }}
+          DEPLOY_PUBLISHED_AT: ${{ steps.publish.outputs.finished }}
+          DEPLOY_BUILD_STARTED_AT: ${{ needs.build.outputs.started-at }}
+          DEPLOY_RENDERING_AT: ${{ needs.build.outputs.rendering-at }}
+          DEPLOY_BUILD_MS: ${{ needs.build.outputs.build-ms }}
+          DEPLOY_ROUTES_MS: ${{ needs.build.outputs.routes-ms }}
+          DEPLOY_SEO_MS: ${{ needs.build.outputs.seo-ms }}
+          DEPLOY_PACK_MS: ${{ needs.build.outputs.pack-ms }}
+          DEPLOY_PACKED_AT: ${{ needs.build.outputs.packed-at }}
+          DEPLOY_SHIPPED_AT: ${{ needs.build.outputs.shipped-at }}
+          DEPLOY_PUBLISH_STARTED_AT: ${{ steps.publish-start.outputs.ms }}
+          DEPLOY_DOWNLOAD_STARTED_AT: ${{ steps.download-start.outputs.ms }}
+          DEPLOY_UNPACK_STARTED_AT: ${{ steps.unpack.outputs.started }}
+          DEPLOY_UNPACK_MS: ${{ steps.unpack.outputs.ms }}
+          DEPLOY_PUBLISH_MS: ${{ steps.publish.outputs.ms }}
+          DEPLOY_WARMUP_MS: ${{ steps.warmup.outputs.ms }}
           DEPLOY_TRIGGER: ${{ github.event_name }}
           DEPLOY_WORKER: duxt-www
-        run: node apps/www/scripts/deploy-summary.ts >> "$GITHUB_STEP_SUMMARY"
+        run: node apps/www/scripts/deploy-summary.ts
 
   build-demo:
     name: Build demo

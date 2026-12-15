@@ -71,6 +71,8 @@ export default defineAppConfig({
     // exists. `showRepo` keeps the docs source at the root.
     sourceOptions: {
       defaultLocale: 'en-GB',
+      // The explicit latest ref owns the root when discovery lists older lines first.
+      defaultRef: 'latest',
       showRepo: false
     },
     // The feed, pointed at a section that has dated entries. Off by default in

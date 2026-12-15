@@ -9,19 +9,35 @@ import { expect, it } from 'vitest';
 const FLOATING = new Set<string>();
 
 it('requires immutable Actions and reusable workflows with a readable version', () => {
-  const root = fileURLToPath(
-    new URL('../../../.github/workflows', import.meta.url)
-  );
-  const uses = readdirSync(root)
+  const root = fileURLToPath(new URL('../../../.github', import.meta.url));
+  const workflows = readdirSync(join(root, 'workflows'))
     .filter((name) => /\.ya?ml$/.test(name))
-    .flatMap((name) =>
-      [
-        ...readFileSync(join(root, name), 'utf8').matchAll(
-          /^\s*(?:-\s*)?uses:\s*(.+)$/gm
-        )
-      ].map((match) => `${name}: ${match[1]}`)
-    );
+    .map((name) => join('workflows', name));
+  const actions = readdirSync(join(root, 'actions'), {
+    recursive: true,
+    encoding: 'utf8'
+  })
+    .filter((name) => /(?:^|\/)action\.ya?ml$/.test(name))
+    .map((name) => join('actions', name));
+  const uses = [...workflows, ...actions].flatMap((name) =>
+    [
+      ...readFileSync(join(root, name), 'utf8').matchAll(
+        /^\s*(?:-\s*)?uses:\s*(.+)$/gm
+      )
+    ].map((match) => ({ name, target: match[1]! }))
+  );
   expect(uses.length).toBeGreaterThan(10);
-  for (const reference of uses.filter((use) => !FLOATING.has(use)))
-    expect(reference).toMatch(/@[a-f0-9]{40}\s+#\s+v\d+(?:\.\d+)*$/);
+  for (const { name, target } of uses) {
+    if (/^\.\/\.github\/actions\/[\w/-]+$/.test(target)) {
+      const path = target.slice('./.github/'.length);
+      expect(
+        actions.includes(join(path, 'action.yml')) ||
+          actions.includes(join(path, 'action.yaml'))
+      ).toBe(true);
+    } else if (
+      !FLOATING.has(`${name.replace(/^workflows\//, '')}: ${target}`)
+    ) {
+      expect(target).toMatch(/@[a-f0-9]{40}\s+#\s+v\d+(?:\.\d+)*$/);
+    }
+  }
 });

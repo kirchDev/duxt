@@ -1,5 +1,14 @@
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { deploymentSummary, elapsed } from '../scripts/deploy-summary';
+import {
+  buildSummary,
+  deploymentSummary,
+  elapsed
+} from '../scripts/deploy-summary';
 
 describe('elapsed', () => {
   it('reports a sub-minute wait in seconds', () => {
@@ -51,6 +60,60 @@ describe('deploymentSummary', () => {
     expect(summary).toContain('| Trigger | `push` |');
   });
 
+  it('reports the transfer and upload phases with the publication time', () => {
+    const summary = deploymentSummary({
+      ...publication,
+      buildMs: 125_500,
+      routesMs: 13_456,
+      seoMs: 15_950,
+      packMs: 6_100,
+      unpackMs: 4_000,
+      publishMs: 65_125
+    });
+
+    expect(summary).toContain('| Workers build | 2m 5s |');
+    expect(summary).toContain('| Route validation | 13s |');
+    expect(summary).toContain('| Static SEO validation | 15s |');
+    expect(summary).toContain('| Pack artifact | 6s |');
+    expect(summary).toContain('| Unpack artifact | 4s |');
+    expect(summary).toContain('| Cloudflare upload | 1m 5s |');
+  });
+
+  it('uses publication time and warns when an automatic deploy misses ten minutes', () => {
+    const root = mkdtempSync(join(tmpdir(), 'deploy-summary-'));
+    try {
+      const path = join(root, 'summary.md');
+      const result = spawnSync(
+        process.execPath,
+        [
+          fileURLToPath(
+            new URL('../scripts/deploy-summary.ts', import.meta.url)
+          )
+        ],
+        {
+          encoding: 'utf8',
+          env: {
+            GITHUB_STEP_SUMMARY: path,
+            DEPLOY_SHA: publication.sha,
+            DEPLOY_WORKER: publication.worker,
+            DEPLOY_TRIGGER: publication.trigger,
+            DEPLOY_COMMITTED_AT: publication.committedAt,
+            DEPLOY_PUBLISHED_AT: '2026-09-11T10:10:01Z',
+            DEPLOY_WARMUP_MS: '150000'
+          }
+        }
+      );
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain('::warning::');
+      const summary = readFileSync(path, 'utf8');
+      expect(summary).toContain('| Time to publish | 10m 1s |');
+      expect(summary).toContain('| Time to publish target | Missed |');
+      expect(summary).toContain('| Content warm-up | 2m 30s |');
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+
   it('still reports a deploy whose freshness cannot be measured', () => {
     // Reported, not gated: there is no threshold here and nothing about this
     // row can fail a deploy that has already reached Cloudflare.
@@ -59,4 +122,20 @@ describe('deploymentSummary', () => {
     expect(summary).toContain('| Time to publish | unknown |');
     expect(summary).toContain('| Worker | `duxt-www` |');
   });
+});
+
+it('distinguishes build wall time from summed locale and edition request times', () => {
+  const summary = buildSummary(`
+[@nuxt/content] ✔ Processed 2 collections and 9 files in 3200ms (7 cached, 2 parsed)
+Remote Content source preparation: 1200ms
+[nitro]   ├─ /de-DE/0.15.x/discovery/ai (700ms)
+[nitro]   ├─ /de-DE/0.15.x/discovery/ai/_payload.json (400ms)
+[nitro]   ├─ /en-US/main/getting-started (800ms)
+[nitro] ℹ Prerendered 3 routes in 0.9 seconds
+`);
+  expect(summary).toContain('| Remote Content source preparation | 1200 ms |');
+  expect(summary).toContain('| Remaining Content processing | 2000 ms |');
+  expect(summary).toContain('| Prerender wall time | 900 ms |');
+  expect(summary).toContain('| de-DE | 0.15.x | 2 | 1100 ms |');
+  expect(summary).toContain('| en-US | main | 1 | 800 ms |');
 });

@@ -1,4 +1,13 @@
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
@@ -34,6 +43,8 @@ interface Step {
   name?: string;
   run?: string;
   id?: string;
+  background?: boolean;
+  cancel?: string;
   with?: Record<string, string>;
   env?: Record<string, string>;
 }
@@ -223,6 +234,73 @@ describe('deploy build supersession', () => {
 });
 
 describe('deploy publication', () => {
+  it('round-trips the Worker and a hidden public file through one archive', () => {
+    const upload = build().steps.find((step) =>
+      step.uses?.startsWith('actions/upload-artifact@')
+    );
+    const download = publish().steps.find((step) =>
+      step.uses?.startsWith('actions/download-artifact@')
+    );
+    const pack = build().steps.find((step) => step.name === 'Pack the build');
+    const unpack = publish().steps.find(
+      (step) => step.name === 'Unpack the build'
+    );
+    expect(upload?.with).toMatchObject({
+      name: download?.with?.name,
+      path: '${{ runner.temp }}/www-output.tar.zst',
+      'compression-level': 0
+    });
+    expect(download?.with?.path).toBe('${{ runner.temp }}');
+    const root = mkdtempSync(join(tmpdir(), 'deploy-artifact-'));
+    try {
+      const buildDir = join(root, 'build');
+      const publishDir = join(root, 'publish');
+      mkdirSync(join(buildDir, 'apps/www/.output/server'), { recursive: true });
+      mkdirSync(join(buildDir, 'apps/www/.output/public/.well-known'), {
+        recursive: true
+      });
+      mkdirSync(join(publishDir, 'apps/www'), { recursive: true });
+      writeFileSync(
+        join(buildDir, 'apps/www/.output/server/index.mjs'),
+        'export default {};'
+      );
+      writeFileSync(
+        join(buildDir, 'apps/www/.output/public/.well-known/asset'),
+        'fixture'
+      );
+
+      for (const [step, cwd] of [
+        [pack, buildDir],
+        [unpack, publishDir]
+      ] as const) {
+        if (!step?.run) throw new Error('Missing archive command');
+        execFileSync('bash', ['-e', '-c', step.run], {
+          cwd,
+          env: {
+            ...process.env,
+            RUNNER_TEMP: root,
+            GITHUB_OUTPUT: join(root, 'outputs')
+          }
+        });
+      }
+
+      expect(
+        readFileSync(
+          join(publishDir, 'apps/www/.output/server/index.mjs'),
+          'utf8'
+        )
+      ).toBe('export default {};');
+      expect(
+        readFileSync(
+          join(publishDir, 'apps/www/.output/public/.well-known/asset'),
+          'utf8'
+        )
+      ).toBe('fixture');
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+
   it('serializes publication without ever cancelling one in flight', () => {
     // An upload to Cloudflare that has started completes: a newer successful
     // build publishes AFTER it, never over it.
@@ -274,24 +352,30 @@ describe('deploy OG image cache', () => {
         step.uses?.startsWith('actions/cache/restore@') &&
         step.name === 'Restore the rendered OG images'
     );
-    const save = steps.find((step) =>
-      step.uses?.startsWith('actions/cache/save@')
+    const save = steps.find((step) => step.id === 'og-save');
+    const cancel = steps.find((step) => step.cancel === save?.id);
+    const recovery = steps.find((step) =>
+      step.name?.startsWith('Retain the completed OG cache')
     );
 
     expect(restore?.id).toBe('og-restore');
+    expect(save?.background).toBe(true);
+    expect(save?.if).toContain("steps.build.outcome == 'success'");
     expect(save?.with).toEqual({
       key: '${{ steps.og.outputs.key }}',
       path: '${{ steps.og.outputs.path }}'
     });
-    expect(save?.if?.trim().split(/\s*&&\s*/)).toEqual([
-      '!cancelled()',
-      "steps.og-restore.outputs.cache-hit != 'true'",
-      'steps.og-report.outputs.rendered > 0',
-      "hashFiles('apps/www/.output/nitro.json') != ''"
-    ]);
-    expect(steps.indexOf(save!)).toBeGreaterThan(
-      steps.findIndex((step) => step.id === 'og-report')
+    expect(steps.indexOf(save!)).toBeLessThan(
+      steps.findIndex((step) => step.id === 'validate')
     );
+    expect(steps.indexOf(cancel!)).toBeGreaterThan(
+      steps.findIndex((step) =>
+        step.uses?.startsWith('actions/upload-artifact@')
+      )
+    );
+    expect(steps.indexOf(recovery!)).toBeGreaterThan(steps.indexOf(cancel!));
+    expect(recovery?.if).toContain("steps.validate.outcome == 'failure'");
+    expect(recovery?.uses).toBe(save?.uses);
   });
 });
 

@@ -3,6 +3,7 @@ import { WIKI_DEMO_ROUTES } from './wiki-demo.ts';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
+import { JSDOM } from 'jsdom';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
@@ -97,6 +98,7 @@ try {
   await Promise.all([server.ready(), docsServer?.ready(), demoServer.ready()]);
   await Promise.all([
     navigation(browser),
+    checkDemoPayloads(),
     documentation(browser, docsOrigin),
     components(browser, apiOrigin),
     checkPostHog(browser, origin),
@@ -264,6 +266,51 @@ async function checkLanding(browser: Browser) {
     } finally {
       await page.close();
     }
+  }
+}
+
+async function demoDocument(route: string) {
+  const response = await fetch(`${demoOrigin}${route}`, {
+    signal: AbortSignal.timeout(30_000)
+  });
+  assert.ok(response.ok, `${route} returned HTTP ${response.status}`);
+  return JSDOM.fragment(await response.text());
+}
+
+async function checkDemoPayloads() {
+  const wiki = await demoDocument('/wiki/lumen-harbour');
+  const inlinePayload = wiki.querySelector('#__NUXT_DATA__')?.textContent;
+  assert.ok(inlinePayload, 'The rendered wiki payload is missing');
+  const wikiPayload = JSON.parse(inlinePayload) as unknown[];
+  const root = wikiPayload[0];
+  const payload = (
+    Array.isArray(root) ? wikiPayload[root[1] as number] : root
+  ) as { data: number };
+  const dataRef = wikiPayload[payload.data];
+  assert.ok(
+    Array.isArray(dataRef) && dataRef[0] === 'ShallowReactive',
+    'The rendered wiki payload lost its reactive data'
+  );
+  const data = wikiPayload[dataRef[1] as number] as Record<string, number>;
+  const navigation = wikiPayload[data['duxt-navigation-docs_wiki-docs_wiki-']!];
+  assert.ok(
+    Array.isArray(navigation) && navigation.length,
+    'The rendered wiki payload is missing its navigation'
+  );
+
+  for (const [route, expected] of [
+    ['/fr-FR/bruno/ping', 'Accept: application/json'],
+    ['/fr-FR/openapi/consignments/cancelconsignment', 'curl -X DELETE '],
+    ['/fr-FR/openapi/demo/echoconsignment', 'Content-Type: application/json']
+  ] as const) {
+    const document = await demoDocument(route);
+    const sample = document.querySelector(
+      'div.duxt-code-body.duxt-code-body-sm > pre'
+    )?.textContent;
+    assert.ok(
+      sample?.includes(expected),
+      `The rendered request sample for ${route} is incorrect`
+    );
   }
 }
 

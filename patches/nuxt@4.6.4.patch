@@ -1,0 +1,62 @@
+diff --git a/dist/runtime/server/renderer/payload.js b/dist/runtime/server/renderer/payload.js
+--- a/dist/runtime/server/renderer/payload.js
++++ b/dist/runtime/server/renderer/payload.js
+@@ -3,9 +3,22 @@
+ import { NUXT_JSON_PAYLOADS, NUXT_NO_SSR, appId, multiApp } from "nuxt/internal/renderer-config";
+ import devalue from "@nuxt/devalue";
++import { isReactive, isShallow, reactive, shallowReactive } from "vue";
+ // src/runtime/server/renderer/payload.ts
++function orderedPayload(payload) {
++	if (!import.meta.prerender || !process.env.NITRO_PRESET?.startsWith("cloudflare")) return payload;
++	const ordered = { ...payload };
++	for (const field of ["data", "state", "_errors"]) {
++		const values = payload[field];
++		if (!values) continue;
++		const sorted = Object.fromEntries(Object.keys(values).sort().map((key) => [key, values[key]]));
++		ordered[field] = isReactive(values) ? isShallow(values) ? shallowReactive(sorted) : reactive(sorted) : sorted;
++	}
++	return ordered;
++}
+ function renderPayloadResponse(ssrContext, event) {
++	const payload = orderedPayload(splitPayload(ssrContext).payload);
+ 	return {
+-		body: NUXT_JSON_PAYLOADS ? encodeForwardSlashes(stringify(splitPayload(ssrContext).payload, ssrContext["~payloadReducers"])) : `export default ${devalue(splitPayload(ssrContext).payload)}`,
++		body: NUXT_JSON_PAYLOADS ? encodeForwardSlashes(stringify(payload, ssrContext["~payloadReducers"])) : `export default ${devalue(payload)}`,
+ 		statusCode: event.res.status,
+ 		statusMessage: event.res.statusText,
+ 		headers: {
+@@ -15,7 +28,7 @@
+ 	};
+ }
+ function renderPayloadJsonScript(opts) {
+-	const contents = opts.data ? encodeForwardSlashes(stringify(opts.data, opts.ssrContext["~payloadReducers"])) : "";
++	const contents = opts.data ? encodeForwardSlashes(stringify(orderedPayload(opts.data), opts.ssrContext["~payloadReducers"])) : "";
+ 	if (import.meta.dev) warnOnLargePayload(opts.ssrContext, opts.data, contents.length);
+ 	const payload = {
+ 		"type": "application/json",
+@@ -45,7 +58,7 @@
+ }
+ function renderPayloadScript(opts) {
+ 	opts.data.config = opts.ssrContext.config;
+-	const nuxtData = devalue(opts.data);
++	const nuxtData = devalue(orderedPayload(opts.data));
+ 	if (opts.src) {
+ 		const escapedSrc = escapeJsString(opts.src);
+ 		const singleAppPayload = `import p from "${escapedSrc}";window.__NUXT__={...p,...(${nuxtData})}`;
+diff --git a/dist/runtime/server/renderer/index.js b/dist/runtime/server/renderer/index.js
+--- a/dist/runtime/server/renderer/index.js
++++ b/dist/runtime/server/renderer/index.js
+@@ -323,6 +323,13 @@
+ 	const hints = [];
+ 	for (const l of getPreloadLinks(ssrContext, renderer.rendererContext, dependencyOptions)) if (!excludeHrefs.has(l.href)) hints.push(l);
+ 	for (const l of getPrefetchLinks(ssrContext, renderer.rendererContext, dependencyOptions)) if (!excludeHrefs.has(l.href)) hints.push(l);
++	if (import.meta.prerender && process.env.NITRO_PRESET?.startsWith("cloudflare")) {
++		const entryHrefs = new Set(getPreloadLinks({}, renderer.rendererContext, dependencyOptions).map((link) => link.href));
++		const isRouteModule = (link) => link.rel === "modulepreload" && !entryHrefs.has(link.href);
++		const modules = hints.filter(isRouteModule).sort((a, b) => a.href < b.href ? -1 : a.href > b.href ? 1 : 0);
++		let index = 0;
++		for (let i = 0; i < hints.length; i++) if (isRouteModule(hints[i])) hints[i] = modules[index++];
++	}
+ 	if (hints.length) ssrContext.head.push({ link: hints });
+ 	if (!NO_SCRIPTS) ssrContext.head.push({ script: _PAYLOAD_INLINE ? NUXT_JSON_PAYLOADS ? renderPayloadJsonScript({
+ 		ssrContext,

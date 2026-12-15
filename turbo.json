@@ -47,6 +47,7 @@
         "$TURBO_ROOT$/docs/**",
         "$TURBO_ROOT$/scripts/**",
         "$TURBO_ROOT$/.github/workflows/**",
+        "$TURBO_ROOT$/.github/actions/**",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/.tituskirch-skills.json",
         "$TURBO_ROOT$/packages/duxt/package.json",
@@ -55,6 +56,9 @@
       ]
     },
     "check:consumer": {
+      "cache": false
+    },
+    "check:deploy-determinism": {
       "cache": false
     },
     "check:static-export": {
