@@ -831,13 +831,7 @@ export default defineAppConfig({
           demo: {
             type: 'image',
             src: 'https://demo.duxt.page/assets/pipeline.svg',
-            alt: menuText(
-              'How a source becomes a page',
-              'Wie eine Quelle zur Seite wird',
-              'Cómo una fuente se convierte en página',
-              'Comment une source devient une page',
-              'Como uma fonte se torna uma página'
-            )
+            alt: 'Source files pass through duxt and become documentation pages'
           }
         },
         {

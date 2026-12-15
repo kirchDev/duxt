@@ -16,7 +16,6 @@ const props = defineProps<{
 }>();
 
 const { locale } = useI18n();
-const localeLink = useDuxtLink();
 function label(key: keyof typeof props.labels) {
   const value = resolveDuxtText(
     props.labels[key],
@@ -88,7 +87,7 @@ const diagram = `flowchart LR
       <LazyMermaid :code="diagram" hydrate-on-visible />
       <div class="mt-4 flex flex-wrap items-center gap-2 text-sm">
         <NuxtLink
-          :to="localeLink('/demo/v2.x/versions')"
+          to="https://demo.duxt.page/docs/v2.x/versions"
           class="underline decoration-border underline-offset-4 hover:decoration-current"
         >
           {{ label('versionsPage') }}

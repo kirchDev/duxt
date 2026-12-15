@@ -89,6 +89,10 @@ const server = startBuiltServer({
     NUXT_SITE_URL: origin,
     NUXT_PUBLIC_I18N_BASE_URL: origin,
     DUXT_CONTENT_BUNDLE_DIR: bundles,
+    NUXT_IPX_FS_DIR: JSON.stringify([
+      join(bundles, 'active/media'),
+      join(site, '.output/public')
+    ]),
     NUXT_DUXT_CONTENT_BUNDLES_POLL_SECONDS: '1',
     NUXT_DUXT_CONTENT_BUNDLES_STATUS_ROUTE: 'true'
   }
@@ -309,7 +313,7 @@ async function outputs(changed = false) {
     );
     assert.equal(
       visible.match(
-        /\[\[~\/demo\/openapi\/List consignments\|Generated twin\]\]/g
+        /\[\[~\/fixture-reference\/openapi\/List consignments\|Generated twin\]\]/g
       )?.length,
       2,
       'same-spelling escaped twins stay literal'
