@@ -1,0 +1,455 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+# The caller cancels this graph as one build while its publication job can finish.
+name: Build www for Workers
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        type: string
+        required: true
+      measure:
+        type: boolean
+        required: true
+    outputs:
+      artifact:
+        value: ${{ jobs.build.outputs.artifact }}
+      sha:
+        value: ${{ jobs.inventory.outputs.sha }}
+      committed-at:
+        value: ${{ jobs.inventory.outputs.committed-at }}
+      started-at:
+        value: ${{ jobs.inventory.outputs.started-at }}
+      rendering-at:
+        value: ${{ jobs.inventory.outputs.rendering-at }}
+      build-ms:
+        value: ${{ jobs.build.outputs.build-ms }}
+      routes-ms:
+        value: ${{ jobs.build.outputs.routes-ms }}
+      seo-ms:
+        value: ${{ jobs.build.outputs.seo-ms }}
+      pack-ms:
+        value: ${{ jobs.build.outputs.pack-ms }}
+      packed-at:
+        value: ${{ jobs.build.outputs.packed-at }}
+      shipped-at:
+        value: ${{ jobs.build.outputs.shipped-at }}
+
+permissions:
+  contents: read
+  actions: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  NITRO_PRESET: cloudflare-module
+  NUXT_PUBLIC_I18N_BASE_URL: https://duxt.app
+  NUXT_SITE_URL: https://duxt.app
+  NODE_OPTIONS: --max-old-space-size=8192
+
+jobs:
+  inventory:
+    name: Prepare www inventory
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
+      committed-at: ${{ steps.source.outputs.committed-at }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+      artifact: ${{ steps.plan.outputs.artifact }}
+      attempt: ${{ steps.plan.outputs.attempt }}
+      started-at: ${{ steps.start.outputs.ms }}
+      rendering-at: ${{ steps.plan.outputs.start }}
+      shipped-at: ${{ steps.shipped.outputs.ms }}
+    steps:
+      - name: Record inventory runner start
+        id: start
+        run: echo "ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+
+      - &setup-pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - &setup-node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.13.1
+          cache: pnpm
+
+      - &install
+        name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Record the source commit
+        id: source
+        run: |
+          {
+            echo "committed-at=$(git log -1 --format=%cI)"
+            echo "sha=$(git rev-parse HEAD)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Resolve the remote-source cache key
+        id: sources
+        run: node ./packages/duxt/bin/duxt-cache-key.mjs --root apps/www --github >> "$GITHUB_OUTPUT"
+
+      - name: Cache downloaded sources
+        if: steps.sources.outputs.cacheable == 'true' && !inputs.measure
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.sources.outputs.paths }}
+          key: ${{ steps.sources.outputs.key }}
+
+      - name: Cache parsed Content
+        if: '!inputs.measure'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/www/.data/content/contents.sqlite*
+          key: content-parse-${{ hashFiles('pnpm-lock.yaml') }}-${{ steps.source.outputs.sha }}
+          restore-keys: content-parse-${{ hashFiles('pnpm-lock.yaml') }}-
+
+      - name: Prepare and pack the inventory
+        id: plan
+        working-directory: apps/www
+        run: |
+          parts=4
+          {
+            echo "start=$(date +%s%3N)"
+            echo "attempt=$GITHUB_RUN_ATTEMPT"
+            echo "artifact=www-inventory-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            echo "matrix=$(jq -cn --argjson parts "$parts" '[range(1; $parts + 1)]')"
+          } >> "$GITHUB_OUTPUT"
+          pnpm exec duxt prerender inventory --plan "$RUNNER_TEMP/plan" --parts "$parts"
+          tar --zstd -cf "$RUNNER_TEMP/inventory.tar.zst" -C "$RUNNER_TEMP" plan
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.plan.outputs.artifact }}
+          path: ${{ runner.temp }}/inventory.tar.zst
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Record inventory upload completion
+        id: shipped
+        run: echo "ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
+
+  render:
+    name: Render www shard ${{ matrix.part }}
+    needs: inventory
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      matrix:
+        part: ${{ fromJSON(needs.inventory.outputs.matrix) }}
+    steps:
+      - &runner-start
+        name: Record runner start
+        id: start
+        run: echo "ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
+
+      - &check-attempt
+        name: Require this attempt's inventory
+        env:
+          PLAN_ATTEMPT: ${{ needs.inventory.outputs.attempt }}
+        run: |
+          if [ "$PLAN_ATTEMPT" != "$GITHUB_RUN_ATTEMPT" ]; then
+            echo '::error::Re-run all jobs to prepare a fresh split inventory.'
+            exit 1
+          fi
+
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.inventory.outputs.sha }}
+          fetch-depth: 0
+
+      - *setup-pnpm
+      - *setup-node
+      - *install
+
+      - &og-key
+        name: Resolve OG cache key
+        id: og
+        run: |
+          node ./packages/duxt/bin/duxt-og-cache.mjs --root apps/www \
+            --run "$(git rev-parse HEAD)-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --github >> "$GITHUB_OUTPUT"
+
+      - name: Restore rendered OG images
+        if: '!inputs.measure'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.og.outputs.path }}
+          key: ${{ steps.og.outputs.key }}
+          restore-keys: ${{ steps.og.outputs['restore-keys'] }}
+
+      - &download-start
+        name: Record download start
+        id: download
+        run: echo "ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
+
+      - &download-inventory
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.inventory.outputs.artifact }}
+          path: ${{ runner.temp }}
+
+      - &unpack-inventory
+        name: Unpack inventory
+        run: |
+          tar --zstd -xf "$RUNNER_TEMP/inventory.tar.zst" -C "$RUNNER_TEMP"
+          rm "$RUNNER_TEMP/inventory.tar.zst"
+
+      - name: Render owned routes
+        id: render
+        working-directory: apps/www
+        env:
+          PART: ${{ matrix.part }}
+          DUXT_DEPLOY_OG_WITNESS: ${{ runner.temp }}/www-og-usage.jsonl
+        run: |
+          started=$(date +%s%3N)
+          echo "started=$started" >> "$GITHUB_OUTPUT"
+          parts=$(jq -er .parts "$RUNNER_TEMP/plan/plan.json")
+          pnpm exec duxt prerender render --plan "$RUNNER_TEMP/plan" \
+            --shard "$PART/$parts" --output "$RUNNER_TEMP/part" | tee "$RUNNER_TEMP/render.log"
+          echo "finished=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
+
+      - name: Collect witnessed OG cache entries
+        if: '!inputs.measure'
+        continue-on-error: true
+        run: |
+          node apps/www/scripts/deploy-og-cache.ts apps/www "$RUNNER_TEMP/www-og-usage.jsonl" \
+            "$RUNNER_TEMP/part/public" "$RUNNER_TEMP/part/og-cache"
+          cp "$RUNNER_TEMP/www-og-usage.jsonl" "$RUNNER_TEMP/part/og-witness.jsonl"
+
+      - name: Pack shard and timing
+        env:
+          PART: ${{ matrix.part }}
+          RUNNER_STARTED: ${{ steps.start.outputs.ms }}
+          DOWNLOAD_STARTED: ${{ steps.download.outputs.ms }}
+          RENDER_STARTED: ${{ steps.render.outputs.started }}
+          RENDER_FINISHED: ${{ steps.render.outputs.finished }}
+        run: |
+          jq -n --argjson part "$PART" --argjson runner "$RUNNER_STARTED" \
+            --argjson download "$DOWNLOAD_STARTED" --argjson start "$RENDER_STARTED" \
+            --argjson end "$RENDER_FINISHED" --argjson packed "$(date +%s%3N)" \
+            '{part:$part, runner:$runner, download:$download, start:$start, end:$end, pack:$packed}' \
+            > "$RUNNER_TEMP/part/timing.json"
+          grep -c 'createImage timeout' "$RUNNER_TEMP/render.log" > "$RUNNER_TEMP/part/og-timeouts" || test "$?" -eq 1
+          tar --zstd -cf "$RUNNER_TEMP/shard-$PART.tar.zst" -C "$RUNNER_TEMP" part
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: www-shard-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.part }}
+          path: ${{ runner.temp }}/shard-${{ matrix.part }}.tar.zst
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  build:
+    name: Assemble and validate www
+    needs: [inventory, render]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs:
+      artifact: ${{ steps.pack.outputs.artifact }}
+      build-ms: ${{ steps.validate.outputs.build-ms }}
+      routes-ms: ${{ steps.validate.outputs.routes-ms }}
+      seo-ms: ${{ steps.validate.outputs.seo-ms }}
+      pack-ms: ${{ steps.pack.outputs.ms }}
+      packed-at: ${{ steps.pack.outputs.finished }}
+      shipped-at: ${{ steps.shipped.outputs.ms }}
+    steps:
+      - *runner-start
+      - *check-attempt
+      - *checkout
+      - *setup-pnpm
+      - *setup-node
+      - *install
+      - *og-key
+      - *download-start
+      - *download-inventory
+      - *unpack-inventory
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: www-shard-${{ github.run_id }}-${{ github.run_attempt }}-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/archives
+
+      - name: Unpack numbered shards
+        run: |
+          mkdir "$RUNNER_TEMP/shards"
+          parts=$(jq -er .parts "$RUNNER_TEMP/plan/plan.json")
+          for ((part=1; part<=parts; part++)); do
+            archive="$RUNNER_TEMP/archives/shard-$part.tar.zst"
+            tar --zstd -xf "$archive" -C "$RUNNER_TEMP"
+            rm "$archive"
+            mv "$RUNNER_TEMP/part" "$RUNNER_TEMP/shards/$part"
+          done
+          rmdir "$RUNNER_TEMP/archives"
+
+      - name: Collect the shard OG caches for assembly
+        if: '!inputs.measure'
+        continue-on-error: true
+        run: |
+          mkdir -p apps/www/.cache/og-image
+          touch "$RUNNER_TEMP/www-og-usage.jsonl"
+          for part in "$RUNNER_TEMP/shards/"*; do
+            if [ -f "$part/og-witness.jsonl" ]; then
+              cp -p "$part/og-cache/"* apps/www/.cache/og-image/
+              cp -p "$part/og-cache/.duxt-fingerprint" apps/www/.cache/og-image/
+              cat "$part/og-witness.jsonl" >> "$RUNNER_TEMP/www-og-usage.jsonl"
+              rm -r "$part/og-cache"
+            fi
+          done
+
+      - name: Assemble www for Workers
+        id: assemble
+        working-directory: apps/www
+        run: |
+          echo "started=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
+          pnpm exec duxt prerender assemble --plan "$RUNNER_TEMP/plan" \
+            --shards "$RUNNER_TEMP/shards" --output .output
+
+      - name: Validate the site assets
+        id: validate
+        env:
+          INVENTORY_STARTED: ${{ needs.inventory.outputs.rendering-at }}
+        run: |
+          started=$(date +%s%3N)
+          pnpm --filter www run check:routes
+          seo_started=$(date +%s%3N)
+          pnpm --filter www run check:seo:static
+          {
+            echo "build-ms=$((started - INVENTORY_STARTED))"
+            echo "routes-ms=$((seo_started - started))"
+            echo "seo-ms=$(($(date +%s%3N) - seo_started))"
+            echo "finished=$(date +%s%3N)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Pack the build
+        id: pack
+        if: '!inputs.measure'
+        run: |
+          started=$(date +%s%3N)
+          tar --zstd -cf "$RUNNER_TEMP/www-output.tar.zst" -C apps/www .output
+          finished=$(date +%s%3N)
+          {
+            echo "ms=$((finished - started))"
+            echo "finished=$finished"
+            echo "artifact=www-output-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: '!inputs.measure'
+        with:
+          name: ${{ steps.pack.outputs.artifact }}
+          path: ${{ runner.temp }}/www-output.tar.zst
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Record artifact upload completion
+        id: shipped
+        run: echo "ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
+
+      - name: Save pruned OG images
+        if: ${{ !cancelled() && !inputs.measure && steps.assemble.outcome == 'success' }}
+        continue-on-error: true
+        uses: ./.github/actions/save-deploy-og-cache
+        with:
+          path: ${{ steps.og.outputs.path }}
+          key: ${{ steps.og.outputs.key }}
+
+      - name: Report split prerender
+        if: ${{ !cancelled() && steps.validate.outcome == 'success' }}
+        continue-on-error: ${{ !inputs.measure }}
+        env:
+          INVENTORY_STARTED: ${{ needs.inventory.outputs.rendering-at }}
+          INVENTORY_SHIPPED: ${{ needs.inventory.outputs.shipped-at }}
+          ASSEMBLY_RUNNER: ${{ steps.start.outputs.ms }}
+          ASSEMBLY_DOWNLOAD: ${{ steps.download.outputs.ms }}
+          ASSEMBLY_STARTED: ${{ steps.assemble.outputs.started }}
+          ASSEMBLY_FINISHED: ${{ steps.validate.outputs.finished }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate --slurp \
+            "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+            > "$RUNNER_TEMP/jobs.json"
+          node apps/www/scripts/split-deploy-report.ts >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Record assembled public output
+        if: inputs.measure
+        env:
+          INVENTORY_STARTED: ${{ needs.inventory.outputs.rendering-at }}
+          VALIDATED_AT: ${{ steps.validate.outputs.finished }}
+        run: |
+          elapsed=$((VALIDATED_AT - INVENTORY_STARTED))
+          node apps/www/scripts/split-deploy-report.ts manifest "$elapsed" > "$RUNNER_TEMP/split-output.json"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.measure
+        with:
+          name: www-split-benchmark-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/split-output.json
+          retention-days: 1
+          if-no-files-found: error
+
+  baseline:
+    name: Build unsplit www for comparison
+    if: inputs.measure
+    needs: inventory
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - *check-attempt
+      - *checkout
+      - *setup-pnpm
+      - *setup-node
+      - *install
+      - *download-inventory
+      - *unpack-inventory
+
+      - name: Build and validate the ordinary full crawl
+        env:
+          DUXT_DEPLOY_BASELINE_PLAN: ${{ runner.temp }}/plan
+        run: |
+          started=$(date +%s%3N)
+          pnpm --filter www run build:cf
+          elapsed=$(($(date +%s%3N) - started))
+          node apps/www/scripts/split-deploy-report.ts manifest "$elapsed" > "$RUNNER_TEMP/unsplit-output.json"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: www-unsplit-benchmark-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/unsplit-output.json
+          retention-days: 1
+          if-no-files-found: error
+
+  compare:
+    name: Compare ordinary and assembled output
+    if: inputs.measure
+    needs: [inventory, build, baseline]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - *checkout
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.13.1
+          package-manager-cache: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: www-*-benchmark-${{ github.run_id }}-${{ github.run_attempt }}
+          merge-multiple: true
+          path: ${{ runner.temp }}
+
+      - name: Compare coverage and report elapsed time
+        run: node apps/www/scripts/split-deploy-report.ts compare | tee -a "$GITHUB_STEP_SUMMARY"

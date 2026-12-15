@@ -43,8 +43,6 @@ interface Step {
   name?: string;
   run?: string;
   id?: string;
-  background?: boolean;
-  cancel?: string;
   with?: Record<string, string>;
   env?: Record<string, string>;
 }
@@ -56,6 +54,8 @@ interface Job {
   concurrency?: { group: string; 'cancel-in-progress': boolean };
   environment?: { name: string } | string;
   'timeout-minutes'?: number;
+  uses?: string;
+  with?: Record<string, string>;
   steps: Step[];
 }
 
@@ -71,6 +71,12 @@ const workflow = parse(
     fileURLToPath(
       new URL('../../../.github/workflows/deploy.yml', import.meta.url)
     ),
+    'utf8'
+  )
+) as Workflow;
+const split = parse(
+  readFileSync(
+    new URL('../../../.github/workflows/deploy-www-build.yml', import.meta.url),
     'utf8'
   )
 ) as Workflow;
@@ -137,6 +143,7 @@ function release(runId: string, sha = 'ddd'): RunContext {
 }
 
 const build = () => workflow.jobs.build!;
+const assembly = () => split.jobs.build!;
 const publish = () => workflow.jobs.publish!;
 
 /**
@@ -162,16 +169,6 @@ function builds(github: RunContext): boolean {
     (!github.head_commit_message.startsWith('chore(main): release') &&
       !github.head_commit_message.startsWith('chore: release'))
   );
-}
-
-/** What `actions/checkout` is told to check out, for one run. */
-function checkoutRef(job: Job, github: RunContext): string {
-  const step = job.steps.find((s) => s.uses?.startsWith('actions/checkout@'));
-  if (!step) throw new Error('deploy.yml has a job that checks nothing out');
-
-  const ref = step.with?.ref;
-  // No `ref` is GitHub's own default: the commit that triggered the run.
-  return ref === undefined ? github.sha : interpolate(ref, github);
 }
 
 describe('deploy build supersession', () => {
@@ -234,22 +231,44 @@ describe('deploy build supersession', () => {
 });
 
 describe('deploy publication', () => {
+  it('requires the complete render matrix before assembling and validating www', () => {
+    expect(build().uses).toBe('./.github/workflows/deploy-www-build.yml');
+    expect(split.jobs.render?.needs).toBe('inventory');
+    expect(assembly().needs).toEqual(['inventory', 'render']);
+    const steps = assembly().steps;
+    const assemble = steps.findIndex((step) =>
+      step.run?.includes('duxt prerender assemble')
+    );
+    const validate = steps.findIndex((step) => step.id === 'validate');
+    const upload = steps.findIndex((step) =>
+      step.uses?.startsWith('actions/upload-artifact@')
+    );
+    expect(assemble).toBeGreaterThanOrEqual(0);
+    expect(validate).toBeGreaterThan(assemble);
+    expect(steps[validate]?.run).toContain('check:routes');
+    expect(steps[validate]?.run).toContain('check:seo:static');
+    expect(upload).toBeGreaterThan(validate);
+  });
+
   it('round-trips the Worker and a hidden public file through one archive', () => {
-    const upload = build().steps.find((step) =>
+    const upload = assembly().steps.find((step) =>
       step.uses?.startsWith('actions/upload-artifact@')
     );
     const download = publish().steps.find((step) =>
       step.uses?.startsWith('actions/download-artifact@')
     );
-    const pack = build().steps.find((step) => step.name === 'Pack the build');
+    const pack = assembly().steps.find(
+      (step) => step.name === 'Pack the build'
+    );
     const unpack = publish().steps.find(
       (step) => step.name === 'Unpack the build'
     );
     expect(upload?.with).toMatchObject({
-      name: download?.with?.name,
+      name: '${{ steps.pack.outputs.artifact }}',
       path: '${{ runner.temp }}/www-output.tar.zst',
       'compression-level': 0
     });
+    expect(download?.with?.name).toBe('${{ needs.build.outputs.artifact }}');
     expect(download?.with?.path).toBe('${{ runner.temp }}');
     const root = mkdtempSync(join(tmpdir(), 'deploy-artifact-'));
     try {
@@ -317,7 +336,7 @@ describe('deploy publication', () => {
 
   it('lets www reach its cutover check after an unsuccessful demo deploy', () => {
     expect(publish().if?.trim()).toBe(
-      "${{ !cancelled() && needs.build.result == 'success' }}"
+      "${{ !cancelled() && !inputs.measure && needs.build.result == 'success' }}"
     );
   });
 
@@ -334,8 +353,10 @@ describe('deploy time limit', () => {
     // Without a limit a prerender that stopped making progress ran for hours
     // and was cancelled by hand. The limit is well above a normal build, so
     // only a stuck one reaches it.
-    expect(build()['timeout-minutes']).toBeGreaterThanOrEqual(60);
-    expect(build()['timeout-minutes']).toBeLessThanOrEqual(120);
+    for (const job of [split.jobs.render!, assembly()]) {
+      expect(job['timeout-minutes']).toBeGreaterThanOrEqual(60);
+      expect(job['timeout-minutes']).toBeLessThanOrEqual(120);
+    }
   });
 
   it('stops a stuck upload as well', () => {
@@ -346,54 +367,62 @@ describe('deploy time limit', () => {
 
 describe('deploy OG image cache', () => {
   it('keeps new images from a finished Nitro build when artifact validation fails', () => {
-    const steps = build().steps;
-    const restore = steps.find(
+    const steps = assembly().steps;
+    const restore = split.jobs.render?.steps.find(
       (step) =>
         step.uses?.startsWith('actions/cache/restore@') &&
-        step.name === 'Restore the rendered OG images'
+        step.name === 'Restore rendered OG images'
     );
-    const save = steps.find((step) => step.id === 'og-save');
-    const cancel = steps.find((step) => step.cancel === save?.id);
-    const recovery = steps.find((step) =>
-      step.name?.startsWith('Retain the completed OG cache')
-    );
+    const save = steps.find((step) => step.name === 'Save pruned OG images');
 
-    expect(restore?.id).toBe('og-restore');
-    expect(save?.background).toBe(true);
-    expect(save?.if).toContain("steps.build.outcome == 'success'");
+    expect(restore).toBeDefined();
+    expect(
+      steps.some((step) => step.uses?.startsWith('actions/cache/restore@'))
+    ).toBe(false);
+    expect(save?.if).toContain("steps.assemble.outcome == 'success'");
     expect(save?.with).toEqual({
       key: '${{ steps.og.outputs.key }}',
       path: '${{ steps.og.outputs.path }}'
     });
-    expect(steps.indexOf(save!)).toBeLessThan(
+    expect(steps.indexOf(save!)).toBeGreaterThan(
       steps.findIndex((step) => step.id === 'validate')
     );
-    expect(steps.indexOf(cancel!)).toBeGreaterThan(
-      steps.findIndex((step) =>
-        step.uses?.startsWith('actions/upload-artifact@')
-      )
-    );
-    expect(steps.indexOf(recovery!)).toBeGreaterThan(steps.indexOf(cancel!));
-    expect(recovery?.if).toContain("steps.validate.outcome == 'failure'");
-    expect(recovery?.uses).toBe(save?.uses);
   });
 });
 
 describe('deploy source ref', () => {
+  const ref = (github: RunContext, measure = false) => {
+    const template = build().with?.ref;
+    expect(template).toBe(
+      "${{ (inputs.measure || github.event_name == 'push') && github.sha || 'main' }}"
+    );
+    return measure || github.event_name === 'push' ? github.sha : 'main';
+  };
+
   it('builds the pushed commit for an automatic deploy', () => {
-    expect(checkoutRef(build(), push('aaa', '1'))).toBe('aaa');
+    expect(ref(push('aaa', '1'))).toBe('aaa');
   });
 
   it('ignores the ref a manual dispatch was started from', () => {
     // Otherwise `workflow_dispatch` on any branch is a way to put arbitrary
     // code into production, and the dropdown makes it a two-click one.
-    expect(checkoutRef(build(), dispatch('7'))).toBe('main');
+    expect(ref(dispatch('7'))).toBe('main');
   });
 
   it('rebuilds main for a published release rather than its tag', () => {
     // The release build exists to refresh `latest` once the tag is there. It
     // must not also roll production back to the tag when main has moved on.
-    expect(checkoutRef(build(), release('9'))).toBe('main');
+    expect(ref(release('9'))).toBe('main');
+  });
+  it('uses the selected ref only for the build-only measurement', () => {
+    expect(ref(dispatch('7'), true)).toBe('ccc');
+    expect(publish().if).toContain('!inputs.measure');
+    expect(workflow.jobs['build-demo']?.if).toContain('!inputs.measure');
+    expect(split.jobs.compare?.needs).toEqual([
+      'inventory',
+      'build',
+      'baseline'
+    ]);
   });
 });
 
@@ -411,7 +440,7 @@ describe('deploy freshness report', () => {
     // way of knowing how old the commit inside that artefact is unless the
     // build job hands the date over. Without this the row reads `unknown` on
     // every deploy, silently, which is worse than no row at all.
-    expect(build().outputs?.['committed-at']).toContain(
+    expect(split.jobs.inventory?.outputs?.['committed-at']).toContain(
       'steps.source.outputs.committed-at'
     );
   });

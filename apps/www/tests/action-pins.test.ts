@@ -34,6 +34,12 @@ it('requires immutable Actions and reusable workflows with a readable version', 
         actions.includes(join(path, 'action.yml')) ||
           actions.includes(join(path, 'action.yaml'))
       ).toBe(true);
+    } else if (/^\.\/\.github\/workflows\/[\w-]+\.ya?ml$/.test(target)) {
+      const path = target.slice('./.github/'.length);
+      expect(workflows).toContain(path);
+      expect(readFileSync(join(root, path), 'utf8')).toMatch(
+        /^  workflow_call:/m
+      );
     } else if (
       !FLOATING.has(`${name.replace(/^workflows\//, '')}: ${target}`)
     ) {

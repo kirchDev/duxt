@@ -113,6 +113,11 @@ it.each([
     ['check:deploy-determinism']
   ],
   [
+    'split Workers build workflow change',
+    ['.github/workflows/deploy-www-build.yml'],
+    ['check:deploy-determinism']
+  ],
+  [
     'mixed checks',
     [
       'apps/www/scripts/check-keyboard.ts',

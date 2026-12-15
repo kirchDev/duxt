@@ -166,6 +166,7 @@ export function splitBuildId(
             ([key]) =>
               /^(NUXT_|NITRO_|DUXT_)/.test(key) &&
               !key.startsWith('DUXT_NUXT_OWNER_') &&
+              key !== 'DUXT_DEPLOY_OG_WITNESS' &&
               key !== 'NUXT_TELEMETRY_DISABLED'
           )
           .sort(([a], [b]) => (a < b ? -1 : Number(a > b)))

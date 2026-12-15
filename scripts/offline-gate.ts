@@ -97,10 +97,11 @@ const siteScript = (...names: string[]) =>
 const workerDeterminism = [
   ...sharedSiteInputs,
   /^apps\/www\/(?:build\/|wrangler\.jsonc$)/,
-  /^\.github\/(?:workflows\/deploy\.yml$|actions\/save-deploy-og-cache\/)/,
+  /^\.github\/(?:workflows\/deploy(?:-www-build)?\.yml$|actions\/save-deploy-og-cache\/)/,
   siteScript(
     'check-deploy-determinism',
     'compare-deploy-output',
+    'split-deploy-report',
     'worker-build-id'
   )
 ];

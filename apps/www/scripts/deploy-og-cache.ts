@@ -1,6 +1,13 @@
 #!/usr/bin/env node
 
-import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync
+} from 'node:fs';
 import { join } from 'node:path';
 
 type Entry = {
@@ -24,8 +31,7 @@ function entryIsValid(entry: Entry) {
   );
 }
 
-function liveImages(root: string, witness: string) {
-  const output = join(root, '.output/public');
+function liveImages(output: string, witness: string) {
   const witnessed = new Map(
     readFileSync(witness, 'utf8')
       .split('\n')
@@ -61,7 +67,13 @@ function prune(root: string, keys: Set<string>) {
   }
 }
 
-const [, , root, witness] = process.argv;
+const [, , root, witness, publicDir, destination] = process.argv;
 if (!root || !witness)
   throw new Error('Provide the built site and its OG witness');
-prune(root, liveImages(root, witness));
+const keys = liveImages(publicDir || join(root, '.output/public'), witness);
+if (destination) {
+  const cache = join(root, '.cache/og-image');
+  mkdirSync(destination);
+  for (const key of [stamp, ...keys])
+    copyFileSync(join(cache, key), join(destination, key));
+} else prune(root, keys);
