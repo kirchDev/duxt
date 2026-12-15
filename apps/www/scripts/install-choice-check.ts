@@ -21,8 +21,12 @@ const COMMANDS: Record<string, string> = {
   Windows: 'winget install acme'
 };
 
+const hero = (page: Page) =>
+  page
+    .locator('section')
+    .filter({ has: page.getByRole('heading', { level: 1 }) });
 const group = (page: Page) =>
-  page.locator('[data-duxt-sync="fixture-install"]');
+  hero(page).locator('[data-duxt-sync="fixture-install"]');
 const select = (page: Page) => group(page).getByRole('combobox');
 
 /** The label in the select and the command beside it, as a reader sees them. */
@@ -139,24 +143,24 @@ export async function checkInstallChoice(browser: Browser, origin: string) {
   // A plain string has no select and is copied as before.
   await page.goto(`${origin}/?fixture-landing=command`);
   await hydrated(page);
-  const plain = page.getByRole('button', { name: 'Copy command' }).first();
+  const plain = hero(page).getByRole('button', { name: 'Copy command' });
   assert.equal(
     await page.getByRole('combobox', { name: 'Install with' }).count(),
     0
   );
   const text = (await plain.locator('pre').innerText()).trim();
   await plain.click();
-  await page.getByRole('button', { name: 'Copied' }).first().waitFor();
+  await hero(page).getByRole('button', { name: 'Copied' }).waitFor();
   assert.equal(text, 'npx acme init');
   assert.equal(await copied(), text);
 
   // duxt.app's own: one per package manager, sharing the docs' pick.
   await page.goto(origin);
   await hydrated(page);
-  const own = page.locator('[data-duxt-sync="pm"]').first();
+  const own = hero(page).locator('[data-duxt-sync="pm"]');
   assert.equal(
     await page.getByRole('combobox', { name: 'Install with' }).count(),
-    1
+    2
   );
   assert.equal((await own.getByRole('combobox').innerText()).trim(), 'pnpm');
   await own.getByRole('combobox').click();

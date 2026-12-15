@@ -39,42 +39,43 @@ const diagram = `flowchart LR
       class="typeset min-w-0 rounded-xl border bg-card px-4 pb-4 sm:px-5 sm:pb-5 [&_[data-duxt-comparison-group]]:mt-0"
     >
       <Comparison>
+        <!-- Comparison redraws the cells from their child VNodes. -->
         <table>
           <thead>
             <tr>
-              <th>{{ label('feature') }}</th>
-              <th>{{ label('staticExport') }}</th>
-              <th>{{ label('server') }}</th>
+              <th><span>{{ label('feature') }}</span></th>
+              <th><span>{{ label('staticExport') }}</span></th>
+              <th><span>{{ label('server') }}</span></th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td>{{ label('output') }}</td>
+              <td><span>{{ label('output') }}</span></td>
               <td></td>
               <td></td>
             </tr>
             <tr>
-              <td>HTML</td>
+              <td><span>HTML</span></td>
               <td><Yes /></td>
               <td><Yes /></td>
             </tr>
             <tr>
-              <td>Markdown</td>
+              <td><span>Markdown</span></td>
               <td><Yes /></td>
               <td><Yes /></td>
             </tr>
             <tr>
-              <td>{{ label('runtime') }}</td>
+              <td><span>{{ label('runtime') }}</span></td>
               <td></td>
               <td></td>
             </tr>
             <tr>
-              <td>{{ label('request') }}</td>
+              <td><span>{{ label('request') }}</span></td>
               <td><Partly>{{ label('externalApi') }}</Partly></td>
               <td><Yes /></td>
             </tr>
             <tr>
-              <td>MCP</td>
+              <td><span>MCP</span></td>
               <td><No /></td>
               <td><Yes /></td>
             </tr>

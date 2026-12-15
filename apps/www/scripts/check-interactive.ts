@@ -197,9 +197,9 @@ async function checkLanding(browser: Browser) {
       });
       await closing.getByRole('combobox', { name: 'Install with' }).click();
       await page.getByRole('option', { name: 'npm', exact: true }).click();
-      for (const command of await page
-        .getByRole('combobox', { name: 'Install with' })
-        .all()) {
+      const commands = page.getByRole('combobox', { name: 'Install with' });
+      assert.equal(await commands.count(), 2);
+      for (const command of await commands.all()) {
         assert.equal(await command.innerText(), 'npm');
       }
       assert.equal(
