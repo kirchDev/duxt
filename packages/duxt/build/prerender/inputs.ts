@@ -7,7 +7,8 @@ import {
   lstatSync,
   readFileSync,
   readdirSync,
-  rmSync
+  rmSync,
+  writeFileSync
 } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import type { Nuxt } from '@nuxt/schema';
@@ -179,8 +180,10 @@ export function splitBuildId(
 }
 
 const manifests = ['client.manifest.mjs', 'client.precomputed.mjs'];
+const entryChunk = 'client.entry.mjs';
 
-export function captureClient(buildDir: string, snapshot: string) {
+export async function captureClient(nuxt: Nuxt, snapshot: string) {
+  const { buildDir } = nuxt.options;
   cpSync(join(buildDir, 'dist/client'), join(snapshot, 'client'), {
     recursive: true
   });
@@ -189,16 +192,15 @@ export function captureClient(buildDir: string, snapshot: string) {
       join(buildDir, 'dist/server', manifest),
       join(snapshot, manifest)
     );
+  const entry = await nuxt.buildOutputs?.entryChunkName?.();
+  if (entry !== undefined) writeFileSync(join(snapshot, entryChunk), entry);
   return clientAssets(snapshot);
 }
 
-export function restoreClient(
-  buildDir: string,
-  snapshot: string,
-  expected: string
-) {
+export function restoreClient(nuxt: Nuxt, snapshot: string, expected: string) {
   if (clientAssets(snapshot) !== expected)
     throw new Error('Client assets differ from the inventory.');
+  const { buildDir } = nuxt.options;
   // Nitro publishes from the Nuxt build directory, which the bundler just populated.
   const client = join(buildDir, 'dist/client');
   rmSync(client, { recursive: true });
@@ -208,12 +210,18 @@ export function restoreClient(
       join(snapshot, manifest),
       join(buildDir, 'dist/server', manifest)
     );
+  const entry = join(snapshot, entryChunk);
+  if (nuxt.buildOutputs && existsSync(entry)) {
+    const source = readFileSync(entry, 'utf8');
+    nuxt.buildOutputs.entryChunkName = () => source;
+  }
 }
 
 function clientAssets(snapshot: string) {
   const hash = createHash('sha256');
   const paths = [
     ...manifests,
+    ...(existsSync(join(snapshot, entryChunk)) ? [entryChunk] : []),
     ...[...files(join(snapshot, 'client'))].map((path) => `client/${path}`)
   ];
   for (const path of paths) {

@@ -4,11 +4,37 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync
 } from 'node:fs';
 import { join, relative } from 'node:path';
 import { stageConsumerSite } from './consumer-site.ts';
+
+function snapshot(output: string) {
+  const publicDir = join(output, 'public');
+  const paths = readdirSync(publicDir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map(({ parentPath, name }) => relative(publicDir, join(parentPath, name)))
+    .sort();
+  const files = new Map<string, Buffer>();
+  for (const path of paths) {
+    if (path.startsWith('_nuxt/builds/')) continue;
+    const bytes = readFileSync(join(publicDir, path));
+    if (path.endsWith('.html')) {
+      for (const [, url] of bytes
+        .toString()
+        .matchAll(/(?:href=|src=|"#entry":)"(\/_nuxt\/[^"?]+)"/g)) {
+        assert(
+          existsSync(join(publicDir, url!)),
+          `${path} references missing client asset ${url}`
+        );
+      }
+    }
+    files.set(path, bytes);
+  }
+  return files;
+}
 
 export function checkConsumerPrerender() {
   const consumer = stageConsumerSite('check:consumer prerender');
@@ -21,28 +47,55 @@ export function checkConsumerPrerender() {
     );
     writeFileSync(
       join(site, 'docs/guide.md'),
-      '---\ntitle: Guide\n---\n\nThe guide content.\n'
+      '---\ntitle: Guide\n---\n\nThe guide content.\n\n[Crawl-only entry](/catalog/linked.json)\n'
     );
     mkdirSync(join(site, 'app'));
     writeFileSync(
       join(site, 'app/app.config.ts'),
       "export default defineAppConfig({ duxt: { locales: ['en-GB', 'de-DE'], sources: [{ path: 'docs', history: false }] } });\n"
     );
-    mkdirSync(join(site, 'server/routes/catalog'), { recursive: true });
     writeFileSync(
-      join(site, 'server/routes/catalog/[id].prerender.ts'),
-      "export default defineEventHandler(() => ({ value: 'Prerender-only entry' }));\n"
+      join(site, 'pin-prerendered-at.server.ts'),
+      "export default defineNuxtPlugin(app => { if (import.meta.prerender) app.hook('app:rendered', () => { app.payload.prerenderedAt = 1; }); });\n"
     );
+    for (const prefix of ['', 'de-DE']) {
+      const catalog = join(site, 'server/routes', prefix, 'catalog');
+      mkdirSync(catalog, { recursive: true });
+      writeFileSync(
+        join(catalog, '[id].prerender.ts'),
+        "export default defineEventHandler(() => ({ value: 'Prerender-only entry' }));\n"
+      );
+    }
     writeFileSync(
       join(site, 'nuxt.config.ts'),
-      `export default defineNuxtConfig({
+      `import { copyFileSync, cpSync, readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { useNuxt } from 'nuxt/kit';
+
+const snapshot = process.env.FIXTURE_CLIENT_SNAPSHOT;
+const buildId = snapshot && JSON.parse(readFileSync(join(snapshot, 'plan.json'), 'utf8')).buildId;
+export default defineNuxtConfig({
   extends: [${JSON.stringify(layer)}],
   compatibilityDate: '2026-09-02',
   i18n: { baseUrl: 'https://example.test' },
   site: { url: 'https://example.test' },
   ogImage: { enabled: false },
-  nitro: { prerender: { crawlLinks: true, routes: ['/', '/sitemap.xml'] } },
-  hooks: { 'prerender:routes': ({ routes }) => routes.add('/catalog/entry') },
+  sitemap: { credits: false },
+  ...(buildId ? { buildId, runtimeConfig: { app: { buildId } }, plugins: ['./pin-prerendered-at.server.ts'] } : {}),
+  nitro: { prerender: { crawlLinks: true, routes: ['/', '/guide', '/sitemap.xml'] } },
+  hooks: {
+    'prerender:routes': ({ routes }) => routes.add('/catalog/entry'),
+    'nitro:build:before'() {
+      if (!snapshot) return;
+      const { options: { buildDir }, buildOutputs } = useNuxt();
+      const client = join(buildDir, 'dist/client');
+      rmSync(client, { recursive: true });
+      cpSync(join(snapshot, 'client'), client, { recursive: true });
+      for (const name of ['client.manifest.mjs', 'client.precomputed.mjs'])
+        copyFileSync(join(snapshot, name), join(buildDir, 'dist/server', name));
+      buildOutputs.entryChunkName = () => readFileSync(join(snapshot, 'client.entry.mjs'), 'utf8');
+    }
+  },
   ...(process.env.NITRO_PRESET?.startsWith('cloudflare') ? { content: { database: { type: 'd1', bindingName: 'DB' } } } : {})
 });\n`
     );
@@ -61,6 +114,51 @@ export function checkConsumerPrerender() {
         }
       );
     const output = join(site, '.output');
+    const ordinary = consumer.nuxt(['build'], { NUXT_TELEMETRY_DISABLED: '1' });
+    assert.equal(ordinary.status, 0, ordinary.output);
+    assert(
+      existsSync(join(output, 'public/catalog/linked.json')),
+      ordinary.output
+    );
+    assert.deepEqual(
+      JSON.parse(
+        readFileSync(join(output, 'public/catalog/linked.json'), 'utf8')
+      ),
+      { value: 'Prerender-only entry' },
+      'an ordinary Nuxt build crawls the linked route without a seed'
+    );
+    rmSync(output, { recursive: true });
+    const undeclared = join(site, '.data', 'undeclared');
+    mkdirSync(undeclared, { recursive: true });
+    const undeclaredPlan = join(undeclared, 'plan');
+    const undeclaredPart = join(undeclared, 'part');
+    cli(site, 'inventory', '--plan', undeclaredPlan, '--parts', '1');
+    assert.throws(
+      () =>
+        cli(
+          site,
+          'render',
+          '--plan',
+          undeclaredPlan,
+          '--shard',
+          '1/1',
+          '--output',
+          undeclaredPart
+        ),
+      /routes outside the inventory: .*\/catalog\/linked\.json/
+    );
+    assert(
+      !existsSync(undeclaredPart),
+      'an incomplete part cannot be assembled'
+    );
+    const config = join(site, 'nuxt.config.ts');
+    writeFileSync(
+      config,
+      readFileSync(config, 'utf8').replace(
+        "'/guide', '/sitemap.xml'",
+        "'/guide', '/sitemap.xml', '/catalog/linked.json', '/de-DE/catalog/linked.json'"
+      )
+    );
     const files = [
       'index.html',
       '_payload.json',
@@ -71,12 +169,22 @@ export function checkConsumerPrerender() {
       'catalog/entry'
     ];
     let baseline: Buffer[] | undefined;
+    let ordinarySite: ReturnType<typeof snapshot> | undefined;
     for (const count of [1, 2]) {
       const artifacts = join(site, '.data', String(count));
       const plan = join(artifacts, 'plan');
       const shards = join(artifacts, 'shards');
       mkdirSync(shards, { recursive: true });
       cli(site, 'inventory', '--plan', plan, '--parts', String(count));
+      if (!ordinarySite) {
+        const seeded = consumer.nuxt(['build'], {
+          NUXT_TELEMETRY_DISABLED: '1',
+          FIXTURE_CLIENT_SNAPSHOT: plan
+        });
+        assert.equal(seeded.status, 0, seeded.output);
+        ordinarySite = snapshot(output);
+        rmSync(output, { recursive: true });
+      }
       for (let index = 1; index <= count; index++) {
         const job = join(site, '../job');
         cpSync(site, job, {
@@ -144,6 +252,24 @@ export function checkConsumerPrerender() {
         existsSync(join(output, 'public/sitemap_index.xml')),
         'the assembled site has its sitemap index'
       );
+      const assembled = snapshot(output);
+      assert.deepEqual(
+        [...assembled.keys()],
+        [...ordinarySite.keys()],
+        'ordinary and split builds write the same public routes'
+      );
+      for (const [file, bytes] of ordinarySite) {
+        const actual = assembled.get(file)!;
+        if (actual.equals(bytes)) continue;
+        const offset = bytes.findIndex((byte, index) => byte !== actual[index]);
+        const start = Math.max(0, offset - 30);
+        const end = start + 140;
+        assert.fail(
+          `Split output differs from ordinary Nuxt at ${file} (byte ${offset}):\n` +
+            `Split: ${actual.subarray(start, end).toString()}\n` +
+            `Ordinary: ${bytes.subarray(start, end).toString()}`
+        );
+      }
       const pages = files.map((file) =>
         readFileSync(join(output, 'public', file))
       );

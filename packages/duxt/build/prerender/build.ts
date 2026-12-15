@@ -242,6 +242,12 @@ export function setupSplitPrerender(
   stopped: Error
 ) {
   let buildId: string;
+  let clientAssets = plan?.clientAssets;
+  if (command.operation === 'inventory') {
+    nuxt.hook('nitro:build:before', async () => {
+      clientAssets = await captureClient(nuxt, result);
+    });
+  }
   nuxt.hook('modules:before', () => {
     nuxt.options.plugins.push({ src: stageName, mode: 'server' });
     nuxt.options.nitro.output = {
@@ -270,13 +276,13 @@ export function setupSplitPrerender(
     const snapshot = plan ? resolve(command.plan) : result;
     const publicDir = nitro.options.output.publicDir;
     const registrations = join(staging, 'registered-routes.json');
+    const unplanned = new Set<string>();
     let eligible: ReturnType<typeof eligibleRoutes>;
     // This runs after the site's and Nuxt's route hooks, while the seed set is still mutable.
     nitro.hooks.afterEach(({ name, args }) => {
       if (name !== 'prerender:routes') return;
       const seeds = args.at(-1) as Set<string>;
-      const assets =
-        plan?.clientAssets ?? captureClient(nuxt.options.buildDir, snapshot);
+      if (!clientAssets) throw new Error('Missing client asset snapshot.');
       eligible = eligibleRoutes(nuxt, nitro);
       const actual = prepareRoutes(
         nuxt,
@@ -284,7 +290,7 @@ export function setupSplitPrerender(
         seeds,
         plan?.parts ?? (command.operation === 'inventory' ? command.parts : 1),
         buildId,
-        assets,
+        clientAssets,
         eligible
       );
       if (command.operation === 'inventory') {
@@ -297,7 +303,7 @@ export function setupSplitPrerender(
           'The site no longer resolves to the same route inventory.'
         );
 
-      restoreClient(nuxt.options.buildDir, snapshot, plan.clientAssets);
+      restoreClient(nuxt, snapshot, plan.clientAssets);
 
       seeds.clear();
       if (command.operation === 'render') {
@@ -305,13 +311,16 @@ export function setupSplitPrerender(
           .filter(({ owner }) => owner === command.part)
           .map(({ path }) => path);
         const allowed = new Set(owned);
+        const planned = new Set(plan.routes.map(({ path }) => path));
         for (const route of owned) seeds.add(route);
         nitro.options.prerender.ignore.push((path) => {
-          if (path.includes('?')) return true;
+          if ((!owned.length && path === marker) || path.includes('?'))
+            return true;
           const route = planRoute(path);
-          return (
-            !allowed.has(payloadPage(route) ?? route) && !generatedAsset(route)
-          );
+          const page = payloadPage(route) ?? route;
+          if (allowed.has(page) || generatedAsset(route)) return false;
+          if (!planned.has(page) && eligible(route)) unplanned.add(route);
+          return true;
         });
       }
       // An empty shard and assembly both need Nitro's prerender lifecycle without fetching a page.
@@ -344,7 +353,13 @@ export function setupSplitPrerender(
           publicDir,
           result
         );
-        checkRegisteredRoutes(plan, records, registrations, eligible);
+        checkDiscoveredRoutes(
+          plan,
+          records,
+          registrations,
+          eligible,
+          unplanned
+        );
         writeJson(join(result, 'part.json'), {
           version: 1,
           plan: planId(plan),
@@ -531,16 +546,16 @@ export default function (nitro) {
 }`;
 }
 
-function checkRegisteredRoutes(
+function checkDiscoveredRoutes(
   plan: PrerenderPlan,
   records: PrerenderFile[],
   receipt: string,
-  eligible: (path: string) => boolean
+  eligible: (path: string) => boolean,
+  missing: Set<string>
 ) {
   const written = new Set(records.map(({ route }) => route));
   const planned = new Set(plan.routes.map(({ path }) => path));
   const registered = JSON.parse(readFileSync(receipt, 'utf8')) as string[];
-  const missing = new Set<string>();
   for (const encoded of registered) {
     const path = decodeURIComponent(encoded);
     if (!path.startsWith('/') || path.startsWith('//') || path.includes('?'))
@@ -557,6 +572,6 @@ function checkRegisteredRoutes(
   }
   if (missing.size)
     throw new Error(
-      `Prerender registered routes outside the inventory: ${[...missing].join(', ')}. Add these routes to the build-time prerender route list.`
+      `Prerender discovered routes outside the inventory: ${[...missing].sort().join(', ')}. Add these routes to the build-time prerender route list.`
     );
 }
