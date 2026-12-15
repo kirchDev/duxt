@@ -281,11 +281,12 @@ async function checkDemoPayloads() {
   const wiki = await demoDocument('/wiki/lumen-harbour');
   const inlinePayload = wiki.querySelector('#__NUXT_DATA__')?.textContent;
   assert.ok(inlinePayload, 'The rendered wiki payload is missing');
-  const wikiPayload = JSON.parse(inlinePayload) as [
-    { data: number },
-    ...unknown[]
-  ];
-  const dataRef = wikiPayload[wikiPayload[0].data];
+  const wikiPayload = JSON.parse(inlinePayload) as unknown[];
+  const root = wikiPayload[0];
+  const payload = (
+    Array.isArray(root) ? wikiPayload[root[1] as number] : root
+  ) as { data: number };
+  const dataRef = wikiPayload[payload.data];
   assert.ok(
     Array.isArray(dataRef) && dataRef[0] === 'ShallowReactive',
     'The rendered wiki payload lost its reactive data'
