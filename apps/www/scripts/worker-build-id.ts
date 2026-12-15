@@ -1,6 +1,12 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { lstatSync, readFileSync, readlinkSync } from 'node:fs';
+import {
+  closeSync,
+  constants,
+  openSync,
+  readFileSync,
+  readlinkSync
+} from 'node:fs';
 import { join, relative } from 'node:path';
 import type { Nuxt } from 'nuxt/schema';
 
@@ -99,6 +105,25 @@ export function workerSourceTimestamp(root: string) {
   );
 }
 
+function readWorkerInput(file: string) {
+  let descriptor: number;
+  try {
+    descriptor = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW);
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException;
+    if (code === 'ENOENT') return;
+    if (code === 'ELOOP')
+      return { symlink: true, bytes: Buffer.from(readlinkSync(file)) };
+    throw error;
+  }
+
+  try {
+    return { symlink: false, bytes: readFileSync(descriptor) };
+  } finally {
+    closeSync(descriptor);
+  }
+}
+
 export function setWorkerBuildId(nuxt: Nuxt) {
   const { rootDir, runtimeConfig } = nuxt.options;
   const root = git(rootDir, 'rev-parse', '--show-toplevel').trim();
@@ -109,13 +134,10 @@ export function setWorkerBuildId(nuxt: Nuxt) {
     .split('\0')
     .filter(Boolean);
   for (const path of [...new Set(paths)].sort()) {
-    const file = join(root, path);
-    const stat = lstatSync(file, { throwIfNoEntry: false });
-    if (!stat) continue;
-    const bytes = stat.isSymbolicLink()
-      ? Buffer.from(readlinkSync(file))
-      : readFileSync(file);
-    hash.update(JSON.stringify([path, stat.isSymbolicLink(), bytes.length]));
+    const input = readWorkerInput(join(root, path));
+    if (!input) continue;
+    const { symlink, bytes } = input;
+    hash.update(JSON.stringify([path, symlink, bytes.length]));
     hash.update(bytes);
   }
 
