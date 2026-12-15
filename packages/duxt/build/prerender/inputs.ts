@@ -68,12 +68,24 @@ function* siteFiles(root: string) {
   }
 }
 
-type ResolvedManifest = ContentManifest & {
+export type ResolvedManifest = ContentManifest & {
   collections?: {
     name: string;
     source?: { cwd: string; repository?: unknown }[];
   }[];
 };
+
+export interface PageInputs {
+  content: unknown;
+  byPath: ReadonlyMap<string, readonly string[]>;
+  ignoreWorkspaceFile?: (path: string) => boolean;
+  remoteIdentity?: (collection: string, cwd: string) => string | undefined;
+}
+
+export type PageInputPolicy = (
+  nuxt: Nuxt,
+  manifest: ResolvedManifest
+) => PageInputs;
 
 export function resolvedContent(nuxt: Nuxt) {
   const template = nuxt.options.build.templates.find(
@@ -90,7 +102,12 @@ export function resolvedContent(nuxt: Nuxt) {
 export function splitBuildId(
   nuxt: Nuxt,
   preset: string | undefined,
-  ignored: readonly string[]
+  ignored: readonly string[],
+  shared?: {
+    content: unknown;
+    ignoreWorkspaceFile: (path: string) => boolean;
+    remoteIdentity: (collection: string, cwd: string) => string | undefined;
+  }
 ) {
   const { rootDir, workspaceDir, app, i18n } = nuxt.options;
   const manifest = resolvedContent(nuxt);
@@ -122,7 +139,14 @@ export function splitBuildId(
   }
   const root =
     git(workspaceDir, 'rev-parse', '--show-toplevel') || workspaceDir;
-  addFiles('workspace', root, siteFiles(root));
+  const paths = siteFiles(root);
+  addFiles(
+    'workspace',
+    root,
+    shared
+      ? [...paths].filter((path) => !shared.ignoreWorkspaceFile(path))
+      : paths
+  );
   for (const [index, layer] of nuxt.options._layers.entries()) {
     const dir = layer.cwd;
     if (
@@ -136,13 +160,15 @@ export function splitBuildId(
     for (const [index, source] of (collection.source ?? []).entries()) {
       if (!source.repository) continue;
       const label = `${collection.name}/${index}`;
-      const revision = git(source.cwd, 'rev-parse', 'HEAD');
+      const revision =
+        shared?.remoteIdentity(collection.name, source.cwd) ??
+        git(source.cwd, 'rev-parse', 'HEAD');
       if (!revision)
         throw new Error(`Cannot identify the resolved revision of ${label}.`);
       add(label, revision);
     }
   }
-  add('content', JSON.stringify(manifest.dump));
+  add('content', JSON.stringify(shared?.content ?? manifest.dump));
   const runtime = {
     ...nuxt.options.runtimeConfig,
     app: { ...nuxt.options.runtimeConfig.app, buildId: undefined }
@@ -167,6 +193,10 @@ export function splitBuildId(
               /^(NUXT_|NITRO_|DUXT_)/.test(key) &&
               !key.startsWith('DUXT_NUXT_OWNER_') &&
               key !== 'DUXT_DEPLOY_OG_WITNESS' &&
+              key !== 'DUXT_PRERENDER_CONTENT_CACHE' &&
+              key !== 'DUXT_PRERENDER_RENDER_HISTORY' &&
+              !key.startsWith('DUXT_PRERENDER_PAGE_CACHE') &&
+              (!shared || key !== 'DUXT_DEPLOY_SITEMAP_TIMESTAMP') &&
               key !== 'NUXT_TELEMETRY_DISABLED'
           )
           .sort(([a], [b]) => (a < b ? -1 : Number(a > b)))

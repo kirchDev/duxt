@@ -1,0 +1,150 @@
+import {
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { describe, expect, it } from 'vitest';
+import {
+  samplePageCache,
+  stagePageCache,
+  takeCachedPages,
+  verifyCachedSamples,
+  writePageCacheReceipt
+} from '../build/prerender/page-cache';
+import {
+  restoreParseCache,
+  snapshotParseCache
+} from '../build/content/content-cache';
+import {
+  hashBytes,
+  partitionRoutes,
+  type PrerenderFile,
+  type PrerenderPlan
+} from '../build/prerender/plan';
+
+describe('split prerender performance', () => {
+  it('keeps routes in order while moving the boundary after an expensive page', () => {
+    const paths = ['/costly', '/a', '/b', '/c'];
+    expect(
+      partitionRoutes(paths, 2, new Map()).map(({ owner }) => owner)
+    ).toEqual([1, 1, 2, 2]);
+    const measured = new Map([
+      ['/costly', 90],
+      ['/a', 30],
+      ['/b', 30]
+    ]);
+    expect(partitionRoutes(paths, 2, measured)).toEqual([
+      { path: '/costly', owner: 1, cost: 90 },
+      { path: '/a', owner: 2, cost: 30 },
+      { path: '/b', owner: 2, cost: 30 },
+      { path: '/c', owner: 2, cost: 30 }
+    ]);
+  });
+
+  it('restores a parse snapshot with committed WAL data, and skips unreadable cache input', () => {
+    const root = mkdtempSync(join(tmpdir(), 'duxt-parse-cache-'));
+    const databasePath = join(root, 'content');
+    const database = new DatabaseSync(databasePath);
+    try {
+      database.exec(
+        'PRAGMA journal_mode = WAL; CREATE TABLE _development_cache (id TEXT, value TEXT);'
+      );
+      database
+        .prepare('INSERT INTO _development_cache VALUES (?, ?)')
+        .run('docs/guide.md', '{"title":"Guide"}');
+      const snapshot = join(root, 'snapshot');
+      snapshotParseCache(databasePath, snapshot);
+      const target = join(root, 'copy');
+      restoreParseCache(snapshot, target);
+      const restored = new DatabaseSync(target, { readOnly: true });
+      try {
+        expect(
+          restored.prepare('SELECT * FROM _development_cache').get()
+        ).toEqual({
+          id: 'docs/guide.md',
+          value: '{"title":"Guide"}'
+        });
+      } finally {
+        restored.close();
+      }
+      writeFileSync(join(root, 'corrupt'), 'not SQLite');
+      restoreParseCache(join(root, 'corrupt'), target);
+      expect(() =>
+        restoreParseCache(join(root, 'corrupt'), join(root, 'unused'))
+      ).not.toThrow();
+      expect(() => readFileSync(join(root, 'unused'))).toThrow(/ENOENT/);
+    } finally {
+      database.close();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('reuses unchanged pages, requires a fresh sample per group, and rejects changed sample bytes', () => {
+    const root = mkdtempSync(join(tmpdir(), 'duxt-page-cache-'));
+    const output = join(root, 'output');
+    const cache = join(root, 'cache');
+    const marker = join(root, 'difference');
+    const plan: PrerenderPlan = {
+      version: 1,
+      buildId: 'a'.repeat(64),
+      clientAssets: 'b'.repeat(64),
+      preset: 'cloudflare-module',
+      parts: 1,
+      routes: [
+        { path: '/first', owner: 1, group: 'en', input: 'c'.repeat(64) },
+        { path: '/second', owner: 1, group: 'en', input: 'd'.repeat(64) },
+        { path: '/de/guide', owner: 1, group: 'de', input: 'e'.repeat(64) }
+      ]
+    };
+    const files = plan.routes.map(({ path }): PrerenderFile => {
+      const fileName = path.slice(1) + '/index.html';
+      const file = join(output, 'public', fileName);
+      mkdirSync(dirname(file), { recursive: true });
+      const html = `<html>${path}</html>`;
+      writeFileSync(file, html);
+      return {
+        route: path,
+        fileName,
+        hash: hashBytes(html),
+        contentType: 'text/html',
+        assets: []
+      };
+    });
+
+    try {
+      writePageCacheReceipt(output, plan, files);
+      stagePageCache(output, cache);
+      samplePageCache(plan, cache, 'a completed workflow attempt');
+      const { reuse, sample } = takeCachedPages(plan, 1, cache);
+      expect(sample.size).toBe(2);
+      expect(sample.has('/de/guide')).toBe(true);
+      expect(reuse.size).toBe(1);
+
+      const current = new Map(files.map((file) => [file.route, file]));
+      expect(() => verifyCachedSamples(sample, current, marker)).not.toThrow();
+      current.set('/de/guide', {
+        ...current.get('/de/guide')!,
+        hash: hashBytes('changed bytes')
+      });
+      expect(() => verifyCachedSamples(sample, current, marker)).toThrow(
+        'fresh output for /de/guide'
+      );
+      expect(readFileSync(marker, 'utf8')).toBe('/de/guide\n');
+
+      const reused = plan.routes.find(({ path }) => reuse.has(path))!;
+      reused.input = hashBytes('edited page input');
+      expect(takeCachedPages(plan, 1, cache).reuse.size).toBe(0);
+      writeFileSync(join(cache, 'public/de/guide/index.html'), 'corrupt');
+      expect(takeCachedPages(plan, 1, cache).sample.has('/de/guide')).toBe(
+        false
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});

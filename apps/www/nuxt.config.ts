@@ -13,6 +13,7 @@ import {
 import { readPlan } from '../../packages/duxt/build/prerender/plan';
 import { restoreClient } from '../../packages/duxt/build/prerender/inputs';
 import { setupPrerenderHighlight } from '../../packages/duxt/build/prerender/highlight';
+import { enableWwwPageReuse } from './build/page-inputs';
 import { refuseGitDirectory } from '../../scripts/git-dir-guard.ts';
 import { claimNuxtProcess } from './scripts/nuxt-process-guard.ts';
 import { prerenderConcurrency } from './scripts/prerender-bench.ts';
@@ -486,6 +487,7 @@ export default defineNuxtConfig({
       if (!cloudflare) return;
       const nuxt = useNuxt();
       if (nuxt.options.dev || nuxt.options._prepare) return;
+      if (!baseline && hasSourceSnapshot()) enableWwwPageReuse(nuxt);
       if (clearBaseline) {
         nuxt.hook('close', clearBaseline);
         setupPrerenderHighlight(nuxt);
@@ -539,6 +541,14 @@ export default defineNuxtConfig({
       if (nitro.options.preset !== 'cloudflare-module' || !workerBuildDate)
         return;
       const { alias, output } = nitro.options;
+      if (!baseline && hasSourceSnapshot()) {
+        writeFileSync(
+          join(output.publicDir, '_headers'),
+          ['/_payload.json', '/*/_payload.json']
+            .map((path) => `${path}\n  Cache-Control: no-store\n`)
+            .join('\n')
+        );
+      }
       const manifest = alias['#app-manifest']!;
       const latest = join(dirname(manifest), '../latest.json');
       const published = join(output.publicDir, '_nuxt/builds');

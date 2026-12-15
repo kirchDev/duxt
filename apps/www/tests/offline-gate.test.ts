@@ -114,7 +114,7 @@ it.each([
   ],
   [
     'split Workers build workflow change',
-    ['.github/workflows/deploy-www-build.yml'],
+    ['.github/workflows/duxt-build.yml'],
     ['check:deploy-determinism']
   ],
   [
