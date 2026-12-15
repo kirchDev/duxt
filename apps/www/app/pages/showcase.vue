@@ -7,6 +7,7 @@ import {
   showcaseMessages
 } from '../../showcase/messages';
 import type { publishedShowcase } from '../../showcase/entries';
+import { showcasePreview } from '../utils/showcase-preview';
 
 const { locale } = useI18n();
 const text = computed(() => showcaseMessages(locale.value));
@@ -16,17 +17,6 @@ useSeoMeta({ title, description: () => text.value.intro });
 const sites = useAppConfig().wwwShowcase as ReturnType<
   typeof publishedShowcase
 >;
-const previews = import.meta.glob<string>(
-  '../../showcase/sites/**/preview.webp',
-  {
-    eager: true,
-    import: 'default',
-    query: '?url'
-  }
-);
-function preview(path: string) {
-  return previews[`../../showcase/sites/${path}`];
-}
 
 const categories = [
   ['library', 'book-open'],
@@ -141,7 +131,9 @@ const mosaic = computed(() =>
   )
 );
 const issueForms = 'https://github.com/kirchDev/duxt/issues/new';
-const scenePreviews = sites.slice(0, 2).map((site) => preview(site.preview)!);
+const scenePreviews = sites
+  .slice(0, 2)
+  .map((site) => showcasePreview(site.preview)!);
 const submitOpen = ref(false);
 
 /*
@@ -252,7 +244,7 @@ const shellStyle = computed(() =>
           <img
             v-for="(site, index) in [...mosaic, ...mosaic]"
             :key="index"
-            :src="preview(site.preview)"
+            :src="showcasePreview(site.preview)"
             width="1280"
             height="720"
             alt=""
@@ -444,7 +436,7 @@ const shellStyle = computed(() =>
             >
               <template v-if="site">
                 <img
-                  :src="preview(site.preview)"
+                  :src="showcasePreview(site.preview)"
                   :alt="site.previewAlt ?? ''"
                   width="1280"
                   height="720"

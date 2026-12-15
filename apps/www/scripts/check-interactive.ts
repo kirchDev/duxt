@@ -94,7 +94,8 @@ try {
     documentation(browser, docsOrigin),
     components(browser, apiOrigin),
     checkPostHog(browser, origin),
-    checkConsent(browser, origin)
+    checkConsent(browser, origin),
+    checkLanding(browser)
   ]);
 } catch (error) {
   for (const builtServer of [server, docsServer]) {
@@ -109,6 +110,118 @@ try {
     await Promise.all([server.stop(), docsServer?.stop()]);
     api.closeAllConnections();
     await new Promise<void>((resolve) => api.close(() => resolve()));
+  }
+}
+
+async function checkLanding(browser: Browser) {
+  for (const width of [1440, 412]) {
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    try {
+      await page.goto(`${origin}/`);
+      await hydrated(page);
+      const demo = page.frameLocator('iframe[title="Versions"]');
+      const menu = demo.getByRole('menu').filter({ hasText: 'end of life' });
+      await menu.getByRole('menuitem', { name: /v2\.x.*deprecated/ }).waitFor();
+      await menu.press('Escape');
+      await menu.waitFor({ state: 'hidden' });
+      if (width < 1024) {
+        await demo.getByRole('dialog', { name: 'duxt' }).press('Escape');
+      }
+      await demo
+        .getByRole('heading', { name: /The four versions/ })
+        .getByRole('img', { name: 'New in v2.1.0' })
+        .waitFor();
+
+      const api = page.getByRole('region', { name: 'API reference' });
+      const send = api.getByRole('button', { name: 'Send', exact: true });
+      const samples = api.getByRole('tablist', { name: 'Request sample' });
+      assert.equal(await send.count(), 1, 'There is one echo client');
+      const formHeading = await api
+        .getByRole('heading', { name: 'Send a request' })
+        .boundingBox();
+      const sampleHeading = await api
+        .getByRole('heading', { name: 'Request sample' })
+        .boundingBox();
+      assert.ok(formHeading && sampleHeading);
+      if (width >= 1024) {
+        assert.ok(
+          sampleHeading.x > formHeading.x &&
+            Math.abs(sampleHeading.y - formHeading.y) < 48
+        );
+      } else {
+        assert.ok(sampleHeading.y > formHeading.y + 48);
+      }
+
+      if (width < 1024) continue;
+
+      await api.getByLabel('bearer', { exact: true }).fill('landing-demo');
+      const sample = api
+        .getByRole('tabpanel')
+        .filter({ hasText: 'landing-demo' });
+      await sample.waitFor();
+      assert.ok(
+        (await samples.getByRole('tab').count()) > 1,
+        'The client offers sample tabs'
+      );
+      const echo = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === '/demo/echo' &&
+          response.request().method() === 'POST'
+      );
+      await send.click();
+      assert.equal((await echo).status(), 201);
+
+      const writing = page.getByRole('region', { name: 'Writing pages' });
+      await writing
+        .getByText('Published files', { exact: true })
+        .first()
+        .waitFor();
+      await writing.getByRole('button', { name: /Explain.*partly/i }).click();
+      await page
+        .getByText('Requires a reachable API', { exact: true })
+        .waitFor();
+      await page.keyboard.press('Escape');
+      const diagram = writing
+        .locator('button')
+        .filter({ has: page.locator('svg[aria-roledescription]') });
+      await writing.scrollIntoViewIfNeeded();
+      await diagram.click();
+      await page
+        .getByRole('dialog')
+        .locator('[data-viewer-image] svg')
+        .waitFor();
+      await page.keyboard.press('Escape');
+
+      const closing = page.getByRole('region', {
+        name: 'Build your docs with duxt'
+      });
+      await closing.getByRole('combobox', { name: 'Install with' }).click();
+      await page.getByRole('option', { name: 'npm', exact: true }).click();
+      for (const command of await page
+        .getByRole('combobox', { name: 'Install with' })
+        .all()) {
+        assert.equal(await command.innerText(), 'npm');
+      }
+      assert.equal(
+        await closing
+          .getByRole('link', { name: 'Get started' })
+          .getAttribute('href'),
+        '/getting-started/installation'
+      );
+
+      await page.goto(`${origin}/demo/v2.x/versions`);
+      await hydrated(page);
+      assert.equal(
+        await page
+          .locator('[data-duxt-version-trigger]')
+          .filter({ visible: true })
+          .getAttribute('aria-expanded'),
+        'false',
+        'The version menu starts closed outside the landing demo'
+      );
+    } finally {
+      await page.close();
+    }
   }
 }
 

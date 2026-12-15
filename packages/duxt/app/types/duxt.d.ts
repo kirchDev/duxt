@@ -790,8 +790,20 @@ declare global {
      * it in the navigation.
      */
     highlights?: DuxtFeature[];
-    /** Visible heading over the highlights list, which has no heading by default. */
+    /** Named lists of highlights with links to their documentation. */
+    highlightGroups?: DuxtHighlightGroup[];
+    /** Visible heading over the highlights, which have no heading by default. */
     highlightsTitle?: DuxtText;
+    /** End the page with an action and the same install command as the hero. */
+    closing?: {
+      title: DuxtText;
+      action: DuxtAction;
+    };
+  }
+
+  interface DuxtHighlightGroup {
+    title: DuxtText;
+    items: (DuxtFeature & { to: string })[];
   }
 
   /** One number in the hero's row, with the words that give it a meaning. */
@@ -979,9 +991,10 @@ declare global {
      * `split` breaks the client into two rows — the form in one, the request
      * samples in the next — each with its own prose beside it, and the sides
      * alternating the way the bands themselves do. The shape a full-width band
-     * wants. Defaults to the single card an operation page draws.
+     * wants. `columns` pairs the form and samples in one responsive row.
+     * Defaults to the single card an operation page draws.
      */
-    layout?: 'panel' | 'split';
+    layout?: 'panel' | 'split' | 'columns';
     /**
      * The words beside the samples row.
      *
