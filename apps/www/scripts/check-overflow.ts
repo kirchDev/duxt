@@ -68,6 +68,7 @@ import { chromium } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
 
+const demoPort = 3136;
 const PORT = Number(process.env.OVERFLOW_CHECK_PORT ?? 3127);
 
 /** In CSS pixels, at device pixel ratio 1. */
@@ -101,9 +102,9 @@ const EDITION_ROUTE = '/php/only-php';
 const SHEET = '[data-mobile="true"][role="dialog"]';
 
 /** A demo fixture: ten products in one comparison table. */
-const TOOLS_ROUTE = '/demo/comparison';
+const TOOLS_ROUTE = '/docs/comparison';
 
-const ROUTES: { path: string; why: string }[] = [
+const ROUTES: { path: string; why: string; demo?: boolean }[] = [
   { path: '/', why: 'the landing layout — hero, showcase, tabs, no article' },
   {
     path: '/getting-started/installation',
@@ -118,10 +119,15 @@ const ROUTES: { path: string; why: string }[] = [
     why: 'a generated index whose body is a table far wider than the column'
   },
   {
-    path: '/demo',
+    path: '/docs',
+    demo: true,
     why: 'a versioned section — the version switcher and banners ride along'
   },
-  { path: MATH_ROUTE, why: 'a display equation wider than the phone column' },
+  {
+    path: MATH_ROUTE,
+    demo: true,
+    why: 'a display equation wider than the phone column'
+  },
   ...WIKI_ROUTES.map((path) => ({
     path,
     why: 'a rendered wiki page type, including virtual categories'
@@ -132,13 +138,19 @@ const ROUTES: { path: string; why: string }[] = [
   })),
   ...WIKI_DEMO_ROUTES.map((path) => ({
     path,
+    demo: true,
     why: 'the published wiki guide’s article facts and category members'
   })),
   {
-    path: '/demo/changelog/v0.5.0',
+    path: '/changelog/v0.5.0',
+    demo: true,
     why: 'a release page: its date and compare link in a row below the title'
   },
-  { path: '/demo/images', why: 'the image fixture: one picture of each shape' },
+  {
+    path: '/docs/images',
+    demo: true,
+    why: 'the image fixture: one picture of each shape'
+  },
   {
     path: TERMINAL_ROUTE,
     why: 'terminal sessions with lines wider than a phone, and a recording'
@@ -157,6 +169,7 @@ const ROUTES: { path: string; why: string }[] = [
   },
   {
     path: TOOLS_ROUTE,
+    demo: true,
     why: 'a comparison of ten products in one table'
   }
 ];
@@ -252,6 +265,7 @@ async function main() {
   }
 
   const server = startBuiltServer({ port: PORT });
+  const demo = startBuiltServer({ port: demoPort, app: 'demo' });
 
   // `--no-sandbox` because CI and this repo's containers run as root, where
   // Chromium's own sandbox refuses to start. Nothing untrusted is loaded here.
@@ -261,7 +275,7 @@ async function main() {
   });
 
   try {
-    await server.ready();
+    await Promise.all([server.ready(), demo.ready()]);
     await checkWikiFixtures(`http://localhost:${PORT}`);
     await checkInfoboxFixtures(`http://localhost:${PORT}`);
 
@@ -285,7 +299,7 @@ async function main() {
     process.exitCode = 1;
   } finally {
     await browser.close();
-    await server.stop();
+    await Promise.all([server.stop(), demo.stop()]);
   }
 }
 
@@ -336,19 +350,23 @@ async function pass(
 
   try {
     if (width === 320 && container.name === 'wide') {
-      await checkMathAssetsAndExports(page, url('/').replace(/\/$/, '')).catch(
-        (error) => {
-          failures.push(
-            `  ${MATH_ROUTE} asset or Markdown export check failed: ${String(error)}`
-          );
-        }
-      );
+      await checkMathAssetsAndExports(
+        page,
+        `http://localhost:${demoPort}`
+      ).catch((error) => {
+        failures.push(
+          `  ${MATH_ROUTE} asset or Markdown export check failed: ${String(error)}`
+        );
+      });
     }
     for (const route of ROUTES) {
-      const response = await page.goto(url(route.path, container.query), {
-        waitUntil: 'load',
-        timeout: 60_000
-      });
+      const response = await page.goto(
+        url(route.path, container.query, route.demo ? demoPort : PORT),
+        {
+          waitUntil: 'load',
+          timeout: 60_000
+        }
+      );
 
       const status = response?.status() ?? 0;
 
@@ -536,8 +554,8 @@ function verdict(
   return failures;
 }
 
-const url = (route: string, query = '') =>
-  `http://localhost:${PORT}${route}${query ? `?${query}` : ''}`;
+const url = (route: string, query = '', port = PORT) =>
+  `http://localhost:${port}${route}${query ? `?${query}` : ''}`;
 
 /** A written page with a sidebar and contents, for the layout's own shape. */
 const SHAPE_ROUTE = '/checkout/sources/sources';
@@ -730,7 +748,7 @@ async function toolsTable(browser: Browser, width: number): Promise<string[]> {
   const page = await context.newPage();
   const where = `  ${TOOLS_ROUTE} at ${width}px`;
   try {
-    await page.goto(url(TOOLS_ROUTE), {
+    await page.goto(url(TOOLS_ROUTE, '', demoPort), {
       waitUntil: 'networkidle',
       timeout: 60_000
     });
@@ -909,11 +927,11 @@ async function mobile(browser: Browser, width: number): Promise<string[]> {
     // A caption is free text where a consumer configures `versions`, so
     // give the one on screen a long one: the version number keeps a width,
     // and the chevron stays inside the button (review of #221).
-    // `/demo/v2.x` is deprecated, so its picker carries a caption to
+    // `/docs/v2.x` is deprecated, so its picker carries a caption to
     // lengthen; the current version of the docs has none.
     await page.keyboard.press('Escape');
-    const captioned = '/demo/v2.x';
-    await page.goto(url(captioned), {
+    const captioned = '/docs/v2.x';
+    await page.goto(url(captioned, '', demoPort), {
       waitUntil: 'networkidle',
       timeout: 60_000
     });
@@ -986,11 +1004,11 @@ async function mobile(browser: Browser, width: number): Promise<string[]> {
     if (await page.locator('[data-duxt-outline-trigger]').isVisible())
       failures.push(at('/', 'shows an outline button on the landing page.'));
 
-    for (const path of [
-      '/demo/openapi/demo/echoconsignment',
-      '/demo/bruno/ping'
-    ]) {
-      await page.goto(url(path), { waitUntil: 'networkidle', timeout: 60_000 });
+    for (const path of ['/openapi/demo/echoconsignment', '/bruno/ping']) {
+      await page.goto(url(path, '', demoPort), {
+        waitUntil: 'networkidle',
+        timeout: 60_000
+      });
       await hydrated(page);
       await expectFits(path, 'try-it bar', '[data-duxt-try-it-bar]');
       await page

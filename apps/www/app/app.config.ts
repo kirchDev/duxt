@@ -4,7 +4,6 @@ import { showcaseLabels } from '../showcase/messages.ts';
 // in the content layer selected by nuxt.config.ts, so Content's build loader
 // and Nuxt's runtime app config see the same public or check-only sources.
 
-// The site uses the same five locale records for menus and landing copy.
 const menuText = (
   en: string,
   de: string,
@@ -69,12 +68,9 @@ export default defineAppConfig({
      */
     // `latest` is the docs source's default (and therefore has no URL prefix);
     // the concrete tag behind it moves automatically whenever a newer release
-    // exists. `v3.x` stays the default for the independently versioned demo.
-    // Its `slug` keeps it below `/demo` while `showRepo` keeps the remote docs
-    // source at the root.
+    // exists. `showRepo` keeps the docs source at the root.
     sourceOptions: {
       defaultLocale: 'en-GB',
-      defaultRef: 'v3.x',
       showRepo: false
     },
     // The feed, pointed at a section that has dated entries. Off by default in
@@ -175,20 +171,11 @@ export default defineAppConfig({
       // different things in the same language is worse than not translating a
       // word most languages have borrowed anyway.
       { label: 'Releases', to: '/releases', icon: 'lucide:tag' },
-      // THE DEMO AREA, placed by hand for the same reason the releases above
-      // are: appended, it would land after Credits, and the thing this site
-      // exists to show is not an afterthought of it.
-      //
-      // Labelled for the AREA and not for the reference inside it — `Demo`
-      // rather than `Demo API`, because the row underneath already names the
-      // two parts, and an entry called after one of its own children reads as
-      // a second link to it.
-      //
-      // It points at the AREA, not at one page in it: `/demo` is where the
-      // second source starts, and its own section row — the prose and the
-      // reference — takes over from there. The highlight is a prefix match, so
-      // the entry stays lit across every version of the reference under it.
-      { label: 'Demo', to: '/demo', icon: 'lucide:flask-conical' }
+      {
+        label: 'Demo',
+        to: 'https://demo.duxt.page',
+        icon: 'lucide:flask-conical'
+      }
     ],
 
     sidebar: { pageIcons: false },
@@ -367,542 +354,6 @@ export default defineAppConfig({
         },
         to: '/contributing',
         icon: 'lucide:hand-helping'
-      },
-
-      // THE SECOND SOURCE'S OWN PART, in the same list — the row is filtered by
-      // the area the reader is in, so this one is invisible on every page of
-      // the documentation above and stands beside the generated reference on
-      // every page under `/demo`.
-      //
-      // The generated parts are written here too, and only for their ORDER:
-      // appended, they would land after the Terraform entry. An entry at a
-      // per-version section's own URL still follows the reader's version —
-      // the layer points it at the edition being read, so `/demo/openapi`
-      // below is `/demo/v2.x/openapi` to a reader on `v2.x`. The labels are
-      // the tool or format each part renders, the same word in every language.
-      {
-        label: {
-          'en-GB': 'Overview',
-          'de-DE': 'Überblick',
-          'es-ES': 'Resumen',
-          'fr-FR': 'Vue d’ensemble',
-          'pt-PT': 'Visão geral'
-        },
-        to: '/demo',
-        icon: 'lucide:book-open-text'
-      },
-      {
-        label: 'OpenAPI',
-        to: '/demo/openapi',
-        icon: 'vscode-icons:file-type-swagger'
-      },
-      {
-        label: 'Bruno',
-        to: '/demo/bruno',
-        icon: 'vscode-icons:file-type-bruno'
-      },
-      { label: 'Wiki', to: '/demo/wiki', icon: 'lucide:book-open' },
-      { label: 'Changelog', to: '/demo/changelog', icon: 'lucide:tag' },
-      // A source dialect remains ordinary documentation: a second source
-      // nested under `/demo`, not a generated section.
-      {
-        label: 'Terraform/OpenTofu',
-        to: '/demo/terraform',
-        icon: 'vscode-icons:file-type-terraform'
-      },
-      // The menus a navbar entry can open. They come last on purpose: their links
-      // repeat the chips above, and of two entries claiming a page the first
-      // stays lit.
-      {
-        label: {
-          'en-GB': 'Nested menu',
-          'de-DE': 'Verschachteltes Menü',
-          'es-ES': 'Menú anidado',
-          'fr-FR': 'Menu imbriqué',
-          'pt-PT': 'Menu aninhado'
-        },
-        icon: 'lucide:list-tree',
-        children: [
-          {
-            label: 'API',
-            icon: 'lucide:webhook',
-            children: [
-              {
-                label: 'OpenAPI',
-                to: '/demo/openapi',
-                icon: 'vscode-icons:file-type-swagger'
-              },
-              {
-                label: 'Bruno',
-                to: '/demo/bruno',
-                icon: 'vscode-icons:file-type-bruno'
-              },
-              {
-                label: {
-                  'en-GB': 'Examples',
-                  'de-DE': 'Beispiele',
-                  'es-ES': 'Ejemplos',
-                  'fr-FR': 'Exemples',
-                  'pt-PT': 'Exemplos'
-                },
-                icon: 'lucide:flask-round',
-                children: [
-                  {
-                    label: 'Echo consignment',
-                    to: '/demo/openapi/demo/echoconsignment',
-                    icon: 'lucide:send'
-                  }
-                ]
-              }
-            ]
-          },
-          { label: 'Wiki', to: '/demo/wiki', icon: 'lucide:book-open' },
-          { label: 'Changelog', to: '/demo/changelog', icon: 'lucide:tag' }
-        ]
-      },
-      // Four layouts from one set of options: `columns`, `span`, `width`,
-      // `divided`, and each entry's `display`.
-      {
-        label: menuText(
-          'Mega columns',
-          'Mega-Spalten',
-          'Mega columnas',
-          'Méga colonnes',
-          'Mega colunas'
-        ),
-        menu: 'mega',
-        columns: 4,
-        children: [
-          {
-            label: menuText(
-              'Highlights',
-              'Highlights',
-              'Destacados',
-              'À la une',
-              'Destaques'
-            ),
-            hideLabel: true,
-            children: [
-              {
-                label: 'OpenAPI',
-                to: '/demo/openapi',
-                image: '/demo/pipeline.svg',
-                display: 'feature',
-                description: menuText(
-                  'A reference built from a spec',
-                  'Eine Referenz aus einer Spec',
-                  'Una referencia creada desde una spec',
-                  'Une référence issue d’une spec',
-                  'Uma referência criada a partir de uma spec'
-                )
-              },
-              {
-                label: 'Wiki',
-                to: '/demo/wiki',
-                image: '/favicon.svg',
-                display: 'feature',
-                description: menuText(
-                  'Pages that link each other',
-                  'Seiten, die sich verlinken',
-                  'Páginas enlazadas entre sí',
-                  'Des pages reliées entre elles',
-                  'Páginas ligadas entre si'
-                )
-              }
-            ]
-          },
-          {
-            label: 'API',
-            divided: true,
-            children: [
-              { label: 'OpenAPI', to: '/demo/openapi' },
-              { label: 'Bruno', to: '/demo/bruno' },
-              {
-                label: 'Echo consignment',
-                to: '/demo/openapi/demo/echoconsignment'
-              },
-              {
-                label: menuText(
-                  'All of the API',
-                  'Die ganze API',
-                  'Toda la API',
-                  'Toute l’API',
-                  'Toda a API'
-                ),
-                to: '/demo/openapi',
-                display: 'more'
-              }
-            ]
-          },
-          {
-            label: menuText(
-              'Content',
-              'Inhalte',
-              'Contenido',
-              'Contenu',
-              'Conteúdo'
-            ),
-            children: [
-              { label: 'Wiki', to: '/demo/wiki' },
-              { label: 'Changelog', to: '/demo/changelog' },
-              { label: 'Terraform/OpenTofu', to: '/demo/terraform' }
-            ]
-          },
-          {
-            label: menuText(
-              'Writing',
-              'Schreiben',
-              'Escritura',
-              'Rédaction',
-              'Escrita'
-            ),
-            children: [
-              {
-                label: menuText(
-                  'Images',
-                  'Bilder',
-                  'Imágenes',
-                  'Images',
-                  'Imagens'
-                ),
-                to: '/demo/images'
-              },
-              {
-                label: menuText(
-                  'Diagrams',
-                  'Diagramme',
-                  'Diagramas',
-                  'Diagrammes',
-                  'Diagramas'
-                ),
-                to: '/demo/diagrams'
-              },
-              {
-                label: menuText(
-                  'Versions',
-                  'Versionen',
-                  'Versiones',
-                  'Versions',
-                  'Versões'
-                ),
-                to: '/demo/versions'
-              }
-            ]
-          }
-        ]
-      },
-      {
-        label: menuText(
-          'Mega grid',
-          'Mega-Raster',
-          'Mega rejilla',
-          'Méga grille',
-          'Mega grelha'
-        ),
-        menu: 'mega',
-        columns: 3,
-        children: [
-          {
-            label: 'OpenAPI',
-            to: '/demo/openapi',
-            icon: 'lucide:webhook',
-            display: 'feature',
-            description: menuText(
-              'A reference built from a spec',
-              'Eine Referenz aus einer Spec',
-              'Una referencia creada desde una spec',
-              'Une référence issue d’une spec',
-              'Uma referência criada a partir de uma spec'
-            )
-          },
-          {
-            label: 'Bruno',
-            to: '/demo/bruno',
-            icon: 'lucide:send',
-            display: 'feature',
-            description: menuText(
-              'The same API as a collection',
-              'Dieselbe API als Collection',
-              'La misma API como colección',
-              'La même API en collection',
-              'A mesma API como coleção'
-            )
-          },
-          {
-            label: 'Wiki',
-            to: '/demo/wiki',
-            icon: 'lucide:book-open',
-            display: 'feature',
-            badge: menuText('New', 'Neu', 'Nuevo', 'Nouveau', 'Novo'),
-            description: menuText(
-              'Pages that link each other',
-              'Seiten, die sich verlinken',
-              'Páginas enlazadas entre sí',
-              'Des pages reliées entre elles',
-              'Páginas ligadas entre si'
-            )
-          },
-          {
-            label: 'Terraform/OpenTofu',
-            to: '/demo/terraform',
-            icon: 'lucide:boxes',
-            display: 'feature',
-            description: menuText(
-              'A provider’s reference',
-              'Referenz eines Providers',
-              'La referencia de un proveedor',
-              'La référence d’un fournisseur',
-              'A referência de um fornecedor'
-            )
-          },
-          {
-            label: menuText(
-              'Try a request',
-              'Anfrage ausprobieren',
-              'Probar una petición',
-              'Essayer une requête',
-              'Experimentar um pedido'
-            ),
-            to: '/demo/openapi/demo/echoconsignment',
-            component: 'DemoNavPromo',
-            description: menuText(
-              'A site’s own component',
-              'Eine eigene Komponente der Seite',
-              'Un componente propio del sitio',
-              'Un composant propre au site',
-              'Um componente próprio do site'
-            )
-          },
-          {
-            label: menuText(
-              'See every release',
-              'Alle Releases ansehen',
-              'Ver todas las versiones',
-              'Voir toutes les versions',
-              'Ver todas as versões'
-            ),
-            to: '/demo/changelog',
-            display: 'callout'
-          }
-        ]
-      },
-      {
-        label: menuText(
-          'Mega panel',
-          'Mega-Panel',
-          'Mega panel',
-          'Méga panneau',
-          'Mega painel'
-        ),
-        menu: 'mega',
-        width: 'full',
-        columns: 6,
-        divided: true,
-        children: [
-          {
-            label: menuText(
-              'Demo area',
-              'Demobereich',
-              'Área de demo',
-              'Espace démo',
-              'Área de demonstração'
-            ),
-            span: 2,
-            image: '/demo/pipeline.svg',
-            description: menuText(
-              'One invented API, drawn from every source format duxt reads.',
-              'Eine erfundene API, gezeichnet aus jedem Quellformat, das duxt liest.',
-              'Una API inventada, dibujada desde cada formato que duxt lee.',
-              'Une API inventée, rendue depuis chaque format lu par duxt.',
-              'Uma API inventada, desenhada a partir de cada formato que o duxt lê.'
-            ),
-            children: [
-              {
-                label: menuText(
-                  'Start with the source',
-                  'Mit der Quelle anfangen',
-                  'Empezar por la fuente',
-                  'Commencer par la source',
-                  'Começar pela fonte'
-                ),
-                to: '/demo/source',
-                display: 'more'
-              }
-            ]
-          },
-          {
-            label: 'API',
-            children: [
-              {
-                label: 'OpenAPI',
-                to: '/demo/openapi',
-                icon: 'vscode-icons:file-type-swagger'
-              },
-              {
-                label: 'Bruno',
-                to: '/demo/bruno',
-                icon: 'vscode-icons:file-type-bruno'
-              }
-            ]
-          },
-          {
-            label: menuText(
-              'Content',
-              'Inhalte',
-              'Contenido',
-              'Contenu',
-              'Conteúdo'
-            ),
-            children: [
-              {
-                label: 'Wiki',
-                to: '/demo/wiki',
-                icon: 'lucide:book-open',
-                badge: menuText('New', 'Neu', 'Nuevo', 'Nouveau', 'Novo')
-              },
-              { label: 'Changelog', to: '/demo/changelog', icon: 'lucide:tag' }
-            ]
-          },
-          {
-            label: menuText(
-              'Writing',
-              'Schreiben',
-              'Escritura',
-              'Rédaction',
-              'Escrita'
-            ),
-            children: [
-              {
-                label: menuText(
-                  'Images',
-                  'Bilder',
-                  'Imágenes',
-                  'Images',
-                  'Imagens'
-                ),
-                to: '/demo/images',
-                icon: 'lucide:image'
-              },
-              {
-                label: menuText(
-                  'Diagrams',
-                  'Diagramme',
-                  'Diagramas',
-                  'Diagrammes',
-                  'Diagramas'
-                ),
-                to: '/demo/diagrams',
-                icon: 'lucide:workflow'
-              }
-            ]
-          },
-          {
-            label: 'Infra',
-            children: [
-              {
-                label: 'Terraform/OpenTofu',
-                to: '/demo/terraform',
-                icon: 'vscode-icons:file-type-terraform'
-              },
-              {
-                label: menuText(
-                  'Versions',
-                  'Versionen',
-                  'Versiones',
-                  'Versions',
-                  'Versões'
-                ),
-                to: '/demo/versions',
-                icon: 'lucide:git-branch'
-              }
-            ]
-          }
-        ]
-      },
-      {
-        label: menuText(
-          'Mega images',
-          'Mega-Bilder',
-          'Mega imágenes',
-          'Méga images',
-          'Mega imagens'
-        ),
-        menu: 'mega',
-        width: 'full',
-        columns: 4,
-        children: [
-          {
-            label: 'API',
-            image: '/demo/pipeline.svg',
-            children: [
-              { label: 'OpenAPI', to: '/demo/openapi' },
-              { label: 'Bruno', to: '/demo/bruno' }
-            ]
-          },
-          {
-            label: menuText(
-              'Content',
-              'Inhalte',
-              'Contenido',
-              'Contenu',
-              'Conteúdo'
-            ),
-            image: '/demo/screenshot.png',
-            children: [
-              { label: 'Wiki', to: '/demo/wiki' },
-              { label: 'Changelog', to: '/demo/changelog' }
-            ]
-          },
-          {
-            label: menuText(
-              'Writing',
-              'Schreiben',
-              'Escritura',
-              'Rédaction',
-              'Escrita'
-            ),
-            image: '/demo/ornament.png',
-            children: [
-              {
-                label: menuText(
-                  'Images',
-                  'Bilder',
-                  'Imágenes',
-                  'Images',
-                  'Imagens'
-                ),
-                to: '/demo/images'
-              },
-              {
-                label: menuText(
-                  'Diagrams',
-                  'Diagramme',
-                  'Diagramas',
-                  'Diagrammes',
-                  'Diagramas'
-                ),
-                to: '/demo/diagrams'
-              }
-            ]
-          },
-          {
-            label: 'Infra',
-            image: '/demo/screenshot-dark.png',
-            children: [
-              { label: 'Terraform/OpenTofu', to: '/demo/terraform' },
-              {
-                label: menuText(
-                  'Versions',
-                  'Versionen',
-                  'Versiones',
-                  'Versions',
-                  'Versões'
-                ),
-                to: '/demo/versions'
-              }
-            ]
-          }
-        ]
       }
     ],
 
@@ -1187,7 +638,7 @@ export default defineAppConfig({
               'Versões'
             ),
             icon: 'lucide:git-branch',
-            to: '/demo/v2.x/versions'
+            to: 'https://demo.duxt.page/docs/v2.x/versions'
           }
         ]
       },
@@ -1361,11 +812,11 @@ export default defineAppConfig({
             'Referência da API'
           ),
           description: menuText(
-            'Generate reference pages from OpenAPI, Bruno and tfplugindocs. Try the generated echo operation here. Change the request and its code samples update with it.',
-            'Erzeuge Referenzseiten aus OpenAPI, Bruno und tfplugindocs. Probiere hier die generierte Echo-Operation aus. Wenn du den Request änderst, ändern sich auch die Codebeispiele.',
-            'Genera páginas de referencia desde OpenAPI, Bruno y tfplugindocs. Prueba aquí la operación de eco generada. Cambia la petición y se actualizarán los ejemplos de código.',
-            'Générez des pages de référence depuis OpenAPI, Bruno et tfplugindocs. Testez ici l’opération d’écho générée. Modifiez la requête et les exemples de code se mettent à jour.',
-            'Gera páginas de referência a partir de OpenAPI, Bruno e tfplugindocs. Experimenta aqui a operação de eco gerada. Altera o pedido e os exemplos de código acompanham a alteração.'
+            'Generate reference pages from OpenAPI, Bruno and tfplugindocs. Open the generated echo operation to send a request and see its code samples update.',
+            'Erzeuge Referenzseiten aus OpenAPI, Bruno und tfplugindocs. Öffne die generierte Echo-Operation, um einen Request zu senden und die passenden Codebeispiele zu sehen.',
+            'Genera páginas de referencia desde OpenAPI, Bruno y tfplugindocs. Abre la operación de eco generada para enviar una petición y ver sus ejemplos de código.',
+            'Générez des pages de référence depuis OpenAPI, Bruno et tfplugindocs. Ouvrez l’opération d’écho générée pour envoyer une requête et voir les exemples de code associés.',
+            'Gera páginas de referência a partir de OpenAPI, Bruno e tfplugindocs. Abre a operação de eco gerada para enviar um pedido e ver os exemplos de código associados.'
           ),
           action: {
             label: menuText(
@@ -1375,13 +826,18 @@ export default defineAppConfig({
               'Ouvrir la référence de l’écho',
               'Abre a referência de eco'
             ),
-            to: '/demo/openapi/demo/echoconsignment'
+            to: 'https://demo.duxt.page/openapi/demo/echoconsignment'
           },
-          full: true,
           demo: {
-            type: 'operation',
-            to: '/demo/openapi/demo/echoconsignment',
-            layout: 'columns'
+            type: 'image',
+            src: 'https://demo.duxt.page/assets/pipeline.svg',
+            alt: menuText(
+              'How a source becomes a page',
+              'Wie eine Quelle zur Seite wird',
+              'Cómo una fuente se convierte en página',
+              'Comment une source devient une page',
+              'Como uma fonte se torna uma página'
+            )
           }
         },
         {

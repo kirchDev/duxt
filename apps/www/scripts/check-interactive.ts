@@ -20,6 +20,12 @@ const executablePath = browserPath();
 if (!executablePath) throw new Error(missingBrowser('check:interactive'));
 const origin = 'http://127.0.0.1:3137';
 const server = startBuiltServer({ port: 3137, origin });
+const demoOrigin = 'http://127.0.0.1:3141';
+const demoServer = startBuiltServer({
+  port: 3141,
+  origin: demoOrigin,
+  app: 'demo'
+});
 const devCi =
   process.env.GITHUB_ACTIONS === 'true' &&
   process.env.GITHUB_WORKFLOW === 'CI' &&
@@ -88,7 +94,7 @@ try {
   const address = api.address();
   assert.ok(address && typeof address !== 'string');
   const apiOrigin = `http://127.0.0.1:${address.port}`;
-  await Promise.all([server.ready(), docsServer?.ready()]);
+  await Promise.all([server.ready(), docsServer?.ready(), demoServer.ready()]);
   await Promise.all([
     navigation(browser),
     documentation(browser, docsOrigin),
@@ -99,7 +105,7 @@ try {
     checkLandingShowcase(browser)
   ]);
 } catch (error) {
-  for (const builtServer of [server, docsServer]) {
+  for (const builtServer of [server, docsServer, demoServer]) {
     const stderr = builtServer?.stderr().trim();
     if (stderr) console.error(stderr.slice(-4000));
   }
@@ -108,7 +114,7 @@ try {
   try {
     await browser?.close();
   } finally {
-    await Promise.all([server.stop(), docsServer?.stop()]);
+    await Promise.all([server.stop(), docsServer?.stop(), demoServer.stop()]);
     api.closeAllConnections();
     await new Promise<void>((resolve) => api.close(() => resolve()));
   }
@@ -158,6 +164,14 @@ async function checkLanding(browser: Browser) {
   for (const width of [1440, 412]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     try {
+      await page.route('https://demo.duxt.page/**', async (route) => {
+        const { pathname, search } = new URL(route.request().url());
+        await route.fulfill({
+          response: await route.fetch({
+            url: `${demoOrigin}${pathname}${search}`
+          })
+        });
+      });
       await page.goto(`${origin}/`);
       await hydrated(page);
       const demo = page.frameLocator('iframe[title="Versions"]');
@@ -166,7 +180,7 @@ async function checkLanding(browser: Browser) {
       await menu.press('Escape');
       await menu.waitFor({ state: 'hidden' });
       if (width < 1024) {
-        await demo.getByRole('dialog', { name: 'duxt' }).press('Escape');
+        await demo.getByRole('dialog', { name: 'duxt demo' }).press('Escape');
       }
       await demo
         .getByRole('heading', { name: /The four versions/ })
@@ -174,43 +188,17 @@ async function checkLanding(browser: Browser) {
         .waitFor();
 
       const api = page.getByRole('region', { name: 'API reference' });
-      const send = api.getByRole('button', { name: 'Send', exact: true });
-      const samples = api.getByRole('tablist', { name: 'Request sample' });
-      assert.equal(await send.count(), 1, 'There is one echo client');
-      const formHeading = await api
-        .getByRole('heading', { name: 'Send a request' })
-        .boundingBox();
-      const sampleHeading = await api
-        .getByRole('heading', { name: 'Request sample' })
-        .boundingBox();
-      assert.ok(formHeading && sampleHeading);
-      if (width >= 1024) {
-        assert.ok(
-          sampleHeading.x > formHeading.x &&
-            Math.abs(sampleHeading.y - formHeading.y) < 48
-        );
-      } else {
-        assert.ok(sampleHeading.y > formHeading.y + 48);
-      }
-
+      assert.equal(
+        await api
+          .getByRole('link', { name: 'Open the echo reference' })
+          .getAttribute('href'),
+        'https://demo.duxt.page/openapi/demo/echoconsignment'
+      );
+      assert.equal(
+        await api.getByRole('button', { name: 'Send', exact: true }).count(),
+        0
+      );
       if (width < 1024) continue;
-
-      await api.getByLabel('bearer', { exact: true }).fill('landing-demo');
-      const sample = api
-        .getByRole('tabpanel')
-        .filter({ hasText: 'landing-demo' });
-      await sample.waitFor();
-      assert.ok(
-        (await samples.getByRole('tab').count()) > 1,
-        'The client offers sample tabs'
-      );
-      const echo = page.waitForResponse(
-        (response) =>
-          new URL(response.url()).pathname === '/demo/echo' &&
-          response.request().method() === 'POST'
-      );
-      await send.click();
-      assert.equal((await echo).status(), 201);
 
       const writing = page.getByRole('region', { name: 'Writing pages' });
       await writing
@@ -261,7 +249,7 @@ async function checkLanding(browser: Browser) {
         start
       );
 
-      await page.goto(`${origin}/demo/v2.x/versions`);
+      await page.goto(`${demoOrigin}/docs/v2.x/versions`);
       await hydrated(page);
       assert.equal(
         await page
@@ -365,11 +353,11 @@ async function navigation(browser: Browser) {
     }
   }
   for (const route of WIKI_DEMO_ROUTES) {
-    const response = await page.goto(`${origin}${route}`);
+    const response = await page.goto(`${demoOrigin}${route}`);
     assert.equal(response?.status(), 200, `${route}: demo page renders`);
     await hydrated(page);
     await page.locator('[data-wiki-article]').waitFor();
-    if (route === '/demo/wiki/lumen-harbour') {
+    if (route === '/wiki/lumen-harbour') {
       const contents = page.locator('[data-wiki-toc]');
       await contents.locator('summary').focus();
       await page.keyboard.press('Enter');
@@ -380,28 +368,23 @@ async function navigation(browser: Browser) {
       assert.equal(new URL(page.url()).hash, '#arrival');
     } else {
       await page
-        .locator('[data-wiki-category] a[href="/demo/wiki/crown-light"]')
+        .locator('[data-wiki-category] a[href="/wiki/crown-light"]')
         .click();
       await hydrated(page);
       await page.locator('[data-infobox]').waitFor();
-      assert.equal(new URL(page.url()).pathname, '/demo/wiki/crown-light');
+      assert.equal(new URL(page.url()).pathname, '/wiki/crown-light');
     }
   }
-  await page.goto(`${origin}/de-DE/demo/wiki`);
+  await page.goto(`${demoOrigin}/de-DE/wiki`);
   await hydrated(page);
   const harbour = page
-    .locator('main .typeset p a[href="/de-DE/demo/wiki/lumen-harbour"]')
+    .locator('main .typeset p a[href="/de-DE/wiki/lumen-harbour"]')
     .first();
-  assert.equal(
-    await harbour.getAttribute('href'),
-    '/de-DE/demo/wiki/lumen-harbour'
-  );
+  assert.equal(await harbour.getAttribute('href'), '/de-DE/wiki/lumen-harbour');
   await harbour.click();
-  await page.waitForURL(
-    (url) => url.pathname === '/de-DE/demo/wiki/lumen-harbour'
-  );
+  await page.waitForURL((url) => url.pathname === '/de-DE/wiki/lumen-harbour');
   await hydrated(page);
-  assert.equal(new URL(page.url()).pathname, '/de-DE/demo/wiki/lumen-harbour');
+  assert.equal(new URL(page.url()).pathname, '/de-DE/wiki/lumen-harbour');
   await page
     .getByRole('heading', { level: 1, name: 'Lumen Harbour', exact: true })
     .waitFor();
@@ -550,7 +533,6 @@ async function navigation(browser: Browser) {
       .count();
   assert.equal(await versionPicker(), 0, 'No version picker on /releases');
   for (const [path, expected] of [
-    ['/demo/changelog', 0],
     ['/getting-started/installation', 1]
   ] as const) {
     await page.goto(`${origin}${path}`);
@@ -565,7 +547,7 @@ async function navigation(browser: Browser) {
   console.log(
     'Version picker: hidden on the releases and the changelog, kept on versioned docs.'
   );
-  await checkHeaderVersion(browser, origin);
+  await checkHeaderVersion(browser, origin, demoOrigin);
   // The navbar and the landing page are ahead of the release: a page it does
   // not have yet opens in an upcoming edition instead of a 404.
   await checkPendingLiveWindow(browser);
@@ -593,23 +575,6 @@ async function navigation(browser: Browser) {
     `Site links: ${siteLinks.length} on the landing page open, unreleased pages included.`
   );
   await checkDecisionLog(page, origin);
-  // Every page template under /demo says the demo is being rebuilt (#232), and
-  // nothing outside it does.
-  for (const [path, expected] of [
-    ['/demo', 1],
-    ['/de-DE/demo/openapi', 1],
-    ['/demo/changelog', 1],
-    ['/demo/wiki', 1],
-    ['/getting-started/installation', 0]
-  ] as const) {
-    const html = await (await fetch(`${origin}${path}`)).text();
-    assert.equal(
-      html.match(/<[a-z]+[^>]* data-demo-notice/g)?.length ?? 0,
-      expected,
-      `${path} ${expected ? 'has' : 'has no'} demo notice`
-    );
-  }
-  console.log('Demo notice: on every kind of demo page, nowhere else.');
   // The links `duxt.legal` names carry the layer's label in every language.
   for (const [path, label] of [
     ['/getting-started/installation', 'Legal notice'],
@@ -625,56 +590,44 @@ async function navigation(browser: Browser) {
     );
   }
   console.log('Legal links: labelled by the layer in the reader language.');
-  // #220: the changelog is built once, and the URLs its per-version copies
-  // had answer with a 301 — the same release, or the overview where the
-  // changelog has no such page — keeping the reader's locale.
-  await page.goto(`${origin}/demo/changelog`);
-  await hydrated(page);
-  const release = await page
-    .locator('main a[href^="/demo/changelog/"]')
-    .first()
-    .getAttribute('href');
-  assert.ok(release, 'The demo changelog lists a release page');
-  const moved = async (from: string) => {
-    const response = await fetch(`${origin}${from}`, { redirect: 'manual' });
-    return [response.status, response.headers.get('location')];
-  };
-  const releaseSlug = release.slice('/demo/changelog'.length);
-  for (const [from, to] of [
-    ['/demo/v2.x/changelog', '/demo/changelog'],
-    [`/demo/v1.x/changelog${releaseSlug}`, release],
-    ['/demo/main/changelog/no-such-release', '/demo/changelog'],
-    [`/de-DE/demo/v2.x/changelog${releaseSlug}`, `/de-DE${release}`],
-    ['/demo/v2.x/changelog-flat', '/demo/changelog-flat'],
-    ['/main/releases', '/releases'],
-    // The whole query, a nested `?` included (review of #220, round 4).
+  await page.goto(`${demoOrigin}/changelog`);
+  assert.equal(
+    await page.getByRole('main').locator('[data-duxt-version-trigger]').count(),
+    0
+  );
+  for (const [from, to, status] of [
+    ['/demo/v2.x/changelog', '/changelog', 301],
+    ['/de-DE/demo/v1.x/changelog/v0.5.0', '/de-DE/changelog/v0.5.0', 301],
+    ['/demo/main/changelog/no-such-release', '/changelog', 301],
+    ['/demo/v2.x/changelog-flat', '/changelog-flat', 301],
     [
       '/demo/v2.x/changelog?return=/guide?tab=go&src=legacy',
-      '/demo/changelog?return=/guide?tab=go&src=legacy'
-    ]
-  ]) {
-    assert.deepEqual(await moved(from!), [301, to], `${from} moves to ${to}`);
+      '/changelog?return=/guide?tab=go&src=legacy',
+      301
+    ],
+    ['/demo/v2.x', '/docs/v2.x', 301],
+    ['/demo/v2.x/changelog/feed.json', '/v2.x/changelog/feed.json', 301],
+    ['/demo/echo/items?probe=redirect', '/echo/items?probe=redirect', 308]
+  ] as const) {
+    const response = await fetch(origin + from, {
+      redirect: 'manual',
+      method: status === 308 ? 'POST' : 'GET'
+    });
+    assert.equal(response.status, status, from);
+    assert.equal(
+      response.headers.get('location'),
+      `https://demo.duxt.page${to}`,
+      from
+    );
   }
-  assert.equal(
-    (await fetch(`${origin}/demo/v2.x`, { redirect: 'manual' })).status,
-    200,
-    'The versioned docs beside the retired changelog still serve'
-  );
-  // A live handler under a retired prefix keeps answering (review of #220,
-  // round 2), between the overview and the releases that redirect.
-  const feed = await fetch(`${origin}/demo/v2.x/changelog/feed.json`, {
+  const feed = await fetch(`${demoOrigin}/v2.x/changelog/feed.json`, {
     redirect: 'manual'
   });
-  assert.equal(
-    feed.status,
-    200,
-    'The live handler under the retired changelog prefix still answers'
-  );
-  assert.match(await feed.text(), /retired changelog prefix/);
-  console.log(
-    'Retired changelog URLs: the overview, a release, a missing release and a locale move with a 301; a live handler under them still answers.'
-  );
-  await page.setViewportSize({ width: 1280, height: 800 });
+  assert.equal(feed.status, 200);
+  assert.deepEqual(await feed.json(), {
+    fixture: 'live handler under a retired changelog prefix'
+  });
+
   await page.goto(`${origin}/getting-started/installation`);
   await hydrated(page);
   await page.locator('[data-duxt-sidebar-head] button:has(kbd)').waitFor();
@@ -792,9 +745,9 @@ async function navigation(browser: Browser) {
   // Deeper levels live in the demo's nested-folder area: the documentation
   // keeps one level below each section, so this fixture is where a folder
   // below a group is drawn at all.
-  await page.goto(`${origin}/demo/nesting/harbour/arrival`);
+  await page.goto(`${demoOrigin}/docs/nesting/harbour/arrival`);
   await hydrated(page);
-  const nest = group('/demo');
+  const nest = group('/docs');
   // By the title alone: Harbour carries a `since` badge (`since-badges.ts`),
   // which is part of its accessible name.
   const folderButton = (name: string) =>
@@ -805,7 +758,7 @@ async function navigation(browser: Browser) {
         const state = (name: string) =>
           [
             ...document.querySelectorAll(
-              '[data-duxt-sidebar-group="/demo"] [data-duxt-navigation-folder] > [data-state] > button'
+              '[data-duxt-sidebar-group="/docs"] [data-duxt-navigation-folder] > [data-state] > button'
             )
           ]
             .find(
@@ -838,10 +791,10 @@ async function navigation(browser: Browser) {
     const primary = getComputedStyle(probe).color;
     probe.remove();
     const heading = sidebar.querySelector(
-      '[data-duxt-sidebar-group="/demo"] > [data-state] > button'
+      '[data-duxt-sidebar-group="/docs"] > [data-state] > button'
     );
     const folder = sidebar.querySelector(
-      '[data-duxt-sidebar-group="/demo"] [data-duxt-navigation-folder] > [data-state] > button'
+      '[data-duxt-sidebar-group="/docs"] [data-duxt-navigation-folder] > [data-state] > button'
     );
     const lines: string[] = [];
     for (
@@ -899,7 +852,7 @@ async function navigation(browser: Browser) {
   // #239, review round 1: the API reference's layout draws the same sidebar
   // and must tell the footer so; below `lg`, where no column is drawn, the
   // footer keeps the version.
-  await page.goto(`${origin}/demo/openapi/demo/echoconsignment`);
+  await page.goto(`${demoOrigin}/openapi/demo/echoconsignment`);
   await hydrated(page);
   await page.locator('[data-duxt-sidebar-foot]').waitFor();
   assert.deepEqual(
@@ -917,67 +870,32 @@ async function navigation(browser: Browser) {
   console.log(
     'Sidebar (#239): sections fold as an accordion, one folder open per level below them, the current page lights its segment on the line, and the version sits at the foot.'
   );
-  // #219: the demo's row repeats its pages in menus, and its areas live in
-  // collections beside the overview's tree. Each place is one group, and every
-  // area is reachable — as a group heading that is a link.
-  await page.goto(`${origin}/demo`);
+  await page.goto(`${demoOrigin}/`);
   await hydrated(page);
-  await group('/demo').waitFor();
-  const demoGroups = await page
-    .locator('[data-duxt-sidebar-group]')
-    .evaluateAll((items) =>
-      items.map((item) => item.getAttribute('data-duxt-sidebar-group'))
-    );
-  assert.deepEqual(
-    demoGroups.filter((to, index) => demoGroups.indexOf(to) !== index),
-    [],
-    `The demo sidebar lists each group once: ${demoGroups.join(', ')}`
-  );
-  // The row's own order, its pages under the overview rather than beside it.
-  // The nested menu's endpoint stays an entry of its own: the OpenAPI group is
-  // only a link and draws nothing below it.
-  assert.deepEqual(
-    demoGroups,
-    [
-      '/demo',
-      '/demo/openapi',
-      '/demo/bruno',
-      '/demo/wiki',
-      '/demo/changelog',
-      '/demo/terraform',
-      '/demo/openapi/demo/echoconsignment'
-    ],
-    'The demo sidebar is the area row, each entry once'
-  );
+  const header = page.locator('header').first();
   for (const area of [
-    '/demo/openapi',
-    '/demo/bruno',
-    '/demo/changelog',
-    '/demo/terraform'
+    '/docs',
+    '/openapi',
+    '/bruno',
+    '/wiki',
+    '/changelog',
+    '/terraform',
+    '/showcase'
   ]) {
-    assert.equal(
-      await group(area).locator(`a[href="${area}"]`).count(),
-      1,
-      `The demo sidebar links ${area}`
-    );
+    await header.locator(`a[href="${area}"]`).first().waitFor();
   }
-  // On a generated section's own pages the area row is the same, and the
-  // section being read is an open group, not folded into the overview.
-  for (const area of ['/demo/openapi', '/demo/bruno']) {
-    await page.goto(`${origin}${area}`);
+  await header.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByText('Nested menu', { exact: true }).first().waitFor();
+  for (const area of ['/openapi', '/bruno']) {
+    await page.goto(demoOrigin + area);
     await hydrated(page);
-    await group('/demo').waitFor();
-    assert.ok(
-      await group(area)
-        .getByRole('button', { name: 'Consignments' })
-        .first()
-        .isVisible(),
-      `The sidebar on ${area} lists its folders`
-    );
+    await group(area)
+      .getByRole('button', { name: 'Consignments' })
+      .first()
+      .waitFor();
   }
-  await page.goto(`${origin}/demo`);
+  await page.goto(`${demoOrigin}/docs`);
   await hydrated(page);
-  await group('/demo').waitFor();
   // #219: the sidebar stays below the header however far the page scrolls —
   // the footer sits in the content column beside it, so nothing reaches under
   // the sticky column to push it up at the end of a short page.
@@ -1194,11 +1112,13 @@ async function navigation(browser: Browser) {
 async function checkPendingLiveWindow(browser: Browser) {
   const page = await browser.newPage();
   const release = Promise.withResolvers<void>();
-  const demo = '/demo/v2.x/versions';
+  const demo = 'https://demo.duxt.page/docs/v2.x/versions';
   try {
-    await page.route(`**${demo}`, async (route) => {
+    await page.route(demo, async (route) => {
       await release.promise;
-      await route.continue();
+      await route.fulfill({
+        response: await route.fetch({ url: `${demoOrigin}/docs/v2.x/versions` })
+      });
     });
     await page.clock.install();
     await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
@@ -1208,7 +1128,8 @@ async function checkPendingLiveWindow(browser: Browser) {
     const iframe = preview.locator('iframe');
     await iframe.waitFor({ state: 'attached' });
     const previewPath = await iframe.getAttribute('src');
-    assert.ok(previewPath?.endsWith(demo));
+    assert.equal(previewPath, demo);
+    assert.match(await preview.innerText(), /https:\/\/demo\.duxt\.page\/docs/);
     assert.equal(
       await iframe.evaluate(
         (frame: HTMLIFrameElement) => frame.contentWindow?.location.href
@@ -1234,7 +1155,7 @@ async function components(browser: Browser, apiOrigin: string) {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 800 }
   });
-  await page.goto(`${origin}/demo/diagrams`);
+  await page.goto(`${demoOrigin}/docs/diagrams`);
   await hydrated(page);
   await page.waitForFunction(
     () =>
@@ -1300,7 +1221,7 @@ async function components(browser: Browser, apiOrigin: string) {
     if (/hydration/i.test(message.text())) hydrationErrors.push(message.text());
   };
   page.on('console', onConsole);
-  await page.goto(`${origin}/demo/synced-tabs`);
+  await page.goto(`${demoOrigin}/docs/synced-tabs`);
   await hydrated(page);
   assert.equal(await synced.count(), 4, 'four groups synced on os');
   assert.deepEqual(await showing(synced.nth(0)), ['macOS', 'macOS']);
@@ -1428,7 +1349,7 @@ async function components(browser: Browser, apiOrigin: string) {
   // The first paint, with the app held back: only the server's markup and the
   // boot script run, so the remembered tab here is not Vue's doing.
   await page.route('**/_nuxt/**', (route) => route.abort());
-  await page.goto(`${origin}/demo/synced-tabs`, { waitUntil: 'load' });
+  await page.goto(`${demoOrigin}/docs/synced-tabs`, { waitUntil: 'load' });
   assert.deepEqual(
     await showing(synced.nth(1)),
     ['Windows', 'Windows'],
@@ -1460,7 +1381,7 @@ async function components(browser: Browser, apiOrigin: string) {
       'a reload keeps the choice'
     );
   assert.deepEqual(await showing(unsynced.first()), ['macOS', 'macOS']);
-  await page.goto(`${origin}/demo/v2.x/synced-tabs`);
+  await page.goto(`${demoOrigin}/docs/v2.x/synced-tabs`);
   await hydrated(page);
   assert.deepEqual(
     await showing(synced.nth(1)),
@@ -1489,7 +1410,7 @@ async function components(browser: Browser, apiOrigin: string) {
    * visibility (review of #202, round 2).
    */
   async function stagedFirstPaint() {
-    const html = await (await fetch(`${origin}/demo/synced-tabs`)).text();
+    const html = await (await fetch(`${demoOrigin}/docs/synced-tabs`)).text();
     let at = -1;
     for (let found = 0; found < 2; found++)
       at = html.indexOf('data-duxt-sync="os"', at + 1);
@@ -1506,7 +1427,7 @@ async function components(browser: Browser, apiOrigin: string) {
     let release = () => {};
     const released = new Promise<void>((resolve) => (release = resolve));
     const staged = createServer(async (request, response) => {
-      if (request.url !== '/demo/synced-tabs') {
+      if (request.url !== '/docs/synced-tabs') {
         response.statusCode = 404;
         response.end('<!doctype html><title>blank</title>');
         return;
@@ -1533,7 +1454,7 @@ async function components(browser: Browser, apiOrigin: string) {
         stored
       );
       await page.route(`${stagedOrigin}/_nuxt/**`, (route) => route.abort());
-      await page.goto(`${stagedOrigin}/demo/synced-tabs`, {
+      await page.goto(`${stagedOrigin}/docs/synced-tabs`, {
         waitUntil: 'commit'
       });
       await synced.nth(1).waitFor({ state: 'attached' });
@@ -1595,11 +1516,11 @@ async function components(browser: Browser, apiOrigin: string) {
       staged.closeAllConnections();
       await new Promise<void>((resolve) => staged.close(() => resolve()));
     }
-    await page.goto(`${origin}/demo/synced-tabs`);
+    await page.goto(`${demoOrigin}/docs/synced-tabs`);
   }
 
   async function requestPage(path: string) {
-    await page.goto(`${origin}${path}`);
+    await page.goto(`${demoOrigin}${path}`);
     await hydrated(page);
     // The specification's servers remain unchanged; this test redirects only
     // this page's fetch to a local CORS server with observable stream closure.
@@ -1614,7 +1535,7 @@ async function components(browser: Browser, apiOrigin: string) {
               : input.url,
           window.location.href
         );
-        return url.pathname.includes('/demo/echo') ||
+        return url.pathname.includes('/echo') ||
           url.hostname === 'api.example.org'
           ? original(apiOrigin, init)
           : original(input, init);
@@ -1626,7 +1547,7 @@ async function components(browser: Browser, apiOrigin: string) {
       await credentials.first().fill('ephemeral-test-token');
     return form;
   }
-  let form = await requestPage('/demo/openapi/demo/echoconsignment');
+  let form = await requestPage('/openapi/echoconsignment');
   await form.getByRole('button', { name: 'Send', exact: true }).click();
   await page
     .getByRole('status')
@@ -1672,7 +1593,7 @@ async function components(browser: Browser, apiOrigin: string) {
     'OpenAPI: bounded response, cancellation, timeout and navigation cleanup passed.'
   );
   mode = 'large';
-  form = await requestPage('/demo/bruno/ping');
+  form = await requestPage('/bruno/ping');
   await form.getByRole('button', { name: 'Send', exact: true }).click();
   await page
     .getByRole('status')
@@ -1683,15 +1604,15 @@ async function components(browser: Browser, apiOrigin: string) {
   );
 
   // Below `xl` the client is a drawer (#197): it opens, sends a real request
-  // to `/demo/echo` on this origin, closes, and closing aborts what it sent.
+  // to `/echo` on this origin, closes, and closing aborts what it sent.
   const phone = await browser.newPage({
     viewport: { width: 412, height: 900 }
   });
   try {
     // The Bruno demo, because its `tryIt.baseUrl` is `/`: the one page kind
-    // here whose requests really go to this origin's `/demo/echo`.
-    const operation = '/demo/bruno/ping';
-    await phone.goto(`${origin}${operation}`);
+    // here whose requests really go to this origin's `/echo`.
+    const operation = '/bruno/ping';
+    await phone.goto(`${demoOrigin}${operation}`);
     await hydrated(phone);
     const drawer = phone.locator('[data-duxt-try-it-drawer]');
     const openDrawer = async () => {
@@ -1706,14 +1627,14 @@ async function components(browser: Browser, apiOrigin: string) {
     };
     await openDrawer();
     const echoed = phone.waitForResponse((response) =>
-      new URL(response.url()).pathname.startsWith('/demo/echo')
+      new URL(response.url()).pathname.startsWith('/echo')
     );
     await drawer.getByRole('button', { name: 'Send', exact: true }).click();
     const echo = await echoed;
     assert.equal(
       new URL(echo.url()).origin,
-      origin,
-      'The drawer sends to /demo/echo on its own origin'
+      demoOrigin,
+      'The drawer sends to /echo on its own origin'
     );
     await drawer
       .getByRole('tab', { name: 'Response', selected: true })
@@ -1735,7 +1656,7 @@ async function components(browser: Browser, apiOrigin: string) {
               ? input.href
               : input.url,
           window.location.href
-        ).pathname.includes('/demo/echo')
+        ).pathname.includes('/echo')
           ? original(apiOrigin, init)
           : original(input, init);
     }, apiOrigin);
@@ -1812,7 +1733,7 @@ async function components(browser: Browser, apiOrigin: string) {
     await phone.close();
   }
   console.log(
-    'Try-it drawer: opens, sends to /demo/echo, closes, and closing or widening aborts.'
+    'Try-it drawer: opens, sends to /echo, closes, and closing or widening aborts.'
   );
 
   await checkEditionStartSidebar(page);
@@ -1923,10 +1844,10 @@ async function documentation(browser: Browser, origin: string) {
     await checkArchivedDemoLinks(page, origin);
     await checkSectionRedirects(page, origin);
     await checkDocsStructure(page, origin);
-    await checkReleasePages(page, origin);
-    await checkSinceBadges(page, origin);
+    await checkReleasePages(page, origin, demoOrigin);
+    await checkSinceBadges(page, demoOrigin);
     await page.setViewportSize({ width: 2048, height: 900 });
-    await checkDocsPageInfo(page, origin);
+    await checkDocsPageInfo(page, demoOrigin);
   } finally {
     await page.close();
   }
@@ -1949,7 +1870,10 @@ async function checkArchivedDemoLinks(page: Page, origin: string) {
       .getByRole('link', { name: label, exact: true });
     assert.equal(await link.getAttribute('href'), to, from);
     const response = await fetch(origin + to, { redirect: 'manual' });
-    assert.equal(response.status, 200, to);
+    assert.equal(response.status, 301, to);
+    const target = new URL(response.headers.get('location') ?? '');
+    assert.equal(target.origin, 'https://demo.duxt.page');
+    assert.equal((await fetch(demoOrigin + target.pathname)).status, 200, to);
     await response.body?.cancel();
   }
 }
@@ -1974,23 +1898,18 @@ async function checkSectionRedirects(page: Page, origin: string) {
     ['/de-DE/guides', '/de-DE/sources/sources'],
     ...versionedGuides,
     ['/checkout/contributing', '/checkout/contributing/development'],
-    [
-      '/de-DE/checkout/contributing',
-      '/de-DE/checkout/contributing/development'
-    ],
-    ['/demo/nesting/harbour', '/demo/nesting/harbour/arrival'],
-    ['/demo/v2.x/nesting', '/demo/v2.x/nesting/harbour/arrival']
+    ['/de-DE/checkout/contributing', '/de-DE/checkout/contributing/development']
   ]) {
     const response = await fetch(origin + from, { redirect: 'manual' });
     assert.equal(response.status, 301, from);
     assert.equal(response.headers.get('location'), to, from);
   }
 
-  await page.goto(`${origin}/demo/nesting/harbour/arrival`);
+  await page.goto(`${demoOrigin}/docs/nesting/harbour/arrival`);
   await hydrated(page);
   assert.equal(
     await page.getByRole('link', { name: 'Open Ridge' }).getAttribute('href'),
-    '/demo/nesting/ridge/path'
+    '/docs/nesting/ridge/path'
   );
   let documentRequests = 0;
   page.on('request', (request) => {
@@ -2001,11 +1920,11 @@ async function checkSectionRedirects(page: Page, origin: string) {
   });
   assert.equal(
     await link.getAttribute('href'),
-    '/demo/v2.x/nesting?from=fixture#arrival'
+    '/docs/v2.x/nesting?from=fixture#arrival'
   );
   await link.click();
   await page.waitForURL(
-    `${origin}/demo/v2.x/nesting/harbour/arrival?from=fixture#arrival`
+    `${demoOrigin}/docs/v2.x/nesting/harbour/arrival?from=fixture#arrival`
   );
   await hydrated(page);
   assert.equal(

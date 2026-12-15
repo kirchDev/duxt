@@ -200,7 +200,7 @@ jobs:
           # parser code too, so edits to a transform still exercise that code.
           fingerprint=$(git ls-files --stage -- pnpm-lock.yaml pnpm-workspace.yaml patches \
             packages apps/www/package.json apps/www/nuxt.config.ts apps/www/duxt.build.ts \
-            apps/www/app apps/www/modules apps/www/fixtures apps/www/site-layers | git hash-object --stdin)
+            apps/www/app apps/www/modules apps/www/fixtures apps/www/site-layers apps/demo | git hash-object --stdin)
           echo "key=ci-content-parse-v1-$fingerprint" >> "$GITHUB_OUTPUT"
 
       # A dev push seeds a cache its incoming PRs can see. A PR's own cache
@@ -227,7 +227,7 @@ jobs:
       - name: Pack the build
         if: env.RUN_BUILD == 'true' && github.event_name == 'pull_request'
         run: |
-          tar --zstd -cf "$RUNNER_TEMP/site.tar.zst" -C apps/www .output
+          tar --zstd -cf "$RUNNER_TEMP/site.tar.zst" apps/www/.output apps/demo/.output
           tar --zstd -cf "$RUNNER_TEMP/data.tar.zst" -C apps/www .data/content .data/duxt
           ls -lh "$RUNNER_TEMP"/*.tar.zst
 
@@ -325,7 +325,7 @@ jobs:
 
       - name: Unpack the build
         if: env.RUN_CHECK == 'true'
-        run: tar --zstd -xf "$RUNNER_TEMP/site/site.tar.zst" -C apps/www
+        run: tar --zstd -xf "$RUNNER_TEMP/site/site.tar.zst"
 
       - name: Unpack content data
         if: env.RUN_CHECK == 'true' && matrix.content-data

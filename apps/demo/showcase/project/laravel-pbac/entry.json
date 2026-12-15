@@ -1,0 +1,6 @@
+{
+  "kind": "project",
+  "name": "Laravel PBAC",
+  "description": "A package for policy-based access control in Laravel.",
+  "added": "2026-12-15"
+}

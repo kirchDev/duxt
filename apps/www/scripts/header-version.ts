@@ -8,16 +8,24 @@ const VERSION = /\bv?\d+\.(?:\d+|x)\b/;
  * The header shows no version on any page or width, and below `lg` the menu
  * carries it instead (#271).
  */
-export async function checkHeaderVersion(browser: Browser, origin: string) {
+export async function checkHeaderVersion(
+  browser: Browser,
+  origin: string,
+  demoOrigin: string
+) {
   for (const width of [412, 820, 1440]) {
     const context = await browser.newContext({
       viewport: { width, height: 900 }
     });
     const page = await context.newPage();
     try {
-      for (const path of ['/', '/getting-started/installation', '/demo/v2.x']) {
-        const where = `${path} at ${width}px`;
-        await page.goto(`${origin}${path}`);
+      for (const url of [
+        origin,
+        `${origin}/getting-started/installation`,
+        `${demoOrigin}/docs/v2.x`
+      ]) {
+        const where = `${url} at ${width}px`;
+        await page.goto(url);
         await hydrated(page);
         const header = await page.locator('header').first().innerText();
         assert.ok(header.trim(), `${where} draws a header to read`);

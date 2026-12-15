@@ -12,7 +12,7 @@ import { checkInfoboxFixtures, checkInfoboxImage } from './infobox-fixture.ts';
  * nothing checks. The zoom had been broken since the day it was written: Vue
  * casts an ABSENT prop whose type includes `Boolean` to `false`, so
  * `zoom?: boolean | string` made every image non-zoomable unless a page wrote
- * `zoom="true"`, and there was no page to notice. `apps/www/demo/docs/3.images.md`
+ * `zoom="true"`, and there was no page to notice. `apps/demo/content/docs/3.images.md`
  * is the fixture that renders one of each shape; this is what reads the result.
  *
  * WHAT IT ASSERTS IS THE ISSUE'S OWN ACCEPTANCE. A large original has to expose
@@ -43,7 +43,8 @@ import { startBuiltServer } from './built-server.ts';
 const PORT = Number(process.env.IMAGE_CHECK_PORT ?? 3125);
 
 /** The fixture page, and the only route on the site that renders an image. */
-const ROUTE = '/demo/images';
+const ROUTE = '/docs/images';
+const demoPort = 3135;
 
 /**
  * Viewports, in CSS pixels, at device pixel ratio 1.
@@ -161,13 +162,14 @@ async function main() {
   }
 
   const server = startBuiltServer({ port: PORT });
+  const demo = startBuiltServer({ port: demoPort, app: 'demo' });
   const browser = await chromium.launch({
     executablePath,
     args: ['--no-sandbox']
   });
 
   try {
-    await server.ready();
+    await Promise.all([server.ready(), demo.ready()]);
     await checkWikiFixtures(`http://localhost:${PORT}`);
     await checkInfoboxFixtures(`http://localhost:${PORT}`);
     await checkInfoboxImage(browser, `http://localhost:${PORT}`);
@@ -192,7 +194,7 @@ async function main() {
       }
       await page.close();
     }
-    const response = await fetch(`http://localhost:${PORT}${ROUTE}`, {
+    const response = await fetch(`http://localhost:${demoPort}${ROUTE}`, {
       headers: { accept: 'text/html' }
     });
 
@@ -223,7 +225,7 @@ async function main() {
         const src = image.getAttribute('src') ?? '';
         if (!src.includes('/_duxt/media/'))
           failures.push(`${alt} has no documentation media URL: ${src}`);
-        const loaded = await fetch(`http://localhost:${PORT}${src}`);
+        const loaded = await fetch(`http://localhost:${demoPort}${src}`);
         if (
           !loaded.ok ||
           !loaded.headers.get('content-type')?.startsWith('image/')
@@ -232,7 +234,7 @@ async function main() {
       }
       const gif = found.get(FIXTURES.documentation)?.getAttribute('src') ?? '';
       const tape = await fetch(
-        `http://localhost:${PORT}${gif.replace(/\.gif$/, '.tape')}`
+        `http://localhost:${demoPort}${gif.replace(/\.gif$/, '.tape')}`
       );
       if (tape.status !== 404)
         failures.push(`documentation tape is public (${tape.status})`);
@@ -259,7 +261,7 @@ async function main() {
     process.exitCode = 1;
   } finally {
     await browser.close();
-    await server.stop();
+    await Promise.all([server.stop(), demo.stop()]);
   }
 }
 
@@ -271,7 +273,7 @@ async function viewer(browser: Browser): Promise<string[]> {
   const page = await context.newPage();
 
   try {
-    await page.goto(`http://localhost:${PORT}${ROUTE}`, {
+    await page.goto(`http://localhost:${demoPort}${ROUTE}`, {
       waitUntil: 'networkidle',
       timeout: 60_000
     });

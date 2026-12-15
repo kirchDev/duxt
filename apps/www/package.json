@@ -17,7 +17,7 @@
     "check:routes": "node scripts/check-routes.ts",
     "check:seo": "node scripts/check-seo.ts",
     "deploy": "pnpm run build:cf && pnpm run publish:cf",
-    "publish:cf": "wrangler deploy",
+    "publish:cf": "node scripts/verify-demo.ts && wrangler deploy",
     "preview:cf": "pnpm run build:cf && wrangler dev",
     "test": "vitest run",
     "typecheck": "nuxt typecheck",

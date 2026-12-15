@@ -236,7 +236,8 @@ describe('deploy publication', () => {
     // A superseded build is cancelled and a failed build fails, and `needs`
     // is what turns either into "production keeps the last published version"
     // rather than "an older artifact goes out".
-    expect(publish().needs).toBe('build');
+    expect(publish().needs).toEqual(['build', 'publish-demo']);
+    expect(workflow.jobs['publish-demo']?.needs).toBe('build-demo');
   });
 
   it('holds the whole deploy in one concurrency policy per job', () => {

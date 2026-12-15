@@ -46,10 +46,10 @@ steps:
 
 ## Recording
 
-::terminal{title="forgemap, recorded" cast="/demo/terminal.cast" maxPause="1"}
+::terminal{title="forgemap, recorded" cast="/fixture-assets/terminal.cast" maxPause="1"}
 ::
 
 ## A recording that is not there
 
-::terminal{title="Missing recording" cast="/demo/missing.cast"}
+::terminal{title="Missing recording" cast="/fixture-assets/missing.cast"}
 ::

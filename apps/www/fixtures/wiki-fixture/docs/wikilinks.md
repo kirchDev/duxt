@@ -6,29 +6,29 @@ categories: [Wikilinks]
 
 [[Wikilink target]] · [[WikiAlias]] · [[wikilink-target]] · [[WikiAlias|A label]] · [[WikiAlias#Details]]
 
-[[SharedWiki]] · [[ResolvedWiki]] · [[Wanted Wiki]] · [[~/demo/Images]]
+[[SharedWiki]] · [[ResolvedWiki]] · [[Wanted Wiki]] · [[~/fixture-reference/Images]]
 
-[[~/demo/Foreign missing|Foreign wanted]]
+[[~/fixture-reference/Foreign missing|Foreign wanted]]
 
-[[~/demo/openapi/List consignments|Generated current]] · **Generated prose** [ordinary generated prose](~/demo/images) · [[~/demo/openapi/consignments/listconsignments|Generated current path]]
+[[~/fixture-reference/openapi/List consignments|Generated current]] · **Generated prose** [ordinary generated prose](~/fixture-reference/images) · [[~/fixture-reference/openapi/consignments/listconsignments|Generated current path]]
 
-[[~/demo/v1.x/openapi/List shipments|Generated old]] · [[~/demo/v1.x/openapi/shipments/listshipments|Generated old path]]
+[[~/fixture-reference/v1.x/openapi/List shipments|Generated old]] · [[~/fixture-reference/v1.x/openapi/shipments/listshipments|Generated old path]]
 
-[[~/demo/openapi/Generated missing|Generated wanted]]
+[[~/fixture-reference/openapi/Generated missing|Generated wanted]]
 
-[[~/demo/v1.x/openapi/Generated old missing|Generated old wanted]]
+[[~/fixture-reference/v1.x/openapi/Generated old missing|Generated old wanted]]
 
-[[~/demo/openapi/List consignments|Generated before escape]] and \[[~/fake]]
+[[~/fixture-reference/openapi/List consignments|Generated before escape]] and \[[~/fake]]
 
-\[[~/fake]] and [[~/demo/openapi/List consignments|Generated after escape]]
+\[[~/fake]] and [[~/fixture-reference/openapi/List consignments|Generated after escape]]
 
-~ordinary and [[~/demo/openapi/List consignments|Generated after tilde]]
+~ordinary and [[~/fixture-reference/openapi/List consignments|Generated after tilde]]
 
-\[[~/demo/openapi/List consignments|Generated twin]] and [[~/demo/openapi/List consignments|Generated twin]]
+\[[~/fixture-reference/openapi/List consignments|Generated twin]] and [[~/fixture-reference/openapi/List consignments|Generated twin]]
 
-[[~/demo/openapi/List consignments|Generated twin]] and \[[~/demo/openapi/List consignments|Generated twin]]
+[[~/fixture-reference/openapi/List consignments|Generated twin]] and \[[~/fixture-reference/openapi/List consignments|Generated twin]]
 
-~~[[~/demo/openapi/List consignments|Generated in strike]]~~
+~~[[~/fixture-reference/openapi/List consignments|Generated in strike]]~~
 
 ~~Wiki strike~~
 
@@ -38,9 +38,9 @@ categories: [Wikilinks]
 [[Fenced literal]]
 ```
 
-Occurrence anchor: [ordinary [[WikiAlias]]](~/demo/images) and \[[WikiAlias]] and [[WikiAlias]].
+Occurrence anchor: [ordinary [[WikiAlias]]](~/fixture-reference/images) and \[[WikiAlias]] and [[WikiAlias]].
 
-Occurrence direct: [[WikiAlias]](~/demo/images) and [[WikiAlias]] and \[[WikiAlias]].
+Occurrence direct: [[WikiAlias]](~/fixture-reference/images) and [[WikiAlias]] and \[[WikiAlias]].
 
 Occurrence image: ![x [[Protected shadow]]](/favicon.svg) and \[[Protected shadow]].
 

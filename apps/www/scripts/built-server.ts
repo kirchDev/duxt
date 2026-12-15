@@ -23,14 +23,6 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const entry = join(
-  dirname(fileURLToPath(import.meta.url)),
-  '..',
-  '.output',
-  'server',
-  'index.mjs'
-);
-
 const witnessScript = join(
   dirname(fileURLToPath(import.meta.url)),
   'signal-witness.py'
@@ -43,7 +35,7 @@ const witnessScript = join(
  * the server starts directly, as it always did, and reports nothing.
  */
 let witnessRuns: boolean | undefined;
-function command(witness: boolean): [string, string[]] {
+function command(witness: boolean, entry: string): [string, string[]] {
   const node: [string, string[]] = [process.execPath, [entry]];
   if (!witness || process.platform !== 'linux') return node;
   witnessRuns ??=
@@ -59,6 +51,7 @@ function command(witness: boolean): [string, string[]] {
 
 export interface BuiltServerOptions {
   port: number;
+  app?: 'www' | 'demo';
   /** Bind to this origin and wait for Nitro to announce it. See above. */
   origin?: string;
   /** Extra environment for the server, on top of the port (and host). */
@@ -101,6 +94,7 @@ export const afterBlocking = () =>
 
 export function startBuiltServer({
   port,
+  app = 'www',
   origin,
   env = {},
   timeout = 30_000,
@@ -137,7 +131,10 @@ export function startBuiltServer({
   const localLibsql =
     adapter === 'libsql' && (!databaseUrl || databaseUrl.startsWith('file:'));
 
-  const [executable, args] = command(witness);
+  const entry = fileURLToPath(
+    new URL(`../../${app}/.output/server/index.mjs`, import.meta.url)
+  );
+  const [executable, args] = command(witness, entry);
   const child = spawn(executable, args, {
     env: {
       ...process.env,

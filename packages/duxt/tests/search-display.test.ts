@@ -259,20 +259,7 @@ it('gives every real www source a readable name, never a slash or an identifier'
   }
   // Named by config, not slugged — and `tf`, an abbreviation, least of all.
   expect(names.get('docs')).toBe('duxt documentation');
-  expect(names.get('docs_demo')).toBe('Demo documentation');
-  expect(names.get('docs_demo_terraform')).toBe('Terraform Provider');
+  expect(names.get('docs_fixture_reference')).toBe('Fixture reference');
   expect(names.get('docs_page_types')).toBe('Page Types');
   expect(names.get('docs_extension_fixture')).toBe('Extension Fixture');
-  // Match the source identity: a nested source owns its own display name.
-  const demo = new Set(
-    manifest
-      .filter((entry) => entry.repo === 'demo')
-      .map((entry) => entry.collection)
-  );
-  expect(demo.size).toBeGreaterThan(0);
-  for (const [collection, name] of names) {
-    if (demo.has(collection)) {
-      expect(name).toBe('Demo documentation');
-    }
-  }
 }, 15_000);

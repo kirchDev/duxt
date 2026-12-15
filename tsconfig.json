@@ -20,6 +20,7 @@
   "include": [
     "scripts/**/*.ts",
     "apps/www/scripts/**/*.ts",
+    "apps/demo/scripts/**/*.ts",
     "packages/duxt/scripts/**/*.ts",
     "commitlint.config.ts",
     "lint-staged.config.ts",
