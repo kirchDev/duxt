@@ -429,7 +429,8 @@ jobs:
     if: inputs.measure
     needs: inventory
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    # A full ordinary crawl can exceed the production build budget on this runner.
+    timeout-minutes: 150
     steps:
       - *check-attempt
       - *checkout
