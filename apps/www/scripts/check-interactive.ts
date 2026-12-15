@@ -1550,7 +1550,7 @@ async function components(browser: Browser, apiOrigin: string) {
       await credentials.first().fill('ephemeral-test-token');
     return form;
   }
-  let form = await requestPage('/openapi/echoconsignment');
+  let form = await requestPage('/openapi/demo/echoconsignment');
   await form.getByRole('button', { name: 'Send', exact: true }).click();
   await page
     .getByRole('status')
