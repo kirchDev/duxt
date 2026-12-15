@@ -3,6 +3,7 @@
     "edition": {
       "label": "Edition",
       "fallback": "No counterpart here — opens the closest page",
+      "fallbackSummary": "This page is missing in {editions}. The closest page opens instead.",
       "missing": "{page} does not exist in the {edition} edition. This is the closest page.",
       "back": "Back to {page} in {edition}"
     }
