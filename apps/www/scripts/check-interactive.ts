@@ -167,13 +167,15 @@ async function checkLanding(browser: Browser) {
       await page.route('https://demo.duxt.page/**', async (route) => {
         const { pathname, search } = new URL(route.request().url());
         await route.fulfill({
-          response: await route.fetch({
-            url: `${demoOrigin}${pathname}${search}`
-          })
+          status: 302,
+          headers: { location: `${demoOrigin}${pathname}${search}` }
         });
       });
       await page.goto(`${origin}/`);
       await hydrated(page);
+      await page
+        .locator('[aria-labelledby="duxt-demo"] [data-duxt-window]')
+        .scrollIntoViewIfNeeded();
       const demo = page.frameLocator('iframe[title="Versions"]');
       const menu = demo.getByRole('menu').filter({ hasText: 'end of life' });
       await menu.getByRole('menuitem', { name: /v2\.x.*deprecated/ }).waitFor();
@@ -1117,7 +1119,8 @@ async function checkPendingLiveWindow(browser: Browser) {
     await page.route(demo, async (route) => {
       await release.promise;
       await route.fulfill({
-        response: await route.fetch({ url: `${demoOrigin}/docs/v2.x/versions` })
+        status: 302,
+        headers: { location: `${demoOrigin}/docs/v2.x/versions` }
       });
     });
     await page.clock.install();
