@@ -1,20 +1,6 @@
 <script setup lang="ts">
 import { duxtMarkdownPath } from '@duxt/utils/locale-path';
 
-/**
- * The top action: hand this page to a model, or read its source.
- *
- * A split control rather than four buttons — the common case is "copy it", and
- * the other three are the same intention through a different door. What all of
- * them hand over is the MARKDOWN, not the rendered page: a model given HTML has
- * to undo a layout to find a heading, and one given the source reads what the
- * author wrote.
- *
- * The external links need an absolute URL, and the origin is read from the
- * browser at click time rather than from config. That is not laziness — it is
- * the only value that is certainly right, including on a preview deployment
- * whose domain nobody wrote down.
- */
 const props = defineProps<{
   path: string;
   title?: string;
@@ -38,7 +24,7 @@ const markdownPath = computed(() =>
 );
 const models = computed(() => duxt.copy?.models ?? []);
 
-/** The prompt both models get: fetch the source, then answer about it. */
+/** Use the browser origin so previews and custom domains send their own URLs. */
 function prompt() {
   const url = `${window.location.origin}${markdownPath.value}`;
 
@@ -114,22 +100,24 @@ function open(base: string) {
           </a>
         </UiDropdownMenuItem>
 
-        <!--
-          Only when there is a second group to divide: `copy.models` is a
-          consumer-owned list, and an empty one would otherwise leave a rule
-          drawn under the last item with nothing beneath it.
-        -->
-        <UiDropdownMenuSeparator v-if="models.length" />
+        <template v-if="models.length">
+          <UiDropdownMenuSeparator />
+          <UiDropdownMenuGroup>
+            <UiDropdownMenuLabel>
+              {{ $t('duxt.page.copy.assistants') }}
+            </UiDropdownMenuLabel>
 
-        <UiDropdownMenuItem
-          v-for="model in models"
-          :key="model.url"
-          class="gap-2"
-          @select="open(model.url)"
-        >
-          <Icon :name="model.icon" class="size-4" />
-          {{ model.label }}
-        </UiDropdownMenuItem>
+            <UiDropdownMenuItem
+              v-for="model in models"
+              :key="model.url"
+              class="gap-2"
+              @select="open(model.url)"
+            >
+              <Icon :name="model.icon" class="size-4" />
+              {{ model.label }}
+            </UiDropdownMenuItem>
+          </UiDropdownMenuGroup>
+        </template>
       </UiDropdownMenuContent>
     </UiDropdownMenu>
   </div>
