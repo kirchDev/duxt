@@ -65,7 +65,6 @@ describe('mergeDuxtConfig', () => {
 
 describe('consumer-owned layer controls', () => {
   it('ships the issue defaults', () => {
-    expect(duxtDefaults.copy?.models).toHaveLength(2);
     expect(duxtDefaults.contributors?.avatarUrl).toContain('{username}');
     expect(duxtDefaults.toc).toEqual({
       enabled: true,
@@ -78,7 +77,29 @@ describe('consumer-owned layer controls', () => {
     });
   });
 
-  it('replaces a model list', () => {
+  it('offers ChatGPT, Claude and Perplexity in copy menu order', () => {
+    const config = mergeDuxtConfig(undefined, duxtDefaults);
+    expect(config.copy?.models?.map(({ url }) => url)).toEqual([
+      'https://chatgpt.com/?q=',
+      'https://claude.ai/new?q=',
+      'https://www.perplexity.ai/search?q='
+    ]);
+  });
+
+  it('keeps only the consumer model entries in their original order', () => {
+    const models = [
+      {
+        label: 'Ask Alpha',
+        icon: 'lucide:bot',
+        url: 'https://alpha.example/?q='
+      },
+      { label: 'Ask Beta', icon: 'lucide:bot', url: 'https://beta.example/?q=' }
+    ];
+    const config = mergeDuxtConfig({ copy: { models } }, duxtDefaults);
+    expect(config.copy?.models).toEqual(models);
+  });
+
+  it('allows consumers to remove all model entries', () => {
     const config = mergeDuxtConfig({ copy: { models: [] } }, duxtDefaults);
     expect(config.copy?.models).toEqual([]);
   });

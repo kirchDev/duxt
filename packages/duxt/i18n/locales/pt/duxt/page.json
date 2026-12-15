@@ -39,8 +39,10 @@
         "label": "Copiar página",
         "more": "Outras formas de copiar esta página",
         "view": "Ver como Markdown",
+        "assistants": "Perguntar à IA sobre esta página",
         "chatgpt": "Abrir no ChatGPT",
         "claude": "Abrir no Claude",
+        "perplexity": "Abrir no Perplexity",
         "prompt": "Lê {url} para que eu te possa fazer perguntas sobre isso."
       },
       "view": "Ver a fonte",

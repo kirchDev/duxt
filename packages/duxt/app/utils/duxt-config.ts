@@ -30,6 +30,11 @@ export const duxtDefaults: DuxtConfig = {
         label: 'duxt.page.copy.claude',
         icon: 'simple-icons:claude',
         url: 'https://claude.ai/new?q='
+      },
+      {
+        label: 'duxt.page.copy.perplexity',
+        icon: 'simple-icons:perplexity',
+        url: 'https://www.perplexity.ai/search?q='
       }
     ]
   },

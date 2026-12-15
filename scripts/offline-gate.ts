@@ -144,6 +144,7 @@ const siteChecks = {
     siteScript(
       'check-interactive',
       'consent',
+      'copy-page',
       'decision-log',
       'docs-page-info',
       'docs-structure',
