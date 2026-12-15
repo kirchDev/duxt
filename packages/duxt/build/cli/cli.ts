@@ -93,13 +93,73 @@ const contentCommand = defineCommand({
   subCommands: { pack: packCommand }
 });
 
+const plan = {
+  type: 'string',
+  description: 'Directory containing the route inventory and source snapshot.'
+} as const;
+const output = { type: 'string', description: 'Directory to write.' } as const;
+const inventoryCommand = defineCommand({
+  meta: {
+    name: 'prerender inventory',
+    description: 'Resolve the site and plan its prerender routes.'
+  },
+  args: {
+    plan,
+    parts: { type: 'string', description: 'Number of shards.' },
+    help
+  }
+});
+const renderCommand = defineCommand({
+  meta: {
+    name: 'prerender render',
+    description: 'Render one shard of a planned site.'
+  },
+  args: {
+    plan,
+    shard: { type: 'string', description: 'One-based shard, for example 2/8.' },
+    output,
+    help
+  }
+});
+const assembleCommand = defineCommand({
+  meta: {
+    name: 'prerender assemble',
+    description: 'Validate the shards and assemble the site.'
+  },
+  args: {
+    plan,
+    shards: {
+      type: 'string',
+      description: 'Directory containing all numbered shards.'
+    },
+    output,
+    help
+  }
+});
+const prerenderCommand = defineCommand({
+  meta: {
+    name: 'prerender',
+    description: 'Prerender a site across isolated jobs.'
+  },
+  args: { help },
+  subCommands: {
+    inventory: inventoryCommand,
+    render: renderCommand,
+    assemble: assembleCommand
+  }
+});
+
 const rootCommand = defineCommand({
   meta: {
     name: 'duxt',
     description: 'The duxt documentation layer, from the command line.'
   },
   args: { help },
-  subCommands: { report: reportCommand, content: contentCommand }
+  subCommands: {
+    report: reportCommand,
+    content: contentCommand,
+    prerender: prerenderCommand
+  }
 });
 
 /**
@@ -210,14 +270,8 @@ const refuse = async (
   diagnostic: string,
   command: CommandDef
 ): Promise<DuxtCliResult> => {
-  const name =
-    command === rootCommand
-      ? 'duxt'
-      : command === packCommand
-        ? 'duxt content pack'
-        : command === contentCommand
-          ? 'duxt content'
-          : 'duxt report';
+  const commandName = command.meta?.name;
+  const name = command === rootCommand ? 'duxt' : `duxt ${commandName}`;
 
   return {
     stdout: '',
@@ -236,10 +290,12 @@ const refuse = async (
 export async function runDuxtCli(
   argv: string[],
   load: DuxtReportLoader,
-  pack?: (options: ContentPackOptions) => Promise<ContentPackResult>
+  pack?: (options: ContentPackOptions) => Promise<ContentPackResult>,
+  prerender?: (options: DuxtPrerenderCommand) => Promise<void>
 ): Promise<DuxtCliResult> {
   const [name] = argv;
   if (name === 'content') return runContentCli(argv.slice(1), pack);
+  if (name === 'prerender') return runPrerenderCli(argv.slice(1), prerender);
 
   if (name !== undefined && !name.startsWith('-') && name !== 'report') {
     return refuse(`Unknown command '${name}'.`, rootCommand);
@@ -276,6 +332,97 @@ export async function runDuxtCli(
   const { output, exitCode } = duxtReportOutput(await load(), format);
 
   return { stdout: output, stderr: '', exitCode };
+}
+
+export type DuxtPrerenderCommand =
+  | { operation: 'inventory'; plan: string; parts: number }
+  | {
+      operation: 'render';
+      plan: string;
+      part: number;
+      parts: number;
+      output: string;
+    }
+  | { operation: 'assemble'; plan: string; shards: string; output: string };
+
+async function runPrerenderCli(
+  argv: string[],
+  run?: (options: DuxtPrerenderCommand) => Promise<void>
+): Promise<DuxtCliResult> {
+  const [operation, ...args] = argv;
+  if (!operation || operation === '--help' || operation === '-h') {
+    if (args.length)
+      return refuse('Unexpected arguments after help.', prerenderCommand);
+    return { stdout: await usage(prerenderCommand), stderr: '', exitCode: 0 };
+  }
+  const command =
+    prerenderCommand.subCommands[
+      operation as keyof typeof prerenderCommand.subCommands
+    ];
+  if (!Object.hasOwn(prerenderCommand.subCommands, operation) || !command)
+    return refuse(`Unknown command '${operation}'.`, prerenderCommand);
+  if (args.length === 1 && (args[0] === '--help' || args[0] === '-h'))
+    return { stdout: await usage(command), stderr: '', exitCode: 0 };
+
+  const accepted = spellings(command);
+  const options = new Map<string, string>();
+  for (let index = 0; index < args.length; index += 2) {
+    const spelling = args[index]!;
+    const name = accepted.get(spelling);
+    const value = args[index + 1];
+    if (!name || name === 'help')
+      return refuse(`Unexpected option '${spelling}'.`, command);
+    if (!value || value.startsWith('-'))
+      return refuse(`Option '${spelling}' requires a value.`, command);
+    if (options.has(name))
+      return refuse(`Duplicate option '${spelling}'.`, command);
+    options.set(name, value);
+  }
+  for (const name of Object.keys(command.args)) {
+    if (name !== 'help' && !options.has(name))
+      return refuse(`Missing option '--${name}'.`, command);
+  }
+
+  const planPath = options.get('plan')!;
+  const outputPath = options.get('output')!;
+  let request: DuxtPrerenderCommand;
+  if (operation === 'inventory') {
+    const parts = parsePositiveInteger(options.get('parts')!);
+    if (!parts) return refuse('--parts must be a positive integer.', command);
+    request = { operation, plan: planPath, parts };
+  } else if (operation === 'render') {
+    const segments = options.get('shard')!.split('/');
+    const part = parsePositiveInteger(segments[0]!);
+    const parts = parsePositiveInteger(segments[1] ?? '');
+    if (segments.length !== 2 || !part || !parts || part > parts)
+      return refuse('--shard must be one-based, for example 2/8.', command);
+    request = { operation, plan: planPath, output: outputPath, part, parts };
+  } else {
+    request = {
+      operation: 'assemble',
+      plan: planPath,
+      output: outputPath,
+      shards: options.get('shards')!
+    };
+  }
+
+  try {
+    if (!run) throw new Error('Split prerender is unavailable.');
+    await run(request);
+    return { stdout: '', stderr: '', exitCode: 0 };
+  } catch (error) {
+    return {
+      stdout: '',
+      stderr: error instanceof Error ? error.message : String(error),
+      exitCode: 1
+    };
+  }
+}
+
+function parsePositiveInteger(value: string) {
+  if (!/^[1-9]\d*$/.test(value)) return;
+  const number = Number(value);
+  if (Number.isSafeInteger(number)) return number;
 }
 
 async function runContentCli(

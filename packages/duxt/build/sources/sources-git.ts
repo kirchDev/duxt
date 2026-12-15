@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { useSnapshotTags } from '../prerender/source-snapshot';
 import type {
   DuxtRef,
   DuxtSource,
@@ -96,6 +97,10 @@ function gitFailure(error: unknown): string {
 }
 
 function tagsOf(repo: string | undefined): RepoTags {
+  return useSnapshotTags(repo, () => readTags(repo));
+}
+
+function readTags(repo: string | undefined): RepoTags {
   const key = repo ?? '.';
   const cached = cache.get(key);
   if (cached) return cached;

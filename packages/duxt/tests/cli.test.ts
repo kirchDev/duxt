@@ -154,6 +154,49 @@ describe('duxt report', () => {
  * documentation is wrong, the other says the command line is.
  */
 describe('an invocation that cannot be understood', () => {
+  it('rejects a missing prerender inventory before trying to build a site', async () => {
+    const result = runDuxtCli(
+      [
+        'prerender',
+        'render',
+        '--plan',
+        '/missing/duxt-plan.json',
+        '--shard',
+        '1/8',
+        '--output',
+        'part'
+      ],
+      never,
+      undefined,
+      async (options) =>
+        (await import('../build/cli/prerender')).duxtPrerender(options)
+    );
+
+    await expect(result).resolves.toMatchObject({
+      exitCode: 1,
+      stderr: expect.stringContaining('/missing/duxt-plan.json')
+    });
+  });
+
+  it('rejects a zero-based prerender shard before loading the site', async () => {
+    const result = await runDuxtCli(
+      [
+        'prerender',
+        'render',
+        '--plan',
+        'plan.json',
+        '--shard',
+        '0/8',
+        '--output',
+        'part'
+      ],
+      never
+    );
+
+    expect(result.exitCode).toBe(2);
+    expect(plain(result.stderr)).toContain('one-based');
+  });
+
   it('rejects an unknown command', async () => {
     const { stdout, stderr, exitCode } = await runDuxtCli(['reprot'], never);
 

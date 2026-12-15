@@ -1,0 +1,225 @@
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  lstatSync,
+  readFileSync,
+  readdirSync,
+  rmSync
+} from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+import type { Nuxt } from '@nuxt/schema';
+import type { ContentManifest } from '../content/content-statements';
+
+const excluded = new Set([
+  'node_modules',
+  '.git',
+  '.nuxt',
+  '.output',
+  '.data',
+  '.cache',
+  '.turbo',
+  'dist',
+  'coverage'
+]);
+
+function* files(dir: string, root = dir): Generator<string> {
+  if (!existsSync(dir)) return;
+  for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
+    a.name < b.name ? -1 : Number(a.name > b.name)
+  )) {
+    if (excluded.has(entry.name) || entry.name.startsWith('.duxt-prerender-'))
+      continue;
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) yield* files(path, root);
+    else if (entry.isFile()) yield relative(root, path);
+  }
+}
+
+function git(cwd: string, ...args: string[]) {
+  try {
+    return execFileSync('git', args, {
+      cwd,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      maxBuffer: 32 * 1024 * 1024
+    }).trimEnd();
+  } catch {
+    return '';
+  }
+}
+
+function* siteFiles(root: string) {
+  if (existsSync(join(root, '.git'))) {
+    yield* [
+      ...new Set(
+        git(root, 'ls-files', '-z', '-c', '-o', '--exclude-standard').split(
+          '\0'
+        )
+      )
+    ]
+      .filter(Boolean)
+      .sort();
+  } else {
+    yield* files(root);
+  }
+}
+
+type ResolvedManifest = ContentManifest & {
+  collections?: {
+    name: string;
+    source?: { cwd: string; repository?: unknown }[];
+  }[];
+};
+
+export function resolvedContent(nuxt: Nuxt) {
+  const template = nuxt.options.build.templates.find(
+    (template) =>
+      typeof template === 'object' &&
+      template.filename === 'content/manifest.ts'
+  );
+  return template && typeof template === 'object'
+    ? (template.options as { manifest?: ResolvedManifest } | undefined)
+        ?.manifest
+    : undefined;
+}
+
+export function splitBuildId(
+  nuxt: Nuxt,
+  preset: string | undefined,
+  ignored: readonly string[]
+) {
+  const { rootDir, workspaceDir, app, i18n } = nuxt.options;
+  const manifest = resolvedContent(nuxt);
+  if (!manifest)
+    throw new Error('Nuxt Content did not resolve the site snapshot.');
+
+  const hash = createHash('sha256');
+  function add(label: string, data: Buffer | string) {
+    hash.update(JSON.stringify([label, Buffer.byteLength(data)]));
+    hash.update(data);
+  }
+  const skip = ignored.map((path) => resolve(path));
+  function addFiles(label: string, dir: string, paths: Iterable<string>) {
+    for (const file of paths) {
+      if (
+        file
+          .split('/')
+          .some(
+            (part) => excluded.has(part) || part.startsWith('.duxt-prerender-')
+          )
+      )
+        continue;
+      const path = join(dir, file);
+      if (skip.some((entry) => path === entry || path.startsWith(`${entry}/`)))
+        continue;
+      if (lstatSync(path, { throwIfNoEntry: false })?.isFile())
+        add(`${label}/${file}`, readFileSync(path));
+    }
+  }
+  const root =
+    git(workspaceDir, 'rev-parse', '--show-toplevel') || workspaceDir;
+  addFiles('workspace', root, siteFiles(root));
+  for (const [index, layer] of nuxt.options._layers.entries()) {
+    const dir = layer.cwd;
+    if (
+      dir.startsWith(`${root}/`) &&
+      !relative(root, dir).split('/').includes('node_modules')
+    )
+      continue;
+    if (dir !== root) addFiles(`layer/${index}`, dir, files(dir));
+  }
+  for (const collection of manifest.collections ?? []) {
+    for (const [index, source] of (collection.source ?? []).entries()) {
+      if (!source.repository) continue;
+      const label = `${collection.name}/${index}`;
+      const revision = git(source.cwd, 'rev-parse', 'HEAD');
+      if (!revision)
+        throw new Error(`Cannot identify the resolved revision of ${label}.`);
+      add(label, revision);
+    }
+  }
+  add('content', JSON.stringify(manifest.dump));
+  const runtime = {
+    ...nuxt.options.runtimeConfig,
+    app: { ...nuxt.options.runtimeConfig.app, buildId: undefined }
+  };
+  add(
+    'configuration',
+    JSON.stringify(
+      {
+        preset: preset ?? process.env.NITRO_PRESET,
+        site: relative(root, rootDir),
+        app,
+        runtime,
+        i18n: {
+          locales: i18n?.locales,
+          defaultLocale: i18n?.defaultLocale,
+          strategy: i18n?.strategy
+        },
+        node: process.version,
+        env: Object.entries(process.env)
+          .filter(
+            ([key]) =>
+              /^(NUXT_|NITRO_|DUXT_)/.test(key) &&
+              !key.startsWith('DUXT_NUXT_OWNER_') &&
+              key !== 'NUXT_TELEMETRY_DISABLED'
+          )
+          .sort(([a], [b]) => (a < b ? -1 : Number(a > b)))
+      },
+      (_key, value: unknown) =>
+        typeof value === 'string' && value.startsWith(`${root}/`)
+          ? `<workspace>/${relative(root, value)}`
+          : value
+    )
+  );
+  return hash.digest('hex');
+}
+
+const manifests = ['client.manifest.mjs', 'client.precomputed.mjs'];
+
+export function captureClient(buildDir: string, snapshot: string) {
+  cpSync(join(buildDir, 'dist/client'), join(snapshot, 'client'), {
+    recursive: true
+  });
+  for (const manifest of manifests)
+    copyFileSync(
+      join(buildDir, 'dist/server', manifest),
+      join(snapshot, manifest)
+    );
+  return clientAssets(snapshot);
+}
+
+export function restoreClient(
+  buildDir: string,
+  snapshot: string,
+  expected: string
+) {
+  if (clientAssets(snapshot) !== expected)
+    throw new Error('Client assets differ from the inventory.');
+  // Nitro publishes from the Nuxt build directory, which the bundler just populated.
+  const client = join(buildDir, 'dist/client');
+  rmSync(client, { recursive: true });
+  cpSync(join(snapshot, 'client'), client, { recursive: true });
+  for (const manifest of manifests)
+    copyFileSync(
+      join(snapshot, manifest),
+      join(buildDir, 'dist/server', manifest)
+    );
+}
+
+function clientAssets(snapshot: string) {
+  const hash = createHash('sha256');
+  const paths = [
+    ...manifests,
+    ...[...files(join(snapshot, 'client'))].map((path) => `client/${path}`)
+  ];
+  for (const path of paths) {
+    const data = readFileSync(join(snapshot, path));
+    hash.update(JSON.stringify([path, data.length]));
+    hash.update(data);
+  }
+  return hash.digest('hex');
+}

@@ -1,6 +1,7 @@
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { defineCollection } from '@nuxt/content';
+import { prepareSnapshotSource } from '../prerender/source-snapshot';
 
 type ContentSource = NonNullable<
   ReturnType<typeof defineCollection>['source']
@@ -64,17 +65,19 @@ export function refreshMovedBranches(
 
 function refreshMovedBranch(source: ContentSource) {
   const { repository } = source;
-  if (typeof repository === 'object' && repository.tag) return;
+  const isTag = typeof repository === 'object' && repository.tag;
 
   const prepare = source.prepare!;
-  source.prepare = async (options) => {
-    await prepare(options);
+  source.prepare = (options) =>
+    prepareSnapshotSource(source, async () => {
+      await prepare(options);
+      if (isTag) return;
 
-    const recorded = recordedCommit(source.cwd);
-    const checkedOut = checkedOutCommit(source.cwd);
-    if (!recorded || !checkedOut || recorded === checkedOut) return;
+      const recorded = recordedCommit(source.cwd);
+      const checkedOut = checkedOutCommit(source.cwd);
+      if (!recorded || !checkedOut || recorded === checkedOut) return;
 
-    rmSync(source.cwd, { recursive: true, force: true });
-    await prepare(options);
-  };
+      rmSync(source.cwd, { recursive: true, force: true });
+      await prepare(options);
+    });
 }
