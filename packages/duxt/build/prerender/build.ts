@@ -6,6 +6,7 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  renameSync,
   writeFileSync
 } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -363,9 +364,18 @@ export function setupSplitPrerender(
       ready?: Promise<void>;
     } = {};
     if (command.operation === 'render') {
-      exchange.output = join(result, 'worker-transforms.json');
+      const transforms = 'worker-transforms.json';
+      const stagedTransforms = join(staging, transforms);
+      exchange.output = stagedTransforms;
       Object.assign(nitro, { [workerTransforms]: exchange });
-      nuxt.hook('close', () => exchange.ready);
+      nuxt.hook('close', async () => {
+        await exchange.ready;
+        if (
+          existsSync(stagedTransforms) &&
+          existsSync(join(result, 'part.json'))
+        )
+          renameSync(stagedTransforms, join(result, transforms));
+      });
       if (plan?.inputsId)
         Object.assign(nitro, {
           [Symbol.for('duxt.capturePrerenderLinks')]: true

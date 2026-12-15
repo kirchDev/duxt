@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
+import { setupSplitPrerender } from '../build/prerender/build';
 import {
   samplePageCache,
   stagePageCache,
@@ -28,6 +29,57 @@ import {
 } from '../build/prerender/plan';
 
 describe('split prerender performance', () => {
+  it('carries a transform written before the first rendered page into the finished shard', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'duxt-transform-handoff-'));
+    const result = join(root, 'result');
+    const hooks = new Map<string, (...args: unknown[]) => unknown>();
+    const nuxt = {
+      hook: (name: string, handler: (...args: unknown[]) => unknown) =>
+        hooks.set(name, handler)
+    } as unknown as Parameters<typeof setupSplitPrerender>[0];
+    const exchangeKey = Symbol.for('duxt.workerTransformExchange');
+    const nitro = {
+      options: { output: { publicDir: join(result, 'public') } },
+      hooks: { afterEach() {}, beforeEach() {}, hook() {} },
+      [exchangeKey]: undefined as
+        | { output: string; ready?: Promise<void> }
+        | undefined
+    };
+    try {
+      setupSplitPrerender(
+        nuxt,
+        {
+          operation: 'render',
+          plan: join(root, 'plan'),
+          part: 1,
+          parts: 1,
+          output: result
+        },
+        {
+          version: 1,
+          buildId: 'a'.repeat(64),
+          clientAssets: 'b'.repeat(64),
+          parts: 1,
+          preset: 'cloudflare-module',
+          routes: []
+        },
+        result,
+        root,
+        new Error('render complete')
+      );
+      hooks.get('nitro:init')!(nitro);
+      writeFileSync(nitro[exchangeKey]!.output, 'verified transform');
+      mkdirSync(result);
+      writeFileSync(join(result, 'part.json'), '{}');
+      await hooks.get('close')!();
+      expect(readFileSync(join(result, 'worker-transforms.json'), 'utf8')).toBe(
+        'verified transform'
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('keeps routes in order while moving the boundary after an expensive page', () => {
     const paths = ['/costly', '/a', '/b', '/c'];
     expect(
