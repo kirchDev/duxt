@@ -38,8 +38,7 @@ const messages = {
     none: 'No site found. Is yours missing?',
     guide:
       'Site operators can submit a public duxt site. Provide a public source repository or the duxt generator tag, confirm that you operate the site, and consent to a screenshot and weekly checks.',
-    add: 'Add a site',
-    update: 'Update a site'
+    add: 'Add a site'
   },
   'de-DE': {
     hero: 'Websites mit duxt',
@@ -72,8 +71,7 @@ const messages = {
     none: 'Keine Website gefunden. Fehlt deine?',
     guide:
       'Betreiber können eine öffentliche duxt-Website einreichen. Gib ein öffentliches Repository oder das duxt-Generator-Tag an, weise den Betrieb der Website nach und stimme einem Screenshot sowie wöchentlichen Prüfungen zu.',
-    add: 'Website hinzufügen',
-    update: 'Website aktualisieren'
+    add: 'Website hinzufügen'
   },
   'es-ES': {
     hero: 'sitios creados con duxt',
@@ -106,8 +104,7 @@ const messages = {
     none: 'No se encontró ningún sitio. ¿Falta el tuyo?',
     guide:
       'Los operadores pueden enviar un sitio público hecho con duxt. Indica un repositorio público o la etiqueta de generador de duxt, acredita que operas el sitio y autoriza una captura y comprobaciones semanales.',
-    add: 'Añadir un sitio',
-    update: 'Actualizar un sitio'
+    add: 'Añadir un sitio'
   },
   'fr-FR': {
     hero: 'sites créés avec duxt',
@@ -140,8 +137,7 @@ const messages = {
     none: 'Aucun site trouvé. Le vôtre manque-t-il ?',
     guide:
       'Les exploitants peuvent proposer un site duxt public. Indiquez un dépôt public ou la balise de générateur duxt, prouvez que vous exploitez le site et autorisez une capture et des vérifications hebdomadaires.',
-    add: 'Ajouter un site',
-    update: 'Mettre à jour un site'
+    add: 'Ajouter un site'
   },
   'pt-PT': {
     hero: 'sites criados com duxt',
@@ -174,18 +170,40 @@ const messages = {
     none: 'Nenhum site encontrado. Falta o teu?',
     guide:
       'Os responsáveis podem propor um site duxt público. Indica um repositório público ou a etiqueta de gerador do duxt, comprova que geres o site e autoriza uma captura e verificações semanais.',
-    add: 'Adicionar um site',
-    update: 'Atualizar um site'
+    add: 'Adicionar um site'
   }
 };
 
-export function showcaseLanguage(locale: string): keyof typeof showcaseLabels {
-  if (locale === 'pt-BR') return 'pt-PT';
-  if (Object.hasOwn(showcaseLabels, locale))
-    return locale as keyof typeof showcaseLabels;
-  return 'en-GB';
-}
+const categories = [
+  ['library', 'book-open'],
+  ['framework', 'blocks'],
+  ['cli', 'terminal'],
+  ['product', 'box'],
+  ['infrastructure', 'server'],
+  ['community', 'users']
+] as const;
 
-export function showcaseMessages(locale: string) {
-  return messages[showcaseLanguage(locale)];
-}
+const languages = Object.keys(messages) as (keyof typeof messages)[];
+
+export const showcaseGallery = {
+  directory: 'showcase/sites',
+  entryFile: 'site.json',
+  categories: categories.map(([id, icon], index) => ({
+    id,
+    icon: `lucide:${icon}`,
+    label: Object.fromEntries(
+      languages.map((locale) => [locale, messages[locale].categories[index]!])
+    )
+  })),
+  facets: { kind: false, official: true },
+  packageLabelPrefix: '@kirchdev/duxt-',
+  messages: Object.fromEntries(
+    languages.map((locale) => {
+      const { categories: _categories, ...text } = messages[locale];
+      return [locale, { ...text, title: showcaseLabels[locale] }];
+    })
+  ),
+  submission: {
+    url: 'https://github.com/kirchDev/duxt/issues/new?template=showcase-add.yml'
+  }
+};

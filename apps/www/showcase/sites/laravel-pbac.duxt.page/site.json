@@ -1,4 +1,5 @@
 {
+  "kind": "website",
   "name": "laravel-pbac",
   "website": "https://laravel-pbac.duxt.page",
   "description": "Roles and permissions for Laravel in PHP, Go and Rust. A role can belong to an organisation, a team or any other model.",

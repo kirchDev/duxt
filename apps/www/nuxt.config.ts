@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
 import { defineNuxtConfig } from 'nuxt/config';
 import { useNuxt } from 'nuxt/kit';
-import { publishedShowcase } from './showcase/entries.ts';
+import { assertShowcaseReady } from './showcase/entries.ts';
+import { showcaseGallery } from './showcase/messages.ts';
 import { fileURLToPath } from 'node:url';
 import { refuseGitDirectory } from '../../scripts/git-dir-guard.ts';
 import { claimNuxtProcess } from './scripts/nuxt-process-guard.ts';
@@ -351,6 +352,8 @@ const retiredGuideRoutes = Object.fromEntries(
   ])
 );
 
+assertShowcaseReady();
+
 export default defineNuxtConfig({
   // A production build beside a prepared `.nuxt` moves its build directory
   // into `node_modules/.cache`. Pin the directory for Workers and for the
@@ -368,6 +371,7 @@ export default defineNuxtConfig({
   extends: [
     '@kirchdev/duxt',
     '@kirchdev/duxt-api-reference',
+    '@kirchdev/duxt-gallery',
     '@kirchdev/duxt-tfplugindocs',
     '@kirchdev/duxt-wiki',
     // Optional layers stay outside layers/: Nuxt discovers that directory
@@ -418,7 +422,7 @@ export default defineNuxtConfig({
     : {}),
   compatibilityDate: '2026-09-02',
 
-  appConfig: { duxt: { version }, wwwShowcase: publishedShowcase() },
+  appConfig: { duxt: { version }, gallery: showcaseGallery },
   ...(devCi ? { sourcemap: { client: false, server: false } } : {}),
 
   /**

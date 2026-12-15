@@ -1,0 +1,3 @@
+@reference '@duxt/assets/css/duxt.css';
+@tailwind utilities;
+@source '../../';

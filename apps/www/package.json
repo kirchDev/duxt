@@ -35,6 +35,7 @@
     "@kirchdev/duxt": "workspace:*",
     "@kirchdev/duxt-api-reference": "workspace:*",
     "@kirchdev/duxt-consent": "workspace:*",
+    "@kirchdev/duxt-gallery": "workspace:*",
     "@kirchdev/duxt-meilisearch": "workspace:*",
     "@kirchdev/duxt-posthog": "workspace:*",
     "@kirchdev/duxt-tfplugindocs": "workspace:*",
