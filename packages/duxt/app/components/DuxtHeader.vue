@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { useMounted } from '@vueuse/core';
+import UiSheetFooter from './ui/sheet/SheetFooter.vue';
+import UiSheetHeader from './ui/sheet/SheetHeader.vue';
 import Sidebar from './ui/sidebar/Sidebar.vue';
 // Vite can prebundle the sidebar barrel while Nuxt loads SidebarProvider.vue
 // directly. Import the shared context from the same source as the provider.

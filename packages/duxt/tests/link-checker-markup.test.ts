@@ -160,10 +160,12 @@ function component(
     useSiteConfig: () => ({ url: siteUrl }),
     useActiveHeading: () => vue.ref(undefined)
   };
-  // The sheets the header opens on a phone. A server render draws neither —
-  // they wait for the mount — so the theme's sidebar is stood in for.
+  // The header's mobile sheets wait for mount, so their imports need no markup here.
+  const mobileSheetStub = { default: { render: () => null } };
   const modules: Record<string, unknown> = {
-    './ui/sidebar/Sidebar.vue': { default: { render: () => null } },
+    './ui/sheet/SheetFooter.vue': mobileSheetStub,
+    './ui/sheet/SheetHeader.vue': mobileSheetStub,
+    './ui/sidebar/Sidebar.vue': mobileSheetStub,
     './ui/sidebar/utils': {
       useSidebar: () => ({
         isMobile: vue.ref(false),
