@@ -26,6 +26,7 @@ import {
 } from '../sources/sources-resolve';
 import type { DuxtPrerenderCommand } from '../cli/cli';
 import { captureClient, restoreClient, splitBuildId } from './inputs';
+import { setupPrerenderHighlight } from './highlight';
 import { writeSourceSnapshotTags } from './source-snapshot';
 import {
   hashBytes,
@@ -249,6 +250,7 @@ export function setupSplitPrerender(
     });
   }
   nuxt.hook('modules:before', () => {
+    setupPrerenderHighlight(nuxt);
     if (command.operation !== 'assemble' && nuxt.options.linkChecker)
       nuxt.options.linkChecker.runOnBuild = false;
     nuxt.options.plugins.push({ src: stageName, mode: 'server' });

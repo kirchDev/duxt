@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { beginSourceSnapshot } from '../../packages/duxt/build/prerender/source-snapshot';
 import { readPlan } from '../../packages/duxt/build/prerender/plan';
 import { restoreClient } from '../../packages/duxt/build/prerender/inputs';
+import { setupPrerenderHighlight } from '../../packages/duxt/build/prerender/highlight';
 import { refuseGitDirectory } from '../../scripts/git-dir-guard.ts';
 import { claimNuxtProcess } from './scripts/nuxt-process-guard.ts';
 import { prerenderConcurrency } from './scripts/prerender-bench.ts';
@@ -482,7 +483,10 @@ export default defineNuxtConfig({
       if (!cloudflare) return;
       const nuxt = useNuxt();
       if (nuxt.options.dev || nuxt.options._prepare) return;
-      if (clearBaseline) nuxt.hook('close', clearBaseline);
+      if (clearBaseline) {
+        nuxt.hook('close', clearBaseline);
+        setupPrerenderHighlight(nuxt);
+      }
       process.env.DUXT_DEPLOY_SITEMAP_TIMESTAMP = new Date(
         workerSourceTimestamp(join(siteDir, '../..')) * 1000
       ).toISOString();
