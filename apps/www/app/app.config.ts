@@ -1939,6 +1939,11 @@ export default defineAppConfig({
       }
     },
 
+    legal: {
+      imprint: 'https://kirch.dev/impressum',
+      privacyPolicy: 'https://kirch.dev/datenschutz'
+    },
+
     footer: {
       copyright: `© ${new Date().getFullYear()} IT-Dienstleistungen Titus Kirch`
     }
