@@ -110,7 +110,8 @@ export function duxtSourcesCachePaths(path: string): {
       path,
       `!${path}/contents.sqlite`,
       `!${path}/contents.sqlite-wal`,
-      `!${path}/contents.sqlite-shm`
+      `!${path}/contents.sqlite-shm`,
+      `!${path}/contents.sqlite.prerender*`
     ]
   };
 }

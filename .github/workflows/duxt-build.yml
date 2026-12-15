@@ -71,7 +71,7 @@ jobs:
       rendering-at: ${{ steps.plan.outputs.start }}
       shipped-at: ${{ steps.shipped.outputs.ms }}
       page-cache-key: ${{ steps.reuse.outputs.key }}
-      public-sources: ${{ steps.sources.outputs.cacheable }}
+      public-sources: ${{ steps.public.outputs.cacheable }}
     steps:
       - name: Record inventory runner start
         id: start
@@ -117,15 +117,16 @@ jobs:
           DUXT_REPOSITORY: ${{ github.repository }}
         run: |
           node --input-type=module <<'JS'
-          import { readFileSync } from 'node:fs';
+          import { existsSync, readFileSync } from 'node:fs';
           import { fileURLToPath } from 'node:url';
           const layer = new URL('./package.json', import.meta.resolve('@kirchdev/duxt'));
           const { version } = JSON.parse(readFileSync(layer, 'utf8'));
           const [, major, minor] = /^(\d+)\.(\d+)\.\d+$/.exec(version) ?? [];
           const ownWorkspace = process.env.DUXT_REPOSITORY === 'kirchDev/duxt' &&
             fileURLToPath(layer) === `${process.env.GITHUB_WORKSPACE}/packages/duxt/package.json`;
-          if (!ownWorkspace && !(Number(major) > 0 || (major === "0" && Number(minor) >= 23))) {
-            throw new Error('Install @kirchdev/duxt 0.23.0 or later before using the deploy workflow.');
+          if (!ownWorkspace && (!(Number(major) > 0 || (major === "0" && Number(minor) >= 26)) ||
+              !existsSync(new URL('./build/cli/prerender.ts', layer)))) {
+            throw new Error('Install @kirchdev/duxt 0.26.0 or later with split prerender support before using the deploy workflow.');
           }
           JS
 
@@ -150,8 +151,13 @@ jobs:
         run: |
           "$SITE/node_modules/.bin/duxt-cache-key" --root "$SITE" --github >> "$GITHUB_OUTPUT"
 
+      - name: Check whether site caches can cross runs
+        id: public
+        if: github.event.repository.private == false && (steps.sources.outputs.cacheable == 'true' || startsWith(steps.sources.outputs.reason, 'no remote sources'))
+        run: echo 'cacheable=true' >> "$GITHUB_OUTPUT"
+
       - name: Cache downloaded sources
-        if: steps.sources.outputs.cacheable == 'true'
+        if: steps.public.outputs.cacheable == 'true' && steps.sources.outputs.cacheable == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.sources.outputs.paths }}
@@ -159,7 +165,7 @@ jobs:
 
       - name: Restore parsed Content
         id: parsed-content
-        if: steps.sources.outputs.cacheable == 'true'
+        if: steps.public.outputs.cacheable == 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/parsed-content.sqlite
@@ -167,6 +173,7 @@ jobs:
           restore-keys: duxt-parse-v2-${{ steps.source.outputs.parse-key }}-
 
       - name: Restore route render timings
+        if: steps.public.outputs.cacheable == 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/render-history.json
@@ -175,7 +182,7 @@ jobs:
 
       - name: Restore validated pages
         id: pages
-        if: env.DUXT_WWW == 'true' && steps.sources.outputs.cacheable == 'true' && github.event.inputs.fresh != 'true'
+        if: env.DUXT_WWW == 'true' && steps.public.outputs.cacheable == 'true' && !(github.event.inputs.measure == 'true' && github.event.inputs.fresh == 'true')
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/duxt-pages
@@ -234,7 +241,7 @@ jobs:
         run: echo "ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
 
       - name: Stage parsed Content for the next inventory
-        if: steps.parsed-content.outputs.cache-hit != 'true' && steps.sources.outputs.cacheable == 'true'
+        if: steps.parsed-content.outputs.cache-hit != 'true' && steps.public.outputs.cacheable == 'true'
         id: stage-content
         run: |
           if [ -f "$RUNNER_TEMP/plan/parsed-content.sqlite" ]; then
@@ -286,6 +293,7 @@ jobs:
       - *og-key
 
       - name: Restore rendered OG images
+        if: needs.inventory.outputs.public-sources == 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.og.outputs.path }}
@@ -351,7 +359,7 @@ jobs:
           if-no-files-found: error
 
       - name: Collect rendered OG entries
-        if: env.DUXT_WWW != 'true'
+        if: env.DUXT_WWW != 'true' && needs.inventory.outputs.public-sources == 'true'
         env:
           OG_CACHE: ${{ steps.og.outputs.path }}
         run: |
@@ -494,7 +502,7 @@ jobs:
         run: echo "ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
 
       - name: Save pruned OG images
-        if: ${{ !cancelled() && env.DUXT_WWW == 'true' && steps.assemble.outcome == 'success' }}
+        if: ${{ !cancelled() && env.DUXT_WWW == 'true' && needs.inventory.outputs.public-sources == 'true' && steps.assemble.outcome == 'success' }}
         continue-on-error: true
         uses: ./.github/actions/save-deploy-og-cache
         with:
@@ -514,7 +522,7 @@ jobs:
           done
 
       - name: Save consumer OG cache
-        if: env.DUXT_WWW != 'true'
+        if: env.DUXT_WWW != 'true' && needs.inventory.outputs.public-sources == 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.og.outputs.path }}
@@ -527,6 +535,7 @@ jobs:
             "$RUNNER_TEMP"/shards/*/part.json > "$RUNNER_TEMP/render-history.json"
 
       - name: Save successful route timings
+        if: needs.inventory.outputs.public-sources == 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/render-history.json

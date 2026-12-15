@@ -94,9 +94,13 @@ function cachedPage(
     )
   )
     return;
-  for (const file of entry.files) {
-    const source = cacheSource(directory, file.fileName);
-    if (!source || hashBytes(readFileSync(source)) !== file.hash) return;
+  try {
+    for (const file of entry.files) {
+      const source = cacheSource(directory, file.fileName);
+      if (!source || hashBytes(readFileSync(source)) !== file.hash) return;
+    }
+  } catch {
+    return;
   }
   return entry.files;
 }

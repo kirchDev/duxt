@@ -287,7 +287,7 @@ function validParseCache(path: string) {
         database.prepare('PRAGMA quick_check').get()?.quick_check === 'ok' &&
         !database
           .prepare(
-            "SELECT 1 FROM _development_cache WHERE id != '__DATABASE_VERSION__' AND NOT json_valid(value) LIMIT 1"
+            "SELECT 1 FROM _development_cache WHERE id != '__DATABASE_VERSION__' AND CASE WHEN json_valid(value) THEN json_type(value) != 'object' ELSE 1 END LIMIT 1"
           )
           .get()
       );
