@@ -460,6 +460,22 @@ describe('deploy source ref', () => {
         steps.findIndex((step) => step.run?.includes('pnpm install'))
       ).toBeGreaterThan(checkout + 1);
     }
+    const deploySelections = ['validate', 'publish', 'publish-demo'].map(
+      (job) => {
+        const steps = workflow.jobs[job]!.steps;
+        const checkout = steps.findIndex((step) =>
+          step.uses?.startsWith('actions/checkout@')
+        );
+        expect(steps[checkout]?.with?.ref).toBe(
+          "${{ (inputs.measure || github.event_name == 'push') && github.sha || 'refs/heads/main' }}"
+        );
+        expect(steps[checkout]?.with?.['persist-credentials']).toBe(false);
+        const selection = steps[checkout + 1];
+        if (!selection?.run) throw new Error(`Missing ${job} source selection`);
+        expect(steps[checkout + 2]?.uses).toMatch(/^pnpm\/action-setup@/);
+        return selection.run;
+      }
+    );
 
     const root = mkdtempSync(join(tmpdir(), 'deploy-source-'));
     const git = (...args: string[]) =>
@@ -485,20 +501,21 @@ describe('deploy source ref', () => {
       git('update-ref', 'refs/remotes/origin/main', main);
       const event = commit('Event commit');
       const unrelated = commit('Other commit in the local object database');
-      git('checkout', '--quiet', '--detach', event);
-
-      const selectSha = (sha: string) =>
-        spawnSync('bash', ['-e', '-o', 'pipefail', '-c', select.run!], {
-          cwd: root,
-          env: { ...process.env, BUILD_SHA: sha, DEFAULT_BRANCH: 'main' },
-          encoding: 'utf8'
-        });
-      expect(selectSha('main').status).toBe(1);
-      expect(selectSha(unrelated).status).toBe(1);
-      expect(git('rev-parse', 'HEAD')).toBe(event);
-      expect(selectSha(event).status).toBe(0);
-      expect(selectSha(main).status).toBe(0);
-      expect(git('rev-parse', 'HEAD')).toBe(main);
+      for (const command of [select.run, ...new Set(deploySelections)]) {
+        git('checkout', '--quiet', '--detach', event);
+        const selectSha = (sha: string) =>
+          spawnSync('bash', ['-e', '-o', 'pipefail', '-c', command], {
+            cwd: root,
+            env: { ...process.env, BUILD_SHA: sha, DEFAULT_BRANCH: 'main' },
+            encoding: 'utf8'
+          });
+        expect(selectSha('main').status).toBe(1);
+        expect(selectSha(unrelated).status).toBe(1);
+        expect(git('rev-parse', 'HEAD')).toBe(event);
+        expect(selectSha(event).status).toBe(0);
+        expect(selectSha(main).status).toBe(0);
+        expect(git('rev-parse', 'HEAD')).toBe(main);
+      }
     } finally {
       rmSync(root, { force: true, recursive: true });
     }

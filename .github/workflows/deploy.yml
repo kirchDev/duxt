@@ -113,10 +113,31 @@ jobs:
       routes-ms: ${{ steps.validate.outputs.routes-ms }}
       seo-ms: ${{ steps.validate.outputs.seo-ms }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout-deploy-source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.resolve.outputs.sha }}
+          ref: ${{ (inputs.measure || github.event_name == 'push') && github.sha || 'refs/heads/main' }}
+          fetch-depth: ${{ (inputs.measure || github.event_name == 'push') && 1 || 0 }}
           persist-credentials: false
+
+      - &select-www-source
+        name: Select the pinned build commit
+        env:
+          BUILD_SHA: ${{ needs.resolve.outputs.sha }}
+        run: &select-deploy-source |
+          if [[ ! "$BUILD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo '::error::The build must have a full Git commit SHA.'
+            exit 1
+          fi
+          if [ "$BUILD_SHA" != "$(git rev-parse HEAD)" ]; then
+            # A release or redeploy can continue with its original main commit after main advances.
+            if ! git merge-base --is-ancestor "$BUILD_SHA" refs/remotes/origin/main; then
+              echo '::error::The build commit must match the checkout or be reachable from main.'
+              exit 1
+            fi
+            git checkout --detach "$BUILD_SHA"
+          fi
+
       - &setup-pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - &setup-node
@@ -235,11 +256,8 @@ jobs:
       # this checkout is the build's exact COMMIT rather than `main` resolved a
       # second time — `main` can move while the build runs, and wrangler would
       # then deploy one commit's artefact with another commit's configuration.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.resolve.outputs.sha }}
-          persist-credentials: false
-
+      - *checkout-deploy-source
+      - *select-www-source
       - *setup-pnpm
       - *setup-node
       - *install-dependencies
@@ -248,6 +266,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           path: .duxt-integration
+          persist-credentials: false
 
       - name: Verify the live demo
         run: node apps/www/scripts/verify-demo.ts
@@ -333,15 +352,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event_name == 'push' && github.sha || 'main' }}
+          ref: ${{ github.event_name == 'push' && github.sha || 'refs/heads/main' }}
           fetch-depth: 0
-      - *setup-pnpm
-      - *setup-node
-      - *install-dependencies
+          persist-credentials: false
 
       - name: Record the source commit
         id: source
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - *setup-pnpm
+      - *setup-node
+      - *install-dependencies
 
       - name: Build demo for Workers
         run: pnpm --filter demo build:cf
@@ -365,9 +386,11 @@ jobs:
       group: deploy-demo-publish
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.build-demo.outputs.sha }}
+      - *checkout-deploy-source
+      - name: Select the pinned demo build commit
+        env:
+          BUILD_SHA: ${{ needs.build-demo.outputs.sha }}
+        run: *select-deploy-source
       - *setup-pnpm
       - *setup-node
       - *install-dependencies
