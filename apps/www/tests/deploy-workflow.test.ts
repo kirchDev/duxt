@@ -43,7 +43,7 @@ interface Step {
   name?: string;
   run?: string;
   id?: string;
-  with?: Record<string, string | number>;
+  with?: Record<string, string | number | boolean>;
   env?: Record<string, string>;
 }
 
@@ -255,7 +255,7 @@ describe('deploy publication', () => {
     expect(assemble).toBeGreaterThanOrEqual(0);
     expect(upload).toBeGreaterThan(assemble);
     const validation = workflow.jobs.validate!;
-    expect(validation.needs).toBe('build');
+    expect(validation.needs).toEqual(['resolve', 'build']);
     const validate = validation.steps.findIndex(
       (step) => step.id === 'validate'
     );
@@ -363,13 +363,18 @@ describe('deploy publication', () => {
   });
 
   it('publishes nothing unless the build it belongs to succeeded', () => {
-    expect(publish().needs).toEqual(['build', 'validate', 'publish-demo']);
+    expect(publish().needs).toEqual([
+      'resolve',
+      'build',
+      'validate',
+      'publish-demo'
+    ]);
     expect(workflow.jobs['publish-demo']?.needs).toBe('build-demo');
     const deployment = publish().steps.find((step) => step.id === 'publish');
     expect(deployment?.uses).toBe(
       './.duxt-integration/packages/duxt/actions/deploy'
     );
-    expect(deployment?.with?.sha).toBe('${{ needs.build.outputs.sha }}');
+    expect(deployment?.with?.sha).toBe('${{ needs.resolve.outputs.sha }}');
     expect(deployment?.with?.['archive-sha256']).toBe(
       '${{ needs.build.outputs.archive-sha256 }}'
     );
@@ -432,6 +437,73 @@ describe('deploy OG image cache', () => {
 });
 
 describe('deploy source ref', () => {
+  it('only selects the event commit or default-branch history before installing', () => {
+    const inventory = split.jobs.inventory!.steps;
+    const select = inventory.find(
+      (step) => step.name === 'Select a trusted source commit'
+    );
+    if (!select?.run) throw new Error('Missing source selection command');
+    for (const steps of [
+      inventory,
+      split.jobs.render!.steps,
+      assembly().steps
+    ]) {
+      const checkout = steps.findIndex((step) =>
+        step.uses?.startsWith('actions/checkout@')
+      );
+      expect(steps[checkout]?.with).toEqual({
+        'fetch-depth': 0,
+        'persist-credentials': false
+      });
+      expect(steps[checkout + 1]).toEqual(select);
+      expect(
+        steps.findIndex((step) => step.run?.includes('pnpm install'))
+      ).toBeGreaterThan(checkout + 1);
+    }
+
+    const root = mkdtempSync(join(tmpdir(), 'deploy-source-'));
+    const git = (...args: string[]) =>
+      execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+    try {
+      git('init', '-q', '-b', 'main');
+      const commit = (message: string) => {
+        git(
+          '-c',
+          'user.name=Fixture',
+          '-c',
+          'user.email=fixture@example.org',
+          'commit',
+          '-q',
+          '--allow-empty',
+          '--no-gpg-sign',
+          '-m',
+          message
+        );
+        return git('rev-parse', 'HEAD');
+      };
+      const main = commit('Default branch');
+      git('update-ref', 'refs/remotes/origin/main', main);
+      const event = commit('Event commit');
+      const unrelated = commit('Other commit in the local object database');
+      git('checkout', '--quiet', '--detach', event);
+
+      const selectSha = (sha: string) =>
+        spawnSync('bash', ['-e', '-o', 'pipefail', '-c', select.run!], {
+          cwd: root,
+          env: { ...process.env, BUILD_SHA: sha, DEFAULT_BRANCH: 'main' },
+          encoding: 'utf8'
+        });
+      expect(selectSha('main').status).toBe(1);
+      expect(selectSha(unrelated).status).toBe(1);
+      expect(git('rev-parse', 'HEAD')).toBe(event);
+      expect(selectSha(event).status).toBe(0);
+      expect(selectSha(main).status).toBe(0);
+      expect(git('rev-parse', 'HEAD')).toBe(main);
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+
   const ref = (github: RunContext, measure = false) => {
     expect(build().with?.sha).toBe('${{ needs.resolve.outputs.sha }}');
     const resolve = workflow.jobs.resolve!.steps[0]!;

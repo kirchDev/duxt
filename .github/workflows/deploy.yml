@@ -106,7 +106,7 @@ jobs:
 
   validate:
     name: Validate www
-    needs: build
+    needs: [resolve, build]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -115,7 +115,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.build.outputs.sha }}
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
       - &setup-pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - &setup-node
@@ -164,7 +165,7 @@ jobs:
         if: inputs.measure
         env:
           INVENTORY_STARTED: ${{ needs.build.outputs.started-at }}
-          BUILD_SHA: ${{ needs.build.outputs.sha }}
+          BUILD_SHA: ${{ needs.resolve.outputs.sha }}
         run: |
           started=$(date +%s%3N)
           pnpm --filter www exec wrangler deploy --dry-run --outdir "$RUNNER_TEMP/duxt-wrangler"
@@ -206,7 +207,7 @@ jobs:
     name: Publish www
     # Give the demo its first chance to go live. The www publish command checks
     # the live demo before it uploads the redirects.
-    needs: [build, validate, publish-demo]
+    needs: [resolve, build, validate, publish-demo]
     if: ${{ !cancelled() && !inputs.measure && needs.validate.result == 'success' }}
     runs-on: ubuntu-latest
     # The upload and the warm-up take minutes. An upload that hangs holds the
@@ -236,7 +237,8 @@ jobs:
       # then deploy one commit's artefact with another commit's configuration.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.build.outputs.sha }}
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
 
       - *setup-pnpm
       - *setup-node
@@ -269,7 +271,7 @@ jobs:
         uses: ./.duxt-integration/packages/duxt/actions/deploy
         with:
           site: apps/www
-          sha: ${{ needs.build.outputs.sha }}
+          sha: ${{ needs.resolve.outputs.sha }}
           artifact: ${{ needs.build.outputs.artifact }}
           archive-sha256: ${{ needs.build.outputs.archive-sha256 }}
 
@@ -292,7 +294,7 @@ jobs:
         if: ${{ !cancelled() && steps.publish.outcome == 'success' }}
         continue-on-error: true
         env:
-          DEPLOY_SHA: ${{ needs.build.outputs.sha }}
+          DEPLOY_SHA: ${{ needs.resolve.outputs.sha }}
           DEPLOY_COMMITTED_AT: ${{ needs.build.outputs.committed-at }}
           DEPLOY_PUBLISHED_AT: ${{ steps.publish.outputs.finished }}
           DEPLOY_BUILD_STARTED_AT: ${{ needs.build.outputs.started-at }}

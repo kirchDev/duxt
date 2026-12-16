@@ -7,7 +7,7 @@ on:
   workflow_call:
     inputs:
       sha:
-        description: Exact commit of the caller repository to build
+        description: Exact event commit or a commit reachable from the caller's default branch
         type: string
         required: true
       site:
@@ -77,19 +77,33 @@ jobs:
         id: start
         run: echo "ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.sha }}
           fetch-depth: 0
+          persist-credentials: false
 
-      - name: Require an exact revision and a pnpm site
+      - &select-source
+        name: Select a trusted source commit
         env:
-          SHA: ${{ inputs.sha }}
+          BUILD_SHA: ${{ inputs.sha }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          if [[ ! "$SHA" =~ ^[0-9a-f]{40}$ ]] || [ "$(git rev-parse HEAD)" != "$SHA" ]; then
-            echo '::error::sha must be the full SHA checked out for this build.'
+          if [[ ! "$BUILD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo '::error::sha must be a full Git commit SHA.'
             exit 1
           fi
+          if [ "$BUILD_SHA" != "$(git rev-parse HEAD)" ]; then
+            # Use only history fetched from the caller repository by checkout.
+            if ! git merge-base --is-ancestor "$BUILD_SHA" "refs/remotes/origin/$DEFAULT_BRANCH"; then
+              echo '::error::sha must be the event commit or reachable from the default branch.'
+              exit 1
+            fi
+            git checkout --detach "$BUILD_SHA"
+          fi
+
+      - name: Require a pnpm site
+        run: |
           site=$(realpath -e -- "$SITE")
           if [[ "$SITE" = /* || ( "$site" != "$GITHUB_WORKSPACE" && "$site" != "$GITHUB_WORKSPACE/"* ) ]] ||
              [ ! -f "$site/package.json" ] || [ ! -f pnpm-lock.yaml ] || [ ! -f .nvmrc ] ||
@@ -280,12 +294,8 @@ jobs:
             exit 1
           fi
 
-      - &checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.inventory.outputs.sha }}
-          fetch-depth: 0
-
+      - *checkout
+      - *select-source
       - *setup-pnpm
       - *setup-node
       - *install
@@ -419,6 +429,7 @@ jobs:
       - *runner-start
       - *check-attempt
       - *checkout
+      - *select-source
       - *setup-pnpm
       - *setup-node
       - *install
