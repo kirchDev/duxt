@@ -31,7 +31,9 @@ import {
 import type { DuxtPrerenderCommand } from '../cli/cli';
 import {
   captureClient,
+  hasBundle,
   resolvedContent,
+  restoreBundle,
   restoreClient,
   splitBuildId,
   type PageInputPolicy,
@@ -304,8 +306,22 @@ export function setupSplitPrerender(
   if (command.operation === 'inventory') {
     Object.assign(nuxt, { [planningBuild]: true });
     nuxt.hook('nitro:build:before', async () => {
-      clientAssets = await captureClient(nuxt, result);
+      clientAssets = await captureClient(
+        nuxt,
+        result,
+        Boolean(pageInputs?.reuseBundle)
+      );
     });
+  }
+  // The assembly publishes the inventory's client either way, and renders
+  // nothing a server bundle of its own would have to match.
+  if (
+    command.operation === 'assemble' &&
+    hasBundle(resolve(command.plan)) &&
+    !process.env.MEASURE_OWN_BUNDLE
+  ) {
+    const bundle = async () => restoreBundle(nuxt, resolve(command.plan));
+    nuxt.options.builder = { bundle };
   }
   nuxt.hook('modules:before', () => {
     parseDatabase = setupPrerenderHighlight(
