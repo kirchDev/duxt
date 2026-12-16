@@ -96,10 +96,26 @@ index dcff0e72fe995cfaf35d923af85164662524d227..1faa13f267c4a410ab5d30ac429a2fca
          response,
          skipInspections: config.skipInspections,
 diff --git a/dist/runtime/shared/crawl.js b/dist/runtime/shared/crawl.js
-index 9056bc36d23fae6df65171b58221f7e5d060c65d..d54a612dceeac9e97632280dc5d731d96d5d5067 100644
+index 9056bc36d23fae6df65171b58221f7e5d060c65d..f27bcc25d041fead06fda60eba0f0d57dc6f8f18 100644
 --- a/dist/runtime/shared/crawl.js
 +++ b/dist/runtime/shared/crawl.js
-@@ -61,7 +61,9 @@ export async function crawlFetch(link, options = {}) {
+@@ -1,11 +1,13 @@
+ import { $fetch } from "ofetch";
+-import { isNonFetchableLink, isRedirectStatus } from "./inspections/util.js";
++import { decoded, isNonFetchableLink, isRedirectStatus } from "./inspections/util.js";
+ const responses = {};
+ const MockSuccessResponse = Promise.resolve({ status: 200, statusText: "OK", headers: {} });
+ export async function getLinkResponse({ link, timeout, fetchRemoteUrls, baseURL, fetch, isInStorage }) {
+   if (link.includes("#") && !link.startsWith("#"))
+     link = link.split("#")[0];
+-  link = decodeURI(link);
++  // A percent sign that starts no escape is text. Thrown on, the link would
++  // leave the report without a word.
++  link = decoded(decodeURI, link);
+   if (link in responses) {
+     return responses[link];
+   }
+@@ -61,7 +63,9 @@ export async function crawlFetch(link, options = {}) {
      const timeoutController = new AbortController();
      const abortRequestTimeout = setTimeout(() => timeoutController.abort(), timeout);
      return await (options.fetch || $fetch).raw(encodeURI(link), {

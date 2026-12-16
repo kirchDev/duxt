@@ -204,7 +204,10 @@ const spelledFindings = [
     'https://docs.example/devtools/../missing-465',
     // A fragment the checker suggests another spelling for.
     '/missing-465#tel:x',
-    '/missing-465#tel:ä'
+    '/missing-465#tel:ä',
+    // A percent sign, escaped and as it stands.
+    '/missing-465%25',
+    '/missing-465%'
   ),
   ...noId(
     'bad',
