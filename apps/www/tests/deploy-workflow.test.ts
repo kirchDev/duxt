@@ -277,6 +277,32 @@ describe('deploy publication', () => {
     expect(save).toBeGreaterThan(staged);
   });
 
+  it('carries the OG witness into the next generation as the prune left it', () => {
+    const steps = assembly().steps;
+    const prune = steps.findIndex(
+      (step) => step.uses === './.github/actions/save-deploy-og-cache'
+    );
+    const attach = steps.findIndex((step) =>
+      step.run?.includes('.output/.duxt-og-witness.jsonl')
+    );
+    expect(prune).toBeGreaterThanOrEqual(0);
+    expect(attach).toBeGreaterThan(prune);
+    expect(steps[attach]?.run).toBe(
+      'cp "$RUNNER_TEMP/www-og-usage.jsonl" "$SITE/.output/.duxt-og-witness.jsonl"'
+    );
+    expect(
+      readFileSync(
+        new URL(
+          '../../../.github/actions/save-deploy-og-cache/action.yml',
+          import.meta.url
+        ),
+        'utf8'
+      )
+    ).toContain(
+      'deploy-og-cache.ts apps/www "$RUNNER_TEMP/www-og-usage.jsonl"'
+    );
+  });
+
   it('withholds a baseline finding only in a measurement, after the upload', () => {
     const steps = assembly().steps;
     const control = steps.findIndex((step) =>
