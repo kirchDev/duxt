@@ -36,7 +36,9 @@ const receiptSchema = z.object({
     z.object({
       page: z.string(),
       input: digest,
-      files: z.array(prerenderFileSchema)
+      files: z.array(prerenderFileSchema),
+      // The hash of the line that holds this page's analysis.
+      analysis: digest.optional()
     })
   )
 });
@@ -239,7 +241,8 @@ function pageFiles(path: string, records: ReadonlyMap<string, PrerenderFile>) {
 export function writePageCacheReceipt(
   output: string,
   plan: PrerenderPlan,
-  files: PrerenderFile[]
+  files: PrerenderFile[],
+  analysis?: ReadonlyMap<string, string>
 ) {
   const records = new Map(files.map((file) => [file.route, file]));
   const entries: Page[] = [];
@@ -250,7 +253,8 @@ export function writePageCacheReceipt(
       entries.push({
         page: path,
         input,
-        files: files.map(({ origin: _origin, ...file }) => file)
+        files: files.map(({ origin: _origin, ...file }) => file),
+        ...(analysis?.has(path) && { analysis: analysis.get(path) })
       });
   }
   writeFileSync(
@@ -265,44 +269,63 @@ export function writePageCacheReceipt(
 }
 
 /**
- * The analysis of each page in the generation `plan` may reuse, by route. It
- * holds for a page only while the page's bytes are the ones it names.
+ * The analysis of each page in the generation `plan` may reuse, by route. A
+ * line counts only while it is, byte for byte, the one the generation's
+ * receipt names for its page: any other costs that page a parse. It then holds
+ * for the page only while the page's bytes are the ones it names.
  */
 export function readPageAnalysis(
   plan: PrerenderPlan,
   directory: string | undefined
 ) {
   const known = new Map<string, { hash: string; value: PageAnalysis }>();
-  if (!directory || !readPageCache(plan, directory).size) return known;
+  const entries = readPageCache(plan, directory);
+  if (!directory || !entries.size) return known;
+  const recorded = new Set<string>();
+  for (const { analysis } of entries.values())
+    if (analysis) recorded.add(analysis);
+  let data: Buffer;
   try {
-    const data = readFileSync(join(directory, analysisName));
-    // One line a page: the whole file can exceed the longest string.
-    for (let start = 0; start < data.length;) {
-      const end = data.indexOf(10, start);
-      if (end < 0) throw new Error('Truncated page analysis.');
-      const [route, hash, value] = analysisSchema.parse(
-        JSON.parse(data.toString('utf8', start, end))
-      );
-      known.set(route, { hash, value });
-      start = end + 1;
-    }
+    data = readFileSync(join(directory, analysisName));
   } catch {
-    // An analysis only saves work: without a readable one every page is parsed.
-    known.clear();
+    return known;
+  }
+  // One line a page: the whole file can exceed the longest string.
+  for (let start = 0, end; (end = data.indexOf(10, start)) >= 0;) {
+    const line = data.subarray(start, end);
+    start = end + 1;
+    const lineHash = hashBytes(line);
+    if (!recorded.has(lineHash)) continue;
+    try {
+      const [route, hash, value] = analysisSchema.parse(
+        JSON.parse(line.toString('utf8'))
+      );
+      if (entries.get(route)?.analysis === lineHash)
+        known.set(route, { hash, value });
+    } catch {
+      // An analysis only saves work: an unreadable line leaves its page to a parse.
+    }
   }
   return known;
 }
 
+/** Writes one line a page and returns the hash of each, for the receipt. */
 export function writePageAnalysis(
   output: string,
   pages: Iterable<[route: string, hash: string, value: PageAnalysis]>
 ) {
+  const lines = new Map<string, string>();
   const file = openSync(join(output, analysisName), 'w');
   try {
-    for (const page of pages) writeSync(file, `${JSON.stringify(page)}\n`);
+    for (const page of pages) {
+      const line = JSON.stringify(page);
+      writeSync(file, `${line}\n`);
+      lines.set(page[0], hashBytes(line));
+    }
   } finally {
     closeSync(file);
   }
+  return lines;
 }
 
 export function stagePageCache(output: string, destination: string) {

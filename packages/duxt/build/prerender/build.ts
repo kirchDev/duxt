@@ -562,10 +562,7 @@ export function setupSplitPrerender(
             pageCache
           );
           const written = new Set(records.map(({ route }) => route));
-          if (plan.inputsId) {
-            validateCacheSamples(plan, records);
-            writePageCacheReceipt(result, plan, records);
-          }
+          if (plan.inputsId) validateCacheSamples(plan, records);
           if (!nitro._prerenderMeta)
             throw new Error('Missing Nitro prerender metadata.');
           const known = plan.inputsId
@@ -634,13 +631,20 @@ export function setupSplitPrerender(
             };
           }
           if (known) {
-            writePageAnalysis(
+            // The receipt names each stored line, so that the next build can
+            // tell the analysis this generation validated from any other.
+            writePageCacheReceipt(
               result,
-              [...analysed].map(([{ route, hash }, value]) => [
-                route,
-                hash,
-                value
-              ])
+              plan,
+              records,
+              writePageAnalysis(
+                result,
+                [...analysed].map(([{ route, hash }, value]) => [
+                  route,
+                  hash,
+                  value
+                ])
+              )
             );
             console.log(
               `Page analysis: ${counts.reused} reused, ${counts.parsed} parsed.`
