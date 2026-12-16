@@ -11,4 +11,8 @@
       />
     </template>
   </GalleryDirectory>
+  <a href="/contributing/no-such-page" hidden>A page that does not exist</a>
+  <a href="/contributing/checks#no-such-heading" hidden>
+    A heading that does not exist
+  </a>
 </template>
