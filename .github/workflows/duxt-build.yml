@@ -626,9 +626,12 @@ jobs:
           routes=$!
           check seo pnpm --filter www run check:seo:static --split &
           seo=$!
+          check links pnpm --filter www run check:links &
+          links=$!
           status=0
           wait "$routes" || status=1
           wait "$seo" || status=1
+          wait "$links" || status=1
           exit "$status"
 
       - name: Attach the www OG witness
@@ -700,6 +703,7 @@ jobs:
           ASSEMBLY_SHIPPED: ${{ steps.shipped.outputs.ms }}
           ROUTES_MS: ${{ steps.validate.outputs.routes-ms }}
           SEO_MS: ${{ steps.validate.outputs.seo-ms }}
+          LINKS_MS: ${{ steps.validate.outputs.links-ms }}
           PACK_MS: ${{ steps.pack.outputs.ms }}
           PAGE_CACHE_KEY: ${{ needs.inventory.outputs.page-cache-key }}
           PAGE_CACHE_SEED: ${{ github.run_id }}-${{ github.run_attempt }}
@@ -725,6 +729,12 @@ jobs:
             echo "- Wrangler: $((finished - started)) ms"
             echo "- Inventory runner start through completed dry run: $((finished - INVENTORY_STARTED)) ms"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # A finding of a page this build reused, withheld from the baseline, has
+      # to fail the link check.
+      - name: Withhold a baseline finding from the link check
+        if: env.DUXT_WWW == 'true' && github.event.inputs.measure == 'true'
+        run: pnpm --filter www run check:links --withhold-reused "$RUNNER_TEMP/shards"
 
       - name: Record file hashes for measurement
         if: env.DUXT_WWW == 'true' && github.event.inputs.measure == 'true'

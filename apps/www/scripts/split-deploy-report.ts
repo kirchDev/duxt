@@ -109,7 +109,7 @@ function report() {
     `- Assembly runner downloads and unpacking took ${seconds(assemblyStarted - Number(process.env.ASSEMBLY_DOWNLOAD))}. Assembly took ${seconds(finished - assemblyStarted)}.`
   );
   console.log(
-    `- Consolidated assembly through upload: ${seconds(shipped - Number(process.env.ASSEMBLY_RUNNER))}. Routes: ${seconds(Number(process.env.ROUTES_MS))}. Static SEO and payload headers: ${seconds(Number(process.env.SEO_MS))}. Archive packing: ${seconds(Number(process.env.PACK_MS))}.`
+    `- Consolidated assembly through upload: ${seconds(shipped - Number(process.env.ASSEMBLY_RUNNER))}. Routes: ${seconds(Number(process.env.ROUTES_MS))}. Static SEO and payload headers: ${seconds(Number(process.env.SEO_MS))}. Links against the baseline: ${seconds(Number(process.env.LINKS_MS))}. Archive packing: ${seconds(Number(process.env.PACK_MS))}.`
   );
   console.log(
     `- Inventory runner start through assembly upload: ${seconds(shipped - Number(process.env.INVENTORY_RUNNER))}. About ${(consumed / 60_000).toFixed(1)} runner minutes.`

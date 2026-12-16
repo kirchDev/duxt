@@ -264,9 +264,34 @@ describe('deploy publication', () => {
     expect(steps[validate]?.if).toBe("env.DUXT_WWW == 'true'");
     expect(steps[validate]?.run).toContain('check:routes');
     expect(steps[validate]?.run).toContain('check:seo:static --split');
+    expect(steps[validate]?.run).toContain('check:links');
+    for (const check of ['routes', 'seo', 'links'])
+      expect(steps[validate]?.run).toContain(`wait "$${check}" || status=1`);
     expect(validate).toBeGreaterThan(assemble);
     expect(save).toBeGreaterThan(validate);
     expect(upload).toBeGreaterThan(save);
+    const staged = steps.findIndex((step) =>
+      step.run?.includes('stage-page-cache.ts')
+    );
+    expect(staged).toBeGreaterThan(validate);
+    expect(save).toBeGreaterThan(staged);
+  });
+
+  it('withholds a baseline finding only in a measurement, after the upload', () => {
+    const steps = assembly().steps;
+    const control = steps.findIndex((step) =>
+      step.run?.includes('check:links --withhold-reused')
+    );
+    const upload = steps.findIndex((step) =>
+      step.uses?.startsWith('actions/upload-artifact@')
+    );
+    expect(steps[control]?.if).toBe(
+      "env.DUXT_WWW == 'true' && github.event.inputs.measure == 'true'"
+    );
+    expect(control).toBeGreaterThan(upload);
+    expect(
+      steps.filter((step) => step.run?.includes('check:links'))
+    ).toHaveLength(2);
   });
 
   it('round-trips the Worker and a hidden public file through one archive', () => {

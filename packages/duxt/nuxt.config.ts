@@ -508,13 +508,15 @@ export default defineNuxtConfig({
   },
 
   /**
-   * The link check REPORTS, it does not fail the build: `modules/validate.ts`
-   * already fails it over a link pointing nowhere, and it is the one that knows
-   * about versions and locale fallbacks. Two gates over one rule means the
-   * looser one decides when a build breaks, which is the wrong way round.
+   * The link check REPORTS, it does not fail the build, and neither does
+   * `modules/validate.ts`, which warns about a link pointing nowhere: a site
+   * with broken links it cannot repair, in a released version say, still has
+   * to build. A site that wants new ones to fail asks the check for its JSON
+   * report and holds that against the findings it accepts.
    *
-   * What the module adds over that is the devtools panel and the live check
-   * while writing, which is where a broken link is cheapest to fix.
+   * What the module adds over `modules/validate.ts` is every link of the
+   * rendered page, the devtools panel and the live check while writing, which
+   * is where a broken link is cheapest to fix.
    */
   linkChecker: {
     failOnError: false,

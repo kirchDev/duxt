@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { linkCheckerSkipInspections } from '../../build/config/link-checker';
 import { capturePart, setupSplitPrerender } from '../../build/prerender/build';
 import {
   samplePageCache,
@@ -254,4 +255,41 @@ export async function assemble(
   mkdirSync(result, { recursive: true });
   await compiled!();
   return { checked, written: nitro._prerenderedRoutes.map((r) => r.route) };
+}
+
+/**
+ * The JSON report the checker writes after an assembly: its own inspection of
+ * every link it was handed for a page, against the pages the build wrote. A
+ * route the build did not write answers as a page the site does not serve.
+ */
+export function linkReport(
+  { checked, written }: Awaited<ReturnType<typeof assemble>>,
+  origin: string
+) {
+  const served = new Set(written);
+  return [...checked]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([route, { payload }]) => ({
+      route,
+      reports: payload.links
+        .map(({ link, role, textContent }) =>
+          inspect({
+            ids: payload.ids,
+            pageIds: (path: string) => checked.get(path)?.payload.ids,
+            role,
+            fromPath: route,
+            siteConfig: { url: origin },
+            link,
+            textContent,
+            response: link.startsWith('#')
+              ? null
+              : served.has(decodeURI(link.split('#')[0]!))
+                ? { status: 200, statusText: 'OK' }
+                : { status: 404, statusText: 'Not Found' },
+            skipInspections: linkCheckerSkipInspections
+          })
+        )
+        .filter(({ error, warning }) => error.length || warning.length)
+    }))
+    .filter(({ reports }) => reports.length);
 }
