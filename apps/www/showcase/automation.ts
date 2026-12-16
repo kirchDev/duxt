@@ -23,6 +23,7 @@ import {
   updateLabel
 } from './forms.ts';
 import { github } from './github.ts';
+import { parsePlan, replyText, type Plan, type Proposal } from './plan.ts';
 import { convertCapture } from './preview.ts';
 import { inspectSite, verifySite, webProofSources } from './proof.ts';
 
@@ -30,16 +31,6 @@ const directory = 'apps/www/showcase/sites';
 const base = 'dev';
 const bot = 'github-actions[bot]';
 
-type Proposal = {
-  website: string;
-  entry?: SiteEntry;
-  capture?: boolean;
-  issue?: number;
-  note: string;
-  old?: SiteEntry;
-};
-
-type Plan = { proposals: Proposal[]; reply?: { issue: number; text: string } };
 type Capture = { entry: SiteEntry; head: string; branch: string };
 type Label = { name: string };
 type Pull = {
@@ -291,10 +282,7 @@ async function proposeIssue(issue: NonNullable<Event['issue']>): Promise<Plan> {
       proposals: [],
       reply: {
         issue: issue.number,
-        text:
-          error instanceof Error
-            ? error.message
-            : 'The submission could not be verified.'
+        text: replyText(error)
       }
     };
   }
@@ -393,18 +381,7 @@ async function commit(
 }
 
 async function createDraft(proposal: Proposal) {
-  const { website, capture, issue, note } = proposal;
-  const old = proposal.old && parseSiteEntry(proposal.old);
-  const entry = proposal.entry && parseSiteEntry(proposal.entry);
-  if (
-    (!entry && !old) ||
-    (old && old.website !== website) ||
-    (!old && entry?.website !== website) ||
-    (issue !== undefined && (!Number.isSafeInteger(issue) || issue < 1)) ||
-    (capture !== undefined && typeof capture !== 'boolean') ||
-    typeof note !== 'string'
-  )
-    throw new Error('Invalid showcase proposal.');
+  const { website, entry, old, capture, issue, note } = proposal;
   const prefix = `showcase/${entryHash(website)}-`;
   const branch = `${prefix}${issue ? `issue-${issue}` : `check-${process.env.GITHUB_RUN_ID}`}`;
   const pullRequests = await forge.api<Pull[]>(
@@ -518,8 +495,6 @@ async function createDraft(proposal: Proposal) {
 }
 
 async function reply(issue: number, body: string) {
-  if (!Number.isSafeInteger(issue) || issue < 1 || typeof body !== 'string')
-    throw new Error('Invalid showcase issue reply.');
   await forge.api(`/repos/${repo}/issues/${issue}/comments`, {
     method: 'POST',
     body: { body }
@@ -660,8 +635,8 @@ async function main(mode: string | undefined, input?: string) {
       writeFileSync('showcase-health.json', json(health));
     }
   } else if (mode === 'publish') {
-    const { proposals, reply: response } = readJson<Plan>(
-      artifactFile('showcase-plan.json')
+    const { proposals, reply: response } = parsePlan(
+      readJson(artifactFile('showcase-plan.json'))
     );
     await setupLabels();
     if (response) await reply(response.issue, response.text);

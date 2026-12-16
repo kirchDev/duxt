@@ -3,12 +3,19 @@ import type { SiteRepository } from './entries.ts';
 
 type Options = { method?: string; body?: unknown };
 const apiOrigin = 'https://api.github.com';
+// A REST or GraphQL path in the characters GitHub's routes and
+// `encodeURIComponent` produce; a value read from a file or an event reaches a
+// request only inside such a path.
+const endpoint = /^\/(?:graphql|(?:repos|users)\/[A-Za-z0-9._~!*'()%/?&=-]+)$/;
 
 export function github(token: string | undefined) {
   async function api<T>(
     path: string,
     options: Options = {}
   ): Promise<T | undefined> {
+    if (!endpoint.test(path)) {
+      throw new Error('Expected a relative GitHub API endpoint.');
+    }
     const url = new URL(path, apiOrigin);
     if (
       url.origin !== apiOrigin ||
