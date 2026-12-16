@@ -29,7 +29,55 @@ import {
 } from '../build/prerender/plan';
 
 describe('split prerender performance', () => {
-  it('sizes and owns every route using only the measured work that must render', () => {
+  it('counts the restore and verification of reused pages when it sizes the shards', () => {
+    const cached = Array.from(
+      { length: 1_000 },
+      (_, index) => `/cached/${index}`
+    );
+    const paths = [...cached, '/new'];
+    const reuse = new Set(cached);
+    const history = new Map([['/new', 30_000]]);
+    const auto = { parts: 'auto' } as const;
+    // 1,000 reused pages at 3 ms and one fresh page of 30 s: 33 s of work.
+    expect(
+      planShards(paths, { ...auto, minutesPerShard: 0.3 }, history, reuse).parts
+    ).toBe(2);
+    expect(
+      planShards(paths, { ...auto, minutesPerShard: 1 }, history, reuse).parts
+    ).toBe(1);
+    // Rendering eight routes at once, a route's cost is eight times the
+    // shard's own time: so is that of a reused page. 54 s of work.
+    expect(
+      planShards(paths, { ...auto, minutesPerShard: 0.6 }, history, reuse).parts
+    ).toBe(1);
+    expect(
+      planShards(paths, { ...auto, minutesPerShard: 0.6 }, history, reuse, 8)
+        .parts
+    ).toBe(2);
+    // By size a reused page is a hundredth of a page: 11 pages of work.
+    expect(
+      planShards(paths, { ...auto, pagesPerShard: 4 }, history, reuse).parts
+    ).toBe(3);
+    expect(
+      planShards(paths, { ...auto, pagesPerShard: 11 }, history, reuse).parts
+    ).toBe(1);
+    // A build that renders nothing still spreads what it must restore.
+    const allCached = planShards(
+      cached,
+      { ...auto, minutesPerShard: 0.02 },
+      new Map(),
+      reuse
+    );
+    expect(allCached.parts).toBe(3);
+    expect(new Set(allCached.routes.map(({ owner }) => owner))).toEqual(
+      new Set([1, 2, 3])
+    );
+    expect(
+      planShards(cached, { ...auto, maxParts: 2 }, new Map(), reuse).parts
+    ).toBe(1);
+  });
+
+  it('sizes the shards and owns every route, fresh or reused', () => {
     const paths = ['/cached', '/sample', '/new', '/another'];
     const history = new Map([
       ['/cached', 600_000],
@@ -48,7 +96,7 @@ describe('split prerender performance', () => {
       ]
     });
     expect(
-      planShards(paths, { parts: 'auto', pagesPerShard: 3 }, history, reuse)
+      planShards(paths, { parts: 'auto', pagesPerShard: 4 }, history, reuse)
         .parts
     ).toBe(1);
     expect(

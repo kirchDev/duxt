@@ -434,7 +434,8 @@ export function setupSplitPrerender(
           actual.routes.map(({ path }) => path),
           command,
           history,
-          reuse
+          reuse,
+          nitro.options.prerender.concurrency
         );
         actual.parts = shards.parts;
         for (const [index, assignment] of shards.routes.entries())

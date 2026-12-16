@@ -111,6 +111,15 @@ function partitionRoutes(
   });
 }
 
+const defaultMinutes = 10;
+const defaultPages = 2_000;
+/**
+ * What a shard spends on a page it reuses, in milliseconds of its own time:
+ * the page's share of restoring the page cache and of verifying its files.
+ * Measured on duxt.app's warm deploys.
+ */
+const reusedPageMs = 3;
+
 type ShardSizing = {
   parts: number | 'auto';
   minutesPerShard?: number;
@@ -122,21 +131,26 @@ export function planShards(
   paths: readonly string[],
   sizing: ShardSizing,
   history: ReadonlyMap<string, number>,
-  reuse: ReadonlySet<string>
+  reuse: ReadonlySet<string>,
+  concurrency = 1
 ) {
   const fresh = paths.filter((path) => !reuse.has(path));
   const cached = paths.filter((path) => reuse.has(path));
-  const costs = estimatedCosts(fresh, history);
+  const costs = fresh.length ? estimatedCosts(fresh, history) : [];
   const { minutesPerShard, pagesPerShard, maxParts = 24 } = sizing;
   const timeBased =
     costs && (minutesPerShard !== undefined || pagesPerShard === undefined);
+  // Route costs add up across the renders that run at once. Reused pages are
+  // handled one at a time, so their cost weighs once for each concurrent render.
+  const restore = cached.length * reusedPageMs * concurrency;
   const wanted = timeBased
-    ? costs.reduce((sum, cost) => sum + cost, 0) /
-      ((minutesPerShard ?? 10) * 60_000)
-    : fresh.length / (pagesPerShard ?? 2_000);
+    ? (costs.reduce((sum, cost) => sum + cost, 0) + restore) /
+      ((minutesPerShard ?? defaultMinutes) * 60_000)
+    : (fresh.length + (restore * defaultPages) / (defaultMinutes * 60_000)) /
+      (pagesPerShard ?? defaultPages);
   const parts =
     sizing.parts === 'auto'
-      ? Math.max(1, Math.min(Math.ceil(wanted), maxParts, fresh.length))
+      ? Math.max(1, Math.min(Math.ceil(wanted), maxParts, paths.length))
       : sizing.parts;
   const freshOwners = partitionRoutes(
     fresh,
