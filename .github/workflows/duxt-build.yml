@@ -567,9 +567,6 @@ jobs:
         env:
           INVENTORY_STARTED: ${{ needs.inventory.outputs.rendering-at }}
           DUXT_PRERENDER_PAGE_CACHE: ${{ steps.pages.outputs.cache-hit == 'true' && format('{0}/duxt-pages', runner.temp) || '' }}
-          # A fresh measurement bundles for itself: its files are what a build
-          # that takes the inventory's bundle has to match.
-          MEASURE_OWN_BUNDLE: ${{ github.event.inputs.measure == 'true' && github.event.inputs.fresh == 'true' && '1' || '' }}
         run: |
           echo "started=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
           pnpm exec duxt prerender assemble --plan "$RUNNER_TEMP/plan" \

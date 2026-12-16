@@ -80,7 +80,6 @@ export function wwwPageInputs(
     content,
     byPath,
     ignoreWorkspaceFile: pageFile,
-    reuseBundle: true,
     remoteIdentity(collection, cwd) {
       if (!editable.has(collection)) return;
       const known = sourceTrees.get(cwd);

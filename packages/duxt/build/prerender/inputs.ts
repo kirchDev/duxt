@@ -80,12 +80,6 @@ export interface PageInputs {
   byPath: ReadonlyMap<string, readonly string[]>;
   ignoreWorkspaceFile?: (path: string) => boolean;
   remoteIdentity?: (collection: string, cwd: string) => string | undefined;
-  /**
-   * Lets the assembly take the inventory's bundle in place of bundling again.
-   * Only for a site whose bundler leaves nothing the output needs outside of
-   * its bundle: a module that writes files while it bundles would lose them.
-   */
-  reuseBundle?: boolean;
 }
 
 export type PageInputPolicy = (
@@ -218,21 +212,12 @@ export function splitBuildId(
 
 const manifests = ['client.manifest.mjs', 'client.precomputed.mjs'];
 const entryChunk = 'client.entry.mjs';
-const serverBundle = 'server';
 
-export async function captureClient(
-  nuxt: Nuxt,
-  snapshot: string,
-  server = false
-) {
+export async function captureClient(nuxt: Nuxt, snapshot: string) {
   const { buildDir } = nuxt.options;
   cpSync(join(buildDir, 'dist/client'), join(snapshot, 'client'), {
     recursive: true
   });
-  if (server)
-    cpSync(join(buildDir, 'dist/server'), join(snapshot, serverBundle), {
-      recursive: true
-    });
   for (const manifest of manifests)
     copyFileSync(
       join(buildDir, 'dist/server', manifest),
@@ -263,33 +248,12 @@ export function restoreClient(nuxt: Nuxt, snapshot: string, expected: string) {
   }
 }
 
-/** Whether the inventory kept the server half of its bundle as well. */
-export const hasBundle = (snapshot: string) =>
-  existsSync(join(snapshot, serverBundle));
-
-/**
- * Puts the inventory's bundle where the bundler would have written one. The
- * same inputs give the same bundle, and `restoreClient` holds the snapshot to
- * the plan before anything is published from it.
- */
-export function restoreBundle(nuxt: Nuxt, snapshot: string) {
-  const dist = join(nuxt.options.buildDir, 'dist');
-  rmSync(dist, { recursive: true, force: true });
-  cpSync(join(snapshot, 'client'), join(dist, 'client'), { recursive: true });
-  cpSync(join(snapshot, serverBundle), join(dist, 'server'), {
-    recursive: true
-  });
-}
-
 function clientAssets(snapshot: string) {
   const hash = createHash('sha256');
   const paths = [
     ...manifests,
     ...(existsSync(join(snapshot, entryChunk)) ? [entryChunk] : []),
-    ...[...files(join(snapshot, 'client'))].map((path) => `client/${path}`),
-    ...[...files(join(snapshot, serverBundle))].map(
-      (path) => `${serverBundle}/${path}`
-    )
+    ...[...files(join(snapshot, 'client'))].map((path) => `client/${path}`)
   ];
   for (const path of paths) {
     const data = readFileSync(join(snapshot, path));
