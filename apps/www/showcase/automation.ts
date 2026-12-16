@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { captureWebsite } from './capture.ts';
 import { committedJson } from './committed-json.ts';
@@ -41,7 +40,7 @@ type Proposal = {
 };
 
 type Plan = { proposals: Proposal[]; reply?: { issue: number; text: string } };
-type Capture = { entry: SiteEntry; head: string };
+type Capture = { entry: SiteEntry; head: string; branch: string };
 type Label = { name: string };
 type Pull = {
   number: number;
@@ -394,8 +393,18 @@ async function commit(
 }
 
 async function createDraft(proposal: Proposal) {
-  const { website, old, capture, issue, note } = proposal;
+  const { website, capture, issue, note } = proposal;
+  const old = proposal.old && parseSiteEntry(proposal.old);
   const entry = proposal.entry && parseSiteEntry(proposal.entry);
+  if (
+    (!entry && !old) ||
+    (old && old.website !== website) ||
+    (!old && entry?.website !== website) ||
+    (issue !== undefined && (!Number.isSafeInteger(issue) || issue < 1)) ||
+    (capture !== undefined && typeof capture !== 'boolean') ||
+    typeof note !== 'string'
+  )
+    throw new Error('Invalid showcase proposal.');
   const prefix = `showcase/${entryHash(website)}-`;
   const branch = `${prefix}${issue ? `issue-${issue}` : `check-${process.env.GITHUB_RUN_ID}`}`;
   const pullRequests = await forge.api<Pull[]>(
@@ -509,6 +518,8 @@ async function createDraft(proposal: Proposal) {
 }
 
 async function reply(issue: number, body: string) {
+  if (!Number.isSafeInteger(issue) || issue < 1 || typeof body !== 'string')
+    throw new Error('Invalid showcase issue reply.');
   await forge.api(`/repos/${repo}/issues/${issue}/comments`, {
     method: 'POST',
     body: { body }
@@ -542,7 +553,7 @@ async function captureCandidate(
   const entry = parseSiteEntry(JSON.parse(entryFile.toString('utf8')));
   if (website !== entry.website)
     throw new Error('The capture does not match the entry.');
-  return { entry, head };
+  return { entry, head, branch: pull.head.ref };
 }
 
 async function prepare(event: Event) {
@@ -559,29 +570,18 @@ async function publishCapture(event: Event, capture: string) {
   const candidate = await captureCandidate(pull.number, pull.head.sha);
   if (!candidate)
     throw new Error('The approved draft or its head changed during capture.');
-  const temporary = mkdtempSync(join(tmpdir(), 'showcase-preview-'));
-  try {
-    const destination = join(temporary, previewName);
-    convertCapture(capture, destination);
-    await commit(
-      pull.head.ref,
-      candidate.head,
-      'fix(showcase): publish approved preview',
-      [
-        addition(
-          paths(candidate.entry.website).preview,
-          readFileSync(destination)
-        )
-      ],
-      [{ path: captureRequest }]
-    );
-    await forge.api(
-      `/repos/${repo}/issues/${pull.number}/labels/${encodeURIComponent(captureLabel)}`,
-      { method: 'DELETE' }
-    );
-  } finally {
-    rmSync(temporary, { recursive: true, force: true });
-  }
+  const preview = convertCapture(capture);
+  await commit(
+    candidate.branch,
+    candidate.head,
+    'fix(showcase): publish approved preview',
+    [addition(paths(candidate.entry.website).preview, preview)],
+    [{ path: captureRequest }]
+  );
+  await forge.api(
+    `/repos/${repo}/issues/${pull.number}/labels/${encodeURIComponent(captureLabel)}`,
+    { method: 'DELETE' }
+  );
 }
 
 async function setupLabels() {

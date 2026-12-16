@@ -18,9 +18,9 @@ it('accepts a 1920 × 1080 capture and rejects an already scaled screenshot', ()
 it('rejects a screenshot input that is not a regular file', () => {
   const directory = mkdtempSync(join(tmpdir(), 'showcase-preview-test-'));
   try {
-    expect(() =>
-      convertCapture(directory, join(directory, 'preview.webp'))
-    ).toThrow('The screenshot must be a regular file.');
+    expect(() => convertCapture(directory)).toThrow(
+      'The screenshot must be a regular file.'
+    );
   } finally {
     rmdirSync(directory);
   }
