@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
 # duxt owns this build graph so consumers can run the same inventory, matrix,
-# and assembly. The caller owns validation specific to its site and publication.
+# and assembly. The caller owns publication and external consumers own their validation.
 name: Build a duxt site for Workers
 
 on:
@@ -15,9 +15,18 @@ on:
         type: string
         default: .
       parts:
-        description: Number of isolated prerender shards
-        type: number
-        default: 1
+        description: Auto size or fix the shard count with a decimal string from 1 to 256
+        type: string
+        default: auto
+      minutes-per-shard:
+        description: Target aggregate render minutes per automatic shard
+        type: string
+      pages-per-shard:
+        description: Target pages per automatic shard without render history
+        type: string
+      max-parts:
+        description: Maximum automatic shard count (1–256)
+        type: string
     outputs:
       artifact:
         value: ${{ jobs.build.outputs.artifact }}
@@ -37,6 +46,10 @@ on:
         value: ${{ jobs.build.outputs.build-ms }}
       pack-ms:
         value: ${{ jobs.build.outputs.pack-ms }}
+      routes-ms:
+        value: ${{ jobs.build.outputs.routes-ms }}
+      seo-ms:
+        value: ${{ jobs.build.outputs.seo-ms }}
       packed-at:
         value: ${{ jobs.build.outputs.packed-at }}
       shipped-at:
@@ -224,23 +237,30 @@ jobs:
         working-directory: ${{ inputs.site }}
         env:
           PARTS: ${{ inputs.parts }}
+          MINUTES_PER_SHARD: ${{ inputs.minutes-per-shard }}
+          PAGES_PER_SHARD: ${{ inputs.pages-per-shard }}
+          MAX_PARTS: ${{ inputs.max-parts }}
           DUXT_PRERENDER_CONTENT_CACHE: ${{ runner.temp }}/parsed-content.sqlite
           DUXT_PRERENDER_RENDER_HISTORY: ${{ runner.temp }}/render-history.json
           DUXT_PRERENDER_PAGE_CACHE: ${{ steps.reuse.outputs.key != '' && format('{0}/duxt-pages', runner.temp) || '' }}
           DUXT_PRERENDER_PAGE_CACHE_SEED: ${{ github.run_id }}-${{ github.run_attempt }}
         run: |
-          if [[ ! "$PARTS" =~ ^[1-9][0-9]*$ ]] || (( PARTS > 256 )); then
-            echo '::error::parts must be a positive integer within the GitHub Actions matrix limit (256).'
-            exit 1
-          fi
+          args=(--plan "$RUNNER_TEMP/plan" --parts "$PARTS")
+          if [ -n "$MINUTES_PER_SHARD" ]; then args+=(--minutes-per-shard "$MINUTES_PER_SHARD"); fi
+          if [ -n "$PAGES_PER_SHARD" ]; then args+=(--pages-per-shard "$PAGES_PER_SHARD"); fi
+          if [ -n "$MAX_PARTS" ]; then args+=(--max-parts "$MAX_PARTS"); fi
+          start=$(date +%s%3N)
+          pnpm exec duxt prerender inventory "${args[@]}"
           {
-            echo "start=$(date +%s%3N)"
+            echo "start=$start"
             echo "attempt=$GITHUB_RUN_ATTEMPT"
             echo "artifact=duxt-inventory-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-            echo "matrix=$(jq -cn --argjson parts "$PARTS" '[range(1; $parts + 1)]')"
+            echo "matrix=$(jq -ce '[range(1; .parts + 1)]' "$RUNNER_TEMP/plan/plan.json")"
           } >> "$GITHUB_OUTPUT"
-          pnpm exec duxt prerender inventory --plan "$RUNNER_TEMP/plan" --parts "$PARTS"
-          tar --zstd -cf "$RUNNER_TEMP/inventory.tar.zst" -C "$RUNNER_TEMP" plan
+          if [ -f "$DUXT_PRERENDER_RENDER_HISTORY" ]; then
+            cp "$DUXT_PRERENDER_RENDER_HISTORY" "$RUNNER_TEMP/plan/render-history.json"
+          fi
+          tar -I 'zstd -T0 -1' -cf "$RUNNER_TEMP/inventory.tar.zst" -C "$RUNNER_TEMP" plan
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -403,7 +423,7 @@ jobs:
             '{part:$part, download:$download, start:$start, end:$end}' \
             > "$RUNNER_TEMP/part/timing.json"
           grep -c 'createImage timeout' "$RUNNER_TEMP/render.log" > "$RUNNER_TEMP/part/og-timeouts" || test "$?" -eq 1
-          tar --zstd -cf "$RUNNER_TEMP/shard-$PART.tar.zst" -C "$RUNNER_TEMP" part
+          tar -I 'zstd -T0 -1' -cf "$RUNNER_TEMP/shard-$PART.tar.zst" -C "$RUNNER_TEMP" part
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -422,6 +442,8 @@ jobs:
       artifact: ${{ steps.pack.outputs.artifact }}
       build-ms: ${{ steps.assemble.outputs.ms }}
       archive-sha256: ${{ steps.pack.outputs.sha256 }}
+      routes-ms: ${{ steps.validate.outputs.routes-ms }}
+      seo-ms: ${{ steps.validate.outputs.seo-ms }}
       pack-ms: ${{ steps.pack.outputs.ms }}
       packed-at: ${{ steps.pack.outputs.finished }}
       shipped-at: ${{ steps.shipped.outputs.ms }}
@@ -449,11 +471,14 @@ jobs:
           mkdir "$RUNNER_TEMP/shards"
           parts=$(jq -er .parts "$RUNNER_TEMP/plan/plan.json")
           for ((part=1; part<=parts; part++)); do
-            archive="$RUNNER_TEMP/archives/shard-$part.tar.zst"
-            tar --zstd -xf "$archive" -C "$RUNNER_TEMP"
-            rm "$archive"
-            mv "$RUNNER_TEMP/part" "$RUNNER_TEMP/shards/$part"
+            test -f "$RUNNER_TEMP/archives/shard-$part.tar.zst"
           done
+          seq "$parts" | xargs -P "$(nproc)" -n 1 bash -e -c '
+            archive="$RUNNER_TEMP/archives/shard-$1.tar.zst"
+            mkdir "$RUNNER_TEMP/shards/$1"
+            tar --zstd -xf "$archive" -C "$RUNNER_TEMP/shards/$1" --strip-components=1
+            rm "$archive"
+          ' _
           rmdir "$RUNNER_TEMP/archives"
 
       - name: Collect the shard OG caches for assembly
@@ -484,34 +509,6 @@ jobs:
           echo "finished=$finished" >> "$GITHUB_OUTPUT"
           echo "ms=$((finished - INVENTORY_STARTED))" >> "$GITHUB_OUTPUT"
 
-      - name: Pack the build
-        id: pack
-        run: |
-          started=$(date +%s%3N)
-          if [ "$DUXT_WWW" = true ]; then
-            cp "$RUNNER_TEMP/www-og-usage.jsonl" "$SITE/.output/.duxt-og-witness.jsonl"
-          fi
-          tar --zstd -cf "$RUNNER_TEMP/duxt-output.tar.zst" -C "$SITE" .output
-          finished=$(date +%s%3N)
-          {
-            echo "ms=$((finished - started))"
-            echo "finished=$finished"
-            echo "artifact=duxt-output-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-            echo "sha256=$(sha256sum "$RUNNER_TEMP/duxt-output.tar.zst" | cut -d' ' -f1)"
-          } >> "$GITHUB_OUTPUT"
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ${{ steps.pack.outputs.artifact }}
-          path: ${{ runner.temp }}/duxt-output.tar.zst
-          compression-level: 0
-          retention-days: 1
-          if-no-files-found: error
-
-      - name: Record artifact upload completion
-        id: shipped
-        run: echo "ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
-
       - name: Save pruned OG images
         if: ${{ !cancelled() && env.DUXT_WWW == 'true' && needs.inventory.outputs.public-sources == 'true' && steps.assemble.outcome == 'success' }}
         continue-on-error: true
@@ -541,9 +538,22 @@ jobs:
 
       - name: Collect successful route timings
         run: |
-          jq -s --arg preset "$(jq -er .preset "$RUNNER_TEMP/plan/plan.json")" \
-            '{preset:$preset,routes:[.[].routes[] | select(.renderMs != null) | [.route,.renderMs]]}' \
-            "$RUNNER_TEMP"/shards/*/part.json > "$RUNNER_TEMP/render-history.json"
+          preset=$(jq -er .preset "$RUNNER_TEMP/plan/plan.json")
+          previous="$RUNNER_TEMP/plan/render-history.json"
+          if ! jq -e --arg preset "$preset" '
+            .preset == $preset and (.routes | type == "array") and
+            all(.routes[]; type == "array" and length == 2 and
+              (.[0] | type == "string" and startswith("/") and (startswith("//") | not)) and
+              (.[1] | type == "number" and . > 0 and floor == . and . <= 9007199254740991))
+          ' "$previous" >/dev/null 2>&1; then
+            printf '{"routes":[]}\n' > "$previous"
+          fi
+          jq -s --arg preset "$preset" '
+            .[0].routes as $previous |
+            (.[1:] | [.[] | .routes[] | select(.cache != "hit" and .renderMs != null) | [.route,.renderMs]]) as $current |
+            (reduce ($previous + $current)[] as [$path,$cost] ({}; .[$path] = $cost)) as $timings |
+            {preset:$preset,routes:[$timings | to_entries[] | [.key,.value]]}
+          ' "$previous" "$RUNNER_TEMP"/shards/*/part.json > "$RUNNER_TEMP/render-history.json"
 
       - name: Save successful route timings
         if: needs.inventory.outputs.public-sources == 'true'
@@ -552,16 +562,84 @@ jobs:
           path: ${{ runner.temp }}/render-history.json
           key: duxt-route-times-v1-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
+      - name: Validate the site assets
+        if: env.DUXT_WWW == 'true'
+        id: validate
+        run: |
+          check() {
+            local key=$1 started
+            shift
+            started=$(date +%s%3N)
+            "$@" || return
+            echo "$key-ms=$(($(date +%s%3N) - started))" >> "$GITHUB_OUTPUT"
+          }
+          check routes pnpm --filter www run check:routes &
+          routes=$!
+          check seo pnpm --filter www run check:seo:static --split &
+          seo=$!
+          status=0
+          wait "$routes" || status=1
+          wait "$seo" || status=1
+          exit "$status"
+
+      - name: Attach the www OG witness
+        if: env.DUXT_WWW == 'true'
+        run: cp "$RUNNER_TEMP/www-og-usage.jsonl" "$SITE/.output/.duxt-og-witness.jsonl"
+
+      - name: Stage validated rendered pages
+        id: cache
+        if: env.DUXT_WWW == 'true' && needs.inventory.outputs.public-sources == 'true'
+        run: |
+          node apps/www/scripts/stage-page-cache.ts "$SITE/.output" "$RUNNER_TEMP/duxt-pages"
+
+      - name: Save validated rendered pages
+        if: steps.cache.outcome == 'success'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/duxt-pages
+          key: duxt-pages-v1-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Pack the build
+        id: pack
+        run: |
+          started=$(date +%s%3N)
+          tar -I 'zstd -T0 -1' -cf "$RUNNER_TEMP/duxt-output.tar.zst" -C "$SITE" .output
+          finished=$(date +%s%3N)
+          {
+            echo "ms=$((finished - started))"
+            echo "finished=$finished"
+            echo "artifact=duxt-output-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            echo "sha256=$(sha256sum "$RUNNER_TEMP/duxt-output.tar.zst" | cut -d' ' -f1)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload the validated assembly
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.pack.outputs.artifact }}
+          path: ${{ runner.temp }}/duxt-output.tar.zst
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Record artifact upload completion
+        id: shipped
+        run: echo "ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
+
       - name: Report split prerender
-        if: ${{ !cancelled() && env.DUXT_WWW == 'true' && steps.assemble.outcome == 'success' }}
+        if: ${{ !cancelled() && env.DUXT_WWW == 'true' && steps.shipped.outcome == 'success' }}
         continue-on-error: true
         env:
           INVENTORY_STARTED: ${{ needs.inventory.outputs.rendering-at }}
+          INVENTORY_RUNNER: ${{ needs.inventory.outputs.started-at }}
           INVENTORY_SHIPPED: ${{ needs.inventory.outputs.shipped-at }}
           ASSEMBLY_RUNNER: ${{ steps.start.outputs.ms }}
           ASSEMBLY_DOWNLOAD: ${{ steps.download.outputs.ms }}
           ASSEMBLY_STARTED: ${{ steps.assemble.outputs.started }}
           ASSEMBLY_FINISHED: ${{ steps.assemble.outputs.finished }}
+          ASSEMBLY_SHIPPED: ${{ steps.shipped.outputs.ms }}
+          ROUTES_MS: ${{ steps.validate.outputs.routes-ms }}
+          SEO_MS: ${{ steps.validate.outputs.seo-ms }}
+          PACK_MS: ${{ steps.pack.outputs.ms }}
           PAGE_CACHE_KEY: ${{ needs.inventory.outputs.page-cache-key }}
           PAGE_CACHE_SEED: ${{ github.run_id }}-${{ github.run_attempt }}
           GH_TOKEN: ${{ github.token }}
@@ -570,6 +648,36 @@ jobs:
             "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
             > "$RUNNER_TEMP/jobs.json"
           node apps/www/scripts/split-deploy-report.ts >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Test the Wrangler deployment
+        if: env.DUXT_WWW == 'true' && github.event.inputs.measure == 'true'
+        env:
+          INVENTORY_STARTED: ${{ needs.inventory.outputs.started-at }}
+          BUILD_SHA: ${{ needs.inventory.outputs.sha }}
+        run: |
+          started=$(date +%s%3N)
+          pnpm --filter www exec wrangler deploy --dry-run --outdir "$RUNNER_TEMP/duxt-wrangler"
+          finished=$(date +%s%3N)
+          {
+            echo "## Wrangler dry run"
+            echo "- Built commit: $BUILD_SHA"
+            echo "- Wrangler: $((finished - started)) ms"
+            echo "- Inventory runner start through completed dry run: $((finished - INVENTORY_STARTED)) ms"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Record file hashes for measurement
+        if: env.DUXT_WWW == 'true' && github.event.inputs.measure == 'true'
+        working-directory: apps/www/.output
+        run: |
+          find public server -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/duxt-site-files.txt"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: env.DUXT_WWW == 'true' && github.event.inputs.measure == 'true'
+        with:
+          name: duxt-site-files-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/duxt-site-files.txt
+          retention-days: 1
+          if-no-files-found: error
 
   reject-cache:
     name: Reject a mismatching page cache generation

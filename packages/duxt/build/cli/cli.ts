@@ -105,7 +105,22 @@ const inventoryCommand = defineCommand({
   },
   args: {
     plan,
-    parts: { type: 'string', description: 'Number of shards.' },
+    parts: {
+      type: 'string',
+      description: 'Auto size or fix the shard count (1–256).'
+    },
+    'minutes-per-shard': {
+      type: 'string',
+      description: 'Target aggregate render minutes for automatic sizing.'
+    },
+    'pages-per-shard': {
+      type: 'string',
+      description: 'Target pages for automatic sizing without render timings.'
+    },
+    'max-parts': {
+      type: 'string',
+      description: 'Maximum automatically selected shard count (1–256).'
+    },
     help
   }
 });
@@ -335,7 +350,14 @@ export async function runDuxtCli(
 }
 
 export type DuxtPrerenderCommand =
-  | { operation: 'inventory'; plan: string; parts: number }
+  | {
+      operation: 'inventory';
+      plan: string;
+      parts: number | 'auto';
+      minutesPerShard?: number;
+      pagesPerShard?: number;
+      maxParts?: number;
+    }
   | {
       operation: 'render';
       plan: string;
@@ -378,8 +400,14 @@ async function runPrerenderCli(
       return refuse(`Duplicate option '${spelling}'.`, command);
     options.set(name, value);
   }
-  for (const name of Object.keys(command.args)) {
-    if (name !== 'help' && !options.has(name))
+  const required =
+    operation === 'inventory'
+      ? ['plan', 'parts']
+      : operation === 'render'
+        ? ['plan', 'shard', 'output']
+        : ['plan', 'shards', 'output'];
+  for (const name of required) {
+    if (!options.has(name))
       return refuse(`Missing option '--${name}'.`, command);
   }
 
@@ -387,9 +415,43 @@ async function runPrerenderCli(
   const outputPath = options.get('output')!;
   let request: DuxtPrerenderCommand;
   if (operation === 'inventory') {
-    const parts = parsePositiveInteger(options.get('parts')!);
-    if (!parts) return refuse('--parts must be a positive integer.', command);
+    const raw = options.get('parts')!;
+    const parts = raw === 'auto' ? raw : parsePositiveInteger(raw);
+    if (!parts || (parts !== 'auto' && parts > 256))
+      return refuse(
+        '--parts must be auto or an integer from 1 to 256.',
+        command
+      );
     request = { operation, plan: planPath, parts };
+    const minutes = options.get('minutes-per-shard');
+    if (minutes !== undefined) {
+      const value = Number(minutes);
+      if (
+        !/^\d+(?:\.\d+)?$/.test(minutes) ||
+        value <= 0 ||
+        !Number.isSafeInteger(Math.round(value * 60_000)) ||
+        value * 60_000 < 1
+      )
+        return refuse(
+          '--minutes-per-shard must be a positive decimal of at least one millisecond.',
+          command
+        );
+      request.minutesPerShard = value;
+    }
+    const pages = options.get('pages-per-shard');
+    if (pages !== undefined) {
+      const value = parsePositiveInteger(pages);
+      if (!value)
+        return refuse('--pages-per-shard must be a positive integer.', command);
+      request.pagesPerShard = value;
+    }
+    const maximum = options.get('max-parts');
+    if (maximum !== undefined) {
+      const value = parsePositiveInteger(maximum);
+      if (!value || value > 256)
+        return refuse('--max-parts must be an integer from 1 to 256.', command);
+      request.maxParts = value;
+    }
   } else if (operation === 'render') {
     const segments = options.get('shard')!.split('/');
     const part = parsePositiveInteger(segments[0]!);

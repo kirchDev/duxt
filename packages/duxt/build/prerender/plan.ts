@@ -42,7 +42,9 @@ const planSchema = z.object({
       cost: count.optional(),
       group: z.string().optional(),
       input: digest.optional(),
-      sample: z.boolean().optional()
+      sample: z.boolean().optional(),
+      sampleHash: digest.optional(),
+      reuse: z.boolean().optional()
     })
   )
 });
@@ -75,23 +77,30 @@ export function hashBytes(value: string | Buffer) {
 
 export const planId = (plan: PrerenderPlan) => hashBytes(JSON.stringify(plan));
 
-export function partitionRoutes(
+function estimatedCosts(
   paths: readonly string[],
-  parts: number,
   history: ReadonlyMap<string, number>
-): PrerenderPlan['routes'] {
+) {
   const measured = paths
     .map((path) => history.get(path))
     .filter((cost): cost is number => cost !== undefined)
     .sort((a, b) => a - b);
   const estimate = measured[Math.floor(measured.length / 2)];
-  if (estimate === undefined)
+  if (estimate !== undefined)
+    return paths.map((path) => history.get(path) ?? estimate);
+}
+
+function partitionRoutes(
+  paths: readonly string[],
+  parts: number,
+  costs?: readonly number[]
+): PrerenderPlan['routes'] {
+  if (!costs)
     return paths.map((path, index) => ({
       path,
       owner: 1 + Math.floor((index * parts) / paths.length)
     }));
 
-  const costs = paths.map((path) => history.get(path) ?? estimate);
   const total = costs.reduce((sum, cost) => sum + cost, 0);
   let spent = 0;
   return paths.map((path, index) => {
@@ -100,6 +109,47 @@ export function partitionRoutes(
     spent += cost;
     return { path, owner, cost };
   });
+}
+
+type ShardSizing = {
+  parts: number | 'auto';
+  minutesPerShard?: number;
+  pagesPerShard?: number;
+  maxParts?: number;
+};
+
+export function planShards(
+  paths: readonly string[],
+  sizing: ShardSizing,
+  history: ReadonlyMap<string, number>,
+  reuse: ReadonlySet<string>
+) {
+  const fresh = paths.filter((path) => !reuse.has(path));
+  const cached = paths.filter((path) => reuse.has(path));
+  const costs = estimatedCosts(fresh, history);
+  const { minutesPerShard, pagesPerShard, maxParts = 24 } = sizing;
+  const timeBased =
+    costs && (minutesPerShard !== undefined || pagesPerShard === undefined);
+  const wanted = timeBased
+    ? costs.reduce((sum, cost) => sum + cost, 0) /
+      ((minutesPerShard ?? 10) * 60_000)
+    : fresh.length / (pagesPerShard ?? 2_000);
+  const parts =
+    sizing.parts === 'auto'
+      ? Math.max(1, Math.min(Math.ceil(wanted), maxParts, fresh.length))
+      : sizing.parts;
+  const freshOwners = partitionRoutes(
+    fresh,
+    parts,
+    timeBased || sizing.parts !== 'auto' ? costs : undefined
+  );
+  const owners = new Map(
+    [...freshOwners, ...partitionRoutes(cached, parts)].map((route) => [
+      route.path,
+      route
+    ])
+  );
+  return { parts, routes: paths.map((path) => owners.get(path)!) };
 }
 
 export function readRenderHistory(path: string, preset: string) {

@@ -49,7 +49,7 @@ import { writeSourceSnapshotTags } from './source-snapshot';
 import {
   hashBytes,
   partFileName,
-  partitionRoutes,
+  planShards,
   payloadPage,
   planId,
   planRoute,
@@ -75,7 +75,6 @@ function prepareRoutes(
   nuxt: Nuxt,
   nitro: Nitro,
   seeds: Set<string>,
-  parts: number,
   buildId: string,
   clientAssets: string,
   eligible: (path: string) => boolean,
@@ -172,18 +171,14 @@ function prepareRoutes(
     .sort((a, b) => compare(a.key, b.key) || compare(a.path, b.path));
 
   const paths = grouped.map(({ path }) => path);
-  const historyPath = process.env.DUXT_PRERENDER_RENDER_HISTORY;
-  const history =
-    !frozen && historyPath
-      ? readRenderHistory(historyPath, nitro.options.preset)
-      : new Map<string, number>();
   if (
     frozen &&
     (paths.length !== frozen.routes.length ||
       paths.some((path, index) => path !== frozen.routes[index]?.path))
   )
     throw new Error('The site no longer resolves to the same route inventory.');
-  const routes = frozen?.routes ?? partitionRoutes(paths, parts, history);
+  const routes: PrerenderPlan['routes'] =
+    frozen?.routes ?? paths.map((path) => ({ path, owner: 1 }));
   if (pageInputs && !frozen) {
     for (const [index, entry] of grouped.entries()) {
       const local = pageInputs.byPath.get(entry.family);
@@ -201,7 +196,7 @@ function prepareRoutes(
     ...(pageInputs && { inputsId }),
     clientAssets,
     preset: nitro.options.preset,
-    parts,
+    parts: frozen?.parts ?? 1,
     routes
   };
 }
@@ -409,7 +404,6 @@ export function setupSplitPrerender(
         nuxt,
         nitro,
         seeds,
-        plan?.parts ?? (command.operation === 'inventory' ? command.parts : 1),
         buildId,
         clientAssets,
         eligible,
@@ -424,12 +418,27 @@ export function setupSplitPrerender(
             join(result, 'parsed-content.sqlite')
           );
         writeSourceSnapshotTags();
-        if (pageCache && pageInputs)
-          samplePageCache(
-            actual,
-            pageCache,
-            process.env.DUXT_PRERENDER_PAGE_CACHE_SEED ?? actual.inputsId!
-          );
+        const reuse =
+          pageCache && pageInputs
+            ? samplePageCache(
+                actual,
+                pageCache,
+                process.env.DUXT_PRERENDER_PAGE_CACHE_SEED ?? actual.inputsId!
+              )
+            : new Set<string>();
+        const historyPath = process.env.DUXT_PRERENDER_RENDER_HISTORY;
+        const history = historyPath
+          ? readRenderHistory(historyPath, actual.preset)
+          : new Map<string, number>();
+        const shards = planShards(
+          actual.routes.map(({ path }) => path),
+          command,
+          history,
+          reuse
+        );
+        actual.parts = shards.parts;
+        for (const [index, assignment] of shards.routes.entries())
+          Object.assign(actual.routes[index]!, assignment);
         writeJson(join(result, 'plan.json'), actual);
         throw stopped;
       }
@@ -526,12 +535,14 @@ export function setupSplitPrerender(
 
     if (plan && command.operation === 'assemble') {
       nitro.hooks.hook('prerender:init', async () => {
+        const assembledAt = performance.now();
         const records = assembleParts(
           plan,
           resolve(command.shards),
           publicDir,
           plan.clientAssets
         );
+        const written = new Set(records.map(({ route }) => route));
         if (plan.inputsId) {
           validateCacheSamples(plan, records);
           writePageCacheReceipt(result, plan, records);
@@ -540,6 +551,8 @@ export function setupSplitPrerender(
           const contents = record.contentType.includes('html')
             ? readFileSync(join(publicDir, record.fileName), 'utf8')
             : undefined;
+          if (contents !== undefined)
+            validatePayload(record.route, contents, written);
           const route = {
             ...record,
             fileName: `/${record.fileName}`,
@@ -554,6 +567,9 @@ export function setupSplitPrerender(
             contentType: record.contentType
           };
         }
+        console.log(
+          `Verified shard outputs and prepared site checks in ${Math.round(performance.now() - assembledAt)} ms.`
+        );
       });
     }
   });
@@ -712,7 +728,6 @@ function assembleParts(
   const missing = [...owners.keys()].filter((route) => !records.has(route));
   if (missing.length)
     throw new Error(`Incomplete prerender, missing ${missing.join(', ')}`);
-  validatePayloads(records, publicDir);
   return [...records.values()].sort((a, b) => compare(a.route, b.route));
 }
 
@@ -737,14 +752,26 @@ function validatePayloads(
 ) {
   for (const { route, fileName, contentType } of records.values()) {
     if (!contentType.includes('html')) continue;
-    const html = readFileSync(join(publicDir, fileName), 'utf8');
-    if (
-      /(?:href|data-src)="[^"?]+\/_payload\.(?:json|js)(?:[?"])/.test(html) &&
-      !records.has(`${route === '/' ? '' : route}/_payload.json`) &&
-      !records.has(`${route === '/' ? '' : route}/_payload.js`)
-    )
-      throw new Error(`Missing Nuxt payload for ${route}`);
+    validatePayload(
+      route,
+      readFileSync(join(publicDir, fileName), 'utf8'),
+      records
+    );
   }
+}
+
+function validatePayload(
+  route: string,
+  html: string,
+  written: { has(path: string): boolean }
+) {
+  const prefix = route === '/' ? '' : route;
+  if (
+    /(?:href|data-src)="[^"?]+\/_payload\.(?:json|js)(?:[?"])/.test(html) &&
+    !written.has(`${prefix}/_payload.json`) &&
+    !written.has(`${prefix}/_payload.js`)
+  )
+    throw new Error(`Missing Nuxt payload for ${route}`);
 }
 
 function registrationPlugin(receipt: string) {

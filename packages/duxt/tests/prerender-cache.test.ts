@@ -23,12 +23,46 @@ import {
 } from '../build/content/content-cache';
 import {
   hashBytes,
-  partitionRoutes,
+  planShards,
   type PrerenderFile,
   type PrerenderPlan
 } from '../build/prerender/plan';
 
 describe('split prerender performance', () => {
+  it('sizes and owns every route using only the measured work that must render', () => {
+    const paths = ['/cached', '/sample', '/new', '/another'];
+    const history = new Map([
+      ['/cached', 600_000],
+      ['/sample', 90_000],
+      ['/another', 30_000]
+    ]);
+    const reuse = new Set(['/cached']);
+    const sizing = { parts: 'auto', minutesPerShard: 2 } as const;
+    expect(planShards(paths, sizing, history, reuse)).toEqual({
+      parts: 2,
+      routes: [
+        { path: '/cached', owner: 1 },
+        { path: '/sample', owner: 1, cost: 90_000 },
+        { path: '/new', owner: 2, cost: 90_000 },
+        { path: '/another', owner: 2, cost: 30_000 }
+      ]
+    });
+    expect(
+      planShards(paths, { parts: 'auto', pagesPerShard: 3 }, history, reuse)
+        .parts
+    ).toBe(1);
+    expect(
+      planShards(paths, { ...sizing, maxParts: 1 }, history, reuse).parts
+    ).toBe(1);
+    expect(
+      planShards(paths, { parts: 4, maxParts: 1 }, history, reuse).parts
+    ).toBe(4);
+    expect(
+      planShards(paths, { ...sizing, pagesPerShard: 2 }, new Map(), reuse).parts
+    ).toBe(2);
+    expect(planShards([], sizing, history, reuse).parts).toBe(1);
+  });
+
   it('carries a transform written before the first rendered page into the finished shard', async () => {
     const root = mkdtempSync(join(tmpdir(), 'duxt-transform-handoff-'));
     const result = join(root, 'result');
@@ -83,19 +117,23 @@ describe('split prerender performance', () => {
   it('keeps routes in order while moving the boundary after an expensive page', () => {
     const paths = ['/costly', '/a', '/b', '/c'];
     expect(
-      partitionRoutes(paths, 2, new Map()).map(({ owner }) => owner)
+      planShards(paths, { parts: 2 }, new Map(), new Set()).routes.map(
+        ({ owner }) => owner
+      )
     ).toEqual([1, 1, 2, 2]);
     const measured = new Map([
       ['/costly', 90],
       ['/a', 30],
       ['/b', 30]
     ]);
-    expect(partitionRoutes(paths, 2, measured)).toEqual([
-      { path: '/costly', owner: 1, cost: 90 },
-      { path: '/a', owner: 2, cost: 30 },
-      { path: '/b', owner: 2, cost: 30 },
-      { path: '/c', owner: 2, cost: 30 }
-    ]);
+    expect(planShards(paths, { parts: 2 }, measured, new Set()).routes).toEqual(
+      [
+        { path: '/costly', owner: 1, cost: 90 },
+        { path: '/a', owner: 2, cost: 30 },
+        { path: '/b', owner: 2, cost: 30 },
+        { path: '/c', owner: 2, cost: 30 }
+      ]
+    );
   });
 
   it('restores a parse snapshot with committed WAL data, and skips unreadable cache input', () => {
@@ -192,9 +230,15 @@ describe('split prerender performance', () => {
       reused.input = hashBytes('edited page input');
       expect(takeCachedPages(plan, 1, cache).reuse.size).toBe(0);
       writeFileSync(join(cache, 'public/de/guide/index.html'), 'corrupt');
-      expect(takeCachedPages(plan, 1, cache).sample.has('/de/guide')).toBe(
-        false
+      const afterCacheLoss = takeCachedPages(plan, 1, cache);
+      expect(afterCacheLoss.reuse.has('/de/guide')).toBe(false);
+      expect(afterCacheLoss.sample.get('/de/guide')).toBe(
+        sample.get('/de/guide')
       );
+      expect(takeCachedPages(plan, 1).sample).toEqual(sample);
+      expect(() =>
+        verifyCachedSamples(afterCacheLoss.sample, current, marker)
+      ).toThrow('fresh output for /de/guide');
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

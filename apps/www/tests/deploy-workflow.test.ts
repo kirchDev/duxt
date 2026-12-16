@@ -254,17 +254,17 @@ describe('deploy publication', () => {
     );
     expect(assemble).toBeGreaterThanOrEqual(0);
     expect(upload).toBeGreaterThan(assemble);
-    const validation = workflow.jobs.validate!;
-    expect(validation.needs).toEqual(['resolve', 'build']);
-    const validate = validation.steps.findIndex(
-      (step) => step.id === 'validate'
-    );
-    const save = validation.steps.findIndex(
+    expect(workflow.jobs.validate).toBeUndefined();
+    const validate = steps.findIndex((step) => step.id === 'validate');
+    const save = steps.findIndex(
       (step) => step.name === 'Save validated rendered pages'
     );
-    expect(validation.steps[validate]?.run).toContain('check:routes');
-    expect(validation.steps[validate]?.run).toContain('check:seo:static');
+    expect(steps[validate]?.if).toBe("env.DUXT_WWW == 'true'");
+    expect(steps[validate]?.run).toContain('check:routes');
+    expect(steps[validate]?.run).toContain('check:seo:static --split');
+    expect(validate).toBeGreaterThan(assemble);
     expect(save).toBeGreaterThan(validate);
+    expect(upload).toBeGreaterThan(save);
   });
 
   it('round-trips the Worker and a hidden public file through one archive', () => {
@@ -363,12 +363,7 @@ describe('deploy publication', () => {
   });
 
   it('publishes nothing unless the build it belongs to succeeded', () => {
-    expect(publish().needs).toEqual([
-      'resolve',
-      'build',
-      'validate',
-      'publish-demo'
-    ]);
+    expect(publish().needs).toEqual(['resolve', 'build', 'publish-demo']);
     expect(workflow.jobs['publish-demo']?.needs).toBe('build-demo');
     const deployment = publish().steps.find((step) => step.id === 'publish');
     expect(deployment?.uses).toBe(
@@ -382,7 +377,7 @@ describe('deploy publication', () => {
 
   it('lets www reach its cutover check after an unsuccessful demo deploy', () => {
     expect(publish().if?.trim()).toBe(
-      "${{ !cancelled() && !inputs.measure && needs.validate.result == 'success' }}"
+      "${{ !cancelled() && !inputs.measure && needs.build.result == 'success' }}"
     );
   });
 
@@ -460,22 +455,20 @@ describe('deploy source ref', () => {
         steps.findIndex((step) => step.run?.includes('pnpm install'))
       ).toBeGreaterThan(checkout + 1);
     }
-    const deploySelections = ['validate', 'publish', 'publish-demo'].map(
-      (job) => {
-        const steps = workflow.jobs[job]!.steps;
-        const checkout = steps.findIndex((step) =>
-          step.uses?.startsWith('actions/checkout@')
-        );
-        expect(steps[checkout]?.with?.ref).toBe(
-          "${{ (inputs.measure || github.event_name == 'push') && github.sha || 'refs/heads/main' }}"
-        );
-        expect(steps[checkout]?.with?.['persist-credentials']).toBe(false);
-        const selection = steps[checkout + 1];
-        if (!selection?.run) throw new Error(`Missing ${job} source selection`);
-        expect(steps[checkout + 2]?.uses).toMatch(/^pnpm\/action-setup@/);
-        return selection.run;
-      }
-    );
+    const deploySelections = ['publish', 'publish-demo'].map((job) => {
+      const steps = workflow.jobs[job]!.steps;
+      const checkout = steps.findIndex((step) =>
+        step.uses?.startsWith('actions/checkout@')
+      );
+      expect(steps[checkout]?.with?.ref).toBe(
+        "${{ (inputs.measure || github.event_name == 'push') && github.sha || 'refs/heads/main' }}"
+      );
+      expect(steps[checkout]?.with?.['persist-credentials']).toBe(false);
+      const selection = steps[checkout + 1];
+      if (!selection?.run) throw new Error(`Missing ${job} source selection`);
+      expect(steps[checkout + 2]?.uses).toMatch(/^pnpm\/action-setup@/);
+      return selection.run;
+    });
 
     const root = mkdtempSync(join(tmpdir(), 'deploy-source-'));
     const git = (...args: string[]) =>
@@ -552,7 +545,11 @@ describe('deploy source ref', () => {
     expect(workflow.jobs['build-demo']?.if).toContain('!inputs.measure');
     expect(split.jobs.baseline).toBeUndefined();
     expect(split.jobs.compare).toBeUndefined();
-    expect(build().with?.parts).toBe(12);
+    expect(build().with?.parts).toBeUndefined();
+    expect(build().with?.['max-parts']).toBe('12');
+    expect(split.on.workflow_call).toMatchObject({
+      inputs: { parts: { type: 'string', default: 'auto' } }
+    });
   });
 });
 

@@ -2,7 +2,12 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
 /** Read the deployed artefacts themselves; runtime URL overrides hide bad builds. */
-export function checkStaticSeo(root: string, origin: string, sitemaps = false) {
+export function checkStaticSeo(
+  root: string,
+  origin: string,
+  sitemaps = false,
+  splitPayloads = false
+) {
   const failures: string[] = [];
   let pages = 0;
   let urls = 0;
@@ -64,6 +69,35 @@ export function checkStaticSeo(root: string, origin: string, sitemaps = false) {
     }
   }
   walk(root);
+  if (splitPayloads) {
+    let headers = '';
+    try {
+      headers = readFileSync(join(root, '_headers'), 'utf8');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+    const cacheControl = new Map<string, string[]>();
+    let route = '';
+    for (const line of headers.split(/\r?\n/)) {
+      if (!line.trim() || line.trimStart().startsWith('#')) continue;
+      if (!/^\s/.test(line)) {
+        route = line.trim();
+        continue;
+      }
+      const rule =
+        /^\s*(?:cache-control\s*:\s*(.*)|!\s*cache-control\s*)$/i.exec(line);
+      if (rule) {
+        const values = cacheControl.get(route) ?? [];
+        values.push(rule[1]?.trim().toLowerCase() ?? '');
+        cacheControl.set(route, values);
+      }
+    }
+    for (const pattern of ['/_payload.json', '/*/_payload.json']) {
+      const values = cacheControl.get(pattern);
+      if (values?.length !== 1 || values[0] !== 'no-store')
+        failures.push(`_headers: ${pattern} requires Cache-Control: no-store`);
+    }
+  }
   if (sitemaps && pages === 0) failures.push('No prerendered HTML was checked');
   if (sitemaps) {
     try {

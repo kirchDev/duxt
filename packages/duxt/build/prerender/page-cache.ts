@@ -76,7 +76,7 @@ export function cacheSource(root: string, file: string) {
 function cachedPage(
   route: PrerenderPlan['routes'][number],
   entries: ReadonlyMap<string, Page>,
-  directory: string
+  matches: (file: PrerenderFile) => boolean
 ) {
   const entry = entries.get(route.path);
   if (!route.input || entry?.input !== route.input) return;
@@ -94,15 +94,22 @@ function cachedPage(
     )
   )
     return;
-  try {
-    for (const file of entry.files) {
-      const source = cacheSource(directory, file.fileName);
-      if (!source || hashBytes(readFileSync(source)) !== file.hash) return;
+  if (entry.files.every(matches)) return entry.files;
+}
+
+function cacheFileHashes(directory: string) {
+  const hashes = new Map<string, string | undefined>();
+  return ({ fileName, hash }: PrerenderFile) => {
+    if (!hashes.has(fileName)) {
+      try {
+        const source = cacheSource(directory, fileName);
+        hashes.set(fileName, source && hashBytes(readFileSync(source)));
+      } catch {
+        hashes.set(fileName, undefined);
+      }
     }
-  } catch {
-    return;
-  }
-  return entry.files;
+    return hashes.get(fileName) === hash;
+  };
 }
 
 export function samplePageCache(
@@ -111,19 +118,35 @@ export function samplePageCache(
   seed: string
 ) {
   const entries = readPageCache(plan, directory);
+  const matches = cacheFileHashes(directory);
+  const reuse = new Set<string>();
   const samples = new Map<
     string,
-    { route: PrerenderPlan['routes'][number]; score: string }
+    {
+      route: PrerenderPlan['routes'][number];
+      score: string;
+      files: PrerenderFile[];
+    }
   >();
   for (const route of plan.routes) {
-    if (route.group === undefined || !cachedPage(route, entries, directory))
-      continue;
+    const { group } = route;
+    const files =
+      group === undefined ? undefined : cachedPage(route, entries, matches);
+    route.reuse = Boolean(files);
+    if (group === undefined || !files) continue;
+    reuse.add(route.path);
     const score = hashBytes(JSON.stringify([seed, route.path]));
-    const previous = samples.get(route.group);
+    const previous = samples.get(group);
     if (!previous || score < previous.score)
-      samples.set(route.group, { route, score });
+      samples.set(group, { route, score, files });
   }
-  for (const { route } of samples.values()) route.sample = true;
+  for (const { route, files } of samples.values()) {
+    route.sample = true;
+    route.sampleHash = pageHash(files);
+    route.reuse = false;
+    reuse.delete(route.path);
+  }
+  return reuse;
 }
 
 export function takeCachedPages(
@@ -132,42 +155,53 @@ export function takeCachedPages(
   directory?: string
 ) {
   const reuse = new Map<string, PrerenderFile[]>();
-  const sample = new Map<string, PrerenderFile[]>();
-  if (directory) {
-    const entries = readPageCache(plan, directory);
-    for (const route of plan.routes) {
-      if (route.owner !== part) continue;
-      const files = cachedPage(route, entries, directory);
-      if (files) (route.sample ? sample : reuse).set(route.path, files);
+  const sample = new Map<string, string>();
+  const entries = directory && readPageCache(plan, directory);
+  const matches = directory && cacheFileHashes(directory);
+  for (const route of plan.routes) {
+    if (route.owner !== part) continue;
+    if (route.sampleHash) sample.set(route.path, route.sampleHash);
+    else if (entries && matches && route.reuse !== false) {
+      const files = cachedPage(route, entries, matches);
+      if (!files) continue;
+      if (route.sample) sample.set(route.path, pageHash(files));
+      else reuse.set(route.path, files);
     }
   }
   return { reuse, sample };
 }
 
 export function verifyCachedSamples(
-  samples: ReadonlyMap<string, PrerenderFile[]>,
+  samples: ReadonlyMap<string, string>,
   fresh: ReadonlyMap<string, PrerenderFile>,
   rejectFile: string | undefined
 ) {
   for (const [page, expected] of samples) {
     const actual = pageFiles(page, fresh);
-    if (
-      actual?.length !== expected.length ||
-      expected.some(({ route, fileName, hash, contentType }) => {
-        const match = actual.find((file) => file.route === route);
-        return (
-          match?.fileName !== fileName ||
-          match.hash !== hash ||
-          match.contentType !== contentType
-        );
-      })
-    ) {
+    if (!actual || pageHash(actual) !== expected) {
       if (rejectFile) writeFileSync(rejectFile, `${page}\n`);
       throw new Error(
         `Rendered page cache differs from fresh output for ${page}`
       );
     }
   }
+}
+
+function pageHash(files: PrerenderFile[]) {
+  return hashBytes(
+    JSON.stringify(
+      files
+        .toSorted((a, b) =>
+          a.route < b.route ? -1 : Number(a.route > b.route)
+        )
+        .map(({ route, fileName, hash, contentType }) => [
+          route,
+          fileName,
+          hash,
+          contentType
+        ])
+    )
+  );
 }
 
 function pageFiles(path: string, records: ReadonlyMap<string, PrerenderFile>) {
