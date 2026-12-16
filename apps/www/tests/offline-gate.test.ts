@@ -7,7 +7,7 @@ import {
   writeFileSync
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, join } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 import {
@@ -175,6 +175,56 @@ function gitFixture(root: string) {
   git('init', '--quiet', '--template=');
   return { env, git };
 }
+
+it('requires a layer change in the PR that changes the reusable workflow', () => {
+  const root = mkdtempSync(join(tmpdir(), 'duxt-release-credit-'));
+  try {
+    const { env, git } = gitFixture(root);
+    git('config', 'user.name', 'Release fixture');
+    git('config', 'user.email', 'release@example.com');
+    const commit = (path: string, value: string) => {
+      const file = join(root, path);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, value);
+      git('add', path);
+      git('commit', '-m', 'fix: update fixture');
+      return git('rev-parse', 'HEAD').toString().trim();
+    };
+    const workflow = '.github/workflows/duxt-build.yml';
+    const layerFile = 'packages/duxt/actions/deploy/action.yml';
+    const fork = commit(workflow, 'name: Build\n');
+    const base = commit(layerFile, 'name: Publish on base\n');
+    git('switch', '--detach', fork);
+    const otherPackage = commit('packages/duxt-gallery/package.json', '{}\n');
+    const workflowOnly = commit(workflow, 'name: Build and verify\n');
+    const withLayer = commit(layerFile, 'name: Publish on head\n');
+    const check = (head: string) =>
+      spawnSync(
+        process.execPath,
+        [
+          fileURLToPath(
+            new URL(
+              '../../../packages/duxt/scripts/check-deploy-release.ts',
+              import.meta.url
+            )
+          ),
+          base,
+          head
+        ],
+        { cwd: root, env, encoding: 'utf8' }
+      );
+
+    const rejected = check(workflowOnly);
+    expect(rejected.status).toBe(1);
+    expect(rejected.stderr).toContain(
+      'Changes to .github/workflows/duxt-build.yml need a related change under packages/duxt/'
+    );
+    expect(check(withLayer).status).toBe(0);
+    expect(check(otherPackage).status).toBe(0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 it('plans from the event revisions, counting both sides of a rename and a deletion', () => {
   const root = mkdtempSync(join(tmpdir(), 'duxt-ci-diff-'));
