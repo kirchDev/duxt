@@ -1,0 +1,14 @@
+{"route":"/showcase","link":"/contributing/checks#no-such-heading","rule":"missing-hash"}
+{"route":"/showcase","link":"/contributing/no-such-page","rule":"no-error-response"}
+{"route":"/de-DE/showcase","link":"/contributing/checks#no-such-heading","rule":"missing-hash"}
+{"route":"/de-DE/showcase","link":"/contributing/no-such-page","rule":"no-error-response"}
+{"route":"/en-US/showcase","link":"/contributing/checks#no-such-heading","rule":"missing-hash"}
+{"route":"/en-US/showcase","link":"/contributing/no-such-page","rule":"no-error-response"}
+{"route":"/es-ES/showcase","link":"/contributing/checks#no-such-heading","rule":"missing-hash"}
+{"route":"/es-ES/showcase","link":"/contributing/no-such-page","rule":"no-error-response"}
+{"route":"/fr-FR/showcase","link":"/contributing/checks#no-such-heading","rule":"missing-hash"}
+{"route":"/fr-FR/showcase","link":"/contributing/no-such-page","rule":"no-error-response"}
+{"route":"/pt-BR/showcase","link":"/contributing/checks#no-such-heading","rule":"missing-hash"}
+{"route":"/pt-BR/showcase","link":"/contributing/no-such-page","rule":"no-error-response"}
+{"route":"/pt-PT/showcase","link":"/contributing/checks#no-such-heading","rule":"missing-hash"}
+{"route":"/pt-PT/showcase","link":"/contributing/no-such-page","rule":"no-error-response"}
