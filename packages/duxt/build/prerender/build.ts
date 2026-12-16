@@ -34,6 +34,7 @@ import {
   type PageInputPolicy,
   type PageInputs
 } from './inputs';
+import { readRegularFile } from './files';
 import { setupPrerenderHighlight } from './highlight';
 import {
   cacheSource,
@@ -679,11 +680,8 @@ function assembleParts(
       if (found.has(record.route))
         throw new Error(`Duplicate route in shard ${index}: ${record.route}`);
       found.add(record.route);
-      const src = join(directory, 'public', record.fileName);
-      if (
-        !lstatSync(src, { throwIfNoEntry: false })?.isFile() ||
-        hashBytes(readFileSync(src)) !== record.hash
-      )
+      const data = readRegularFile(join(directory, 'public', record.fileName));
+      if (!data || hashBytes(data) !== record.hash)
         throw new Error(
           `Missing or modified output in shard ${index}: ${record.fileName}`
         );
@@ -702,7 +700,9 @@ function assembleParts(
         throw new Error(`Overlapping output file ${record.fileName}`);
       paths.set(record.fileName, record.route);
       records.set(record.route, record);
-      copyOutput(src, join(publicDir, record.fileName));
+      const destination = join(publicDir, record.fileName);
+      mkdirSync(dirname(destination), { recursive: true });
+      writeFileSync(destination, data, { flag: 'wx' });
     }
     const supplied = new Set(publicFiles(join(directory, 'public')));
     for (const { fileName } of part.routes) supplied.delete(fileName);

@@ -4,7 +4,6 @@ import {
   copyFileSync,
   cpSync,
   existsSync,
-  lstatSync,
   readFileSync,
   readdirSync,
   rmSync,
@@ -13,6 +12,7 @@ import {
 import { join, relative, resolve } from 'node:path';
 import type { Nuxt } from '@nuxt/schema';
 import type { ContentManifest } from '../content/content-statements';
+import { readRegularFile } from './files';
 
 const excluded = new Set([
   'node_modules',
@@ -133,8 +133,8 @@ export function splitBuildId(
       const path = join(dir, file);
       if (skip.some((entry) => path === entry || path.startsWith(`${entry}/`)))
         continue;
-      if (lstatSync(path, { throwIfNoEntry: false })?.isFile())
-        add(`${label}/${file}`, readFileSync(path));
+      const data = readRegularFile(path);
+      if (data) add(`${label}/${file}`, data);
     }
   }
   const root =
