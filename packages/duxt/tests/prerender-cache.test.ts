@@ -9,8 +9,13 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import { setupSplitPrerender } from '../build/prerender/build';
 import {
+  assembleParts,
+  capturePart,
+  setupSplitPrerender
+} from '../build/prerender/build';
+import {
+  readPageAnalysis,
   samplePageCache,
   stagePageCache,
   takeCachedPages,
@@ -23,12 +28,467 @@ import {
 } from '../build/content/content-cache';
 import {
   hashBytes,
-  partitionRoutes,
+  planId,
+  planShards,
   type PrerenderFile,
   type PrerenderPlan
 } from '../build/prerender/plan';
+import {
+  assemble,
+  checkerSource,
+  planOf,
+  renderEverything,
+  renderWithCache,
+  type SitePage
+} from './fixtures/split-assembly';
+
+/** A validated cache generation of three pages in two groups, and its plan. */
+function cachedSite(root: string) {
+  const output = join(root, 'output');
+  const cache = join(root, 'cache');
+  const plan: PrerenderPlan = {
+    version: 1,
+    buildId: 'a'.repeat(64),
+    clientAssets: 'b'.repeat(64),
+    preset: 'cloudflare-module',
+    parts: 1,
+    routes: [
+      { path: '/first', owner: 1, group: 'en', input: 'c'.repeat(64) },
+      { path: '/second', owner: 1, group: 'en', input: 'd'.repeat(64) },
+      { path: '/de/guide', owner: 1, group: 'de', input: 'e'.repeat(64) }
+    ]
+  };
+  const files = plan.routes.map(({ path }): PrerenderFile => {
+    const fileName = path.slice(1) + '/index.html';
+    const file = join(output, 'public', fileName);
+    mkdirSync(dirname(file), { recursive: true });
+    const html = `<html>${path}</html>`;
+    writeFileSync(file, html);
+    return {
+      route: path,
+      fileName,
+      hash: hashBytes(html),
+      contentType: 'text/html',
+      assets: []
+    };
+  });
+  writePageCacheReceipt(output, plan, files);
+  return { output, cache, plan, files };
+}
+
+type AnalysisLine = [
+  route: string,
+  hash: string,
+  value: { links: { links: { link: string }[] } }
+];
+
+/**
+ * A validated generation of three pages in one group, made by the assembly
+ * itself: its receipt, its pages and the analysis of each.
+ */
+async function analysedGeneration(root: string) {
+  const pages: SitePage[] = [
+    {
+      path: '/source',
+      html: '<html><a href="/target">Target</a></html>',
+      group: 'en',
+      input: 'c'.repeat(64)
+    },
+    {
+      path: '/target',
+      html: '<html><h1 id="heading">Target</h1></html>',
+      group: 'en',
+      input: 'd'.repeat(64)
+    },
+    {
+      path: '/other',
+      html: '<html><a href="/source">Source</a></html>',
+      group: 'en',
+      input: 'e'.repeat(64)
+    }
+  ];
+  const plan = planOf(pages);
+  const shards = join(root, 'first-shards');
+  renderEverything(shards, plan, pages);
+  const result = join(root, 'first');
+  const { checked } = await assemble(root, result, plan, shards);
+  expect([...checked.values()].map(({ reused }) => reused)).toEqual([
+    false,
+    false,
+    false
+  ]);
+  const cache = join(root, 'cache');
+  stagePageCache(result, cache);
+  return { cache, pages };
+}
 
 describe('split prerender performance', () => {
+  it('counts the restore and verification of reused pages when it sizes the shards', () => {
+    const cached = Array.from(
+      { length: 1_000 },
+      (_, index) => `/cached/${index}`
+    );
+    const paths = [...cached, '/new'];
+    const reuse = new Set(cached);
+    const history = new Map([['/new', 30_000]]);
+    const auto = { parts: 'auto' } as const;
+    // 1,000 reused pages at 3 ms and one fresh page of 30 s: 33 s of work.
+    expect(
+      planShards(paths, { ...auto, minutesPerShard: 0.3 }, history, reuse).parts
+    ).toBe(2);
+    expect(
+      planShards(paths, { ...auto, minutesPerShard: 1 }, history, reuse).parts
+    ).toBe(1);
+    // Rendering eight routes at once, a route's cost is eight times the
+    // shard's own time: so is that of a reused page. 54 s of work.
+    expect(
+      planShards(paths, { ...auto, minutesPerShard: 0.6 }, history, reuse).parts
+    ).toBe(1);
+    expect(
+      planShards(paths, { ...auto, minutesPerShard: 0.6 }, history, reuse, 8)
+        .parts
+    ).toBe(2);
+    // By size a reused page is a hundredth of a page: 11 pages of work.
+    expect(
+      planShards(paths, { ...auto, pagesPerShard: 4 }, history, reuse).parts
+    ).toBe(3);
+    expect(
+      planShards(paths, { ...auto, pagesPerShard: 11 }, history, reuse).parts
+    ).toBe(1);
+    // A build that renders nothing still spreads what it must restore.
+    const allCached = planShards(
+      cached,
+      { ...auto, minutesPerShard: 0.02 },
+      new Map(),
+      reuse
+    );
+    expect(allCached.parts).toBe(3);
+    expect(new Set(allCached.routes.map(({ owner }) => owner))).toEqual(
+      new Set([1, 2, 3])
+    );
+    expect(
+      planShards(cached, { ...auto, maxParts: 2 }, new Map(), reuse).parts
+    ).toBe(1);
+  });
+
+  it('sizes the shards and owns every route, fresh or reused', () => {
+    const paths = ['/cached', '/sample', '/new', '/another'];
+    const history = new Map([
+      ['/cached', 600_000],
+      ['/sample', 90_000],
+      ['/another', 30_000]
+    ]);
+    const reuse = new Set(['/cached']);
+    const sizing = { parts: 'auto', minutesPerShard: 2 } as const;
+    expect(planShards(paths, sizing, history, reuse)).toEqual({
+      parts: 2,
+      routes: [
+        { path: '/cached', owner: 1 },
+        { path: '/sample', owner: 1, cost: 90_000 },
+        { path: '/new', owner: 2, cost: 90_000 },
+        { path: '/another', owner: 2, cost: 30_000 }
+      ]
+    });
+    expect(
+      planShards(paths, { parts: 'auto', pagesPerShard: 4 }, history, reuse)
+        .parts
+    ).toBe(1);
+    expect(
+      planShards(paths, { ...sizing, maxParts: 1 }, history, reuse).parts
+    ).toBe(1);
+    expect(
+      planShards(paths, { parts: 4, maxParts: 1 }, history, reuse).parts
+    ).toBe(4);
+    expect(
+      planShards(paths, { ...sizing, pagesPerShard: 2 }, new Map(), reuse).parts
+    ).toBe(2);
+    expect(planShards([], sizing, history, reuse).parts).toBe(1);
+  });
+
+  it('refers a shard to the pages it reuses and assembles their bytes from the page cache', () => {
+    const root = mkdtempSync(join(tmpdir(), 'duxt-page-reference-'));
+    const { output, cache, plan, files } = cachedSite(root);
+    try {
+      stagePageCache(output, cache);
+      samplePageCache(plan, cache, 'a completed workflow attempt');
+      const cached = takeCachedPages(plan, 1, cache);
+      const [reused] = [...cached.reuse.keys()];
+      const rendered = join(root, 'rendered');
+      const part = join(root, 'shards/1');
+      const fresh = files.filter(({ route }) => cached.sample.has(route));
+      for (const { fileName } of fresh) {
+        mkdirSync(dirname(join(rendered, fileName)), { recursive: true });
+        writeFileSync(
+          join(rendered, fileName),
+          readFileSync(join(output, 'public', fileName))
+        );
+      }
+      const records = capturePart(
+        plan,
+        1,
+        fresh.map(({ route, fileName, contentType }) => ({
+          route,
+          fileName: `/${fileName}`,
+          contentType,
+          duxtLinks: []
+        })),
+        rendered,
+        part,
+        cached,
+        cache
+      );
+      const reference = records.find(({ route }) => route === reused)!;
+      expect(reference).toMatchObject({ cache: 'hit', origin: 'cache' });
+      expect(records.filter(({ origin }) => origin).length).toBe(1);
+      expect(() =>
+        readFileSync(join(part, 'public', reference.fileName))
+      ).toThrow(/ENOENT/);
+      writeFileSync(
+        join(part, 'part.json'),
+        JSON.stringify({
+          version: 1,
+          plan: planId(plan),
+          part: 1,
+          clientAssets: plan.clientAssets,
+          routes: records
+        })
+      );
+
+      const shards = join(root, 'shards');
+      const assembled = join(root, 'assembled');
+      expect(
+        assembleParts(plan, shards, assembled, plan.clientAssets, cache).map(
+          ({ route }) => route
+        )
+      ).toEqual(['/de/guide', '/first', '/second']);
+      for (const { fileName, route } of files)
+        expect(readFileSync(join(assembled, fileName), 'utf8')).toBe(
+          `<html>${route}</html>`
+        );
+
+      expect(() =>
+        assembleParts(plan, shards, join(root, 'uncached'), plan.clientAssets)
+      ).toThrow(`needs the page cache: ${reference.fileName}`);
+      mkdirSync(dirname(join(part, 'public', reference.fileName)), {
+        recursive: true
+      });
+      writeFileSync(join(part, 'public', reference.fileName), 'stray', {
+        flag: 'wx'
+      });
+      expect(() =>
+        assembleParts(
+          plan,
+          shards,
+          join(root, 'stray'),
+          plan.clientAssets,
+          cache
+        )
+      ).toThrow(`Unrecorded shard output: ${reference.fileName}`);
+      rmSync(join(part, 'public', reference.fileName));
+      writeFileSync(join(cache, 'public', reference.fileName), 'changed');
+      expect(() =>
+        assembleParts(
+          plan,
+          shards,
+          join(root, 'modified'),
+          plan.clientAssets,
+          cache
+        )
+      ).toThrow(`Missing or modified output in shard 1: ${reference.fileName}`);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('plans reuse from a receipt alone and leaves the bytes to the shards', () => {
+    const root = mkdtempSync(join(tmpdir(), 'duxt-page-receipt-'));
+    const { output, cache, plan } = cachedSite(root);
+    try {
+      stagePageCache(output, cache);
+      const receipt = join(root, 'receipt');
+      mkdirSync(receipt);
+      writeFileSync(
+        join(receipt, '.duxt-page-cache.json'),
+        readFileSync(join(cache, '.duxt-page-cache.json'))
+      );
+      const planned = structuredClone(plan);
+      expect(samplePageCache(planned, receipt, 'seed').size).toBe(1);
+      expect(planned.routes.filter(({ sampleHash }) => sampleHash).length).toBe(
+        2
+      );
+      // The shard that owns the page still checks the bytes it restored.
+      expect(takeCachedPages(planned, 1, receipt).reuse.size).toBe(0);
+      expect(takeCachedPages(planned, 1, cache).reuse.size).toBe(1);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('hands a page analysis back only for the generation and the bytes it was made from', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'duxt-page-analysis-'));
+    try {
+      const { cache, pages } = await analysedGeneration(root);
+      const known = readPageAnalysis(planOf(pages), cache);
+      expect([...known.keys()].sort()).toEqual([
+        '/other',
+        '/source',
+        '/target'
+      ]);
+      expect(known.get('/source')).toEqual({
+        hash: hashBytes(pages[0]!.html),
+        value: {
+          links: {
+            title: '',
+            ids: [],
+            links: [{ role: '', link: '/target', textContent: 'Target' }]
+          }
+        }
+      });
+      expect(
+        readPageAnalysis({ ...planOf(pages), buildId: 'f'.repeat(64) }, cache)
+          .size
+      ).toBe(0);
+      expect(readPageAnalysis(planOf(pages), undefined).size).toBe(0);
+      expect(readPageAnalysis(planOf(pages), join(root, 'absent')).size).toBe(
+        0
+      );
+
+      // The page was edited: its analysis is the generation's own and intact,
+      // and still says nothing about the new bytes.
+      const edited = pages.map((page) =>
+        page.path === '/source'
+          ? {
+              ...page,
+              html: '<html><a href="/elsewhere">Elsewhere</a></html>',
+              input: hashBytes('edited source')
+            }
+          : page
+      );
+      const plan = planOf(edited);
+      const shards = join(root, 'edited-shards');
+      expect(
+        renderWithCache(root, shards, plan, edited, cache, ['/other']).rendered
+      ).toEqual(['/source', '/other']);
+      const { checked } = await assemble(
+        root,
+        join(root, 'edited'),
+        plan,
+        shards,
+        cache
+      );
+      expect(checked.get('/target')!.reused).toBe(true);
+      expect(checked.get('/source')).toEqual({
+        reused: false,
+        payload: {
+          title: '',
+          ids: [],
+          links: [{ role: '', link: '/elsewhere', textContent: 'Elsewhere' }]
+        }
+      });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    [
+      'a changed link',
+      (line: AnalysisLine) => {
+        line[2].links.links[0]!.link = '/targed';
+      }
+    ],
+    [
+      'an emptied link list',
+      (line: AnalysisLine) => {
+        line[2].links.links = [];
+      }
+    ]
+  ])(
+    'parses a reused page again when its stored analysis holds %s',
+    async (_name, damage) => {
+      const root = mkdtempSync(join(tmpdir(), 'duxt-page-analysis-'));
+      try {
+        const { cache, pages } = await analysedGeneration(root);
+        const receipt = readFileSync(join(cache, '.duxt-page-cache.json'));
+        const stored = join(cache, '.duxt-page-analysis.jsonl');
+        writeFileSync(
+          stored,
+          readFileSync(stored, 'utf8')
+            .split('\n')
+            .filter(Boolean)
+            .map((text) => {
+              const line = JSON.parse(text) as AnalysisLine;
+              if (line[0] === '/source') damage(line);
+              return `${JSON.stringify(line)}\n`;
+            })
+            .join('')
+        );
+
+        const plan = planOf(pages);
+        const shards = join(root, 'next-shards');
+        // The sample, every page and the receipt are as the generation left them.
+        expect(
+          renderWithCache(root, shards, plan, pages, cache, ['/other'])
+        ).toEqual({ reused: ['/source', '/target'], rendered: ['/other'] });
+        expect(readFileSync(join(cache, '.duxt-page-cache.json'))).toEqual(
+          receipt
+        );
+        const result = join(root, 'next');
+        const { checked } = await assemble(root, result, plan, shards, cache);
+        const target = { role: '', link: '/target', textContent: 'Target' };
+        expect(checked.get('/source')).toEqual({
+          reused: false,
+          payload: { title: '', ids: [], links: [target] }
+        });
+        expect(checked.get('/target')!.reused).toBe(true);
+        // The next generation stores what the parse found, not what it was handed.
+        stagePageCache(result, join(root, 'next-cache'));
+        expect(
+          readPageAnalysis(planOf(pages), join(root, 'next-cache')).get(
+            '/source'
+          )!.value
+        ).toEqual({ links: { title: '', ids: [], links: [target] } });
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    }
+  );
+
+  it('reuses the stored analysis of an unchanged page and nothing without a sample', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'duxt-page-analysis-'));
+    try {
+      // The fixture's checker hook is the installed one's, line for line.
+      expect(checkerSource).toContain('const known = ctx.duxtAnalysis;');
+      expect(checkerSource).toContain(
+        'linkMap[route] = known?.links ?? await extractPayload(ctx.contents);'
+      );
+      const { cache, pages } = await analysedGeneration(root);
+      const plan = planOf(pages);
+      const shards = join(root, 'next-shards');
+      renderWithCache(root, shards, plan, pages, cache, ['/other']);
+      const { checked, written } = await assemble(
+        root,
+        join(root, 'next'),
+        plan,
+        shards,
+        cache
+      );
+      expect(written).toEqual(['/other', '/source', '/target']);
+      expect(
+        [...checked].map(([route, { reused }]) => [route, reused]).sort()
+      ).toEqual([
+        ['/other', false],
+        ['/source', true],
+        ['/target', true]
+      ]);
+      expect(checked.get('/source')!.payload.links).toEqual([
+        { role: '', link: '/target', textContent: 'Target' }
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('carries a transform written before the first rendered page into the finished shard', async () => {
     const root = mkdtempSync(join(tmpdir(), 'duxt-transform-handoff-'));
     const result = join(root, 'result');
@@ -83,19 +543,23 @@ describe('split prerender performance', () => {
   it('keeps routes in order while moving the boundary after an expensive page', () => {
     const paths = ['/costly', '/a', '/b', '/c'];
     expect(
-      partitionRoutes(paths, 2, new Map()).map(({ owner }) => owner)
+      planShards(paths, { parts: 2 }, new Map(), new Set()).routes.map(
+        ({ owner }) => owner
+      )
     ).toEqual([1, 1, 2, 2]);
     const measured = new Map([
       ['/costly', 90],
       ['/a', 30],
       ['/b', 30]
     ]);
-    expect(partitionRoutes(paths, 2, measured)).toEqual([
-      { path: '/costly', owner: 1, cost: 90 },
-      { path: '/a', owner: 2, cost: 30 },
-      { path: '/b', owner: 2, cost: 30 },
-      { path: '/c', owner: 2, cost: 30 }
-    ]);
+    expect(planShards(paths, { parts: 2 }, measured, new Set()).routes).toEqual(
+      [
+        { path: '/costly', owner: 1, cost: 90 },
+        { path: '/a', owner: 2, cost: 30 },
+        { path: '/b', owner: 2, cost: 30 },
+        { path: '/c', owner: 2, cost: 30 }
+      ]
+    );
   });
 
   it('restores a parse snapshot with committed WAL data, and skips unreadable cache input', () => {
@@ -192,9 +656,15 @@ describe('split prerender performance', () => {
       reused.input = hashBytes('edited page input');
       expect(takeCachedPages(plan, 1, cache).reuse.size).toBe(0);
       writeFileSync(join(cache, 'public/de/guide/index.html'), 'corrupt');
-      expect(takeCachedPages(plan, 1, cache).sample.has('/de/guide')).toBe(
-        false
+      const afterCacheLoss = takeCachedPages(plan, 1, cache);
+      expect(afterCacheLoss.reuse.has('/de/guide')).toBe(false);
+      expect(afterCacheLoss.sample.get('/de/guide')).toBe(
+        sample.get('/de/guide')
       );
+      expect(takeCachedPages(plan, 1).sample).toEqual(sample);
+      expect(() =>
+        verifyCachedSamples(afterCacheLoss.sample, current, marker)
+      ).toThrow('fresh output for /de/guide');
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

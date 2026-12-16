@@ -43,6 +43,8 @@ interface Step {
   name?: string;
   run?: string;
   id?: string;
+  background?: boolean;
+  wait?: string;
   with?: Record<string, string | number | boolean>;
   env?: Record<string, string>;
 }
@@ -254,17 +256,68 @@ describe('deploy publication', () => {
     );
     expect(assemble).toBeGreaterThanOrEqual(0);
     expect(upload).toBeGreaterThan(assemble);
-    const validation = workflow.jobs.validate!;
-    expect(validation.needs).toEqual(['resolve', 'build']);
-    const validate = validation.steps.findIndex(
-      (step) => step.id === 'validate'
-    );
-    const save = validation.steps.findIndex(
+    expect(workflow.jobs.validate).toBeUndefined();
+    const validate = steps.findIndex((step) => step.id === 'validate');
+    const save = steps.findIndex(
       (step) => step.name === 'Save validated rendered pages'
     );
-    expect(validation.steps[validate]?.run).toContain('check:routes');
-    expect(validation.steps[validate]?.run).toContain('check:seo:static');
+    expect(steps[validate]?.if).toBe("env.DUXT_WWW == 'true'");
+    expect(steps[validate]?.run).toContain('check:routes');
+    expect(steps[validate]?.run).toContain('check:seo:static --split');
+    expect(steps[validate]?.run).toContain('check:links');
+    for (const check of ['routes', 'seo', 'links'])
+      expect(steps[validate]?.run).toContain(`wait "$${check}" || status=1`);
+    expect(validate).toBeGreaterThan(assemble);
     expect(save).toBeGreaterThan(validate);
+    expect(upload).toBeGreaterThan(save);
+    const staged = steps.findIndex((step) =>
+      step.run?.includes('stage-page-cache.ts')
+    );
+    expect(staged).toBeGreaterThan(validate);
+    expect(save).toBeGreaterThan(staged);
+  });
+
+  it('carries the OG witness into the next generation as the prune left it', () => {
+    const steps = assembly().steps;
+    const prune = steps.findIndex(
+      (step) => step.uses === './.github/actions/save-deploy-og-cache'
+    );
+    const attach = steps.findIndex((step) =>
+      step.run?.includes('.output/.duxt-og-witness.jsonl')
+    );
+    expect(prune).toBeGreaterThanOrEqual(0);
+    expect(attach).toBeGreaterThan(prune);
+    expect(steps[attach]?.run).toBe(
+      'cp "$RUNNER_TEMP/www-og-usage.jsonl" "$SITE/.output/.duxt-og-witness.jsonl"'
+    );
+    expect(
+      readFileSync(
+        new URL(
+          '../../../.github/actions/save-deploy-og-cache/action.yml',
+          import.meta.url
+        ),
+        'utf8'
+      )
+    ).toContain(
+      'deploy-og-cache.ts apps/www "$RUNNER_TEMP/www-og-usage.jsonl"'
+    );
+  });
+
+  it('withholds a baseline finding only in a measurement, after the upload', () => {
+    const steps = assembly().steps;
+    const control = steps.findIndex((step) =>
+      step.run?.includes('check:links --withhold-reused')
+    );
+    const upload = steps.findIndex((step) =>
+      step.uses?.startsWith('actions/upload-artifact@')
+    );
+    expect(steps[control]?.if).toBe(
+      "env.DUXT_WWW == 'true' && github.event.inputs.measure == 'true'"
+    );
+    expect(control).toBeGreaterThan(upload);
+    expect(
+      steps.filter((step) => step.run?.includes('check:links'))
+    ).toHaveLength(2);
   });
 
   it('round-trips the Worker and a hidden public file through one archive', () => {
@@ -363,12 +416,7 @@ describe('deploy publication', () => {
   });
 
   it('publishes nothing unless the build it belongs to succeeded', () => {
-    expect(publish().needs).toEqual([
-      'resolve',
-      'build',
-      'validate',
-      'publish-demo'
-    ]);
+    expect(publish().needs).toEqual(['resolve', 'build', 'publish-demo']);
     expect(workflow.jobs['publish-demo']?.needs).toBe('build-demo');
     const deployment = publish().steps.find((step) => step.id === 'publish');
     expect(deployment?.uses).toBe(
@@ -382,7 +430,7 @@ describe('deploy publication', () => {
 
   it('lets www reach its cutover check after an unsuccessful demo deploy', () => {
     expect(publish().if?.trim()).toBe(
-      "${{ !cancelled() && !inputs.measure && needs.validate.result == 'success' }}"
+      "${{ !cancelled() && !inputs.measure && needs.build.result == 'success' }}"
     );
   });
 
@@ -422,9 +470,19 @@ describe('deploy OG image cache', () => {
     const save = steps.find((step) => step.name === 'Save pruned OG images');
 
     expect(restore).toBeDefined();
+    // The assembly renders no image. It restores the cache only for the
+    // images behind pages that no shard carried.
     expect(
-      steps.some((step) => step.uses?.startsWith('actions/cache/restore@'))
-    ).toBe(false);
+      steps
+        .filter(
+          (step) =>
+            step.uses?.startsWith('actions/cache/restore@') &&
+            step.with?.path === restore?.with?.path
+        )
+        .map((step) => step.if)
+    ).toEqual([
+      "env.DUXT_WWW == 'true' && needs.inventory.outputs.page-cache-key != ''"
+    ]);
     expect(save?.if).toContain("steps.assemble.outcome == 'success'");
     expect(save?.with).toEqual({
       key: '${{ steps.og.outputs.key }}',
@@ -433,6 +491,152 @@ describe('deploy OG image cache', () => {
     expect(steps.indexOf(save!)).toBeGreaterThan(
       steps.findIndex((step) => step.id === 'assemble')
     );
+  });
+});
+
+describe('deploy page cache', () => {
+  const pages = '${{ runner.temp }}/duxt-pages';
+  const receipt = `${pages}/.duxt-page-cache.json`;
+  const generation =
+    'duxt-pages-v1-${{ github.run_id }}-${{ github.run_attempt }}';
+  const restores = (job: Job) =>
+    job.steps.filter((step) => step.uses?.startsWith('actions/cache/restore@'));
+
+  it('plans from the receipt of a generation without downloading its pages', () => {
+    const steps = split.jobs.inventory!.steps;
+    const found = steps.find((step) => step.id === 'pages');
+    expect(found?.with).toEqual({
+      path: pages,
+      key: generation,
+      'restore-keys': 'duxt-pages-v1-',
+      'lookup-only': true
+    });
+    const selected = steps.find((step) => step.id === 'receipt');
+    expect(selected?.if).toBe("steps.reuse.outputs.key != ''");
+    expect(selected?.with).toEqual({
+      path: receipt,
+      key: 'receipt-${{ steps.reuse.outputs.key }}'
+    });
+    // Only a generation saved without a receipt is downloaded for it.
+    expect(
+      restores(split.jobs.inventory!)
+        .filter(
+          (step) => step.with?.path === pages && !step.with['lookup-only']
+        )
+        .map((step) => [step.if, step.with?.key])
+    ).toEqual([
+      [
+        "steps.reuse.outputs.key != '' && steps.receipt.outputs.cache-hit != 'true'",
+        '${{ steps.reuse.outputs.key }}'
+      ]
+    ]);
+    expect(steps.find((step) => step.id === 'plan')?.env).toMatchObject({
+      DUXT_PRERENDER_PAGE_CACHE:
+        "${{ steps.reuse.outputs.key != '' && format('{0}/duxt-pages', runner.temp) || '' }}"
+    });
+  });
+
+  it('gives the shards and the assembly the one generation the inventory selected', () => {
+    const cache =
+      "${{ steps.pages.outputs.cache-hit == 'true' && format('{0}/duxt-pages', runner.temp) || '' }}";
+    for (const [job, command] of [
+      [split.jobs.render!, 'duxt prerender render'],
+      [assembly(), 'duxt prerender assemble']
+    ] as const) {
+      const restored = restores(job).filter(
+        (step) => step.with?.path === pages
+      );
+      expect(restored.map((step) => [step.id, step.if, step.with])).toEqual([
+        [
+          'pages',
+          "needs.inventory.outputs.page-cache-key != ''",
+          { path: pages, key: '${{ needs.inventory.outputs.page-cache-key }}' }
+        ]
+      ]);
+      const run = job.steps.findIndex((step) => step.run?.includes(command));
+      expect(job.steps[run]?.env?.DUXT_PRERENDER_PAGE_CACHE).toBe(cache);
+      // The restore overlaps the job's setup. Whatever reads the pages or
+      // the outcome of the restore comes after the wait for it.
+      const started = job.steps.indexOf(restored[0]!);
+      const waited = job.steps.findIndex((step) => step.wait === 'pages');
+      expect(restored[0]?.background).toBe(true);
+      expect(started).toBeLessThan(
+        job.steps.findIndex((step) =>
+          step.uses?.startsWith('actions/checkout@')
+        )
+      );
+      expect(waited).toBeGreaterThan(started);
+      const readers = job.steps.flatMap((step, index) =>
+        JSON.stringify(step).includes('duxt-pages') ||
+        JSON.stringify(step).includes('steps.pages.')
+          ? [index]
+          : []
+      );
+      expect(readers.filter((index) => index !== started)).not.toEqual([]);
+      for (const index of readers)
+        if (index !== started) expect(index).toBeGreaterThan(waited);
+    }
+  });
+
+  it('fetches the inventory and the OG images of the assembly while other steps run', () => {
+    const steps = assembly().steps;
+    const readers = (id: string, marks: string[]) => {
+      const started = steps.findIndex((step) => step.id === id);
+      const waited = steps.findIndex((step) => step.wait === id);
+      expect(steps[started]?.background).toBe(true);
+      expect(waited).toBeGreaterThan(started);
+      const reading = steps.flatMap((step, index) =>
+        index !== started &&
+        marks.some((mark) => JSON.stringify(step).includes(mark))
+          ? [index]
+          : []
+      );
+      expect(reading).not.toEqual([]);
+      for (const index of reading) expect(index).toBeGreaterThan(waited);
+      return { started, waited };
+    };
+    const plan = readers('plan', ['inventory.tar.zst', 'RUNNER_TEMP/plan']);
+    const images = readers('images', ['og-image', 'steps.og.outputs.path']);
+    expect(steps[plan.started]?.with).toEqual({
+      name: '${{ needs.inventory.outputs.artifact }}',
+      path: '${{ runner.temp }}'
+    });
+    // The download needs nothing of the checkout; the restore needs its key.
+    expect(plan.started).toBeLessThan(
+      steps.findIndex((step) => step.uses?.startsWith('actions/checkout@'))
+    );
+    expect(images.started).toBeGreaterThan(
+      steps.findIndex((step) => step.id === 'og')
+    );
+    expect(images.started).toBeLessThan(plan.waited);
+    expect(images.waited).toBeLessThan(
+      steps.findIndex((step) => step.run?.includes('duxt prerender assemble'))
+    );
+  });
+
+  it('saves a new generation, receipt first, in place of the one it restored', () => {
+    const steps = assembly().steps;
+    const stage = steps.findIndex((step) => step.id === 'cache');
+    const saved = steps
+      .filter((step) => step.uses?.startsWith('actions/cache/save@'))
+      .filter((step) => String(step.with?.path).startsWith(pages));
+    expect(saved.map((step) => [step.if, step.with])).toEqual([
+      [
+        "steps.cache.outcome == 'success'",
+        { path: receipt, key: `receipt-${generation}` }
+      ],
+      ["steps.cache.outcome == 'success'", { path: pages, key: generation }]
+    ]);
+    expect(steps.indexOf(saved[0]!)).toBeGreaterThan(stage);
+    expect(stage).toBeGreaterThan(
+      steps.findIndex((step) => step.id === 'validate')
+    );
+    const run = steps[stage]!.run!;
+    const aside = run.indexOf(
+      'mv "$RUNNER_TEMP/duxt-pages" "$RUNNER_TEMP/duxt-pages-restored"'
+    );
+    expect(aside).toBeGreaterThanOrEqual(0);
+    expect(run.indexOf('stage-page-cache.ts')).toBeGreaterThan(aside);
   });
 });
 
@@ -460,22 +664,20 @@ describe('deploy source ref', () => {
         steps.findIndex((step) => step.run?.includes('pnpm install'))
       ).toBeGreaterThan(checkout + 1);
     }
-    const deploySelections = ['validate', 'publish', 'publish-demo'].map(
-      (job) => {
-        const steps = workflow.jobs[job]!.steps;
-        const checkout = steps.findIndex((step) =>
-          step.uses?.startsWith('actions/checkout@')
-        );
-        expect(steps[checkout]?.with?.ref).toBe(
-          "${{ (inputs.measure || github.event_name == 'push') && github.sha || 'refs/heads/main' }}"
-        );
-        expect(steps[checkout]?.with?.['persist-credentials']).toBe(false);
-        const selection = steps[checkout + 1];
-        if (!selection?.run) throw new Error(`Missing ${job} source selection`);
-        expect(steps[checkout + 2]?.uses).toMatch(/^pnpm\/action-setup@/);
-        return selection.run;
-      }
-    );
+    const deploySelections = ['publish', 'publish-demo'].map((job) => {
+      const steps = workflow.jobs[job]!.steps;
+      const checkout = steps.findIndex((step) =>
+        step.uses?.startsWith('actions/checkout@')
+      );
+      expect(steps[checkout]?.with?.ref).toBe(
+        "${{ (inputs.measure || github.event_name == 'push') && github.sha || 'refs/heads/main' }}"
+      );
+      expect(steps[checkout]?.with?.['persist-credentials']).toBe(false);
+      const selection = steps[checkout + 1];
+      if (!selection?.run) throw new Error(`Missing ${job} source selection`);
+      expect(steps[checkout + 2]?.uses).toMatch(/^pnpm\/action-setup@/);
+      return selection.run;
+    });
 
     const root = mkdtempSync(join(tmpdir(), 'deploy-source-'));
     const git = (...args: string[]) =>
@@ -552,7 +754,11 @@ describe('deploy source ref', () => {
     expect(workflow.jobs['build-demo']?.if).toContain('!inputs.measure');
     expect(split.jobs.baseline).toBeUndefined();
     expect(split.jobs.compare).toBeUndefined();
-    expect(build().with?.parts).toBe(12);
+    expect(build().with?.parts).toBeUndefined();
+    expect(build().with?.['max-parts']).toBe('12');
+    expect(split.on.workflow_call).toMatchObject({
+      inputs: { parts: { type: 'string', default: 'auto' } }
+    });
   });
 });
 

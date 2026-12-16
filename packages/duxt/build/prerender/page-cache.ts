@@ -1,10 +1,15 @@
 import {
+  closeSync,
   copyFileSync,
   linkSync,
   lstatSync,
   mkdirSync,
+  openSync,
   readFileSync,
-  writeFileSync
+  renameSync,
+  rmSync,
+  writeFileSync,
+  writeSync
 } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { z } from 'zod';
@@ -21,6 +26,7 @@ export const generatedAsset = (path: string) =>
   /^\/(?:_og\/(?:s|d)\/|_ipx\/|_i18n\/|__nuxt_island\/)/.test(path);
 
 const manifestName = '.duxt-page-cache.json';
+const analysisName = '.duxt-page-analysis.jsonl';
 const digest = z.string().regex(/^[0-9a-f]{64}$/);
 const receiptSchema = z.object({
   version: z.literal(1),
@@ -30,13 +36,23 @@ const receiptSchema = z.object({
     z.object({
       page: z.string(),
       input: digest,
-      files: z.array(prerenderFileSchema)
+      files: z.array(prerenderFileSchema),
+      // The hash of the line that holds this page's analysis.
+      analysis: digest.optional()
     })
   )
 });
 
 type Receipt = z.infer<typeof receiptSchema>;
 type Page = Receipt['entries'][number];
+
+/** What the build's own hooks derived from one page, by the hook's name for it. */
+export type PageAnalysis = Record<string, unknown>;
+const analysisSchema = z.tuple([
+  z.string(),
+  digest,
+  z.record(z.string(), z.unknown())
+]);
 
 function readReceipt(root: string) {
   return receiptSchema.parse(
@@ -76,7 +92,7 @@ export function cacheSource(root: string, file: string) {
 function cachedPage(
   route: PrerenderPlan['routes'][number],
   entries: ReadonlyMap<string, Page>,
-  directory: string
+  matches?: (file: PrerenderFile) => boolean
 ) {
   const entry = entries.get(route.path);
   if (!route.input || entry?.input !== route.input) return;
@@ -94,36 +110,61 @@ function cachedPage(
     )
   )
     return;
-  try {
-    for (const file of entry.files) {
-      const source = cacheSource(directory, file.fileName);
-      if (!source || hashBytes(readFileSync(source)) !== file.hash) return;
-    }
-  } catch {
-    return;
-  }
-  return entry.files;
+  if (!matches || entry.files.every(matches)) return entry.files;
 }
 
+function cacheFileHashes(directory: string) {
+  const hashes = new Map<string, string | undefined>();
+  return ({ fileName, hash }: PrerenderFile) => {
+    if (!hashes.has(fileName)) {
+      try {
+        const source = cacheSource(directory, fileName);
+        hashes.set(fileName, source && hashBytes(readFileSync(source)));
+      } catch {
+        hashes.set(fileName, undefined);
+      }
+    }
+    return hashes.get(fileName) === hash;
+  };
+}
+
+/**
+ * Plans from what the generation recorded, without its files: the shard that
+ * owns a page restores the bytes, verifies them and renders the page on a miss.
+ */
 export function samplePageCache(
   plan: PrerenderPlan,
   directory: string,
   seed: string
 ) {
   const entries = readPageCache(plan, directory);
+  const reuse = new Set<string>();
   const samples = new Map<
     string,
-    { route: PrerenderPlan['routes'][number]; score: string }
+    {
+      route: PrerenderPlan['routes'][number];
+      score: string;
+      files: PrerenderFile[];
+    }
   >();
   for (const route of plan.routes) {
-    if (route.group === undefined || !cachedPage(route, entries, directory))
-      continue;
+    const { group } = route;
+    const files = group === undefined ? undefined : cachedPage(route, entries);
+    route.reuse = Boolean(files);
+    if (group === undefined || !files) continue;
+    reuse.add(route.path);
     const score = hashBytes(JSON.stringify([seed, route.path]));
-    const previous = samples.get(route.group);
+    const previous = samples.get(group);
     if (!previous || score < previous.score)
-      samples.set(route.group, { route, score });
+      samples.set(group, { route, score, files });
   }
-  for (const { route } of samples.values()) route.sample = true;
+  for (const { route, files } of samples.values()) {
+    route.sample = true;
+    route.sampleHash = pageHash(files);
+    route.reuse = false;
+    reuse.delete(route.path);
+  }
+  return reuse;
 }
 
 export function takeCachedPages(
@@ -132,42 +173,53 @@ export function takeCachedPages(
   directory?: string
 ) {
   const reuse = new Map<string, PrerenderFile[]>();
-  const sample = new Map<string, PrerenderFile[]>();
-  if (directory) {
-    const entries = readPageCache(plan, directory);
-    for (const route of plan.routes) {
-      if (route.owner !== part) continue;
-      const files = cachedPage(route, entries, directory);
-      if (files) (route.sample ? sample : reuse).set(route.path, files);
+  const sample = new Map<string, string>();
+  const entries = directory && readPageCache(plan, directory);
+  const matches = directory && cacheFileHashes(directory);
+  for (const route of plan.routes) {
+    if (route.owner !== part) continue;
+    if (route.sampleHash) sample.set(route.path, route.sampleHash);
+    else if (entries && matches && route.reuse !== false) {
+      const files = cachedPage(route, entries, matches);
+      if (!files) continue;
+      if (route.sample) sample.set(route.path, pageHash(files));
+      else reuse.set(route.path, files);
     }
   }
   return { reuse, sample };
 }
 
 export function verifyCachedSamples(
-  samples: ReadonlyMap<string, PrerenderFile[]>,
+  samples: ReadonlyMap<string, string>,
   fresh: ReadonlyMap<string, PrerenderFile>,
   rejectFile: string | undefined
 ) {
   for (const [page, expected] of samples) {
     const actual = pageFiles(page, fresh);
-    if (
-      actual?.length !== expected.length ||
-      expected.some(({ route, fileName, hash, contentType }) => {
-        const match = actual.find((file) => file.route === route);
-        return (
-          match?.fileName !== fileName ||
-          match.hash !== hash ||
-          match.contentType !== contentType
-        );
-      })
-    ) {
+    if (!actual || pageHash(actual) !== expected) {
       if (rejectFile) writeFileSync(rejectFile, `${page}\n`);
       throw new Error(
         `Rendered page cache differs from fresh output for ${page}`
       );
     }
   }
+}
+
+function pageHash(files: PrerenderFile[]) {
+  return hashBytes(
+    JSON.stringify(
+      files
+        .toSorted((a, b) =>
+          a.route < b.route ? -1 : Number(a.route > b.route)
+        )
+        .map(({ route, fileName, hash, contentType }) => [
+          route,
+          fileName,
+          hash,
+          contentType
+        ])
+    )
+  );
 }
 
 function pageFiles(path: string, records: ReadonlyMap<string, PrerenderFile>) {
@@ -189,14 +241,21 @@ function pageFiles(path: string, records: ReadonlyMap<string, PrerenderFile>) {
 export function writePageCacheReceipt(
   output: string,
   plan: PrerenderPlan,
-  files: PrerenderFile[]
+  files: PrerenderFile[],
+  analysis?: ReadonlyMap<string, string>
 ) {
   const records = new Map(files.map((file) => [file.route, file]));
   const entries: Page[] = [];
   for (const { path, input } of plan.routes) {
     if (!input) continue;
     const files = pageFiles(path, records);
-    if (files) entries.push({ page: path, input, files });
+    if (files)
+      entries.push({
+        page: path,
+        input,
+        files: files.map(({ origin: _origin, ...file }) => file),
+        ...(analysis?.has(path) && { analysis: analysis.get(path) })
+      });
   }
   writeFileSync(
     join(output, manifestName),
@@ -207,6 +266,66 @@ export function writePageCacheReceipt(
       entries
     } satisfies Receipt)
   );
+}
+
+/**
+ * The analysis of each page in the generation `plan` may reuse, by route. A
+ * line counts only while it is, byte for byte, the one the generation's
+ * receipt names for its page: any other costs that page a parse. It then holds
+ * for the page only while the page's bytes are the ones it names.
+ */
+export function readPageAnalysis(
+  plan: PrerenderPlan,
+  directory: string | undefined
+) {
+  const known = new Map<string, { hash: string; value: PageAnalysis }>();
+  const entries = readPageCache(plan, directory);
+  if (!directory || !entries.size) return known;
+  const recorded = new Set<string>();
+  for (const { analysis } of entries.values())
+    if (analysis) recorded.add(analysis);
+  let data: Buffer;
+  try {
+    data = readFileSync(join(directory, analysisName));
+  } catch {
+    return known;
+  }
+  // One line a page: the whole file can exceed the longest string.
+  for (let start = 0, end; (end = data.indexOf(10, start)) >= 0;) {
+    const line = data.subarray(start, end);
+    start = end + 1;
+    const lineHash = hashBytes(line);
+    if (!recorded.has(lineHash)) continue;
+    try {
+      const [route, hash, value] = analysisSchema.parse(
+        JSON.parse(line.toString('utf8'))
+      );
+      if (entries.get(route)?.analysis === lineHash)
+        known.set(route, { hash, value });
+    } catch {
+      // An analysis only saves work: an unreadable line leaves its page to a parse.
+    }
+  }
+  return known;
+}
+
+/** Writes one line a page and returns the hash of each, for the receipt. */
+export function writePageAnalysis(
+  output: string,
+  pages: Iterable<[route: string, hash: string, value: PageAnalysis]>
+) {
+  const lines = new Map<string, string>();
+  const file = openSync(join(output, analysisName), 'w');
+  try {
+    for (const page of pages) {
+      const line = JSON.stringify(page);
+      writeSync(file, `${line}\n`);
+      lines.set(page[0], hashBytes(line));
+    }
+  } finally {
+    closeSync(file);
+  }
+  return lines;
 }
 
 export function stagePageCache(output: string, destination: string) {
@@ -231,4 +350,14 @@ export function stagePageCache(output: string, destination: string) {
     }
   }
   writeFileSync(join(destination, manifestName), JSON.stringify(receipt));
+  // The analysis belongs to the cache alone: it leaves the deployed output.
+  const analysis = join(output, analysisName);
+  if (!lstatSync(analysis, { throwIfNoEntry: false })?.isFile()) return;
+  try {
+    renameSync(analysis, join(destination, analysisName));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EXDEV') throw error;
+    copyFileSync(analysis, join(destination, analysisName));
+    rmSync(analysis);
+  }
 }

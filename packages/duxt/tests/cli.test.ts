@@ -154,6 +154,31 @@ describe('duxt report', () => {
  * documentation is wrong, the other says the command line is.
  */
 describe('an invocation that cannot be understood', () => {
+  it('accepts automatic inventory sizing with an explicit page target', async () => {
+    const requests: unknown[] = [];
+    const result = await runDuxtCli(
+      [
+        'prerender',
+        'inventory',
+        '--plan',
+        'plan',
+        '--parts',
+        'auto',
+        '--pages-per-shard',
+        '50'
+      ],
+      never,
+      undefined,
+      async (request) => {
+        requests.push(request);
+      }
+    );
+    expect(result).toMatchObject({ exitCode: 0 });
+    expect(requests).toEqual([
+      { operation: 'inventory', plan: 'plan', parts: 'auto', pagesPerShard: 50 }
+    ]);
+  });
+
   it('rejects a missing prerender inventory before trying to build a site', async () => {
     const result = runDuxtCli(
       [

@@ -53,6 +53,7 @@ function report() {
     Date.parse(job.completed_at) - Date.parse(job.started_at);
   const started = Number(process.env.INVENTORY_STARTED);
   const finished = Number(process.env.ASSEMBLY_FINISHED);
+  const shipped = Number(process.env.ASSEMBLY_SHIPPED);
   const assemblyStarted = Number(process.env.ASSEMBLY_STARTED);
   const inventory = byName('Prepare inventory');
   const renders = values.map(({ part }) => byName(`Render shard ${part}`));
@@ -81,7 +82,7 @@ function report() {
   const consumed =
     duration(inventory) +
     renders.reduce((total, job) => total + duration(job), 0) +
-    finished -
+    shipped -
     Number(process.env.ASSEMBLY_RUNNER);
 
   console.log('## Split prerender');
@@ -92,6 +93,7 @@ function report() {
   console.log(
     `- Inventory and packing took ${seconds(Number(process.env.INVENTORY_SHIPPED) - started - uploadMs(inventory))}, plus ${seconds(uploadMs(inventory))} to upload.`
   );
+  console.log(`- Whole inventory job: ${seconds(duration(inventory))}.`);
   console.log(
     `- Slowest render was shard ${slowest.part} at ${seconds(slowest.end - slowest.start)}.`
   );
@@ -107,7 +109,10 @@ function report() {
     `- Assembly runner downloads and unpacking took ${seconds(assemblyStarted - Number(process.env.ASSEMBLY_DOWNLOAD))}. Assembly took ${seconds(finished - assemblyStarted)}.`
   );
   console.log(
-    `- Inventory through assembly took ${seconds(finished - started)} and used ${(consumed / 60_000).toFixed(1)} runner minutes.`
+    `- Consolidated assembly through upload: ${seconds(shipped - Number(process.env.ASSEMBLY_RUNNER))}. Routes: ${seconds(Number(process.env.ROUTES_MS))}. Static SEO and payload headers: ${seconds(Number(process.env.SEO_MS))}. Links against the baseline: ${seconds(Number(process.env.LINKS_MS))}. Archive packing: ${seconds(Number(process.env.PACK_MS))}.`
+  );
+  console.log(
+    `- Inventory runner start through assembly upload: ${seconds(shipped - Number(process.env.INVENTORY_RUNNER))}. About ${(consumed / 60_000).toFixed(1)} runner minutes.`
   );
   console.log(
     `- Page cache: ${hitCount} reused, ${samples.length} compared byte for byte. Generation \`${process.env.PAGE_CACHE_KEY || 'none'}\`, seed \`${process.env.PAGE_CACHE_SEED}\`.`

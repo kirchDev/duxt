@@ -334,7 +334,12 @@ export default defineNuxtConfig({
         }
       }
     : {}),
-  ...(determinismDir ? { linkChecker: { runOnBuild: false } } : {}),
+  linkChecker: {
+    // What the deploy holds against `link-baseline.jsonl`. Kept out of
+    // `.output`, which is published as it stands.
+    report: { json: true, storage: '.cache/link-checker' },
+    ...(determinismDir ? { runOnBuild: false } : {})
+  },
 
   // By name, not by path: this is what a consumer writes, so the package's
   // exports map and files allowlist are exercised by the development site.

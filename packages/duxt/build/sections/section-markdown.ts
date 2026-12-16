@@ -26,7 +26,7 @@ export function urlSegment(value: string, fallback = ''): string {
     value
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '') || fallback
+      .replace(/^-|-$/g, '') || fallback
   );
 }
 
@@ -54,14 +54,31 @@ export function firstLine(value?: string): string | undefined {
 
 /** Inline Markdown, as the text it renders to. */
 function plain(value: string): string {
-  return (
-    value
-      // An image before a link: `![alt](src)` is a link with a `!` in front, and
-      // taking the link first would leave the `!` behind.
-      .replaceAll(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
-      .replaceAll(/\[([^\]]*)\]\([^)]*\)/g, '$1')
-      .replaceAll(/`([^`]*)`/g, '$1')
-      .replaceAll(/(\*\*|__)(.+?)\1/g, '$2')
-      .replaceAll(/(\*|_)(.+?)\1/g, '$2')
-  );
+  return linkLabels(linkLabels(value, '!['), '[')
+    .replaceAll(/`([^`]*)`/g, '$1')
+    .replaceAll(/(\*\*|__)(.+?)\1/g, '$2')
+    .replaceAll(/(\*|_)(.+?)\1/g, '$2');
+}
+
+function linkLabels(value: string, opener: '![' | '[') {
+  const parts: string[] = [];
+  let written = 0;
+  let bracket = -1;
+  for (
+    let start = value.indexOf(opener);
+    start !== -1;
+    start = value.indexOf(opener, start + opener.length)
+  ) {
+    const label = start + opener.length;
+    if (bracket < label) bracket = value.indexOf(']', label);
+    if (bracket === -1) break;
+    if (value[bracket + 1] !== '(') continue;
+    const end = value.indexOf(')', bracket + 2);
+    if (end === -1) break;
+    parts.push(value.slice(written, start), value.slice(label, bracket));
+    written = end + 1;
+    start = written - opener.length;
+  }
+  parts.push(value.slice(written));
+  return parts.join('');
 }

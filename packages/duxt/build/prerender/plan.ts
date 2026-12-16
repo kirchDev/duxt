@@ -42,7 +42,9 @@ const planSchema = z.object({
       cost: count.optional(),
       group: z.string().optional(),
       input: digest.optional(),
-      sample: z.boolean().optional()
+      sample: z.boolean().optional(),
+      sampleHash: digest.optional(),
+      reuse: z.boolean().optional()
     })
   )
 });
@@ -54,7 +56,9 @@ export const prerenderFileSchema = z.object({
   hash: digest,
   renderMs: count.optional(),
   assets: z.array(route).optional(),
-  cache: z.enum(['hit', 'sample']).optional()
+  cache: z.enum(['hit', 'sample']).optional(),
+  // The shard left these bytes in the page cache instead of carrying them.
+  origin: z.literal('cache').optional()
 });
 
 const partSchema = z.object({
@@ -75,23 +79,30 @@ export function hashBytes(value: string | Buffer) {
 
 export const planId = (plan: PrerenderPlan) => hashBytes(JSON.stringify(plan));
 
-export function partitionRoutes(
+function estimatedCosts(
   paths: readonly string[],
-  parts: number,
   history: ReadonlyMap<string, number>
-): PrerenderPlan['routes'] {
+) {
   const measured = paths
     .map((path) => history.get(path))
     .filter((cost): cost is number => cost !== undefined)
     .sort((a, b) => a - b);
   const estimate = measured[Math.floor(measured.length / 2)];
-  if (estimate === undefined)
+  if (estimate !== undefined)
+    return paths.map((path) => history.get(path) ?? estimate);
+}
+
+function partitionRoutes(
+  paths: readonly string[],
+  parts: number,
+  costs?: readonly number[]
+): PrerenderPlan['routes'] {
+  if (!costs)
     return paths.map((path, index) => ({
       path,
       owner: 1 + Math.floor((index * parts) / paths.length)
     }));
 
-  const costs = paths.map((path) => history.get(path) ?? estimate);
   const total = costs.reduce((sum, cost) => sum + cost, 0);
   let spent = 0;
   return paths.map((path, index) => {
@@ -100,6 +111,61 @@ export function partitionRoutes(
     spent += cost;
     return { path, owner, cost };
   });
+}
+
+const defaultMinutes = 10;
+const defaultPages = 2_000;
+/**
+ * What a shard spends on a page it reuses, in milliseconds of its own time:
+ * the page's share of restoring the page cache and of verifying its files.
+ * Measured on duxt.app's warm deploys.
+ */
+const reusedPageMs = 3;
+
+type ShardSizing = {
+  parts: number | 'auto';
+  minutesPerShard?: number;
+  pagesPerShard?: number;
+  maxParts?: number;
+};
+
+export function planShards(
+  paths: readonly string[],
+  sizing: ShardSizing,
+  history: ReadonlyMap<string, number>,
+  reuse: ReadonlySet<string>,
+  concurrency = 1
+) {
+  const fresh = paths.filter((path) => !reuse.has(path));
+  const cached = paths.filter((path) => reuse.has(path));
+  const costs = fresh.length ? estimatedCosts(fresh, history) : [];
+  const { minutesPerShard, pagesPerShard, maxParts = 24 } = sizing;
+  const timeBased =
+    costs && (minutesPerShard !== undefined || pagesPerShard === undefined);
+  // Route costs add up across the renders that run at once. Reused pages are
+  // handled one at a time, so their cost weighs once for each concurrent render.
+  const restore = cached.length * reusedPageMs * concurrency;
+  const wanted = timeBased
+    ? (costs.reduce((sum, cost) => sum + cost, 0) + restore) /
+      ((minutesPerShard ?? defaultMinutes) * 60_000)
+    : (fresh.length + (restore * defaultPages) / (defaultMinutes * 60_000)) /
+      (pagesPerShard ?? defaultPages);
+  const parts =
+    sizing.parts === 'auto'
+      ? Math.max(1, Math.min(Math.ceil(wanted), maxParts, paths.length))
+      : sizing.parts;
+  const freshOwners = partitionRoutes(
+    fresh,
+    parts,
+    timeBased || sizing.parts !== 'auto' ? costs : undefined
+  );
+  const owners = new Map(
+    [...freshOwners, ...partitionRoutes(cached, parts)].map((route) => [
+      route.path,
+      route
+    ])
+  );
+  return { parts, routes: paths.map((path) => owners.get(path)!) };
 }
 
 export function readRenderHistory(path: string, preset: string) {
