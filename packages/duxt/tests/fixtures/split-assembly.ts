@@ -1,8 +1,11 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { linkCheckerSkipInspections } from '../../build/config/link-checker';
+import {
+  linkCheckerExcludeLinks,
+  linkCheckerSkipInspections
+} from '../../build/config/link-checker';
 import { capturePart, setupSplitPrerender } from '../../build/prerender/build';
 import {
   samplePageCache,
@@ -17,6 +20,9 @@ import {
 
 const require = createRequire(import.meta.url);
 const checkerEntry = require.resolve('nuxt-link-checker');
+const checkerRequire = createRequire(checkerEntry);
+const checkerFile = (path: string) =>
+  new URL(path, pathToFileURL(checkerEntry)).href;
 const htmlParser = await import(
   new URL('../../ultrahtml/dist/index.js', pathToFileURL(checkerEntry)).href
 );
@@ -43,15 +49,85 @@ export const extractPayload = new Function(
   html: string
 ) => Promise<LinkPayload>;
 
-export const { inspect } = (await import(
-  new URL('./runtime/shared/inspect.js', pathToFileURL(checkerEntry)).href
-)) as {
-  inspect: (context: Record<string, unknown>) => {
-    link: string;
-    error: { name: string; message: string }[];
-    warning: { name: string; message: string }[];
-  };
+type LinkReport = {
+  link: string;
+  error: { name: string; message: string }[];
+  warning: { name: string; message: string }[];
 };
+
+export const { inspect } = (await import(
+  checkerFile('./runtime/shared/inspect.js')
+)) as { inspect: (context: Record<string, unknown>) => LinkReport };
+
+const checkerScope = {
+  resolve,
+  existsSync,
+  inspect,
+  ...((await import(checkerFile('./runtime/shared/public-dir.js'))) as object),
+  ...((await import(
+    checkerFile('./runtime/shared/inspections/util.js')
+  )) as object),
+  withoutLeadingSlash: (
+    (await import(pathToFileURL(checkerRequire.resolve('ufo')).href)) as {
+      withoutLeadingSlash: (path: string) => string;
+    }
+  ).withoutLeadingSlash
+};
+const { createPrerenderFetch } = (await import(
+  pathToFileURL(checkerRequire.resolve('nuxtseo-shared/prerender')).href
+)) as {
+  createPrerenderFetch: (
+    renderer: object,
+    nitroMajor: number
+  ) => { fetch: unknown; close: () => Promise<void> };
+};
+const { createFilter } = (await import(
+  pathToFileURL(checkerRequire.resolve('nuxtseo-shared/utils')).href
+)) as {
+  createFilter: (options: { exclude: string[] }) => (path: string) => boolean;
+};
+
+let builds = 0;
+
+/**
+ * The installed checker's own walk over the links of one page, with the
+ * response lookup of one build behind it: the checker remembers every answer
+ * until its process ends, and a build is one process.
+ */
+async function checkerOfOneBuild(linkMap: Record<string, LinkPayload>) {
+  builds += 1;
+  const crawl = (await import(
+    `${checkerFile('./runtime/shared/crawl.js')}?build=${builds}`
+  )) as {
+    getLinkResponse: unknown;
+    setLinkResponse: (route: string, response: Promise<object>) => void;
+  };
+  const source = [
+    ['async function runParallel(', 'async function generateReports('],
+    ['async function processRouteLinks(', 'function logSummary(']
+  ].map(([from, to]) =>
+    checkerSource.slice(
+      checkerSource.indexOf(from!),
+      checkerSource.indexOf(to!)
+    )
+  );
+  const scope = {
+    ...checkerScope,
+    getLinkResponse: crawl.getLinkResponse,
+    linkMap
+  };
+  return {
+    setLinkResponse: crawl.setLinkResponse,
+    processRouteLinks: new Function(
+      ...Object.keys(scope),
+      `${source.join('\n')}; return processRouteLinks;`
+    )(...Object.values(scope)) as (
+      route: string,
+      payload: LinkPayload,
+      context: Record<string, unknown>
+    ) => Promise<LinkReport[]>
+  };
+}
 
 export type SitePage = {
   path: string;
@@ -254,42 +330,72 @@ export async function assemble(
     });
   mkdirSync(result, { recursive: true });
   await compiled!();
-  return { checked, written: nitro._prerenderedRoutes.map((r) => r.route) };
+  return {
+    checked,
+    written: nitro._prerenderedRoutes.map((r) => r.route),
+    root
+  };
 }
 
 /**
- * The JSON report the checker writes after an assembly: its own inspection of
- * every link it was handed for a page, against the pages the build wrote. A
- * route the build did not write answers as a page the site does not serve.
+ * The JSON report the checker writes after an assembly: its own walk over the
+ * links it was handed for every page, each answered as the checker looks it
+ * up. A page the build wrote answers as written; any other request reaches the
+ * prerender app, which here serves nothing.
  */
-export function linkReport(
-  { checked, written }: Awaited<ReturnType<typeof assemble>>,
+export async function linkReport(
+  { checked, written, root }: Awaited<ReturnType<typeof assemble>>,
   origin: string
 ) {
-  const served = new Set(written);
-  return [...checked]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([route, { payload }]) => ({
+  const serverDir = join(root, 'prerender-app');
+  mkdirSync(serverDir, { recursive: true });
+  writeFileSync(
+    join(serverDir, 'index.mjs'),
+    `export const localFetch = () =>
+      new Response(null, { status: 404, statusText: 'Not Found' });`
+  );
+  const client = createPrerenderFetch(
+    { options: { builder: true, output: { serverDir } } },
+    2
+  );
+  const linkMap = Object.fromEntries(
+    [...checked].map(([route, { payload }]) => [route, payload])
+  );
+  const { setLinkResponse, processRouteLinks } =
+    await checkerOfOneBuild(linkMap);
+  for (const route of written)
+    setLinkResponse(
       route,
-      reports: payload.links
-        .map(({ link, role, textContent }) =>
-          inspect({
-            ids: payload.ids,
-            pageIds: (path: string) => checked.get(path)?.payload.ids,
-            role,
-            fromPath: route,
-            siteConfig: { url: origin },
-            link,
-            textContent,
-            response: link.startsWith('#')
-              ? null
-              : served.has(decodeURI(link.split('#')[0]!))
-                ? { status: 200, statusText: 'OK' }
-                : { status: 404, statusText: 'Not Found' },
-            skipInspections: linkCheckerSkipInspections
-          })
-        )
-        .filter(({ error, warning }) => error.length || warning.length)
-    }))
-    .filter(({ reports }) => reports.length);
+      Promise.resolve({ status: 200, statusText: '', headers: {} })
+    );
+  const context = {
+    urlFilter: createFilter({ exclude: linkCheckerExcludeLinks }),
+    config: {
+      fetchRemoteUrls: false,
+      fetchTimeout: 1000,
+      skipInspections: linkCheckerSkipInspections
+    },
+    nuxt: { options: { rootDir: root, dir: { public: 'public' } } },
+    siteConfig: { url: origin },
+    fetch: client.fetch,
+    pageIds: (path: string) => linkMap[path]?.ids
+  };
+  try {
+    const pages = [];
+    for (const [route, payload] of Object.entries(linkMap).sort(([a], [b]) =>
+      a.localeCompare(b)
+    )) {
+      const answered = await processRouteLinks(route, payload, context);
+      // The checker logs a link it throws on and goes on without it.
+      if (answered.length !== payload.links.length)
+        throw new Error(`The checker left a link of ${route} unanswered.`);
+      const reports = answered.filter(
+        ({ error, warning }) => error.length || warning.length
+      );
+      if (reports.length) pages.push({ route, reports });
+    }
+    return pages;
+  } finally {
+    await client.close();
+  }
 }

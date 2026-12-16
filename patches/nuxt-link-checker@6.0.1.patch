@@ -1,8 +1,16 @@
 diff --git a/dist/module.mjs b/dist/module.mjs
-index dcff0e72fe995cfaf35d923af85164662524d227..03e6f083faf0565a0008b5486bdb4da329998b62 100644
+index dcff0e72fe995cfaf35d923af85164662524d227..a3fbeceff61c9261283c12482a9529f7fe1bb6e7 100644
 --- a/dist/module.mjs
 +++ b/dist/module.mjs
-@@ -1602,7 +1602,10 @@ async function extractPayload(html) {
+@@ -19,6 +19,7 @@ import { createStorage } from 'unstorage';
+ import fsDriver from 'unstorage/drivers/fs';
+ import { setLinkResponse, crawlFetch, getResolvedLinkResponses, getLinkResponse } from '../dist/runtime/shared/crawl.js';
+ import { inspect } from '../dist/runtime/shared/inspect.js';
++import { siteLink } from '../dist/runtime/shared/inspections/util.js';
+ import { createPublicDirectoryIndexLookup } from '../dist/runtime/shared/public-dir.js';
+ import { createFilter, serializeFilters } from '../dist/runtime/shared/sharedUtils.js';
+ 
+@@ -1602,7 +1603,10 @@ async function extractPayload(html) {
        });
      }
    });
@@ -14,7 +22,7 @@ index dcff0e72fe995cfaf35d923af85164662524d227..03e6f083faf0565a0008b5486bdb4da3
  }
  function getTextContent(node) {
    const text = [];
-@@ -1663,8 +1666,14 @@ function prerender(config, version, routeFileMap = {}, nuxt = useNuxt()) {
+@@ -1663,8 +1667,14 @@ function prerender(config, version, routeFileMap = {}, nuxt = useNuxt()) {
      });
      nitro.hooks.hook("prerender:generate", async (ctx) => {
        const route = decodeURI(ctx.route);
@@ -31,7 +39,7 @@ index dcff0e72fe995cfaf35d923af85164662524d227..03e6f083faf0565a0008b5486bdb4da3
        const response = {
          status: Number(ctx.error?.statusCode) || 200,
          statusText: ctx.error?.statusMessage || "",
-@@ -1706,7 +1715,10 @@ function prerender(config, version, routeFileMap = {}, nuxt = useNuxt()) {
+@@ -1706,7 +1716,10 @@ function prerender(config, version, routeFileMap = {}, nuxt = useNuxt()) {
          storageFilepath,
          isPrerenderingAllRoutes: isNuxtGenerate(nuxt) || Boolean(nuxt.options.nitro.prerender?.crawlLinks),
          totalRoutes: payloads.length,
@@ -43,7 +51,30 @@ index dcff0e72fe995cfaf35d923af85164662524d227..03e6f083faf0565a0008b5486bdb4da3
        };
        const { allReports, errorCount } = await runInspections(payloads, inspectionCtx).finally(() => prerenderClient?.close());
        const reportsWithContent = allReports.filter(
-@@ -1811,6 +1823,7 @@ async function processRouteLinks(route, payload, context) {
+@@ -1795,22 +1808,27 @@ async function processRouteLinks(route, payload, context) {
+   await runParallel(
+     links,
+     async ({ link, role, textContent }, index) => {
+-      if (link && !urlFilter(link)) {
++      // Checked as the request it leads to: the prerender answers for a page
++      // of this site, and an excluded path stays out, however the link spells
++      // either.
++      const request = siteLink(link, route, siteConfig);
++      if (link && !(urlFilter(link) && urlFilter(request))) {
+         reportSlots[index] = { error: [], warning: [], link };
+         return;
+       }
+       const response = !link ? null : await getLinkResponse({
+-        link,
++        link: request,
+         baseURL: siteConfig.url,
+         fetch: context.fetch,
+         timeout: config.fetchTimeout,
+         fetchRemoteUrls: config.fetchRemoteUrls,
+         isInStorage() {
+-          return existsSync(resolve(publicDir, withoutLeadingSlash(link)));
++          return existsSync(resolve(publicDir, withoutLeadingSlash(request)));
+         }
        });
        const report = inspect({
          ids: linkMap[route].ids,
@@ -67,13 +98,14 @@ index 9056bc36d23fae6df65171b58221f7e5d060c65d..d54a612dceeac9e97632280dc5d731d9
        redirect,
        signal: timeoutController.signal,
 diff --git a/dist/runtime/shared/inspections/missing-hash.js b/dist/runtime/shared/inspections/missing-hash.js
-index 32d64ec9d1f932ef0ad2f2b74093385398034003..f284e3eaf9e86fd44243d89d0192c9950395d948 100644
+index 32d64ec9d1f932ef0ad2f2b74093385398034003..5b7652acf34c8d1211640fd716d0e972777074f4 100644
 --- a/dist/runtime/shared/inspections/missing-hash.js
 +++ b/dist/runtime/shared/inspections/missing-hash.js
-@@ -1,18 +1,28 @@
+@@ -1,18 +1,32 @@
  import Fuse from "fuse.js";
  import { fixSlashes } from "nuxt-site-config/urls";
- import { defineRule } from "./util.js";
+-import { defineRule } from "./util.js";
++import { defineRule, siteLink } from "./util.js";
 +function decoded(decode, value) {
 +  try {
 +    return decode(value);
@@ -85,11 +117,16 @@ index 32d64ec9d1f932ef0ad2f2b74093385398034003..f284e3eaf9e86fd44243d89d0192c995
    return defineRule({
      id: "missing-hash",
 -    test({ link, report, ids, fromPath }) {
-+    test({ link, report, ids, fromPath, pageIds }) {
-       const [path, hash] = link.split("#");
+-      const [path, hash] = link.split("#");
 -      if (!path)
 -        return;
 -      if (!link.includes("#") || link.endsWith("#top") || fixSlashes(false, path) !== fromPath)
++    test({ link, report, ids, fromPath, pageIds, siteConfig }) {
++      // Everything after the first `#` is the fragment: an id may hold one.
++      const to = siteLink(link, fromPath, siteConfig);
++      const at = to.indexOf("#");
++      const path = at < 0 ? to : to.slice(0, at);
++      const hash = at < 0 ? "" : to.slice(at + 1);
 +      if (!hash || hash === "top" || hash.startsWith(":~:"))
          return;
 -      if (!hash || ids.includes(hash))
@@ -105,3 +142,29 @@ index 32d64ec9d1f932ef0ad2f2b74093385398034003..f284e3eaf9e86fd44243d89d0192c995
          threshold: 0.6
        });
        const fixedHash = fuse.search(hash.replace("#", ""))?.[0]?.item;
+diff --git a/dist/runtime/shared/inspections/util.js b/dist/runtime/shared/inspections/util.js
+index 2413382d6946c9e27fbb3138aeacf3928a0fa63a..e07a0ca30b64b151fa5b3dab8618c76c0b60ded0 100644
+--- a/dist/runtime/shared/inspections/util.js
++++ b/dist/runtime/shared/inspections/util.js
+@@ -1,6 +1,21 @@
++import { fixSlashes } from "nuxt-site-config/urls";
+ export function defineRule(rule) {
+   return rule;
+ }
++// A link as the request a browser on `fromPath` makes for it. One into this
++// site is its path, query and fragment, however the page spells it; a
++// root-relative link and a bare fragment already are that request.
++export function siteLink(link, fromPath, siteConfig) {
++  if (!link || link.startsWith("#") || link.startsWith("/") && !link.startsWith("//"))
++    return link;
++  try {
++    const site = new URL(siteConfig.url);
++    const to = new URL(link, new URL(fixSlashes(Boolean(siteConfig.trailingSlash), fromPath), site));
++    return to.origin === site.origin ? to.pathname + to.search + to.hash : link;
++  } catch {
++    return link;
++  }
++}
+ export function isNonFetchableLink(link) {
+   const trimmedLink = link.trim().toLowerCase();
+   return trimmedLink.startsWith("javascript:") || trimmedLink.startsWith("blob:") || trimmedLink.startsWith("data:") || trimmedLink.startsWith("mailto:") || trimmedLink.startsWith("tel:") || trimmedLink.startsWith("vbscript:") || trimmedLink.startsWith("#");

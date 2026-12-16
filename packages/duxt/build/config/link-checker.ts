@@ -9,3 +9,5 @@ export const linkCheckerSkipInspections = [
   'no-uppercase-chars',
   'no-underscores'
 ];
+
+export const linkCheckerExcludeLinks = ['/devtools/**'];

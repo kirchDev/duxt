@@ -4,11 +4,12 @@ import { checkerSource, inspect } from './fixtures/split-assembly';
 
 const pages: Record<string, string[]> = {
   '/guide': ['setup', 'options'],
+  '/de': ['start'],
   '/de/guide': ['einrichtung', 'granularität'],
   '/reference/a b': ['entry']
 };
 
-function check(link: string, fromPath = '/guide') {
+function check(link: string, fromPath = '/guide', trailingSlash = false) {
   return inspect({
     link,
     fromPath,
@@ -16,7 +17,7 @@ function check(link: string, fromPath = '/guide') {
     ids: pages[fromPath],
     pageIds: (path: string) => pages[path],
     textContent: 'Documentation',
-    siteConfig: { url: 'https://docs.example' },
+    siteConfig: { url: 'https://docs.example', trailingSlash },
     response: link.startsWith('#') ? null : { status: 200 },
     skipInspections: linkCheckerSkipInspections
   }).error.filter(({ name }) => name === 'missing-hash');
@@ -70,6 +71,50 @@ describe('LinkChecker fragments', () => {
       })
     ]);
     expect(check('/guide#einrichtung', '/de/guide')).toHaveLength(1);
+  });
+
+  it('keeps the whole fragment after the first #', () => {
+    for (const link of [
+      '/guide#setup#bad',
+      '#setup#bad',
+      '/de/guide#setup#bad'
+    ])
+      expect(check(link)).toEqual([
+        expect.objectContaining({
+          scope: 'error',
+          message: 'No element with id "setup#bad" found.'
+        })
+      ]);
+  });
+
+  it.each(['https://docs.example', '//docs.example'])(
+    'holds a link that spells out the site as %s to the page it leads to',
+    (site) => {
+      expect(check(`${site}/de/guide#einrichtung`)).toEqual([]);
+      expect(check(`${site}/guide/#setup`, '/de/guide')).toEqual([]);
+      expect(check(`${site}/reference/a%20b?tab=cli#entry`)).toEqual([]);
+      expect(check(`${site}/de/guide#setup`)).toEqual([
+        expect.objectContaining({
+          scope: 'error',
+          message: 'No element with id "setup" found.'
+        })
+      ]);
+      expect(check(`${site}/guide#setpu`)).toHaveLength(1);
+    }
+  );
+
+  it('resolves a link against the page that carries it', () => {
+    expect(check('guide#einrichtung', '/de/guide')).toEqual([]);
+    expect(check('guide#setup', '/de/guide')).toHaveLength(1);
+    expect(check('../guide#setup', '/de/guide')).toEqual([]);
+    expect(check('../guide#einrichtung', '/de/guide')).toHaveLength(1);
+    expect(check('?tab=cli#setup')).toEqual([]);
+    expect(check('?tab=cli#setpu')).toHaveLength(1);
+    // A site that serves its pages with a trailing slash serves a folder.
+    expect(check('guide#einrichtung', '/de', true)).toEqual([]);
+    expect(check('guide#setup', '/de', true)).toHaveLength(1);
+    expect(check('guide#einrichtung', '/de')).toHaveLength(1);
+    expect(check('guide#setup', '/de')).toEqual([]);
   });
 
   it('leaves a fragment alone where the prerender wrote no such page', () => {

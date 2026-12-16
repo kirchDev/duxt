@@ -184,6 +184,11 @@ patchedDependencies:
   # the prerender that is, and decode it first: the rule looked at links back
   # into the same page only, and compared the encoded text, so every heading
   # outside ASCII was reported and no fragment into another page was.
+  # Check a link as the request a browser on its page makes for it. A link
+  # that names this site in full passed as a remote URL, which nothing fetches,
+  # one relative to its page was asked of the published site from the root,
+  # and the fragment of either was held to no page. The fragment is everything
+  # after the first `#`, not the part up to a second.
   nuxt-link-checker@6.0.1: patches/nuxt-link-checker@6.0.1.patch
   # Keep absolute `build.transpile` dirs as plain strings in dev (#218). Since
   # 4.6.2 (nuxt/nuxt#36540) Nuxt turns them into node_modules-excluding RegExps,
