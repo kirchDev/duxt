@@ -20,6 +20,7 @@ import {
   splitLocalePath
 } from '../../app/utils/locale-path';
 import { duxtRedirectTables } from '../../modules/redirects';
+import { planningBuild } from '../../modules/search-records';
 import { readContentCache, snapshotParseCache } from '../content/content-cache';
 import { routeMatches } from '../sources/editions';
 import {
@@ -301,6 +302,7 @@ export function setupSplitPrerender(
   let clientAssets = plan?.clientAssets;
   const pageCache = process.env.DUXT_PRERENDER_PAGE_CACHE || undefined;
   if (command.operation === 'inventory') {
+    Object.assign(nuxt, { [planningBuild]: true });
     nuxt.hook('nitro:build:before', async () => {
       clientAssets = await captureClient(nuxt, result);
     });
