@@ -186,34 +186,81 @@ it('fails on a broken link and a broken fragment of a page the build reused', as
 
 const notFound = 'Should not respond with status code 404 (Not Found).';
 const noElement = (id: string) => `No element with id "${id}" found.`;
+const noPage = (...links: string[]) =>
+  links.map((link) => [link, 'no-error-response', notFound]);
+const noId = (id: string, ...links: string[]) =>
+  links.map((link) => [link, 'missing-hash', noElement(id)]);
 /** Every spelling of a link into the site that leads nowhere. */
 const spelledFindings = [
-  ['https://docs.example/missing-465', 'no-error-response', notFound],
-  ['//docs.example/missing-465', 'no-error-response', notFound],
-  ['https://docs.example/target#bad', 'missing-hash', noElement('bad')],
-  ['/target#setup#bad', 'missing-hash', noElement('setup#bad')],
-  ['/missing-465', 'no-error-response', notFound],
-  ['/target#bad', 'missing-hash', noElement('bad')],
-  ['/target#granularit%C3%A4', 'missing-hash', noElement('granularit%C3%A4')]
+  ...noPage(
+    '/missing-465',
+    'https://docs.example/missing-465',
+    '//docs.example/missing-465',
+    // A path the site reads as the one above.
+    'https://docs.example//missing-465',
+    '//docs.example//missing-465',
+    // Out of the folder no link is checked in.
+    '/devtools/../missing-465',
+    'https://docs.example/devtools/../missing-465',
+    // A fragment the checker suggests another spelling for.
+    '/missing-465#tel:x',
+    '/missing-465#tel:ä'
+  ),
+  ...noId(
+    'bad',
+    '/target#bad',
+    'https://docs.example/target#bad',
+    '//docs.example/target#bad',
+    // The site under another spelling of its host.
+    'https://docs.example:443/target#bad',
+    '//docs.example:443/target#bad',
+    'https://Docs.example/target#bad'
+  ),
+  ...noId('setup#bad', '/target#setup#bad'),
+  // The same fragment, percent-encoded and as text.
+  ...noId(
+    'granularit%C3%A4',
+    '/target#granularit%C3%A4',
+    'https://docs.example/target#granularit%C3%A4',
+    '../target#granularit%C3%A4',
+    'https://docs.example/target#granularitä',
+    '../target#granularitä'
+  ),
+  ...noId(
+    '%C3%BCber#bad',
+    '/target#%C3%BCber#bad',
+    'https://docs.example/target#%C3%BCber#bad',
+    '/target#über#bad',
+    'https://docs.example/target#über#bad'
+  )
 ].map(([link, rule, message]) => ({
-  route: '/spelled',
+  route: '/en/spelled',
   link: link!,
   rule: rule!,
   message: message!
 }));
 const spelled = [
   page(
-    '/spelled',
+    '/en/spelled',
     [
       ...spelledFindings.map(({ link }) => link),
       // Each of these leads somewhere, off the site, or where no link is
       // checked.
       '/target#granularit%C3%A4t',
+      '../target#granularität',
+      '/target#setup#actual',
+      'https://docs.example/target#über',
       'https://docs.example/target#setup',
+      'https://docs.example:443/target#setup',
+      '//docs.example:443/target#setup',
+      'https://Docs.example/target#setup',
       '//docs.example/target',
+      'https://docs.example//target#setup',
       'https://elsewhere.example/missing-465',
+      'https://elsewhere.example/target#bad',
       '/devtools/missing-465',
-      'https://docs.example/devtools/missing-465'
+      'https://docs.example/devtools/missing-465',
+      '/en/../devtools/missing-465'
     ]
       .map((href) => `<a href="${href}">Documentation</a>`)
       .join(''),
@@ -221,7 +268,12 @@ const spelled = [
   ),
   page(
     '/target',
-    '<h1 id="setup">Setup</h1><h2 id="granularität">Granularität</h2>',
+    [
+      '<h1 id="setup">Setup</h1>',
+      '<h2 id="granularität">Granularität</h2>',
+      '<h2 id="setup#actual">Actual</h2>',
+      '<h2 id="über">Über</h2>'
+    ].join(''),
     'd'
   ),
   page('/other', '<a href="/target">Target</a>', 'e')
@@ -230,7 +282,7 @@ const spelled = [
 it('fails on every spelling of a broken link into the site, on a rendered and on a reused page', async () => {
   const root = workspace();
   const first = await rendered(root, spelled);
-  expect(first.assembled.checked.get('/spelled')!.reused).toBe(false);
+  expect(first.assembled.checked.get('/en/spelled')!.reused).toBe(false);
 
   const cache = join(root, 'cache');
   stagePageCache(first.result, cache);
@@ -238,7 +290,7 @@ it('fails on every spelling of a broken link into the site, on a rendered and on
   const shards = join(root, 'next-shards');
   expect(
     renderWithCache(root, shards, plan, spelled, cache, ['/other']).reused
-  ).toEqual(['/spelled', '/target']);
+  ).toEqual(['/en/spelled', '/target']);
   const assembled = await assemble(
     root,
     join(root, 'next'),
@@ -246,16 +298,17 @@ it('fails on every spelling of a broken link into the site, on a rendered and on
     shards,
     cache
   );
-  expect(assembled.checked.get('/spelled')!.reused).toBe(true);
+  expect(assembled.checked.get('/en/spelled')!.reused).toBe(true);
 
   const entries = spelledFindings.map(({ route, link, rule }) => ({
     route,
     link,
     rule
   }));
+  const count = spelledFindings.length;
   for (const report of [first.report, await linkReport(assembled, origin)]) {
     const { failures } = check(root, report, []);
-    expect(failures.slice(0, 7).sort()).toEqual(
+    expect(failures.slice(0, count).sort()).toEqual(
       spelledFindings
         .map(
           ({ route, link, rule, message }) =>
@@ -263,11 +316,11 @@ it('fails on every spelling of a broken link into the site, on a rendered and on
         )
         .sort()
     );
-    expect(failures[7]).toContain(
-      '7 broken internal links or fragments are not in'
+    expect(failures[count]).toContain(
+      `${count} broken internal links or fragments are not in`
     );
     // The baseline names a link as the page spells it.
-    expect(failures.slice(8).sort()).toEqual(
+    expect(failures.slice(count + 1).sort()).toEqual(
       entries.map((entry) => JSON.stringify(entry)).sort()
     );
     expect(check(root, report, entries).failures).toEqual([]);

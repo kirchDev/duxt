@@ -1,12 +1,12 @@
 diff --git a/dist/module.mjs b/dist/module.mjs
-index dcff0e72fe995cfaf35d923af85164662524d227..a3fbeceff61c9261283c12482a9529f7fe1bb6e7 100644
+index dcff0e72fe995cfaf35d923af85164662524d227..1faa13f267c4a410ab5d30ac429a2fcaf6362344 100644
 --- a/dist/module.mjs
 +++ b/dist/module.mjs
 @@ -19,6 +19,7 @@ import { createStorage } from 'unstorage';
  import fsDriver from 'unstorage/drivers/fs';
  import { setLinkResponse, crawlFetch, getResolvedLinkResponses, getLinkResponse } from '../dist/runtime/shared/crawl.js';
  import { inspect } from '../dist/runtime/shared/inspect.js';
-+import { siteLink } from '../dist/runtime/shared/inspections/util.js';
++import { decoded, pageAddress, siteTarget } from '../dist/runtime/shared/inspections/util.js';
  import { createPublicDirectoryIndexLookup } from '../dist/runtime/shared/public-dir.js';
  import { createFilter, serializeFilters } from '../dist/runtime/shared/sharedUtils.js';
  
@@ -51,16 +51,23 @@ index dcff0e72fe995cfaf35d923af85164662524d227..a3fbeceff61c9261283c12482a9529f7
        };
        const { allReports, errorCount } = await runInspections(payloads, inspectionCtx).finally(() => prerenderClient?.close());
        const reportsWithContent = allReports.filter(
-@@ -1795,22 +1808,27 @@ async function processRouteLinks(route, payload, context) {
+@@ -1790,32 +1803,40 @@ async function processRouteLinks(route, payload, context) {
+   const { urlFilter, config, nuxt, siteConfig, pageSearcher } = context;
+   const publicDir = resolve(nuxt.options.rootDir, nuxt.options.dir.public);
+   const isPublicDirectoryIndex = createPublicDirectoryIndexLookup(publicDir);
++  const page = pageAddress(route, siteConfig);
+   const links = payload.links || [];
+   const reportSlots = Array.from({ length: links.length });
    await runParallel(
      links,
      async ({ link, role, textContent }, index) => {
 -      if (link && !urlFilter(link)) {
-+      // Checked as the request it leads to: the prerender answers for a page
-+      // of this site, and an excluded path stays out, however the link spells
-+      // either.
-+      const request = siteLink(link, route, siteConfig);
-+      if (link && !(urlFilter(link) && urlFilter(request))) {
++      // A link into this site is checked as what it resolves to: the
++      // prerender answers for that path, and an excluded path stays out,
++      // however the href spells either.
++      const to = siteTarget(link, page);
++      const request = to ? to.pathname + to.search : link;
++      if (link && !urlFilter(to ? decoded(decodeURI, to.pathname) : link)) {
          reportSlots[index] = { error: [], warning: [], link };
          return;
        }
@@ -82,6 +89,12 @@ index dcff0e72fe995cfaf35d923af85164662524d227..a3fbeceff61c9261283c12482a9529f7
          role,
          fromPath: route,
          pageSearch: pageSearcher,
+         siteConfig,
+         link,
++        to,
+         textContent,
+         response,
+         skipInspections: config.skipInspections,
 diff --git a/dist/runtime/shared/crawl.js b/dist/runtime/shared/crawl.js
 index 9056bc36d23fae6df65171b58221f7e5d060c65d..d54a612dceeac9e97632280dc5d731d96d5d5067 100644
 --- a/dist/runtime/shared/crawl.js
@@ -97,72 +110,128 @@ index 9056bc36d23fae6df65171b58221f7e5d060c65d..d54a612dceeac9e97632280dc5d731d9
        method,
        redirect,
        signal: timeoutController.signal,
+diff --git a/dist/runtime/shared/inspect.js b/dist/runtime/shared/inspect.js
+index 444b21802a1b3fc70d9f3b2ba3d007beec3952a9..d50d3203fb001922d315d0199c481a5485a3a162 100644
+--- a/dist/runtime/shared/inspect.js
++++ b/dist/runtime/shared/inspect.js
+@@ -13,6 +13,7 @@ import RuleNoUnderscores from "./inspections/no-underscores.js";
+ import RuleNoUppercaseChars from "./inspections/no-uppercase-chars.js";
+ import RuleNoWhitespace from "./inspections/no-whitespace.js";
+ import RuleTrailingSlash from "./inspections/trailing-slash.js";
++import { pageAddress, siteTarget } from "./inspections/util.js";
+ import RuleRedirects from "./redirects.js";
+ export const AllInspections = [
+   RuleNoMissingHref(),
+@@ -40,6 +41,9 @@ export function inspect(ctx, rules) {
+   };
+   const siteConfigHost = ctx.siteConfig?.url && parseURL(ctx.siteConfig.url).host;
+   const url = parseURL(link);
++  // Read off the href as the page spells it: on the way down the list each
++  // rule hands the next its suggested spelling as `link`.
++  const to = ctx.to === void 0 ? siteTarget(ctx.link, pageAddress(ctx.fromPath, ctx.siteConfig)) : ctx.to;
+   const validInspections = rules.filter(({ id }) => !(ctx.skipInspections || []).includes(id));
+   let processing = true;
+   for (const rule of validInspections) {
+@@ -53,6 +57,7 @@ export function inspect(ctx, rules) {
+       ...ctx,
+       link,
+       url,
++      to,
+       report(obj, stop) {
+         if (stop) {
+           processing = false;
 diff --git a/dist/runtime/shared/inspections/missing-hash.js b/dist/runtime/shared/inspections/missing-hash.js
-index 32d64ec9d1f932ef0ad2f2b74093385398034003..5b7652acf34c8d1211640fd716d0e972777074f4 100644
+index 32d64ec9d1f932ef0ad2f2b74093385398034003..707b1aaa537f333ea5059f2b1206fa74aa5d1a9b 100644
 --- a/dist/runtime/shared/inspections/missing-hash.js
 +++ b/dist/runtime/shared/inspections/missing-hash.js
-@@ -1,18 +1,32 @@
+@@ -1,18 +1,24 @@
  import Fuse from "fuse.js";
  import { fixSlashes } from "nuxt-site-config/urls";
 -import { defineRule } from "./util.js";
-+import { defineRule, siteLink } from "./util.js";
-+function decoded(decode, value) {
-+  try {
-+    return decode(value);
-+  } catch {
-+    return value;
-+  }
-+}
++import { decoded, defineRule } from "./util.js";
  export default function RuleMissingHash() {
    return defineRule({
      id: "missing-hash",
 -    test({ link, report, ids, fromPath }) {
 -      const [path, hash] = link.split("#");
 -      if (!path)
--        return;
--      if (!link.includes("#") || link.endsWith("#top") || fixSlashes(false, path) !== fromPath)
-+    test({ link, report, ids, fromPath, pageIds, siteConfig }) {
-+      // Everything after the first `#` is the fragment: an id may hold one.
-+      const to = siteLink(link, fromPath, siteConfig);
-+      const at = to.indexOf("#");
-+      const path = at < 0 ? to : to.slice(0, at);
-+      const hash = at < 0 ? "" : to.slice(at + 1);
++    // What the link resolves to says whether it leads into this site, so no
++    // spelling of the host skips the rule.
++    externalLinks: true,
++    test({ link, to, report, ids, fromPath, pageIds }) {
++      const hash = to?.fragment;
 +      if (!hash || hash === "top" || hash.startsWith(":~:"))
          return;
--      if (!hash || ids.includes(hash))
+-      if (!link.includes("#") || link.endsWith("#top") || fixSlashes(false, path) !== fromPath)
 +      // A prerender knows the ids of every page it wrote, so a fragment into
 +      // another page is held to that page's. An id is text as it stands,
 +      // while the link arrives percent-encoded.
-+      const target = fixSlashes(false, decoded(decodeURI, path.split("?")[0]));
-+      const known = !path || target === fromPath ? ids : pageIds?.(target);
++      const target = fixSlashes(false, decoded(decodeURI, to.pathname));
++      const known = target === fixSlashes(false, fromPath) ? ids : pageIds?.(target);
 +      if (!known || known.includes(hash) || known.includes(decoded(decodeURIComponent, hash)))
          return;
+-      if (!hash || ids.includes(hash))
+-        return;
 -      const fuse = new Fuse(ids, {
 +      const fuse = new Fuse(known, {
          threshold: 0.6
        });
        const fixedHash = fuse.search(hash.replace("#", ""))?.[0]?.item;
+diff --git a/dist/runtime/shared/inspections/no-error-response.js b/dist/runtime/shared/inspections/no-error-response.js
+index ec629c4de17902424d4fee2e8500fd0e428f1c0f..f2db3cfad1ff9ca37c721e5274f313af3a2ceb1b 100644
+--- a/dist/runtime/shared/inspections/no-error-response.js
++++ b/dist/runtime/shared/inspections/no-error-response.js
+@@ -4,8 +4,10 @@ export default function RuleNoErrorResponse() {
+   return defineRule({
+     id: "no-error-response",
+     externalLinks: true,
+-    test({ link, response, report, pageSearch }) {
+-      if (!response || typeof response.status !== "number" || response.status >= 200 && response.status < 400 || isNonFetchableLink(link))
++    test({ link, to, response, report, pageSearch }) {
++      // A link into this site is one to fetch, whatever spelling a rule
++      // before this one suggested for it.
++      if (!response || typeof response.status !== "number" || response.status >= 200 && response.status < 400 || !to && isNonFetchableLink(link))
+         return;
+       const payload = {
+         name: "no-error-response",
 diff --git a/dist/runtime/shared/inspections/util.js b/dist/runtime/shared/inspections/util.js
-index 2413382d6946c9e27fbb3138aeacf3928a0fa63a..e07a0ca30b64b151fa5b3dab8618c76c0b60ded0 100644
+index 2413382d6946c9e27fbb3138aeacf3928a0fa63a..8d5f5cd550112ff4aaa425c7616163f03a685679 100644
 --- a/dist/runtime/shared/inspections/util.js
 +++ b/dist/runtime/shared/inspections/util.js
-@@ -1,6 +1,21 @@
+@@ -1,6 +1,38 @@
 +import { fixSlashes } from "nuxt-site-config/urls";
  export function defineRule(rule) {
    return rule;
  }
-+// A link as the request a browser on `fromPath` makes for it. One into this
-+// site is its path, query and fragment, however the page spells it; a
-+// root-relative link and a bare fragment already are that request.
-+export function siteLink(link, fromPath, siteConfig) {
-+  if (!link || link.startsWith("#") || link.startsWith("/") && !link.startsWith("//"))
-+    return link;
++export function decoded(decode, value) {
 +  try {
-+    const site = new URL(siteConfig.url);
-+    const to = new URL(link, new URL(fixSlashes(Boolean(siteConfig.trailingSlash), fromPath), site));
-+    return to.origin === site.origin ? to.pathname + to.search + to.hash : link;
++    return decode(value);
 +  } catch {
-+    return link;
++    return value;
++  }
++}
++// The address a link on `fromPath` resolves against. A site that serves its
++// pages with a trailing slash serves a folder, and one that names no address
++// of its own still has its paths.
++export function pageAddress(fromPath, siteConfig) {
++  try {
++    return new URL(fixSlashes(Boolean(siteConfig?.trailingSlash), fromPath), siteConfig?.url || "http://site.invalid");
++  } catch {
++  }
++}
++// What a link on `page` asks this site for, as a browser resolves it: the
++// path, and everything after the first `#` as the fragment, since an id may
++// hold one. The parser's scheme, host and port say whether it is this site,
++// in any case and with or without the default port. `null` leads elsewhere.
++export function siteTarget(link, page) {
++  try {
++    const to = new URL(link, page);
++    if (to.protocol !== page.protocol || to.host !== page.host)
++      return null;
++    // The site reads the slashes a path starts with as one.
++    return { pathname: to.pathname.replace(/^\/{2,}/, "/"), search: to.search, fragment: to.hash.slice(1) };
++  } catch {
++    return null;
 +  }
 +}
  export function isNonFetchableLink(link) {

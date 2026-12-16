@@ -103,6 +103,34 @@ describe('LinkChecker fragments', () => {
     }
   );
 
+  it('holds a fragment to the link as the page spells it', () => {
+    // The checker suggests another spelling for text outside ASCII, and the
+    // rules after that one read the suggestion.
+    expect(check('/de/guide#granularität')).toEqual([]);
+    expect(check('#granularität', '/de/guide')).toEqual([]);
+    for (const link of [
+      '/de/guide#granularitä',
+      'https://docs.example/de/guide#granularitä',
+      '/de/guide#einrichtung#ä'
+    ])
+      expect(check(link)).toHaveLength(1);
+    expect(check('#granularitä', '/de/guide')).toHaveLength(1);
+  });
+
+  it.each([
+    'https://docs.example:443',
+    '//docs.example:443',
+    'https://Docs.example'
+  ])('reads %s as the site', (site) => {
+    expect(check(`${site}/de/guide#einrichtung`)).toEqual([]);
+    expect(check(`${site}/de/guide#setup`)).toEqual([
+      expect.objectContaining({
+        scope: 'error',
+        message: 'No element with id "setup" found.'
+      })
+    ]);
+  });
+
   it('resolves a link against the page that carries it', () => {
     expect(check('guide#einrichtung', '/de/guide')).toEqual([]);
     expect(check('guide#setup', '/de/guide')).toHaveLength(1);
