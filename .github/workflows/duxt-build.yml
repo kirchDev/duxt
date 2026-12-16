@@ -485,23 +485,38 @@ jobs:
       # from the same generation, and the cached images behind them from the
       # OG cache.
       - *restore-pages
+      # The inventory arrives during the setup too: nothing reads it before
+      # the wait below.
+      - name: Download the inventory
+        id: plan
+        background: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.inventory.outputs.artifact }}
+          path: ${{ runner.temp }}
       - *checkout
       - *select-source
       - *setup-pnpm
       - *setup-node
       - *install
       - *og-key
-      - *download-start
-      - *download-inventory
-      - *unpack-inventory
 
+      # Restored while the inventory and the shards are unpacked: nothing
+      # reads the images before the wait below.
       - name: Restore the OG images of reused pages
+        id: images
         if: env.DUXT_WWW == 'true' && needs.inventory.outputs.page-cache-key != ''
+        background: true
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.og.outputs.path }}
           key: ${{ steps.og.outputs.key }}
           restore-keys: ${{ steps.og.outputs['restore-keys'] }}
+
+      - *download-start
+      - name: Wait for the inventory
+        wait: plan
+      - *unpack-inventory
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -525,6 +540,8 @@ jobs:
           rmdir "$RUNNER_TEMP/archives"
 
       - *await-pages
+      - name: Wait for the OG images
+        wait: images
 
       - name: Collect the shard OG caches for assembly
         if: env.DUXT_WWW == 'true'

@@ -578,6 +578,42 @@ describe('deploy page cache', () => {
     }
   });
 
+  it('fetches the inventory and the OG images of the assembly while other steps run', () => {
+    const steps = assembly().steps;
+    const readers = (id: string, marks: string[]) => {
+      const started = steps.findIndex((step) => step.id === id);
+      const waited = steps.findIndex((step) => step.wait === id);
+      expect(steps[started]?.background).toBe(true);
+      expect(waited).toBeGreaterThan(started);
+      const reading = steps.flatMap((step, index) =>
+        index !== started &&
+        marks.some((mark) => JSON.stringify(step).includes(mark))
+          ? [index]
+          : []
+      );
+      expect(reading).not.toEqual([]);
+      for (const index of reading) expect(index).toBeGreaterThan(waited);
+      return { started, waited };
+    };
+    const plan = readers('plan', ['inventory.tar.zst', 'RUNNER_TEMP/plan']);
+    const images = readers('images', ['og-image', 'steps.og.outputs.path']);
+    expect(steps[plan.started]?.with).toEqual({
+      name: '${{ needs.inventory.outputs.artifact }}',
+      path: '${{ runner.temp }}'
+    });
+    // The download needs nothing of the checkout; the restore needs its key.
+    expect(plan.started).toBeLessThan(
+      steps.findIndex((step) => step.uses?.startsWith('actions/checkout@'))
+    );
+    expect(images.started).toBeGreaterThan(
+      steps.findIndex((step) => step.id === 'og')
+    );
+    expect(images.started).toBeLessThan(plan.waited);
+    expect(images.waited).toBeLessThan(
+      steps.findIndex((step) => step.run?.includes('duxt prerender assemble'))
+    );
+  });
+
   it('saves a new generation, receipt first, in place of the one it restored', () => {
     const steps = assembly().steps;
     const stage = steps.findIndex((step) => step.id === 'cache');
