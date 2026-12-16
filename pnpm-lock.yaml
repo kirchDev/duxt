@@ -194,10 +194,10 @@ patchedDependencies:
   '@nuxt/icon@2.6.5': 35551eb3f5c5b7f3bce4a274ff4b17f21d8cd63da8068398a8efea99b0cf3294
   '@nuxt/nitro-server@4.6.4': 3cb9c9570fec337707126796137bc4d76ee7a396b1c48ce563c7f00e3e18878b
   '@nuxt/vite-builder@4.6.4': 7cbbb169b24f636d09f8f1d3b0b388dde7167a30cc4a25ef409613549f8885c3
-  '@nuxtjs/sitemap@9.3.0': 0552024040c5c3da6237e9fcfe597097b98439d7bb4e5f321fc327edc85f2c09
+  '@nuxtjs/sitemap@9.3.0': 5b3c928ac361c87661ed6b20a8f7abfda0e3960362ab66f7f75f138781b9559f
   '@rollup/plugin-inject@5.0.5': 7ae493250c82c6bea3036e8b1966c363ec397186a45a1024a7e0caf2868a2f2b
   nitropack@2.13.6: 78d8a0bd510cd1eb155f21cab417078e04461f86ead7d1f6e8d683a434c9bf14
-  nuxt-link-checker@6.0.1: 9f792ae5c479c02333737f1393be25c48bbca33989d7f53e87ad701b5b2bfff3
+  nuxt-link-checker@6.0.1: 3f17ddcc52ea390759edccba3ed98d4a311109f3baee7fd45377d06088e09c47
   nuxt-og-image@7.3.1: d7a44772178c8dcd9af4e091f5e66fb031cb0c4df72da43766efe8a81382425f
   nuxt@4.6.4: 7d56414def71238974c6fc3ba1a2517761485eed4df0da7cd88332e7ea284599
   wrangler@4.171.1: b8f66cfee1e37f1abb9c991741ae5fdaa4f6fdc28890182675960e83f9e1ead7
@@ -396,7 +396,7 @@ importers:
         version: 7.1.0(45fcf04d097feee9a562284e21158cb0)
       '@nuxtjs/sitemap':
         specifier: ^9.3.0
-        version: 9.3.0(patch_hash=0552024040c5c3da6237e9fcfe597097b98439d7bb4e5f321fc327edc85f2c09)(2f9e134ae9e05e0b5f662df4cdf54eef)
+        version: 9.3.0(patch_hash=5b3c928ac361c87661ed6b20a8f7abfda0e3960362ab66f7f75f138781b9559f)(2f9e134ae9e05e0b5f662df4cdf54eef)
       '@resvg/resvg-js':
         specifier: ^2.6.2
         version: 2.6.2
@@ -438,7 +438,7 @@ importers:
         version: 2.1.1
       nuxt-link-checker:
         specifier: ^6.0.1
-        version: 6.0.1(patch_hash=9f792ae5c479c02333737f1393be25c48bbca33989d7f53e87ad701b5b2bfff3)(5c75879ab7f3899963f15b8837fefb7a)
+        version: 6.0.1(patch_hash=3f17ddcc52ea390759edccba3ed98d4a311109f3baee7fd45377d06088e09c47)(5c75879ab7f3899963f15b8837fefb7a)
       nuxt-og-image:
         specifier: ^7.3.1
         version: 7.3.1(patch_hash=d7a44772178c8dcd9af4e091f5e66fb031cb0c4df72da43766efe8a81382425f)(c51fcff0b99047ad3ce37d7ba872cdee)
@@ -15062,7 +15062,7 @@ snapshots:
       - unplugin
       - vue
 
-  '@nuxtjs/sitemap@9.3.0(patch_hash=0552024040c5c3da6237e9fcfe597097b98439d7bb4e5f321fc327edc85f2c09)(2f9e134ae9e05e0b5f662df4cdf54eef)':
+  '@nuxtjs/sitemap@9.3.0(patch_hash=5b3c928ac361c87661ed6b20a8f7abfda0e3960362ab66f7f75f138781b9559f)(2f9e134ae9e05e0b5f662df4cdf54eef)':
     dependencies:
       '@nuxt/kit': 4.7.1(@nuxt/schema@4.6.4)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@0.30.21)(mlly@1.8.2)(oxc-parser@0.157.0)(rolldown@1.2.16)(unplugin@3.4.0(esbuild@0.28.2)(rolldown@1.2.16)(rollup@4.68.1)(vite@8.3.5(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
       consola: 3.4.2
@@ -20481,7 +20481,7 @@ snapshots:
       - vite
       - webpack
 
-  nuxt-link-checker@6.0.1(patch_hash=9f792ae5c479c02333737f1393be25c48bbca33989d7f53e87ad701b5b2bfff3)(5c75879ab7f3899963f15b8837fefb7a):
+  nuxt-link-checker@6.0.1(patch_hash=3f17ddcc52ea390759edccba3ed98d4a311109f3baee7fd45377d06088e09c47)(5c75879ab7f3899963f15b8837fefb7a):
     dependencies:
       '@nuxt/kit': 4.6.2(@nuxt/schema@4.6.4)(confbox@0.2.4)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.3)(mlly@1.8.2)(oxc-parser@0.155.0)(rolldown@1.2.16)(unplugin@3.4.0(esbuild@0.28.2)(rolldown@1.2.16)(rollup@4.68.1)(vite@8.3.5(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
       '@vueuse/core': 15.1.0(vue@3.5.47(typescript@6.0.3))

@@ -177,7 +177,9 @@ patchedDependencies:
   # Keep relative internal URLs local in LinkChecker prerender requests. Copy
   # the links it keeps for each prerendered page out of that page's HTML: as
   # slices they held every page until the end of the prerender, 0.2 MB each on
-  # apps/www, which took the deploy build to the heap limit.
+  # apps/www, which took the deploy build to the heap limit. Take those links
+  # from a split build that already holds them for the same bytes, and hand it
+  # the ones a page was parsed for: the inspection of every page is unchanged.
   nuxt-link-checker@6.0.1: patches/nuxt-link-checker@6.0.1.patch
   # Keep absolute `build.transpile` dirs as plain strings in dev (#218). Since
   # 4.6.2 (nuxt/nuxt#36540) Nuxt turns them into node_modules-excluding RegExps,
@@ -188,7 +190,9 @@ patchedDependencies:
   '@nuxt/icon@2.6.5': patches/@nuxt__icon@2.6.5.patch
   # Emit the Workers site's SSR style lookup in component order.
   '@nuxt/vite-builder@4.6.4': patches/@nuxt__vite-builder@4.6.4.patch
-  # Let the Workers site set the sitemap header date from its inputs.
+  # Let the Workers site set the sitemap header date from its inputs. Take a
+  # page's sitemap entry from a split build that already holds it for the same
+  # bytes, and hand it the entry a page was parsed for.
   '@nuxtjs/sitemap@9.3.0': patches/@nuxtjs__sitemap@9.3.0.patch
   # Serialize the Workers site's async data and errors in key order.
   nuxt@4.6.4: patches/nuxt@4.6.4.patch

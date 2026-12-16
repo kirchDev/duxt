@@ -207,7 +207,7 @@ jobs:
           key: duxt-route-times-v1-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: duxt-route-times-v1-${{ hashFiles('pnpm-lock.yaml') }}-
 
-      - name: Restore validated pages
+      - name: Find the latest validated pages
         id: pages
         if: env.DUXT_WWW == 'true' && steps.public.outputs.cacheable == 'true' && !(github.event.inputs.measure == 'true' && github.event.inputs.fresh == 'true')
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -215,6 +215,7 @@ jobs:
           path: ${{ runner.temp }}/duxt-pages
           key: duxt-pages-v1-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: duxt-pages-v1-
+          lookup-only: true
 
       - name: Check whether this page cache generation was rejected
         if: steps.pages.outputs.cache-matched-key != ''
@@ -231,6 +232,24 @@ jobs:
         env:
           GENERATION: ${{ steps.pages.outputs.cache-matched-key }}
         run: echo "key=$GENERATION" >> "$GITHUB_OUTPUT"
+
+      # The inventory plans from what the generation recorded. The pages
+      # themselves are restored where they are verified and used: by the shards
+      # and by the assembly.
+      - name: Restore the receipt of the selected pages
+        id: receipt
+        if: steps.reuse.outputs.key != ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/duxt-pages/.duxt-page-cache.json
+          key: receipt-${{ steps.reuse.outputs.key }}
+
+      - name: Restore the selected pages for their receipt
+        if: steps.reuse.outputs.key != '' && steps.receipt.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/duxt-pages
+          key: ${{ steps.reuse.outputs.key }}
 
       - name: Prepare and pack the inventory
         id: plan
@@ -314,6 +333,18 @@ jobs:
             exit 1
           fi
 
+      # The pages arrive while the job sets itself up: nothing reads them
+      # before the wait below.
+      - &restore-pages
+        name: Restore this build's selected pages
+        id: pages
+        if: needs.inventory.outputs.page-cache-key != ''
+        background: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/duxt-pages
+          key: ${{ needs.inventory.outputs.page-cache-key }}
+
       - *checkout
       - *select-source
       - *setup-pnpm
@@ -347,13 +378,9 @@ jobs:
           tar --zstd -xf "$RUNNER_TEMP/inventory.tar.zst" -C "$RUNNER_TEMP"
           rm "$RUNNER_TEMP/inventory.tar.zst"
 
-      - name: Restore this build's selected pages
-        id: pages
-        if: needs.inventory.outputs.page-cache-key != ''
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/duxt-pages
-          key: ${{ needs.inventory.outputs.page-cache-key }}
+      - &await-pages
+        name: Wait for the selected pages
+        wait: pages
 
       - name: Render owned routes
         id: render
@@ -406,9 +433,13 @@ jobs:
             cat "$RUNNER_TEMP/duxt-pages/.duxt-og-witness.jsonl" "$RUNNER_TEMP/www-og-usage.jsonl" > "$RUNNER_TEMP/www-og-combined.jsonl"
             mv "$RUNNER_TEMP/www-og-combined.jsonl" "$RUNNER_TEMP/www-og-usage.jsonl"
           fi
-          node apps/www/scripts/deploy-og-cache.ts apps/www "$RUNNER_TEMP/www-og-usage.jsonl" \
-            "$RUNNER_TEMP/part/public" "$RUNNER_TEMP/part/og-cache"
-          mv "$RUNNER_TEMP/part/og-cache/witness.jsonl" "$RUNNER_TEMP/part/og-witness.jsonl"
+          # A shard that rendered no page has no image of its own to hand on:
+          # the assembly takes those of reused pages from the page cache.
+          if [ -d "$RUNNER_TEMP/part/public/_og/s" ]; then
+            node apps/www/scripts/deploy-og-cache.ts apps/www "$RUNNER_TEMP/www-og-usage.jsonl" \
+              "$RUNNER_TEMP/part/public" "$RUNNER_TEMP/part/og-cache"
+            mv "$RUNNER_TEMP/part/og-cache/witness.jsonl" "$RUNNER_TEMP/part/og-witness.jsonl"
+          fi
 
       - name: Pack shard and timing
         env:
@@ -450,6 +481,10 @@ jobs:
     steps:
       - *runner-start
       - *check-attempt
+      # Shards refer to the pages they reuse: the assembly takes their bytes
+      # from the same generation, and the cached images behind them from the
+      # OG cache.
+      - *restore-pages
       - *checkout
       - *select-source
       - *setup-pnpm
@@ -459,6 +494,14 @@ jobs:
       - *download-start
       - *download-inventory
       - *unpack-inventory
+
+      - name: Restore the OG images of reused pages
+        if: env.DUXT_WWW == 'true' && needs.inventory.outputs.page-cache-key != ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ steps.og.outputs.path }}
+          key: ${{ steps.og.outputs.key }}
+          restore-keys: ${{ steps.og.outputs['restore-keys'] }}
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -481,12 +524,17 @@ jobs:
           ' _
           rmdir "$RUNNER_TEMP/archives"
 
+      - *await-pages
+
       - name: Collect the shard OG caches for assembly
         if: env.DUXT_WWW == 'true'
         continue-on-error: true
         run: |
           mkdir -p "$SITE/.cache/og-image"
           touch "$RUNNER_TEMP/www-og-usage.jsonl"
+          if [ -f "$RUNNER_TEMP/duxt-pages/.duxt-og-witness.jsonl" ]; then
+            cat "$RUNNER_TEMP/duxt-pages/.duxt-og-witness.jsonl" >> "$RUNNER_TEMP/www-og-usage.jsonl"
+          fi
           for part in "$RUNNER_TEMP/shards/"*; do
             if [ -f "$part/og-witness.jsonl" ]; then
               cp -p "$part/og-cache/"* "$SITE/.cache/og-image/"
@@ -501,6 +549,7 @@ jobs:
         working-directory: ${{ inputs.site }}
         env:
           INVENTORY_STARTED: ${{ needs.inventory.outputs.rendering-at }}
+          DUXT_PRERENDER_PAGE_CACHE: ${{ steps.pages.outputs.cache-hit == 'true' && format('{0}/duxt-pages', runner.temp) || '' }}
         run: |
           echo "started=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
           pnpm exec duxt prerender assemble --plan "$RUNNER_TEMP/plan" \
@@ -590,7 +639,19 @@ jobs:
         id: cache
         if: env.DUXT_WWW == 'true' && needs.inventory.outputs.public-sources == 'true'
         run: |
+          # The next generation takes the place of the one this build restored.
+          if [ -d "$RUNNER_TEMP/duxt-pages" ]; then
+            mv "$RUNNER_TEMP/duxt-pages" "$RUNNER_TEMP/duxt-pages-restored"
+          fi
           node apps/www/scripts/stage-page-cache.ts "$SITE/.output" "$RUNNER_TEMP/duxt-pages"
+
+      # Before the pages: an inventory that finds them finds their receipt.
+      - name: Save the receipt of the validated pages
+        if: steps.cache.outcome == 'success'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/duxt-pages/.duxt-page-cache.json
+          key: receipt-duxt-pages-v1-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Save validated rendered pages
         if: steps.cache.outcome == 'success'

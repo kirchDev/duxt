@@ -56,7 +56,9 @@ export const prerenderFileSchema = z.object({
   hash: digest,
   renderMs: count.optional(),
   assets: z.array(route).optional(),
-  cache: z.enum(['hit', 'sample']).optional()
+  cache: z.enum(['hit', 'sample']).optional(),
+  // The shard left these bytes in the page cache instead of carrying them.
+  origin: z.literal('cache').optional()
 });
 
 const partSchema = z.object({

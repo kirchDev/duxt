@@ -43,6 +43,8 @@ interface Step {
   name?: string;
   run?: string;
   id?: string;
+  background?: boolean;
+  wait?: string;
   with?: Record<string, string | number | boolean>;
   env?: Record<string, string>;
 }
@@ -417,9 +419,19 @@ describe('deploy OG image cache', () => {
     const save = steps.find((step) => step.name === 'Save pruned OG images');
 
     expect(restore).toBeDefined();
+    // The assembly renders no image. It restores the cache only for the
+    // images behind pages that no shard carried.
     expect(
-      steps.some((step) => step.uses?.startsWith('actions/cache/restore@'))
-    ).toBe(false);
+      steps
+        .filter(
+          (step) =>
+            step.uses?.startsWith('actions/cache/restore@') &&
+            step.with?.path === restore?.with?.path
+        )
+        .map((step) => step.if)
+    ).toEqual([
+      "env.DUXT_WWW == 'true' && needs.inventory.outputs.page-cache-key != ''"
+    ]);
     expect(save?.if).toContain("steps.assemble.outcome == 'success'");
     expect(save?.with).toEqual({
       key: '${{ steps.og.outputs.key }}',
@@ -428,6 +440,116 @@ describe('deploy OG image cache', () => {
     expect(steps.indexOf(save!)).toBeGreaterThan(
       steps.findIndex((step) => step.id === 'assemble')
     );
+  });
+});
+
+describe('deploy page cache', () => {
+  const pages = '${{ runner.temp }}/duxt-pages';
+  const receipt = `${pages}/.duxt-page-cache.json`;
+  const generation =
+    'duxt-pages-v1-${{ github.run_id }}-${{ github.run_attempt }}';
+  const restores = (job: Job) =>
+    job.steps.filter((step) => step.uses?.startsWith('actions/cache/restore@'));
+
+  it('plans from the receipt of a generation without downloading its pages', () => {
+    const steps = split.jobs.inventory!.steps;
+    const found = steps.find((step) => step.id === 'pages');
+    expect(found?.with).toEqual({
+      path: pages,
+      key: generation,
+      'restore-keys': 'duxt-pages-v1-',
+      'lookup-only': true
+    });
+    const selected = steps.find((step) => step.id === 'receipt');
+    expect(selected?.if).toBe("steps.reuse.outputs.key != ''");
+    expect(selected?.with).toEqual({
+      path: receipt,
+      key: 'receipt-${{ steps.reuse.outputs.key }}'
+    });
+    // Only a generation saved without a receipt is downloaded for it.
+    expect(
+      restores(split.jobs.inventory!)
+        .filter(
+          (step) => step.with?.path === pages && !step.with['lookup-only']
+        )
+        .map((step) => [step.if, step.with?.key])
+    ).toEqual([
+      [
+        "steps.reuse.outputs.key != '' && steps.receipt.outputs.cache-hit != 'true'",
+        '${{ steps.reuse.outputs.key }}'
+      ]
+    ]);
+    expect(steps.find((step) => step.id === 'plan')?.env).toMatchObject({
+      DUXT_PRERENDER_PAGE_CACHE:
+        "${{ steps.reuse.outputs.key != '' && format('{0}/duxt-pages', runner.temp) || '' }}"
+    });
+  });
+
+  it('gives the shards and the assembly the one generation the inventory selected', () => {
+    const cache =
+      "${{ steps.pages.outputs.cache-hit == 'true' && format('{0}/duxt-pages', runner.temp) || '' }}";
+    for (const [job, command] of [
+      [split.jobs.render!, 'duxt prerender render'],
+      [assembly(), 'duxt prerender assemble']
+    ] as const) {
+      const restored = restores(job).filter(
+        (step) => step.with?.path === pages
+      );
+      expect(restored.map((step) => [step.id, step.if, step.with])).toEqual([
+        [
+          'pages',
+          "needs.inventory.outputs.page-cache-key != ''",
+          { path: pages, key: '${{ needs.inventory.outputs.page-cache-key }}' }
+        ]
+      ]);
+      const run = job.steps.findIndex((step) => step.run?.includes(command));
+      expect(job.steps[run]?.env?.DUXT_PRERENDER_PAGE_CACHE).toBe(cache);
+      // The restore overlaps the job's setup. Whatever reads the pages or
+      // the outcome of the restore comes after the wait for it.
+      const started = job.steps.indexOf(restored[0]!);
+      const waited = job.steps.findIndex((step) => step.wait === 'pages');
+      expect(restored[0]?.background).toBe(true);
+      expect(started).toBeLessThan(
+        job.steps.findIndex((step) =>
+          step.uses?.startsWith('actions/checkout@')
+        )
+      );
+      expect(waited).toBeGreaterThan(started);
+      const readers = job.steps.flatMap((step, index) =>
+        JSON.stringify(step).includes('duxt-pages') ||
+        JSON.stringify(step).includes('steps.pages.')
+          ? [index]
+          : []
+      );
+      expect(readers.filter((index) => index !== started)).not.toEqual([]);
+      for (const index of readers)
+        if (index !== started) expect(index).toBeGreaterThan(waited);
+    }
+  });
+
+  it('saves a new generation, receipt first, in place of the one it restored', () => {
+    const steps = assembly().steps;
+    const stage = steps.findIndex((step) => step.id === 'cache');
+    const saved = steps
+      .filter((step) => step.uses?.startsWith('actions/cache/save@'))
+      .filter((step) => String(step.with?.path).startsWith(pages));
+    expect(saved.map((step) => [step.if, step.with])).toEqual([
+      [
+        "steps.cache.outcome == 'success'",
+        { path: receipt, key: `receipt-${generation}` }
+      ],
+      ["steps.cache.outcome == 'success'", { path: pages, key: generation }]
+    ]);
+    expect(steps.indexOf(saved[0]!)).toBeGreaterThan(stage);
+    expect(stage).toBeGreaterThan(
+      steps.findIndex((step) => step.id === 'validate')
+    );
+    const run = steps[stage]!.run!;
+    const aside = run.indexOf(
+      'mv "$RUNNER_TEMP/duxt-pages" "$RUNNER_TEMP/duxt-pages-restored"'
+    );
+    expect(aside).toBeGreaterThanOrEqual(0);
+    expect(run.indexOf('stage-page-cache.ts')).toBeGreaterThan(aside);
   });
 });
 

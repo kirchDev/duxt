@@ -1,10 +1,15 @@
 import {
+  closeSync,
   copyFileSync,
   linkSync,
   lstatSync,
   mkdirSync,
+  openSync,
   readFileSync,
-  writeFileSync
+  renameSync,
+  rmSync,
+  writeFileSync,
+  writeSync
 } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { z } from 'zod';
@@ -21,6 +26,7 @@ export const generatedAsset = (path: string) =>
   /^\/(?:_og\/(?:s|d)\/|_ipx\/|_i18n\/|__nuxt_island\/)/.test(path);
 
 const manifestName = '.duxt-page-cache.json';
+const analysisName = '.duxt-page-analysis.jsonl';
 const digest = z.string().regex(/^[0-9a-f]{64}$/);
 const receiptSchema = z.object({
   version: z.literal(1),
@@ -37,6 +43,14 @@ const receiptSchema = z.object({
 
 type Receipt = z.infer<typeof receiptSchema>;
 type Page = Receipt['entries'][number];
+
+/** What the build's own hooks derived from one page, by the hook's name for it. */
+export type PageAnalysis = Record<string, unknown>;
+const analysisSchema = z.tuple([
+  z.string(),
+  digest,
+  z.record(z.string(), z.unknown())
+]);
 
 function readReceipt(root: string) {
   return receiptSchema.parse(
@@ -76,7 +90,7 @@ export function cacheSource(root: string, file: string) {
 function cachedPage(
   route: PrerenderPlan['routes'][number],
   entries: ReadonlyMap<string, Page>,
-  matches: (file: PrerenderFile) => boolean
+  matches?: (file: PrerenderFile) => boolean
 ) {
   const entry = entries.get(route.path);
   if (!route.input || entry?.input !== route.input) return;
@@ -94,7 +108,7 @@ function cachedPage(
     )
   )
     return;
-  if (entry.files.every(matches)) return entry.files;
+  if (!matches || entry.files.every(matches)) return entry.files;
 }
 
 function cacheFileHashes(directory: string) {
@@ -112,13 +126,16 @@ function cacheFileHashes(directory: string) {
   };
 }
 
+/**
+ * Plans from what the generation recorded, without its files: the shard that
+ * owns a page restores the bytes, verifies them and renders the page on a miss.
+ */
 export function samplePageCache(
   plan: PrerenderPlan,
   directory: string,
   seed: string
 ) {
   const entries = readPageCache(plan, directory);
-  const matches = cacheFileHashes(directory);
   const reuse = new Set<string>();
   const samples = new Map<
     string,
@@ -130,8 +147,7 @@ export function samplePageCache(
   >();
   for (const route of plan.routes) {
     const { group } = route;
-    const files =
-      group === undefined ? undefined : cachedPage(route, entries, matches);
+    const files = group === undefined ? undefined : cachedPage(route, entries);
     route.reuse = Boolean(files);
     if (group === undefined || !files) continue;
     reuse.add(route.path);
@@ -230,7 +246,12 @@ export function writePageCacheReceipt(
   for (const { path, input } of plan.routes) {
     if (!input) continue;
     const files = pageFiles(path, records);
-    if (files) entries.push({ page: path, input, files });
+    if (files)
+      entries.push({
+        page: path,
+        input,
+        files: files.map(({ origin: _origin, ...file }) => file)
+      });
   }
   writeFileSync(
     join(output, manifestName),
@@ -241,6 +262,47 @@ export function writePageCacheReceipt(
       entries
     } satisfies Receipt)
   );
+}
+
+/**
+ * The analysis of each page in the generation `plan` may reuse, by route. It
+ * holds for a page only while the page's bytes are the ones it names.
+ */
+export function readPageAnalysis(
+  plan: PrerenderPlan,
+  directory: string | undefined
+) {
+  const known = new Map<string, { hash: string; value: PageAnalysis }>();
+  if (!directory || !readPageCache(plan, directory).size) return known;
+  try {
+    const data = readFileSync(join(directory, analysisName));
+    // One line a page: the whole file can exceed the longest string.
+    for (let start = 0; start < data.length;) {
+      const end = data.indexOf(10, start);
+      if (end < 0) throw new Error('Truncated page analysis.');
+      const [route, hash, value] = analysisSchema.parse(
+        JSON.parse(data.toString('utf8', start, end))
+      );
+      known.set(route, { hash, value });
+      start = end + 1;
+    }
+  } catch {
+    // An analysis only saves work: without a readable one every page is parsed.
+    known.clear();
+  }
+  return known;
+}
+
+export function writePageAnalysis(
+  output: string,
+  pages: Iterable<[route: string, hash: string, value: PageAnalysis]>
+) {
+  const file = openSync(join(output, analysisName), 'w');
+  try {
+    for (const page of pages) writeSync(file, `${JSON.stringify(page)}\n`);
+  } finally {
+    closeSync(file);
+  }
 }
 
 export function stagePageCache(output: string, destination: string) {
@@ -265,4 +327,14 @@ export function stagePageCache(output: string, destination: string) {
     }
   }
   writeFileSync(join(destination, manifestName), JSON.stringify(receipt));
+  // The analysis belongs to the cache alone: it leaves the deployed output.
+  const analysis = join(output, analysisName);
+  if (!lstatSync(analysis, { throwIfNoEntry: false })?.isFile()) return;
+  try {
+    renameSync(analysis, join(destination, analysisName));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EXDEV') throw error;
+    copyFileSync(analysis, join(destination, analysisName));
+    rmSync(analysis);
+  }
 }

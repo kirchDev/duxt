@@ -1,5 +1,5 @@
 diff --git a/dist/module.mjs b/dist/module.mjs
-index dcff0e72fe995cfaf35d923af85164662524d227..25dc344d7a493069181241436909aeac69a3ace2 100644
+index dcff0e72fe995cfaf35d923af85164662524d227..a578909ead2a95e2c3de8c11d0e067547f775e42 100644
 --- a/dist/module.mjs
 +++ b/dist/module.mjs
 @@ -1602,7 +1602,10 @@ async function extractPayload(html) {
@@ -14,6 +14,23 @@ index dcff0e72fe995cfaf35d923af85164662524d227..25dc344d7a493069181241436909aeac
  }
  function getTextContent(node) {
    const text = [];
+@@ -1663,8 +1666,14 @@ function prerender(config, version, routeFileMap = {}, nuxt = useNuxt()) {
+     });
+     nitro.hooks.hook("prerender:generate", async (ctx) => {
+       const route = decodeURI(ctx.route);
+-      if (ctx.contents && !ctx.error && ctx.fileName?.endsWith(".html") && !route.endsWith(".html") && pageFilter(route))
+-        linkMap[route] = await extractPayload(ctx.contents);
++      if (ctx.contents && !ctx.error && ctx.fileName?.endsWith(".html") && !route.endsWith(".html") && pageFilter(route)) {
++        // A split build hands back what these bytes yielded before, and takes
++        // what a first parse yields.
++        const known = ctx.duxtAnalysis;
++        linkMap[route] = known?.links ?? await extractPayload(ctx.contents);
++        if (known)
++          known.links = linkMap[route];
++      }
+       const response = {
+         status: Number(ctx.error?.statusCode) || 200,
+         statusText: ctx.error?.statusMessage || "",
 diff --git a/dist/runtime/shared/crawl.js b/dist/runtime/shared/crawl.js
 index 9056bc36d23fae6df65171b58221f7e5d060c65d..d54a612dceeac9e97632280dc5d731d96d5d5067 100644
 --- a/dist/runtime/shared/crawl.js

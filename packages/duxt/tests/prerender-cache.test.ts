@@ -9,12 +9,18 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import { setupSplitPrerender } from '../build/prerender/build';
 import {
+  assembleParts,
+  capturePart,
+  setupSplitPrerender
+} from '../build/prerender/build';
+import {
+  readPageAnalysis,
   samplePageCache,
   stagePageCache,
   takeCachedPages,
   verifyCachedSamples,
+  writePageAnalysis,
   writePageCacheReceipt
 } from '../build/prerender/page-cache';
 import {
@@ -23,10 +29,45 @@ import {
 } from '../build/content/content-cache';
 import {
   hashBytes,
+  planId,
   planShards,
   type PrerenderFile,
   type PrerenderPlan
 } from '../build/prerender/plan';
+
+/** A validated cache generation of three pages in two groups, and its plan. */
+function cachedSite(root: string) {
+  const output = join(root, 'output');
+  const cache = join(root, 'cache');
+  const plan: PrerenderPlan = {
+    version: 1,
+    buildId: 'a'.repeat(64),
+    clientAssets: 'b'.repeat(64),
+    preset: 'cloudflare-module',
+    parts: 1,
+    routes: [
+      { path: '/first', owner: 1, group: 'en', input: 'c'.repeat(64) },
+      { path: '/second', owner: 1, group: 'en', input: 'd'.repeat(64) },
+      { path: '/de/guide', owner: 1, group: 'de', input: 'e'.repeat(64) }
+    ]
+  };
+  const files = plan.routes.map(({ path }): PrerenderFile => {
+    const fileName = path.slice(1) + '/index.html';
+    const file = join(output, 'public', fileName);
+    mkdirSync(dirname(file), { recursive: true });
+    const html = `<html>${path}</html>`;
+    writeFileSync(file, html);
+    return {
+      route: path,
+      fileName,
+      hash: hashBytes(html),
+      contentType: 'text/html',
+      assets: []
+    };
+  });
+  writePageCacheReceipt(output, plan, files);
+  return { output, cache, plan, files };
+}
 
 describe('split prerender performance', () => {
   it('counts the restore and verification of reused pages when it sizes the shards', () => {
@@ -109,6 +150,153 @@ describe('split prerender performance', () => {
       planShards(paths, { ...sizing, pagesPerShard: 2 }, new Map(), reuse).parts
     ).toBe(2);
     expect(planShards([], sizing, history, reuse).parts).toBe(1);
+  });
+
+  it('refers a shard to the pages it reuses and assembles their bytes from the page cache', () => {
+    const root = mkdtempSync(join(tmpdir(), 'duxt-page-reference-'));
+    const { output, cache, plan, files } = cachedSite(root);
+    try {
+      stagePageCache(output, cache);
+      samplePageCache(plan, cache, 'a completed workflow attempt');
+      const cached = takeCachedPages(plan, 1, cache);
+      const [reused] = [...cached.reuse.keys()];
+      const rendered = join(root, 'rendered');
+      const part = join(root, 'shards/1');
+      const fresh = files.filter(({ route }) => cached.sample.has(route));
+      for (const { fileName } of fresh) {
+        mkdirSync(dirname(join(rendered, fileName)), { recursive: true });
+        writeFileSync(
+          join(rendered, fileName),
+          readFileSync(join(output, 'public', fileName))
+        );
+      }
+      const records = capturePart(
+        plan,
+        1,
+        fresh.map(({ route, fileName, contentType }) => ({
+          route,
+          fileName: `/${fileName}`,
+          contentType,
+          duxtLinks: []
+        })),
+        rendered,
+        part,
+        cached,
+        cache
+      );
+      const reference = records.find(({ route }) => route === reused)!;
+      expect(reference).toMatchObject({ cache: 'hit', origin: 'cache' });
+      expect(records.filter(({ origin }) => origin).length).toBe(1);
+      expect(() =>
+        readFileSync(join(part, 'public', reference.fileName))
+      ).toThrow(/ENOENT/);
+      writeFileSync(
+        join(part, 'part.json'),
+        JSON.stringify({
+          version: 1,
+          plan: planId(plan),
+          part: 1,
+          clientAssets: plan.clientAssets,
+          routes: records
+        })
+      );
+
+      const shards = join(root, 'shards');
+      const assembled = join(root, 'assembled');
+      expect(
+        assembleParts(plan, shards, assembled, plan.clientAssets, cache).map(
+          ({ route }) => route
+        )
+      ).toEqual(['/de/guide', '/first', '/second']);
+      for (const { fileName, route } of files)
+        expect(readFileSync(join(assembled, fileName), 'utf8')).toBe(
+          `<html>${route}</html>`
+        );
+
+      expect(() =>
+        assembleParts(plan, shards, join(root, 'uncached'), plan.clientAssets)
+      ).toThrow(`needs the page cache: ${reference.fileName}`);
+      mkdirSync(dirname(join(part, 'public', reference.fileName)), {
+        recursive: true
+      });
+      writeFileSync(join(part, 'public', reference.fileName), 'stray', {
+        flag: 'wx'
+      });
+      expect(() =>
+        assembleParts(
+          plan,
+          shards,
+          join(root, 'stray'),
+          plan.clientAssets,
+          cache
+        )
+      ).toThrow(`Unrecorded shard output: ${reference.fileName}`);
+      rmSync(join(part, 'public', reference.fileName));
+      writeFileSync(join(cache, 'public', reference.fileName), 'changed');
+      expect(() =>
+        assembleParts(
+          plan,
+          shards,
+          join(root, 'modified'),
+          plan.clientAssets,
+          cache
+        )
+      ).toThrow(`Missing or modified output in shard 1: ${reference.fileName}`);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('plans reuse from a receipt alone and leaves the bytes to the shards', () => {
+    const root = mkdtempSync(join(tmpdir(), 'duxt-page-receipt-'));
+    const { output, cache, plan } = cachedSite(root);
+    try {
+      stagePageCache(output, cache);
+      const receipt = join(root, 'receipt');
+      mkdirSync(receipt);
+      writeFileSync(
+        join(receipt, '.duxt-page-cache.json'),
+        readFileSync(join(cache, '.duxt-page-cache.json'))
+      );
+      const planned = structuredClone(plan);
+      expect(samplePageCache(planned, receipt, 'seed').size).toBe(1);
+      expect(planned.routes.filter(({ sampleHash }) => sampleHash).length).toBe(
+        2
+      );
+      // The shard that owns the page still checks the bytes it restored.
+      expect(takeCachedPages(planned, 1, receipt).reuse.size).toBe(0);
+      expect(takeCachedPages(planned, 1, cache).reuse.size).toBe(1);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('hands a page analysis back only for the generation and the bytes it was made from', () => {
+    const root = mkdtempSync(join(tmpdir(), 'duxt-page-analysis-'));
+    const { output, cache, plan, files } = cachedSite(root);
+    try {
+      const [first, second] = files;
+      writePageAnalysis(output, [
+        [first!.route, first!.hash, { links: { title: 'First' } }],
+        [second!.route, second!.hash, { sitemap: { loc: '/second' } }]
+      ]);
+      stagePageCache(output, cache);
+      const known = readPageAnalysis(plan, cache);
+      expect(known.get(first!.route)).toEqual({
+        hash: first!.hash,
+        value: { links: { title: 'First' } }
+      });
+      expect(known.size).toBe(2);
+      expect(
+        readPageAnalysis({ ...plan, buildId: 'f'.repeat(64) }, cache).size
+      ).toBe(0);
+      expect(readPageAnalysis(plan, undefined).size).toBe(0);
+      expect(readPageAnalysis(plan, join(root, 'absent')).size).toBe(0);
+      writeFileSync(join(cache, '.duxt-page-analysis.jsonl'), 'not JSON\n');
+      expect(readPageAnalysis(plan, cache).size).toBe(0);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('carries a transform written before the first rendered page into the finished shard', async () => {
