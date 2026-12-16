@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
   mkdirSync,
   mkdtempSync,
@@ -43,7 +43,7 @@ interface Step {
   name?: string;
   run?: string;
   id?: string;
-  with?: Record<string, string>;
+  with?: Record<string, string | number | boolean>;
   env?: Record<string, string>;
 }
 
@@ -55,7 +55,7 @@ interface Job {
   environment?: { name: string } | string;
   'timeout-minutes'?: number;
   uses?: string;
-  with?: Record<string, string>;
+  with?: Record<string, string | number>;
   steps: Step[];
 }
 
@@ -76,12 +76,22 @@ const workflow = parse(
 ) as Workflow;
 const split = parse(
   readFileSync(
-    new URL('../../../.github/workflows/deploy-www-build.yml', import.meta.url),
+    new URL('../../../.github/workflows/duxt-build.yml', import.meta.url),
     'utf8'
   )
 ) as Workflow;
 
 /** One operand: a single-quoted literal, or a field of the `github` context. */
+const deployAction = parse(
+  readFileSync(
+    new URL(
+      '../../../packages/duxt/actions/deploy/action.yml',
+      import.meta.url
+    ),
+    'utf8'
+  )
+) as { runs: { steps: Step[] } };
+
 function operand(token: string, github: RunContext): string {
   const literal = /^'(.*)'$/.exec(token);
   if (literal) return literal[1]!;
@@ -232,44 +242,49 @@ describe('deploy build supersession', () => {
 
 describe('deploy publication', () => {
   it('requires the complete render matrix before assembling and validating www', () => {
-    expect(build().uses).toBe('./.github/workflows/deploy-www-build.yml');
+    expect(build().uses).toBe('./.github/workflows/duxt-build.yml');
     expect(split.jobs.render?.needs).toBe('inventory');
     expect(assembly().needs).toEqual(['inventory', 'render']);
     const steps = assembly().steps;
     const assemble = steps.findIndex((step) =>
       step.run?.includes('duxt prerender assemble')
     );
-    const validate = steps.findIndex((step) => step.id === 'validate');
     const upload = steps.findIndex((step) =>
       step.uses?.startsWith('actions/upload-artifact@')
     );
     expect(assemble).toBeGreaterThanOrEqual(0);
-    expect(validate).toBeGreaterThan(assemble);
-    expect(steps[validate]?.run).toContain('check:routes');
-    expect(steps[validate]?.run).toContain('check:seo:static');
-    expect(upload).toBeGreaterThan(validate);
+    expect(upload).toBeGreaterThan(assemble);
+    const validation = workflow.jobs.validate!;
+    expect(validation.needs).toEqual(['resolve', 'build']);
+    const validate = validation.steps.findIndex(
+      (step) => step.id === 'validate'
+    );
+    const save = validation.steps.findIndex(
+      (step) => step.name === 'Save validated rendered pages'
+    );
+    expect(validation.steps[validate]?.run).toContain('check:routes');
+    expect(validation.steps[validate]?.run).toContain('check:seo:static');
+    expect(save).toBeGreaterThan(validate);
   });
 
   it('round-trips the Worker and a hidden public file through one archive', () => {
     const upload = assembly().steps.find((step) =>
       step.uses?.startsWith('actions/upload-artifact@')
     );
-    const download = publish().steps.find((step) =>
+    const download = deployAction.runs.steps.find((step) =>
       step.uses?.startsWith('actions/download-artifact@')
     );
     const pack = assembly().steps.find(
       (step) => step.name === 'Pack the build'
     );
-    const unpack = publish().steps.find(
-      (step) => step.name === 'Unpack the build'
-    );
+    const unpack = deployAction.runs.steps.find((step) => step.id === 'unpack');
     expect(upload?.with).toMatchObject({
       name: '${{ steps.pack.outputs.artifact }}',
-      path: '${{ runner.temp }}/www-output.tar.zst',
+      path: '${{ runner.temp }}/duxt-output.tar.zst',
       'compression-level': 0
     });
-    expect(download?.with?.name).toBe('${{ needs.build.outputs.artifact }}');
-    expect(download?.with?.path).toBe('${{ runner.temp }}');
+    expect(download?.with?.name).toBe('${{ inputs.artifact }}');
+    expect(download?.with?.path).toBe('${{ steps.prepare.outputs.directory }}');
     const root = mkdtempSync(join(tmpdir(), 'deploy-artifact-'));
     try {
       const buildDir = join(root, 'build');
@@ -288,20 +303,38 @@ describe('deploy publication', () => {
         'fixture'
       );
 
-      for (const [step, cwd] of [
-        [pack, buildDir],
-        [unpack, publishDir]
-      ] as const) {
-        if (!step?.run) throw new Error('Missing archive command');
-        execFileSync('bash', ['-e', '-c', step.run], {
-          cwd,
+      if (!pack?.run || !unpack?.run)
+        throw new Error('Missing archive command');
+      const outputs = join(root, 'outputs');
+      execFileSync('bash', ['-e', '-c', pack.run], {
+        cwd: buildDir,
+        env: {
+          ...process.env,
+          DUXT_WWW: 'false',
+          SITE: 'apps/www',
+          RUNNER_TEMP: root,
+          GITHUB_OUTPUT: outputs
+        }
+      });
+      const digest = /^sha256=([a-f0-9]{64})$/m.exec(
+        readFileSync(outputs, 'utf8')
+      )?.[1];
+      expect(digest).toBeDefined();
+      const unpackWith = (sha: string) =>
+        spawnSync('bash', ['-e', '-o', 'pipefail', '-c', unpack.run!], {
+          cwd: join(publishDir, 'apps/www'),
           env: {
             ...process.env,
-            RUNNER_TEMP: root,
-            GITHUB_OUTPUT: join(root, 'outputs')
-          }
+            ARCHIVE_DIR: root,
+            ARCHIVE_SHA256: sha,
+            GITHUB_OUTPUT: outputs
+          },
+          encoding: 'utf8'
         });
-      }
+      const invalid = unpackWith('0'.repeat(64));
+      expect(invalid.status).toBe(1);
+      expect(invalid.stdout).toContain('duxt-output.tar.zst: FAILED');
+      expect(unpackWith(digest!).status).toBe(0);
 
       expect(
         readFileSync(
@@ -330,13 +363,26 @@ describe('deploy publication', () => {
   });
 
   it('publishes nothing unless the build it belongs to succeeded', () => {
-    expect(publish().needs).toEqual(['build', 'publish-demo']);
+    expect(publish().needs).toEqual([
+      'resolve',
+      'build',
+      'validate',
+      'publish-demo'
+    ]);
     expect(workflow.jobs['publish-demo']?.needs).toBe('build-demo');
+    const deployment = publish().steps.find((step) => step.id === 'publish');
+    expect(deployment?.uses).toBe(
+      './.duxt-integration/packages/duxt/actions/deploy'
+    );
+    expect(deployment?.with?.sha).toBe('${{ needs.resolve.outputs.sha }}');
+    expect(deployment?.with?.['archive-sha256']).toBe(
+      '${{ needs.build.outputs.archive-sha256 }}'
+    );
   });
 
   it('lets www reach its cutover check after an unsuccessful demo deploy', () => {
     expect(publish().if?.trim()).toBe(
-      "${{ !cancelled() && !inputs.measure && needs.build.result == 'success' }}"
+      "${{ !cancelled() && !inputs.measure && needs.validate.result == 'success' }}"
     );
   });
 
@@ -385,17 +431,103 @@ describe('deploy OG image cache', () => {
       path: '${{ steps.og.outputs.path }}'
     });
     expect(steps.indexOf(save!)).toBeGreaterThan(
-      steps.findIndex((step) => step.id === 'validate')
+      steps.findIndex((step) => step.id === 'assemble')
     );
   });
 });
 
 describe('deploy source ref', () => {
-  const ref = (github: RunContext, measure = false) => {
-    const template = build().with?.ref;
-    expect(template).toBe(
-      "${{ (inputs.measure || github.event_name == 'push') && github.sha || 'main' }}"
+  it('only selects the event commit or default-branch history before installing', () => {
+    const inventory = split.jobs.inventory!.steps;
+    const select = inventory.find(
+      (step) => step.name === 'Select a trusted source commit'
     );
+    if (!select?.run) throw new Error('Missing source selection command');
+    for (const steps of [
+      inventory,
+      split.jobs.render!.steps,
+      assembly().steps
+    ]) {
+      const checkout = steps.findIndex((step) =>
+        step.uses?.startsWith('actions/checkout@')
+      );
+      expect(steps[checkout]?.with).toEqual({
+        'fetch-depth': 0,
+        'persist-credentials': false
+      });
+      expect(steps[checkout + 1]).toEqual(select);
+      expect(
+        steps.findIndex((step) => step.run?.includes('pnpm install'))
+      ).toBeGreaterThan(checkout + 1);
+    }
+    const deploySelections = ['validate', 'publish', 'publish-demo'].map(
+      (job) => {
+        const steps = workflow.jobs[job]!.steps;
+        const checkout = steps.findIndex((step) =>
+          step.uses?.startsWith('actions/checkout@')
+        );
+        expect(steps[checkout]?.with?.ref).toBe(
+          "${{ (inputs.measure || github.event_name == 'push') && github.sha || 'refs/heads/main' }}"
+        );
+        expect(steps[checkout]?.with?.['persist-credentials']).toBe(false);
+        const selection = steps[checkout + 1];
+        if (!selection?.run) throw new Error(`Missing ${job} source selection`);
+        expect(steps[checkout + 2]?.uses).toMatch(/^pnpm\/action-setup@/);
+        return selection.run;
+      }
+    );
+
+    const root = mkdtempSync(join(tmpdir(), 'deploy-source-'));
+    const git = (...args: string[]) =>
+      execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+    try {
+      git('init', '-q', '-b', 'main');
+      const commit = (message: string) => {
+        git(
+          '-c',
+          'user.name=Fixture',
+          '-c',
+          'user.email=fixture@example.org',
+          'commit',
+          '-q',
+          '--allow-empty',
+          '--no-gpg-sign',
+          '-m',
+          message
+        );
+        return git('rev-parse', 'HEAD');
+      };
+      const main = commit('Default branch');
+      git('update-ref', 'refs/remotes/origin/main', main);
+      const event = commit('Event commit');
+      const unrelated = commit('Other commit in the local object database');
+      for (const command of [select.run, ...new Set(deploySelections)]) {
+        git('checkout', '--quiet', '--detach', event);
+        const selectSha = (sha: string) =>
+          spawnSync('bash', ['-e', '-o', 'pipefail', '-c', command], {
+            cwd: root,
+            env: { ...process.env, BUILD_SHA: sha, DEFAULT_BRANCH: 'main' },
+            encoding: 'utf8'
+          });
+        expect(selectSha('main').status).toBe(1);
+        expect(selectSha(unrelated).status).toBe(1);
+        expect(git('rev-parse', 'HEAD')).toBe(event);
+        expect(selectSha(event).status).toBe(0);
+        expect(selectSha(main).status).toBe(0);
+        expect(git('rev-parse', 'HEAD')).toBe(main);
+      }
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+
+  const ref = (github: RunContext, measure = false) => {
+    expect(build().with?.sha).toBe('${{ needs.resolve.outputs.sha }}');
+    const resolve = workflow.jobs.resolve!.steps[0]!;
+    expect(resolve.env?.USE_SELECTED_SHA).toBe(
+      "${{ inputs.measure || github.event_name == 'push' }}"
+    );
+    expect(resolve.run).toContain('git/ref/heads/main');
     return measure || github.event_name === 'push' ? github.sha : 'main';
   };
 
@@ -418,29 +550,9 @@ describe('deploy source ref', () => {
     expect(ref(dispatch('7'), true)).toBe('ccc');
     expect(publish().if).toContain('!inputs.measure');
     expect(workflow.jobs['build-demo']?.if).toContain('!inputs.measure');
-    expect(split.jobs.compare?.needs).toEqual([
-      'inventory',
-      'build',
-      'baseline'
-    ]);
-  });
-
-  it('pins benchmark cache restores to the entry selected before either build', () => {
-    const inventory = split.jobs.inventory!;
-    const selection = inventory.steps.find((step) => step.id === 'measure-og');
-    expect(selection?.with).toHaveProperty('lookup-only', true);
-    expect(inventory.outputs?.['og-cache-key']).toBe(
-      '${{ steps.measure-og.outputs.cache-matched-key }}'
-    );
-    for (const job of [split.jobs.render!, split.jobs.baseline!]) {
-      const restore = job.steps.find((step) =>
-        step.name?.startsWith("Restore the benchmark's selected OG cache")
-      );
-      expect(restore?.with).toMatchObject({
-        key: '${{ needs.inventory.outputs.og-cache-key }}',
-        'fail-on-cache-miss': true
-      });
-    }
+    expect(split.jobs.baseline).toBeUndefined();
+    expect(split.jobs.compare).toBeUndefined();
+    expect(build().with?.parts).toBe(12);
   });
 });
 

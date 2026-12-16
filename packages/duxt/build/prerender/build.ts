@@ -6,6 +6,7 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  renameSync,
   writeFileSync
 } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -17,7 +18,7 @@ import {
   splitLocalePath
 } from '../../app/utils/locale-path';
 import { duxtRedirectTables } from '../../modules/redirects';
-import { readContentCache } from '../content/content-cache';
+import { readContentCache, snapshotParseCache } from '../content/content-cache';
 import { routeMatches } from '../sources/editions';
 import {
   routePrefix,
@@ -25,15 +26,34 @@ import {
   type DuxtResolvedSource
 } from '../sources/sources-resolve';
 import type { DuxtPrerenderCommand } from '../cli/cli';
-import { captureClient, restoreClient, splitBuildId } from './inputs';
+import {
+  captureClient,
+  resolvedContent,
+  restoreClient,
+  splitBuildId,
+  type PageInputPolicy,
+  type PageInputs
+} from './inputs';
+import { readRegularFile } from './files';
 import { setupPrerenderHighlight } from './highlight';
+import {
+  cacheSource,
+  generatedAsset,
+  pageInputPolicy,
+  samplePageCache,
+  takeCachedPages,
+  verifyCachedSamples,
+  writePageCacheReceipt
+} from './page-cache';
 import { writeSourceSnapshotTags } from './source-snapshot';
 import {
   hashBytes,
   partFileName,
+  partitionRoutes,
   payloadPage,
   planId,
   planRoute,
+  readRenderHistory,
   verifyShardSet,
   writeJson,
   type PrerenderFile,
@@ -41,9 +61,12 @@ import {
 } from './plan';
 
 type Nitro = Parameters<NuxtHooks['nitro:init']>[0];
-type WrittenRoute = NonNullable<Nitro['_prerenderedRoutes']>[number];
+type WrittenRoute = NonNullable<Nitro['_prerenderedRoutes']>[number] & {
+  duxtLinks?: string[];
+};
 
 const marker = '/__duxt_internal_prerender__';
+const workerTransforms = Symbol.for('duxt.workerTransformExchange');
 const stageName = fileURLToPath(
   new URL('./prerender-payload.server.ts', import.meta.url)
 );
@@ -55,7 +78,10 @@ function prepareRoutes(
   parts: number,
   buildId: string,
   clientAssets: string,
-  eligible: (path: string) => boolean
+  eligible: (path: string) => boolean,
+  frozen?: PrerenderPlan,
+  pageInputs?: PageInputs,
+  inputsId?: string
 ): PrerenderPlan {
   const { static: isStatic, prerender } = nitro.options;
   const resolved = (
@@ -79,6 +105,7 @@ function prepareRoutes(
   const locales =
     strategy === 'no_prefix' || !codes.length ? [defaultLocale] : codes;
   const sectionTargets = duxtRedirectTables(nuxt).sectionTargets;
+  const contentPaths = new Set<string>();
 
   if (prerender.crawlLinks) {
     for (const route of staticPages(nuxt.apps.default?.pages ?? []))
@@ -115,6 +142,7 @@ function prepareRoutes(
         for (const spelling of spellings) {
           if (sectionTargets[spelling]) continue;
           seeds.add(spelling);
+          contentPaths.add(spelling);
           if (isStatic && collections.get(row.collection))
             seeds.add(duxtMarkdownPath(spelling));
         }
@@ -134,20 +162,47 @@ function prepareRoutes(
       const family = localized.path.endsWith('.md')
         ? localized.path.slice(0, -3) || '/'
         : localized.path;
-      return { path, key: `${localized.locale ?? ''}\0${edition}\0${family}` };
+      return {
+        path,
+        group: `${localized.locale ?? 'default'}/${edition || 'unversioned'}`,
+        family: localized.path,
+        key: `${localized.locale ?? ''}\0${edition}\0${family}`
+      };
     })
     .sort((a, b) => compare(a.key, b.key) || compare(a.path, b.path));
 
+  const paths = grouped.map(({ path }) => path);
+  const historyPath = process.env.DUXT_PRERENDER_RENDER_HISTORY;
+  const history =
+    !frozen && historyPath
+      ? readRenderHistory(historyPath, nitro.options.preset)
+      : new Map<string, number>();
+  if (
+    frozen &&
+    (paths.length !== frozen.routes.length ||
+      paths.some((path, index) => path !== frozen.routes[index]?.path))
+  )
+    throw new Error('The site no longer resolves to the same route inventory.');
+  const routes = frozen?.routes ?? partitionRoutes(paths, parts, history);
+  if (pageInputs && !frozen) {
+    for (const [index, entry] of grouped.entries()) {
+      const local = pageInputs.byPath.get(entry.family);
+      routes[index]!.group = entry.group;
+      routes[index]!.input = local
+        ? hashBytes(JSON.stringify(local))
+        : contentPaths.has(entry.path)
+          ? buildId
+          : inputsId;
+    }
+  }
   return {
     version: 1,
     buildId,
+    ...(pageInputs && { inputsId }),
     clientAssets,
     preset: nitro.options.preset,
     parts,
-    routes: grouped.map(({ path }, index) => ({
-      path,
-      owner: Math.min(parts, 1 + Math.floor((index * parts) / grouped.length))
-    }))
+    routes
   };
 }
 
@@ -231,9 +286,6 @@ function ignored(
 }
 
 const compare = (a: string, b: string) => (a < b ? -1 : Number(a > b));
-const generatedAsset = (path: string) =>
-  /^\/(?:_og\/(?:s|d)\/|_ipx\/|_i18n\/|__nuxt_island\/)/.test(path);
-
 export function setupSplitPrerender(
   nuxt: Nuxt,
   command: DuxtPrerenderCommand,
@@ -243,14 +295,24 @@ export function setupSplitPrerender(
   stopped: Error
 ) {
   let buildId: string;
+  let inputsId: string;
+  let pageInputs: PageInputs | undefined;
+  let parseDatabase: string | undefined;
   let clientAssets = plan?.clientAssets;
+  const pageCache = process.env.DUXT_PRERENDER_PAGE_CACHE || undefined;
   if (command.operation === 'inventory') {
     nuxt.hook('nitro:build:before', async () => {
       clientAssets = await captureClient(nuxt, result);
     });
   }
   nuxt.hook('modules:before', () => {
-    setupPrerenderHighlight(nuxt);
+    parseDatabase = setupPrerenderHighlight(
+      nuxt,
+      plan
+        ? join(resolve(command.plan), 'parsed-content.sqlite')
+        : (process.env.DUXT_PRERENDER_CONTENT_CACHE ??
+            join(result, 'parsed-content.sqlite'))
+    );
     if (command.operation !== 'assemble' && nuxt.options.linkChecker)
       nuxt.options.linkChecker.runOnBuild = false;
     nuxt.options.plugins.push({ src: stageName, mode: 'server' });
@@ -265,10 +327,30 @@ export function setupSplitPrerender(
           omit.push(resolve(command.output));
         if (command.operation === 'assemble')
           omit.push(resolve(command.shards));
-        buildId = splitBuildId(nuxt, nuxt.options.nitro.preset, omit);
-        if (plan && buildId !== plan.buildId)
+        const preset = nuxt.options.nitro.preset;
+        const policy = (
+          nuxt as Nuxt & {
+            [pageInputPolicy]?: PageInputPolicy;
+          }
+        )[pageInputPolicy];
+        const manifest = policy && resolvedContent(nuxt);
+        pageInputs = manifest && policy?.(nuxt, manifest);
+        inputsId = splitBuildId(nuxt, preset, omit);
+        buildId = pageInputs
+          ? splitBuildId(nuxt, preset, omit, {
+              content: pageInputs.content,
+              ignoreWorkspaceFile:
+                pageInputs.ignoreWorkspaceFile ?? (() => false),
+              remoteIdentity: pageInputs.remoteIdentity ?? (() => undefined)
+            })
+          : inputsId;
+        if (
+          plan &&
+          (inputsId !== (plan.inputsId ?? plan.buildId) ||
+            buildId !== plan.buildId)
+        )
           throw new Error(
-            `Build inputs differ from the inventory (${buildId} instead of ${plan.buildId}).`
+            `Build inputs differ from the inventory (${inputsId} instead of ${plan.inputsId ?? plan.buildId}).`
           );
         nuxt.options.buildId = buildId;
         nuxt.options.runtimeConfig.app.buildId = buildId;
@@ -277,12 +359,45 @@ export function setupSplitPrerender(
   });
 
   nuxt.hook('nitro:init', (nitro) => {
+    const exchange: {
+      output?: string;
+      inputs?: string[];
+      ready?: Promise<void>;
+    } = {};
+    if (command.operation === 'render') {
+      const transforms = 'worker-transforms.json';
+      const stagedTransforms = join(staging, transforms);
+      exchange.output = stagedTransforms;
+      Object.assign(nitro, { [workerTransforms]: exchange });
+      nuxt.hook('close', async () => {
+        await exchange.ready;
+        if (
+          existsSync(stagedTransforms) &&
+          existsSync(join(result, 'part.json'))
+        )
+          renameSync(stagedTransforms, join(result, transforms));
+      });
+      if (plan?.inputsId)
+        Object.assign(nitro, {
+          [Symbol.for('duxt.capturePrerenderLinks')]: true
+        });
+    } else if (command.operation === 'assemble' && plan) {
+      exchange.inputs = Array.from({ length: plan.parts }, (_, index) =>
+        join(
+          resolve(command.shards),
+          String(index + 1),
+          'worker-transforms.json'
+        )
+      );
+      Object.assign(nitro, { [workerTransforms]: exchange });
+    }
     const snapshot = plan ? resolve(command.plan) : result;
     const publicDir = nitro.options.output.publicDir;
     const registrations = join(staging, 'registered-routes.json');
     const discovered = new Set<string>();
     const unavailable = new Set<string>();
     const missing = new Set<string>();
+    let cached: ReturnType<typeof takeCachedPages> | undefined;
     let eligible: ReturnType<typeof eligibleRoutes>;
     // This runs after the site's and Nuxt's route hooks, while the seed set is still mutable.
     nitro.hooks.afterEach(({ name, args }) => {
@@ -297,10 +412,24 @@ export function setupSplitPrerender(
         plan?.parts ?? (command.operation === 'inventory' ? command.parts : 1),
         buildId,
         clientAssets,
-        eligible
+        eligible,
+        plan,
+        pageInputs,
+        inputsId
       );
       if (command.operation === 'inventory') {
+        if (parseDatabase)
+          snapshotParseCache(
+            parseDatabase,
+            join(result, 'parsed-content.sqlite')
+          );
         writeSourceSnapshotTags();
+        if (pageCache && pageInputs)
+          samplePageCache(
+            actual,
+            pageCache,
+            process.env.DUXT_PRERENDER_PAGE_CACHE_SEED ?? actual.inputsId!
+          );
         writeJson(join(result, 'plan.json'), actual);
         throw stopped;
       }
@@ -313,8 +442,12 @@ export function setupSplitPrerender(
 
       seeds.clear();
       if (command.operation === 'render') {
+        cached = takeCachedPages(plan, command.part, pageCache);
         const owned = plan.routes
-          .filter(({ owner }) => owner === command.part)
+          .filter(
+            ({ owner, path }) =>
+              owner === command.part && !cached!.reuse.has(path)
+          )
           .map(({ path }) => path);
         const allowed = new Set(owned);
         const planned = new Set(plan.routes.map(({ path }) => path));
@@ -368,7 +501,9 @@ export function setupSplitPrerender(
           command.part,
           prerenderedRoutes,
           publicDir,
-          result
+          result,
+          cached,
+          pageCache
         );
         checkDiscoveredRoutes(
           plan,
@@ -397,6 +532,10 @@ export function setupSplitPrerender(
           publicDir,
           plan.clientAssets
         );
+        if (plan.inputsId) {
+          validateCacheSamples(plan, records);
+          writePageCacheReceipt(result, plan, records);
+        }
         for (const record of records) {
           const contents = record.contentType.includes('html')
             ? readFileSync(join(publicDir, record.fileName), 'utf8')
@@ -425,7 +564,9 @@ function capturePart(
   part: number,
   routes: WrittenRoute[],
   publicDir: string,
-  result: string
+  result: string,
+  cached: ReturnType<typeof takeCachedPages> | undefined,
+  pageCache: string | undefined
 ) {
   const required = new Set(
     plan.routes.filter(({ owner }) => owner === part).map(({ path }) => path)
@@ -446,15 +587,76 @@ function capturePart(
       route,
       fileName,
       contentType: written.contentType,
-      hash: hashBytes(readFileSync(source))
+      hash: hashBytes(readFileSync(source)),
+      ...(written.duxtLinks && {
+        assets: [
+          ...new Set(
+            written.duxtLinks
+              .filter((path) => generatedAsset(path) && !path.includes('?'))
+              .map(planRoute)
+          )
+        ].sort()
+      }),
+      ...(written.generateTimeMS !== undefined && {
+        renderMs: Math.max(1, written.generateTimeMS)
+      })
     });
     paths.add(fileName);
     required.delete(route);
+  }
+  if (cached) {
+    verifyCachedSamples(
+      cached.sample,
+      records,
+      process.env.DUXT_PRERENDER_PAGE_CACHE_REJECT
+    );
+    for (const route of cached.sample.keys())
+      records.get(route)!.cache = 'sample';
+    for (const [page, files] of cached.reuse) {
+      for (const file of files) {
+        const existing = records.get(file.route);
+        if (existing) {
+          if (existing.hash !== file.hash)
+            throw new Error(
+              `Conflicting cached and rendered output for ${file.route}`
+            );
+          continue;
+        }
+        if (paths.has(file.fileName))
+          throw new Error(`Overlapping cached output file ${file.fileName}`);
+        const src = cacheSource(pageCache!, file.fileName);
+        if (!src)
+          throw new Error(`Cached output disappeared: ${file.fileName}`);
+        copyOutput(src, join(result, 'public', file.fileName));
+        records.set(
+          file.route,
+          file.route === page ? { ...file, cache: 'hit' } : file
+        );
+        paths.add(file.fileName);
+      }
+      required.delete(page);
+    }
   }
   if (required.size)
     throw new Error(`Shard ${part} did not write ${[...required].join(', ')}`);
   validatePayloads(records, join(result, 'public'));
   return [...records.values()].sort((a, b) => compare(a.route, b.route));
+}
+
+function validateCacheSamples(plan: PrerenderPlan, files: PrerenderFile[]) {
+  const byRoute = new Map(files.map((file) => [file.route, file.cache]));
+  const sampled = new Set(
+    plan.routes
+      .filter(({ path }) => byRoute.get(path) === 'sample')
+      .map(({ group }) => group)
+  );
+  for (const { path, group } of plan.routes) {
+    if (byRoute.get(path) === 'hit' && !sampled.has(group))
+      throw new Error(`Page cache hits in ${group} have no fresh comparison.`);
+  }
+  console.log(
+    `Rendered page cache: ${files.filter(({ cache }) => cache === 'hit').length} reused, ${sampled.size} groups compared.`
+  );
 }
 
 function assembleParts(
@@ -478,11 +680,8 @@ function assembleParts(
       if (found.has(record.route))
         throw new Error(`Duplicate route in shard ${index}: ${record.route}`);
       found.add(record.route);
-      const src = join(directory, 'public', record.fileName);
-      if (
-        !lstatSync(src, { throwIfNoEntry: false })?.isFile() ||
-        hashBytes(readFileSync(src)) !== record.hash
-      )
+      const data = readRegularFile(join(directory, 'public', record.fileName));
+      if (!data || hashBytes(data) !== record.hash)
         throw new Error(
           `Missing or modified output in shard ${index}: ${record.fileName}`
         );
@@ -501,7 +700,9 @@ function assembleParts(
         throw new Error(`Overlapping output file ${record.fileName}`);
       paths.set(record.fileName, record.route);
       records.set(record.route, record);
-      copyOutput(src, join(publicDir, record.fileName));
+      const destination = join(publicDir, record.fileName);
+      mkdirSync(dirname(destination), { recursive: true });
+      writeFileSync(destination, data, { flag: 'wx' });
     }
     const supplied = new Set(publicFiles(join(directory, 'public')));
     for (const { fileName } of part.routes) supplied.delete(fileName);

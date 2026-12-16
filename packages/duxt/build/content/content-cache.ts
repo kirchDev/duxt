@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync } from 'node:fs';
+import { copyFileSync, existsSync, lstatSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Nuxt } from '@nuxt/schema';
@@ -255,5 +255,46 @@ export function enableWriteAheadLog(nuxt: Nuxt): 'wal' | 'skipped' {
     // Nothing here is worth failing a build over: the busy timeout on the
     // reader is what this improves upon, not what it replaces.
     return 'skipped';
+  }
+}
+
+export function restoreParseCache(from: string, to: string) {
+  if (existsSync(to) || !validParseCache(from)) return;
+  mkdirSync(dirname(to), { recursive: true });
+  copyFileSync(from, to);
+}
+
+export function snapshotParseCache(from: string, to: string) {
+  if (!existsSync(from)) return;
+  const database = new DatabaseSync(from, { timeout: 15_000 });
+  try {
+    // Include committed WAL data without moving either the live DB or its sidecars.
+    database.prepare('VACUUM INTO ?').run(to);
+  } finally {
+    database.close();
+  }
+}
+
+function validParseCache(path: string) {
+  if (!lstatSync(path, { throwIfNoEntry: false })?.isFile()) return false;
+  try {
+    const database = new DatabaseSync(path, {
+      readOnly: true,
+      timeout: 15_000
+    });
+    try {
+      return (
+        database.prepare('PRAGMA quick_check').get()?.quick_check === 'ok' &&
+        !database
+          .prepare(
+            "SELECT 1 FROM _development_cache WHERE id != '__DATABASE_VERSION__' AND CASE WHEN json_valid(value) THEN json_type(value) != 'object' ELSE 1 END LIMIT 1"
+          )
+          .get()
+      );
+    } finally {
+      database.close();
+    }
+  } catch {
+    return false;
   }
 }

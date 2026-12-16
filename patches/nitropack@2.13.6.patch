@@ -1,5 +1,5 @@
 diff --git a/dist/core/index.mjs b/dist/core/index.mjs
-index 0da6b49..04116df 100644
+index 0da6b490..faa1c0f3 100644
 --- a/dist/core/index.mjs
 +++ b/dist/core/index.mjs
 @@ -29,7 +29,7 @@ import { createStorage as createStorage$1, builtinDrivers } from 'unstorage';
@@ -21,11 +21,44 @@ index 0da6b49..04116df 100644
    nitro.logger.info("Initializing prerenderer");
    nitro._prerenderedRoutes = [];
    nitro._prerenderMeta = nitro._prerenderMeta || {};
+@@ -2210,6 +2213,9 @@ async function prerender(nitro) {
+         res,
+         nitro.options.prerender.crawlLinks
+       );
++      if (nitro[Symbol.for("duxt.capturePrerenderLinks")]) {
++        _route.duxtLinks = extractedLinks;
++      }
+       for (const _link of extractedLinks) {
+         if (canPrerender(_link)) {
+           routes.add(_link);
 diff --git a/dist/rollup/index.mjs b/dist/rollup/index.mjs
-index e0a5f42..3909c5f 100644
+index e0a5f428..08af1f84 100644
 --- a/dist/rollup/index.mjs
 +++ b/dist/rollup/index.mjs
-@@ -254,7 +254,41 @@ const defaultLoaders = {
+@@ -1,3 +1,4 @@
++import { createHash } from 'node:crypto';
+ import { builtinModules, createRequire } from 'node:module';
+ import { pathToFileURL, fileURLToPath } from 'node:url';
+ import { isAbsolute as isAbsolute$1 } from 'node:path';
+@@ -22,7 +23,7 @@ import { connectors } from 'db0';
+ import { camelCase } from 'scule';
+ import { globby } from 'globby';
+ import { createFilter } from 'unplugin-utils';
+-import { transform } from 'esbuild';
++import { transform, version as esbuildVersion } from 'esbuild';
+ import { existsSync, promises } from 'node:fs';
+ import { platform } from 'node:os';
+ import { nodeFileTrace } from '@vercel/nft';
+@@ -30,7 +31,7 @@ import { isDirectory } from 'nitropack/kit';
+ import { readPackageJSON, writePackageJSON } from 'pkg-types';
+ import semver from 'semver';
+ import { consola } from 'consola';
+-import { readFile } from 'node:fs/promises';
++import { readFile, writeFile } from 'node:fs/promises';
+ import createEtag from 'etag';
+ import mime from 'mime';
+ import { withTrailingSlash } from 'ufo';
+@@ -254,7 +255,85 @@ const defaultLoaders = {
    ".tsx": "tsx",
    ".jsx": "jsx"
  };
@@ -42,13 +75,50 @@ index e0a5f42..3909c5f 100644
 +    }
 +  };
 +}
++const sourceHash = (code) => createHash("sha256").update(code).digest("hex");
++const transformIdentity = (options) => JSON.stringify(
++  [esbuildVersion, process.platform, process.arch, options],
++  (_key, value) => value instanceof RegExp ? String(value) : value
++);
++async function readStagedTransforms(inputs, identity) {
++  const suppliers = new Map();
++  for (const input of inputs) {
++    let report;
++    try {
++      report = JSON.parse(await readFile(input, "utf8"));
++    } catch {
++      continue;
++    }
++    if (report?.identity !== identity || !Array.isArray(report.modules)) {
++      continue;
++    }
++    for (const entry of report.modules) {
++      if (!Array.isArray(entry) || entry.length !== 3) continue;
++      const [id, source, result] = entry;
++      if (typeof id !== "string" || typeof source !== "string" ||
++          typeof result?.code !== "string" || typeof result.map !== "string" ||
++          !Array.isArray(result.warnings)) continue;
++      const key = JSON.stringify([id, source]);
++      const results = suppliers.get(key) || [];
++      results.push(result);
++      suppliers.set(key, results);
++    }
++  }
++  return suppliers;
++}
 +function stageWorkerTransforms(nitro) {
 +  const options = workerTransformOptions(nitro);
 +  const started = Date.now();
-+  const staged = { options: JSON.stringify(options), modules: new Map() };
++  const identity = transformIdentity(options);
++  const exchange = nitro[Symbol.for("duxt.workerTransformExchange")];
++  const staged = { identity, modules: new Map(), suppliers: undefined };
 +  stagedWorkerTransforms.set(nitro, staged);
++  if (exchange?.inputs) {
++    staged.suppliers = readStagedTransforms(exchange.inputs, identity);
++    return;
++  }
 +  const { compile, loaderFor } = esbuildCompiler(options);
-+  void globby("**/*.{js,ts,tsx,jsx}", {
++  const work = globby("**/*.{js,ts,tsx,jsx}", {
 +    cwd: join(nitro.options.buildDir, "dist/server"),
 +    absolute: true
 +  }).then(async (paths) => {
@@ -59,16 +129,23 @@ index e0a5f42..3909c5f 100644
 +      }
 +      const code = await readFile(id, "utf8");
 +      const result = await compile(code, id, loader);
-+      staged.modules.set(id, { code, result });
++      staged.modules.set(id, { source: sourceHash(code), result });
 +    }, { concurrency: 2 });
 +    nitro.logger.info(`Staged Worker transforms: ${staged.modules.size} modules in ${Date.now() - started}ms`);
++    if (exchange?.output) {
++      await writeFile(exchange.output, JSON.stringify({
++        identity,
++        modules: [...staged.modules].map(([id, { source, result }]) => [id, source, result])
++      }), { flag: "wx" });
++    }
 +  }).catch((error) => nitro.logger.warn("Worker transform staging was unavailable:", error));
++  if (exchange) exchange.ready = work;
 +}
 +function esbuildCompiler(options) {
    const {
      include,
      exclude,
-@@ -283,35 +317,54 @@ function esbuild(options) {
+@@ -283,35 +362,60 @@ function esbuild(options) {
      include || INCLUDE_REGEXP,
      exclude || EXCLUDE_REGEXP
    );
@@ -86,7 +163,7 @@ index e0a5f42..3909c5f 100644
 +}
 +function esbuild(options, staged) {
 +  const { compile, loaderFor, minify, target } = esbuildCompiler(options);
-+  const modules = staged?.options === JSON.stringify(options) ? staged.modules : void 0;
++  const compatible = staged?.identity === transformIdentity(options) ? staged : void 0;
 +  let reused = 0;
    return {
      name: "esbuild",
@@ -107,10 +184,16 @@ index e0a5f42..3909c5f 100644
 -        sourcefile: id
 -      });
 +      // Nitro's earlier plugins can change the source before it gets here.
-+      const candidate = modules?.get(id);
-+      const hit = candidate?.code === code;
-+      const result = hit ? candidate.result : await compile(code, id, loader);
-+      if (hit) {
++      const source = compatible && sourceHash(code);
++      const candidate = compatible?.modules.get(id);
++      const suppliers = await compatible?.suppliers;
++      const matches = suppliers?.get(JSON.stringify([id, source])) ?? [];
++      if (matches.some((result) => JSON.stringify(result) !== JSON.stringify(matches[0]))) {
++        throw new Error(`Conflicting staged transforms for ${id}`);
++      }
++      const cached = candidate && candidate.source === source ? candidate.result : matches[0];
++      const result = cached ?? await compile(code, id, loader);
++      if (cached) {
 +        reused++;
 +      }
        printWarnings(id, result, this);
@@ -120,9 +203,9 @@ index e0a5f42..3909c5f 100644
        };
      },
 +    buildEnd() {
-+      if (modules) {
++      if (compatible) {
 +        consola.info(`Reused ${reused} staged Worker transforms`);
-+        modules.clear();
++        compatible.modules.clear();
 +      }
 +    },
      async renderChunk(code) {
@@ -135,7 +218,7 @@ index e0a5f42..3909c5f 100644
          });
          if (result.code) {
            return {
-@@ -1237,6 +1290,7 @@ function publicAssets(nitro) {
+@@ -1237,6 +1341,7 @@ function publicAssets(nitro) {
      {
        // #nitro-internal-virtual/public-assets-data
        "#nitro-internal-virtual/public-assets-data": async () => {
@@ -143,7 +226,7 @@ index e0a5f42..3909c5f 100644
          const assets = {};
          const files = await globby("**", {
            cwd: nitro.options.output.publicDir,
-@@ -1267,7 +1321,7 @@ function publicAssets(nitro) {
+@@ -1267,7 +1372,7 @@ function publicAssets(nitro) {
                type: nitro._prerenderMeta?.[assetId]?.contentType || mimeType,
                encoding,
                etag,
@@ -152,7 +235,7 @@ index e0a5f42..3909c5f 100644
                size: stat.size,
                path: relative(nitro.options.output.serverDir, fullPath),
                data: nitro.options.serveStatic === "inline" ? assetData.toString("base64") : void 0
-@@ -1289,7 +1343,8 @@ function publicAssets(nitro) {
+@@ -1289,7 +1394,8 @@ function publicAssets(nitro) {
              }
            }
          }
@@ -162,7 +245,7 @@ index e0a5f42..3909c5f 100644
        },
        // #nitro-internal-virtual/public-assets-node
        "#nitro-internal-virtual/public-assets-node": () => {
-@@ -1509,11 +1564,12 @@ function serverAssets(nitro) {
+@@ -1509,11 +1615,12 @@ function serverAssets(nitro) {
                type += "; charset=utf-8";
              }
              const etag = createEtag(await promises.readFile(fsPath));
@@ -177,7 +260,7 @@ index e0a5f42..3909c5f 100644
        }
      },
      nitro.vfs
-@@ -1943,16 +1999,7 @@ const getRollupConfig = (nitro) => {
+@@ -1943,16 +2050,7 @@ const getRollupConfig = (nitro) => {
      })
    );
    rollupConfig.plugins.push(
@@ -195,7 +278,7 @@ index e0a5f42..3909c5f 100644
    );
    rollupConfig.plugins.push(
      dynamicRequire({
-@@ -2153,4 +2200,4 @@ export const plugins = [
+@@ -2153,4 +2251,4 @@ export const plugins = [
    return rollupConfig;
  };
  

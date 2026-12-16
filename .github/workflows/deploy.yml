@@ -1,8 +1,7 @@
 # yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
 
-# NOT A STUB. Workflows normally call a body in kirchDev/workflows;
-# there is no body for a Cloudflare deploy, so this one carries its own jobs. If
-# a second repo ever deploys a Nuxt site to Workers, this is what moves out.
+# This caller owns duxt.app's triggers, site checks and protected publication.
+# Its build graph and Cloudflare publication action are provided by duxt.
 #
 # AGENTS.md inventories the workflows carrying their own jobs. Each
 # states its reason in its header; `prerender-bench.yml` measures what the
@@ -23,7 +22,11 @@ on:
   workflow_dispatch:
     inputs:
       measure:
-        description: Compare split and unsplit builds of the selected ref without publishing
+        description: Build and validate the selected ref, then run Wrangler without publishing
+        type: boolean
+        default: false
+      fresh:
+        description: Render every page for a measurement, even when output is cached
         type: boolean
         default: false
 
@@ -57,6 +60,24 @@ permissions:
   actions: read
 
 jobs:
+  resolve:
+    name: Resolve www source
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
+    steps:
+      - id: source
+        env:
+          USE_SELECTED_SHA: ${{ inputs.measure || github.event_name == 'push' }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$USE_SELECTED_SHA" = true ]; then
+            sha=$GITHUB_SHA
+          else
+            sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build www
     # A release merge fires this workflow before its tags exist. The
@@ -76,17 +97,139 @@ jobs:
     concurrency:
       group: deploy-www-build-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'main' }}
       cancel-in-progress: true
-    uses: ./.github/workflows/deploy-www-build.yml
+    needs: resolve
+    uses: ./.github/workflows/duxt-build.yml
     with:
-      ref: ${{ (inputs.measure || github.event_name == 'push') && github.sha || 'main' }}
-      measure: ${{ inputs.measure == true }}
+      sha: ${{ needs.resolve.outputs.sha }}
+      site: apps/www
+      parts: 12
+
+  validate:
+    name: Validate www
+    needs: [resolve, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      routes-ms: ${{ steps.validate.outputs.routes-ms }}
+      seo-ms: ${{ steps.validate.outputs.seo-ms }}
+    steps:
+      - &checkout-deploy-source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ (inputs.measure || github.event_name == 'push') && github.sha || 'refs/heads/main' }}
+          fetch-depth: ${{ (inputs.measure || github.event_name == 'push') && 1 || 0 }}
+          persist-credentials: false
+
+      - &select-www-source
+        name: Select the pinned build commit
+        env:
+          BUILD_SHA: ${{ needs.resolve.outputs.sha }}
+        run: &select-deploy-source |
+          if [[ ! "$BUILD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo '::error::The build must have a full Git commit SHA.'
+            exit 1
+          fi
+          if [ "$BUILD_SHA" != "$(git rev-parse HEAD)" ]; then
+            # A release or redeploy can continue with its original main commit after main advances.
+            if ! git merge-base --is-ancestor "$BUILD_SHA" refs/remotes/origin/main; then
+              echo '::error::The build commit must match the checkout or be reachable from main.'
+              exit 1
+            fi
+            git checkout --detach "$BUILD_SHA"
+          fi
+
+      - &setup-pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - &setup-node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - &install-dependencies
+        name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Require this attempt's artifact
+        env:
+          ARTIFACT: ${{ needs.build.outputs.artifact }}
+        run: |
+          if [ "$ARTIFACT" != "duxt-output-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" ]; then
+            echo '::error::Re-run all jobs to build the publication archive for this attempt.'
+            exit 1
+          fi
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.build.outputs.artifact }}
+          path: ${{ runner.temp }}
+
+      - name: Verify and unpack the build
+        env:
+          ARCHIVE_SHA256: ${{ needs.build.outputs.archive-sha256 }}
+        run: |
+          printf '%s  %s\n' "$ARCHIVE_SHA256" "$RUNNER_TEMP/duxt-output.tar.zst" | sha256sum --strict --check
+          tar --zstd -xf "$RUNNER_TEMP/duxt-output.tar.zst" -C apps/www
+
+      - name: Validate the site assets
+        id: validate
+        run: |
+          started=$(date +%s%3N)
+          pnpm --filter www run check:routes
+          seo_started=$(date +%s%3N)
+          pnpm --filter www run check:seo:static
+          {
+            echo "routes-ms=$((seo_started - started))"
+            echo "seo-ms=$(($(date +%s%3N) - seo_started))"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Test the Wrangler deployment
+        if: inputs.measure
+        env:
+          INVENTORY_STARTED: ${{ needs.build.outputs.started-at }}
+          BUILD_SHA: ${{ needs.resolve.outputs.sha }}
+        run: |
+          started=$(date +%s%3N)
+          pnpm --filter www exec wrangler deploy --dry-run --outdir "$RUNNER_TEMP/duxt-wrangler"
+          finished=$(date +%s%3N)
+          {
+            echo "## Wrangler dry run"
+            echo "- Built commit: $BUILD_SHA"
+            echo "- Wrangler: $((finished - started)) ms"
+            echo "- Inventory runner start through completed dry run: $((finished - INVENTORY_STARTED)) ms"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Record file hashes for measurement
+        if: inputs.measure
+        working-directory: apps/www/.output
+        run: |
+          find public server -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/duxt-site-files.txt"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.measure
+        with:
+          name: duxt-site-files-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/duxt-site-files.txt
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Stage validated rendered pages
+        id: cache
+        if: needs.build.outputs.public-sources == 'true'
+        run: node apps/www/scripts/stage-page-cache.ts apps/www/.output "$RUNNER_TEMP/duxt-pages"
+
+      - name: Save validated rendered pages
+        if: steps.cache.outcome == 'success'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/duxt-pages
+          key: duxt-pages-v1-${{ github.run_id }}-${{ github.run_attempt }}
 
   publish:
     name: Publish www
     # Give the demo its first chance to go live. The www publish command checks
     # the live demo before it uploads the redirects.
-    needs: [build, publish-demo]
-    if: ${{ !cancelled() && !inputs.measure && needs.build.result == 'success' }}
+    needs: [resolve, build, validate, publish-demo]
+    if: ${{ !cancelled() && !inputs.measure && needs.validate.result == 'success' }}
     runs-on: ubuntu-latest
     # The upload and the warm-up take minutes. An upload that hangs holds the
     # publish group, and every newer build waits behind it.
@@ -113,46 +256,20 @@ jobs:
       # this checkout is the build's exact COMMIT rather than `main` resolved a
       # second time — `main` can move while the build runs, and wrangler would
       # then deploy one commit's artefact with another commit's configuration.
+      - *checkout-deploy-source
+      - *select-www-source
+      - *setup-pnpm
+      - *setup-node
+      - *install-dependencies
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.build.outputs.sha }}
+          ref: ${{ github.sha }}
+          path: .duxt-integration
+          persist-credentials: false
 
-      - &setup-pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - &setup-node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-          cache: pnpm
-
-      - &install-dependencies
-        name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Record artifact download start
-        id: download-start
-        env:
-          ARTIFACT: ${{ needs.build.outputs.artifact }}
-        run: |
-          if [ "$ARTIFACT" != "www-output-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" ]; then
-            echo '::error::Re-run all jobs to build the publication archive for this attempt.'
-            exit 1
-          fi
-          echo "ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: ${{ needs.build.outputs.artifact }}
-          path: ${{ runner.temp }}
-
-      - name: Unpack the build
-        id: unpack
-        run: |
-          started=$(date +%s%3N)
-          echo "started=$started" >> "$GITHUB_OUTPUT"
-          tar --zstd -xf "$RUNNER_TEMP/www-output.tar.zst" -C apps/www
-          echo "ms=$(($(date +%s%3N) - started))" >> "$GITHUB_OUTPUT"
+      - name: Verify the live demo
+        run: node apps/www/scripts/verify-demo.ts
 
       # The Cloudflare deploy token from the kirchDev-ci Bitwarden project. It
       # needs `Workers Scripts: Edit` to publish the artifact.
@@ -168,15 +285,14 @@ jobs:
           secrets: |
             1c906de8-7fb1-4d43-9996-b4810165cacf > CLOUDFLARE_API_TOKEN
 
-      # wrangler reads CLOUDFLARE_API_TOKEN from the env and uploads the Worker
-      # together with `.output/public`.
       - name: Publish to Cloudflare
         id: publish
-        run: |
-          started=$(date +%s%3N)
-          pnpm publish:www
-          echo "finished=$(date -u +%FT%T.%3NZ)" >> "$GITHUB_OUTPUT"
-          echo "ms=$(($(date +%s%3N) - started))" >> "$GITHUB_OUTPUT"
+        uses: ./.duxt-integration/packages/duxt/actions/deploy
+        with:
+          site: apps/www
+          sha: ${{ needs.resolve.outputs.sha }}
+          artifact: ${{ needs.build.outputs.artifact }}
+          archive-sha256: ${{ needs.build.outputs.archive-sha256 }}
 
       # Restores every collection now, one at a time, instead of leaving a
       # dozen at once to the first reader of a docs page. Reported, not gated:
@@ -188,29 +304,31 @@ jobs:
         if: ${{ !cancelled() && steps.publish.outcome == 'success' }}
         run: |
           started=$(date +%s%3N)
-          trap 'echo "ms=$(($(date +%s%3N) - started))" >> "$GITHUB_OUTPUT"' EXIT
-          node apps/www/scripts/warm-content.ts https://duxt.app
+          status=0
+          node apps/www/scripts/warm-content.ts https://duxt.app || status=$?
+          echo "ms=$(($(date +%s%3N) - started))" >> "$GITHUB_OUTPUT"
+          exit "$status"
 
       - name: Deployment summary
         if: ${{ !cancelled() && steps.publish.outcome == 'success' }}
         continue-on-error: true
         env:
-          DEPLOY_SHA: ${{ needs.build.outputs.sha }}
+          DEPLOY_SHA: ${{ needs.resolve.outputs.sha }}
           DEPLOY_COMMITTED_AT: ${{ needs.build.outputs.committed-at }}
           DEPLOY_PUBLISHED_AT: ${{ steps.publish.outputs.finished }}
           DEPLOY_BUILD_STARTED_AT: ${{ needs.build.outputs.started-at }}
           DEPLOY_RENDERING_AT: ${{ needs.build.outputs.rendering-at }}
           DEPLOY_BUILD_MS: ${{ needs.build.outputs.build-ms }}
-          DEPLOY_ROUTES_MS: ${{ needs.build.outputs.routes-ms }}
-          DEPLOY_SEO_MS: ${{ needs.build.outputs.seo-ms }}
+          DEPLOY_ROUTES_MS: ${{ needs.validate.outputs.routes-ms }}
+          DEPLOY_SEO_MS: ${{ needs.validate.outputs.seo-ms }}
           DEPLOY_PACK_MS: ${{ needs.build.outputs.pack-ms }}
           DEPLOY_PACKED_AT: ${{ needs.build.outputs.packed-at }}
           DEPLOY_SHIPPED_AT: ${{ needs.build.outputs.shipped-at }}
           DEPLOY_PUBLISH_STARTED_AT: ${{ steps.publish-start.outputs.ms }}
-          DEPLOY_DOWNLOAD_STARTED_AT: ${{ steps.download-start.outputs.ms }}
-          DEPLOY_UNPACK_STARTED_AT: ${{ steps.unpack.outputs.started }}
-          DEPLOY_UNPACK_MS: ${{ steps.unpack.outputs.ms }}
-          DEPLOY_PUBLISH_MS: ${{ steps.publish.outputs.ms }}
+          DEPLOY_DOWNLOAD_STARTED_AT: ${{ steps.publish.outputs.download-started }}
+          DEPLOY_UNPACK_STARTED_AT: ${{ steps.publish.outputs.unpack-started }}
+          DEPLOY_UNPACK_MS: ${{ steps.publish.outputs.unpack-ms }}
+          DEPLOY_PUBLISH_MS: ${{ steps.publish.outputs.publish-ms }}
           DEPLOY_WARMUP_MS: ${{ steps.warmup.outputs.ms }}
           DEPLOY_TRIGGER: ${{ github.event_name }}
           DEPLOY_WORKER: duxt-www
@@ -234,15 +352,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event_name == 'push' && github.sha || 'main' }}
+          ref: ${{ github.event_name == 'push' && github.sha || 'refs/heads/main' }}
           fetch-depth: 0
-      - *setup-pnpm
-      - *setup-node
-      - *install-dependencies
+          persist-credentials: false
 
       - name: Record the source commit
         id: source
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - *setup-pnpm
+      - *setup-node
+      - *install-dependencies
 
       - name: Build demo for Workers
         run: pnpm --filter demo build:cf
@@ -266,9 +386,11 @@ jobs:
       group: deploy-demo-publish
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.build-demo.outputs.sha }}
+      - *checkout-deploy-source
+      - name: Select the pinned demo build commit
+        env:
+          BUILD_SHA: ${{ needs.build-demo.outputs.sha }}
+        run: *select-deploy-source
       - *setup-pnpm
       - *setup-node
       - *install-dependencies
