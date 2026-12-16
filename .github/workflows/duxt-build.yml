@@ -632,12 +632,19 @@ jobs:
         if: env.DUXT_WWW == 'true'
         id: validate
         run: |
+          # Milliseconds since boot. The wall clock can be set back under a
+          # check, which then reports a negative time.
+          since_boot() {
+            local up
+            read -r up _ < /proc/uptime
+            echo "$((10#${up/./} * 10))"
+          }
           check() {
             local key=$1 started
             shift
-            started=$(date +%s%3N)
+            started=$(since_boot)
             "$@" || return
-            echo "$key-ms=$(($(date +%s%3N) - started))" >> "$GITHUB_OUTPUT"
+            echo "$key-ms=$(($(since_boot) - started))" >> "$GITHUB_OUTPUT"
           }
           check routes pnpm --filter www run check:routes &
           routes=$!
