@@ -42,6 +42,16 @@ export const extractPayload = new Function(
   html: string
 ) => Promise<LinkPayload>;
 
+export const { inspect } = (await import(
+  new URL('./runtime/shared/inspect.js', pathToFileURL(checkerEntry)).href
+)) as {
+  inspect: (context: Record<string, unknown>) => {
+    link: string;
+    error: { name: string; message: string }[];
+    warning: { name: string; message: string }[];
+  };
+};
+
 export type SitePage = {
   path: string;
   html: string;

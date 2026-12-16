@@ -180,6 +180,10 @@ patchedDependencies:
   # apps/www, which took the deploy build to the heap limit. Take those links
   # from a split build that already holds them for the same bytes, and hand it
   # the ones a page was parsed for: the inspection of every page is unchanged.
+  # Hold a fragment to the ids of the page it points into, whichever page of
+  # the prerender that is, and decode it first: the rule looked at links back
+  # into the same page only, and compared the encoded text, so every heading
+  # outside ASCII was reported and no fragment into another page was.
   nuxt-link-checker@6.0.1: patches/nuxt-link-checker@6.0.1.patch
   # Keep absolute `build.transpile` dirs as plain strings in dev (#218). Since
   # 4.6.2 (nuxt/nuxt#36540) Nuxt turns them into node_modules-excluding RegExps,
