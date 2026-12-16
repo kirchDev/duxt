@@ -14,6 +14,7 @@ import { resolveLatestRefs } from './sources-git';
 // module could reach it without this file's imports coming with it.
 import { repositoryRoot } from './repository-root';
 import { refreshMovedBranches } from './source-checkout';
+import { snapshotLocalIdentity } from '../prerender/source-snapshot';
 import { resolvesInside } from '../sections/section-input';
 import {
   documentationMediaDirectory,
@@ -345,7 +346,7 @@ export function duxtSources(
         ? base
         : effective.path;
     const identity = JSON.stringify([
-      effective.repo ?? repositoryRoot(),
+      effective.repo ?? snapshotLocalIdentity(repositoryRoot()),
       mediaPath,
       usedRef ? [refIsTag(usedRef) ? 'tag' : 'branch', refName(usedRef)] : null
     ]);
@@ -528,7 +529,7 @@ function definePartials(
     const folder = folders[index]!;
     // Partials stay shared across versions and read the repository's default ref.
     const identity = JSON.stringify([
-      folder.repo ?? repositoryRoot(),
+      folder.repo ?? snapshotLocalIdentity(repositoryRoot()),
       folder.mediaPath,
       null
     ]);

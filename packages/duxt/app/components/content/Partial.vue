@@ -42,21 +42,22 @@ const chain = computed(() =>
 );
 
 const { data: partial } = await useAsyncData(
-  () => `duxt-partial-${props.name}`,
+  // Different language fallbacks can resolve the same name to different content.
+  () => `duxt-partial-${JSON.stringify([props.name, ...chain.value])}`,
   async () => {
-    if (!props.name) return null;
+    const name = props.name;
+    if (!name) return null;
 
     for (const collection of chain.value) {
       const found = await queryCollection(collection)
-        .where('stem', 'LIKE', `%_partials/${props.name}`)
+        .where('stem', 'LIKE', `%_partials/${name}`)
         .first();
 
       if (found) return found;
     }
 
     return null;
-  },
-  { watch: [() => props.name, chain] }
+  }
 );
 </script>
 

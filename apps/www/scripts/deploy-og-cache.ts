@@ -1,6 +1,14 @@
 #!/usr/bin/env node
 
-import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs';
 import { join } from 'node:path';
 
 type Entry = {
@@ -24,8 +32,7 @@ function entryIsValid(entry: Entry) {
   );
 }
 
-function liveImages(root: string, witness: string) {
-  const output = join(root, '.output/public');
+function liveImages(output: string, witness: string) {
   const witnessed = new Map(
     readFileSync(witness, 'utf8')
       .split('\n')
@@ -35,17 +42,17 @@ function liveImages(root: string, witness: string) {
       .map((entry) => [entry.path, entry] as const)
   );
 
-  const keys = new Set<string>();
+  const live = new Map<string, Entry>();
   const imageDir = '/_og/s/';
   for (const name of readdirSync(join(output, imageDir))) {
     const path = imageDir + name;
     if (!imagePath.test(path)) continue;
     const entry = witnessed.get(path);
     if (!entry) throw new Error(`OG cache has an unwitnessed image: ${path}`);
-    if (entry.expiresAt > Date.now()) keys.add(entry.key);
+    if (entry.expiresAt > Date.now()) live.set(entry.key, entry);
   }
-  if (!keys.size) throw new Error('No live OG images found for the cache');
-  return keys;
+  if (!live.size) throw new Error('No live OG images found for the cache');
+  return live;
 }
 
 function prune(root: string, keys: Set<string>) {
@@ -61,7 +68,18 @@ function prune(root: string, keys: Set<string>) {
   }
 }
 
-const [, , root, witness] = process.argv;
+const [, , root, witness, publicDir, destination] = process.argv;
 if (!root || !witness)
   throw new Error('Provide the built site and its OG witness');
-prune(root, liveImages(root, witness));
+const live = liveImages(publicDir || join(root, '.output/public'), witness);
+const keys = new Set(live.keys());
+if (destination) {
+  const cache = join(root, '.cache/og-image');
+  mkdirSync(destination);
+  for (const key of [stamp, ...keys])
+    copyFileSync(join(cache, key), join(destination, key));
+  writeFileSync(
+    join(destination, 'witness.jsonl'),
+    [...live.values()].map((entry) => JSON.stringify(entry)).join('\n') + '\n'
+  );
+} else prune(root, keys);
