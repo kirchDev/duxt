@@ -28,17 +28,20 @@ export function useDuxtSince() {
             ? sinceVersion(source.ref)
             : undefined;
 
+        if (source.status === 'upcoming' || !sameArtefact(source, own))
+          return undefined;
+
+        const fileVersion = source.generated?.fileVersion;
+        // An unversioned local source may carry an edit-link origin ref.
         if (
-          source.status === 'upcoming' ||
-          source.refKind === 'branch' ||
-          !sameArtefact(source, own)
+          fileVersion === undefined &&
+          (source.refKind === 'branch' ||
+            (source.refKind !== 'tag' && source.version === undefined))
         )
           return undefined;
 
-        // An unversioned local source may carry an edit-link origin ref.
-        if (source.refKind !== 'tag' && source.version === undefined)
-          return undefined;
-        const release = source.ref && parseVersionTag(source.ref);
+        const version = fileVersion ?? source.ref;
+        const release = version && parseVersionTag(version);
         return release && !release.pre ? release.numbers : undefined;
       })
       .filter((version): version is DuxtSinceVersion => Boolean(version))

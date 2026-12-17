@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useDuxtSince } from '../app/composables/useDuxtSince';
 import { lineStart, showSince, sinceVersion } from '../app/utils/since';
+import { sourceForPath } from '../app/utils/version-paths';
 import { duxtManifest } from '../build/sections/sections-resolve';
+
+vi.mock('../build/config/duxt-contributions', async (importOriginal) =>
+  (await import('./fixtures/stand-in-sections')).withStandInSections(
+    await importOriginal()
+  )
+);
 
 describe('sinceVersion', () => {
   it('reads tags, partial versions and line labels', () => {
@@ -115,6 +122,37 @@ describe('useDuxtSince', () => {
       expect(['v0.28.0', 'v0.42.1', 'v0.42.2'].map(shows)).toEqual(expected);
     }
   );
+
+  it.each([
+    ['no parent ref', undefined],
+    ['an unrelated parent tag', 'v0.50.0']
+  ])('uses the OpenAPI file release with %s', (_, ref) => {
+    const sources = duxtManifest([
+      {
+        path: 'docs',
+        origin: { repo: 'acme/sdk', ref },
+        generated: [
+          {
+            type: 'openapi',
+            label: 'API',
+            path: 'openapi/stable.yaml',
+            versions: [
+              { version: 'v0.42.1' },
+              { version: 'main', path: 'openapi/main.yaml', status: 'upcoming' }
+            ]
+          }
+        ]
+      }
+    ]);
+    const current = sourceForPath('/main/api', sources)!;
+    const shows = badges(current, sources);
+
+    expect(['v0.28.0', 'v0.42.1', 'v0.42.2'].map(shows)).toEqual([
+      false,
+      false,
+      true
+    ]);
+  });
 
   it.each<[string, Source]>([
     ['another repository', { ...latest, ref: 'v0.43.0', repo: 'other' }],

@@ -495,6 +495,8 @@ declare global {
        * Compared for equality only, inside one manifest.
        */
       declaration: number;
+      /** The version declared for this file, before it is slugified. */
+      fileVersion?: string;
       navigation: DuxtSectionPlacementInput;
       icon?: string;
       layout?: string;
