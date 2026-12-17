@@ -265,9 +265,15 @@ async function checkLanding(browser: Browser) {
       await machine
         .locator('iframe + [aria-hidden="true"]')
         .waitFor({ state: 'detached' });
-      await page
-        .getByRole('heading', { name: 'What duxt brings to your docs' })
-        .waitFor();
+      const features = page.getByRole('region', {
+        name: 'What duxt brings to your docs'
+      });
+      await features.getByText('Features', { exact: true }).waitFor();
+      assert.equal(await features.getByRole('link').count(), 8);
+      assert.equal(
+        await features.getByRole('heading', { level: 3 }).count(),
+        8
+      );
 
       const writing = page.getByRole('region', {
         name: 'Tables and diagrams, right in your Markdown'
@@ -281,13 +287,20 @@ async function checkLanding(browser: Browser) {
         .getByText('Requires a reachable API', { exact: true })
         .waitFor();
       await page.keyboard.press('Escape');
+      await writing.getByRole('button', { name: 'Markdown' }).click();
+      const source = writing.getByRole('tabpanel').locator('pre');
+      await source
+        .filter({ hasText: ':partly[Requires a reachable API]' })
+        .waitFor();
+      await writing.getByRole('tab', { name: 'Diagram' }).click();
+      await source.filter({ hasText: 'flowchart LR' }).waitFor();
+      await writing.getByRole('button', { name: 'Preview' }).click();
       assert.deepEqual(
         demoRequests,
         [],
         'The landing page makes no demo-site requests'
       );
       assert.equal(await page.locator('#duxt-closing').count(), 0);
-      if (width < 1024) continue;
       const diagram = writing
         .locator('button')
         .filter({ has: page.locator('svg[aria-roledescription]') });
@@ -298,6 +311,7 @@ async function checkLanding(browser: Browser) {
         .locator('[data-viewer-image] svg')
         .waitFor();
       await page.keyboard.press('Escape');
+      if (width < 1024) continue;
 
       const hero = page.locator('section').filter({
         has: page.getByRole('heading', { level: 1 })

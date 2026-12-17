@@ -329,68 +329,77 @@ defineOgImage('Duxt', {
         class="mx-auto max-w-(--duxt-container-width) px-4 py-12 sm:py-16 lg:px-8"
         aria-labelledby="duxt-features"
       >
-        <h2
-          id="duxt-features"
-          :class="
-            landing.featuresTitle
-              ? 'mb-10 text-center text-2xl font-semibold tracking-tight text-balance'
-              : 'sr-only'
-          "
-        >
-          {{
+        <slot
+          name="features"
+          :features="landing.features"
+          :title="
             landing.featuresTitle || $t('duxt.defaults.landing.featuresTitle')
-          }}
-        </h2>
+          "
+          heading-id="duxt-features"
+        >
+          <h2
+            id="duxt-features"
+            :class="
+              landing.featuresTitle
+                ? 'mb-10 text-center text-2xl font-semibold tracking-tight text-balance'
+                : 'sr-only'
+            "
+          >
+            {{
+              landing.featuresTitle || $t('duxt.defaults.landing.featuresTitle')
+            }}
+          </h2>
 
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <!-- A card with a `to` is a LINK, not a card containing one: a reader
+          <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <!-- A card with a `to` is a LINK, not a card containing one: a reader
                aims at the card, and a hit area that is only the title is a hit
                area that gets missed. -->
-          <component
-            :is="feature.to ? linkComponent : 'div'"
-            v-for="feature in landing.features"
-            :key="feature.title"
-            :to="feature.to ? localeLink(feature.to) : undefined"
-            :target="feature.external ? '_blank' : undefined"
-            :rel="feature.external ? 'noopener' : undefined"
-            class="group"
-          >
-            <UiCard
-              class="h-full transition-colors"
-              :class="
-                feature.to
-                  ? 'group-hover:border-foreground/20 group-hover:bg-muted/30'
-                  : ''
-              "
+            <component
+              :is="feature.to ? linkComponent : 'div'"
+              v-for="feature in landing.features"
+              :key="feature.title"
+              :to="feature.to ? localeLink(feature.to) : undefined"
+              :target="feature.external ? '_blank' : undefined"
+              :rel="feature.external ? 'noopener' : undefined"
+              class="group"
             >
-              <UiCardHeader>
-                <span
-                  v-if="feature.icon"
-                  class="mb-1 flex size-9 items-center justify-center rounded-lg border bg-muted/50"
-                >
-                  <Icon :name="feature.icon" class="size-4.5 text-primary" />
-                </span>
+              <UiCard
+                class="h-full transition-colors"
+                :class="
+                  feature.to
+                    ? 'group-hover:border-foreground/20 group-hover:bg-muted/30'
+                    : ''
+                "
+              >
+                <UiCardHeader>
+                  <span
+                    v-if="feature.icon"
+                    class="mb-1 flex size-9 items-center justify-center rounded-lg border bg-muted/50"
+                  >
+                    <Icon :name="feature.icon" class="size-4.5 text-primary" />
+                  </span>
 
-                <UiCardTitle class="flex items-center gap-1.5 text-base">
-                  {{ feature.title }}
-                  <Icon
-                    v-if="feature.to"
-                    :name="
-                      feature.external
-                        ? 'lucide:arrow-up-right'
-                        : 'lucide:arrow-right'
-                    "
-                    class="size-3.5 text-muted-foreground rtl:-scale-x-100 transition-transform ltr:group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5"
-                  />
-                </UiCardTitle>
+                  <UiCardTitle class="flex items-center gap-1.5 text-base">
+                    {{ feature.title }}
+                    <Icon
+                      v-if="feature.to"
+                      :name="
+                        feature.external
+                          ? 'lucide:arrow-up-right'
+                          : 'lucide:arrow-right'
+                      "
+                      class="size-3.5 text-muted-foreground rtl:-scale-x-100 transition-transform ltr:group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5"
+                    />
+                  </UiCardTitle>
 
-                <UiCardDescription class="text-pretty">
-                  {{ feature.description }}
-                </UiCardDescription>
-              </UiCardHeader>
-            </UiCard>
-          </component>
-        </div>
+                  <UiCardDescription class="text-pretty">
+                    {{ feature.description }}
+                  </UiCardDescription>
+                </UiCardHeader>
+              </UiCard>
+            </component>
+          </div>
+        </slot>
       </section>
     </template>
 

@@ -1214,12 +1214,19 @@ Creates and manages an Acme widget.
                   'Nécessite une API accessible',
                   'Requer uma API acessível'
                 ),
-                versionsPage: menuText(
-                  'Demo versions page',
-                  'Versionsseite der Demo',
-                  'Página de versiones de la demo',
-                  'Page des versions de la démo',
-                  'Página de versões da demonstração'
+                table: menuText(
+                  'Table',
+                  'Tabelle',
+                  'Tabla',
+                  'Tableau',
+                  'Tabela'
+                ),
+                diagram: menuText(
+                  'Diagram',
+                  'Diagramm',
+                  'Diagrama',
+                  'Diagramme',
+                  'Diagrama'
                 )
               }
             }
