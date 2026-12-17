@@ -27,6 +27,7 @@ export type DuxtTextLookup = (key: string) => string | undefined;
  * translation lookup is how a link silently becomes something else.
  */
 const TEXT_KEYS = new Set([
+  'anchor',
   'badge',
   'copyright',
   'description',

@@ -103,10 +103,10 @@ function report() {
   for (const { part, start, end } of values)
     console.log(`  - Shard ${part}: ${seconds(end - start)}.`);
   console.log(
-    `- Shard downloads and unpacking ranged from ${seconds(Math.min(...values.map((t) => t.start - t.download)))} to ${seconds(Math.max(...values.map((t) => t.start - t.download)))}. Shard uploads ranged from ${seconds(Math.min(...uploads))} to ${seconds(Math.max(...uploads))}.`
+    `- Shard setup including downloads and unpacking ranged from ${seconds(Math.min(...values.map((t) => t.start - t.download)))} to ${seconds(Math.max(...values.map((t) => t.start - t.download)))}. Shard uploads ranged from ${seconds(Math.min(...uploads))} to ${seconds(Math.max(...uploads))}.`
   );
   console.log(
-    `- Assembly runner downloads and unpacking took ${seconds(assemblyStarted - Number(process.env.ASSEMBLY_DOWNLOAD))}. Assembly took ${seconds(finished - assemblyStarted)}.`
+    `- Assembly runner setup including downloads and unpacking took ${seconds(assemblyStarted - Number(process.env.ASSEMBLY_DOWNLOAD))}. Assembly took ${seconds(finished - assemblyStarted)}.`
   );
   console.log(
     `- Consolidated assembly through upload: ${seconds(shipped - Number(process.env.ASSEMBLY_RUNNER))}. Routes: ${seconds(Number(process.env.ROUTES_MS))}. Static SEO and payload headers: ${seconds(Number(process.env.SEO_MS))}. Links against the baseline: ${seconds(Number(process.env.LINKS_MS))}. Archive packing: ${seconds(Number(process.env.PACK_MS))}.`

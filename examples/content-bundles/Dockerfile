@@ -1,6 +1,6 @@
 FROM node:26.13.1-bookworm-slim AS source
 WORKDIR /app
-RUN npm install --global pnpm@12.16.1
+RUN npm install --global pnpm@12.22.0
 COPY . .
 # The fixture opts out with history: false: Git and checkout history are absent.
 # This .git marker only keeps source paths rooted at /app.

@@ -1,5 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,9 +36,19 @@ it('compares paths and bytes of the Worker and all public assets', () => {
         stdio: 'pipe'
       });
 
+    const manifest = (source: string, part: string) => {
+      execFileSync(process.execPath, [compare, '--manifest', source], {
+        env: { ...process.env, RUNNER_TEMP: root, CI_CHECK_PART: part }
+      });
+      return readFileSync(join(root, part + '.txt'), 'utf8');
+    };
     expect(run()).toContain('2 identical files');
+    const original = manifest(first, 'first');
+    expect(original).toContain('.well-known/assetlinks.json');
+    expect(manifest(second, 'second')).toEqual(original);
 
     writeFileSync(join(second, 'server', 'index.mjs'), 'export default 2;');
+    expect(manifest(second, 'second')).not.toEqual(original);
     rmSync(join(second, 'public', '.well-known', 'assetlinks.json'));
     writeFileSync(join(second, 'public', '.well-known', 'other.json'), '[]');
     expect(run).toThrow(/changed: server\/index\.mjs/);

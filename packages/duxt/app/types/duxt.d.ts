@@ -914,7 +914,10 @@ declare global {
     /** The three things this feature actually does, as a checked list. */
     bullets?: DuxtShowcaseBullet[];
     /** The way into the page that explains it. */
-    action?: DuxtAction;
+    action?: DuxtAction & {
+      /** Translated heading ID without the leading #. Overrides a hash in to. */
+      anchor?: DuxtText;
+    };
   }
 
   /** One band: prose on one side, something running on the other. */

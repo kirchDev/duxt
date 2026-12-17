@@ -66,6 +66,7 @@ const partSchema = z.object({
   plan: digest,
   part: count,
   clientAssets: digest,
+  linkHashes: z.record(z.string(), digest).optional(),
   routes: z.array(prerenderFileSchema)
 });
 
@@ -228,7 +229,8 @@ function readJson<T>(path: string, schema: z.ZodType<T>): T {
 }
 
 export function writeJson(path: string, data: PrerenderPlan | PrerenderPart) {
-  writeFileSync(path, `${JSON.stringify(data, null, 2)}\n`, { flag: 'wx' });
+  // These manifests cross runners and can hold tens of thousands of routes.
+  writeFileSync(path, `${JSON.stringify(data)}\n`, { flag: 'wx' });
 }
 
 export function planRoute(path: string) {

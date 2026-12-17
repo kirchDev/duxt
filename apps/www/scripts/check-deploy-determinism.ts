@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, renameSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, renameSync, rmSync } from 'node:fs';
+import { fixtureRoot } from '../../../scripts/ci-manifest.ts';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = mkdtempSync(join(tmpdir(), 'duxt-deploy-determinism-'));
+const root = fixtureRoot('duxt-deploy-determinism');
 const cwd = fileURLToPath(new URL('../', import.meta.url));
 const output = join(root, 'output');
 const first = join(root, 'first');
@@ -65,13 +65,18 @@ function build() {
 
 try {
   build();
-  renameSync(output, first);
-  build();
+  const part = process.env.CI_CHECK_PART;
+  if (!part) {
+    renameSync(output, first);
+    build();
+  } else if (part !== 'first' && part !== 'second') {
+    throw new Error('Unknown Workers build');
+  }
   execFileSync(
     process.execPath,
     [
       fileURLToPath(new URL('./compare-deploy-output.ts', import.meta.url)),
-      first,
+      part ? '--manifest' : first,
       output
     ],
     { stdio: 'inherit' }

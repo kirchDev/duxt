@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { readdirSync, readFileSync } from 'node:fs';
+import { writeManifest } from '../../../scripts/ci-manifest.ts';
 import { join, relative } from 'node:path';
 
 function files(root: string) {
@@ -18,6 +19,15 @@ function files(root: string) {
 const [, , before, after] = process.argv;
 if (!before || !after) {
   throw new Error('Provide two complete deploy output directories');
+}
+
+if (before === '--manifest') {
+  writeManifest(
+    files(after)
+      .values()
+      .map((path) => [path, readFileSync(join(after, path))] as const)
+  );
+  process.exit(0);
 }
 
 const original = files(before);
