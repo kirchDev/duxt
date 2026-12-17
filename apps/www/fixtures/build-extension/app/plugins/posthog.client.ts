@@ -5,7 +5,7 @@
  */
 export default defineNuxtPlugin({
   name: 'fixture-posthog',
-  order: -16,
+  order: -17,
   setup() {
     const query = new URLSearchParams(window.location.search);
     const mode = query.get('fixture-posthog');
