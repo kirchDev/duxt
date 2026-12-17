@@ -784,144 +784,6 @@ export default defineAppConfig({
         {
           afterFeatures: true,
           badge: menuText(
-            'Writing pages',
-            'Seiten schreiben',
-            'Escribe páginas',
-            'Rédiger des pages',
-            'Escreve páginas'
-          ),
-          icon: 'lucide:pen-line',
-          title: menuText(
-            'Tables and diagrams, right in your Markdown',
-            'Tabellen und Diagramme direkt in deinem Markdown',
-            'Tablas y diagramas en el propio Markdown',
-            'Des tableaux et des diagrammes dans votre Markdown',
-            'Tabelas e diagramas no próprio Markdown'
-          ),
-          description: menuText(
-            'Compare options and show how the parts fit together. Add a formula, a callout or a badge for the release that introduced a feature.',
-            'Vergleiche Optionen und zeige, wie die Teile zusammenspielen. Ergänze Formeln, Hinweise oder ein Badge für die Version, die eine Funktion eingeführt hat.',
-            'Compara opciones y muestra cómo encajan las piezas. Añade fórmulas, avisos o una insignia con la versión que introdujo una función.',
-            'Comparez les options et montrez comment les éléments s’articulent. Ajoutez une formule, un encadré ou un badge indiquant la version qui a introduit une fonction.',
-            'Compara opções e mostra como as peças se ligam. Adiciona fórmulas, avisos ou uma etiqueta com a versão que introduziu uma funcionalidade.'
-          ),
-          bullets: [
-            {
-              icon: 'lucide:table-2',
-              label: menuText(
-                'Group rows by topic to compare features side by side.',
-                'Gruppiere Zeilen nach Thema, um Funktionen zu vergleichen.',
-                'Agrupa las filas por tema para comparar funciones.',
-                'Regroupez les lignes par sujet pour comparer les fonctionnalités.',
-                'Agrupa as linhas por tema para comparar funcionalidades.'
-              )
-            },
-            {
-              icon: 'lucide:circle-minus',
-              label: menuText(
-                'Select the minus sign to see what partial support means.',
-                'Wähle das Minuszeichen, um zu sehen, was teilweise Unterstützung bedeutet.',
-                'Pulsa el signo menos para ver qué implica la compatibilidad parcial.',
-                'Sélectionnez le signe moins pour voir les limites de la prise en charge.',
-                'Seleciona o sinal de menos para ver os limites do suporte parcial.'
-              )
-            },
-            {
-              icon: 'lucide:zoom-in',
-              label: menuText(
-                'Open the Mermaid diagram to zoom and pan.',
-                'Öffne das Mermaid-Diagramm zum Zoomen und Verschieben.',
-                'Abre el diagrama Mermaid para ampliarlo y desplazarte.',
-                'Ouvrez le diagramme Mermaid pour zoomer et vous déplacer.',
-                'Abre o diagrama Mermaid para ampliar e deslocar.'
-              )
-            }
-          ],
-          action: {
-            label: menuText(
-              'Writing components',
-              'Komponenten zum Schreiben',
-              'Componentes de escritura',
-              'Composants de rédaction',
-              'Componentes de escrita'
-            ),
-            to: '/writing/components'
-          },
-          demo: {
-            type: 'component',
-            name: 'LandingWriting',
-            props: {
-              labels: {
-                feature: menuText(
-                  'Feature',
-                  'Funktion',
-                  'Función',
-                  'Fonction',
-                  'Funcionalidade'
-                ),
-                staticExport: menuText(
-                  'Static export',
-                  'Statischer Export',
-                  'Exportación estática',
-                  'Export statique',
-                  'Exportação estática'
-                ),
-                server: menuText(
-                  'Server',
-                  'Server',
-                  'Servidor',
-                  'Serveur',
-                  'Servidor'
-                ),
-                output: menuText(
-                  'Published files',
-                  'Ausgabe',
-                  'Archivos publicados',
-                  'Fichiers publiés',
-                  'Ficheiros publicados'
-                ),
-                runtime: menuText(
-                  'At runtime',
-                  'Zur Laufzeit',
-                  'En ejecución',
-                  'À l’exécution',
-                  'Em execução'
-                ),
-                request: menuText(
-                  'Try requests',
-                  'API testen',
-                  'Probar la API',
-                  'Tester l’API',
-                  'Testar a API'
-                ),
-                externalApi: menuText(
-                  'Requires a reachable API',
-                  'Erfordert eine erreichbare API',
-                  'Requiere una API accesible',
-                  'Nécessite une API accessible',
-                  'Requer uma API acessível'
-                ),
-                table: menuText(
-                  'Table',
-                  'Tabelle',
-                  'Tabla',
-                  'Tableau',
-                  'Tabela'
-                ),
-                diagram: menuText(
-                  'Diagram',
-                  'Diagramm',
-                  'Diagrama',
-                  'Diagramme',
-                  'Diagrama'
-                )
-              }
-            }
-          }
-        },
-        {
-          afterFeatures: true,
-          badge: menuText(
             'Deploy and checks',
             'Veröffentlichen und prüfen',
             'Publicación y comprobaciones',
@@ -1012,30 +874,6 @@ node .output/server/index.mjs`
         },
         {
           afterFeatures: true,
-          tabGroup: {
-            title: {
-              'en-GB': 'API reference in action',
-              'de-DE': 'Referenz, die mitarbeitet',
-              'es-ES': 'Una referencia para trabajar con tu API',
-              'fr-FR': 'De la référence au premier appel',
-              'pt-PT': 'Da referência ao primeiro pedido',
-              'pt-BR': 'Da referência à primeira requisição'
-            },
-            description: {
-              'en-GB':
-                'Explore the generated reference, send requests from the built-in client and get code samples in your language. There are files for AI models too.',
-              'de-DE':
-                'Generierte Referenz, ein echter Client, Beispiele in deiner Sprache und Dateien für Modelle.',
-              'es-ES':
-                'Consulta la referencia generada, envía peticiones desde el cliente y copia ejemplos en tu lenguaje. También hay archivos para modelos de lenguaje.',
-              'fr-FR':
-                'Parcourez la référence générée, testez une requête avec le client intégré et copiez le code dans votre langage. Des fichiers sont aussi prévus pour les modèles de langage.',
-              'pt-PT':
-                'Consulta a referência gerada, envia pedidos pelo cliente integrado e copia exemplos na tua linguagem. Há também ficheiros para modelos de linguagem.',
-              'pt-BR':
-                'Consulte a referência gerada, envie requisições pelo cliente integrado e copie exemplos na sua linguagem. Há também arquivos para modelos de linguagem.'
-            }
-          },
           badge: menuText(
             'Generated reference',
             'Generierte Referenz',
@@ -1152,7 +990,7 @@ Creates and manages an Acme widget.
           }
         },
         {
-          tabGroup: true,
+          afterFeatures: true,
           badge: menuText(
             'Try it',
             'Ausprobieren',
@@ -1290,7 +1128,7 @@ Creates and manages an Acme widget.
           }
         },
         {
-          tabGroup: true,
+          afterFeatures: true,
           badge: menuText(
             'Machine readers',
             'Maschinenleser',
