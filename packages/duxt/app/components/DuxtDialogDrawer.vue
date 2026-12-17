@@ -9,7 +9,10 @@ import {
   DialogTitle
 } from '@duxt/components/ui/dialog';
 import { DrawerDescription, DrawerTitle } from '@duxt/components/ui/drawer';
-import { Sheet, SheetContent } from '@duxt/components/ui/sheet';
+// Import the two sheet components directly so this chunk does not pull in the
+// header and footer re-exported by the sheet barrel.
+import Sheet from '@duxt/components/ui/sheet/Sheet.vue';
+import SheetContent from '@duxt/components/ui/sheet/SheetContent.vue';
 
 defineOptions({ inheritAttrs: false });
 
