@@ -62,7 +62,11 @@ interface Job {
 }
 
 interface Workflow {
-  on: Record<string, unknown>;
+  on: Record<string, unknown> & {
+    workflow_call?: {
+      inputs: Record<string, { type: string; required?: boolean }>;
+    };
+  };
   concurrency?: unknown;
   jobs: Record<string, Job>;
   [key: string]: unknown;
@@ -243,6 +247,28 @@ describe('deploy build supersession', () => {
 });
 
 describe('deploy publication', () => {
+  it('passes the optional PostHog project key to the www and demo builds', () => {
+    const repositoryVariable = '${{ vars.POSTHOG_PROJECT_TOKEN }}';
+    expect(build().with?.['posthog-key']).toBe(repositoryVariable);
+    const input = split.on.workflow_call?.inputs['posthog-key'];
+    expect(input?.type).toBe('string');
+    expect(input?.required).not.toBe(true);
+    for (const [job, operation] of [
+      ['inventory', 'inventory'],
+      ['render', 'render'],
+      ['build', 'assemble']
+    ] as const) {
+      const step = split.jobs[job]?.steps.find(({ run }) =>
+        run?.includes(`duxt prerender ${operation}`)
+      );
+      expect(step?.env?.DUXT_POSTHOG_KEY).toBe('${{ inputs.posthog-key }}');
+    }
+    const demo = workflow.jobs['build-demo']?.steps.find(({ run }) =>
+      run?.includes('pnpm --filter demo build:cf')
+    );
+    expect(demo?.env?.DUXT_POSTHOG_KEY).toBe(repositoryVariable);
+  });
+
   it('requires the complete render matrix before assembling and validating www', () => {
     expect(build().uses).toBe('./.github/workflows/duxt-build.yml');
     expect(split.jobs.render?.needs).toBe('inventory');
