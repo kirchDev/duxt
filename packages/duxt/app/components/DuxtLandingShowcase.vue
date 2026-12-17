@@ -82,7 +82,7 @@ const files = computed(() =>
 
 <template>
   <section
-    class="mx-auto max-w-(--duxt-container-width) px-4 py-12 sm:py-16 lg:px-8"
+    class="mx-auto w-full max-w-(--duxt-container-width) px-4 lg:px-8"
     :aria-labelledby="splitTabs === undefined ? headingId : undefined"
   >
     <!-- TWO COLUMNS, OR ONE. A demo that is a PICTURE of something — a framed
@@ -132,8 +132,11 @@ const files = computed(() =>
            just clicked moved up under their cursor. The prose beside it stays
            centred, which is what the row's `items-center` does. -->
       <div
-        class="min-w-0 lg:self-start"
-        :class="reversed && !showcase.full ? 'lg:order-1' : ''"
+        class="min-w-0"
+        :class="{
+          'lg:self-start': !showcase.full,
+          'lg:order-1': reversed && !showcase.full
+        }"
       >
         <DuxtLiveWindow
           v-if="demo.type === 'frame'"

@@ -1564,17 +1564,17 @@ Creates and manages an Acme widget.
           },
           description: {
             'en-GB':
-              'The page tree supplies the sidebar, breadcrumbs and previous and next links. Page headings form the table of contents. You don’t need a separate menu file.',
+              'The page tree drives the sidebar, breadcrumbs and previous/next links. Headings form the table of contents.',
             'de-DE':
-              'Sidebar, Breadcrumbs und die Links zur vorigen und nächsten Seite kommen aus einem Seitenbaum. Das Inhaltsverzeichnis entsteht aus den Überschriften. Eine eigene Menüdatei brauchst du nicht.',
+              'Sidebar, Breadcrumbs und Links zur vorigen und nächsten Seite folgen dem Seitenbaum. Überschriften bilden das Inhaltsverzeichnis.',
             'es-ES':
-              'Del árbol de páginas salen la barra lateral, las migas de pan y los enlaces a la página anterior y a la siguiente. Los encabezados forman el índice. No necesitas un archivo de menú.',
+              'El árbol de páginas genera la barra lateral, las migas de pan y los enlaces anterior y siguiente. Los títulos forman el índice.',
             'fr-FR':
-              'L’arborescence des pages fournit la barre latérale, le fil d’Ariane et les liens vers les pages précédente et suivante. Les titres de la page forment le sommaire. Aucun fichier de menu à créer.',
+              'L’arborescence fournit la barre latérale, le fil d’Ariane et les liens précédent et suivant. Les titres forment le sommaire.',
             'pt-PT':
-              'A árvore de páginas define a barra lateral, o caminho de navegação e as ligações às páginas anterior e seguinte. Os títulos da página formam o índice. Não precisas de um ficheiro de menu.',
+              'A árvore de páginas gera a barra lateral, o caminho de navegação e as ligações anterior e seguinte. Os títulos formam o índice.',
             'pt-BR':
-              'A árvore de páginas define a barra lateral, a trilha de navegação e os links para as páginas anterior e seguinte. Os títulos da página formam o sumário. Você não precisa de um arquivo de menu separado.'
+              'A árvore de páginas gera a barra lateral, a trilha de navegação e os links anterior e próximo. Os títulos formam o sumário.'
           },
           icon: 'lucide:route',
           to: '/customization/navigation'

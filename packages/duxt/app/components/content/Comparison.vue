@@ -51,23 +51,9 @@ const alignment = (column: number, align?: 'end') =>
 const feature =
   'sticky start-0 z-10 border-e bg-(--duxt-surface,var(--background)) ps-3 text-start sm:border-e-0';
 
-// The highlighted column is a CARD standing in the table: a surface of its own,
-// a fine edge in the primary colour. Square, like every line of the table:
-// rounded ends broke off the rules the rows run along. A bare
-// tint read as grey beside the section bands, and a full frame boxed every
-// section in. Each cell draws its part of the edge; the sides are shadows, so
-// that they take no width from the column, and its foot takes the colour of the
-// table's last line rather than a second line above it.
-const frame =
-  'bg-primary/5 shadow-[inset_1px_0_0_color-mix(in_oklab,var(--color-primary)_35%,transparent),inset_-1px_0_0_color-mix(in_oklab,var(--color-primary)_35%,transparent)] dark:bg-primary/12 [tbody:last-child>tr:last-child>&]:border-b-[color-mix(in_oklab,var(--color-primary)_35%,transparent)]';
-
-// Its top, under the product's name.
-const frameHead =
-  'bg-primary/5 font-semibold text-primary shadow-[inset_1px_0_0_color-mix(in_oklab,var(--color-primary)_35%,transparent),inset_-1px_0_0_color-mix(in_oklab,var(--color-primary)_35%,transparent),inset_0_1px_0_color-mix(in_oklab,var(--color-primary)_35%,transparent)] dark:bg-primary/12';
-
-// Across a section's band the card keeps its edge and takes the band's fill.
-const frameBand =
-  'shadow-[inset_1px_0_0_color-mix(in_oklab,var(--color-primary)_35%,transparent),inset_-1px_0_0_color-mix(in_oklab,var(--color-primary)_35%,transparent)]';
+// Keep the tint on product cells. Group labels cross the whole table, and
+// the ordinary row rules continue through the highlighted column.
+const frame = 'bg-primary/5 dark:bg-primary/12';
 
 interface Part {
   heading?: DuxtComparisonHeading;
@@ -236,10 +222,13 @@ onBeforeUnmount(() => cancelAnimationFrame(pending));
                   <th
                     v-for="(cell, column) in table.head"
                     :key="column"
-                    class="pt-3 pb-2.5 text-sm font-medium text-balance wrap-break-word whitespace-normal [&_a]:no-underline [&_a:has(img)]:inline-flex [&_a:has(img)]:items-center"
+                    class="py-2.5 text-sm font-medium text-balance wrap-break-word whitespace-normal [&_a]:no-underline [&_a:has(img)]:inline-flex [&_a:has(img)]:items-center"
                     :class="[
                       column === 0 && feature,
-                      column === highlighted && frameHead,
+                      column === highlighted && [
+                        frame,
+                        'font-semibold text-primary'
+                      ],
                       alignment(column, cell.align)
                     ]"
                   >
@@ -281,7 +270,6 @@ onBeforeUnmount(() => cancelAnimationFrame(pending));
                     v-for="column in table.head.length - 1"
                     :key="column"
                     class="py-0"
-                    :class="column === highlighted && frameBand"
                   />
                 </tr>
               </tbody>
@@ -297,8 +285,7 @@ onBeforeUnmount(() => cancelAnimationFrame(pending));
           :aria-label="$t('duxt.page.comparison.label') as string"
           class="typeset-scroll mt-0 scroll-ps-32 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:scroll-ps-60"
         >
-          <!-- The last line belongs to the cells, so that the frame can replace it.
-             FIXED COLUMNS: the feature column one width and every product an
+          <!-- FIXED COLUMNS: the feature column one width and every product an
              equal share of the rest, so that the tables of one page — a
              section each — line up under each other, their highlighted
              column included. Left to the content, each table sized its
@@ -369,16 +356,13 @@ onBeforeUnmount(() => cancelAnimationFrame(pending));
                   :key="column"
                   :data-highlighted="column === highlighted || undefined"
                   class="py-0"
-                  :class="column === highlighted && frameBand"
                 />
               </tr>
-              <!-- Empty cells rather than one wide one, so that the highlighted
-                 column runs through. -->
-              <tr v-if="title">
+              <tr v-if="title" class="bg-muted">
                 <th
                   scope="rowgroup"
-                  class="pt-6 pb-1 text-sm text-muted-foreground"
-                  :class="feature"
+                  class="py-2 text-start text-xs font-semibold tracking-wide text-muted-foreground"
+                  :class="[feature, 'bg-muted']"
                 >
                   <div class="max-w-28 wrap-anywhere hyphens-auto sm:max-w-56">
                     <Nodes :nodes="title.nodes" />
@@ -389,7 +373,6 @@ onBeforeUnmount(() => cancelAnimationFrame(pending));
                   :key="column"
                   :data-highlighted="column === highlighted || undefined"
                   class="py-0"
-                  :class="column === highlighted && frame"
                 />
               </tr>
               <tr v-for="(row, index) in rows" :key="index">
@@ -399,7 +382,7 @@ onBeforeUnmount(() => cancelAnimationFrame(pending));
                   :key="column"
                   :scope="column === 0 ? 'row' : undefined"
                   :data-highlighted="column === highlighted || undefined"
-                  class="py-2.5 align-middle"
+                  class="h-12 py-2 align-middle"
                   :class="[
                     column === 0 && [feature, 'font-normal'],
                     column === highlighted && frame,

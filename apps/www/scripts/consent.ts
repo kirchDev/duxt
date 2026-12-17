@@ -230,6 +230,27 @@ export async function checkConsent(browser: Browser, origin: string) {
   assert.deepEqual(preview.requests, []);
   await preview.context.close();
 
+  // The longest German action used to wrap even on a wide screen.
+  const german = await open({
+    locale: 'de-DE',
+    viewport: { width: 1440, height: 900 }
+  });
+  const de = await german.tab(`/de-DE${ANALYTICS}`);
+  await button(banner(de), 'Einstellungen').click();
+  const save = button(de.getByRole('dialog'), 'Auswahl speichern');
+  await save.waitFor();
+  await settled(de);
+  assert.equal(
+    await save.evaluate((element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getClientRects().length;
+    }),
+    1,
+    'Auswahl speichern fits on one line'
+  );
+  await german.context.close();
+
   // PostHog: the banner asks, and nothing happens before the answer.
   const reader = await open({ viewport: { width: 320, height: 640 } });
   const page = await reader.tab(ANALYTICS);
@@ -278,6 +299,15 @@ export async function checkConsent(browser: Browser, origin: string) {
   };
   const bannerButtons = banner(page).getByRole('button');
   const phone = await looks(bannerButtons);
+  const mobileCard = (await banner(page).boundingBox())!;
+  const pageRight = () =>
+    page.evaluate(() => document.documentElement.getBoundingClientRect().right);
+  assert.ok(
+    mobileCard.x > 0 &&
+      mobileCard.x <= 16 &&
+      Math.abs(mobileCard.x * 2 + mobileCard.width - (await pageRight())) <= 1,
+    'The mobile banner fills the width between equal margins'
+  );
   assert.deepEqual(
     phone.map(({ name }) => name),
     ['Accept all', 'Reject all', 'Settings'],
@@ -304,11 +334,13 @@ export async function checkConsent(browser: Browser, origin: string) {
   assert.equal(new Set(wideBanner.map(({ left }) => left)).size, 3);
   assert.ok(wideBanner.every(({ primary, pill }) => primary && pill));
   const card = (await banner(page).boundingBox())!;
-  const pageRight = () =>
-    page.evaluate(() => document.documentElement.getBoundingClientRect().right);
-  const right = await pageRight();
+  const inset = (await pageRight()) - card.x - card.width;
   assert.ok(
-    card.width < right && Math.abs(card.x + card.width / 2 - right / 2) <= 1
+    card.width <= 540 &&
+      inset > 0 &&
+      inset <= 24 &&
+      Math.abs(800 - card.y - card.height - inset) <= 1,
+    'The desktop banner is a compact card at the bottom right'
   );
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
@@ -328,15 +360,16 @@ export async function checkConsent(browser: Browser, origin: string) {
     'https://kirch.dev/datenschutz'
   );
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  assert.ok(
-    await page.evaluate(() => {
-      const end = document.querySelector('footer')!.getBoundingClientRect();
-      const top = document
+  await until('The banner clears the footer at the bottom of the page', () =>
+    page.evaluate(() => {
+      const footer = document.querySelector('footer')!.getBoundingClientRect();
+      const card = document
         .querySelector('[data-duxt-consent]')!
-        .getBoundingClientRect().top;
-      return end.bottom <= top + 1;
-    }),
-    'The end of the page is not under the banner'
+        .getBoundingClientRect();
+      return (
+        card.bottom <= footer.top && Math.abs(footer.bottom - innerHeight) <= 1
+      );
+    })
   );
 
   // The page works while the banner is open; what is done there is not sent.
@@ -407,6 +440,22 @@ export async function checkConsent(browser: Browser, origin: string) {
         'The desktop dialog is centred vertically'
       );
       assert.equal(await dialog.getAttribute('data-slot'), 'dialog-content');
+      assert.ok(
+        await dialog.locator('.duxt-consent-service').evaluateAll(
+          (buttons) =>
+            buttons.length > 0 &&
+            buttons.every((button) => {
+              const name = button
+                .querySelector('[id^="duxt-consent-service-"]')!
+                .getBoundingClientRect();
+              const purpose = button
+                .querySelector('[id^="duxt-consent-purpose-"]')!
+                .getBoundingClientRect();
+              return purpose.left > name.right && purpose.top < name.bottom;
+            })
+        ),
+        'Each category follows its service on the same line'
+      );
     }
     const actions = await looks(
       dialog.getByRole('button', {
@@ -466,7 +515,7 @@ export async function checkConsent(browser: Browser, origin: string) {
   };
   await checkSettingsThemes('dialog', false);
   await page.setViewportSize({ width: 768, height: 800 });
-  await settingsLayout('dialog', true);
+  await settingsLayout('dialog', false);
   await page.setViewportSize({ width: 1440, height: 800 });
   assert.equal(await dialog.getByRole('switch').count(), 3);
   for (const service of ['PostHog', 'YouTube', 'Vimeo'])

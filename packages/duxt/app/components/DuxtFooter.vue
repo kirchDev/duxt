@@ -61,7 +61,7 @@ const legal = computed(() =>
        inner row, not on the footer, so the line above it ends where the
        content above it ends instead of running to the window's edges. -->
   <footer
-    class="mx-auto mt-16 w-full max-w-(--duxt-container-width) px-4 lg:px-8"
+    class="mx-auto mt-8 w-full max-w-(--duxt-container-width) px-4 lg:px-8"
   >
     <div
       class="flex flex-col items-center gap-2 border-t py-5 text-center text-sm text-muted-foreground sm:flex-row sm:justify-between sm:gap-3 sm:text-start"

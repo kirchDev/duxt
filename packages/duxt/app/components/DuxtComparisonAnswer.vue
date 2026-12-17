@@ -36,7 +36,7 @@ const mark = computed(
       },
       partly: {
         icon: 'lucide:minus',
-        tone: 'bg-warning/20 text-[color-mix(in_oklab,var(--warning),var(--foreground)_40%)] dark:bg-warning/65 dark:text-[color-mix(in_oklab,var(--warning),var(--foreground)_85%)]'
+        tone: 'bg-warning/20 text-[color-mix(in_oklab,var(--warning),var(--foreground)_40%)] dark:bg-warning/50 dark:text-[color-mix(in_oklab,var(--warning),var(--foreground)_85%)]'
       },
       unknown: {
         icon: 'lucide:question-mark',
@@ -113,12 +113,12 @@ onBeforeUnmount(() => clearTimeout(timer));
       :open="open"
       @update:open="dismiss"
     >
-      <!-- The dotted line says that there is more to read, as under a word.
-           The click is taken before reka's own, which would close what
+      <!-- A fine ring distinguishes marks with notes without shifting the icon.
+           Take the click before Reka's own, which would close what
            pointing has just opened. -->
       <UiPopoverTrigger
         :aria-label="t('duxt.page.comparison.explain', { answer: word })"
-        class="relative cursor-pointer ring-current transition-shadow after:absolute after:inset-x-0.5 after:-bottom-1.5 after:border-b-2 after:border-dotted after:border-muted-foreground hover:ring-2 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-[state=open]:ring-2"
+        class="cursor-pointer outline-1 outline-offset-2 outline-muted-foreground/60 transition-colors hover:outline-current focus-visible:outline-2 focus-visible:outline-ring data-[state=open]:outline-current"
         :class="[disc, mark.tone]"
         @click.capture.stop="toggle"
         @pointerenter="point($event, true)"

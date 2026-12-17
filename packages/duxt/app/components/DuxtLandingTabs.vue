@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { TabsContent, TabsRoot } from 'reka-ui';
+import { TabsContent as UiTabsContent } from '@duxt/components/ui/tabs';
 
 const props = defineProps<{
   heading: { title: string; description?: string };
@@ -27,11 +27,11 @@ const entries = computed(() =>
 </script>
 
 <template>
-  <TabsRoot
+  <UiTabs
     v-model="selected"
     as="section"
     :aria-labelledby="headingId"
-    class="pt-12 sm:pt-16"
+    class="min-w-0 gap-8 sm:gap-10"
   >
     <div class="px-4 text-center">
       <h2
@@ -67,28 +67,26 @@ const entries = computed(() =>
       </UiTabsList>
     </div>
 
-    <!-- All panels size the same grid cell. Visibility keeps inactive
-         controls out of the focus order without losing edits or height. -->
-    <div class="grid grid-cols-1 items-start">
-      <component
-        :is="split ? 'div' : TabsContent"
-        v-for="{ showcase, index, split, active } in entries"
-        :key="index"
-        v-bind="split ? {} : { value: index, forceMount: true }"
-        class="col-start-1 row-start-1 min-w-0"
-        :inert="!active"
-        :class="{ invisible: !active }"
+    <!-- Keep every example mounted for live edits. Only the selected panel
+         contributes height, including during server rendering. -->
+    <component
+      :is="split ? 'div' : UiTabsContent"
+      v-for="{ showcase, index, split, active } in entries"
+      :key="index"
+      v-bind="split ? {} : { value: index, forceMount: true }"
+      class="min-w-0 focus-visible:ring-2 focus-visible:ring-ring"
+      :inert="!active"
+      v-show="active"
+    >
+      <DuxtLandingShowcase
+        :showcase="showcase"
+        :index="index"
+        :split-tabs="split ? index : undefined"
       >
-        <DuxtLandingShowcase
-          :showcase="showcase"
-          :index="index"
-          :split-tabs="split ? index : undefined"
-        >
-          <template v-if="$slots.operation" #operation="operation">
-            <slot name="operation" v-bind="operation" />
-          </template>
-        </DuxtLandingShowcase>
-      </component>
-    </div>
-  </TabsRoot>
+        <template v-if="$slots.operation" #operation="operation">
+          <slot name="operation" v-bind="operation" />
+        </template>
+      </DuxtLandingShowcase>
+    </component>
+  </UiTabs>
 </template>

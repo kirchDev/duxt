@@ -169,7 +169,19 @@ async function checkLandingShowcase(browser: Browser) {
         copy: link.textContent?.trim()
       }))
     );
-    assert.equal(shown.length, 3, 'The strip shows three published sites');
+    assert.equal(shown.length, 4, 'The strip shows four published sites');
+    for (const [width, columns] of [
+      [390, 1],
+      [768, 2],
+      [1440, 4]
+    ] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      const firstRow = await cards.evaluateAll((links) => {
+        const tops = links.map((link) => link.getBoundingClientRect().top);
+        return tops.filter((top) => top === tops[0]).length;
+      });
+      assert.equal(firstRow, columns, `Showcase columns at ${width}px`);
+    }
     assert.ok(
       shown.every(({ preview }) => preview),
       'Each site has a capture'
@@ -178,9 +190,9 @@ async function checkLandingShowcase(browser: Browser) {
     await strip.getByRole('link', { name: 'Zur Showcase-Übersicht' }).click();
     await page.waitForURL(`${origin}/de-DE/showcase`);
     const galleryCards = page.locator('a.showcase-site');
-    await galleryCards.nth(2).waitFor();
+    await galleryCards.nth(3).waitFor();
     const newest = await galleryCards.evaluateAll((links) =>
-      links.slice(0, 3).map((link) => ({
+      links.slice(0, 4).map((link) => ({
         href: link.getAttribute('href'),
         preview: link.querySelector('img')?.getAttribute('src'),
         copy: link.textContent?.trim()
@@ -249,6 +261,26 @@ async function checkLanding(browser: Browser) {
         'Machine readers'
       ]);
       assert.equal(await tabs.first().getAttribute('aria-selected'), 'true');
+      const checkPanelHeight = async () => {
+        const panel = await list.evaluate((element) => {
+          const selected = element.querySelector('[aria-selected="true"]');
+          const active = document.getElementById(
+            selected?.getAttribute('aria-controls') ?? ''
+          );
+          if (!active) return;
+          return {
+            visible: active.checkVisibility(),
+            extra:
+              element.closest('section')!.getBoundingClientRect().bottom -
+              active.getBoundingClientRect().bottom
+          };
+        });
+        assert.ok(
+          panel?.visible && Math.abs(panel.extra) < 1,
+          'Only the active panel sets the height above Showcase'
+        );
+      };
+      await checkPanelHeight();
       const reference = page.getByRole('region', {
         name: 'Reference from the artefacts you already ship'
       });
@@ -294,6 +326,7 @@ async function checkLanding(browser: Browser) {
       await api.getByRole('textbox', { name: /reference/i }).fill('HB-2048');
       await tabs.nth(2).click();
       await sample.filter({ hasText: 'HB-2048' }).waitFor();
+      await checkPanelHeight();
       await tabs.last().click();
       const machine = page.getByRole('region', {
         name: 'Written for the model reading it too'

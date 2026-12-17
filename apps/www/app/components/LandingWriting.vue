@@ -67,21 +67,20 @@ const markdown = computed(() =>
 <template>
   <UiTabs
     v-model="active"
-    class="min-w-0 gap-0 rounded-xl border bg-card text-card-foreground shadow-sm [--duxt-surface:var(--card)]"
+    class="min-w-0 gap-0 rounded-lg border bg-card text-card-foreground shadow-sm [--duxt-surface:var(--card)]"
   >
-    <DuxtCodeToolbar class="flex-wrap rounded-t-xl py-2">
+    <DuxtCodeToolbar class="flex-wrap rounded-t-lg">
       <UiTabsList variant="bare" :aria-label="$t('duxt.page.tabs')">
         <UiTabsTrigger
           v-for="example in examples"
           :key="example.value"
           :value="example.value"
           variant="pill"
-          size="lg"
-          class="px-2 text-xs max-[24rem]:px-1.5 sm:px-3 sm:text-sm"
+          class="max-[24rem]:px-1.5"
         >
           <Icon
             :name="example.icon"
-            class="size-4 in-data-[state=active]:text-primary max-[24rem]:hidden"
+            class="size-3.5 in-data-[state=active]:text-primary max-[24rem]:hidden"
             aria-hidden="true"
           />
           {{ label(example.value) }}
@@ -107,7 +106,7 @@ const markdown = computed(() =>
       v-for="example in examples"
       :key="example.value"
       :value="example.value"
-      class="min-h-78 min-w-0 rounded-b-xl focus-visible:ring-2 focus-visible:ring-ring"
+      class="min-w-0 rounded-b-lg focus-visible:ring-2 focus-visible:ring-ring"
     >
       <DuxtCodeBlock
         v-if="source"
@@ -118,7 +117,7 @@ const markdown = computed(() =>
       />
       <div
         v-else-if="example.value === 'diagram'"
-        class="diagram grid min-h-78 items-center rounded-b-xl bg-[radial-gradient(var(--border)_1px,transparent_1px)] bg-size-[1rem_1rem]"
+        class="diagram grid min-h-78 items-center rounded-b-lg bg-[radial-gradient(var(--border)_1px,transparent_1px)] bg-size-[1rem_1rem]"
       >
         <Mermaid
           :code="diagram"
@@ -127,7 +126,7 @@ const markdown = computed(() =>
       </div>
       <div
         v-else
-        class="typeset min-w-0 p-3 sm:p-5 [&_[data-duxt-comparison-bar]]:static [&_[data-duxt-comparison-bar]]:pt-0 [&_[data-duxt-comparison-group]]:mt-0 [&_table]:min-w-0 [&_table]:[--duxt-comparison-feature:38%] [&_td]:px-2 [&_th]:px-2 [&_th]:wrap-anywhere [&_td]:wrap-anywhere [&_th[scope=rowgroup]]:pt-3 [&_th[scope=rowgroup]]:text-xs [&_th[scope=row]]:text-sm [&_td]:py-2 max-[24rem]:[&_thead_th]:px-1 max-[24rem]:[&_thead_th]:text-xs"
+        class="typeset min-w-0 p-3 sm:p-5 [&_[data-duxt-comparison-bar]]:static [&_[data-duxt-comparison-bar]]:pt-0 [&_[data-duxt-comparison-group]]:mt-0 [&_table]:min-w-0 [&_table]:[--duxt-comparison-feature:36%] [&_:is(td,th)]:px-2 [&_:is(td,th)]:wrap-anywhere [&_th[scope=row]]:text-sm max-sm:[&_thead_th]:px-1 max-sm:[&_thead_th]:text-xs"
       >
         <Comparison :highlight="label('server')">
           <!-- Comparison redraws the cells from their child VNodes. -->
