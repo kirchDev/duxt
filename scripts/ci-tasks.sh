@@ -12,6 +12,7 @@ failed=()
 for task in "$@"; do
   echo "::group::$task"
   case "$task/${DUXT_CI_PART:-}" in
+    build:app/www|build:app/demo) pnpm exec turbo run build --filter="$DUXT_CI_PART" ;;
     test/workspace) pnpm exec turbo run test --filter='!@kirchdev/duxt' ;;
     test/layer) pnpm --filter @kirchdev/duxt exec vitest run --exclude tests/content-pack.test.ts ;;
     test/pack) pnpm --filter @kirchdev/duxt exec vitest run tests/content-pack.test.ts ;;

@@ -37,10 +37,9 @@ it('assigns every independent test and packed fixture part exactly once', () => 
     .map((row) => [row.tasks ?? row['part-of'], row.part]);
   expect(actual).toEqual([
     ...['workspace', 'layer', 'pack'].map((part) => ['test', part]),
-    ...['consumer', 'ordinary', 'undeclared', 'split'].map((part) => [
-      'check:consumer',
-      part
-    ]),
+    ...['consumer', 'ordinary', 'undeclared', 'seeded', 'single', 'double'].map(
+      (part) => ['check:consumer', part]
+    ),
     ...[
       'node',
       'no_prefix',
@@ -49,7 +48,8 @@ it('assigns every independent test and packed fixture part exactly once', () => 
       'unconfigured',
       'tolerated',
       'compare'
-    ].map((part) => ['check:static-export', part])
+    ].map((part) => ['check:static-export', part]),
+    ...['first', 'second'].map((part) => ['check:deploy-determinism', part])
   ]);
 });
 
@@ -139,11 +139,11 @@ it('reuses the same run’s build when only the failed jobs are rerun', () => {
   );
 
   expect(uploads.map((step) => step.with?.name)).toEqual([
-    'ci-site',
+    'ci-site-${{ matrix.app }}',
     'ci-site-data'
   ]);
   expect(download?.with?.pattern).toBe(
-    "${{ matrix.content-data && 'ci-site{,-data}' || 'ci-site' }}"
+    "${{ matrix.content-data && 'ci-site-{www,data}' || 'ci-site-{www,demo}' }}"
   );
   expect(download?.with?.['merge-multiple']).toBe(true);
   expect(download?.with?.['run-id']).toBeUndefined();

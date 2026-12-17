@@ -9,6 +9,7 @@ import {
   writeFileSync
 } from 'node:fs';
 import { join, relative } from 'node:path';
+import { writeManifest } from '../../../scripts/ci-manifest.ts';
 import { stageConsumerSite } from './consumer-site.ts';
 
 function snapshot(output: string) {
@@ -38,7 +39,8 @@ function snapshot(output: string) {
 
 export function checkConsumerPrerender(part?: string) {
   assert(
-    !part || ['ordinary', 'undeclared', 'split'].includes(part),
+    !part ||
+      ['ordinary', 'undeclared', 'single', 'double', 'seeded'].includes(part),
     'Unknown consumer part'
   );
   const consumer = stageConsumerSite('check:consumer prerender');
@@ -255,19 +257,20 @@ export default defineNuxtConfig({
     ];
     let baseline: Buffer[] | undefined;
     let ordinarySite: ReturnType<typeof snapshot> | undefined;
-    for (const count of [1, 2]) {
+    for (const count of part ? [part === 'double' ? 2 : 1] : [1, 2]) {
       const artifacts = join(site, '.data', String(count));
       const plan = join(artifacts, 'plan');
       const shards = join(artifacts, 'shards');
       mkdirSync(shards, { recursive: true });
       cli(site, 'inventory', '--plan', plan, '--parts', String(count));
-      if (!ordinarySite) {
+      if (!ordinarySite && (!part || part === 'seeded')) {
         const seeded = consumer.nuxt(['build'], {
           NUXT_TELEMETRY_DISABLED: '1',
           FIXTURE_CLIENT_SNAPSHOT: plan
         });
         assert.equal(seeded.status, 0, seeded.output);
         ordinarySite = snapshot(output);
+        if (part === 'seeded') return writeManifest(ordinarySite);
         rmSync(output, { recursive: true });
       }
       for (let index = 1; index <= count; index++) {
@@ -338,23 +341,6 @@ export default defineNuxtConfig({
         'the assembled site has its sitemap index'
       );
       const assembled = snapshot(output);
-      assert.deepEqual(
-        [...assembled.keys()],
-        [...ordinarySite.keys()],
-        'ordinary and split builds write the same public routes'
-      );
-      for (const [file, bytes] of ordinarySite) {
-        const actual = assembled.get(file)!;
-        if (actual.equals(bytes)) continue;
-        const offset = bytes.findIndex((byte, index) => byte !== actual[index]);
-        const start = Math.max(0, offset - 30);
-        const end = start + 140;
-        assert.fail(
-          `Split output differs from ordinary Nuxt at ${file} (byte ${offset}):\n` +
-            `Split: ${actual.subarray(start, end).toString()}\n` +
-            `Ordinary: ${bytes.subarray(start, end).toString()}`
-        );
-      }
       const pages = files.map((file) =>
         readFileSync(join(output, 'public', file))
       );
@@ -376,6 +362,25 @@ export default defineNuxtConfig({
         ...unknown[]
       ];
       assert.equal(payload[payload[0].prerenderedAt], 1);
+      if (part) return writeManifest(assembled);
+      assert(ordinarySite);
+      assert.deepEqual(
+        [...assembled.keys()],
+        [...ordinarySite.keys()],
+        'ordinary and split builds write the same public routes'
+      );
+      for (const [file, bytes] of ordinarySite) {
+        const actual = assembled.get(file)!;
+        if (actual.equals(bytes)) continue;
+        const offset = bytes.findIndex((byte, index) => byte !== actual[index]);
+        const start = Math.max(0, offset - 30);
+        const end = start + 140;
+        assert.fail(
+          `Split output differs from ordinary Nuxt at ${file} (byte ${offset}):\n` +
+            `Split: ${actual.subarray(start, end).toString()}\n` +
+            `Ordinary: ${bytes.subarray(start, end).toString()}`
+        );
+      }
       if (baseline)
         assert.deepEqual(
           pages,

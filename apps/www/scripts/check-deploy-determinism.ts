@@ -65,13 +65,18 @@ function build() {
 
 try {
   build();
-  renameSync(output, first);
-  build();
+  const part = process.env.DUXT_CI_PART;
+  if (!part) {
+    renameSync(output, first);
+    build();
+  } else if (part !== 'first' && part !== 'second') {
+    throw new Error('Unknown Workers build');
+  }
   execFileSync(
     process.execPath,
     [
       fileURLToPath(new URL('./compare-deploy-output.ts', import.meta.url)),
-      first,
+      part ? '--manifest' : first,
       output
     ],
     { stdio: 'inherit' }
