@@ -166,6 +166,7 @@ jobs:
       contents: read
     outputs:
       stable: ${{ steps.plan.outputs.stable }}
+      revisions: ${{ steps.plan.outputs.revisions }}
       prerelease: ${{ steps.plan.outputs.prerelease }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -185,7 +186,8 @@ jobs:
           RELEASE_PR: ${{ needs.identify.outputs.pr }}
         run: |
           node --input-type=module -e '
-            import { execFileSync } from "node:child_process";
+            import { execFile, execFileSync } from "node:child_process";
+            import { promisify } from "node:util";
             import { appendFileSync, existsSync, readFileSync, readdirSync } from "node:fs";
 
             const run = (command, args) =>
@@ -205,15 +207,25 @@ jobs:
               // The tag template in bumpthis.toml: the name without its scope.
               .map((pkg) => ({ ...pkg, tag: `${pkg.name.replace(/^@[^/]+\//, "")}@v${pkg.version}` }));
 
-            const published = (pkg) => {
-              try { return run("npm", ["view", `${pkg.name}@${pkg.version}`, "version"]).trim() !== ""; }
-              catch { return false; }
-            };
-
-            const stable = packages.filter((pkg) =>
-              succeeds("git", ["ls-remote", "--exit-code", "--tags", "origin", `refs/tags/${pkg.tag}`]) &&
-              !published(pkg)
-            );
+            // Resolve annotated and lightweight tags once. A retry may be
+            // for an older revision. Never verify it against the current push.
+            const tags = new Map(run("git", ["ls-remote", "--tags", "origin"]).trim()
+              .split("\n").map(line => line.split("\t").reverse()));
+            const candidates = packages.flatMap(pkg => {
+              const ref = `refs/tags/${pkg.tag}`;
+              const sha = tags.get(ref + "^{}") ?? tags.get(ref);
+              if (!sha) return [];
+              if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error(`Invalid tag target: ${ref}`);
+              return [{ ...pkg, sha }];
+            });
+            const published = await Promise.all(candidates.map(async pkg => {
+              try {
+                const { stdout } = await promisify(execFile)("npm", ["view", `${pkg.name}@${pkg.version}`, "version"]);
+                return stdout.trim() !== "";
+              } catch { return false; }
+            }));
+            const stable = candidates.filter((_, index) => !published[index]);
+            const revisions = [...new Set(stable.map(pkg => pkg.sha))];
 
             // A prerelease for every package this push changed, and none on the
             // merge of the bumpthis release pull request, as `identify` found it.
@@ -227,18 +239,64 @@ jobs:
 
             appendFileSync(
               process.env.GITHUB_OUTPUT,
-              `stable=${JSON.stringify(stable)}\nprerelease=${JSON.stringify(prerelease)}\n`
+              `stable=${JSON.stringify(stable)}\nrevisions=${JSON.stringify(revisions)}\nprerelease=${JSON.stringify(prerelease)}\n`
             );
             console.log(`stable: ${stable.map((pkg) => pkg.tag).join(", ") || "none"}`);
             console.log(`prerelease: ${prerelease.map((pkg) => pkg.name).join(", ") || "none"}`);
           '
 
-  # BUILT WITHOUT THE PUBLISH IDENTITY. `pnpm install` runs every dependency's
-  # lifecycle scripts and `build:app` runs the whole toolchain, so neither
-  # belongs in a job holding `id-token: write`, where a compromised package
-  # could mint the OIDC token npm trusts. The pack jobs install, verify and
-  # `pnpm pack` with a read-only token; the publish jobs hold the identity and
-  # run nothing of the repository's — they publish the tarball they are handed.
+  # Packages ship source. Pack in parallel with the full consumer builds,
+  # then require both before the npm identity becomes available. The stable
+  # and prerelease gates stay separate so a retry cannot block the other.
+  verify-release:
+    name: Verify ${{ matrix.revision }} on ${{ matrix.app }}
+    needs: plan
+    if: needs.plan.outputs.stable != '' && needs.plan.outputs.stable != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        revision: ${{ fromJSON(needs.plan.outputs.revisions) }}
+        app: [www, demo]
+    steps: &verify-sites
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the release consumer
+        env:
+          APP: ${{ matrix.app }}
+        run: |
+          # Older tags may have a different contract. Run their complete
+          # command unless it is exactly the two independent Turbo tasks.
+          if node -e 'const s = require("./package.json").scripts; process.exitCode = Number(s["build:app"] !== "turbo run build --filter=www --filter=demo" || !!s["prebuild:app"] || !!s["postbuild:app"])'; then
+            pnpm exec turbo run build --filter="$APP"
+          else
+            pnpm build:app
+          fi
+
+  verify-prerelease:
+    name: Verify prerelease on ${{ matrix.app }}
+    needs: plan
+    if: needs.plan.outputs.prerelease != '' && needs.plan.outputs.prerelease != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        revision: ['${{ github.sha }}']
+        app: [www, demo]
+    steps: *verify-sites
+
   pack-release:
     name: Pack ${{ matrix.package.tag }}
     needs: plan
@@ -253,7 +311,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ matrix.package.tag }}
+          ref: ${{ matrix.package.sha }}
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
@@ -264,11 +322,6 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-
-      # The layer ships source files; build the site that consumes it to verify
-      # SSR before anything reaches the registry.
-      - name: Build
-        run: pnpm build:app
 
       - name: Pack
         working-directory: ${{ matrix.package.dir }}
@@ -283,7 +336,7 @@ jobs:
 
   publish-release:
     name: Publish ${{ matrix.package.tag }}
-    needs: [plan, pack-release]
+    needs: [plan, pack-release, verify-release]
     runs-on: ubuntu-latest
     # Deployable from `main` only (kirchDev/infrastructure), and the environment
     # npm's Trusted Publisher is bound to — so a branch copy of this job is
@@ -303,7 +356,7 @@ jobs:
       # run.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ matrix.package.tag }}
+          ref: ${{ matrix.package.sha }}
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
@@ -346,9 +399,6 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-
-      - name: Build
-        run: pnpm build:app
 
       # The same scheme the central body used: the next patch after the version
       # on main, then `dev-main.<run>-<sha>`, under the `dev-main` dist-tag.
@@ -393,7 +443,7 @@ jobs:
 
   publish-prerelease:
     name: Publish ${{ matrix.package.name }} prerelease
-    needs: [plan, pack-prerelease]
+    needs: [plan, pack-prerelease, verify-prerelease]
     runs-on: ubuntu-latest
     environment: npm
     permissions:
