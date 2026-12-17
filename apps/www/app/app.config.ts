@@ -632,6 +632,17 @@ export default defineAppConfig({
       demo: {
         tabs: [
           {
+            label: {
+              'en-GB': 'Guide',
+              'de-DE': 'Anleitung',
+              'es-ES': 'Guía',
+              'fr-FR': 'Guide',
+              'pt-PT': 'Guia'
+            },
+            icon: 'lucide:book-open',
+            to: '/getting-started/installation'
+          },
+          {
             label: menuText(
               'Versions',
               'Versionen',
@@ -640,13 +651,21 @@ export default defineAppConfig({
               'Versões'
             ),
             icon: 'lucide:git-branch',
-            to: 'https://demo.duxt.page/docs/v2.x/versions'
+            to: '/sources/versions'
           }
         ]
       },
 
       showcase: [
         {
+          badge: menuText(
+            'Setup',
+            'Einrichtung',
+            'Configuración',
+            'Installation',
+            'Configuração'
+          ),
+          icon: 'lucide:package',
           title: menuText(
             'Set up duxt',
             'duxt einrichten',
@@ -685,6 +704,8 @@ export default defineAppConfig({
           }
         },
         {
+          badge: menuText('Sources', 'Quellen', 'Fuentes', 'Sources', 'Fontes'),
+          icon: 'lucide:git-branch',
           title: menuText(
             'Sources and versions',
             'Quellen und Versionen',
@@ -739,7 +760,6 @@ export default defineAppConfig({
             ),
             to: '/writing/components'
           },
-          full: true,
           demo: {
             type: 'component',
             name: 'LandingWriting',
@@ -806,6 +826,14 @@ export default defineAppConfig({
           }
         },
         {
+          badge: menuText(
+            'Try it',
+            'Ausprobieren',
+            'Pruébalo',
+            'Essayer',
+            'Experimentar'
+          ),
+          icon: 'lucide:send',
           title: menuText(
             'API reference',
             'API-Referenz',
@@ -830,13 +858,15 @@ export default defineAppConfig({
             ),
             to: 'https://demo.duxt.page/openapi/demo/echoconsignment'
           },
+          full: true,
           demo: {
-            type: 'image',
-            src: 'https://demo.duxt.page/assets/pipeline.svg',
-            alt: 'Source files pass through duxt and become documentation pages'
+            type: 'component',
+            name: 'LandingApi'
           }
         },
         {
+          badge: 'llms.txt',
+          icon: 'lucide:bot',
           title: menuText(
             'Machine readers',
             'Maschinenleser',
@@ -862,10 +892,28 @@ export default defineAppConfig({
             to: '/discovery/ai'
           },
           demo: {
-            type: 'frame',
-            to: '/llms.txt',
-            height: '23rem',
-            skeleton: 'text'
+            type: 'code',
+            files: [
+              {
+                name: 'llms.txt',
+                language: 'markdown',
+                code: `# duxt
+
+## Pages
+
+- [Installation](https://duxt.app/getting-started/installation.md)
+- [Sources](https://duxt.app/sources/sources.md)
+- [Versions](https://duxt.app/sources/versions.md)`
+              },
+              {
+                name: 'MCP',
+                language: 'text',
+                code: `list_pages
+list_versions
+read_page
+search_docs`
+              }
+            ]
           }
         },
         {
@@ -926,6 +974,201 @@ export default defineAppConfig({
             type: 'component',
             name: 'LandingShowcaseStrip'
           }
+        }
+      ],
+
+      featuresTitle: {
+        'en-GB': 'What duxt brings to your docs',
+        'de-DE': 'Was duxt für deine Dokumentation mitbringt',
+        'es-ES': 'Qué aporta duxt a tu documentación',
+        'fr-FR': 'Ce que duxt apporte à votre documentation',
+        'pt-PT': 'O que o duxt traz à tua documentação',
+        'pt-BR': 'O que o duxt traz para a sua documentação'
+      },
+      features: [
+        {
+          title: {
+            'en-GB': "Extend, don't scaffold",
+            'de-DE': 'Erweitern statt generieren',
+            'es-ES': 'Extender, no generar',
+            'fr-FR': 'Étendre, pas générer',
+            'pt-PT': 'Estender, não gerar'
+          },
+          description: {
+            'en-GB':
+              'One line of config brings theme, pages and components. Override any file.',
+            'de-DE':
+              'Eine Zeile Konfiguration bringt Theme, Seiten und Komponenten. Jede Datei bleibt überschreibbar.',
+            'es-ES':
+              'Una línea de configuración aporta tema, páginas y componentes: cualquier archivo se puede sobrescribir.',
+            'fr-FR':
+              'Une ligne de configuration apporte thème, pages et composants, et chaque fichier reste remplaçable.',
+            'pt-PT':
+              'Uma linha de configuração traz tema, páginas e componentes, e qualquer ficheiro pode ser substituído.',
+            'pt-BR':
+              'Uma linha de configuração traz tema, páginas e componentes, e qualquer arquivo pode ser substituído.'
+          },
+          icon: 'lucide:package',
+          to: '/getting-started/installation'
+        },
+        {
+          title: {
+            'en-GB': 'Sources as a list',
+            'de-DE': 'Quellen als Liste',
+            'es-ES': 'Fuentes como una lista',
+            'fr-FR': 'Les sources comme une liste',
+            'pt-PT': 'Fontes como uma lista'
+          },
+          description: {
+            'en-GB':
+              'One declaration per source instead of one collection per version and repo.',
+            'de-DE':
+              'Eine Deklaration pro Quelle statt einer Collection pro Version und Repository.',
+            'es-ES':
+              'Una declaración por fuente en lugar de una colección por versión y repositorio.',
+            'fr-FR':
+              "Une déclaration par source au lieu d'une collection par version et par dépôt.",
+            'pt-PT':
+              'Uma declaração por fonte em vez de uma coleção por versão e repositório.'
+          },
+          icon: 'lucide:git-branch',
+          to: '/sources/sources'
+        },
+        {
+          title: {
+            'en-GB': 'Versions that switch',
+            'de-DE': 'Versionen zum Umschalten',
+            'es-ES': 'Versiones conmutables',
+            'fr-FR': 'Des versions commutables',
+            'pt-PT': 'Versões comutáveis'
+          },
+          description: {
+            'en-GB':
+              'Discover every release or retain one per minor or major line; the switcher keeps your page.',
+            'de-DE':
+              'Alle Releases oder eines je Minor- oder Major-Linie entdecken; der Umschalter hält deine Seite.',
+            'es-ES':
+              'Descubre cada versión o conserva una por línea minor o major; el selector mantiene tu página.',
+            'fr-FR':
+              'Découvrez chaque version ou une par ligne mineure ou majeure ; le sélecteur garde votre page.',
+            'pt-PT':
+              'Descobre cada versão ou mantém uma por linha minor ou major; o seletor conserva a tua página.'
+          },
+          icon: 'lucide:layers',
+          to: '/sources/sources#how-urls-are-built'
+        },
+        {
+          title: {
+            'en-GB': 'Localised out of the box',
+            'de-DE': 'Mehrsprachig ab Werk',
+            'es-ES': 'Localizado de fábrica',
+            'fr-FR': "Localisé d'origine",
+            'pt-PT': 'Localizado de origem'
+          },
+          description: {
+            'en-GB':
+              'Locale fallbacks, hreflang and direction-aware UI; add an RTL locale without forking the theme.',
+            'de-DE':
+              'Locale-Fallbacks, hreflang und richtungsbewusste UI; RTL ohne Theme-Fork ergänzen.',
+            'es-ES':
+              'Fallbacks de locale, hreflang e interfaz sensible a la dirección; añade RTL sin bifurcar el tema.',
+            'fr-FR':
+              'Fallbacks de locale, hreflang et interface sensible au sens ; ajoutez RTL sans forker le thème.',
+            'pt-PT':
+              'Fallbacks de locale, hreflang e interface sensível à direção; acrescenta RTL sem fork do tema.'
+          },
+          icon: 'lucide:languages',
+          to: '/sources/languages'
+        },
+        {
+          title: {
+            'en-GB': 'Checked before deploy',
+            'de-DE': 'Vor dem Deploy geprüft',
+            'es-ES': 'Comprobado antes del despliegue',
+            'fr-FR': 'Vérifié avant le déploiement',
+            'pt-PT': 'Verificado antes do deploy'
+          },
+          description: {
+            'en-GB':
+              'Dead links, missing anchors and untranslated pages stop or surface in the build.',
+            'de-DE':
+              'Tote Links, fehlende Anker und unübersetzte Seiten stoppen den Build oder werden darin sichtbar.',
+            'es-ES':
+              'Enlaces muertos, anclas ausentes y páginas sin traducir detienen la build o quedan visibles.',
+            'fr-FR':
+              'Liens morts, ancres absentes et pages non traduites arrêtent le build ou y sont signalés.',
+            'pt-PT':
+              'Ligações mortas, âncoras em falta e páginas por traduzir param a build ou ficam visíveis nela.',
+            'pt-BR':
+              'Links mortos, âncoras ausentes e páginas sem tradução param a build ou ficam visíveis nela.'
+          },
+          icon: 'lucide:shield-check',
+          to: '/operations/build-checks'
+        },
+        {
+          title: 'shadcn-vue',
+          description: {
+            'en-GB':
+              'Components are copied in, not imported. Restyling one is editing a file.',
+            'de-DE':
+              'Komponenten werden kopiert, nicht importiert. Umgestalten heißt eine Datei bearbeiten.',
+            'es-ES':
+              'Los componentes se copian, no se importan. Rediseñar uno es editar un archivo.',
+            'fr-FR':
+              "Les composants sont copiés, pas importés. En restyler un, c'est modifier un fichier.",
+            'pt-PT':
+              'Os componentes são copiados, não importados. Redesenhar um é editar um ficheiro.',
+            'pt-BR':
+              'Os componentes são copiados, não importados. Redesenhar um é editar um arquivo.'
+          },
+          icon: 'lucide:palette',
+          to: '/customization/theme'
+        },
+        {
+          title: {
+            'en-GB': 'Navigation from the content',
+            'de-DE': 'Navigation aus dem Inhalt',
+            'es-ES': 'Navegación desde el contenido',
+            'fr-FR': 'Navigation issue du contenu',
+            'pt-PT': 'Navegação a partir do conteúdo'
+          },
+          description: {
+            'en-GB':
+              'Sidebar, breadcrumbs, table of contents and previous or next links share one page tree.',
+            'de-DE':
+              'Sidebar, Breadcrumbs, Inhaltsverzeichnis und Vor- oder Zurück-Links teilen einen Seitenbaum.',
+            'es-ES':
+              'Barra lateral, migas, índice y enlaces anterior o siguiente comparten un árbol de páginas.',
+            'fr-FR':
+              'Barre latérale, fil d’Ariane, sommaire et liens précédent ou suivant partagent le même arbre.',
+            'pt-PT':
+              'Barra lateral, breadcrumbs, índice e ligações anterior ou seguinte partilham uma árvore.'
+          },
+          icon: 'lucide:route',
+          to: '/customization/navigation'
+        },
+        {
+          title: {
+            'en-GB': 'Machine-readable',
+            'de-DE': 'Maschinenlesbar',
+            'es-ES': 'Legible por máquinas',
+            'fr-FR': 'Lisible par une machine',
+            'pt-PT': 'Legível por máquinas'
+          },
+          description: {
+            'en-GB':
+              'llms.txt, page Markdown and four MCP tools over the same published content.',
+            'de-DE':
+              'llms.txt, Seiten-Markdown und vier MCP-Werkzeuge über denselben Inhalt.',
+            'es-ES':
+              'llms.txt, Markdown por página y cuatro herramientas MCP sobre el mismo contenido.',
+            'fr-FR':
+              'llms.txt, Markdown par page et quatre outils MCP sur le même contenu.',
+            'pt-PT':
+              'llms.txt, Markdown por página e quatro ferramentas MCP sobre o mesmo conteúdo.'
+          },
+          icon: 'lucide:bot',
+          to: '/discovery/ai'
         }
       ],
 
