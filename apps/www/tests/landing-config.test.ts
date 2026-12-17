@@ -1,12 +1,13 @@
 import { expect, it, vi } from 'vitest';
 
-it('composes the landing page around the live demos and linked highlights', async () => {
+it('keeps the feature grid and localized bands with same-site previews', async () => {
   vi.stubGlobal('defineAppConfig', (config: unknown) => config);
   try {
     const { default: config } = await import('../app/app.config.ts');
     const { landing } = config.duxt;
     expect(landing.demo.tabs.map(({ to }) => to)).toEqual([
-      'https://demo.duxt.page/docs/v2.x/versions'
+      '/getting-started/installation',
+      '/sources/versions'
     ]);
     expect(landing.showcase.map(({ title }) => title['en-GB'])).toEqual([
       'Set up duxt',
@@ -23,10 +24,27 @@ it('composes the landing page around the live demos and linked highlights', asyn
     expect(api?.action?.to).toBe(
       'https://demo.duxt.page/openapi/demo/echoconsignment'
     );
-    expect(landing.showcase.some(({ demo }) => demo.type === 'operation')).toBe(
-      false
+    expect(api?.demo).toMatchObject({ type: 'component', name: 'LandingApi' });
+    expect(
+      landing.showcase.find(({ title }) => title['en-GB'] === 'Machine readers')
+        ?.demo
+    ).toMatchObject({
+      type: 'code',
+      files: [{ name: 'llms.txt' }, { name: 'MCP' }]
+    });
+    expect(landing.features.map(({ to }) => to)).toContain(
+      '/sources/languages'
     );
-    expect(landing).not.toHaveProperty('features');
+    for (const { title, action } of landing.showcase) {
+      expect(Object.keys(title)).toEqual([
+        'en-GB',
+        'de-DE',
+        'es-ES',
+        'fr-FR',
+        'pt-PT'
+      ]);
+      expect(Object.keys(action.label)).toEqual(Object.keys(title));
+    }
     expect(landing.closing.action).toEqual(landing.actions[0]);
     for (const { items } of landing.highlightGroups) {
       expect(items.length).toBeGreaterThan(0);

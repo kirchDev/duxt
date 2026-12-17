@@ -2,7 +2,8 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
 import { defineNuxtConfig } from 'nuxt/config';
-import { useNuxt } from 'nuxt/kit';
+import { addTemplate, useNuxt } from 'nuxt/kit';
+import { parseOpenApiDocument } from '@kirchdev/duxt-api-reference/openapi-parse';
 import { assertShowcaseReady } from './showcase/entries.ts';
 import { showcaseGallery } from './showcase/messages.ts';
 import { fileURLToPath } from 'node:url';
@@ -492,6 +493,7 @@ export default defineNuxtConfig({
    */
   routeRules: {
     ...retiredGuideRoutes,
+    '/api/landing/echo': { prerender: false },
     ...Object.fromEntries(
       ROUTE_LOCALES.flatMap((locale) =>
         ['/demo', '/demo/**', '/tf', '/tf/**'].map((path) => [
@@ -509,6 +511,31 @@ export default defineNuxtConfig({
 
   hooks: {
     'modules:before'() {
+      addTemplate({
+        filename: 'duxt-landing-echo.ts',
+        write: true,
+        getContents() {
+          const spec = parseOpenApiDocument(
+            readFileSync(
+              new URL('../demo/content/v3.yaml', import.meta.url),
+              'utf8'
+            )
+          );
+          const operation = spec.tags
+            ?.flatMap((tag) => tag.operations ?? [])
+            .find(({ operationId }) => operationId === 'echoConsignment');
+          if (!operation)
+            throw new Error('The landing echo operation is missing');
+
+          return `import type { DuxtOpenApiOperation, DuxtOpenApiSecurityScheme } from '@kirchdev/duxt-api-reference/openapi-model';
+export default ${JSON.stringify({
+            operation,
+            securitySchemes:
+              spec.securitySchemes?.filter(({ key }) => key === 'bearer') ?? []
+          })} satisfies { operation: DuxtOpenApiOperation; securitySchemes: DuxtOpenApiSecurityScheme[] };
+`;
+        }
+      });
       if (!cloudflare) return;
       const nuxt = useNuxt();
       if (nuxt.options.dev || nuxt.options._prepare) return;

@@ -33,9 +33,9 @@ const diagram = `flowchart LR
 </script>
 
 <template>
-  <div class="grid items-start gap-6 lg:grid-cols-2">
+  <div class="grid min-w-0 gap-4 rounded-xl border bg-card p-4 sm:p-5">
     <div
-      class="typeset min-w-0 rounded-xl border bg-card px-4 pb-4 sm:px-5 sm:pb-5 [&_[data-duxt-comparison-group]]:mt-0"
+      class="typeset min-w-0 [--duxt-surface:var(--card)] [&_[data-duxt-comparison-group]]:mt-0 [&_table]:[--duxt-comparison-feature:8rem]"
     >
       <Comparison>
         <!-- Comparison redraws the cells from their child VNodes. -->
@@ -83,8 +83,8 @@ const diagram = `flowchart LR
       </Comparison>
     </div>
 
-    <div class="min-w-0 rounded-xl border bg-card p-4 sm:p-5">
-      <LazyMermaid :code="diagram" hydrate-on-visible />
+    <div class="min-w-0">
+      <Mermaid :code="diagram" class="my-0!" />
       <div class="mt-4 flex flex-wrap items-center gap-2 text-sm">
         <NuxtLink
           to="https://demo.duxt.page/docs/v2.x/versions"

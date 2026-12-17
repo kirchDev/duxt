@@ -120,6 +120,20 @@ const fewReleases = process.env.DUXT_DOCS_RELEASES === 'few';
  */
 export const DEPLOYMENT_ROUTES: readonly DeploymentRoute[] = [
   {
+    route: '/api/landing/echo',
+    method: 'POST',
+    delivery: 'worker',
+    d1: false,
+    why: 'The landing page sends the echo example from the same origin.',
+    fallback: 'Nitro echoes the request at runtime.',
+    probes: [
+      'api/landing/echo',
+      'api/landing/echo.html',
+      'api/landing/echo/index.html'
+    ],
+    handlers: ['/api/landing/echo']
+  },
+  {
     route: '/health',
     method: 'GET',
     delivery: 'worker',

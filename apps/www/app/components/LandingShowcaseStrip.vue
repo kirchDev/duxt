@@ -20,14 +20,14 @@ const newest = computed(() => {
       <NuxtLink
         :to="site.website"
         external
-        class="group block overflow-hidden rounded-xl border bg-card hover:border-foreground/30"
+        class="group block h-full rounded-xl border bg-card transition-colors hover:border-foreground/20 hover:bg-muted/30"
       >
         <img
           :src="site.preview"
           alt=""
           loading="lazy"
           decoding="async"
-          class="aspect-video w-full border-b object-cover object-top"
+          class="aspect-video w-full rounded-t-xl border-b object-cover object-top"
         />
         <span
           class="flex items-center justify-between gap-2 px-4 py-3 text-sm font-medium"

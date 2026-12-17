@@ -167,30 +167,29 @@ async function checkLanding(browser: Browser) {
   for (const width of [1440, 412]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     try {
+      const demoRequests: string[] = [];
       await page.route('https://demo.duxt.page/**', async (route) => {
-        const { pathname, search } = new URL(route.request().url());
-        await route.fulfill({
-          status: 302,
-          headers: { location: `${demoOrigin}${pathname}${search}` }
-        });
+        demoRequests.push(route.request().url());
+        await route.abort();
       });
       await page.goto(`${origin}/`);
       await hydrated(page);
       await page
         .locator('[aria-labelledby="duxt-demo"] [data-duxt-window]')
         .scrollIntoViewIfNeeded();
-      const demo = page.frameLocator('iframe[title="Versions"]');
-      const menu = demo.getByRole('menu').filter({ hasText: 'end of life' });
-      await menu.getByRole('menuitem', { name: /v2\.x.*deprecated/ }).waitFor();
+      await page
+        .frameLocator('iframe[title="Guide"]')
+        .locator('main h1')
+        .waitFor();
+      const sources = page.getByRole('region', {
+        name: 'Sources and versions'
+      });
+      await sources.getByText('app/app.config.ts', { exact: true }).waitFor();
+      await sources.locator('[data-duxt-version-trigger]').click();
+      const menu = page.getByRole('menu');
+      await menu.getByRole('menuitem', { name: /main/i }).waitFor();
       await menu.press('Escape');
       await menu.waitFor({ state: 'hidden' });
-      if (width < 1024) {
-        await demo.getByRole('dialog', { name: 'duxt demo' }).press('Escape');
-      }
-      await demo
-        .getByRole('heading', { name: /The four versions/ })
-        .getByRole('img', { name: 'New in v2.1.0' })
-        .waitFor();
 
       const api = page.getByRole('region', { name: 'API reference' });
       assert.equal(
@@ -199,11 +198,20 @@ async function checkLanding(browser: Browser) {
           .getAttribute('href'),
         'https://demo.duxt.page/openapi/demo/echoconsignment'
       );
-      assert.equal(
-        await api.getByRole('button', { name: 'Send', exact: true }).count(),
-        0
+      const response = page.waitForResponse(
+        (response) => response.url() === `${origin}/api/landing/echo`
       );
-      if (width < 1024) continue;
+      await api.getByRole('button', { name: 'Send', exact: true }).click();
+      const echo = await response;
+      assert.equal(echo.status(), 201);
+      assert.equal((await echo.json()).reference, 'HB-1042');
+
+      const machine = page.getByRole('region', { name: 'Machine readers' });
+      await machine.getByText('llms.txt', { exact: true }).last().waitFor();
+      assert.equal(await machine.locator('iframe').count(), 0);
+      await page
+        .getByRole('heading', { name: 'What duxt brings to your docs' })
+        .waitFor();
 
       const writing = page.getByRole('region', { name: 'Writing pages' });
       await writing
@@ -215,6 +223,12 @@ async function checkLanding(browser: Browser) {
         .getByText('Requires a reachable API', { exact: true })
         .waitFor();
       await page.keyboard.press('Escape');
+      assert.deepEqual(
+        demoRequests,
+        [],
+        'The landing page makes no demo-site requests'
+      );
+      if (width < 1024) continue;
       const diagram = writing
         .locator('button')
         .filter({ has: page.locator('svg[aria-roledescription]') });
