@@ -242,7 +242,8 @@ async function main() {
       failures.push(...passThrough(found));
       failures.push(...backdrop(found));
       failures.push(...affordance(found));
-      failures.push(...(await viewer(browser)));
+      for (const width of [1440, 412])
+        failures.push(...(await viewer(browser, width)));
     }
 
     if (failures.length) {
@@ -266,9 +267,10 @@ async function main() {
 }
 
 /** The viewer's close control occupies its own surface, never the image. */
-async function viewer(browser: Browser): Promise<string[]> {
+async function viewer(browser: Browser, width: number): Promise<string[]> {
   const context = await browser.newContext({
-    viewport: { width: 1280, height: 900 }
+    viewport: { width, height: 900 },
+    reducedMotion: 'reduce'
   });
   const page = await context.newPage();
 
@@ -287,9 +289,17 @@ async function viewer(browser: Browser): Promise<string[]> {
 
     const dialog = page.getByRole('dialog');
     const viewed = dialog.locator(`img[alt="${FIXTURES.light}"]`).first();
-    const close = dialog.locator('[data-slot="dialog-close"]');
+    const close = dialog.getByRole('button', { name: 'Close image viewer' });
 
     await dialog.waitFor({ state: 'visible' });
+    const phone = width === 412;
+    if (
+      phone &&
+      (await dialog.getAttribute('data-vaul-drawer-direction')) !== 'bottom'
+    )
+      return ['the viewer must use a bottom drawer at 412px'];
+    if (!phone && (await dialog.getAttribute('data-slot')) !== 'dialog-content')
+      return ['the viewer must use the desktop dialog at 1440px'];
 
     // MEASURE A LOADED IMAGE. The viewer's picture is sized by its own pixels
     // (`w-auto h-auto` inside a max box), so until the file arrives it is a 0px
@@ -348,13 +358,37 @@ async function viewer(browser: Browser): Promise<string[]> {
       );
     }
 
-    if (imageBox.width <= pageImageBox.width) {
+    if (!phone && imageBox.width <= pageImageBox.width) {
       failures.push(
         `the ${Math.round(imageBox.width)}px viewer image is no wider than its ` +
           `${Math.round(pageImageBox.width)}px in-page version`
       );
     }
 
+    await page.keyboard.press('+');
+    const zoomOut = dialog.getByRole('button', { name: 'Zoom out' });
+    if (!(await zoomOut.isEnabled()))
+      failures.push(`the viewer did not zoom from the keyboard at ${width}px`);
+    if (phone) {
+      const x = imageBox.x + imageBox.width / 2;
+      const y = imageBox.y + imageBox.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 60, y, { steps: 6 });
+      await page.mouse.up();
+      const panned = await viewed.evaluate(
+        (image) => new DOMMatrixReadOnly(getComputedStyle(image).transform).e
+      );
+      if (panned <= 0)
+        failures.push('Dragging zoomed media does not pan the drawer image');
+    }
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
+    await page.waitForFunction(
+      (element) => document.activeElement === element,
+      await trigger.elementHandle(),
+      { timeout: 5000 }
+    );
     return failures;
   } finally {
     await context.close();

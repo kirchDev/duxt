@@ -312,195 +312,218 @@ const searchHint = computed(() => hint('search'));
     </kbd>
   </UiButton>
 
-  <UiCommandDialog v-model:open="open">
-    <!-- The input is ours, not CommandInput: that one writes into Command's own
-         filterState, and Command would then score the list a second time
-         against rendered text — dropping entries that mounted after the term
-         changed. Leaving its state empty keeps one filter in charge, the
-         database's. It also means CommandEmpty never renders, so the empty
-         state is ours too. What it is INSTEAD, and why that is a component
-         rather than an `<input>`, is in `DuxtSearchInput`. -->
-    <DuxtSearchInput ref="filter" v-model="query" />
-
-    <!-- The edition scope (#198): a search stays in the edition and version
-         being read, shown as a chip, until the reader widens it. -->
-    <div
-      v-if="scopable"
-      data-duxt-search-scope
-      class="flex flex-wrap items-center gap-2 border-b px-3 py-2 text-xs"
-    >
-      <span
-        v-if="scope === 'edition'"
-        data-duxt-search-chip
-        class="rounded-full border bg-muted px-2 py-0.5 font-medium [overflow-wrap:anywhere]"
-      >
-        {{ scopeLabel }}
-      </span>
-      <button
-        type="button"
-        data-duxt-search-all
-        :aria-pressed="scope === 'all'"
-        class="cursor-pointer rounded-full border px-2 py-0.5 text-muted-foreground transition-colors hover:bg-accent aria-pressed:bg-accent aria-pressed:text-foreground"
-        @click="scope = scope === 'all' ? 'edition' : 'all'"
-      >
-        {{ $t('duxt.search.allEditions') }}
-      </button>
-    </div>
-
-    <UiCommandList :aria-busy="searching" class="max-h-[60vh]">
-      <!-- An empty box is a dead end. Without a term the dialog offers the
-           sections as entry points and, once there is any history, the pages
-           this reader came from — which is what they are most likely after. -->
-      <template v-if="!query.trim()">
-        <UiCommandGroup
-          v-if="recent.length"
-          :heading="$t('duxt.search.recent')"
+  <DuxtDialogDrawer
+    v-model:open="open"
+    breakpoint="(min-width: 768px)"
+    :title="$t('duxt.search.label')"
+    content-class="overflow-hidden p-0"
+    class="max-h-[90dvh]"
+  >
+    <template #content="{ title, description, close }">
+      <component :is="title" class="sr-only">
+        {{ $t('duxt.search.label') }}
+      </component>
+      <component :is="description" class="sr-only">
+        {{ $t('duxt.search.placeholder') }}
+      </component>
+      <UiCommand class="relative min-h-0">
+        <component
+          :is="close"
+          class="absolute end-3 top-2 inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <UiCommandItem
-            v-for="page in history"
-            :key="page.path"
-            :value="`recent ${page.path}`"
-            class="items-start gap-2"
-            @select="go(page.path)"
+          <Icon name="lucide:x" class="size-4" />
+          <span class="sr-only">Close</span>
+        </component>
+        <!-- The input is ours, not CommandInput: that one writes into Command's own
+             filterState, and Command would then score the list a second time
+             against rendered text — dropping entries that mounted after the term
+             changed. Leaving its state empty keeps one filter in charge, the
+             database's. It also means CommandEmpty never renders, so the empty
+             state is ours too. What it is INSTEAD, and why that is a component
+             rather than an `<input>`, is in `DuxtSearchInput`. -->
+        <DuxtSearchInput ref="filter" v-model="query" />
+
+        <!-- The edition scope (#198): a search stays in the edition and version
+             being read, shown as a chip, until the reader widens it. -->
+        <div
+          v-if="scopable"
+          data-duxt-search-scope
+          class="flex flex-wrap items-center gap-2 border-b px-3 py-2 text-xs"
+        >
+          <span
+            v-if="scope === 'edition'"
+            data-duxt-search-chip
+            class="rounded-full border bg-muted px-2 py-0.5 font-medium [overflow-wrap:anywhere]"
           >
-            <Icon
-              name="lucide:history"
-              class="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
-            />
-            <span class="flex min-w-0 flex-col">
-              <span class="truncate">{{ page.title }}</span>
-              <span
-                v-if="page.context"
-                class="truncate text-xs text-muted-foreground"
+            {{ scopeLabel }}
+          </span>
+          <button
+            type="button"
+            data-duxt-search-all
+            :aria-pressed="scope === 'all'"
+            class="cursor-pointer rounded-full border px-2 py-0.5 text-muted-foreground transition-colors hover:bg-accent aria-pressed:bg-accent aria-pressed:text-foreground"
+            @click="scope = scope === 'all' ? 'edition' : 'all'"
+          >
+            {{ $t('duxt.search.allEditions') }}
+          </button>
+        </div>
+
+        <UiCommandList :aria-busy="searching" class="max-h-[60vh]">
+          <!-- An empty box is a dead end. Without a term the dialog offers the
+               sections as entry points and, once there is any history, the pages
+               this reader came from — which is what they are most likely after. -->
+          <template v-if="!query.trim()">
+            <UiCommandGroup
+              v-if="recent.length"
+              :heading="$t('duxt.search.recent')"
+            >
+              <UiCommandItem
+                v-for="page in history"
+                :key="page.path"
+                :value="`recent ${page.path}`"
+                class="items-start gap-2"
+                @select="go(page.path)"
               >
-                {{ page.context }}
-              </span>
-            </span>
-          </UiCommandItem>
-        </UiCommandGroup>
+                <Icon
+                  name="lucide:history"
+                  class="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+                />
+                <span class="flex min-w-0 flex-col">
+                  <span class="truncate">{{ page.title }}</span>
+                  <span
+                    v-if="page.context"
+                    class="truncate text-xs text-muted-foreground"
+                  >
+                    {{ page.context }}
+                  </span>
+                </span>
+              </UiCommandItem>
+            </UiCommandGroup>
 
-        <UiCommandGroup :heading="$t('duxt.search.sections')">
-          <UiCommandItem
-            v-for="section in menuLinks(duxt.sections ?? [])"
-            :key="section.to"
-            :value="`section ${section.label}`"
-            class="gap-2"
-            @select="go(section.to ?? '/')"
-          >
-            <Icon
-              :name="section.icon ?? 'lucide:book-open'"
-              class="size-3.5 shrink-0 text-muted-foreground"
-            />
-            <span class="truncate">{{ section.label }}</span>
-          </UiCommandItem>
-        </UiCommandGroup>
-      </template>
+            <UiCommandGroup :heading="$t('duxt.search.sections')">
+              <UiCommandItem
+                v-for="section in menuLinks(duxt.sections ?? [])"
+                :key="section.to"
+                :value="`section ${section.label}`"
+                class="gap-2"
+                @select="go(section.to ?? '/')"
+              >
+                <Icon
+                  :name="section.icon ?? 'lucide:book-open'"
+                  class="size-3.5 shrink-0 text-muted-foreground"
+                />
+                <span class="truncate">{{ section.label }}</span>
+              </UiCommandItem>
+            </UiCommandGroup>
+          </template>
 
-      <div
-        v-else-if="!results.length"
-        class="flex flex-col items-center gap-2 py-12 text-sm text-muted-foreground"
-      >
-        <Icon name="lucide:search-x" class="size-5 opacity-60" />
-        {{ $t('duxt.search.empty', { query }) }}
-      </div>
-
-      <!-- Hits in the other editions: one line, not mixed into the list. -->
-      <div
-        v-if="query.trim() && scope === 'edition' && elsewhere.length"
-        data-duxt-search-elsewhere
-        class="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pt-3 pb-1 text-xs text-muted-foreground"
-      >
-        <Icon name="lucide:layers" class="size-3.5 shrink-0" />
-        <span class="[overflow-wrap:anywhere]">
-          {{ $t('duxt.search.elsewhere', { editions: elsewhereText }) }}
-        </span>
-        <button
-          type="button"
-          class="cursor-pointer font-medium text-foreground underline-offset-4 hover:underline"
-          @click="scope = 'all'"
-        >
-          {{ $t('duxt.search.showAll') }}
-        </button>
-      </div>
-
-      <!-- Say so when the exact search came up empty, otherwise a near-miss
-           reads as a match and the reader wonders why their term is missing
-           from the result.
-
-           ONLY WITH SOMETHING TO SHOW. The approximate pass can come up empty
-           too, and then this line stood under "Nothing found" promising the
-           closest matches of a list that had none. -->
-      <div
-        v-if="approximate && results.length"
-        class="flex items-center gap-2 px-3 pt-3 pb-1 text-xs text-muted-foreground"
-      >
-        <Icon name="lucide:sparkles" class="size-3.5 shrink-0" />
-        {{ $t('duxt.search.approximate', { query }) }}
-      </div>
-
-      <!-- THREE LINES per hit: the title, the same context line the history
-           above carries, and an excerpt of the section's own text. The
-           repository badge is gone — provenance is stated once at the head of
-           each run of results that share it, rather than printed onto every
-           row, which was the repetition both halves of this dialog were asked
-           to remove. -->
-      <UiCommandGroup
-        v-for="group in groups"
-        :key="group.label"
-        :heading="group.label || undefined"
-      >
-        <template v-for="row in group.rows" :key="row.hit.id">
-          <!-- Opens a run of hits from one source. `aria-hidden`, because the
-               same text reaches a screen reader on every row below through
-               `row.provenance` — a caption is a way of not repeating something
-               visually, and repeating it to one reader while hiding it from
-               another is how a shared label becomes a lie. -->
           <div
-            v-if="row.caption"
-            aria-hidden="true"
-            class="truncate px-2 pt-3 pb-1 text-[11px] font-medium text-muted-foreground/80 first:pt-1"
+            v-else-if="!results.length"
+            class="flex flex-col items-center gap-2 py-12 text-sm text-muted-foreground"
           >
-            {{ row.caption }}
+            <Icon name="lucide:search-x" class="size-5 opacity-60" />
+            {{ $t('duxt.search.empty', { query }) }}
           </div>
 
-          <UiCommandItem
-            :value="row.hit.id"
-            class="items-start gap-2"
-            @select="openResult(row.hit)"
+          <!-- Hits in the other editions: one line, not mixed into the list. -->
+          <div
+            v-if="query.trim() && scope === 'edition' && elsewhere.length"
+            data-duxt-search-elsewhere
+            class="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pt-3 pb-1 text-xs text-muted-foreground"
           >
-            <Icon
-              :name="row.hit.level > 1 ? 'lucide:hash' : 'lucide:file-text'"
-              class="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
-            />
-            <!-- `min-w-0` is what actually lets the lines truncate: a flex item
-                 defaults to `min-width: auto`, which refuses to shrink below
-                 its content and pushes the dialog into a horizontal scroll on a
-                 320px screen instead. -->
-            <span class="flex min-w-0 flex-col">
-              <span class="truncate">{{ row.hit.title }}</span>
-              <span
-                v-if="row.hit.context"
-                class="truncate text-xs text-muted-foreground"
-              >
-                {{ row.hit.context }}
-              </span>
-              <!-- Interpolated, never `v-html`: this is a document's own text,
-                   and a page that writes about `<script>` must read as prose
-                   rather than run as markup. Dropped entirely when the section
-                   has no text, so an empty preview leaves no empty row. -->
-              <span
-                v-if="row.hit.excerpt"
-                class="line-clamp-2 text-xs text-muted-foreground/80"
-              >
-                {{ row.hit.excerpt }}
-              </span>
-              <span v-if="row.provenance" class="sr-only">
-                {{ row.provenance }}
-              </span>
+            <Icon name="lucide:layers" class="size-3.5 shrink-0" />
+            <span class="[overflow-wrap:anywhere]">
+              {{ $t('duxt.search.elsewhere', { editions: elsewhereText }) }}
             </span>
-          </UiCommandItem>
-        </template>
-      </UiCommandGroup>
-    </UiCommandList>
-  </UiCommandDialog>
+            <button
+              type="button"
+              class="cursor-pointer font-medium text-foreground underline-offset-4 hover:underline"
+              @click="scope = 'all'"
+            >
+              {{ $t('duxt.search.showAll') }}
+            </button>
+          </div>
+
+          <!-- Say so when the exact search came up empty, otherwise a near-miss
+               reads as a match and the reader wonders why their term is missing
+               from the result.
+
+               ONLY WITH SOMETHING TO SHOW. The approximate pass can come up empty
+               too, and then this line stood under "Nothing found" promising the
+               closest matches of a list that had none. -->
+          <div
+            v-if="approximate && results.length"
+            class="flex items-center gap-2 px-3 pt-3 pb-1 text-xs text-muted-foreground"
+          >
+            <Icon name="lucide:sparkles" class="size-3.5 shrink-0" />
+            {{ $t('duxt.search.approximate', { query }) }}
+          </div>
+
+          <!-- THREE LINES per hit: the title, the same context line the history
+               above carries, and an excerpt of the section's own text. The
+               repository badge is gone — provenance is stated once at the head of
+               each run of results that share it, rather than printed onto every
+               row, which was the repetition both halves of this dialog were asked
+               to remove. -->
+          <UiCommandGroup
+            v-for="group in groups"
+            :key="group.label"
+            :heading="group.label || undefined"
+          >
+            <template v-for="row in group.rows" :key="row.hit.id">
+              <!-- Opens a run of hits from one source. `aria-hidden`, because the
+                   same text reaches a screen reader on every row below through
+                   `row.provenance` — a caption is a way of not repeating something
+                   visually, and repeating it to one reader while hiding it from
+                   another is how a shared label becomes a lie. -->
+              <div
+                v-if="row.caption"
+                aria-hidden="true"
+                class="truncate px-2 pt-3 pb-1 text-[11px] font-medium text-muted-foreground/80 first:pt-1"
+              >
+                {{ row.caption }}
+              </div>
+
+              <UiCommandItem
+                :value="row.hit.id"
+                class="items-start gap-2"
+                @select="openResult(row.hit)"
+              >
+                <Icon
+                  :name="row.hit.level > 1 ? 'lucide:hash' : 'lucide:file-text'"
+                  class="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+                />
+                <!-- `min-w-0` is what actually lets the lines truncate: a flex item
+                     defaults to `min-width: auto`, which refuses to shrink below
+                     its content and pushes the dialog into a horizontal scroll on a
+                     320px screen instead. -->
+                <span class="flex min-w-0 flex-col">
+                  <span class="truncate">{{ row.hit.title }}</span>
+                  <span
+                    v-if="row.hit.context"
+                    class="truncate text-xs text-muted-foreground"
+                  >
+                    {{ row.hit.context }}
+                  </span>
+                  <!-- Interpolated, never `v-html`: this is a document's own text,
+                       and a page that writes about `<script>` must read as prose
+                       rather than run as markup. Dropped entirely when the section
+                       has no text, so an empty preview leaves no empty row. -->
+                  <span
+                    v-if="row.hit.excerpt"
+                    class="line-clamp-2 text-xs text-muted-foreground/80"
+                  >
+                    {{ row.hit.excerpt }}
+                  </span>
+                  <span v-if="row.provenance" class="sr-only">
+                    {{ row.provenance }}
+                  </span>
+                </span>
+              </UiCommandItem>
+            </template>
+          </UiCommandGroup>
+        </UiCommandList>
+      </UiCommand>
+    </template>
+  </DuxtDialogDrawer>
 </template>

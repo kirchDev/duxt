@@ -7,20 +7,25 @@ import { DrawerContent, DrawerPortal } from 'vaul-vue';
 import { cn } from '@duxt/lib/utils';
 import DrawerOverlay from './DrawerOverlay.vue';
 
+defineOptions({ inheritAttrs: false });
+
 const props = defineProps<
-  DialogContentProps & { class?: HTMLAttributes['class'] }
+  DialogContentProps & {
+    class?: HTMLAttributes['class'];
+    overlayClass?: HTMLAttributes['class'];
+  }
 >();
 const emits = defineEmits<DialogContentEmits>();
 
-const delegatedProps = reactiveOmit(props, 'class');
+const delegatedProps = reactiveOmit(props, 'class', 'overlayClass');
 const forwardedProps = useForwardPropsEmits(delegatedProps, emits);
 </script>
 
 <template>
   <DrawerPortal>
-    <DrawerOverlay />
+    <DrawerOverlay :class="overlayClass" />
     <DrawerContent
-      v-bind="forwardedProps"
+      v-bind="{ ...$attrs, ...forwardedProps }"
       :class="
         cn(
           'fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto flex-col rounded-t-[10px] border bg-background',
@@ -28,7 +33,10 @@ const forwardedProps = useForwardPropsEmits(delegatedProps, emits);
         )
       "
     >
-      <div class="mx-auto mt-4 h-2 w-[100px] rounded-full bg-muted" />
+      <div
+        data-slot="drawer-handle"
+        class="mx-auto mt-4 h-2 w-[100px] shrink-0 rounded-full bg-muted"
+      />
       <slot />
     </DrawerContent>
   </DrawerPortal>
