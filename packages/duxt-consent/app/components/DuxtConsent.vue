@@ -152,9 +152,10 @@ watchEffect(() => {
     <DuxtDialogDrawer
       v-model:open="open"
       breakpoint="(min-width: 768px)"
+      desktop="sheet"
       :title="$t('duxt.footer.consent')"
-      content-class="flex p-0 sm:max-w-lg"
-      class="max-h-[90dvh] text-foreground"
+      content-class="w-1/2 p-0 sm:max-w-md"
+      class="duxt-consent-overlay text-foreground"
       @close-auto-focus="restoreFocus"
     >
       <template #content="{ title, description, close }">
@@ -307,10 +308,18 @@ watchEffect(() => {
   pointer-events: auto;
 }
 
+.duxt-consent-overlay[data-vaul-drawer-direction='bottom'] {
+  max-height: 90dvh;
+}
+
 .duxt-consent-settings {
   gap: calc(var(--spacing) * 4);
   padding: calc(var(--spacing) * 4);
   padding-bottom: max(calc(var(--spacing) * 4), env(safe-area-inset-bottom));
+}
+
+.duxt-consent-settings-answers {
+  grid-auto-rows: 1fr;
 }
 
 .duxt-consent-header {
@@ -381,9 +390,12 @@ watchEffect(() => {
 
 @media (width >= 768px) {
   .duxt-consent-settings {
+    container: consent-settings / inline-size;
     padding: calc(var(--spacing) * 6);
   }
+}
 
+@container consent-settings (width >= 24rem) {
   .duxt-consent-settings-answers {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
