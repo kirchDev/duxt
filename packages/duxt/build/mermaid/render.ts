@@ -23,8 +23,9 @@ export async function renderMermaidSources(
       const pair = await page.evaluate(
         async ({ source, id, light, dark }) => {
           const { mermaid } = window as Window & {
-            mermaid: (typeof import('mermaid'))['default'];
+            mermaid?: (typeof import('mermaid'))['default'];
           };
+          if (!mermaid) throw new Error('Mermaid did not load in Chromium.');
           try {
             mermaid.initialize(light);
             const first = await mermaid.render(id, source);
