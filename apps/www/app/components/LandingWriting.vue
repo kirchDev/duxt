@@ -126,7 +126,7 @@ const markdown = computed(() =>
       </div>
       <div
         v-else
-        class="typeset min-w-0 p-3 sm:p-5 [&_[data-duxt-comparison-bar]]:static [&_[data-duxt-comparison-bar]]:pt-0 [&_[data-duxt-comparison-group]]:mt-0 [&_table]:min-w-0 [&_table]:[--duxt-comparison-feature:36%] [&_:is(td,th)]:px-2 [&_:is(td,th)]:wrap-anywhere [&_th[scope=row]]:text-sm max-sm:[&_thead_th]:px-1 max-sm:[&_thead_th]:text-xs"
+        class="comparison typeset mx-auto max-w-lg p-3 text-sm sm:px-6 sm:py-4 max-sm:[&_thead_th]:text-xs"
       >
         <Comparison :highlight="label('server')">
           <!-- Comparison redraws the cells from their child VNodes. -->
@@ -178,6 +178,48 @@ const markdown = computed(() =>
 </template>
 
 <style scoped>
+/* The short preview fits all three columns. Keep the product accent in
+   the header and the outline on the mark that opens an explanation. */
+.comparison :deep([data-duxt-comparison-group]) {
+  margin-top: 0;
+}
+.comparison :deep([data-duxt-comparison-bar]) {
+  position: static;
+  padding-top: 0;
+}
+.comparison :deep(table) {
+  --duxt-comparison-feature: 36%;
+  min-width: 0;
+}
+.comparison :deep(:is(tr, th, td)) {
+  background: transparent;
+  border-inline: 0;
+}
+.comparison :deep(:is(th, td)) {
+  padding-inline: 0.25rem;
+  overflow-wrap: anywhere;
+}
+.comparison :deep(th[scope='rowgroup']) {
+  padding-block: 0.875rem 0.125rem;
+  font-weight: 500;
+}
+.comparison :deep(tr:has(th[scope='rowgroup']) > *) {
+  border-top: 0;
+}
+.comparison :deep(tr:has(th[scope='row']) > *) {
+  height: 2.5rem;
+  padding-block: 0.375rem;
+}
+.comparison :deep([data-duxt-answer] > :is([aria-hidden], button)) {
+  color: var(--foreground);
+  background: transparent;
+  border-radius: 0.375rem;
+  outline-offset: 0;
+}
+.comparison :deep([data-duxt-answer='no'] > [aria-hidden]) {
+  color: var(--muted-foreground);
+}
+
 .diagram :deep(.node rect) {
   fill: var(--background) !important;
   stroke: var(--border) !important;

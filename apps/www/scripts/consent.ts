@@ -360,16 +360,24 @@ export async function checkConsent(browser: Browser, origin: string) {
     'https://kirch.dev/datenschutz'
   );
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await until('The banner clears the footer at the bottom of the page', () =>
-    page.evaluate(() => {
-      const footer = document.querySelector('footer')!.getBoundingClientRect();
-      const card = document
-        .querySelector('[data-duxt-consent]')!
-        .getBoundingClientRect();
-      return (
-        card.bottom <= footer.top && Math.abs(footer.bottom - innerHeight) <= 1
-      );
-    })
+  await until(
+    'The footer follows the page and its links clear the banner',
+    () =>
+      page.evaluate(() => {
+        const main = document
+          .querySelector('#duxt-main')!
+          .getBoundingClientRect();
+        const footer = document.querySelector('#duxt-main + footer')!;
+        const row = footer.firstElementChild!.getBoundingClientRect();
+        const card = document
+          .querySelector('[data-duxt-consent]')!
+          .getBoundingClientRect();
+        return (
+          Math.abs(row.top - main.bottom - 32) <= 1 &&
+          row.bottom <= card.top &&
+          Math.abs(footer.getBoundingClientRect().bottom - innerHeight) <= 1
+        );
+      })
   );
 
   // The page works while the banner is open; what is done there is not sent.
@@ -595,6 +603,16 @@ export async function checkConsent(browser: Browser, origin: string) {
 
   await button(banner(page), 'Accept all').click();
   await banner(page).waitFor({ state: 'detached' });
+  assert.ok(
+    await page.evaluate(() => {
+      const footer = document.querySelector('#duxt-main + footer')!;
+      return (
+        footer.getBoundingClientRect().bottom ===
+        footer.firstElementChild!.getBoundingClientRect().bottom
+      );
+    }),
+    'Answering removes the space reserved below the footer links'
+  );
   await until('PostHog loads after the yes', async () =>
     Boolean((await postHogKeys(page)).length)
   );

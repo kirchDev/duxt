@@ -299,8 +299,45 @@ describe('deploy publication', () => {
     const staged = steps.findIndex((step) =>
       step.run?.includes('stage-page-cache.ts')
     );
-    expect(staged).toBeGreaterThan(validate);
+    const waited = steps.findIndex((step) => step.wait === 'validate');
+    const prune = steps.findIndex(
+      (step) => step.uses === './.github/actions/save-deploy-og-cache'
+    );
+    expect(steps[validate]?.background).toBe(true);
+    expect(prune).toBeGreaterThan(validate);
+    expect(waited).toBeGreaterThan(prune);
+    expect(staged).toBeGreaterThan(waited);
     expect(save).toBeGreaterThan(staged);
+  });
+
+  it('collects shards with and without literal OG cache files', () => {
+    const collect = assembly().steps.find(
+      (step) => step.name === 'Collect the shard OG caches for assembly'
+    )!;
+    const root = mkdtempSync(join(tmpdir(), 'duxt-collect-'));
+    const site = join(root, 'site');
+    const cache = join(site, '.cache/og-image');
+    try {
+      for (const id of ['1', '2']) {
+        const part = join(root, 'shards', id);
+        mkdirSync(join(part, 'og-cache'), { recursive: true });
+        writeFileSync(join(part, 'og-cache/.duxt-fingerprint'), 'renderer');
+        writeFileSync(join(part, 'og-witness.jsonl'), id + '\n');
+        if (id === '2') writeFileSync(join(part, 'og-cache/entry'), 'literal');
+      }
+      execFileSync('bash', ['-e', '-c', collect.run!], {
+        env: { ...process.env, RUNNER_TEMP: root, SITE: site }
+      });
+      expect(readFileSync(join(root, 'www-og-usage.jsonl'), 'utf8')).toBe(
+        '1\n2\n'
+      );
+      expect(readFileSync(join(cache, '.duxt-fingerprint'), 'utf8')).toBe(
+        'renderer'
+      );
+      expect(readFileSync(join(cache, 'entry'), 'utf8')).toBe('literal');
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
   });
 
   it('carries the OG witness into the next generation as the prune left it', () => {

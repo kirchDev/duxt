@@ -193,8 +193,10 @@ jobs:
           path: ${{ steps.sources.outputs.paths }}
           key: ${{ steps.sources.outputs.key }}
 
+      # Each restore writes a separate file outside the checkout.
       - name: Restore parsed Content
         id: parsed-content
+        background: true
         if: steps.public.outputs.cacheable == 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -203,6 +205,8 @@ jobs:
           restore-keys: duxt-parse-v2-${{ steps.source.outputs.parse-key }}-
 
       - name: Restore route render timings
+        id: timings
+        background: true
         if: steps.public.outputs.cacheable == 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -253,6 +257,12 @@ jobs:
         with:
           path: ${{ runner.temp }}/duxt-pages
           key: ${{ steps.reuse.outputs.key }}
+
+      - name: Wait for parsed Content
+        wait: parsed-content
+
+      - name: Wait for render timings
+        wait: timings
 
       - name: Prepare and pack the inventory
         id: plan
@@ -567,10 +577,12 @@ jobs:
           if [ -f "$RUNNER_TEMP/duxt-pages/.duxt-og-witness.jsonl" ]; then
             cat "$RUNNER_TEMP/duxt-pages/.duxt-og-witness.jsonl" >> "$RUNNER_TEMP/www-og-usage.jsonl"
           fi
+          # A shard can contain just the fingerprint. The save step rebuilds
+          # byte-identical cache entries from the verified public images.
+          shopt -s nullglob
           for part in "$RUNNER_TEMP/shards/"*; do
             if [ -f "$part/og-witness.jsonl" ]; then
-              cp -p "$part/og-cache/"* "$SITE/.cache/og-image/"
-              cp -p "$part/og-cache/.duxt-fingerprint" "$SITE/.cache/og-image/"
+              mv -f "$part/og-cache/.duxt-fingerprint" "$part/og-cache/"* "$SITE/.cache/og-image/"
               cat "$part/og-witness.jsonl" >> "$RUNNER_TEMP/www-og-usage.jsonl"
               rm -r "$part/og-cache"
             fi
@@ -590,6 +602,39 @@ jobs:
           finished=$(date +%s%3N)
           echo "finished=$finished" >> "$GITHUB_OUTPUT"
           echo "ms=$((finished - INVENTORY_STARTED))" >> "$GITHUB_OUTPUT"
+
+      # Validation reads the assembled site while the cache writers handle
+      # their own files. Join before attaching the witness or staging pages.
+      - name: Validate the site assets
+        if: env.DUXT_WWW == 'true'
+        id: validate
+        background: true
+        run: |
+          # Milliseconds since boot. The wall clock can be set back under a
+          # check, which then reports a negative time.
+          since_boot() {
+            local up
+            read -r up _ < /proc/uptime
+            echo "$((10#${up/./} * 10))"
+          }
+          check() {
+            local key=$1 started
+            shift
+            started=$(since_boot)
+            "$@" || return
+            echo "$key-ms=$(($(since_boot) - started))" >> "$GITHUB_OUTPUT"
+          }
+          check routes pnpm --filter www run check:routes &
+          routes=$!
+          check seo pnpm --filter www run check:seo:static --split &
+          seo=$!
+          check links pnpm --filter www run check:links &
+          links=$!
+          status=0
+          wait "$routes" || status=1
+          wait "$seo" || status=1
+          wait "$links" || status=1
+          exit "$status"
 
       - name: Save pruned OG images
         if: ${{ !cancelled() && env.DUXT_WWW == 'true' && needs.inventory.outputs.public-sources == 'true' && steps.assemble.outcome == 'success' }}
@@ -644,35 +689,8 @@ jobs:
           path: ${{ runner.temp }}/render-history.json
           key: duxt-route-times-v1-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
-      - name: Validate the site assets
-        if: env.DUXT_WWW == 'true'
-        id: validate
-        run: |
-          # Milliseconds since boot. The wall clock can be set back under a
-          # check, which then reports a negative time.
-          since_boot() {
-            local up
-            read -r up _ < /proc/uptime
-            echo "$((10#${up/./} * 10))"
-          }
-          check() {
-            local key=$1 started
-            shift
-            started=$(since_boot)
-            "$@" || return
-            echo "$key-ms=$(($(since_boot) - started))" >> "$GITHUB_OUTPUT"
-          }
-          check routes pnpm --filter www run check:routes &
-          routes=$!
-          check seo pnpm --filter www run check:seo:static --split &
-          seo=$!
-          check links pnpm --filter www run check:links &
-          links=$!
-          status=0
-          wait "$routes" || status=1
-          wait "$seo" || status=1
-          wait "$links" || status=1
-          exit "$status"
+      - name: Wait for site validation
+        wait: validate
 
       - name: Attach the www OG witness
         if: env.DUXT_WWW == 'true'
