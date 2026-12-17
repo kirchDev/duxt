@@ -60,6 +60,26 @@ jobs:
             url: postgresql://postgres:postgres@127.0.0.1:5432/duxt
 
     steps:
+      # SERVICE CONTAINERS ARE PER-JOB, NOT PER-MATRIX-LEG — declaring one at
+      # the job level would start PostgreSQL for the libsql leg too, and wait on
+      # it. Starting it as a step keeps each leg paying only for what it uses.
+      - name: Start PostgreSQL
+        id: postgres
+        background: true
+        if: matrix.adapter == 'postgresql'
+        run: |
+          docker run -d --name duxt-postgres \
+            -e POSTGRES_PASSWORD=postgres \
+            -e POSTGRES_DB=duxt \
+            -p 5432:5432 \
+            postgres:18-alpine
+          for _ in $(seq 1 30); do
+            if docker exec duxt-postgres pg_isready -U postgres; then exit 0; fi
+            sleep 2
+          done
+          echo "PostgreSQL did not accept connections within 60s" >&2
+          exit 1
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # `modules/git-meta.ts` reads git for "last updated" and the
@@ -92,23 +112,8 @@ jobs:
           path: apps/www/.data/content/contents.sqlite*
           key: ci-adapter-${{ matrix.adapter }}-v1-${{ steps.content.outputs.fingerprint }}
 
-      # SERVICE CONTAINERS ARE PER-JOB, NOT PER-MATRIX-LEG — declaring one at
-      # the job level would start PostgreSQL for the libsql leg too, and wait on
-      # it. Starting it as a step keeps each leg paying only for what it uses.
-      - name: Start PostgreSQL
-        if: matrix.adapter == 'postgresql'
-        run: |
-          docker run -d --name duxt-postgres \
-            -e POSTGRES_PASSWORD=postgres \
-            -e POSTGRES_DB=duxt \
-            -p 5432:5432 \
-            postgres:18-alpine
-          for _ in $(seq 1 30); do
-            if docker exec duxt-postgres pg_isready -U postgres; then exit 0; fi
-            sleep 2
-          done
-          echo "PostgreSQL did not accept connections within 60s" >&2
-          exit 1
+      - name: Wait for PostgreSQL readiness
+        wait: postgres
 
       # The adapter is a BUILD-time decision: it decides which connector Nitro
       # bundles behind `#content/adapter`. Probing a server built without it
