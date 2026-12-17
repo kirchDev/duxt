@@ -145,6 +145,7 @@ const siteChecks = {
   'check:interactive': [
     siteScript(
       'check-interactive',
+      'comparison-layout',
       'consent',
       'copy-page',
       'decision-log',
