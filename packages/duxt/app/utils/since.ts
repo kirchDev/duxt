@@ -7,7 +7,7 @@
  * of the version. A version newer than the one being read — documented ahead
  * on `main` — is news by definition and keeps its badge.
  *
- * Pure: `useDuxtSince` hands it the version being read.
+ * Upcoming sources use the latest stable release itself as the cutoff.
  */
 
 /** A release as numbers. */
@@ -45,16 +45,19 @@ const compare = (one: DuxtSinceVersion, other: DuxtSinceVersion) =>
   one[0] - other[0] || one[1] - other[1] || one[2] - other[2];
 
 /**
- * Whether the badge for `since` shows to a reader of `reading`. With no
- * version being read, or `hideOlder` off, every badge shows.
+ * Whether the badge for `since` shows above the start of the release line or
+ * above the release itself. With no baseline or `hideOlder` off, every badge shows.
  */
 export function showSince(
   since: string | undefined,
   reading: DuxtSinceVersion | undefined,
-  hideOlder = true
+  hideOlder = true,
+  cutoff: 'line' | 'release' = 'line'
 ): boolean {
   if (!hideOlder || !reading) return true;
   const arrived = sinceVersion(since);
   if (!arrived) return true;
-  return compare(arrived, lineStart(reading)) > 0;
+  return (
+    compare(arrived, cutoff === 'release' ? reading : lineStart(reading)) > 0
+  );
 }

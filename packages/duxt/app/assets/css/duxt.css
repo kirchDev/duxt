@@ -639,16 +639,17 @@ pre.shiki,
    mobile sheet and the toasts, but each of the three animates through a
    different mechanism — tw-animate-css keyframes on a data-state, reka-ui's
    presence, vue-sonner's own stylesheet — and naming them one by one leaves the
-   next component to be added moving again. A near-zero duration rather than
-   `none`: reka-ui waits for `animationend` before it unmounts a panel, and an
-   animation that never runs never ends. */
+   next component to be added moving again. Keep keyframes long enough for
+   reka-ui to receive `animationend` and unmount its panels. Disable transitions
+   entirely so changes like clearing the consent footer padding take effect
+   immediately. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }
