@@ -21,7 +21,7 @@
 // the root, so it cannot reach in. One component inside the dialog can, and
 // `refresh()` is what it hands back.
 //
-// No clear button: `DialogContent` already draws a close X, and two of them in
+// No clear button: the search overlay already has a close X, and two of them in
 // the same corner is one too many.
 import { ListboxFilter, injectListboxRootContext } from 'reka-ui';
 
@@ -58,7 +58,7 @@ defineExpose({ refresh });
 </script>
 
 <template>
-  <div class="flex items-center gap-2 border-b px-3">
+  <div class="flex items-center gap-2 border-b ps-3 pe-12">
     <Icon name="lucide:search" class="size-4 shrink-0 text-muted-foreground" />
     <ListboxFilter
       v-model="query"

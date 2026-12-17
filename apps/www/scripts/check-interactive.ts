@@ -104,6 +104,7 @@ try {
     components(browser, apiOrigin),
     checkPostHog(browser, origin),
     checkConsent(browser, origin),
+    checkShortcutOverlay(browser, origin),
     checkLanding(browser),
     checkLandingShowcase(browser)
   ]);
@@ -340,6 +341,35 @@ async function checkDemoPayloads() {
       sample?.includes(expected),
       `The rendered request sample for ${route} is incorrect`
     );
+  }
+}
+
+async function checkShortcutOverlay(browser: Browser, origin: string) {
+  const context = await browser.newContext({ reducedMotion: 'reduce' });
+  try {
+    const page = await context.newPage();
+    await page.goto(`${origin}/getting-started/installation`);
+    await hydrated(page);
+    const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+    for (const width of [1440, 412]) {
+      await page.setViewportSize({ width, height: 860 });
+      await page.keyboard.press('?');
+      await dialog.waitFor();
+      assert.equal(
+        await dialog.getAttribute('data-vaul-drawer-direction'),
+        width === 412 ? 'bottom' : null,
+        `Keyboard shortcuts use the responsive overlay at ${width}px`
+      );
+      if (width === 1440)
+        assert.equal(await dialog.getAttribute('data-slot'), 'dialog-content');
+      await dialog
+        .getByText('Search the documentation', { exact: true })
+        .waitFor();
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'detached' });
+    }
+  } finally {
+    await context.close();
   }
 }
 
