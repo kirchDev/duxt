@@ -103,6 +103,7 @@ jobs:
       sha: ${{ needs.resolve.outputs.sha }}
       site: apps/www
       max-parts: '12'
+      posthog-key: ${{ vars.POSTHOG_PROJECT_TOKEN }}
 
   publish:
     name: Publish www
@@ -274,6 +275,8 @@ jobs:
       - *install-dependencies
 
       - name: Build demo for Workers
+        env:
+          DUXT_POSTHOG_KEY: ${{ vars.POSTHOG_PROJECT_TOKEN }}
         run: pnpm --filter demo build:cf
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

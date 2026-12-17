@@ -27,6 +27,9 @@ on:
       max-parts:
         description: Maximum automatic shard count (1–256)
         type: string
+      posthog-key:
+        description: Optional public PostHog project key exposed to the site build as DUXT_POSTHOG_KEY
+        type: string
     outputs:
       artifact:
         value: ${{ jobs.build.outputs.artifact }}
@@ -259,6 +262,7 @@ jobs:
           MINUTES_PER_SHARD: ${{ inputs.minutes-per-shard }}
           PAGES_PER_SHARD: ${{ inputs.pages-per-shard }}
           MAX_PARTS: ${{ inputs.max-parts }}
+          DUXT_POSTHOG_KEY: ${{ inputs.posthog-key }}
           DUXT_PRERENDER_CONTENT_CACHE: ${{ runner.temp }}/parsed-content.sqlite
           DUXT_PRERENDER_RENDER_HISTORY: ${{ runner.temp }}/render-history.json
           DUXT_PRERENDER_PAGE_CACHE: ${{ steps.reuse.outputs.key != '' && format('{0}/duxt-pages', runner.temp) || '' }}
@@ -388,6 +392,7 @@ jobs:
         env:
           PART: ${{ matrix.part }}
           DUXT_DEPLOY_OG_WITNESS: ${{ env.DUXT_WWW == 'true' && format('{0}/www-og-usage.jsonl', runner.temp) || '' }}
+          DUXT_POSTHOG_KEY: ${{ inputs.posthog-key }}
           DUXT_PRERENDER_PAGE_CACHE: ${{ steps.pages.outputs.cache-hit == 'true' && format('{0}/duxt-pages', runner.temp) || '' }}
           DUXT_PRERENDER_PAGE_CACHE_REJECT: ${{ runner.temp }}/duxt-cache-difference.txt
         run: |
@@ -566,6 +571,7 @@ jobs:
         working-directory: ${{ inputs.site }}
         env:
           INVENTORY_STARTED: ${{ needs.inventory.outputs.rendering-at }}
+          DUXT_POSTHOG_KEY: ${{ inputs.posthog-key }}
           DUXT_PRERENDER_PAGE_CACHE: ${{ steps.pages.outputs.cache-hit == 'true' && format('{0}/duxt-pages', runner.temp) || '' }}
         run: |
           echo "started=$(date +%s%3N)" >> "$GITHUB_OUTPUT"

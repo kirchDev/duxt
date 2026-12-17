@@ -251,9 +251,15 @@ importers:
       '@kirchdev/duxt-api-reference':
         specifier: workspace:*
         version: link:../../packages/duxt-api-reference
+      '@kirchdev/duxt-consent':
+        specifier: workspace:*
+        version: link:../../packages/duxt-consent
       '@kirchdev/duxt-gallery':
         specifier: workspace:*
         version: link:../../packages/duxt-gallery
+      '@kirchdev/duxt-posthog':
+        specifier: workspace:*
+        version: link:../../packages/duxt-posthog
       '@kirchdev/duxt-tfplugindocs':
         specifier: workspace:*
         version: link:../../packages/duxt-tfplugindocs

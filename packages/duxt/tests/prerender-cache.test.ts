@@ -8,12 +8,13 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   assembleParts,
   capturePart,
   setupSplitPrerender
 } from '../build/prerender/build';
+import { splitBuildId } from '../build/prerender/inputs';
 import {
   readPageAnalysis,
   samplePageCache,
@@ -123,6 +124,46 @@ async function analysedGeneration(root: string) {
 }
 
 describe('split prerender performance', () => {
+  it('changes the shared cache fingerprint when the deployment adds or rotates the PostHog key', () => {
+    const root = mkdtempSync(join(tmpdir(), 'duxt-posthog-input-'));
+    try {
+      const nuxt = {
+        options: {
+          rootDir: root,
+          workspaceDir: root,
+          app: {},
+          runtimeConfig: { app: {} },
+          _layers: [],
+          build: {
+            templates: [
+              {
+                filename: 'content/manifest.ts',
+                options: { manifest: { dump: [] } }
+              }
+            ]
+          }
+        }
+      } as unknown as Parameters<typeof splitBuildId>[0];
+      const fingerprint = () =>
+        splitBuildId(nuxt, 'cloudflare-module', [], {
+          content: [],
+          ignoreWorkspaceFile: () => false,
+          remoteIdentity: () => undefined
+        });
+
+      vi.stubEnv('DUXT_POSTHOG_KEY', '');
+      const withoutAnalytics = fingerprint();
+      vi.stubEnv('DUXT_POSTHOG_KEY', 'phc_test_first');
+      const firstKey = fingerprint();
+      expect(firstKey).not.toBe(withoutAnalytics);
+      vi.stubEnv('DUXT_POSTHOG_KEY', 'phc_test_rotated');
+      expect(fingerprint()).not.toBe(firstKey);
+    } finally {
+      vi.unstubAllEnvs();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('counts the restore and verification of reused pages when it sizes the shards', () => {
     const cached = Array.from(
       { length: 1_000 },

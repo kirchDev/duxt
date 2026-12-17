@@ -24,10 +24,24 @@ export default defineNuxtConfig({
     '@kirchdev/duxt-api-reference',
     '@kirchdev/duxt-gallery',
     '@kirchdev/duxt-tfplugindocs',
-    '@kirchdev/duxt-wiki'
+    '@kirchdev/duxt-wiki',
+    ...(cloudflare ? ['@kirchdev/duxt-posthog', '@kirchdev/duxt-consent'] : [])
   ],
   appConfig: {
-    duxt: { version: `v${version}` },
+    duxt: {
+      version: `v${version}`,
+      // PostHog behind the consent banner, in duxt.app's project: the key is
+      // the deploy's `DUXT_POSTHOG_KEY` (see apps/www/nuxt.config.ts).
+      ...(cloudflare
+        ? {
+            posthog: {
+              key: process.env.DUXT_POSTHOG_KEY || undefined,
+              region: 'eu',
+              mode: 'consent'
+            }
+          }
+        : {})
+    },
     gallery: {
       kinds: [
         {
