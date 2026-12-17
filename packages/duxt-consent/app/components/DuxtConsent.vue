@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Ref } from 'vue';
-import { useElementSize, useMediaQuery } from '@vueuse/core';
+import { useElementSize } from '@vueuse/core';
 import { ConfigProvider } from 'reka-ui';
 import {
   duxtConsentDuration,
@@ -24,7 +24,6 @@ const duxt = useDuxtConfig();
 const localeLink = useDuxtLink();
 const direction = useDuxtDirection();
 const consent = useDuxtConsent();
-const desktop = useMediaQuery('(min-width: 40rem)');
 
 const purposeLabel = (purpose: DuxtConsentService['purpose']) =>
   purpose === 'analytics'
@@ -64,6 +63,10 @@ const selected = (id: string) =>
   draft.value[id] ?? consent.allowed(id) === true;
 
 function restoreFocus(event: Event) {
+  if (open.value) {
+    event.preventDefault();
+    return;
+  }
   if (!opener?.isConnected) return;
   event.preventDefault();
   opener.focus();
@@ -146,35 +149,46 @@ watchEffect(() => {
       </section>
     </div>
 
-    <UiSheet v-model:open="open">
-      <UiSheetContent
-        :side="desktop ? 'right' : 'bottom'"
-        :close-label="$t('duxt.consent.close')"
-        class="duxt-consent-sheet text-foreground"
-        @close-auto-focus="restoreFocus"
-      >
-        <UiSheetHeader class="duxt-consent-header text-start">
-          <UiSheetTitle>{{ $t('duxt.footer.consent') }}</UiSheetTitle>
-          <UiSheetDescription>
-            {{ $t('duxt.consent.dialog') }}
-            <NuxtLink
-              v-if="policy"
-              :to="localeLink(policy.to)"
-              :target="policy.external ? '_blank' : undefined"
-              :rel="policy.external ? 'noopener' : undefined"
-              class="text-foreground underline underline-offset-4"
-              @click="policy.external || (open = false)"
-            >
-              {{ $t('duxt.footer.legal.privacyPolicy') }}
-            </NuxtLink>
-          </UiSheetDescription>
-        </UiSheetHeader>
+    <DuxtDialogDrawer
+      v-model:open="open"
+      breakpoint="(min-width: 768px)"
+      :title="$t('duxt.footer.consent')"
+      content-class="flex p-0 sm:max-w-lg"
+      class="max-h-[90dvh] text-foreground"
+      @close-auto-focus="restoreFocus"
+    >
+      <template #content="{ title, description, close }">
+        <div class="duxt-consent-settings flex min-h-0 flex-col">
+          <div class="shrink-0 space-y-2 pe-6">
+            <component :is="title">{{ $t('duxt.footer.consent') }}</component>
+            <component :is="description">
+              {{ $t('duxt.consent.dialog') }}
+              <NuxtLink
+                v-if="policy"
+                :to="localeLink(policy.to)"
+                :target="policy.external ? '_blank' : undefined"
+                :rel="policy.external ? 'noopener' : undefined"
+                class="text-foreground underline underline-offset-4"
+                @click="policy.external || (open = false)"
+              >
+                {{ $t('duxt.footer.legal.privacyPolicy') }}
+              </NuxtLink>
+            </component>
+          </div>
+          <component
+            :is="close"
+            class="absolute top-3 end-3 inline-flex size-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Icon name="lucide:x" class="size-5" />
+            <span class="sr-only">{{ $t('duxt.consent.close') }}</span>
+          </component>
 
-        <div class="duxt-consent-list overflow-y-auto">
-          <div class="overflow-hidden rounded-lg border">
-            <UiCollapsible>
+          <div
+            class="min-h-0 overflow-y-auto overscroll-contain rounded-lg border"
+          >
+            <UiCollapsible class="duxt-consent-row">
               <UiCollapsibleTrigger
-                class="duxt-consent-trigger flex w-full items-center gap-3 p-3 text-start text-sm"
+                class="duxt-consent-trigger flex w-full items-center gap-3 text-start text-sm"
               >
                 <Icon name="lucide:chevron-right" class="size-4 shrink-0" />
                 <span class="flex-1 font-semibold">
@@ -185,7 +199,7 @@ watchEffect(() => {
                 </span>
               </UiCollapsibleTrigger>
               <UiCollapsibleContent
-                class="duxt-consent-details pb-3 text-sm text-muted-foreground"
+                class="duxt-consent-details text-sm text-muted-foreground"
               >
                 {{ $t('duxt.consent.necessary.details') }}
               </UiCollapsibleContent>
@@ -194,11 +208,11 @@ watchEffect(() => {
             <UiCollapsible
               v-for="(service, index) in consent.services.value"
               :key="service.id"
-              class="border-t"
+              class="duxt-consent-row border-t"
             >
               <div class="flex items-center">
                 <UiCollapsibleTrigger
-                  class="duxt-consent-trigger flex min-w-0 flex-1 items-center gap-3 p-3 text-start text-sm"
+                  class="duxt-consent-trigger duxt-consent-service flex min-w-0 flex-1 items-center gap-3 text-start text-sm"
                 >
                   <Icon name="lucide:chevron-right" class="size-4 shrink-0" />
                   <span class="min-w-0">
@@ -226,10 +240,10 @@ watchEffect(() => {
               </div>
 
               <UiCollapsibleContent
-                class="duxt-consent-details pb-3 text-sm text-muted-foreground"
+                class="duxt-consent-details text-sm text-muted-foreground"
               >
                 <p>{{ text(service.description) }}</p>
-                <dl class="duxt-consent-metadata grid gap-2">
+                <dl class="mt-2 grid gap-2">
                   <div>
                     <dt class="font-medium text-foreground">
                       {{ $t('duxt.consent.provider') }}
@@ -246,10 +260,10 @@ watchEffect(() => {
               </UiCollapsibleContent>
             </UiCollapsible>
           </div>
-        </div>
 
-        <UiSheetFooter>
-          <div class="duxt-consent-answers grid gap-2">
+          <div
+            class="duxt-consent-answers duxt-consent-settings-answers grid shrink-0 gap-2"
+          >
             <UiButton
               @click="finish(() => answerAll(consent.services.value, true))"
             >
@@ -270,9 +284,9 @@ watchEffect(() => {
               {{ $t('duxt.consent.save') }}
             </UiButton>
           </div>
-        </UiSheetFooter>
-      </UiSheetContent>
-    </UiSheet>
+        </div>
+      </template>
+    </DuxtDialogDrawer>
   </ConfigProvider>
 </template>
 
@@ -293,36 +307,36 @@ watchEffect(() => {
   pointer-events: auto;
 }
 
-.duxt-consent-sheet[data-slot='sheet-content'] {
-  max-height: 90dvh;
-  gap: 0;
-  padding-bottom: env(safe-area-inset-bottom);
+.duxt-consent-settings {
+  gap: calc(var(--spacing) * 4);
+  padding: calc(var(--spacing) * 4);
+  padding-bottom: max(calc(var(--spacing) * 4), env(safe-area-inset-bottom));
 }
 
-.duxt-consent-sheet [data-slot='sheet-footer'] {
-  display: block;
-}
-
-.duxt-consent-header {
-  padding-inline-end: 3rem;
-}
-
-.duxt-consent-switch {
-  margin-inline-end: 0.75rem;
-}
-
-.duxt-consent-list {
-  padding: 0 1rem;
-  overscroll-behavior: contain;
+.duxt-consent-row:hover,
+.duxt-consent-row[data-state='open'] {
+  background: color-mix(in oklab, var(--muted) 50%, transparent);
 }
 
 .duxt-consent-trigger {
+  min-height: calc(var(--spacing) * 16);
+  padding: calc(var(--spacing) * 3) calc(var(--spacing) * 4);
   cursor: pointer;
   overflow-wrap: anywhere;
 }
 
-.duxt-consent-trigger:hover {
-  background: var(--accent);
+.duxt-consent-service {
+  padding-inline-end: calc(var(--spacing) * 2);
+}
+
+.duxt-consent-switch {
+  margin-inline-end: calc(var(--spacing) * 4);
+}
+
+.duxt-consent-details {
+  padding-inline: calc(var(--spacing) * 4);
+  padding-bottom: calc(var(--spacing) * 3);
+  overflow-wrap: anywhere;
 }
 
 .duxt-consent-trigger:focus-visible {
@@ -340,15 +354,6 @@ watchEffect(() => {
   scale: 1;
 }
 
-.duxt-consent-details {
-  padding-inline: 2.5rem 0.75rem;
-  overflow-wrap: anywhere;
-}
-
-.duxt-consent-metadata {
-  margin-top: 0.5rem;
-}
-
 .duxt-consent-answers button {
   height: auto;
   min-height: 2.5rem;
@@ -357,14 +362,18 @@ watchEffect(() => {
 }
 
 @media (width >= 40rem) {
-  .duxt-consent-answers {
+  .duxt-consent-banner .duxt-consent-answers {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
 
-  .duxt-consent-sheet[data-slot='sheet-content'] {
-    width: min(100%, 32rem);
-    max-width: none;
-    max-height: none;
+@media (width >= 768px) {
+  .duxt-consent-settings {
+    padding: calc(var(--spacing) * 6);
+  }
+
+  .duxt-consent-settings-answers {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 </style>

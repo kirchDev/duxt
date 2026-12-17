@@ -272,7 +272,7 @@ export async function checkConsent(browser: Browser, origin: string) {
   );
   await page.mouse.move(0, 0);
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.setViewportSize({ width: 1440, height: 800 });
   const wideBanner = await looks(bannerButtons);
   assert.equal(new Set(wideBanner.map(({ look }) => look)).size, 1);
   assert.equal(new Set(wideBanner.map(({ top }) => top)).size, 1);
@@ -348,21 +348,37 @@ export async function checkConsent(browser: Browser, origin: string) {
   await button(banner(page), 'Settings').click();
   dialog = page.getByRole('dialog', { name: SETTINGS });
   await dialog.waitFor();
-  const drawerLayout = async (height: number, stacked: boolean) => {
+  const settingsLayout = async (stacked: boolean) => {
     await page.mouse.move(0, 0);
     await settled(page);
     const bounds = (await dialog.boundingBox())!;
-    assert.ok(
-      Math.abs(bounds.x + bounds.width - (await pageRight())) <= 1,
-      'Right edge'
+    const width = await pageRight();
+    const { height } = page.viewportSize()!;
+    assert.equal(
+      await dialog.getAttribute('data-vaul-drawer-direction'),
+      stacked ? 'bottom' : null,
+      'Mobile settings use the Vaul bottom drawer'
     );
-    assert.ok(Math.abs(bounds.y + bounds.height - height) <= 1, 'Bottom edge');
     if (stacked) {
-      assert.equal(bounds.x, 0, 'The mobile drawer spans the full width');
-      assert.ok(bounds.y > 0, 'The mobile drawer starts below the top');
+      assert.ok(
+        Math.abs(bounds.width - width) <= 1,
+        'The drawer spans the viewport'
+      );
+      assert.ok(
+        Math.abs(bounds.y + bounds.height - height) <= 1,
+        'The drawer meets the bottom edge'
+      );
     } else {
-      assert.equal(bounds.y, 0, 'The desktop drawer spans the full height');
-      assert.ok(bounds.x > 0, 'The desktop drawer starts to the right');
+      assert.equal(await dialog.getAttribute('data-slot'), 'dialog-content');
+      assert.ok(
+        bounds.x > 0 && Math.abs(bounds.x + bounds.width / 2 - width / 2) <= 1,
+        'The desktop dialog is centred horizontally'
+      );
+      assert.ok(
+        bounds.y > 0 &&
+          Math.abs(bounds.y + bounds.height / 2 - height / 2) <= 1,
+        'The desktop dialog is centred vertically'
+      );
     }
     const actions = await looks(
       dialog.getByRole('button', {
@@ -380,8 +396,33 @@ export async function checkConsent(browser: Browser, origin: string) {
       stacked ? 1 : 3
     );
     assert.equal(new Set(actions.map(({ top }) => top)).size, stacked ? 3 : 1);
+    const spacing = await dialog
+      .locator('.duxt-consent-settings')
+      .evaluate((panel) => {
+        const [intro, , list, footer] = [...panel.children].map((element) =>
+          element.getBoundingClientRect()
+        );
+        const switches = [...panel.querySelectorAll('[role="switch"]')];
+        return {
+          introGap: list!.top - intro!.bottom,
+          footerGap: footer!.top - list!.bottom,
+          switchInsets: switches.map(
+            (element) => list!.right - element.getBoundingClientRect().right
+          )
+        };
+      });
+    assert.ok(
+      spacing.introGap >= 16,
+      'The list has room below its introduction'
+    );
+    assert.equal(spacing.introGap, spacing.footerGap);
+    assert.deepEqual(
+      spacing.switchInsets,
+      [17, 17, 17],
+      'Every switch has a 16px inset inside the border'
+    );
   };
-  await drawerLayout(800, false);
+  await settingsLayout(false);
   assert.equal(await dialog.getByRole('switch').count(), 3);
   for (const service of ['PostHog', 'YouTube', 'Vimeo'])
     assert.equal(
@@ -443,7 +484,7 @@ export async function checkConsent(browser: Browser, origin: string) {
   await page.setViewportSize({ width: 412, height: 800 });
   await button(banner(page), 'Settings').click();
   await dialog.waitFor();
-  await drawerLayout(800, true);
+  await settingsLayout(true);
   assert.equal(
     await toggle('PostHog').getAttribute('aria-checked'),
     'false',
@@ -452,7 +493,12 @@ export async function checkConsent(browser: Browser, origin: string) {
   await accessible(page, '[role="dialog"]');
   await button(dialog, 'Close').click();
   await dialog.waitFor({ state: 'detached' });
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await until('Closing the drawer restores focus to Settings', () =>
+    button(banner(page), 'Settings').evaluate(
+      (element) => element === document.activeElement
+    )
+  );
+  await page.setViewportSize({ width: 1440, height: 800 });
 
   await button(banner(page), 'Accept all').click();
   await banner(page).waitFor({ state: 'detached' });

@@ -2,6 +2,10 @@
 import { useMediaQuery } from '@vueuse/core';
 import { DrawerClose, DrawerTrigger } from 'vaul-vue';
 import { DialogClose, DialogTrigger } from 'reka-ui';
+import { DialogDescription, DialogTitle } from '@duxt/components/ui/dialog';
+import { DrawerDescription, DrawerTitle } from '@duxt/components/ui/drawer';
+
+defineOptions({ inheritAttrs: false });
 
 /**
  * One overlay that is a centred dialog on a wide screen and a drawer pulled up
@@ -30,56 +34,83 @@ const open = defineModel<boolean>('open', { default: false });
 // Server-rendered as the dialog: nothing of it is visible until it opens, and
 // by then the client knows which one it is.
 const wide = useMediaQuery(props.breakpoint, { ssrWidth: 1024 });
+
+function focusDrawer(event: Event) {
+  const content = event.target;
+  if (
+    content instanceof HTMLElement &&
+    !content.contains(document.activeElement)
+  )
+    content.focus({ preventScroll: true });
+}
 </script>
 
 <template>
   <UiDialog v-if="wide" v-model:open="open">
-    <DialogTrigger as-child>
+    <DialogTrigger v-if="$slots.trigger" as-child>
       <slot name="trigger" />
     </DialogTrigger>
-    <UiDialogContent :class="contentClass">
-      <div
-        v-if="$slots.media"
-        class="-mx-6 -mt-6 overflow-hidden rounded-t-lg border-b"
+    <UiDialogContent
+      :class="contentClass"
+      :show-close-button="!$slots.content"
+      v-bind="$attrs"
+    >
+      <slot
+        name="content"
+        :title="DialogTitle"
+        :description="DialogDescription"
+        :close="DialogClose"
       >
-        <slot name="media" />
-      </div>
-      <UiDialogHeader>
-        <UiDialogTitle>{{ title }}</UiDialogTitle>
-        <UiDialogDescription v-if="description">
-          {{ description }}
-        </UiDialogDescription>
-      </UiDialogHeader>
-      <slot v-if="$slots.default" :close="DialogClose" />
-      <UiDialogFooter v-if="$slots.footer">
-        <slot name="footer" :close="DialogClose" />
-      </UiDialogFooter>
+        <div
+          v-if="$slots.media"
+          class="-mx-6 -mt-6 overflow-hidden rounded-t-lg border-b"
+        >
+          <slot name="media" />
+        </div>
+        <UiDialogHeader>
+          <UiDialogTitle>{{ title }}</UiDialogTitle>
+          <UiDialogDescription v-if="description">
+            {{ description }}
+          </UiDialogDescription>
+        </UiDialogHeader>
+        <slot v-if="$slots.default" :close="DialogClose" />
+        <UiDialogFooter v-if="$slots.footer">
+          <slot name="footer" :close="DialogClose" />
+        </UiDialogFooter>
+      </slot>
     </UiDialogContent>
   </UiDialog>
 
   <UiDrawer v-else v-model:open="open">
-    <DrawerTrigger as-child>
+    <DrawerTrigger v-if="$slots.trigger" as-child>
       <slot name="trigger" />
     </DrawerTrigger>
-    <UiDrawerContent>
-      <div
-        v-if="$slots.media"
-        class="mx-4 mt-4 overflow-hidden rounded-lg border"
+    <UiDrawerContent v-bind="$attrs" @open-auto-focus="focusDrawer">
+      <slot
+        name="content"
+        :title="DrawerTitle"
+        :description="DrawerDescription"
+        :close="DrawerClose"
       >
-        <slot name="media" />
-      </div>
-      <UiDrawerHeader class="text-start">
-        <UiDrawerTitle>{{ title }}</UiDrawerTitle>
-        <UiDrawerDescription v-if="description">
-          {{ description }}
-        </UiDrawerDescription>
-      </UiDrawerHeader>
-      <div v-if="$slots.default" class="overflow-y-auto px-4">
-        <slot :close="DrawerClose" />
-      </div>
-      <UiDrawerFooter v-if="$slots.footer">
-        <slot name="footer" :close="DrawerClose" />
-      </UiDrawerFooter>
+        <div
+          v-if="$slots.media"
+          class="mx-4 mt-4 overflow-hidden rounded-lg border"
+        >
+          <slot name="media" />
+        </div>
+        <UiDrawerHeader class="text-start">
+          <UiDrawerTitle>{{ title }}</UiDrawerTitle>
+          <UiDrawerDescription v-if="description">
+            {{ description }}
+          </UiDrawerDescription>
+        </UiDrawerHeader>
+        <div v-if="$slots.default" class="overflow-y-auto px-4">
+          <slot :close="DrawerClose" />
+        </div>
+        <UiDrawerFooter v-if="$slots.footer">
+          <slot name="footer" :close="DrawerClose" />
+        </UiDrawerFooter>
+      </slot>
     </UiDrawerContent>
   </UiDrawer>
 </template>
