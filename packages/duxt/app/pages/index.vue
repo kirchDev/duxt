@@ -120,10 +120,12 @@ defineOgImage('Duxt', {
 </script>
 
 <template>
-  <div :data-duxt-landing="landing?.wide ? 'wide' : 'contained'">
-    <!-- A short demo leaves space below it before the showcase. The header
-         is h-14 plus its border. -->
-    <div class="min-h-[calc(100svh-3.5rem-1px)]">
+  <div
+    :data-duxt-landing="landing?.wide ? 'wide' : 'contained'"
+    class="grid grid-cols-1 gap-(--duxt-landing-gap) [--duxt-landing-gap:3rem] sm:[--duxt-landing-gap:5rem]"
+    :class="{ 'pb-(--duxt-landing-gap)': !landing?.closing }"
+  >
+    <div class="grid grid-cols-1 [row-gap:inherit]">
       <!-- HERO. Three layers behind the words, all of them `aria-hidden` and
          none of them able to take a click: the grid, two colour washes and a
          fade into the page below. They are a background, not content.
@@ -132,7 +134,7 @@ defineOgImage('Duxt', {
          right in both themes because they are the theme's own primary colour
          at 20% over the theme's own background, and they cost no request. -->
       <section
-        class="relative isolate overflow-hidden lg:grid lg:min-h-[calc(66svh-3.5rem-1px)] lg:items-center lg:[--duxt-hero-gap:clamp(1.25rem,calc(5svh-1.6rem),2.5rem)]"
+        class="relative isolate overflow-hidden lg:grid lg:min-h-[calc(66svh-3.5rem-1px-var(--duxt-landing-gap))] lg:items-end lg:[--duxt-hero-gap:clamp(1.25rem,calc(5svh-1.6rem),2.5rem)]"
       >
         <div
           aria-hidden="true"
@@ -154,9 +156,7 @@ defineOgImage('Duxt', {
           />
         </div>
 
-        <div
-          class="mx-auto max-w-5xl px-4 pt-8 pb-6 text-center sm:pt-20 sm:pb-8 lg:py-[calc(var(--duxt-hero-gap)+1.5rem)]"
-        >
+        <div class="mx-auto max-w-5xl px-4 pt-8 text-center sm:pt-14">
           <!-- `as-child` around a link when the badge points somewhere: a pill
              a reader can click has to BE the anchor, not sit inside one, or
              the hover and focus rings belong to two different boxes. -->
@@ -267,7 +267,7 @@ defineOgImage('Duxt', {
          reader flips between the guide, the API reference and the changelog
          without leaving this page. -->
       <section
-        class="mx-auto max-w-(--duxt-container-width) px-4 pb-8 sm:pb-12 lg:px-8"
+        class="mx-auto w-full max-w-(--duxt-container-width) px-4 lg:px-8"
         aria-labelledby="duxt-demo"
       >
         <h2 id="duxt-demo" class="sr-only">
@@ -287,9 +287,6 @@ defineOgImage('Duxt', {
       </section>
     </div>
 
-    <!-- THE BANDS. Separated by their own spacing rather than by a rule: a
-         line across the page between two halves of one argument cuts the
-         argument up. -->
     <template
       v-for="block in blocks"
       :key="block?.bands[0]?.index ?? featureGridKey"
@@ -312,7 +309,7 @@ defineOgImage('Duxt', {
 
       <section
         v-else-if="landing?.features?.length"
-        class="mx-auto max-w-(--duxt-container-width) px-4 py-12 sm:py-16 lg:px-8"
+        class="mx-auto w-full max-w-(--duxt-container-width) px-4 lg:px-8"
         aria-labelledby="duxt-features"
       >
         <slot
@@ -391,13 +388,9 @@ defineOgImage('Duxt', {
 
     <section
       v-if="landing?.highlights?.length || landing?.highlightGroups?.length"
-      class="border-t bg-muted/20"
-      :class="{ 'duxt-flush-footer': !landing.closing }"
       :aria-labelledby="landing.highlightsTitle ? 'duxt-highlights' : undefined"
     >
-      <div
-        class="mx-auto max-w-(--duxt-container-width) px-4 py-12 sm:py-16 lg:px-8"
-      >
+      <div class="mx-auto w-full max-w-(--duxt-container-width) px-4 lg:px-8">
         <h2
           v-if="landing.highlightsTitle"
           id="duxt-highlights"
@@ -481,7 +474,7 @@ defineOgImage('Duxt', {
 
     <section
       v-if="landing?.closing"
-      class="duxt-flush-footer border-t bg-radial-[ellipse_at_bottom] from-primary/10 to-transparent to-70% px-4 py-12 text-center sm:py-16 lg:px-8"
+      class="bg-radial-[ellipse_at_bottom] from-primary/10 to-transparent to-70% px-4 pb-(--duxt-landing-gap) text-center lg:px-8"
       aria-labelledby="duxt-closing"
     >
       <h2

@@ -12,10 +12,15 @@ export default defineNuxtPlugin({
     // The PostHog fixture sets app config only in the browser. Read its mode
     // from the request so the server and client keep the same footer.
     const fixtureMode = query.get('fixture-posthog');
-    const duxt = useAppConfig().duxt as DuxtConfig | undefined;
+    // The landing preview removes PostHog on the client. Keep the server's
+    // decision about the footer link so the embedded guide hydrates intact.
+    const configured = useState('fixture-consent-configured', () => {
+      const duxt = useAppConfig().duxt as DuxtConfig | undefined;
+      return Boolean(duxt?.posthog?.key);
+    });
     const keepConsent = fixtureMode
       ? fixtureMode === 'consent'
-      : Boolean(duxt?.posthog?.key);
+      : configured.value;
     if (!keepConsent) useDuxtConsent().connect(undefined as never);
   }
 });

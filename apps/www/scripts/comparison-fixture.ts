@@ -116,6 +116,31 @@ export async function checkComparison(origin: string, page: Page) {
   );
   assert.equal(await supportTable.locator('[data-highlighted]').count(), 0);
 
+  // The visible product name and its answers share a tint. Group labels
+  // span the row without the column's old vertical edges.
+  const highlight = await products.evaluate((root) => {
+    const header = root.querySelector(
+      '[data-duxt-comparison-bar] thead th:nth-child(2)'
+    )!;
+    const cells = [
+      ...root.querySelectorAll('[role=group] tbody [data-highlighted]')
+    ];
+    const answers = cells.filter((cell) =>
+      cell.parentElement!.querySelector('th[scope=row]')
+    );
+    return {
+      tint: getComputedStyle(header).backgroundColor,
+      fills: answers.map((cell) => getComputedStyle(cell).backgroundColor),
+      square: [header, ...cells].every((cell) => {
+        const style = getComputedStyle(cell);
+        return style.borderRadius === '0px' && style.boxShadow === 'none';
+      })
+    };
+  });
+  assert.notEqual(highlight.tint, 'rgba(0, 0, 0, 0)');
+  assert.deepEqual(highlight.fills, Array(5).fill(highlight.tint));
+  assert.ok(highlight.square, 'No frame or rounded corners interrupt the rows');
+
   // The word over the features is read out and not shown.
   const corner = await table
     .getByRole('columnheader', { name: 'Feature', exact: true })

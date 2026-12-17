@@ -346,19 +346,14 @@ describe('the table read off the slot', () => {
   });
 });
 
-it('frames the highlighted column with square corners', () => {
+it('uses a square, shadow-free tint for the highlighted column', () => {
   const component = readFileSync(
     fileURLToPath(
       new URL('../app/components/content/Comparison.vue', import.meta.url)
     ),
     'utf8'
   );
-  // The column is drawn in three parts: its cells, its head, and its stretch
-  // across a section's band. Each is checked, so that none rounds a corner.
-  const parts = ['frame', 'frameHead', 'frameBand'].map(
-    (name) => new RegExp(`const ${name}\\s*=\\s*'([^']*)'`).exec(component)?.[1]
-  );
-
-  expect(parts).not.toContain(undefined);
-  expect(parts.join(' ')).not.toMatch(/(^|[\s:])rounded/);
+  const tint = /const frame\s*=\s*'([^']*)'/.exec(component)?.[1];
+  expect(tint).toMatch(/\bbg-primary\/\d+/);
+  expect(tint).not.toMatch(/(^|[\s:])(rounded|shadow)/);
 });

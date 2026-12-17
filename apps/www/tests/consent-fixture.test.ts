@@ -13,6 +13,7 @@ afterEach(() => vi.unstubAllGlobals());
 it.each([
   { key: 'phc_test_dummy', query: '', connected: true },
   { key: undefined, query: '', connected: false },
+  { key: undefined, query: '', configuredOnServer: true, connected: true },
   { key: undefined, query: '?fixture-consent', connected: true },
   { key: undefined, query: '?fixture-posthog=consent', connected: true },
   {
@@ -21,14 +22,17 @@ it.each([
     connected: false
   }
 ])(
-  'keeps the consent tool connected=$connected with key=$key and query=$query',
-  async ({ key, query, connected }) => {
+  'keeps the consent tool connected=$connected with key=$key, query=$query and server=$configuredOnServer',
+  async ({ key, query, connected, configuredOnServer }) => {
     const app = {} as NuxtApp;
     vi.stubGlobal('defineNuxtPlugin', (plugin: unknown) => plugin);
     vi.stubGlobal('useNuxtApp', () => app);
     vi.stubGlobal('useDuxtConsent', useDuxtConsent);
     vi.stubGlobal('useRequestURL', () => new URL(`https://duxt.app/${query}`));
     vi.stubGlobal('useAppConfig', () => ({ duxt: { posthog: { key } } }));
+    vi.stubGlobal('useState', (_key: string, initial: () => boolean) => ({
+      value: configuredOnServer ?? initial()
+    }));
     vi.stubGlobal('computed', computed);
     vi.stubGlobal('shallowRef', shallowRef);
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Ref } from 'vue';
-import { useElementSize } from '@vueuse/core';
+import { useElementSize, useResizeObserver } from '@vueuse/core';
 import { ConfigProvider } from 'reka-ui';
 import {
   duxtConsentDuration,
@@ -96,14 +96,26 @@ function storageSummary(cookies: readonly DuxtConsentCookie[]) {
     : t('duxt.consent.noStorage');
 }
 
-/** Room below the page, so the banner never covers its end or the focus. */
+// Reserve the measured space before the footer. As its links scroll into
+// view the card moves up with them, leaving the footer at the page end.
 const banner = useTemplateRef<HTMLElement>('banner');
 const { height } = useElementSize(banner, undefined, { box: 'border-box' });
 watchEffect(() => {
   const room = asked.value.length ? `${height.value}px` : '';
-  document.body.style.paddingBottom = room;
   document.documentElement.style.scrollPaddingBottom = room;
+  document.documentElement.style.setProperty('--duxt-consent-room', room);
 });
+
+const clearFooter = useDuxtViewportMeasure(() => {
+  if (!banner.value) return;
+  const footer = document.getElementById('duxt-main')?.nextElementSibling;
+  const overlap = footer?.matches('footer')
+    ? Math.max(0, window.innerHeight - footer.getBoundingClientRect().top)
+    : 0;
+  banner.value.style.bottom = `${Math.min(overlap, window.innerHeight - height.value)}px`;
+});
+useResizeObserver(document.body, clearFooter);
+watch(banner, clearFooter, { flush: 'post' });
 </script>
 
 <template>
@@ -112,7 +124,7 @@ watchEffect(() => {
       <section
         aria-labelledby="duxt-consent-title"
         data-duxt-consent
-        class="duxt-consent-banner mx-auto rounded-xl border bg-background p-4 text-foreground shadow-lg"
+        class="duxt-consent-banner rounded-xl border bg-background p-4 text-foreground shadow-lg"
       >
         <h2 id="duxt-consent-title" class="font-semibold">
           {{ $t('duxt.footer.consent') }}
@@ -153,7 +165,7 @@ watchEffect(() => {
       v-model:open="open"
       breakpoint="(min-width: 768px)"
       :title="$t('duxt.footer.consent')"
-      content-class="w-1/2 p-0 sm:max-w-md"
+      content-class="duxt-consent-dialog p-0"
       class="max-h-[90dvh] text-foreground"
       @close-auto-focus="restoreFocus"
     >
@@ -215,7 +227,7 @@ watchEffect(() => {
                   class="duxt-consent-trigger duxt-consent-service flex min-w-0 flex-1 items-center gap-3 text-start text-sm"
                 >
                   <Icon name="lucide:chevron-right" class="size-4 shrink-0" />
-                  <span class="min-w-0">
+                  <span class="duxt-consent-label min-w-0">
                     <span
                       :id="`duxt-consent-service-${index}`"
                       class="block font-semibold"
@@ -291,6 +303,15 @@ watchEffect(() => {
 </template>
 
 <style>
+body:has(.duxt-consent-banner-frame) #duxt-main:has(+ footer) {
+  margin-bottom: var(--duxt-consent-room);
+}
+
+/* Error pages and custom layouts can omit the footer. */
+body:has(.duxt-consent-banner-frame):not(:has(#duxt-main + footer)) {
+  padding-bottom: var(--duxt-consent-room);
+}
+
 .duxt-consent-banner-frame {
   position: fixed;
   inset: auto 0 0;
@@ -301,7 +322,7 @@ watchEffect(() => {
 }
 
 .duxt-consent-banner {
-  max-width: 36rem;
+  margin-inline: auto;
   max-height: 75dvh;
   overflow-y: auto;
   pointer-events: auto;
@@ -384,6 +405,27 @@ watchEffect(() => {
 }
 
 @media (width >= 768px) {
+  .duxt-consent-banner-frame {
+    padding: 1.25rem;
+    padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
+  }
+
+  .duxt-consent-banner {
+    max-width: 32rem;
+    margin-right: 0;
+  }
+
+  .duxt-consent-dialog {
+    max-width: min(36rem, 100% - 2rem);
+  }
+
+  .duxt-consent-label {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 0.5rem;
+  }
+
   .duxt-consent-settings {
     container: consent-settings / inline-size;
     padding: calc(var(--spacing) * 6);
