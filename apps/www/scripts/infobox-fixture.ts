@@ -65,11 +65,8 @@ export async function checkInfoboxFixtures(origin: string) {
       );
       assert.ok(box.querySelector('strong'), 'row Markdown is retained');
       assert.ok(
-        box
-          .querySelector('img[srcset]')
-          ?.closest('button')
-          ?.getAttribute('aria-label'),
-        'ProseImg zoom is retained'
+        box.querySelector('img[srcset]')?.getAttribute('alt'),
+        'responsive image and its alt text render before hydration'
       );
       assert.ok(
         doc.querySelector(
@@ -145,8 +142,14 @@ export async function checkInfoboxFixtures(origin: string) {
 
 async function infoboxImage(page: Page) {
   const image = page.locator('[data-infobox] img').first();
+  const zoom = page.getByRole('button', {
+    name: `Enlarge image: ${await image.getAttribute('alt')}`,
+    exact: true
+  });
+  await image.scrollIntoViewIfNeeded();
+  await zoom.waitFor();
   const before = await image.boundingBox();
-  await image.click();
+  await zoom.click();
   const dialog = page.getByRole('dialog');
   await dialog.waitFor();
   const viewed = dialog.locator('[data-viewer-image]').first();
