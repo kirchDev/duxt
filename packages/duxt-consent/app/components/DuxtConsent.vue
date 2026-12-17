@@ -159,7 +159,7 @@ watchEffect(() => {
     >
       <template #content="{ title, description, close }">
         <div class="duxt-consent-settings flex min-h-0 flex-col">
-          <div class="shrink-0 space-y-2 pe-6">
+          <div class="duxt-consent-header shrink-0 space-y-2">
             <component :is="title">{{ $t('duxt.footer.consent') }}</component>
             <component :is="description">
               {{ $t('duxt.consent.dialog') }}
@@ -184,7 +184,7 @@ watchEffect(() => {
           </component>
 
           <div
-            class="min-h-0 overflow-y-auto overscroll-contain rounded-lg border"
+            class="duxt-consent-list min-h-0 overflow-y-auto rounded-lg border"
           >
             <UiCollapsible class="duxt-consent-row">
               <UiCollapsibleTrigger
@@ -243,7 +243,7 @@ watchEffect(() => {
                 class="duxt-consent-details text-sm text-muted-foreground"
               >
                 <p>{{ text(service.description) }}</p>
-                <dl class="mt-2 grid gap-2">
+                <dl class="duxt-consent-metadata grid gap-2">
                   <div>
                     <dt class="font-medium text-foreground">
                       {{ $t('duxt.consent.provider') }}
@@ -313,6 +313,14 @@ watchEffect(() => {
   padding-bottom: max(calc(var(--spacing) * 4), env(safe-area-inset-bottom));
 }
 
+.duxt-consent-header {
+  padding-inline-end: calc(var(--spacing) * 6);
+}
+
+.duxt-consent-list {
+  overscroll-behavior: contain;
+}
+
 .duxt-consent-row:hover,
 .duxt-consent-row[data-state='open'] {
   background: color-mix(in oklab, var(--muted) 50%, transparent);
@@ -337,6 +345,10 @@ watchEffect(() => {
   padding-inline: calc(var(--spacing) * 4);
   padding-bottom: calc(var(--spacing) * 3);
   overflow-wrap: anywhere;
+}
+
+.duxt-consent-metadata {
+  margin-top: calc(var(--spacing) * 2);
 }
 
 .duxt-consent-trigger:focus-visible {
