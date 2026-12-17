@@ -899,7 +899,7 @@ export default defineAppConfig({
                 language: 'markdown',
                 code: `# duxt
 
-## Docs
+## Pages
 
 - [Installation](https://duxt.app/getting-started/installation.md)
 - [Sources](https://duxt.app/sources/sources.md)

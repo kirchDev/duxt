@@ -181,6 +181,13 @@ async function checkLanding(browser: Browser) {
         .frameLocator('iframe[title="Guide"]')
         .locator('main h1')
         .waitFor();
+      if (width >= 1024) {
+        await page.getByRole('tab', { name: 'Versions', exact: true }).click();
+        await page
+          .frameLocator('iframe[title="Versions"]')
+          .getByRole('heading', { name: 'Versions', exact: true, level: 1 })
+          .waitFor();
+      }
       const sources = page.getByRole('region', {
         name: 'Sources and versions'
       });
@@ -488,7 +495,10 @@ async function navigation(browser: Browser) {
     }));
   };
   const contained = await landingWidth('');
-  assert.equal(await page.locator('#duxt-features').count(), 0);
+  const defaultGrid = page.getByRole('region', {
+    name: 'What duxt brings to your docs'
+  });
+  assert.equal(await defaultGrid.getByRole('heading', { level: 3 }).count(), 8);
   await page
     .getByRole('heading', { name: 'Highlights', exact: true })
     .waitFor();
