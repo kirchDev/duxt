@@ -2,11 +2,21 @@
 import { DuxtOpenApiClient } from '#components';
 import echo from '#build/duxt-landing-echo';
 
-const origin = useRequestURL().origin;
-const server = ref('/api/landing');
-onMounted(() => {
-  server.value = new URL(server.value, origin).href;
+defineProps<{
+  showcase: DuxtResolved<DuxtShowcase>;
+  reversed: boolean;
+  headingId: string;
+}>();
+
+const requestUrl = useRequestURL({
+  xForwardedHost: true,
+  xForwardedProto: true
 });
+// Nitro's prerender request uses localhost. Published assets use the site URL.
+const origin = import.meta.prerender
+  ? useRuntimeConfig().public.i18n.baseUrl || requestUrl.origin
+  : requestUrl.origin;
+const servers = [{ url: new URL('/api/landing', origin).href }];
 </script>
 
 <template>
@@ -14,7 +24,19 @@ onMounted(() => {
     :operation="echo.operation"
     :security="echo.operation.security"
     :security-schemes="echo.securitySchemes"
-    :servers="[{ url: server }]"
-    layout="columns"
-  />
+    :servers="servers"
+    :reverse="reversed"
+    layout="split"
+  >
+    <template #beside-form>
+      <DuxtLandingProse :prose="showcase" :heading-id="headingId" />
+    </template>
+    <template #beside-samples>
+      <DuxtLandingProse
+        v-if="showcase.demo.type === 'operation' && showcase.demo.samples"
+        :prose="showcase.demo.samples"
+        :level="3"
+      />
+    </template>
+  </DuxtOpenApiClient>
 </template>

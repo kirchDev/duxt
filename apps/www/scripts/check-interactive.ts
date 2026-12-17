@@ -205,8 +205,15 @@ async function checkLanding(browser: Browser) {
           .getAttribute('href'),
         'https://demo.duxt.page/openapi/demo/echoconsignment'
       );
+      const echoUrl = `${origin}/api/landing/echo`;
+      const sample = api.getByRole('tabpanel').locator('pre');
+      await sample.waitFor();
+      assert.ok(
+        (await sample.innerText()).startsWith(`curl '${echoUrl}'`),
+        'The initial cURL sample uses the absolute echo URL before any edit'
+      );
       const response = page.waitForResponse(
-        (response) => response.url() === `${origin}/api/landing/echo`
+        (response) => response.url() === echoUrl
       );
       await api.getByRole('button', { name: 'Send', exact: true }).click();
       const echo = await response;

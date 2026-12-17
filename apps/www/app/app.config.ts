@@ -760,6 +760,7 @@ export default defineAppConfig({
             ),
             to: '/writing/components'
           },
+          full: true,
           demo: {
             type: 'component',
             name: 'LandingWriting',
@@ -860,8 +861,32 @@ export default defineAppConfig({
           },
           full: true,
           demo: {
-            type: 'component',
-            name: 'LandingApi'
+            type: 'operation',
+            to: '/demo/openapi/demo/echoconsignment',
+            samples: {
+              badge: menuText(
+                'In your stack',
+                'In deinem Stack',
+                'En tu stack',
+                'Dans votre stack',
+                'Na tua stack'
+              ),
+              icon: 'lucide:terminal',
+              title: menuText(
+                'The same request, in your own language',
+                'Derselbe Request, in deiner Sprache',
+                'La misma petición, en tu propio lenguaje',
+                'La même requête, dans votre langage',
+                'O mesmo pedido, na tua linguagem'
+              ),
+              description: menuText(
+                'Choose a language or client to copy the request. The sample updates as you edit the token or request body.',
+                'Wähle eine Sprache oder einen Client, um den Request zu kopieren. Änderungen am Token oder am Request-Body erscheinen direkt im Beispiel.',
+                'Elige un lenguaje o cliente para copiar la petición. El ejemplo se actualiza al editar el token o el cuerpo de la petición.',
+                'Choisissez un langage ou un client pour copier la requête. L’exemple se met à jour lorsque vous modifiez le jeton ou le corps de la requête.',
+                'Escolhe uma linguagem ou um cliente para copiar o pedido. O exemplo é atualizado quando alteras o token ou o corpo do pedido.'
+              )
+            }
           }
         },
         {
@@ -1055,7 +1080,7 @@ search_docs`
               'Descobre cada versão ou mantém uma por linha minor ou major; o seletor conserva a tua página.'
           },
           icon: 'lucide:layers',
-          to: '/sources/sources#how-urls-are-built'
+          to: '/sources/versions'
         },
         {
           title: {

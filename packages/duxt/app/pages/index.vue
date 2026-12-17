@@ -323,7 +323,11 @@ defineOgImage('Duxt', {
       :key="band.showcase.title"
       :showcase="band.showcase"
       :index="band.index"
-    />
+    >
+      <template v-if="$slots.operation" #operation="operation">
+        <slot name="operation" v-bind="operation" />
+      </template>
+    </DuxtLandingShowcase>
 
     <section
       v-if="landing?.features?.length"
