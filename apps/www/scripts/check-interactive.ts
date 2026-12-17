@@ -221,6 +221,17 @@ async function checkLanding(browser: Browser) {
         .filter({ hasText: '/api/v1.4.0/guides/retries' })
         .waitFor();
 
+      const list = page.getByRole('tablist', {
+        name: 'API reference in action'
+      });
+      const tabs = list.getByRole('tab');
+      assert.deepEqual(await tabs.allInnerTexts(), [
+        'Generated reference',
+        'Try it',
+        'In your stack',
+        'Machine readers'
+      ]);
+      assert.equal(await tabs.first().getAttribute('aria-selected'), 'true');
       const reference = page.getByRole('region', {
         name: 'Reference from the artefacts you already ship'
       });
@@ -229,9 +240,13 @@ async function checkLanding(browser: Browser) {
         .getByRole('tabpanel')
         .filter({ hasText: 'List widgets' })
         .waitFor();
-      const api = page.getByRole('region', {
-        name: 'A client that sends the real request'
-      });
+      await tabs.first().press('ArrowRight');
+      const api = page.getByRole('tabpanel', { name: 'Try it', exact: true });
+      await api
+        .getByRole('heading', { name: 'A client that sends the real request' })
+        .waitFor();
+      assert.equal(await tabs.nth(1).getAttribute('aria-selected'), 'true');
+      assert.equal(await reference.count(), 0);
       assert.equal(
         await api
           .getByRole('link', { name: 'Open the echo reference' })
@@ -239,12 +254,18 @@ async function checkLanding(browser: Browser) {
         'https://demo.duxt.page/openapi/demo/echoconsignment'
       );
       const echoUrl = `${origin}/api/landing/echo`;
-      const sample = api.getByRole('tabpanel').locator('pre');
+      await tabs.nth(1).press('ArrowRight');
+      const samples = page.getByRole('tabpanel', {
+        name: 'In your stack',
+        exact: true
+      });
+      const sample = samples.getByRole('tabpanel').locator('pre');
       await sample.waitFor();
       assert.ok(
         (await sample.innerText()).startsWith(`curl '${echoUrl}'`),
         'The initial cURL sample uses the absolute echo URL before any edit'
       );
+      await tabs.nth(2).press('ArrowLeft');
       const response = page.waitForResponse(
         (response) => response.url() === echoUrl
       );
@@ -253,6 +274,10 @@ async function checkLanding(browser: Browser) {
       assert.equal(echo.status(), 201);
       assert.equal((await echo.json()).reference, 'HB-1042');
 
+      await api.getByRole('textbox', { name: /reference/i }).fill('HB-2048');
+      await tabs.nth(2).click();
+      await sample.filter({ hasText: 'HB-2048' }).waitFor();
+      await tabs.last().click();
       const machine = page.getByRole('region', {
         name: 'Written for the model reading it too'
       });
