@@ -71,7 +71,7 @@ const intro = computed(() => {
         >
           <LandingFeatureArt :icon="feature.icon" />
           <UiCardTitle
-            class="flex items-start gap-3 px-6 text-lg leading-snug tracking-tight"
+            class="flex items-start gap-3 px-6 text-lg leading-snug tracking-tight group-hover:text-primary group-focus-visible:text-primary motion-safe:transition-colors"
           >
             <Icon
               v-if="feature.icon"
@@ -79,12 +79,16 @@ const intro = computed(() => {
               class="mt-0.5 size-5 shrink-0 text-primary"
               aria-hidden="true"
             />
-            {{ feature.title }}
-            <Icon
-              name="lucide:arrow-right"
-              class="mt-1 ms-auto size-4 shrink-0 text-muted-foreground transition group-hover:text-primary motion-safe:group-hover:translate-x-1"
-              aria-hidden="true"
-            />
+            <!-- Reserve the arrow's width so it can follow the last word
+                 without wrapping onto a line of its own. -->
+            <span class="pe-5">
+              {{ feature.title
+              }}<Icon
+                name="lucide:arrow-right"
+                class="-me-5 ms-1 inline-block size-4 align-[-0.125em] opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 motion-safe:transition-opacity rtl:-scale-x-100"
+                aria-hidden="true"
+              />
+            </span>
           </UiCardTitle>
           <UiCardDescription
             class="min-h-[3lh] px-6 text-pretty leading-relaxed max-[28rem]:min-h-[4lh]"
