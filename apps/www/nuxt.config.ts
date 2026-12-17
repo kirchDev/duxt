@@ -97,8 +97,10 @@ const cloudflare = (process.env.NITRO_PRESET ?? '').startsWith('cloudflare');
  * PostHog on the deployed site, behind the consent banner.
  *
  * The deploy workflow passes the public `POSTHOG_PROJECT_TOKEN` repository
- * variable as `DUXT_POSTHOG_KEY`. Without a key, the layer loads nothing and
- * the banner has no service to ask about. `apps/demo` uses the same project.
+ * variable as `DUXT_POSTHOG_KEY`; a local build or dev server that sets it
+ * gets the banner too. Without a key, the layer loads nothing and the banner
+ * has no service to ask about, so CI and forks stay without it. `apps/demo`
+ * uses the same project.
  */
 const siteAnalytics = {
   key: process.env.DUXT_POSTHOG_KEY || undefined,
@@ -415,7 +417,10 @@ export default defineNuxtConfig({
   compatibilityDate: '2026-09-02',
 
   appConfig: {
-    duxt: { version, ...(cloudflare ? { posthog: siteAnalytics } : {}) },
+    duxt: {
+      version,
+      ...(siteAnalytics.key ? { posthog: siteAnalytics } : {})
+    },
     gallery: showcaseGallery
   },
   ...(devCi ? { sourcemap: { client: false, server: false } } : {}),
