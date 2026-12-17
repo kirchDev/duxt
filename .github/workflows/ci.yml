@@ -185,22 +185,28 @@ jobs:
           DUXT_DOCS_RELEASES: all
         run: node ./packages/duxt/bin/duxt-cache-key.mjs --root apps/www --github >> "$GITHUB_OUTPUT"
 
-      - name: Reuse remote sources for the Workers check
+      - name: Restore remote sources for the Workers check
         if: steps.worker-sources.outputs.cacheable == 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: worker-downloads
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.worker-sources.outputs.paths }}
           key: ${{ steps.worker-sources.outputs.key }}
           restore-keys: duxt-content-v1-
 
-      # Keep one build cold and let the other exercise cached parsing.
-      # Never reuse compiled output. The gate compares every output file.
+      # A directory archive can contain SQLite files despite negative
+      # globs. Never trust a parser cache restored with remote downloads.
+      - name: Separate downloaded sources from parsed rows
+        id: worker-parse
+        if: steps.worker-sources.outputs.cacheable == 'true'
+        run: bash scripts/ci-content-key.sh
+
       - name: Cache Content rows for the second Workers build
         if: steps.worker-sources.outputs.cacheable == 'true' && matrix.part == 'second'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/www/.data/content/contents.sqlite*
-          key: ci-workers-v1-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'patches/**', 'packages/**/package.json', 'packages/*/modules/**', 'packages/*/build/**', 'apps/www/nuxt.config.ts', 'apps/www/duxt.build.ts', 'apps/www/modules/**', 'apps/www/app/site-sources.ts') }}
+          key: ci-workers-v2-${{ steps.worker-parse.outputs.fingerprint }}
 
       # `apps/www/tsconfig.json` extends the one Nuxt generates, and vitest reads
       # it. In `pnpm check` the typecheck before the tests has written it.
@@ -217,6 +223,16 @@ jobs:
           read -r -a tasks <<< "$TASKS"
           bash scripts/ci-tasks.sh "${tasks[@]}"
 
+      - name: Set aside the cold build's database before saving downloads
+        if: matrix.part == 'first' && steps.worker-sources.outputs.cacheable == 'true' && steps.worker-downloads.outputs.cache-hit != 'true'
+        run: bash scripts/ci-content-key.sh --isolate-only
+
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: matrix.part == 'first' && steps.worker-sources.outputs.cacheable == 'true' && steps.worker-downloads.outputs.cache-hit != 'true'
+        with:
+          path: ${{ steps.worker-sources.outputs.paths }}
+          key: ${{ steps.worker-sources.outputs.key }}
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.select.outputs.tasks != '' && matrix.compare
         with:
@@ -231,7 +247,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: ${{ fromJSON(github.event_name == 'push' && '["www"]' || '["www","demo","pack"]') }}
+        app: >-
+          ${{ fromJSON(github.event_name == 'push' && '["www"]' ||
+          (fromJSON(needs.plan.outputs.selected)['check:extensions'] ||
+           fromJSON(needs.plan.outputs.selected)['check:wiki'] ||
+           fromJSON(needs.plan.outputs.selected)['check:wikilinks'] ||
+           fromJSON(needs.plan.outputs.selected)['check:infobox']) &&
+          '["www","demo","pack"]' || '["www","demo"]') }}
     needs: plan
     if: ${{ !cancelled() && (github.event_name == 'push' || needs.plan.result == 'success') }}
     runs-on: ubuntu-latest
@@ -285,27 +307,20 @@ jobs:
           restore-keys: duxt-content-v1-
 
       - name: Fingerprint the Content parsers
-        if: matrix.app == 'www' && env.DUXT_DOCS_RELEASES == 'few' && steps.remote-sources.outputs.cacheable == 'true'
+        if: steps.remote-sources.outputs.cacheable == 'true'
         id: content-parse
-        shell: bash
-        run: |
-          # Content checks source bytes and Markdown options. Include the local
-          # parser code too, so edits to a transform still exercise that code.
-          fingerprint=$(git ls-files --stage -- pnpm-lock.yaml pnpm-workspace.yaml patches \
-            packages apps/www/package.json apps/www/nuxt.config.ts apps/www/duxt.build.ts \
-            apps/www/app apps/www/modules apps/www/fixtures apps/www/site-layers apps/demo apps/fixtures | git hash-object --stdin)
-          echo "key=ci-content-parse-v1-$fingerprint" >> "$GITHUB_OUTPUT"
+        run: bash scripts/ci-content-key.sh
 
       # A dev push seeds a cache its incoming PRs can see. A PR's own cache
       # lives on its merge ref, so a different PR cannot warm it.
       - name: Cache parsed content for dev builds
         id: content-cache
-        if: steps.content-parse.outputs.key != ''
+        if: matrix.app == 'www' && env.DUXT_DOCS_RELEASES == 'few' && steps.content-parse.outputs.fingerprint != ''
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/www/.data/content/contents.sqlite*
-          key: ${{ steps.content-parse.outputs.key }}${{ github.event_name == 'pull_request' && format('-{0}', github.sha) || '' }}
-          restore-keys: ${{ steps.content-parse.outputs.key }}
+          key: ci-content-parse-v1-${{ steps.content-parse.outputs.fingerprint }}${{ github.event_name == 'pull_request' && format('-{0}', github.sha) || '' }}
+          restore-keys: ci-content-parse-v1-${{ steps.content-parse.outputs.fingerprint }}
 
       # Nuxt's packer and the site builder use different parse inputs.
       # Prime only SQLite in parallel. The checks still pack again against
@@ -321,7 +336,7 @@ jobs:
           tar --zstd -cf "$RUNNER_TEMP/pack.tar.zst" .data/content/contents.sqlite*
 
       - name: Build the site
-        if: matrix.app != 'pack' && env.RUN_BUILD == 'true' && (github.event_name == 'pull_request' || (steps.content-parse.outputs.key != '' && steps.content-cache.outputs.cache-hit != 'true'))
+        if: matrix.app != 'pack' && env.RUN_BUILD == 'true' && (github.event_name == 'pull_request' || (steps.content-parse.outputs.fingerprint != '' && steps.content-cache.outputs.cache-hit != 'true'))
         env:
           tasks: build:app
           CI_CHECK_PART: ${{ matrix.app }}

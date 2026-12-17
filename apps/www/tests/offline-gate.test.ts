@@ -58,6 +58,8 @@ it('selects only the affected tasks for a change to an unrelated workflow', () =
 it.each([
   '.github/workflows/ci.yml',
   'scripts/ci-tasks.sh',
+  'scripts/ci-content-key.sh',
+  'scripts/ci-manifest.ts',
   'scripts/offline-gate.ts',
   'scripts/ci-plan.ts'
 ])('runs the complete CI chain when %s changes', (path) => {
@@ -129,6 +131,11 @@ it.each([
     'shared site check helper',
     ['apps/www/scripts/staged-content-pack.ts'],
     ['build:app', 'check:extensions', 'check:wikilinks']
+  ],
+  [
+    'consumer prerender fixture',
+    ['packages/duxt/scripts/consumer-prerender.ts'],
+    ['check:consumer']
   ],
   [
     'shared consumer helper',

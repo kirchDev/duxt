@@ -75,7 +75,7 @@ export const OFFLINE_EXCLUSIONS: Record<string, string> = {
 };
 
 const ciControl =
-  /^\.github\/workflows\/ci\.yml$|^scripts\/(?:ci-tasks\.sh|ci-manifest\.ts|ci-plan\.ts|offline-gate\.ts)$/;
+  /^\.github\/workflows\/ci\.yml$|^scripts\/(?:ci-tasks\.sh|ci-content-key\.sh|ci-manifest\.ts|ci-plan\.ts|offline-gate\.ts)$/;
 const ciToolchain = [toolchain, /^(?:\.npmrc|tsconfig\.json)$/];
 const packedLayer = [
   /^packages\/duxt\/(?:app|bin|build|i18n|modules|public|server)\//,

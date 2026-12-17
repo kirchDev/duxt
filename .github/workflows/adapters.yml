@@ -77,6 +77,21 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Keep the adapter-specific Nuxt builds and runtime probes fresh.
+      # Only Content's own parser can reuse unchanged source rows.
+      - name: Identify public sources and parser inputs
+        if: github.base_ref == 'dev'
+        id: content
+        run: |
+          node ./packages/duxt/bin/duxt-cache-key.mjs --root apps/www --github >> "$GITHUB_OUTPUT"
+          bash scripts/ci-content-key.sh
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.content.outputs.cacheable == 'true'
+        with:
+          path: apps/www/.data/content/contents.sqlite*
+          key: ci-adapter-${{ matrix.adapter }}-v1-${{ steps.content.outputs.fingerprint }}
+
       # SERVICE CONTAINERS ARE PER-JOB, NOT PER-MATRIX-LEG — declaring one at
       # the job level would start PostgreSQL for the libsql leg too, and wait on
       # it. Starting it as a step keeps each leg paying only for what it uses.
