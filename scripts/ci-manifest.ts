@@ -5,15 +5,15 @@ import { join } from 'node:path';
 // Compare the same file sets as the local checks. Encode paths so a newline
 // in a file name cannot change the structure of the line-oriented diff.
 export function writeManifest(files: Iterable<readonly [string, Buffer]>) {
-  const { RUNNER_TEMP, DUXT_CI_PART } = process.env;
-  if (!RUNNER_TEMP || !DUXT_CI_PART || !/^[a-z]+$/.test(DUXT_CI_PART))
+  const { RUNNER_TEMP, CI_CHECK_PART } = process.env;
+  if (!RUNNER_TEMP || !CI_CHECK_PART || !/^[a-z]+$/.test(CI_CHECK_PART))
     throw new Error('Missing CI comparison destination');
   const lines = Array.from(files, ([path, bytes]) =>
     JSON.stringify([path, createHash('sha256').update(bytes).digest('hex')])
   );
   if (!lines.length) throw new Error('Empty build output');
   writeFileSync(
-    join(RUNNER_TEMP, `${DUXT_CI_PART}.txt`),
+    join(RUNNER_TEMP, `${CI_CHECK_PART}.txt`),
     lines.sort().join('\n') + '\n'
   );
 }

@@ -193,6 +193,15 @@ jobs:
           key: ${{ steps.worker-sources.outputs.key }}
           restore-keys: duxt-content-v1-
 
+      # Keep one build cold and let the other exercise cached parsing.
+      # Never reuse compiled output. The gate compares every output file.
+      - name: Cache Content rows for the second Workers build
+        if: steps.worker-sources.outputs.cacheable == 'true' && matrix.part == 'second'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/www/.data/content/contents.sqlite*
+          key: ci-workers-v1-${{ hashFiles('pnpm-lock.yaml', 'pnpm-workspace.yaml', 'patches/**', 'packages/**/package.json', 'packages/*/modules/**', 'packages/*/build/**', 'apps/www/nuxt.config.ts', 'apps/www/duxt.build.ts', 'apps/www/modules/**', 'apps/www/app/site-sources.ts') }}
+
       # `apps/www/tsconfig.json` extends the one Nuxt generates, and vitest reads
       # it. In `pnpm check` the typecheck before the tests has written it.
       - name: Generate the site's types
@@ -203,7 +212,7 @@ jobs:
         if: steps.select.outputs.tasks != ''
         env:
           TASKS: ${{ steps.select.outputs.tasks }}
-          DUXT_CI_PART: ${{ matrix.part }}
+          CI_CHECK_PART: ${{ matrix.part }}
         run: |
           read -r -a tasks <<< "$TASKS"
           bash scripts/ci-tasks.sh "${tasks[@]}"
@@ -222,7 +231,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: ${{ fromJSON(github.event_name == 'push' && '["www"]' || '["www","demo"]') }}
+        app: ${{ fromJSON(github.event_name == 'push' && '["www"]' || '["www","demo","pack"]') }}
     needs: plan
     if: ${{ !cancelled() && (github.event_name == 'push' || needs.plan.result == 'success') }}
     runs-on: ubuntu-latest
@@ -298,11 +307,24 @@ jobs:
           key: ${{ steps.content-parse.outputs.key }}${{ github.event_name == 'pull_request' && format('-{0}', github.sha) || '' }}
           restore-keys: ${{ steps.content-parse.outputs.key }}
 
+      # Nuxt's packer and the site builder use different parse inputs.
+      # Prime only SQLite in parallel. The checks still pack again against
+      # the compatibility file and the build notes from this run's site.
+      - name: Prime the content packer's parser
+        if: matrix.app == 'pack' && env.RUN_BUILD == 'true'
+        working-directory: apps/www
+        env:
+          DUXT_DOCS_CHECKOUT: '1'
+        run: |
+          export NUXT_APP_SECRET="ci-only-$GITHUB_SHA"
+          node ../../packages/duxt/bin/duxt.mjs content pack --publish "$RUNNER_TEMP/prime"
+          tar --zstd -cf "$RUNNER_TEMP/pack.tar.zst" .data/content/contents.sqlite*
+
       - name: Build the site
-        if: env.RUN_BUILD == 'true' && (github.event_name == 'pull_request' || (steps.content-parse.outputs.key != '' && steps.content-cache.outputs.cache-hit != 'true'))
+        if: matrix.app != 'pack' && env.RUN_BUILD == 'true' && (github.event_name == 'pull_request' || (steps.content-parse.outputs.key != '' && steps.content-cache.outputs.cache-hit != 'true'))
         env:
           tasks: build:app
-          DUXT_CI_PART: ${{ matrix.app }}
+          CI_CHECK_PART: ${{ matrix.app }}
         run: |
           export NUXT_APP_SECRET="ci-only-$GITHUB_SHA"
           bash scripts/ci-tasks.sh "$tasks"
@@ -310,7 +332,7 @@ jobs:
       # Tar preserves symlinks and file modes. Only the content pack checks
       # need the parse cache, downloaded sources and build notes in `.data`.
       - name: Pack the build
-        if: env.RUN_BUILD == 'true' && github.event_name == 'pull_request'
+        if: matrix.app != 'pack' && env.RUN_BUILD == 'true' && github.event_name == 'pull_request'
         run: |
           tar --zstd -cf "$RUNNER_TEMP/${{ matrix.app }}.tar.zst" apps/${{ matrix.app }}/.output
           if [[ '${{ matrix.app }}' == 'www' ]]; then
@@ -359,10 +381,24 @@ jobs:
             tasks: check:images
           - name: Keyboard
             tasks: check:keyboard
-          - name: Overflow
+          - name: Overflow (wide)
             tasks: check:overflow
-          - name: Interactive
+            part: wide
+          - name: Overflow (centred)
+            part-of: check:overflow
+            part: centred
+          - name: Interactive (navigation)
             tasks: check:interactive
+            part: navigation
+          - name: Interactive (documentation)
+            part-of: check:interactive
+            part: documentation
+          - name: Interactive (components)
+            part-of: check:interactive
+            part: components
+          - name: Interactive (interface)
+            part-of: check:interactive
+            part: interface
           - name: Extensions
             tasks: check:extensions
             content-data: true
@@ -376,7 +412,7 @@ jobs:
             tasks: check:wikilinks
             content-data: true
     env:
-      RUN_CHECK: ${{ toJSON(fromJSON(needs.plan.outputs.selected || '{}')[matrix.tasks]) }}
+      RUN_CHECK: ${{ toJSON(fromJSON(needs.plan.outputs.selected || '{}')[matrix.tasks || matrix.part-of]) }}
     steps:
       - name: Require a site check decision
         if: (env.RUN_CHECK != 'true' && env.RUN_CHECK != 'false') || (env.RUN_CHECK == 'true' && fromJSON(needs.plan.outputs.selected)['build:app'] != true)
@@ -406,7 +442,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: env.RUN_CHECK == 'true'
         with:
-          pattern: ${{ matrix.content-data && 'ci-site-{www,data}' || 'ci-site-{www,demo}' }}
+          pattern: ${{ matrix.content-data && 'ci-site-{www,data,pack}' || 'ci-site-{www,demo}' }}
           merge-multiple: true
           path: ${{ runner.temp }}/site
 
@@ -420,12 +456,16 @@ jobs:
 
       - name: Unpack content data
         if: env.RUN_CHECK == 'true' && matrix.content-data
-        run: tar --zstd -xf "$RUNNER_TEMP/site/data.tar.zst" -C apps/www
+        working-directory: apps/www
+        run: |
+          tar --zstd -xf "$RUNNER_TEMP/site/data.tar.zst" --exclude='.data/content/contents.sqlite*'
+          tar --zstd -xf "$RUNNER_TEMP/site/pack.tar.zst"
 
       - name: Run the checks
         if: env.RUN_CHECK == 'true'
         env:
-          TASKS: ${{ matrix.tasks }}
+          TASKS: ${{ matrix.tasks || matrix.part-of }}
+          CI_CHECK_PART: ${{ matrix.part }}
         run: |
           export NUXT_APP_SECRET="ci-only-$GITHUB_SHA"
           read -r -a tasks <<< "$TASKS"

@@ -387,7 +387,20 @@ async function checkHydratedPages(
 try {
   cpSync(fixture, site, { recursive: true });
 
-  const part = process.env.DUXT_CI_PART;
+  const part = process.env.CI_CHECK_PART;
+  assert.ok(
+    !part ||
+      [
+        'node',
+        'no_prefix',
+        'prefix_except_default',
+        'prefix_and_default',
+        'unconfigured',
+        'tolerated',
+        'compare'
+      ].includes(part),
+    'Unknown static export part'
+  );
   const translatedArticle = '/de-DE/news/first';
   const translatedMarkdown = `${translatedArticle}.md`;
   if (!part || part === 'node') {

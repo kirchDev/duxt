@@ -25,9 +25,12 @@ it('runs every task of `pnpm check` in exactly one CI job', () => {
   expect(assigned.toSorted()).toEqual(chained.toSorted());
 });
 
-it('assigns every independent test and packed fixture part exactly once', () => {
+it('assigns every test, fixture and browser part exactly once', () => {
   const { jobs } = parse(read('.github/workflows/ci.yml'));
-  const matrix = jobs.independent.strategy.matrix.include as {
+  const matrix = [
+    ...jobs.independent.strategy.matrix.include,
+    ...jobs.site.strategy.matrix.include
+  ] as {
     tasks?: string;
     'part-of'?: string;
     part?: string;
@@ -49,8 +52,34 @@ it('assigns every independent test and packed fixture part exactly once', () => 
       'tolerated',
       'compare'
     ].map((part) => ['check:static-export', part]),
-    ...['first', 'second'].map((part) => ['check:deploy-determinism', part])
+    ...['first', 'second'].map((part) => ['check:deploy-determinism', part]),
+    ...['wide', 'centred'].map((part) => ['check:overflow', part]),
+    ...['navigation', 'documentation', 'components', 'interface'].map(
+      (part) => ['check:interactive', part]
+    )
   ]);
+});
+
+it('requires non-empty matching outputs from every comparison job', () => {
+  const { jobs } = parse(read('.github/workflows/ci.yml'));
+  const outputs = jobs.independent.strategy.matrix.include
+    .filter((job: { compare?: boolean }) => job.compare)
+    .map((job: { part: string }) => job.part);
+  expect(outputs.toSorted()).toEqual([
+    'double',
+    'first',
+    'second',
+    'seeded',
+    'single'
+  ]);
+  const gate = jobs.gate.steps
+    .map((step: { run?: string }) => step.run)
+    .join('\n');
+  expect(gate).toContain('test -s first.txt');
+  expect(gate).toContain('diff -u first.txt second.txt');
+  expect(gate).toContain('test -s seeded.txt');
+  expect(gate).toContain('diff -u seeded.txt single.txt');
+  expect(gate).toContain('diff -u seeded.txt double.txt');
 });
 
 it('makes the gate wait for every other CI job', () => {
@@ -143,7 +172,7 @@ it('reuses the same run’s build when only the failed jobs are rerun', () => {
     'ci-site-data'
   ]);
   expect(download?.with?.pattern).toBe(
-    "${{ matrix.content-data && 'ci-site-{www,data}' || 'ci-site-{www,demo}' }}"
+    "${{ matrix.content-data && 'ci-site-{www,data,pack}' || 'ci-site-{www,demo}' }}"
   );
   expect(download?.with?.['merge-multiple']).toBe(true);
   expect(download?.with?.['run-id']).toBeUndefined();

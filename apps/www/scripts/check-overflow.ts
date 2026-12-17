@@ -315,7 +315,10 @@ const PARALLEL =
     : 4;
 
 async function sweep(browser: Browser) {
-  const passes = CONTAINERS.flatMap((container) =>
+  const part = process.env.CI_CHECK_PART;
+  const containers = CONTAINERS.filter(({ name }) => !part || part === name);
+  if (!containers.length) throw new Error('Unknown overflow container');
+  const passes = containers.flatMap((container) =>
     WIDTHS.map((width) => ({ container, width }))
   );
   const results: Awaited<ReturnType<typeof pass>>[] = [];

@@ -98,18 +98,34 @@ try {
   assert.ok(address && typeof address !== 'string');
   const apiOrigin = `http://127.0.0.1:${address.port}`;
   await Promise.all([server.ready(), docsServer?.ready(), demoServer.ready()]);
-  await Promise.all([
-    navigation(browser),
-    checkDemoPayloads(),
-    documentation(browser, docsOrigin),
-    components(browser, apiOrigin),
-    checkPostHog(browser, origin),
-    checkConsent(browser, origin),
-    checkShortcutOverlay(browser, origin),
-    checkComparisonLayout(browser, origin),
-    checkLanding(browser),
-    checkLandingShowcase(browser)
+  const activeBrowser = browser;
+  const groups = new Map([
+    ['navigation', () => navigation(activeBrowser)],
+    ['documentation', () => documentation(activeBrowser, docsOrigin)],
+    ['components', () => components(activeBrowser, apiOrigin)],
+    [
+      'interface',
+      async () => {
+        await Promise.all([
+          checkDemoPayloads(),
+          checkPostHog(activeBrowser, origin),
+          checkConsent(activeBrowser, origin),
+          checkShortcutOverlay(activeBrowser, origin),
+          checkComparisonLayout(activeBrowser, origin),
+          checkLanding(activeBrowser),
+          checkLandingShowcase(activeBrowser)
+        ]);
+      }
+    ]
   ]);
+  const part = process.env.CI_CHECK_PART;
+  if (part) {
+    const run = groups.get(part);
+    assert.ok(run, 'Unknown interactive part');
+    await run();
+  } else {
+    await Promise.all([...groups.values()].map((run) => run()));
+  }
 } catch (error) {
   for (const builtServer of [server, docsServer, demoServer]) {
     const stderr = builtServer?.stderr().trim();

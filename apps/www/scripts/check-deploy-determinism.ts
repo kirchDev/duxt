@@ -65,7 +65,7 @@ function build() {
 
 try {
   build();
-  const part = process.env.DUXT_CI_PART;
+  const part = process.env.CI_CHECK_PART;
   if (!part) {
     renameSync(output, first);
     build();

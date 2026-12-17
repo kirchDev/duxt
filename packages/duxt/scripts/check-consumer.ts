@@ -122,6 +122,6 @@ async function checkConsumer() {
   }
 }
 
-const part = process.env.DUXT_CI_PART;
+const part = process.env.CI_CHECK_PART;
 if (!part || part === 'consumer') await checkConsumer();
 if (part !== 'consumer') checkConsumerPrerender(part);
