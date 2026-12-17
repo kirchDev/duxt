@@ -25,6 +25,34 @@ it('runs every task of `pnpm check` in exactly one CI job', () => {
   expect(assigned.toSorted()).toEqual(chained.toSorted());
 });
 
+it('assigns every independent test and packed fixture part exactly once', () => {
+  const { jobs } = parse(read('.github/workflows/ci.yml'));
+  const matrix = jobs.independent.strategy.matrix.include as {
+    tasks?: string;
+    'part-of'?: string;
+    part?: string;
+  }[];
+  const actual = matrix
+    .filter((row) => row.part || row['part-of'])
+    .map((row) => [row.tasks ?? row['part-of'], row.part]);
+  expect(actual).toEqual([
+    ...['workspace', 'layer', 'pack'].map((part) => ['test', part]),
+    ...['consumer', 'ordinary', 'undeclared', 'split'].map((part) => [
+      'check:consumer',
+      part
+    ]),
+    ...[
+      'node',
+      'no_prefix',
+      'prefix_except_default',
+      'prefix_and_default',
+      'unconfigured',
+      'tolerated',
+      'compare'
+    ].map((part) => ['check:static-export', part])
+  ]);
+});
+
 it('makes the gate wait for every other CI job', () => {
   const { jobs } = parse(read('.github/workflows/ci.yml')) as {
     jobs: { gate: { needs: string[]; steps: { run: string }[] } };

@@ -36,7 +36,11 @@ function snapshot(output: string) {
   return files;
 }
 
-export function checkConsumerPrerender() {
+export function checkConsumerPrerender(part?: string) {
+  assert(
+    !part || ['ordinary', 'undeclared', 'split'].includes(part),
+    'Unknown consumer part'
+  );
   const consumer = stageConsumerSite('check:consumer prerender');
   const { site, layer } = consumer;
   try {
@@ -154,73 +158,84 @@ export default defineNuxtConfig({
         }
       );
     const output = join(site, '.output');
-    const ordinary = consumer.nuxt(['build'], { NUXT_TELEMETRY_DISABLED: '1' });
-    assert.equal(ordinary.status, 0, ordinary.output);
-    for (const [page, file] of [
-      ['v1/guide', 'guide.md'],
-      ['de-DE/v1/guide', 'de-DE/guide.md']
-    ]) {
-      const html = readFileSync(
-        join(output, 'public', page, 'index.html'),
-        'utf8'
+    if (!part || part === 'ordinary') {
+      const ordinary = consumer.nuxt(['build'], {
+        NUXT_TELEMETRY_DISABLED: '1'
+      });
+      assert.equal(ordinary.status, 0, ordinary.output);
+      for (const [page, file] of [
+        ['v1/guide', 'guide.md'],
+        ['de-DE/v1/guide', 'de-DE/guide.md']
+      ]) {
+        const html = readFileSync(
+          join(output, 'public', page, 'index.html'),
+          'utf8'
+        );
+        assert(
+          html.includes(
+            `https://github.com/example/fixture/edit/main/docs/${file}`
+          ),
+          `the edit link on /${page} points to its own language on main`
+        );
+      }
+      for (const [page, intro] of [
+        ['shared-intro', 'Introduction to duxt.'],
+        ['de-DE/shared-intro', 'Einführung in duxt.']
+      ]) {
+        const html = readFileSync(
+          join(output, 'public', page, 'index.html'),
+          'utf8'
+        );
+        assert(
+          html.includes(intro),
+          `/${page} renders the partial in its own language`
+        );
+      }
+      assert.match(
+        ordinary.output,
+        /\/catalog\/retired\.json[^\n]*\n[^\n]*404/
+      );
+      assert(!existsSync(join(output, 'public/catalog/retired.json')));
+      assert(
+        existsSync(join(output, 'public/catalog/linked.json')),
+        ordinary.output
+      );
+      assert.deepEqual(
+        JSON.parse(
+          readFileSync(join(output, 'public/catalog/linked.json'), 'utf8')
+        ),
+        { value: 'Prerender-only entry' },
+        'an ordinary Nuxt build crawls the linked route without a seed'
+      );
+      rmSync(output, { recursive: true });
+      if (part) return;
+    }
+    if (!part || part === 'undeclared') {
+      const undeclared = join(site, '.data', 'undeclared');
+      mkdirSync(undeclared, { recursive: true });
+      const undeclaredPlan = join(undeclared, 'plan');
+      const undeclaredPart = join(undeclared, 'part');
+      cli(site, 'inventory', '--plan', undeclaredPlan, '--parts', '1');
+      assert.throws(
+        () =>
+          cli(
+            site,
+            'render',
+            '--plan',
+            undeclaredPlan,
+            '--shard',
+            '1/1',
+            '--output',
+            undeclaredPart
+          ),
+        /routes outside the inventory: .*\/catalog\/linked\.json/
       );
       assert(
-        html.includes(
-          `https://github.com/example/fixture/edit/main/docs/${file}`
-        ),
-        `the edit link on /${page} points to its own language on main`
+        !existsSync(undeclaredPart),
+        'an incomplete part cannot be assembled'
       );
+      if (part) return;
     }
-    for (const [page, intro] of [
-      ['shared-intro', 'Introduction to duxt.'],
-      ['de-DE/shared-intro', 'Einführung in duxt.']
-    ]) {
-      const html = readFileSync(
-        join(output, 'public', page, 'index.html'),
-        'utf8'
-      );
-      assert(
-        html.includes(intro),
-        `/${page} renders the partial in its own language`
-      );
-    }
-    assert.match(ordinary.output, /\/catalog\/retired\.json[^\n]*\n[^\n]*404/);
-    assert(!existsSync(join(output, 'public/catalog/retired.json')));
-    assert(
-      existsSync(join(output, 'public/catalog/linked.json')),
-      ordinary.output
-    );
-    assert.deepEqual(
-      JSON.parse(
-        readFileSync(join(output, 'public/catalog/linked.json'), 'utf8')
-      ),
-      { value: 'Prerender-only entry' },
-      'an ordinary Nuxt build crawls the linked route without a seed'
-    );
-    rmSync(output, { recursive: true });
-    const undeclared = join(site, '.data', 'undeclared');
-    mkdirSync(undeclared, { recursive: true });
-    const undeclaredPlan = join(undeclared, 'plan');
-    const undeclaredPart = join(undeclared, 'part');
-    cli(site, 'inventory', '--plan', undeclaredPlan, '--parts', '1');
-    assert.throws(
-      () =>
-        cli(
-          site,
-          'render',
-          '--plan',
-          undeclaredPlan,
-          '--shard',
-          '1/1',
-          '--output',
-          undeclaredPart
-        ),
-      /routes outside the inventory: .*\/catalog\/linked\.json/
-    );
-    assert(
-      !existsSync(undeclaredPart),
-      'an incomplete part cannot be assembled'
-    );
     const config = join(site, 'nuxt.config.ts');
     writeFileSync(
       config,

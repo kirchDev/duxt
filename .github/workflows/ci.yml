@@ -86,19 +86,55 @@ jobs:
         include:
           - name: Static
             tasks: lint format typecheck typecheck:app check:policy check:security check:previews
-          - name: Test
+          - name: Test (workspace)
             tasks: test
-          - name: Consumer
+            part: workspace
+          - name: Test (layer)
+            part-of: test
+            part: layer
+          - name: Test (pack)
+            part-of: test
+            part: pack
+          - name: Consumer (consumer)
             tasks: check:consumer
-          - name: Static export
+            part: consumer
+          - name: Consumer (ordinary)
+            part-of: check:consumer
+            part: ordinary
+          - name: Consumer (undeclared)
+            part-of: check:consumer
+            part: undeclared
+          - name: Consumer (split)
+            part-of: check:consumer
+            part: split
+          - name: Static export (node)
             tasks: check:static-export
+            part: node
+          - name: Static export (no_prefix)
+            part-of: check:static-export
+            part: no_prefix
+          - name: Static export (prefix_except_default)
+            part-of: check:static-export
+            part: prefix_except_default
+          - name: Static export (prefix_and_default)
+            part-of: check:static-export
+            part: prefix_and_default
+          - name: Static export (unconfigured)
+            part-of: check:static-export
+            part: unconfigured
+          - name: Static export (tolerated)
+            part-of: check:static-export
+            part: tolerated
+          - name: Static export (compare)
+            part-of: check:static-export
+            part: compare
           - name: Workers determinism
             tasks: check:deploy-determinism
     steps:
       - name: Select this job’s checks
         id: select
         env:
-          ASSIGNED: ${{ matrix.tasks }}
+          ASSIGNED: ${{ matrix.tasks || matrix.part-of }}
           PLAN: ${{ needs.plan.outputs.selected }}
         run: |
           tasks=$(jq -ern --argjson plan "$PLAN" --arg assigned "$ASSIGNED" '
@@ -145,13 +181,14 @@ jobs:
       # `apps/www/tsconfig.json` extends the one Nuxt generates, and vitest reads
       # it. In `pnpm check` the typecheck before the tests has written it.
       - name: Generate the site's types
-        if: steps.select.outputs.tasks == 'test'
+        if: steps.select.outputs.tasks == 'test' && matrix.part == 'workspace'
         run: pnpm --filter www --filter demo exec nuxt prepare
 
       - name: Run the checks
         if: steps.select.outputs.tasks != ''
         env:
           TASKS: ${{ steps.select.outputs.tasks }}
+          DUXT_CI_PART: ${{ matrix.part }}
         run: |
           read -r -a tasks <<< "$TASKS"
           bash scripts/ci-tasks.sh "${tasks[@]}"

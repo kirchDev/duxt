@@ -23,29 +23,30 @@ import { checkConsumerPrerender } from './consumer-prerender.ts';
  * the packed layer under its own `node_modules` (`consumer-site.ts`), with
  * nothing but `extends: ['@kirchdev/duxt']`.
  */
-const consumer = stageConsumerSite('check:consumer');
-const { site, tarball } = consumer;
-const manifest = { name: consumer.layer };
+async function checkConsumer() {
+  const consumer = stageConsumerSite('check:consumer');
+  const { site, tarball } = consumer;
+  const manifest = { name: consumer.layer };
 
-try {
-  writeFileSync(
-    join(site, 'nuxt.config.ts'),
-    `export default defineNuxtConfig({ extends: [${JSON.stringify(manifest.name)}] });\n`
-  );
-  mkdirSync(join(site, 'docs'));
-  writeFileSync(
-    join(site, 'docs/index.md'),
-    '---\ntitle: Consumer\n---\n\nA site that only extends the published layer.\n'
-  );
+  try {
+    writeFileSync(
+      join(site, 'nuxt.config.ts'),
+      `export default defineNuxtConfig({ extends: [${JSON.stringify(manifest.name)}] });\n`
+    );
+    mkdirSync(join(site, 'docs'));
+    writeFileSync(
+      join(site, 'docs/index.md'),
+      '---\ntitle: Consumer\n---\n\nA site that only extends the published layer.\n'
+    );
 
-  mkdirSync(join(site, 'app/components'), { recursive: true });
-  copyFileSync(
-    new URL('./consumer-showcase.vue', import.meta.url),
-    join(site, 'app/components/FixtureShowcaseDemo.vue')
-  );
-  writeFileSync(
-    join(site, 'app/app.config.ts'),
-    `export default defineAppConfig({
+    mkdirSync(join(site, 'app/components'), { recursive: true });
+    copyFileSync(
+      new URL('./consumer-showcase.vue', import.meta.url),
+      join(site, 'app/components/FixtureShowcaseDemo.vue')
+    );
+    writeFileSync(
+      join(site, 'app/app.config.ts'),
+      `export default defineAppConfig({
     duxt: { landing: { showcase: [
       { title: 'First showcase', demo: { type: 'component', name: 'FixtureShowcaseDemo', props: { label: 'First demo' } } },
       { title: 'Second showcase', demo: { type: 'component', name: 'FixtureShowcaseDemo', props: { label: 'Second demo' } } },
@@ -54,70 +55,73 @@ try {
       { title: 'Full showcase', full: true, demo: { type: 'component', name: 'FixtureShowcaseDemo' } }
     ] } }
   });\n`
-  );
-
-  await checkConsumerDev(consumer);
-
-  const built = consumer.nuxt(['build']);
-  if (built.status !== 0) {
-    throw new Error(
-      `check:consumer: \`nuxt build\` failed in ${site} (exit ${built.status}).\n${built.output}`
     );
-  }
 
-  if (!existsSync(join(site, '.output/server/index.mjs'))) {
-    throw new Error(
-      'check:consumer: `nuxt build` exited 0 but wrote no server.'
-    );
-  }
+    await checkConsumerDev(consumer);
 
-  // A core-only site that still configures the API reference fails, naming
-  // the package — through either input Nuxt reads app config from (#129,
-  // review rounds 1 and 2): the app.config file and `appConfig` in
-  // nuxt.config.
-  const nuxtConfig = (appConfig = '') =>
-    `export default defineNuxtConfig({ extends: [${JSON.stringify(manifest.name)}]${appConfig} });\n`;
-  for (const [input, write] of [
-    [
-      'app/app.config.ts',
-      () => {
-        mkdirSync(join(site, 'app'), { recursive: true });
-        writeFileSync(
-          join(site, 'app/app.config.ts'),
-          "export default defineAppConfig({ duxt: { requestSamples: ['curl'] } });\n"
-        );
-      }
-    ],
-    [
-      'appConfig in nuxt.config.ts',
-      () => {
-        rmSync(join(site, 'app'), { recursive: true, force: true });
-        writeFileSync(
-          join(site, 'nuxt.config.ts'),
-          nuxtConfig(", appConfig: { duxt: { requestSamples: ['curl'] } }")
-        );
-      }
-    ]
-  ] as const) {
-    write();
-    const prepared = consumer.nuxt(['prepare']);
-    if (
-      prepared.status === 0 ||
-      !prepared.output.includes('@kirchdev/duxt-api-reference')
-    )
+    const built = consumer.nuxt(['build']);
+    if (built.status !== 0) {
       throw new Error(
-        `check:consumer: \`duxt.requestSamples\` set through ${input} on a ` +
-          'site without @kirchdev/duxt-api-reference must fail prepare naming ' +
-          `that package (exit ${prepared.status}).\n${prepared.output}`
+        `check:consumer: \`nuxt build\` failed in ${site} (exit ${built.status}).\n${built.output}`
       );
-  }
+    }
 
-  console.log(
-    `check:consumer: a site extending the packed ${manifest.name} (${tarball}) builds, ` +
-      'and fails naming the API reference when it configures one without it.'
-  );
-} finally {
-  consumer.remove();
+    if (!existsSync(join(site, '.output/server/index.mjs'))) {
+      throw new Error(
+        'check:consumer: `nuxt build` exited 0 but wrote no server.'
+      );
+    }
+
+    // A core-only site that still configures the API reference fails, naming
+    // the package — through either input Nuxt reads app config from (#129,
+    // review rounds 1 and 2): the app.config file and `appConfig` in
+    // nuxt.config.
+    const nuxtConfig = (appConfig = '') =>
+      `export default defineNuxtConfig({ extends: [${JSON.stringify(manifest.name)}]${appConfig} });\n`;
+    for (const [input, write] of [
+      [
+        'app/app.config.ts',
+        () => {
+          mkdirSync(join(site, 'app'), { recursive: true });
+          writeFileSync(
+            join(site, 'app/app.config.ts'),
+            "export default defineAppConfig({ duxt: { requestSamples: ['curl'] } });\n"
+          );
+        }
+      ],
+      [
+        'appConfig in nuxt.config.ts',
+        () => {
+          rmSync(join(site, 'app'), { recursive: true, force: true });
+          writeFileSync(
+            join(site, 'nuxt.config.ts'),
+            nuxtConfig(", appConfig: { duxt: { requestSamples: ['curl'] } }")
+          );
+        }
+      ]
+    ] as const) {
+      write();
+      const prepared = consumer.nuxt(['prepare']);
+      if (
+        prepared.status === 0 ||
+        !prepared.output.includes('@kirchdev/duxt-api-reference')
+      )
+        throw new Error(
+          `check:consumer: \`duxt.requestSamples\` set through ${input} on a ` +
+            'site without @kirchdev/duxt-api-reference must fail prepare naming ' +
+            `that package (exit ${prepared.status}).\n${prepared.output}`
+        );
+    }
+
+    console.log(
+      `check:consumer: a site extending the packed ${manifest.name} (${tarball}) builds, ` +
+        'and fails naming the API reference when it configures one without it.'
+    );
+  } finally {
+    consumer.remove();
+  }
 }
 
-checkConsumerPrerender();
+const part = process.env.DUXT_CI_PART;
+if (!part || part === 'consumer') await checkConsumer();
+if (part !== 'consumer') checkConsumerPrerender(part);

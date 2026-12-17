@@ -387,54 +387,59 @@ async function checkHydratedPages(
 try {
   cpSync(fixture, site, { recursive: true });
 
+  const part = process.env.DUXT_CI_PART;
   const translatedArticle = '/de-DE/news/first';
   const translatedMarkdown = `${translatedArticle}.md`;
-  config(
-    `, nitro: { preset: 'node-server', prerender: { routes: [${JSON.stringify(translatedArticle)}], crawlLinks: false } }`,
-    'no_prefix'
-  );
-  const nodeBuild = nuxt(['build']);
-  assert.ok(
-    nodeBuild.ok,
-    `${CHECK}: Node build with an explicit prerender failed (exit ${nodeBuild.status}).\n${nodeBuild.outputTail}`
-  );
-  const nodeFiles = files(join(site, '.output/public'));
-  assert.ok(
-    nodeFiles.includes(`${translatedArticle}/index.html`),
-    `${CHECK}: Node did not prerender ${translatedArticle}`
-  );
-  assert.deepEqual(
-    nodeFiles.filter((url) => url.endsWith('.md')),
-    [],
-    `${CHECK}: Node emitted Markdown assets while prerendering ${translatedArticle}`
-  );
-  const prerendered = readFileSync(
-    join(site, '.output/public', translatedArticle, 'index.html'),
-    'utf8'
-  );
-  assert.deepEqual(headMeta(prerendered, 'generator'), ['duxt']);
-  const nodeServer = await serve();
-  try {
-    const missingPage = await nodeServer.get('/missing-generator-fixture', {
-      headers: { accept: 'text/html' }
-    });
-    assert.equal(missingPage.status, 404);
-    assert.match(missingPage.headers.get('content-type') ?? '', /^text\/html/);
-    const html = await missingPage.text();
-    assert.deepEqual(headMeta(html, 'generator'), ['duxt']);
-    assert.deepEqual(headMeta(html, 'duxt-packages'), []);
-
-    const response = await nodeServer.get(translatedMarkdown);
-    assert.equal(
-      response.status,
-      200,
-      `${CHECK}: Node answers ${translatedMarkdown}`
+  if (!part || part === 'node') {
+    config(
+      `, nitro: { preset: 'node-server', prerender: { routes: [${JSON.stringify(translatedArticle)}], crawlLinks: false } }`,
+      'no_prefix'
     );
-    assert.equal(await response.text(), 'Das erste Ereignis.');
-  } finally {
-    await nodeServer.stop();
-  }
+    const nodeBuild = nuxt(['build']);
+    assert.ok(
+      nodeBuild.ok,
+      `${CHECK}: Node build with an explicit prerender failed (exit ${nodeBuild.status}).\n${nodeBuild.outputTail}`
+    );
+    const nodeFiles = files(join(site, '.output/public'));
+    assert.ok(
+      nodeFiles.includes(`${translatedArticle}/index.html`),
+      `${CHECK}: Node did not prerender ${translatedArticle}`
+    );
+    assert.deepEqual(
+      nodeFiles.filter((url) => url.endsWith('.md')),
+      [],
+      `${CHECK}: Node emitted Markdown assets while prerendering ${translatedArticle}`
+    );
+    const prerendered = readFileSync(
+      join(site, '.output/public', translatedArticle, 'index.html'),
+      'utf8'
+    );
+    assert.deepEqual(headMeta(prerendered, 'generator'), ['duxt']);
+    const nodeServer = await serve();
+    try {
+      const missingPage = await nodeServer.get('/missing-generator-fixture', {
+        headers: { accept: 'text/html' }
+      });
+      assert.equal(missingPage.status, 404);
+      assert.match(
+        missingPage.headers.get('content-type') ?? '',
+        /^text\/html/
+      );
+      const html = await missingPage.text();
+      assert.deepEqual(headMeta(html, 'generator'), ['duxt']);
+      assert.deepEqual(headMeta(html, 'duxt-packages'), []);
 
+      const response = await nodeServer.get(translatedMarkdown);
+      assert.equal(
+        response.status,
+        200,
+        `${CHECK}: Node answers ${translatedMarkdown}`
+      );
+      assert.equal(await response.text(), 'Das erste Ereignis.');
+    } finally {
+      await nodeServer.stop();
+    }
+  }
   writeLayer(
     join(site, 'generator-z'),
     '@kirchdev/duxt-z',
@@ -470,6 +475,7 @@ useHead({ meta: [{ key: 'custom-generator', name: 'generator', content: 'Consume
     prefix_except_default: { ...ENGLISH_FEED, ...GERMAN_FEED },
     prefix_and_default: PREFIXED_FEED
   })) {
+    if (part && part !== strategy) continue;
     if (strategy === 'prefix_except_default')
       setFixtureGenerator({ packages: false });
     if (strategy === 'prefix_and_default') setFixtureGenerator(false);
@@ -539,218 +545,245 @@ useHead({ meta: [{ key: 'custom-generator', name: 'generator', content: 'Consume
   // fails the build on that, and a site's explicit `false` is respected.
   // Without the sitemap, which refuses such an export on its own account and
   // would hide whether the layer does.
-  config(', sitemap: { enabled: false }');
-  const unconfigured = nuxt(['generate'], {});
-  assert.ok(
-    !unconfigured.ok,
-    `${CHECK}: \`nuxt generate\` without a site URL has to fail.\n${unconfigured.outputTail}`
-  );
-  for (const expected of [...ROOT_FILES, 'i18n.baseUrl', 'NUXT_SITE_URL'])
+  if (!part || part === 'unconfigured') {
+    config(', sitemap: { enabled: false }');
+    const unconfigured = nuxt(['generate'], {});
     assert.ok(
-      unconfigured.output.includes(expected),
-      `${CHECK}: the failed export does not name ${expected}.\n${unconfigured.outputTail}`
+      !unconfigured.ok,
+      `${CHECK}: \`nuxt generate\` without a site URL has to fail.\n${unconfigured.outputTail}`
     );
-
-  config(
-    ', sitemap: { enabled: false }, nitro: { prerender: { failOnError: false } }'
-  );
-  const tolerated = nuxt(['generate'], {});
-  assert.ok(
-    tolerated.ok,
-    `${CHECK}: with \`failOnError: false\` the site decides, and the build has to pass.\n${tolerated.outputTail}`
-  );
-  assert.ok(
-    tolerated.output.includes('NUXT_SITE_URL'),
-    `${CHECK}: the tolerated failure still has to name the setting.\n${tolerated.outputTail}`
-  );
-  for (const url of ROOT_FILES)
-    assert.ok(
-      !existsSync(join(site, '.output/public', url)),
-      `${CHECK}: ${url} was written without a public URL to write into it.`
-    );
-
-  config();
-  const generated = nuxt(['generate']);
-  assert.ok(
-    generated.ok,
-    `${CHECK}: \`nuxt generate\` failed (exit ${generated.status}).\n${generated.outputTail}`
-  );
-  renameSync(join(site, '.output/public'), exported);
-
-  for (const [from, to] of SECTION_REDIRECTS) {
-    const html = readFileSync(join(exported, from, 'index.html'), 'utf8');
-    assert.match(
-      html,
-      /http-equiv=["']?refresh/,
-      `${CHECK}: ${from} redirects on a file host`
-    );
-    assert.ok(html.includes(`url=${to}`), `${CHECK}: ${from} points to ${to}`);
-    assert.deepEqual(headMeta(html, 'generator'), []);
-    assert.ok(isFile(`${to}/index.html`), `${CHECK}: ${to} was exported`);
-  }
-  const suffix = '?from=nav&tag=one&tag=two#setup';
-  await checkHydratedPages(exported, [
-    [`/en-GB/guide${suffix}`, 'Install', `/en-GB/guide/install${suffix}`]
-  ]);
-  const translatedGuide = readFileSync(
-    join(exported, 'de-DE/guide/index.html'),
-    'utf8'
-  );
-  assert.equal(headingText(translatedGuide), 'Deutsches Handbuch');
-  const written = files(exported);
-  assert.deepEqual(
-    written.filter((url) => url.endsWith('.md')).toSorted(),
-    MARKDOWN.toSorted(),
-    `${CHECK}: the export holds other Markdown files than the fixture's pages serve.`
-  );
-  for (const url of ROOT_FILES)
-    assert.ok(isFile(url), `${CHECK}: the export has no ${url}.`);
-  for (const url of ['/health', '/health/ready']) {
-    for (const path of [url, `${url}.html`, `${url}/index.html`])
-      assert.equal(isFile(path), false, `${CHECK}: the export wrote ${path}`);
-  }
-
-  const built = nuxt(['build']);
-  assert.ok(
-    built.ok,
-    `${CHECK}: \`nuxt build\` failed (exit ${built.status}).\n${built.outputTail}`
-  );
-  const server = await serve();
-  try {
-    const health = await server.get('/health');
-    assert.equal(health.status, 200);
-    assert.equal(health.headers.get('cache-control'), 'no-store');
-    assert.equal(await health.text(), 'OK');
-    for (const url of [...ROOT_FILES, ...MARKDOWN]) {
-      const response = await server.get(url);
-      assert.equal(response.status, 200, `${CHECK}: the server answers ${url}`);
+    for (const expected of [...ROOT_FILES, 'i18n.baseUrl', 'NUXT_SITE_URL'])
       assert.ok(
-        !response.headers.get('content-type')?.includes('html'),
-        `${CHECK}: the server answers ${url} with a page, not with the file.`
+        unconfigured.output.includes(expected),
+        `${CHECK}: the failed export does not name ${expected}.\n${unconfigured.outputTail}`
+      );
+  }
+  if (!part || part === 'tolerated') {
+    config(
+      ', sitemap: { enabled: false }, nitro: { prerender: { failOnError: false } }'
+    );
+    const tolerated = nuxt(['generate'], {});
+    assert.ok(
+      tolerated.ok,
+      `${CHECK}: with \`failOnError: false\` the site decides, and the build has to pass.\n${tolerated.outputTail}`
+    );
+    assert.ok(
+      tolerated.output.includes('NUXT_SITE_URL'),
+      `${CHECK}: the tolerated failure still has to name the setting.\n${tolerated.outputTail}`
+    );
+    for (const url of ROOT_FILES)
+      assert.ok(
+        !existsSync(join(site, '.output/public', url)),
+        `${CHECK}: ${url} was written without a public URL to write into it.`
+      );
+  }
+  if (!part || part === 'compare') {
+    config();
+    const generated = nuxt(['generate']);
+    assert.ok(
+      generated.ok,
+      `${CHECK}: \`nuxt generate\` failed (exit ${generated.status}).\n${generated.outputTail}`
+    );
+    renameSync(join(site, '.output/public'), exported);
+
+    for (const [from, to] of SECTION_REDIRECTS) {
+      const html = readFileSync(join(exported, from, 'index.html'), 'utf8');
+      assert.match(
+        html,
+        /http-equiv=["']?refresh/,
+        `${CHECK}: ${from} redirects on a file host`
+      );
+      assert.ok(
+        html.includes(`url=${to}`),
+        `${CHECK}: ${from} points to ${to}`
+      );
+      assert.deepEqual(headMeta(html, 'generator'), []);
+      assert.ok(isFile(`${to}/index.html`), `${CHECK}: ${to} was exported`);
+    }
+    const suffix = '?from=nav&tag=one&tag=two#setup';
+    await checkHydratedPages(exported, [
+      [`/en-GB/guide${suffix}`, 'Install', `/en-GB/guide/install${suffix}`]
+    ]);
+    const translatedGuide = readFileSync(
+      join(exported, 'de-DE/guide/index.html'),
+      'utf8'
+    );
+    assert.equal(headingText(translatedGuide), 'Deutsches Handbuch');
+    const written = files(exported);
+    assert.deepEqual(
+      written.filter((url) => url.endsWith('.md')).toSorted(),
+      MARKDOWN.toSorted(),
+      `${CHECK}: the export holds other Markdown files than the fixture's pages serve.`
+    );
+    for (const url of ROOT_FILES)
+      assert.ok(isFile(url), `${CHECK}: the export has no ${url}.`);
+    for (const url of ['/health', '/health/ready']) {
+      for (const path of [url, `${url}.html`, `${url}/index.html`])
+        assert.equal(isFile(path), false, `${CHECK}: the export wrote ${path}`);
+    }
+
+    const built = nuxt(['build']);
+    assert.ok(
+      built.ok,
+      `${CHECK}: \`nuxt build\` failed (exit ${built.status}).\n${built.outputTail}`
+    );
+    const server = await serve();
+    try {
+      const health = await server.get('/health');
+      assert.equal(health.status, 200);
+      assert.equal(health.headers.get('cache-control'), 'no-store');
+      assert.equal(await health.text(), 'OK');
+      for (const url of [...ROOT_FILES, ...MARKDOWN]) {
+        const response = await server.get(url);
+        assert.equal(
+          response.status,
+          200,
+          `${CHECK}: the server answers ${url}`
+        );
+        assert.ok(
+          !response.headers.get('content-type')?.includes('html'),
+          `${CHECK}: the server answers ${url} with a page, not with the file.`
+        );
+        assert.equal(
+          readFileSync(join(exported, url), 'utf8'),
+          await response.text(),
+          `${CHECK}: ${url} differs between the export and the server.`
+        );
+      }
+      // The server is asked too, so the list above cannot agree with the export
+      // only because both left the same page out.
+      for (const url of [
+        '/en-GB/guide/pending.md',
+        '/en-GB/guide/.navigation.md',
+        ...EMPTY_PAGES.map((page) => `${page}.md`)
+      ]) {
+        const response = await server.get(url);
+        assert.ok(
+          response.status === 404 ||
+            response.headers.get('content-type')?.includes('html'),
+          `${CHECK}: the server serves Markdown at ${url}, and the export has none.`
+        );
+      }
+    } finally {
+      await server.stop();
+    }
+
+    assert.equal(
+      readFileSync(join(exported, '/en-GB/v1/guide/install.md'), 'utf8'),
+      'Install the older version.',
+      `${CHECK}: the older version's page`
+    );
+    assert.equal(
+      readFileSync(join(exported, '/de-DE/guide/english-only.md'), 'utf8'),
+      'Only written in English.',
+      `${CHECK}: the locale fallback`
+    );
+    assert.equal(
+      readFileSync(join(exported, '/de-DE/guide/install.md'), 'utf8'),
+      'Die aktuelle Version installieren.',
+      `${CHECK}: the translated page`
+    );
+
+    // The reader actions expose their target in the exported HTML even though
+    // their menu links are rendered only after the menu opens.
+    const advertised = new Map<string, string>();
+    for (const page of written.filter((url) => url.endsWith('.html'))) {
+      const html = readFileSync(join(exported, page), 'utf8');
+      for (const [, href] of html.matchAll(/\shref="([^"]+)"/g)) {
+        const path = sitePath(href!);
+        if (path && machineFile(path) && !advertised.has(path))
+          advertised.set(path, page);
+      }
+      for (const [, href] of html.matchAll(
+        /\sdata-duxt-copy-page="([^"]*)"/g
+      )) {
+        const path = sitePath(href!);
+        assert.ok(
+          path?.endsWith('.md'),
+          `${CHECK}: ${page} has no Markdown reader target.`
+        );
+        advertised.set(path!, page);
+      }
+    }
+    for (const page of ['/en-GB/guide/install', '/de-DE/guide/install']) {
+      const install = readFileSync(join(exported, page, 'index.html'), 'utf8');
+      const alternate =
+        /<link[^>]+type="text\/markdown"[^>]+href="([^"]+)"/.exec(install)?.[1];
+      const readerTarget = /\sdata-duxt-copy-page="([^"]*)"/.exec(install)?.[1];
+      assert.equal(
+        alternate,
+        `${page}.md`,
+        `${CHECK}: ${page} Markdown alternate`
       );
       assert.equal(
-        readFileSync(join(exported, url), 'utf8'),
-        await response.text(),
-        `${CHECK}: ${url} differs between the export and the server.`
+        readerTarget,
+        `${page}.md`,
+        `${CHECK}: ${page} reader actions`
       );
+      for (const url of ['/llms.txt', '/rss.xml'])
+        assert.ok(
+          install.includes(`href="${url}"`),
+          `${CHECK}: ${page} links ${url}`
+        );
     }
-    // The server is asked too, so the list above cannot agree with the export
-    // only because both left the same page out.
-    for (const url of [
-      '/en-GB/guide/pending.md',
-      '/en-GB/guide/.navigation.md',
-      ...EMPTY_PAGES.map((page) => `${page}.md`)
-    ]) {
-      const response = await server.get(url);
-      assert.ok(
-        response.status === 404 ||
-          response.headers.get('content-type')?.includes('html'),
-        `${CHECK}: the server serves Markdown at ${url}, and the export has none.`
-      );
-    }
-  } finally {
-    await server.stop();
-  }
 
-  assert.equal(
-    readFileSync(join(exported, '/en-GB/v1/guide/install.md'), 'utf8'),
-    'Install the older version.',
-    `${CHECK}: the older version's page`
-  );
-  assert.equal(
-    readFileSync(join(exported, '/de-DE/guide/english-only.md'), 'utf8'),
-    'Only written in English.',
-    `${CHECK}: the locale fallback`
-  );
-  assert.equal(
-    readFileSync(join(exported, '/de-DE/guide/install.md'), 'utf8'),
-    'Die aktuelle Version installieren.',
-    `${CHECK}: the translated page`
-  );
-
-  // The reader actions expose their target in the exported HTML even though
-  // their menu links are rendered only after the menu opens.
-  const advertised = new Map<string, string>();
-  for (const page of written.filter((url) => url.endsWith('.html'))) {
-    const html = readFileSync(join(exported, page), 'utf8');
-    for (const [, href] of html.matchAll(/\shref="([^"]+)"/g)) {
-      const path = sitePath(href!);
-      if (path && machineFile(path) && !advertised.has(path))
-        advertised.set(path, page);
-    }
-    for (const [, href] of html.matchAll(/\sdata-duxt-copy-page="([^"]*)"/g)) {
-      const path = sitePath(href!);
-      assert.ok(
-        path?.endsWith('.md'),
-        `${CHECK}: ${page} has no Markdown reader target.`
+    // The Markdown URLs `llms.txt` lists, and where the feed points.
+    const index = readFileSync(join(exported, '/llms.txt'), 'utf8');
+    const listed = [...index.matchAll(/\]\(([^)\s]+)\)/g)].map(
+      (match) => match[1]!
+    );
+    for (const page of EMPTY_PAGES) {
+      const html = readFileSync(join(exported, page, 'index.html'), 'utf8');
+      assert.deepEqual(
+        {
+          alternate: /<link[^>]+type="text\/markdown"/.test(html),
+          readerActions: html.includes('data-duxt-copy-page'),
+          indexed: listed.includes(`${ORIGIN}${page}.md`)
+        },
+        { alternate: false, readerActions: false, indexed: false },
+        `${CHECK}: ${page} serves HTML without a Markdown file to advertise.`
       );
-      advertised.set(path!, page);
     }
-  }
-  for (const page of ['/en-GB/guide/install', '/de-DE/guide/install']) {
-    const install = readFileSync(join(exported, page, 'index.html'), 'utf8');
-    const alternate = /<link[^>]+type="text\/markdown"[^>]+href="([^"]+)"/.exec(
-      install
-    )?.[1];
-    const readerTarget = /\sdata-duxt-copy-page="([^"]*)"/.exec(install)?.[1];
-    assert.equal(
-      alternate,
-      `${page}.md`,
-      `${CHECK}: ${page} Markdown alternate`
+    assert.ok(
+      listed.length >= 8 && listed.every((url) => url.startsWith(`${ORIGIN}/`)),
+      `${CHECK}: llms.txt lists its pages under ${ORIGIN}.\n${index}`
     );
-    assert.equal(
-      readerTarget,
-      `${page}.md`,
-      `${CHECK}: ${page} reader actions`
-    );
+    for (const url of listed) advertised.set(sitePath(url)!, '/llms.txt');
+
+    checkFeed(exported, 'prefix', PREFIXED_FEED);
+    advertised.set('/rss.xml', '/rss.xml');
+
     for (const url of ['/llms.txt', '/rss.xml'])
       assert.ok(
-        install.includes(`href="${url}"`),
-        `${CHECK}: ${page} links ${url}`
+        advertised.has(url),
+        `${CHECK}: no exported page links ${url}.`
       );
-  }
+    for (const [path, from] of advertised)
+      assert.ok(
+        isFile(decodeURI(path)),
+        `${CHECK}: ${from} links ${path}, and the export has no such file.`
+      );
 
-  // The Markdown URLs `llms.txt` lists, and where the feed points.
-  const index = readFileSync(join(exported, '/llms.txt'), 'utf8');
-  const listed = [...index.matchAll(/\]\(([^)\s]+)\)/g)].map(
-    (match) => match[1]!
-  );
-  for (const page of EMPTY_PAGES) {
-    const html = readFileSync(join(exported, page, 'index.html'), 'utf8');
-    assert.deepEqual(
-      {
-        alternate: /<link[^>]+type="text\/markdown"/.test(html),
-        readerActions: html.includes('data-duxt-copy-page'),
-        indexed: listed.includes(`${ORIGIN}${page}.md`)
-      },
-      { alternate: false, readerActions: false, indexed: false },
-      `${CHECK}: ${page} serves HTML without a Markdown file to advertise.`
+    console.log(
+      `${CHECK}: a static export of a site extending the packed ${consumer.layer} ` +
+        `(${consumer.tarball}) holds llms.txt, llms-full.txt, rss.xml and ` +
+        `${MARKDOWN.length} Markdown files as the server answers them, ` +
+        `${advertised.size} advertised links resolve to files, RSS permalinks ` +
+        'resolve.'
     );
   }
   assert.ok(
-    listed.length >= 8 && listed.every((url) => url.startsWith(`${ORIGIN}/`)),
-    `${CHECK}: llms.txt lists its pages under ${ORIGIN}.\n${index}`
-  );
-  for (const url of listed) advertised.set(sitePath(url)!, '/llms.txt');
-
-  checkFeed(exported, 'prefix', PREFIXED_FEED);
-  advertised.set('/rss.xml', '/rss.xml');
-
-  for (const url of ['/llms.txt', '/rss.xml'])
-    assert.ok(advertised.has(url), `${CHECK}: no exported page links ${url}.`);
-  for (const [path, from] of advertised)
-    assert.ok(
-      isFile(decodeURI(path)),
-      `${CHECK}: ${from} links ${path}, and the export has no such file.`
-    );
-
-  console.log(
-    `${CHECK}: a static export of a site extending the packed ${consumer.layer} ` +
-      `(${consumer.tarball}) holds llms.txt, llms-full.txt, rss.xml and ` +
-      `${MARKDOWN.length} Markdown files as the server answers them, ` +
-      `${advertised.size} advertised links resolve to files, RSS permalinks ` +
-      'resolve for all four i18n strategies, and an export ' +
-      'without a public URL fails naming the setting.'
+    !part ||
+      [
+        'node',
+        'no_prefix',
+        'prefix_except_default',
+        'prefix_and_default',
+        'unconfigured',
+        'tolerated',
+        'compare'
+      ].includes(part),
+    'Unknown export part'
   );
 } finally {
   consumer.remove();
