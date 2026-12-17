@@ -209,7 +209,10 @@ async function checkLandingShowcase(browser: Browser) {
 }
 
 async function checkLanding(browser: Browser) {
-  for (const width of [1440, 412]) {
+  for (const [width, expectedGap] of [
+    [1440, 128],
+    [412, 80]
+  ] as const) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     try {
       const demoRequests: string[] = [];
@@ -219,6 +222,24 @@ async function checkLanding(browser: Browser) {
       });
       await page.goto(`${origin}/`);
       await hydrated(page);
+      const gaps = await page
+        .locator('[data-duxt-landing]')
+        .evaluate((grid) => {
+          const footer = document.querySelector('#duxt-main + footer')!;
+          const sections = [...grid.children, footer].map((element) =>
+            element.getBoundingClientRect()
+          );
+          return sections
+            .slice(1)
+            .map((section, index) =>
+              Math.round(section.top - sections[index]!.bottom)
+            );
+        });
+      assert.deepEqual(
+        [...new Set(gaps)],
+        [expectedGap],
+        `One gap between landing sections and into the footer at ${width}px`
+      );
       const preview = page.locator(
         '[aria-labelledby="duxt-demo"] [data-duxt-window]'
       );
