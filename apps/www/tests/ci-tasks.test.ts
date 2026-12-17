@@ -54,10 +54,21 @@ it('assigns every test, fixture and browser part exactly once', () => {
     ].map((part) => ['check:static-export', part]),
     ...['first', 'second'].map((part) => ['check:deploy-determinism', part]),
     ...['wide', 'centred'].map((part) => ['check:overflow', part]),
-    ...['navigation', 'documentation', 'components', 'interface'].map(
+    ...['navigation', 'wiki', 'documentation', 'components', 'interface'].map(
       (part) => ['check:interactive', part]
     )
   ]);
+});
+
+it('uses the same Node release for outputs whose build ID includes process.version', () => {
+  const { jobs } = parse(read('.github/workflows/ci.yml'));
+  for (const job of [jobs.plan, jobs.independent, jobs.build, jobs.site]) {
+    const setup = job.steps.find((step: { uses?: string }) =>
+      step.uses?.startsWith('actions/setup-node@')
+    );
+    expect(setup?.with?.['node-version-file']).toBe('.nvmrc');
+    expect(setup?.with?.['node-version']).toBeUndefined();
+  }
 });
 
 it('requires non-empty matching outputs from every comparison job', () => {

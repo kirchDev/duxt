@@ -57,7 +57,7 @@ jobs:
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 26
+          node-version-file: .nvmrc
           package-manager-cache: false
 
       - name: Plan checks for the event revisions
@@ -171,7 +171,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: steps.select.outputs.tasks != ''
         with:
-          node-version: 26
+          node-version-file: .nvmrc
           cache: pnpm
 
       - name: Install dependencies
@@ -280,7 +280,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: env.RUN_BUILD == 'true'
         with:
-          node-version: 26
+          node-version-file: .nvmrc
           cache: pnpm
 
       - name: Install dependencies
@@ -405,6 +405,9 @@ jobs:
           - name: Interactive (navigation)
             tasks: check:interactive
             part: navigation
+          - name: Interactive (wiki)
+            part-of: check:interactive
+            part: wiki
           - name: Interactive (documentation)
             part-of: check:interactive
             part: documentation
@@ -447,7 +450,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: env.RUN_CHECK == 'true'
         with:
-          node-version: 26
+          node-version-file: .nvmrc
           cache: pnpm
 
       - name: Install dependencies

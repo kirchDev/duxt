@@ -51,7 +51,10 @@ jobs:
         run: |
           # Both targets share BuildKit's source stage. Export the large
           # packer image while Nuxt is building the app on the same host.
-          docker build -f examples/content-bundles/Dockerfile --target packer -t duxt-bundle-packer . &
+          # Both images stay on the runner. Avoid compressing the dependencies
+          # while the app compiler is running on the same cores.
+          docker build -f examples/content-bundles/Dockerfile --target packer \
+            --output type=image,compression=uncompressed,push=false -t duxt-bundle-packer . &
           packer=$!
           docker build -f examples/content-bundles/Dockerfile --target app -t duxt-bundle-app . &
           app=$!
