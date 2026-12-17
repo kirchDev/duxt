@@ -35,7 +35,7 @@ import { checkInfoboxFixtures, checkInfoboxImage } from './infobox-fixture.ts';
 
 import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
-import type { Browser } from 'playwright-core';
+import type { Browser, Page } from 'playwright-core';
 import { chromium } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
@@ -129,21 +129,12 @@ function images(document: Document): Map<string, HTMLImageElement> {
   return found;
 }
 
-/**
- * The button `ProseImg` wraps a zoomable image in, or null.
- *
- * By structure rather than by class: a class is a styling decision and this is
- * asking whether the image is a control at all.
- */
-function trigger(image: Element): HTMLButtonElement | null {
-  return image.closest('button');
-}
-
 const FIXTURES = {
   light: 'A documentation site',
   noDimensions: 'The same fixture, with no dimensions declared',
   badge: 'A build badge',
   vector: 'How a source becomes a page',
+  compact: 'A compact pipeline',
   animation: 'A spinner, looping',
   inert: 'A decorative ornament, not zoomable',
   documentation: 'A documentation-owned terminal demo'
@@ -188,7 +179,7 @@ async function main() {
         await image.waitFor();
         if (!(await image.getAttribute('srcset')))
           throw new Error('Wiki article image has no responsive variants');
-        await image.click();
+        await zoomButton(page, 'Wiki image').click();
         await page.getByRole('dialog').waitFor();
         await page.keyboard.press('Escape');
       }
@@ -241,7 +232,18 @@ async function main() {
       failures.push(...responsive(found, dark!));
       failures.push(...passThrough(found));
       failures.push(...backdrop(found));
-      failures.push(...affordance(found));
+      for (const alt of Object.values(FIXTURES)) {
+        if (
+          window.document.querySelector(
+            `button[aria-label="Enlarge image: ${alt}"]`
+          )
+        ) {
+          failures.push(
+            `the zoom control for "${alt}" appears before hydration`
+          );
+        }
+      }
+      await checkZoomAffordance(browser, `http://localhost:${demoPort}`);
       for (const width of [1440, 412])
         failures.push(...(await viewer(browser, width)));
     }
@@ -282,7 +284,8 @@ async function viewer(browser: Browser, width: number): Promise<string[]> {
 
     await hydrated(page);
     const image = page.locator(`img[alt="${FIXTURES.light}"]`).first();
-    const trigger = image.locator('xpath=ancestor::button[1]');
+    const trigger = zoomButton(page, FIXTURES.light);
+    await trigger.waitFor();
     const pageImageBox = await image.boundingBox();
 
     await trigger.click();
@@ -584,54 +587,101 @@ function backdrop(found: Map<string, HTMLImageElement>): string[] {
   return failures;
 }
 
-/** The zoom: one named button with an indicator, or nothing at all. */
-function affordance(found: Map<string, HTMLImageElement>): string[] {
-  const failures: string[] = [];
+function zoomButton(page: Page, alt: string) {
+  return page.getByRole('button', {
+    name: `Enlarge image: ${alt}`,
+    exact: true
+  });
+}
 
-  for (const [name, alt] of [
-    ['light', FIXTURES.light],
-    ['vector', FIXTURES.vector],
-    ['animation', FIXTURES.animation]
-  ] as const) {
-    const button = trigger(found.get(alt)!);
+export async function checkZoomAffordance(browser: Browser, origin: string) {
+  const page = await browser.newPage({
+    viewport: { width: 1280, height: 900 }
+  });
+  try {
+    await page.goto(origin + ROUTE);
+    await hydrated(page);
 
-    if (!button) {
-      failures.push(
-        `the ${name} fixture is not a button — nothing opens the dialog, and ` +
-          `the keyboard cannot reach it at all`
-      );
-      continue;
+    const compactImage = page.getByAltText(FIXTURES.compact, { exact: true });
+    const compactButton = zoomButton(page, FIXTURES.compact);
+    await compactImage.scrollIntoViewIfNeeded();
+    await compactButton.waitFor();
+    const [picture, indicator] = await Promise.all([
+      compactImage.boundingBox(),
+      compactButton.locator('[aria-hidden="true"]').first().boundingBox()
+    ]);
+    if (!picture || !indicator || indicator.y < picture.y + picture.height) {
+      throw new Error('the compact zoom indicator overlaps the picture');
     }
-
-    if (!button.getAttribute('aria-label')?.trim()) {
-      failures.push(`the ${name} fixture's button has no accessible name`);
-    }
-
-    // The indicator is `aria-hidden`, so it is found in the markup rather than
-    // in the accessibility tree — which is the point of it being decorative.
+    await compactButton.focus();
+    await page.keyboard.press('Enter');
+    await page.getByRole('dialog').waitFor();
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'hidden' });
     if (
-      !button.querySelector(
-        '[aria-hidden="true"] svg, [aria-hidden="true"] .iconify'
-      )
+      !(await compactButton.evaluate(
+        (button) => button === document.activeElement
+      ))
     ) {
-      failures.push(
-        `the ${name} fixture shows no zoom indicator — on a touch device there ` +
-          `is then nothing at all to say the image opens`
+      throw new Error(
+        'closing the viewer does not return focus to the compact image button'
       );
     }
+
+    for (const alt of [
+      FIXTURES.badge,
+      FIXTURES.vector,
+      FIXTURES.animation,
+      FIXTURES.inert
+    ]) {
+      const image = page.getByAltText(alt, { exact: true });
+      await image.scrollIntoViewIfNeeded();
+      await image.evaluate((img: HTMLImageElement) => img.decode());
+      await page.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(resolve))
+      );
+      if (await zoomButton(page, alt).count()) {
+        throw new Error(`"${alt}" offers zoom at its displayed size`);
+      }
+    }
+
+    await page.setViewportSize({ width: 640, height: 900 });
+    await page
+      .getByAltText(FIXTURES.vector, { exact: true })
+      .scrollIntoViewIfNeeded();
+    await zoomButton(page, FIXTURES.vector).waitFor();
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await zoomButton(page, FIXTURES.vector).waitFor({ state: 'detached' });
+
+    // Hold the actual lazy request until after hydration, then fail it.
+    let failImage!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      failImage = resolve;
+    });
+    await page.route('**/pipeline.svg?compact', async (route) => {
+      await pending;
+      await route.abort();
+    });
+    try {
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await hydrated(page);
+      await compactImage.scrollIntoViewIfNeeded();
+      if (await compactButton.count())
+        throw new Error('pending image offers zoom');
+    } finally {
+      failImage();
+    }
+    const loaded = await compactImage.evaluate((img: HTMLImageElement) =>
+      img.decode().then(
+        () => true,
+        () => false
+      )
+    );
+    if (loaded || (await compactButton.count()))
+      throw new Error('failed image offers zoom or the fixture did not fail');
+  } finally {
+    await page.close();
   }
-
-  const inert = found.get(FIXTURES.inert)!;
-
-  if (trigger(inert)) {
-    failures.push('zoom="false" still renders a button');
-  }
-
-  if (inert.parentElement?.querySelector('[aria-hidden="true"] svg')) {
-    failures.push('zoom="false" still shows a zoom indicator');
-  }
-
-  return failures;
 }
 
 // Guarded so the seams above can be imported by `tests/check-images.test.ts`

@@ -105,7 +105,7 @@ const open = ref(false);
 /** Inside `::comparison` an image is a product's logo, set in its line. */
 const logo = inject(duxtLogoImagesKey, false);
 
-const zoomable = computed(
+const zoomAllowed = computed(
   () =>
     !logo &&
     Boolean(props.src) &&
@@ -218,6 +218,77 @@ function viewerSources(variant: Variant, zoomed: boolean) {
 const viewerImage =
   'h-auto max-h-full w-auto max-w-[min(100%,80rem)] object-contain';
 
+const frame = useTemplateRef<HTMLElement>('frame');
+const compact = ref(false);
+const eligible = ref(false);
+const zoomable = computed(() => zoomAllowed.value && eligible.value);
+type OriginalSample = {
+  url: string;
+  ready: boolean;
+  original?: { width: number; height: number };
+};
+const samples = new WeakMap<HTMLImageElement, OriginalSample>();
+let observer: ResizeObserver | undefined;
+
+function measure() {
+  const picture = Array.from(frame.value?.querySelectorAll('img') ?? []).find(
+    (img) => img.getClientRects().length > 0
+  );
+  const box = picture?.getBoundingClientRect();
+  compact.value = Boolean(box && (box.width <= 64 || box.height <= 64));
+
+  if (
+    !zoomAllowed.value ||
+    !picture?.complete ||
+    !picture.naturalWidth ||
+    !box?.width ||
+    !box.height
+  ) {
+    eligible.value = false;
+    return;
+  }
+
+  const existing = samples.get(picture);
+  if (existing?.url === picture.currentSrc) {
+    const size = existing.original;
+    eligible.value =
+      existing.ready &&
+      (!size ||
+        size.width / box.width >= 1.1 ||
+        size.height / box.height >= 1.1);
+    return;
+  }
+
+  eligible.value = false;
+  const sample: OriginalSample = {
+    url: picture.currentSrc,
+    ready: false
+  };
+  samples.set(picture, sample);
+  void proseImageOriginalSize(picture, original.value).then((size) => {
+    sample.original = size;
+    sample.ready = true;
+    measure();
+  });
+}
+
+function observeImages() {
+  observer?.disconnect();
+  frame.value?.querySelectorAll('img').forEach((img) => observer?.observe(img));
+  measure();
+}
+
+onMounted(() => {
+  observer = new ResizeObserver(measure);
+  observeImages();
+});
+onBeforeUnmount(() => observer?.disconnect());
+watch(variants, observeImages, { flush: 'post' });
+watch([original, zoomAllowed], measure, { flush: 'post' });
+watch(zoomable, (enabled) => {
+  if (!enabled) open.value = false;
+});
+
 /**
  * THE DIALOG'S FILES HAVE TO EXIST BEFORE ANYONE OPENS IT.
  *
@@ -243,7 +314,7 @@ if (import.meta.server && import.meta.prerender) {
   const image = useImage();
 
   for (const src of proseImageZoomPrerenderSources(
-    zoomable.value,
+    zoomAllowed.value,
     variants.value.map((variant) => variant.src)
   )) {
     image.getSizes(src, { sizes: PROSE_IMAGE_ZOOM_SIZES });
@@ -255,7 +326,7 @@ if (import.meta.server && import.meta.prerender) {
   <span v-if="logo" class="me-1.5 inline-flex align-middle">
     <img
       v-for="variant in variants"
-      :key="variant.src"
+      :key="variant.theme"
       :src="variant.src"
       :alt="alt ?? ''"
       class="m-0 h-5 w-auto max-w-24 object-contain"
@@ -263,54 +334,61 @@ if (import.meta.server && import.meta.prerender) {
     />
   </span>
   <span v-else class="my-6 block">
-    <component
-      :is="zoomable ? 'button' : 'span'"
-      :type="zoomable ? 'button' : undefined"
+    <span
       class="relative block w-fit max-w-full"
-      :class="
-        zoomable
-          ? 'group ring-offset-background cursor-zoom-in rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none'
-          : undefined
-      "
-      :aria-label="zoomable ? label : undefined"
-      @click="zoomable && (open = true)"
+      :class="{ 'pb-8': compact && zoomable }"
     >
-      <template v-for="variant in variants" :key="variant.src">
-        <!-- A vector has no pixels to resample and an animation does not
-             survive one: both are served exactly as committed. -->
-        <img
-          v-if="variant.plain"
-          :src="variant.src"
-          :alt="alt"
-          :width="width"
-          :height="height"
-          loading="lazy"
-          class="h-auto max-w-full rounded-lg border"
-          :class="[variant.theme, backdrop?.class]"
-          :style="backdrop?.style"
-        />
-        <NuxtImg
-          v-else
-          :src="variant.src"
-          :alt="alt"
-          :width="width"
-          :height="height"
-          :sizes="pageSizes"
-          loading="lazy"
-          class="h-auto max-w-full rounded-lg border"
-          :class="[variant.theme, backdrop?.class]"
-          :style="backdrop?.style"
-        />
-      </template>
-
       <span
-        v-if="zoomable"
-        aria-hidden="true"
-        class="pointer-events-none absolute top-2 end-2 flex size-7 items-center justify-center rounded-md border bg-background text-muted-foreground shadow-sm transition-colors group-hover:text-foreground"
+        ref="frame"
+        class="block border"
+        :class="compact ? 'rounded-sm' : 'rounded-lg'"
+        @load.capture="measure"
+        @error.capture="measure"
       >
-        <Icon name="lucide:zoom-in" class="size-4" />
+        <template v-for="variant in variants" :key="variant.theme">
+          <img
+            v-if="variant.plain"
+            :key="variant.src"
+            :src="variant.src"
+            :alt="alt"
+            :width="width"
+            :height="height"
+            loading="lazy"
+            class="h-auto max-w-full rounded-[inherit]"
+            :class="[variant.theme, backdrop?.class]"
+            :style="backdrop?.style"
+          />
+          <NuxtImg
+            v-else
+            :key="variant.src"
+            :src="variant.src"
+            :alt="alt"
+            :width="width"
+            :height="height"
+            :sizes="pageSizes"
+            loading="lazy"
+            class="h-auto max-w-full rounded-[inherit]"
+            :class="[variant.theme, backdrop?.class]"
+            :style="backdrop?.style"
+          />
+        </template>
       </span>
-    </component>
+      <button
+        v-if="zoomable"
+        type="button"
+        class="group ring-offset-background absolute inset-0 cursor-zoom-in rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
+        :aria-label="label"
+        @click="open = true"
+      >
+        <span
+          aria-hidden="true"
+          class="pointer-events-none absolute flex size-7 items-center justify-center rounded-md border bg-background text-muted-foreground shadow-sm transition-colors group-hover:text-foreground"
+          :class="compact ? 'end-0 bottom-0' : 'end-2 top-2'"
+        >
+          <Icon name="lucide:zoom-in" class="size-4" />
+        </span>
+      </button>
+    </span>
 
     <DuxtMediaViewer
       v-if="zoomable"
@@ -322,7 +400,7 @@ if (import.meta.server && import.meta.prerender) {
       <template #default="{ media, zoomed }">
         <img
           v-for="variant in variants"
-          :key="variant.src"
+          :key="variant.theme"
           v-bind="{ ...media, ...viewerSources(variant, zoomed) }"
           :alt="alt"
           :class="[viewerImage, variant.theme, backdrop?.class]"
