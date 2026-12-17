@@ -114,6 +114,7 @@ try {
           checkShortcutOverlay(activeBrowser, origin),
           checkComparisonLayout(activeBrowser, origin),
           checkLanding(activeBrowser),
+          checkLandingTabGroup(activeBrowser),
           checkLandingShowcase(activeBrowser)
         ]);
       }
@@ -252,14 +253,70 @@ async function checkLanding(browser: Browser) {
       const setup = page.getByRole('region', {
         name: 'One line, and the folder is a site'
       });
+      const sources = page.getByRole('region', {
+        name: 'Several repositories, several versions, one list'
+      });
+      const deploy = page.getByRole('region', {
+        name: 'The same docs on a static host or a server'
+      });
+      const reference = page.getByRole('region', {
+        name: 'Reference from the artefacts you already ship'
+      });
+      const apiTitle = 'A client that sends the real request';
+      const api = page.getByRole('region', { name: apiTitle });
+      const samples = page.getByRole('heading', {
+        name: 'The same request, in your own language',
+        level: 3
+      });
+      const machine = page.getByRole('region', {
+        name: 'Written for the model reading it too'
+      });
+      const rows: { top: number; bottom: number }[] = [];
+      for (const [heading, desktopLayout] of [
+        [setup.getByRole('heading', { level: 2 }), 'prose left'],
+        [sources.getByRole('heading', { level: 2 }), 'prose right'],
+        [deploy.getByRole('heading', { level: 2 }), 'prose left'],
+        [reference.getByRole('heading', { level: 2 }), 'prose right'],
+        [api.getByRole('heading', { name: apiTitle, level: 2 }), 'prose left'],
+        [samples, 'prose right'],
+        [machine.getByRole('heading', { level: 2 }), 'prose left']
+      ] as const) {
+        const row = await heading.evaluate((element) => {
+          const grid = element.closest('[class~="lg:grid-cols-2"]')!;
+          const { top, bottom } = grid.getBoundingClientRect();
+          const [prose, demo] = [...grid.children].map((element) =>
+            element.getBoundingClientRect()
+          );
+          let layout: string | undefined;
+          if (prose!.right <= demo!.left) layout = 'prose left';
+          else if (demo!.right <= prose!.left) layout = 'prose right';
+          else if (prose!.bottom <= demo!.top) layout = 'prose above';
+          return {
+            layout,
+            top: top + window.scrollY,
+            bottom: bottom + window.scrollY,
+            title: element.textContent
+          };
+        });
+        assert.equal(
+          row.layout,
+          width < 1024 ? 'prose above' : desktopLayout,
+          `Unexpected column order for “${row.title}” at ${width}px`
+        );
+        rows.push(row);
+      }
+      assert.deepEqual(
+        rows
+          .slice(1)
+          .map(({ top }, index) => Math.round(top - rows[index]!.bottom)),
+        Array(6).fill(expectedGap),
+        `Showcase bands are in order with equal gaps at ${width}px`
+      );
       await setup.getByRole('tab', { name: 'app/app.config.ts' }).click();
       await setup
         .getByRole('tabpanel')
         .filter({ hasText: 'sources:' })
         .waitFor();
-      const sources = page.getByRole('region', {
-        name: 'Several repositories, several versions, one list'
-      });
       await sources.getByText('app/app.config.ts', { exact: true }).waitFor();
       assert.equal(
         await sources.locator('[data-duxt-version-trigger]').count(),
@@ -271,52 +328,11 @@ async function checkLanding(browser: Browser) {
         .filter({ hasText: '/api/v1.4.0/guides/retries' })
         .waitFor();
 
-      const list = page.getByRole('tablist', {
-        name: 'API reference in action'
-      });
-      const tabs = list.getByRole('tab');
-      assert.deepEqual(await tabs.allInnerTexts(), [
-        'Generated reference',
-        'Try it',
-        'In your stack',
-        'Machine readers'
-      ]);
-      assert.equal(await tabs.first().getAttribute('aria-selected'), 'true');
-      const checkPanelHeight = async () => {
-        const panel = await list.evaluate((element) => {
-          const selected = element.querySelector('[aria-selected="true"]');
-          const active = document.getElementById(
-            selected?.getAttribute('aria-controls') ?? ''
-          );
-          if (!active) return;
-          return {
-            visible: active.checkVisibility(),
-            extra:
-              element.closest('section')!.getBoundingClientRect().bottom -
-              active.getBoundingClientRect().bottom
-          };
-        });
-        assert.ok(
-          panel?.visible && Math.abs(panel.extra) < 1,
-          'Only the active panel sets the height above Showcase'
-        );
-      };
-      await checkPanelHeight();
-      const reference = page.getByRole('region', {
-        name: 'Reference from the artefacts you already ship'
-      });
       await reference.getByRole('tab', { name: 'list-widgets.bru' }).click();
       await reference
         .getByRole('tabpanel')
         .filter({ hasText: 'List widgets' })
         .waitFor();
-      await tabs.first().press('ArrowRight');
-      const api = page.getByRole('tabpanel', { name: 'Try it', exact: true });
-      await api
-        .getByRole('heading', { name: 'A client that sends the real request' })
-        .waitFor();
-      assert.equal(await tabs.nth(1).getAttribute('aria-selected'), 'true');
-      assert.equal(await reference.count(), 0);
       assert.equal(
         await api
           .getByRole('link', { name: 'Open the echo reference' })
@@ -324,18 +340,16 @@ async function checkLanding(browser: Browser) {
         'https://demo.duxt.page/openapi/demo/echoconsignment'
       );
       const echoUrl = `${origin}/api/landing/echo`;
-      await tabs.nth(1).press('ArrowRight');
-      const samples = page.getByRole('tabpanel', {
-        name: 'In your stack',
-        exact: true
-      });
-      const sample = samples.getByRole('tabpanel').locator('pre');
+      const sample = api
+        .locator('[class~="lg:grid-cols-2"]')
+        .filter({ has: samples })
+        .getByRole('tabpanel')
+        .locator('pre');
       await sample.waitFor();
       assert.ok(
         (await sample.innerText()).startsWith(`curl '${echoUrl}'`),
         'The initial cURL sample uses the absolute echo URL before any edit'
       );
-      await tabs.nth(2).press('ArrowLeft');
       const response = page.waitForResponse(
         (response) => response.url() === echoUrl
       );
@@ -345,13 +359,7 @@ async function checkLanding(browser: Browser) {
       assert.equal((await echo.json()).reference, 'HB-1042');
 
       await api.getByRole('textbox', { name: /reference/i }).fill('HB-2048');
-      await tabs.nth(2).click();
       await sample.filter({ hasText: 'HB-2048' }).waitFor();
-      await checkPanelHeight();
-      await tabs.last().click();
-      const machine = page.getByRole('region', {
-        name: 'Written for the model reading it too'
-      });
       await machine.scrollIntoViewIfNeeded();
       await machine
         .frameLocator('iframe[src="/llms.txt"]')
@@ -371,52 +379,12 @@ async function checkLanding(browser: Browser) {
         8
       );
 
-      const writing = page.getByRole('region', {
-        name: 'Tables and diagrams, right in your Markdown'
-      });
-      await writing
-        .getByText('Published files', { exact: true })
-        .first()
-        .waitFor();
-      await writing.getByRole('button', { name: /Explain.*partly/i }).click();
-      await page
-        .getByText('Requires a reachable API', { exact: true })
-        .waitFor();
-      await page.keyboard.press('Escape');
-      await writing.getByRole('button', { name: 'Markdown' }).click();
-      const source = writing.getByRole('tabpanel').locator('pre');
-      await source
-        .filter({ hasText: ':partly[Requires a reachable API]' })
-        .waitFor();
-      await writing.getByRole('tab', { name: 'Diagram' }).click();
-      await source.filter({ hasText: 'flowchart LR' }).waitFor();
-      await writing.getByRole('button', { name: 'Preview' }).click();
       assert.deepEqual(
         demoRequests,
         [],
         'The landing page makes no demo-site requests'
       );
       assert.equal(await page.locator('#duxt-closing').count(), 0);
-      const diagram = writing
-        .locator('button')
-        .filter({ has: page.locator('svg[aria-roledescription]') });
-      const svg = diagram
-        .locator('svg[aria-roledescription]')
-        .filter({ visible: true });
-      const original = await svg.elementHandle();
-      await writing.getByRole('tab', { name: 'Table' }).click();
-      await svg.waitFor({ state: 'hidden' });
-      await writing.getByRole('tab', { name: 'Diagram' }).click();
-      assert.ok(
-        await svg.evaluate((node, previous) => node === previous, original)
-      );
-      await writing.scrollIntoViewIfNeeded();
-      await diagram.click();
-      await page
-        .getByRole('dialog')
-        .locator('[data-viewer-image] svg')
-        .waitFor();
-      await page.keyboard.press('Escape');
       if (width < 1024) continue;
 
       const hero = page.locator('section').filter({
@@ -444,6 +412,57 @@ async function checkLanding(browser: Browser) {
     } finally {
       await page.close();
     }
+  }
+}
+
+async function checkLandingTabGroup(browser: Browser) {
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 900 }
+  });
+  try {
+    await page.goto(`${origin}/?fixture-landing=tabs`);
+    await hydrated(page);
+    const list = page.getByRole('tablist', { name: 'API showcase tabs' });
+    const tabs = list.getByRole('tab');
+    assert.deepEqual(await tabs.allInnerTexts(), [
+      'Reference fixture',
+      'Client fixture',
+      'Samples fixture',
+      'Machine fixture'
+    ]);
+    assert.equal(await tabs.first().getAttribute('aria-selected'), 'true');
+    const reference = page.getByRole('tabpanel', { name: 'Reference fixture' });
+    await reference
+      .locator('pre')
+      .filter({ hasText: 'openapi: 3.1.0' })
+      .waitFor();
+    await tabs.first().press('ArrowRight');
+    const client = page.getByRole('tabpanel', { name: 'Client fixture' });
+    await client.getByRole('textbox', { name: /reference/i }).fill('HB-2048');
+    assert.equal(await tabs.nth(1).getAttribute('aria-selected'), 'true');
+    await reference.waitFor({ state: 'hidden' });
+    await tabs.nth(1).press('ArrowRight');
+    const samples = page.getByRole('tabpanel', { name: 'Samples fixture' });
+    await samples.locator('pre').filter({ hasText: 'HB-2048' }).waitFor();
+    await client.waitFor({ state: 'hidden' });
+    const extra = await samples.evaluate(
+      (panel) =>
+        panel.closest('section[aria-labelledby]')!.getBoundingClientRect()
+          .bottom - panel.getBoundingClientRect().bottom
+    );
+    assert.ok(
+      Math.abs(extra) < 1,
+      'Only the active tab panel sets the group height'
+    );
+    await tabs.last().click();
+    const machine = page.getByRole('tabpanel', { name: 'Machine fixture' });
+    await machine
+      .getByRole('heading', { name: 'Machine fixture' })
+      .scrollIntoViewIfNeeded();
+    await machine.locator('iframe[src="/llms.txt"]').waitFor();
+    await samples.waitFor({ state: 'hidden' });
+  } finally {
+    await page.close();
   }
 }
 
@@ -2134,6 +2153,21 @@ async function documentation(browser: Browser, origin: string) {
     viewport: { width: 1280, height: 800 }
   });
   try {
+    const route = '/checkout/writing/components';
+    const response = await fetch(origin + route, {
+      signal: AbortSignal.timeout(30_000)
+    });
+    assert.ok(response.ok, `${route} returned HTTP ${response.status}`);
+    const document = JSDOM.fragment(await response.text());
+    for (const theme of ['light', 'dark']) {
+      const svg = document.querySelector(
+        `article [data-mermaid-built] [data-mermaid-theme="${theme}"] svg`
+      );
+      assert.ok(
+        svg?.textContent?.includes('resolveSources'),
+        `SSR Mermaid SVG missing on ${route} in ${theme} mode`
+      );
+    }
     await checkArchivedDemoLinks(page, origin);
     await checkSectionRedirects(page, origin);
     await checkDocsStructure(page, origin);
