@@ -33,6 +33,7 @@ import SheetOverlay from './SheetOverlay.vue';
 interface SheetContentProps extends DialogContentProps {
   class?: HTMLAttributes['class'];
   side?: 'top' | 'right' | 'bottom' | 'left' | 'start' | 'end';
+  closeLabel?: string;
 }
 
 defineOptions({
@@ -40,11 +41,12 @@ defineOptions({
 });
 
 const props = withDefaults(defineProps<SheetContentProps>(), {
-  side: 'end'
+  side: 'end',
+  closeLabel: 'Close'
 });
 const emits = defineEmits<DialogContentEmits>();
 
-const delegatedProps = reactiveOmit(props, 'class', 'side');
+const delegatedProps = reactiveOmit(props, 'class', 'side', 'closeLabel');
 
 const forwarded = useForwardPropsEmits(delegatedProps, emits);
 </script>
@@ -87,7 +89,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits);
         class="ring-offset-background focus:ring-ring absolute top-3 end-3 flex size-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none"
       >
         <Icon name="lucide:x" class="size-5" />
-        <span class="sr-only">Close</span>
+        <span class="sr-only">{{ closeLabel }}</span>
       </DialogClose>
     </DialogContent>
   </DialogPortal>

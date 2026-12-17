@@ -1,11 +1,11 @@
 {
   "duxt": {
     "consent": {
-      "banner": "Mit deiner Zustimmung nutzt diese Seite {services}. Dabei können Daten in deinem Browser gespeichert und Daten über deinen Besuch übertragen werden. Du kannst deine Auswahl jederzeit unter „{settings}“ am Ende der Seite ändern.",
+      "banner": "Mit deiner Zustimmung nutzt diese Seite optionale Dienste für folgende Zwecke: {purposes}. Dabei können Daten in deinem Browser gespeichert und Daten über deinen Besuch übertragen werden. Du kannst deine Auswahl jederzeit unter „{settings}“ am Ende der Seite ändern.",
       "dialog": "Wähle, welche Dienste laden dürfen. Deine Auswahl wird nur in diesem Browser gespeichert.",
       "acceptAll": "Alle akzeptieren",
-      "onlyNecessary": "Nur notwendige",
-      "choose": "Auswählen",
+      "onlyNecessary": "Alle ablehnen",
+      "choose": "Einstellungen",
       "save": "Auswahl speichern",
       "close": "Schließen",
       "purpose": {
@@ -18,10 +18,18 @@
       "storage": "Browserspeicher",
       "lifetime": {
         "session": "bis du den Browser schließt",
-        "unlimited": "bis du es löschst"
+        "unlimited": "bis du es löschst",
+        "upTo": "bis zu {duration}"
       },
       "youtube": "Spielt YouTube-Videos auf der Seite ab. YouTube erhält deine IP-Adresse und die Adresse dieser Seite, sobald ein Video lädt.",
-      "vimeo": "Spielt Vimeo-Videos auf der Seite ab. Vimeo erhält deine IP-Adresse und die Adresse dieser Seite, sobald ein Video lädt."
+      "vimeo": "Spielt Vimeo-Videos auf der Seite ab. Vimeo erhält deine IP-Adresse und die Adresse dieser Seite, sobald ein Video lädt.",
+      "necessary": {
+        "title": "Technisch notwendig",
+        "active": "Immer aktiv",
+        "details": "Deine Einwilligung, der Farbmodus, die Sprache, der Zustand der Seitenleiste, die ausgewählten Tabs in Codebeispielen, zuletzt besuchte Seiten und gelesene Ankündigungen bleiben bis zu einem Jahr in diesem Browser. Sie werden an niemanden übertragen."
+      },
+      "retention": "{kind} ({duration})",
+      "noStorage": "Keine Angaben"
     }
   }
 }

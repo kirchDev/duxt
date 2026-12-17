@@ -63,19 +63,55 @@ export function duxtConsentAsked(
   return asked.some(({ inPlace }) => !inPlace) ? asked : [];
 }
 
-/** A number of seconds in the largest unit that fits: "365 days", "30 minutes". */
+export function duxtConsentPurposes(
+  services: readonly DuxtConsentService[]
+): DuxtConsentService['purpose'][] {
+  return [...new Set(services.map(({ purpose }) => purpose))];
+}
+
+/** Whether each switch starts on when the reader opens settings. */
+export function duxtConsentSelection(
+  services: readonly DuxtConsentService[],
+  allowed: (id: string) => boolean | undefined
+): Record<string, boolean> {
+  return Object.fromEntries(
+    services.map(({ id }) => [id, allowed(id) === true])
+  );
+}
+
+/** The longest retention for each storage type declared by a service. */
+export function duxtConsentStorage(cookies: readonly DuxtConsentCookie[]) {
+  const rank = (lifetime: DuxtConsentCookie['lifetime']) =>
+    lifetime === 'unlimited' ? Infinity : lifetime === 'session' ? 0 : lifetime;
+  const longest = new Map<
+    DuxtConsentCookie['type'],
+    DuxtConsentCookie['lifetime']
+  >();
+  for (const { type, lifetime } of cookies) {
+    const previous = longest.get(type);
+    if (previous === undefined || rank(lifetime) > rank(previous))
+      longest.set(type, lifetime);
+  }
+  return Array.from(longest, ([type, lifetime]) => ({ type, lifetime }));
+}
+
+/** A number of seconds in a reader-friendly unit: "1 year", "30 minutes". */
 export function duxtConsentDuration(seconds: number, locale: string): string {
   const [unit, size] =
-    seconds >= 86_400
-      ? (['day', 86_400] as const)
-      : seconds >= 3600
-        ? (['hour', 3600] as const)
-        : (['minute', 60] as const);
+    seconds >= 365 * 86_400 && seconds % (365 * 86_400) === 0
+      ? (['year', 365 * 86_400] as const)
+      : seconds >= 86_400
+        ? (['day', 86_400] as const)
+        : seconds >= 3600
+          ? (['hour', 3600] as const)
+          : seconds >= 60
+            ? (['minute', 60] as const)
+            : (['second', 1] as const);
 
   return new Intl.NumberFormat(locale, {
     style: 'unit',
     unit,
     unitDisplay: 'long',
     maximumFractionDigits: 0
-  }).format(seconds / size);
+  }).format(Math.ceil(seconds / size));
 }
