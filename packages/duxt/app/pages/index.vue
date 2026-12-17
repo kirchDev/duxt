@@ -341,7 +341,7 @@ defineOgImage('Duxt', {
         id="duxt-features"
         :class="
           landing.featuresTitle
-            ? 'mb-10 text-center text-2xl font-semibold tracking-tight'
+            ? 'mb-10 text-center text-2xl font-semibold tracking-tight text-balance'
             : 'sr-only'
         "
       >
@@ -411,24 +411,24 @@ defineOgImage('Duxt', {
         <h2
           v-if="landing.highlightsTitle"
           id="duxt-highlights"
-          class="text-center text-2xl font-semibold tracking-tight"
+          class="text-center text-2xl font-semibold tracking-tight text-balance"
         >
           {{ landing.highlightsTitle }}
         </h2>
 
         <div
           v-if="landing.highlightGroups?.length"
-          class="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3"
+          class="grid gap-x-8 gap-y-10 md:grid-cols-3"
           :class="{ 'mt-10': landing.highlightsTitle }"
         >
           <div v-for="group in landing.highlightGroups" :key="group.title">
             <component
               :is="landing.highlightsTitle ? 'h3' : 'h2'"
-              class="mb-6 text-base font-semibold"
+              class="mb-6 text-base font-semibold tracking-tight"
             >
               {{ group.title }}
             </component>
-            <ul class="space-y-6">
+            <ul class="grid gap-x-8 gap-y-6 sm:grid-cols-2 md:grid-cols-1">
               <li
                 v-for="item in group.items"
                 :key="item.title"
@@ -443,7 +443,7 @@ defineOgImage('Duxt', {
                     :to="localeLink(item.to)"
                     :target="item.external ? '_blank' : undefined"
                     :rel="item.external ? 'noopener' : undefined"
-                    class="text-sm font-medium underline decoration-border underline-offset-4 hover:decoration-current"
+                    class="text-sm font-medium underline-offset-4 hover:underline"
                   >
                     {{ item.title }}
                   </NuxtLink>
@@ -491,7 +491,7 @@ defineOgImage('Duxt', {
 
     <section
       v-if="landing?.closing"
-      class="duxt-flush-footer border-t bg-muted/20 px-4 py-12 text-center sm:py-16 lg:px-8"
+      class="duxt-flush-footer border-t bg-radial-[ellipse_at_bottom] from-primary/10 to-transparent to-70% px-4 py-12 text-center sm:py-16 lg:px-8"
       aria-labelledby="duxt-closing"
     >
       <h2
@@ -503,13 +503,13 @@ defineOgImage('Duxt', {
       <DuxtLandingCommand
         v-if="landing.command"
         :command="landing.command"
-        class="mt-6"
+        class="mt-5"
       />
       <UiButton
         as-child
         size="lg"
         :variant="landing.closing.action.variant ?? 'default'"
-        class="mt-5"
+        class="mt-6"
       >
         <NuxtLink
           :to="localeLink(actionTarget(landing.closing.action))"

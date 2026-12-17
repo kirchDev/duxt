@@ -63,6 +63,15 @@ const splitClient = computed(
  */
 const headingId = computed(() => `duxt-showcase-${props.index}`);
 
+/** A full-width gallery can keep its heading and link on the same line. */
+const compactHeader = computed(
+  () =>
+    props.showcase.full &&
+    !props.showcase.badge &&
+    !props.showcase.description &&
+    !props.showcase.bullets?.length
+);
+
 /** The files of a code demo. One draws a plain block, several draw a group. */
 const files = computed(() =>
   demo.value.type === 'code' ? demo.value.files : []
@@ -104,7 +113,11 @@ const files = computed(() =>
         :heading-id="headingId"
         :class="[
           reversed && !showcase.full ? 'lg:order-2' : '',
-          showcase.full ? 'max-w-3xl' : ''
+          compactHeader
+            ? 'flex flex-wrap items-center justify-between gap-x-6 gap-y-2 [&>a]:mt-0 [&>h2]:text-2xl'
+            : showcase.full
+              ? 'max-w-3xl'
+              : ''
         ]"
       />
 

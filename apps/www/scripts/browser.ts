@@ -19,10 +19,11 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import type { Page } from 'playwright-core';
+import type { Frame, Page } from 'playwright-core';
+export type { Page };
 
 /** Wait for Nuxt to attach handlers before interacting with SSR markup. */
-export async function hydrated(page: Page) {
+export async function hydrated(page: Page | Frame) {
   await page.waitForFunction(
     () => {
       const root = document.querySelector('#__nuxt') as Element & {

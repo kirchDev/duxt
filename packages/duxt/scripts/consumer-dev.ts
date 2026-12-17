@@ -6,11 +6,12 @@ import {
   browserPath,
   hydrated,
   launchBrowser,
-  missingBrowser
+  missingBrowser,
+  type Page
 } from '../../../apps/www/scripts/browser.ts';
 import type { ConsumerSite } from './consumer-site.ts';
 
-async function checkShowcase(page: Parameters<typeof hydrated>[0]) {
+async function checkShowcase(page: Page) {
   const sections = page.getByRole('region', { name: / showcase$/ });
   const location = (title: string) => {
     const section = sections.filter({

@@ -68,7 +68,12 @@ const localeLink = useDuxtLink();
       </li>
     </ul>
 
-    <UiButton v-if="prose.action" as-child variant="link" class="mt-6 px-0">
+    <UiButton
+      v-if="prose.action"
+      as-child
+      variant="link"
+      class="mt-6 h-auto min-h-9 max-w-full px-0 text-start whitespace-normal"
+    >
       <NuxtLink
         :to="localeLink(prose.action.to ?? '/')"
         :target="prose.action.external ? '_blank' : undefined"

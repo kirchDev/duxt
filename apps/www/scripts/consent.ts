@@ -205,6 +205,31 @@ export async function checkConsent(browser: Browser, origin: string) {
   assert.deepEqual(videos.problems, []);
   await videos.context.close();
 
+  // Load the same analytics fixture inside the real preview and as a page.
+  // Only the latter should register PostHog and ask for consent.
+  const preview = await open();
+  const landing = await preview.tab('/');
+  const guide = landing.locator('[aria-labelledby="duxt-demo"] iframe');
+  await guide.scrollIntoViewIfNeeded();
+  await guide.contentFrame().locator('main h1').waitFor();
+  const frameGuide = await (await guide.elementHandle()).contentFrame();
+  assert.ok(frameGuide);
+  await frameGuide.goto(origin + ANALYTICS);
+  await hydrated(frameGuide);
+  await frameGuide
+    .locator('footer')
+    .getByRole('button', { name: SETTINGS })
+    .click();
+  const frameDialog = frameGuide.getByRole('dialog', { name: SETTINGS });
+  await frameDialog.getByRole('switch', { name: 'YouTube' }).waitFor();
+  assert.equal(
+    await frameDialog.getByRole('switch', { name: 'PostHog' }).count(),
+    0
+  );
+  assert.equal(await frameGuide.locator('[data-duxt-consent]').count(), 0);
+  assert.deepEqual(preview.requests, []);
+  await preview.context.close();
+
   // PostHog: the banner asks, and nothing happens before the answer.
   const reader = await open({ viewport: { width: 320, height: 640 } });
   const page = await reader.tab(ANALYTICS);

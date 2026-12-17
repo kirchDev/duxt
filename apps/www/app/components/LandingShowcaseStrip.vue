@@ -17,27 +17,27 @@ const newest = computed(() => {
 <template>
   <ul class="grid gap-4 sm:grid-cols-3">
     <li v-for="site in newest" :key="site.id" class="min-w-0">
-      <NuxtLink
-        :to="site.website"
-        external
-        class="group block h-full rounded-xl border bg-card transition-colors hover:border-foreground/20 hover:bg-muted/30"
-      >
-        <img
-          :src="site.preview"
-          alt=""
-          loading="lazy"
-          decoding="async"
-          class="aspect-video w-full rounded-t-xl border-b object-cover object-top"
-        />
-        <span
-          class="flex items-center justify-between gap-2 px-4 py-3 text-sm font-medium"
+      <NuxtLink :to="site.website" external class="group block h-full">
+        <UiCard
+          class="h-full gap-0 py-0 transition-colors group-hover:border-foreground/20 group-hover:bg-muted/30"
         >
-          {{ site.name }}
-          <Icon
-            name="lucide:arrow-up-right"
-            class="size-4 shrink-0 text-muted-foreground"
+          <img
+            :src="site.preview"
+            alt=""
+            loading="lazy"
+            decoding="async"
+            class="aspect-video w-full rounded-t-xl border-b object-cover object-top"
           />
-        </span>
+          <span
+            class="flex items-center justify-between gap-2 px-6 py-4 text-base font-semibold tracking-tight wrap-anywhere"
+          >
+            {{ site.name }}
+            <Icon
+              name="lucide:arrow-up-right"
+              class="size-3.5 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
+            />
+          </span>
+        </UiCard>
       </NuxtLink>
     </li>
   </ul>
