@@ -160,7 +160,8 @@ export async function checkInstallChoice(browser: Browser, origin: string) {
   const own = hero(page).locator('[data-duxt-sync="pm"]');
   assert.equal(
     await page.getByRole('combobox', { name: 'Install with' }).count(),
-    2
+    1,
+    'The landing page has one install selector in the hero'
   );
   assert.equal((await own.getByRole('combobox').innerText()).trim(), 'pnpm');
   await own.getByRole('combobox').click();
