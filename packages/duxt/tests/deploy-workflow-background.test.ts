@@ -20,12 +20,26 @@ const { jobs } = parse(
   { merge: true }
 ) as { jobs: Record<string, { steps?: Step[] }> };
 
-/** How a step names what each fetch brings, or the outcome of the fetch. */
+/** Files and results that require a transfer to have completed. */
 const fetched: Record<string, string[]> = {
   'render:pages': ['duxt-pages', 'steps.pages.'],
+  'render:plan': ['inventory.tar.zst', 'RUNNER_TEMP/plan', 'steps.plan.'],
+  'render:images': [
+    'og-image',
+    'steps.og.outputs.path',
+    'steps.images.',
+    'duxt prerender render'
+  ],
   'build:pages': ['duxt-pages', 'steps.pages.'],
   'build:plan': ['inventory.tar.zst', 'RUNNER_TEMP/plan', 'steps.plan.'],
-  'build:images': ['og-image', 'steps.og.outputs.path', 'steps.images.']
+  'build:archives': ['RUNNER_TEMP/archives', 'steps.archives.'],
+  'build:images': ['og-image', 'steps.og.outputs.path', 'steps.images.'],
+  // Report the new generation only after its upload has settled.
+  'build:save-pages': [
+    'steps.save-pages.',
+    'PAGE_CACHE_SEED',
+    'RUNNER_TEMP/duxt-pages'
+  ]
 };
 
 /**
