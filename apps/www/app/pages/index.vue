@@ -4,6 +4,13 @@ import DuxtLandingPage from '@duxt/pages/index.vue';
 
 <template>
   <DuxtLandingPage>
+    <template #features="{ features, title, headingId }">
+      <LandingFeatures
+        :features="features"
+        :title="title"
+        :heading-id="headingId"
+      />
+    </template>
     <template #operation="{ showcase, reversed, headingId }">
       <LandingApi
         v-if="

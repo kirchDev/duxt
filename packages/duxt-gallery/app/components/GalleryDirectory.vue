@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { refDebounced } from '@vueuse/core';
 import entries from '#build/duxt-gallery-entries.mjs';
+import GalleryEntryCard from './GalleryEntryCard.vue';
 import {
   chipCount,
   filterGallery,
@@ -9,6 +10,7 @@ import {
 import {
   galleryLabel,
   galleryMessages,
+  galleryPackageLabel,
   websiteKind
 } from '../utils/gallery-messages';
 
@@ -41,10 +43,6 @@ const categoryById = new Map(
   categories.map((category) => [category.id, category])
 );
 const kindById = new Map(kinds.map((kind) => [kind.id, kind]));
-function packageLabel(name: string) {
-  const prefix = config.packageLabelPrefix;
-  return prefix && name.startsWith(prefix) ? name.slice(prefix.length) : name;
-}
 function categoryLabel(id: string) {
   return galleryLabel(categoryById.get(id)?.label, locale.value, id);
 }
@@ -89,7 +87,7 @@ const chips = computed<(GalleryChip & { label: string; icon: string })[]>(
       ? packageNames.map((value) => ({
           facet: 'packages' as const,
           value,
-          label: packageLabel(value),
+          label: galleryPackageLabel(value, config.packageLabelPrefix),
           icon: 'lucide:package'
         }))
       : [])
@@ -479,101 +477,19 @@ const shellStyle = computed(() =>
           <TransitionGroup name="tile" @before-leave="pin">
             <!-- Fragments inside TransitionGroup caused hydration to mix up
                  the cards. Use one flat list for cards and strips. -->
+            <!-- Keep a flat list of roots so TransitionGroup can pin each tile. -->
             <component
-              :is="entry ? (entry.website ? 'a' : 'article') : 'aside'"
+              :is="entry ? GalleryEntryCard : 'aside'"
               v-for="{ key, entry } in tiles"
               :key="key"
               :data-tile="key"
-              v-bind="
-                entry
-                  ? entry.website
-                    ? { href: entry.website, target: '_blank', rel: 'noopener' }
-                    : {}
-                  : { 'aria-label': text.ask }
-              "
+              v-bind="entry ? { entry } : { 'aria-label': text.ask }"
               :class="
-                entry
-                  ? [
-                      'showcase-site group flex min-w-0 flex-col rounded-xl border border-border bg-card text-card-foreground shadow-sm',
-                      entry.website &&
-                        'hover:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary'
-                    ]
-                  : 'showcase-band col-span-full flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border border-border bg-card px-5 py-4'
+                !entry &&
+                'showcase-band col-span-full flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border border-border bg-card px-5 py-4'
               "
             >
-              <template v-if="entry">
-                <img
-                  :src="entry.preview"
-                  :alt="entry.previewAlt ?? ''"
-                  width="1280"
-                  height="720"
-                  class="aspect-video w-full rounded-t-xl border-b border-border object-cover"
-                  loading="lazy"
-                />
-                <div class="flex flex-1 flex-col gap-3 p-4">
-                  <div
-                    class="flex flex-wrap items-baseline justify-between gap-2"
-                  >
-                    <h2
-                      class="break-words text-base font-semibold group-hover:text-primary"
-                    >
-                      {{ entry.name }}
-                    </h2>
-                    <span
-                      v-if="facets.official"
-                      class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium"
-                      :class="
-                        entry.official
-                          ? 'bg-primary/10 text-primary'
-                          : 'bg-muted text-muted-foreground'
-                      "
-                    >
-                      <Icon
-                        :name="
-                          entry.official
-                            ? 'lucide:badge-check'
-                            : 'lucide:users-round'
-                        "
-                        class="size-3"
-                      />
-                      {{ entry.official ? text.official : text.community }}
-                    </span>
-                  </div>
-                  <p class="line-clamp-2 text-sm text-muted-foreground">
-                    {{ entry.description }}
-                  </p>
-                  <div class="mt-auto flex flex-wrap gap-1.5 text-xs">
-                    <span
-                      v-if="facets.kind"
-                      class="inline-flex items-center gap-1 rounded-md border border-border px-1.5 py-0.5"
-                    >
-                      <Icon
-                        :name="kindById.get(entry.kind)?.icon ?? 'lucide:box'"
-                        class="size-3"
-                      />
-                      {{ kindLabel(entry.kind) }}
-                    </span>
-                    <span
-                      v-if="entry.category && facets.category"
-                      class="rounded-md border border-border px-1.5 py-0.5"
-                      >{{ categoryLabel(entry.category) }}</span
-                    >
-                    <span
-                      v-for="name in facets.packages ? entry.packages : []"
-                      :key="name"
-                      class="rounded-md bg-muted px-1.5 py-0.5"
-                      >{{ packageLabel(name) }}</span
-                    >
-                  </div>
-                  <span
-                    v-if="entry.website"
-                    class="break-all text-xs text-muted-foreground"
-                  >
-                    <DuxtLinkLabel :label="entry.website.slice(8)" external />
-                  </span>
-                </div>
-              </template>
-              <template v-else>
+              <template v-if="!entry">
                 <Icon name="lucide:plus" class="size-5 shrink-0 text-primary" />
                 <p class="min-w-0 flex-1 text-sm">
                   <span class="font-semibold">{{ text.ask }}</span>

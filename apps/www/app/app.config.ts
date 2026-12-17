@@ -1223,12 +1223,19 @@ Creates and manages an Acme widget.
                   'Nécessite une API accessible',
                   'Requer uma API acessível'
                 ),
-                versionsPage: menuText(
-                  'Demo versions page',
-                  'Versionsseite der Demo',
-                  'Página de versiones de la demo',
-                  'Page des versions de la démo',
-                  'Página de versões da demonstração'
+                table: menuText(
+                  'Table',
+                  'Tabelle',
+                  'Tabla',
+                  'Tableau',
+                  'Tabela'
+                ),
+                diagram: menuText(
+                  'Diagram',
+                  'Diagramm',
+                  'Diagrama',
+                  'Diagramme',
+                  'Diagrama'
                 )
               }
             }
@@ -1325,12 +1332,27 @@ node .output/server/index.mjs`
           }
         },
         {
+          badge: menuText(
+            'Showcase',
+            'Showcase',
+            'Escaparate',
+            'Galerie',
+            'Montra'
+          ),
+          icon: 'lucide:panels-top-left',
           title: menuText(
             'Built with duxt',
             'Mit duxt gebaut',
             'Hecho con duxt',
             'Réalisé avec duxt',
             'Feito com duxt'
+          ),
+          description: menuText(
+            'Explore live documentation sites built with duxt.',
+            'Entdecke veröffentlichte Dokumentationen, die mit duxt gebaut wurden.',
+            'Explora sitios de documentación publicados con duxt.',
+            'Découvrez des sites de documentation publiés avec duxt.',
+            'Explora sítios de documentação publicados com duxt.'
           ),
           action: {
             label: menuText(
@@ -1343,6 +1365,7 @@ node .output/server/index.mjs`
             to: '/showcase'
           },
           full: true,
+          afterFeatures: true,
           demo: { type: 'component', name: 'LandingShowcaseStrip' }
         }
       ],
@@ -1990,18 +2013,7 @@ node .output/server/index.mjs`
             }
           ]
         }
-      ],
-
-      closing: {
-        title: menuText(
-          'Build your docs with duxt',
-          'Baue deine Doku mit duxt',
-          'Crea tu documentación con duxt',
-          'Créez votre documentation avec duxt',
-          'Cria a tua documentação com duxt'
-        ),
-        action: getStarted
-      }
+      ]
     },
 
     legal: {

@@ -61,8 +61,7 @@ it('keeps the feature grid and localized bands with same-site previews', async (
         'pt-PT'
       ]);
       expect(Object.keys(action.label)).toEqual(Object.keys(title));
-      if (demo.name === 'LandingShowcaseStrip') continue;
-      expect(bullets).toHaveLength(3);
+      if (demo.name !== 'LandingShowcaseStrip') expect(bullets).toHaveLength(3);
       for (const copy of [
         badge,
         description,
@@ -71,7 +70,14 @@ it('keeps the feature grid and localized bands with same-site previews', async (
         expect(Object.keys(copy ?? {})).toEqual(Object.keys(title));
       }
     }
-    expect(landing.closing.action).toEqual(landing.actions[0]);
+    expect(landing).not.toHaveProperty('closing');
+    const showcase = landing.showcase.find(
+      ({ afterFeatures }) => afterFeatures
+    );
+    expect(showcase).toMatchObject({
+      icon: 'lucide:panels-top-left',
+      demo: { type: 'component', name: 'LandingShowcaseStrip' }
+    });
     for (const { items } of landing.highlightGroups) {
       expect(items.length).toBeGreaterThan(0);
       for (const { to } of items) expect(to).toMatch(/^\//);
