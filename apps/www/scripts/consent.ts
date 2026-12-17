@@ -9,7 +9,7 @@ const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
 const VIDEOS = '/page-types/videos?fixture-consent';
 const INSTALLATION = '/getting-started/installation';
 // Not a prerendered page: the fixture reads its switches from the request.
-const ANALYTICS = `${INSTALLATION}?fixture-consent&fixture-posthog=consent`;
+const ANALYTICS = `${INSTALLATION}?fixture-posthog=consent`;
 
 /**
  * `@kirchdev/duxt-consent` (#257): what asks, what stays off until the answer,
@@ -64,11 +64,13 @@ export async function checkConsent(browser: Browser, origin: string) {
   const banner = (page: Page) => page.locator('[data-duxt-consent]');
   const button = (scope: ReturnType<typeof banner>, name: string) =>
     scope.getByRole('button', { name, exact: true });
+  const footerSettings = (page: Page) =>
+    page.locator('footer').getByRole('button', {
+      name: 'Privacy settings',
+      exact: true
+    });
   const settings = async (page: Page) => {
-    await page
-      .locator('footer')
-      .getByRole('button', { name: 'Privacy settings' })
-      .click();
+    await footerSettings(page).click();
     const dialog = page.getByRole('dialog', { name: 'Privacy settings' });
     await dialog.waitFor();
     return dialog;
@@ -197,6 +199,10 @@ export async function checkConsent(browser: Browser, origin: string) {
   const reader = await open({ viewport: { width: 320, height: 640 } });
   const page = await reader.tab(ANALYTICS);
   await banner(page).waitFor();
+  assert.ok(
+    await footerSettings(page).isVisible(),
+    'The footer offers Privacy settings while the PostHog banner is open'
+  );
   await fits(page);
   const looks = async () => {
     await settled(page);
