@@ -152,6 +152,10 @@ it('passes only selected tasks from an independent matrix row and rejects a miss
 it('reuses the same run’s build when only the failed jobs are rerun', () => {
   interface Step {
     uses?: string;
+    id?: string;
+    name?: string;
+    wait?: string;
+    background?: boolean;
     with?: {
       name?: string;
       overwrite?: boolean;
@@ -182,6 +186,17 @@ it('reuses the same run’s build when only the failed jobs are rerun', () => {
     'ci-site-${{ matrix.app }}',
     'ci-site-data'
   ]);
+  expect(download?.background).toBe(true);
+  const steps = jobs.site.steps;
+  const checkout = steps.findIndex((step) =>
+    step.uses?.startsWith('actions/checkout@')
+  );
+  const wait = steps.findIndex((step) => step.wait === download?.id);
+  expect(steps.indexOf(download!)).toBeLessThan(checkout);
+  expect(wait).toBeGreaterThan(checkout);
+  expect(wait).toBeLessThan(
+    steps.findIndex((step) => step.name === 'Unpack the build')
+  );
   expect(download?.with?.pattern).toBe(
     "${{ matrix.content-data && 'ci-site-{www,data,pack}' || 'ci-site-{www,demo}' }}"
   );

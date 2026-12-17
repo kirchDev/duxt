@@ -56,7 +56,8 @@ jobs:
           docker build -f examples/content-bundles/Dockerfile --target packer \
             --output type=image,compression=uncompressed,push=false -t duxt-bundle-packer . &
           packer=$!
-          docker build -f examples/content-bundles/Dockerfile --target app -t duxt-bundle-app . &
+          docker build -f examples/content-bundles/Dockerfile --target app \
+            --output type=image,compression=uncompressed,push=false -t duxt-bundle-app . &
           app=$!
           status=0
           wait "$packer" || status=1
