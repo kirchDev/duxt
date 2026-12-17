@@ -85,7 +85,11 @@ jobs:
       matrix:
         include:
           - name: Static
-            tasks: lint format typecheck typecheck:app check:policy check:security check:previews
+            tasks: lint format typecheck check:policy check:previews
+          - name: App types
+            tasks: typecheck:app
+          - name: Security
+            tasks: check:security
           - name: Test (workspace)
             tasks: test
             part: workspace
@@ -290,8 +294,9 @@ jobs:
       # THE KEY `deploy.yml` WRITES ON `main`, so it is computed for all editions
       # whatever this build reads. RESTORE ONLY: a build of a few editions would
       # save an incomplete directory under the key of the complete one.
+      # The demo owns its sources and consumes neither www's checkouts nor its SQLite file.
       - name: Resolve the remote-source cache key
-        if: env.RUN_BUILD == 'true'
+        if: env.RUN_BUILD == 'true' && matrix.app != 'demo'
         id: remote-sources
         env:
           DUXT_DOCS_RELEASES: all
@@ -349,10 +354,14 @@ jobs:
       - name: Pack the build
         if: matrix.app != 'pack' && env.RUN_BUILD == 'true' && github.event_name == 'pull_request'
         run: |
-          tar --zstd -cf "$RUNNER_TEMP/${{ matrix.app }}.tar.zst" apps/${{ matrix.app }}/.output
+          tar -I 'zstd -1' -cf "$RUNNER_TEMP/${{ matrix.app }}.tar.zst" apps/${{ matrix.app }}/.output &
+          site=$!
+          status=0
           if [[ '${{ matrix.app }}' == 'www' ]]; then
-            tar --zstd -cf "$RUNNER_TEMP/data.tar.zst" -C apps/www .data/content .data/duxt
+            tar -I 'zstd -1' -cf "$RUNNER_TEMP/data.tar.zst" -C apps/www .data/content .data/duxt || status=1
           fi
+          wait "$site" || status=1
+          if ((status)); then exit 1; fi
           ls -lh "$RUNNER_TEMP"/*.tar.zst
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -473,10 +482,14 @@ jobs:
       - name: Unpack the build
         if: env.RUN_CHECK == 'true'
         run: |
-          tar --zstd -xf "$RUNNER_TEMP/site/www.tar.zst"
+          tar --zstd -xf "$RUNNER_TEMP/site/www.tar.zst" &
+          site=$!
+          status=0
           if [[ '${{ matrix.content-data }}' != 'true' ]]; then
-            tar --zstd -xf "$RUNNER_TEMP/site/demo.tar.zst"
+            tar --zstd -xf "$RUNNER_TEMP/site/demo.tar.zst" || status=1
           fi
+          wait "$site" || status=1
+          exit "$status"
 
       - name: Unpack content data
         if: env.RUN_CHECK == 'true' && matrix.content-data
