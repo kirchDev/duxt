@@ -32,6 +32,8 @@ import SheetOverlay from './SheetOverlay.vue';
  */
 interface SheetContentProps extends DialogContentProps {
   class?: HTMLAttributes['class'];
+  overlayClass?: HTMLAttributes['class'];
+  showCloseButton?: boolean;
   side?: 'top' | 'right' | 'bottom' | 'left' | 'start' | 'end';
 }
 
@@ -40,18 +42,25 @@ defineOptions({
 });
 
 const props = withDefaults(defineProps<SheetContentProps>(), {
+  showCloseButton: true,
   side: 'end'
 });
 const emits = defineEmits<DialogContentEmits>();
 
-const delegatedProps = reactiveOmit(props, 'class', 'side');
+const delegatedProps = reactiveOmit(
+  props,
+  'class',
+  'overlayClass',
+  'showCloseButton',
+  'side'
+);
 
 const forwarded = useForwardPropsEmits(delegatedProps, emits);
 </script>
 
 <template>
   <DialogPortal>
-    <SheetOverlay />
+    <SheetOverlay :class="overlayClass" />
     <DialogContent
       data-slot="sheet-content"
       :class="
@@ -84,6 +93,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits);
            the 24px target size axe asks for. Same ghost treatment as every
            other icon button in the header, so it reads as one. -->
       <DialogClose
+        v-if="showCloseButton"
         class="ring-offset-background focus:ring-ring absolute top-3 end-3 flex size-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none"
       >
         <Icon name="lucide:x" class="size-5" />
