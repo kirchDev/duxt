@@ -1,9 +1,7 @@
 import { createHash } from 'node:crypto';
-import { join } from 'node:path';
 import type { Nuxt } from '@nuxt/schema';
-import { addTemplate, updateTemplates } from 'nuxt/kit';
+import { addTemplate } from 'nuxt/kit';
 import type { MermaidOptions } from '../../app/utils/mermaid-svg';
-import { readContentManifest } from '../content/content-compatibility';
 import { readContentCache } from '../content/content-cache';
 import { browserPath } from '../browser';
 
@@ -32,7 +30,9 @@ export function setupMermaid(nuxt: Nuxt, options?: MermaidOptions) {
   });
 
   if (!options?.build) return;
-  nuxt.hook('build:before', async () => {
+  // Register the diagram templates before Nuxt snapshots the app templates for
+  // production bundling. At this point Content has already parsed its sources.
+  nuxt.hooks.hookOnce('app:resolve', async () => {
     if (nuxt.options._prepare) return;
     const executable = browserPath();
     if (!executable) {
@@ -42,15 +42,24 @@ export function setupMermaid(nuxt: Nuxt, options?: MermaidOptions) {
       return;
     }
 
-    // Content's manifest and parse cache have been filled by modules:done,
-    // including pages served from the cache and pages from remote repositories.
     const sources = new Set(
       options.sources?.map((source) => source.trim()).filter(Boolean)
     );
-    const manifest =
-      nuxt.vfs[join(nuxt.options.buildDir, 'content/manifest.ts')];
-    if (manifest) {
-      const { checksums } = readContentManifest(manifest);
+    // The manifest template carries the checksums of the collections Content
+    // just processed. Read their parsed pages, including cache hits and remotes.
+    const manifest = nuxt.options.build.templates.find(
+      (template) =>
+        typeof template !== 'string' &&
+        template.filename === 'content/manifest.ts'
+    );
+    const optionsOfManifest =
+      typeof manifest === 'object'
+        ? (manifest.options as
+            | { manifest?: { checksum?: Record<string, string> } }
+            | undefined)
+        : undefined;
+    const checksums = optionsOfManifest?.manifest?.checksum;
+    if (checksums) {
       for (const { content } of readContentCache(
         nuxt,
         Object.keys(checksums)
@@ -77,22 +86,23 @@ export function setupMermaid(nuxt: Nuxt, options?: MermaidOptions) {
     });
     if (!diagrams) return;
 
-    for (const [source, pair] of diagrams) {
-      const key = createHash('sha256').update(source).digest('hex');
-      const filename = `duxt-mermaid/${key}.mjs`;
-      addTemplate({
-        filename,
-        write: true,
-        getContents: () => `export default ${JSON.stringify(pair)};`
-      });
-      entries.push(
-        `[${JSON.stringify(source)}, () => import(${JSON.stringify(`#build/${filename}`)}).then(module => module.default)]`
-      );
-    }
-    await updateTemplates({
-      filter: ({ filename }) =>
-        filename === 'duxt-mermaid.ts' ||
-        Boolean(filename?.startsWith('duxt-mermaid/'))
+    nuxt.runWithContext(() => {
+      for (const [source, pair] of diagrams) {
+        const key = createHash('sha256').update(source).digest('hex');
+        const filename = `duxt-mermaid/${key}.mjs`;
+        addTemplate({
+          filename,
+          write: true,
+          getContents: () => `export default ${JSON.stringify(pair)};`
+        });
+        entries.push(
+          `[${JSON.stringify(source)}, () => import(${JSON.stringify(`#build/${filename}`)}).then(module => module.default)]`
+        );
+      }
     });
+    if (diagrams.size)
+      console.info(
+        `[duxt] Rendered ${diagrams.size} Mermaid diagrams in light and dark mode.`
+      );
   });
 }
