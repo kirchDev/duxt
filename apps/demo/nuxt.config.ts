@@ -12,6 +12,10 @@ claimNuxtProcess(siteDir, command);
 const origin = 'https://demo.duxt.page';
 const cloudflare = (process.env.NITRO_PRESET ?? '').startsWith('cloudflare');
 
+// PostHog behind the consent banner, in duxt.app's project, wherever the key is
+// set: the deploy passes it, and a local run may (see apps/www/nuxt.config.ts).
+const posthogKey = process.env.DUXT_POSTHOG_KEY || undefined;
+
 export default defineNuxtConfig({
   ...(process.env.DUXT_OFFLINE === '1'
     ? {
@@ -25,17 +29,15 @@ export default defineNuxtConfig({
     '@kirchdev/duxt-gallery',
     '@kirchdev/duxt-tfplugindocs',
     '@kirchdev/duxt-wiki',
-    ...(cloudflare ? ['@kirchdev/duxt-posthog', '@kirchdev/duxt-consent'] : [])
+    ...(posthogKey ? ['@kirchdev/duxt-posthog', '@kirchdev/duxt-consent'] : [])
   ],
   appConfig: {
     duxt: {
       version: `v${version}`,
-      // PostHog behind the consent banner, in duxt.app's project: the key is
-      // the deploy's `DUXT_POSTHOG_KEY` (see apps/www/nuxt.config.ts).
-      ...(cloudflare
+      ...(posthogKey
         ? {
             posthog: {
-              key: process.env.DUXT_POSTHOG_KEY || undefined,
+              key: posthogKey,
               region: 'eu',
               mode: 'consent'
             }
