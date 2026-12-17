@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { DuxtOpenApiClient } from '#components';
 import echo from '#build/duxt-landing-echo';
 
 const origin = useRequestURL().origin;

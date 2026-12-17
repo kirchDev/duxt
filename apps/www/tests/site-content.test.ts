@@ -33,6 +33,13 @@ test('docs Worker excludes the internal fixtures and the public demo', async () 
   ).toBe(false);
 });
 
+test('docs Worker includes the API reference layer for the landing client', async () => {
+  const { config } = await site('cloudflare-module');
+  expect(
+    config._layers.some((layer) => layer.cwd.endsWith('/duxt-api-reference'))
+  ).toBe(true);
+});
+
 test('the latest release owns the root when a historical line resolves first', async () => {
   const { content } = await site('cloudflare-module');
   const manifest = duxtManifest(

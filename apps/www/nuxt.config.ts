@@ -361,6 +361,7 @@ export default defineNuxtConfig({
     '@kirchdev/duxt',
     '@kirchdev/duxt-gallery',
     '@kirchdev/duxt-wiki',
+    '@kirchdev/duxt-api-reference',
     // Optional layers stay outside layers/: Nuxt discovers that directory
     // automatically, including entries omitted from extends. Both Content's
     // loader and the runtime app config read only this selected source layer.
@@ -372,7 +373,6 @@ export default defineNuxtConfig({
         ]
       : [
           './site-layers/check-content',
-          '@kirchdev/duxt-api-reference',
           './fixtures/wiki-fixture',
           './fixtures/build-extension',
           '@kirchdev/duxt-posthog',
