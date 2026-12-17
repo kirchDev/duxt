@@ -13,7 +13,7 @@
     "typecheck": "nuxt typecheck"
   },
   "dependencies": {
-    "@iconify-json/vscode-icons": "^1.2.105",
+    "@iconify-json/vscode-icons": "^1.2.106",
     "@kirchdev/duxt": "workspace:*",
     "@kirchdev/duxt-api-reference": "workspace:*",
     "@kirchdev/duxt-consent": "workspace:*",
@@ -21,7 +21,7 @@
     "@kirchdev/duxt-posthog": "workspace:*",
     "@kirchdev/duxt-tfplugindocs": "workspace:*",
     "@kirchdev/duxt-wiki": "workspace:*",
-    "agents": "^0.35.0",
+    "agents": "^0.36.0",
     "nuxt": "^4.6.4"
   },
   "devDependencies": {
