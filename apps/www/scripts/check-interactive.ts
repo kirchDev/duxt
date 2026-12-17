@@ -271,7 +271,7 @@ async function checkLanding(browser: Browser) {
       const machine = page.getByRole('region', {
         name: 'Written for the model reading it too'
       });
-      const rows = [];
+      const rows: { top: number; bottom: number }[] = [];
       for (const [heading, desktopLayout] of [
         [setup.getByRole('heading', { level: 2 }), 'prose left'],
         [sources.getByRole('heading', { level: 2 }), 'prose right'],
