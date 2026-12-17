@@ -21,7 +21,7 @@ import { prerenderConcurrency } from './scripts/prerender-bench.ts';
 import {
   sampleWorkerDocs,
   setWorkerBuildId,
-  timeWorkerSources,
+  prepareBuildSources,
   workerSourceTimestamp
 } from './scripts/worker-build-id.ts';
 import {
@@ -541,24 +541,26 @@ export default ${JSON.stringify({
 `;
         }
       });
-      if (!cloudflare) return;
       const nuxt = useNuxt();
       if (nuxt.options.dev || nuxt.options._prepare) return;
-      if (!baseline && hasSourceSnapshot()) enableWwwPageReuse(nuxt);
-      if (clearBaseline) {
-        nuxt.hook('close', clearBaseline);
-        setupPrerenderHighlight(nuxt);
+      if (cloudflare) {
+        if (!baseline && hasSourceSnapshot()) enableWwwPageReuse(nuxt);
+        if (clearBaseline) {
+          nuxt.hook('close', clearBaseline);
+          setupPrerenderHighlight(nuxt);
+        }
+        process.env.DUXT_DEPLOY_SITEMAP_TIMESTAMP = new Date(
+          workerSourceTimestamp(join(siteDir, '../..')) * 1000
+        ).toISOString();
       }
-      process.env.DUXT_DEPLOY_SITEMAP_TIMESTAMP = new Date(
-        workerSourceTimestamp(join(siteDir, '../..')) * 1000
-      ).toISOString();
       nuxt.hooks.beforeEach(({ name }) => {
         if (name !== 'modules:done') return;
         if (determinismRoutes) sampleWorkerDocs(nuxt, determinismRoutes);
-        const sourceTime = timeWorkerSources(nuxt);
+        const sourceTime = prepareBuildSources(nuxt);
         // Register after Content so failed preparations retain their error.
         nuxt.hooks.hookOnce('modules:done', () => {
           console.log(`Remote Content source preparation: ${sourceTime()}ms`);
+          if (!cloudflare) return;
           workerBuildDate = setWorkerBuildId(
             nuxt,
             baseline

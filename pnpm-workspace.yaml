@@ -35,6 +35,7 @@ nodeLinker: isolated
 packages:
   - packages/*
   - apps/*
+  - apps/www/showcase
 
 # The layer's dependencies, hoisted to the workspace root so apps/www resolves
 # them exactly as it did while the root WAS the layer. The site builds the

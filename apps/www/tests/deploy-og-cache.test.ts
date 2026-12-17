@@ -123,3 +123,64 @@ it('leaves one current row in the witness for each image the site holds', () => 
     rmSync(root, { force: true, recursive: true });
   }
 });
+
+it('transfers shared image bytes once and rejects a different assembled image', () => {
+  const root = mkdtempSync(join(tmpdir(), 'deploy-og-shard-'));
+  try {
+    const output = join(root, '.output/public');
+    const cache = join(root, '.cache/og-image');
+    const stage = join(root, 'staged');
+    const witness = join(root, 'witness.jsonl');
+    const first = {
+      key: 'aaaaaaaaaaaaaaaa.png',
+      path: '/_og/s/o_1111111111111111.png',
+      createdAt: 1_000_000_000_000,
+      expiresAt: 4_000_000_000_000
+    };
+    const second = {
+      ...first,
+      key: 'bbbbbbbbbbbbbbbb.png',
+      path: '/_og/s/o_2222222222222222.png'
+    };
+    const bytes = Buffer.from([255, 0, 1, 2]);
+    const original = JSON.stringify({
+      data: bytes.toString('base64'),
+      expiresAt: first.expiresAt,
+      createdAt: first.createdAt
+    });
+    mkdirSync(join(output, '_og/s'), { recursive: true });
+    mkdirSync(cache, { recursive: true });
+    writeFileSync(join(cache, '.duxt-fingerprint'), 'renderer');
+    writeFileSync(join(cache, first.key), original);
+    writeFileSync(join(cache, second.key), 'other format');
+    writeFileSync(join(output, first.path), bytes);
+    writeFileSync(join(output, second.path), 'another image');
+    const rows = [first, second]
+      .map((entry) => JSON.stringify(entry) + '\n')
+      .join('');
+    writeFileSync(witness, rows);
+    execFileSync(process.execPath, [script, root, witness, output, stage]);
+    expect(readdirSync(stage).sort()).toEqual([
+      '.duxt-fingerprint',
+      second.key,
+      'witness.jsonl'
+    ]);
+    expect(readFileSync(join(stage, second.key), 'utf8')).toBe('other format');
+
+    const compact = join(stage, 'witness.jsonl');
+    const assemble = () =>
+      execFileSync(process.execPath, [script, root, compact], {
+        stdio: 'pipe'
+      });
+    writeFileSync(join(cache, first.key), 'stale restore');
+    writeFileSync(join(output, first.path), 'modified');
+    expect(assemble).toThrow(/digest mismatch/);
+    expect(readFileSync(join(cache, first.key), 'utf8')).toBe('stale restore');
+    writeFileSync(join(output, first.path), bytes);
+    assemble();
+    expect(readFileSync(join(cache, first.key), 'utf8')).toBe(original);
+    expect(readFileSync(compact, 'utf8')).toBe(rows);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
