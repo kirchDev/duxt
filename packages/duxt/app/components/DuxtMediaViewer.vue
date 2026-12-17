@@ -265,107 +265,119 @@ const media = computed(() => ({
 </script>
 
 <template>
-  <UiDialog v-model:open="open">
-    <!-- The whole viewport, transparent over the overlay: the blur is what
-         separates the picture from the page, not a border.
-
-         THE DARKENING AND THE BLUR BELONG TO THE OVERLAY, not to this box.
-         The content scales in from 95%, so a surface painted here reached
-         the viewport's edges only once that animation ended — and for 200ms
-         the page's text showed unblurred along the bottom. The overlay only
-         fades, so it covers the whole screen from the first frame. -->
-    <UiDialogContent
-      :show-close-button="false"
-      :aria-describedby="undefined"
-      overlay-class="bg-neutral-950/90 backdrop-blur-md"
-      class="inset-0 grid h-dvh w-screen max-w-none translate-none grid-rows-[auto_minmax(0,1fr)_auto] gap-0 rounded-none border-0 bg-transparent p-0 shadow-none sm:max-w-none"
-      @click.self="open = false"
-      @keydown="onKeydown"
-    >
-      <div
-        class="flex items-center justify-end gap-2 p-3 sm:p-4"
-        @click.self="open = false"
-      >
+  <DuxtDialogDrawer
+    v-model:open="open"
+    breakpoint="(min-width: 768px)"
+    :title="props.title"
+    :aria-describedby="undefined"
+    overlay-class="bg-neutral-950/90 backdrop-blur-md"
+    content-class="inset-0 h-dvh w-screen translate-none rounded-none border-0 bg-transparent p-0 sm:max-w-none"
+    class="duxt-media-viewer flex max-w-none flex-col gap-0 shadow-none"
+    @click.self="open = false"
+    @keydown="onKeydown"
+  >
+    <template #content="{ title, close }">
+      <div class="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)_auto]">
         <div
-          class="flex items-center gap-0.5 rounded-full bg-white/10 p-0.5 ring-1 ring-white/15"
+          class="flex items-center justify-end gap-2 p-3 sm:p-4"
+          @click.self="open = false"
         >
-          <button
-            type="button"
-            :aria-label="t('duxt.page.image.zoomOut')"
-            :disabled="!zoomed"
-            :class="[zoomButton, 'w-8']"
-            @click="stepZoom(-1)"
+          <div
+            class="flex items-center gap-0.5 rounded-full bg-white/10 p-0.5 ring-1 ring-white/15"
           >
-            <Icon name="lucide:minus" class="size-4" />
-          </button>
-          <button
-            type="button"
-            :aria-label="t('duxt.page.image.resetZoom')"
-            :disabled="!zoomed"
-            :class="[
-              zoomButton,
-              'min-w-14 px-2 text-xs font-medium tabular-nums'
-            ]"
-            @click="resetZoom"
+            <button
+              type="button"
+              :aria-label="t('duxt.page.image.zoomOut')"
+              :disabled="!zoomed"
+              :class="[zoomButton, 'w-8']"
+              @click="stepZoom(-1)"
+            >
+              <Icon name="lucide:minus" class="size-4" />
+            </button>
+            <button
+              type="button"
+              :aria-label="t('duxt.page.image.resetZoom')"
+              :disabled="!zoomed"
+              :class="[
+                zoomButton,
+                'min-w-14 px-2 text-xs font-medium tabular-nums'
+              ]"
+              @click="resetZoom"
+            >
+              {{ Math.round(scale * 100) }}%
+            </button>
+            <button
+              type="button"
+              :aria-label="t('duxt.page.image.zoomIn')"
+              :disabled="scale >= MAX_SCALE"
+              :class="[zoomButton, 'w-8']"
+              @click="stepZoom(1)"
+            >
+              <Icon name="lucide:plus" class="size-4" />
+            </button>
+          </div>
+          <a
+            v-if="props.original"
+            :href="props.original"
+            target="_blank"
+            rel="noopener"
+            :aria-label="t('duxt.page.image.original')"
+            :class="viewerButton"
           >
-            {{ Math.round(scale * 100) }}%
-          </button>
-          <button
-            type="button"
-            :aria-label="t('duxt.page.image.zoomIn')"
-            :disabled="scale >= MAX_SCALE"
-            :class="[zoomButton, 'w-8']"
-            @click="stepZoom(1)"
+            <Icon name="lucide:external-link" class="size-4" />
+          </a>
+          <component
+            :is="close"
+            data-slot="dialog-close"
+            :aria-label="t('duxt.page.image.close')"
+            :class="viewerButton"
           >
-            <Icon name="lucide:plus" class="size-4" />
-          </button>
+            <Icon name="lucide:x" class="size-4" />
+          </component>
         </div>
-        <a
-          v-if="props.original"
-          :href="props.original"
-          target="_blank"
-          rel="noopener"
-          :aria-label="t('duxt.page.image.original')"
-          :class="viewerButton"
-        >
-          <Icon name="lucide:external-link" class="size-4" />
-        </a>
-        <UiDialogClose
-          :aria-label="t('duxt.page.image.close')"
-          :class="viewerButton"
-        >
-          <Icon name="lucide:x" class="size-4" />
-        </UiDialogClose>
-      </div>
 
-      <!-- `m-auto` centres the media; `touch-none` hands pinches and drags to
-           the handlers instead of scrolling or zooming the page underneath.
-           A size container, so media without an intrinsic size — a diagram —
-           can fit itself with `cqw`/`cqh`. -->
-      <div
-        ref="stage"
-        class="flex [container-type:size] min-h-0 touch-none overflow-hidden px-3 sm:px-8"
-        @click.self="onStageClick"
-        @wheel.prevent="onWheel"
-        @pointerdown="onPointerDown"
-        @pointermove="onPointerMove"
-        @pointerup="onPointerUp"
-        @pointercancel="onPointerUp"
-      >
-        <slot :media="media" :zoomed="zoomed" />
-      </div>
-
-      <div class="px-4 py-3 sm:py-4" @click.self="open = false">
-        <UiDialogTitle
-          :class="
-            props.described
-              ? 'mx-auto max-w-prose text-center text-sm text-balance text-white/80'
-              : 'sr-only'
-          "
+        <!-- `m-auto` centres the media; `touch-none` hands pinches and drags to
+             the handlers instead of scrolling or zooming the page underneath.
+             A size container, so media without an intrinsic size — a diagram —
+             can fit itself with `cqw`/`cqh`. -->
+        <div
+          ref="stage"
+          class="flex [container-type:size] min-h-0 touch-none overflow-hidden px-3 sm:px-8"
+          @click.self="onStageClick"
+          @wheel.prevent="onWheel"
+          @pointerdown.stop="onPointerDown"
+          @pointermove="onPointerMove"
+          @pointerup="onPointerUp"
+          @pointercancel="onPointerUp"
         >
-          {{ props.title }}
-        </UiDialogTitle>
+          <slot :media="media" :zoomed="zoomed" />
+        </div>
+
+        <div class="px-4 py-3 sm:py-4" @click.self="open = false">
+          <component
+            :is="title"
+            :class="
+              props.described
+                ? 'mx-auto max-w-prose text-center text-sm text-balance text-white/80'
+                : 'sr-only'
+            "
+          >
+            {{ props.title }}
+          </component>
+        </div>
       </div>
-    </UiDialogContent>
-  </UiDialog>
+    </template>
+  </DuxtDialogDrawer>
 </template>
+
+<style>
+.duxt-media-viewer[data-vaul-drawer] {
+  height: 85dvh;
+  background: var(--color-neutral-950);
+  color: white;
+}
+
+.duxt-media-viewer [data-slot='drawer-handle'] {
+  background: rgb(255 255 255 / 25%);
+}
+</style>
