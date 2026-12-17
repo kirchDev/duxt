@@ -118,12 +118,8 @@ const demoRoutes = [
   // download and an outbound link — that no other page on this list has.
   '/bruno',
   '/bruno/consignments/create-a-consignment',
-  // THE ONLY PAGE THAT RENDERS AN IMAGE. Every `![…]` in the component
-  // reference sits inside a fenced code block, so without this route the gate
-  // never reaches `ProseImg` at all — and what it draws is a `<button>` around
-  // an image with a decorative indicator inside it, which is precisely the
-  // shape axe has an opinion about: the button's name, the image's
-  // alternative, and whether the indicator is hidden from the tree.
+  // The Markdown image fixture covers the rendered image alternatives in SSR.
+  // check:images checks the named zoom control after the image has loaded.
   '/docs/images',
   '/docs/wiki-foundations',
   ...WIKI_DEMO_SHOWCASE_ROUTES
