@@ -132,8 +132,11 @@ const files = computed(() =>
            just clicked moved up under their cursor. The prose beside it stays
            centred, which is what the row's `items-center` does. -->
       <div
-        class="min-w-0 lg:self-start"
-        :class="reversed && !showcase.full ? 'lg:order-1' : ''"
+        class="min-w-0"
+        :class="{
+          'lg:self-start': !showcase.full,
+          'lg:order-1': reversed && !showcase.full
+        }"
       >
         <DuxtLiveWindow
           v-if="demo.type === 'frame'"
