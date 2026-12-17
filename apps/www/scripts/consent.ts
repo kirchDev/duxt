@@ -212,9 +212,7 @@ export async function checkConsent(browser: Browser, origin: string) {
   const guide = landing.locator('[aria-labelledby="duxt-demo"] iframe');
   await guide.scrollIntoViewIfNeeded();
   await guide.contentFrame().locator('main h1').waitFor();
-  const frameGuide = landing
-    .frames()
-    .find((frame) => frame.url() === origin + INSTALLATION);
+  const frameGuide = await (await guide.elementHandle()).contentFrame();
   assert.ok(frameGuide);
   await frameGuide.goto(origin + ANALYTICS);
   await hydrated(frameGuide);
