@@ -5,6 +5,7 @@ import echo from '#build/duxt-landing-echo';
 defineProps<{
   showcase: DuxtResolved<DuxtShowcase>;
   reversed: boolean;
+  splitTabs?: number;
   headingId: string;
 }>();
 
@@ -30,6 +31,7 @@ const servers = [{ url: new URL('/api/landing', origin).href }];
     :security-schemes="echo.securitySchemes"
     :servers="servers"
     :reverse="reversed"
+    :split-tabs="splitTabs"
     layout="split"
   >
     <template #beside-form>

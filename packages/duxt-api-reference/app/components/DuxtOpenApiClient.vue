@@ -66,11 +66,33 @@ const props = defineProps<{
    * it.
    */
   reverse?: boolean;
+  /** In a landing tab group, the two rows share this client and its edits. */
+  splitTabs?: number;
 }>();
 
 const split = computed(() => props.layout === 'split');
 const drawer = computed(() => props.layout === 'drawer');
 const columns = computed(() => props.layout === 'columns');
+
+// Keep both rows mounted in one grid cell so the request, response and
+// generated samples survive a tab change without moving the next band.
+const rowComponent = computed(() =>
+  props.splitTabs === undefined ? 'div' : TabsContent
+);
+function rowProps(offset: number) {
+  const layout = split.value
+    ? 'grid items-center gap-8 lg:grid-cols-2 lg:gap-16'
+    : 'contents';
+  if (props.splitTabs === undefined) return { class: layout };
+  return {
+    class: [
+      layout,
+      'col-start-1 row-start-1 min-w-0 data-[state=inactive]:invisible'
+    ],
+    value: props.splitTabs + offset,
+    forceMount: true
+  };
+}
 
 const id = useId();
 const { t } = useI18n();
@@ -818,13 +840,15 @@ function gridColumns(element: HTMLElement): number {
        as one band with a gap in it rather than as the two sections they are. -->
   <div
     :class="
-      split
-        ? 'space-y-24 sm:space-y-32'
-        : drawer
-          ? 'flex min-h-0 flex-1 flex-col'
-          : columns
-            ? 'grid items-start gap-6 lg:grid-cols-2'
-            : 'rounded-lg border'
+      splitTabs !== undefined
+        ? 'grid grid-cols-1 items-start'
+        : split
+          ? 'space-y-24 sm:space-y-32'
+          : drawer
+            ? 'flex min-h-0 flex-1 flex-col'
+            : columns
+              ? 'grid items-start gap-6 lg:grid-cols-2'
+              : 'rounded-lg border'
     "
   >
     <!-- The drawer's tabs. Hand-rolled rather than `ui/tabs`: the panes are
@@ -856,11 +880,7 @@ function gridColumns(element: HTMLElement): number {
       </button>
     </div>
 
-    <div
-      :class="
-        split ? 'grid items-center gap-8 lg:grid-cols-2 lg:gap-16' : 'contents'
-      "
-    >
+    <component :is="rowComponent" v-bind="rowProps(0)">
       <div
         v-if="split"
         ref="formProse"
@@ -1366,7 +1386,7 @@ function gridColumns(element: HTMLElement): number {
           </div>
         </div>
       </div>
-    </div>
+    </component>
 
     <!-- the same request, as something to paste elsewhere -->
     <!-- ONE CARD, tabs and code together, exactly as `::preview` and the
@@ -1380,11 +1400,7 @@ function gridColumns(element: HTMLElement): number {
          sizes to its card again — and the card's height is ANIMATED rather than
          switched, so the sections below slide rather than jump. See
          `measureSample` for why that needs JavaScript. -->
-    <div
-      :class="
-        split ? 'grid items-center gap-8 lg:grid-cols-2 lg:gap-16' : 'contents'
-      "
-    >
+    <component :is="rowComponent" v-bind="rowProps(1)">
       <div
         v-if="split"
         ref="sampleProse"
@@ -1594,7 +1610,7 @@ function gridColumns(element: HTMLElement): number {
           </div>
         </div>
       </div>
-    </div>
+    </component>
 
     <!-- The drawer's footer: what the request is doing, and the buttons, on
          every pane. `form` ties the send button to the form in the Request

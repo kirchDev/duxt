@@ -11,7 +11,7 @@ import DuxtLandingPage from '@duxt/pages/index.vue';
         :heading-id="headingId"
       />
     </template>
-    <template #operation="{ showcase, reversed, headingId }">
+    <template #operation="{ showcase, reversed, headingId, splitTabs }">
       <LandingApi
         v-if="
           showcase.demo.type === 'operation' &&
@@ -19,12 +19,14 @@ import DuxtLandingPage from '@duxt/pages/index.vue';
         "
         :showcase="showcase"
         :reversed="reversed"
+        :split-tabs="splitTabs"
         :heading-id="headingId"
       />
       <DuxtOperationDemo
         v-else
         :showcase="showcase"
         :reversed="reversed"
+        :split-tabs="splitTabs"
         :heading-id="headingId"
       />
     </template>

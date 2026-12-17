@@ -628,6 +628,7 @@ export default defineAppConfig({
 
       showcase: [
         {
+          afterFeatures: true,
           badge: menuText(
             'Setup',
             'Einrichtung',
@@ -719,6 +720,7 @@ export default defineAppConfig({
           }
         },
         {
+          afterFeatures: true,
           badge: menuText('Sources', 'Quellen', 'Fuentes', 'Sources', 'Fontes'),
           icon: 'lucide:git-branch',
           title: menuText(
@@ -780,331 +782,7 @@ export default defineAppConfig({
           demo: { type: 'component', name: 'LandingVersions' }
         },
         {
-          badge: menuText(
-            'Generated reference',
-            'Generierte Referenz',
-            'Referencia generada',
-            'Référence générée',
-            'Referência gerada'
-          ),
-          icon: 'lucide:plug',
-          title: menuText(
-            'Reference from the artefacts you already ship',
-            'Referenz aus den Artefakten, die du schon auslieferst',
-            'Referencia desde los artefactos que ya publicas',
-            'Une référence depuis les artefacts que vous livrez déjà',
-            'Referência a partir dos artefactos que já publicas'
-          ),
-          description: menuText(
-            'Add the API reference or Terraform layer to publish your existing files alongside your guides. Readers can search and switch versions across both.',
-            'Mit dem API-Referenz- oder Terraform-Layer veröffentlichst du vorhandene Dateien neben deinen Anleitungen. Suche und Versionswechsel funktionieren in beiden Bereichen.',
-            'Añade la capa de referencia de API o la de Terraform para publicar los archivos junto a tus guías. La búsqueda y el cambio de versión funcionan en ambos casos.',
-            'Ajoutez la couche de référence API ou celle de Terraform pour publier vos fichiers à côté des guides. La recherche et le sélecteur de version couvrent les deux.',
-            'Adiciona a camada de referência da API ou a do Terraform para publicar os ficheiros junto dos guias. A pesquisa e a mudança de versão funcionam em ambos.'
-          ),
-          action: {
-            label: menuText(
-              'How generated reference works',
-              'So funktioniert generierte Referenz',
-              'Cómo funciona la referencia generada',
-              'Comment fonctionne la référence générée',
-              'Como funciona a referência gerada'
-            ),
-            to: '/content-types/section-types'
-          },
-          bullets: [
-            {
-              icon: 'lucide:braces',
-              label: menuText(
-                'OpenAPI supplies operations, schemas, examples and security models.',
-                'OpenAPI liefert Operationen, Schemas, Beispiele und Security-Modelle.',
-                'OpenAPI aporta operaciones, schemas, ejemplos y modelos de seguridad.',
-                'OpenAPI fournit opérations, schémas, exemples et modèles de sécurité.',
-                'O OpenAPI fornece operações, schemas, exemplos e modelos de segurança.'
-              )
-            },
-            {
-              icon: 'lucide:folder-tree',
-              label: menuText(
-                'Bruno preserves request folders, docs and variables, and offers a redacted download.',
-                'Bruno erhält Request-Ordner, Doku und Variablen und bietet einen bereinigten Download.',
-                'Bruno conserva carpetas, documentación y variables y ofrece una descarga depurada.',
-                'Bruno conserve dossiers, documentation et variables, avec un téléchargement expurgé.',
-                'O Bruno preserva pastas, documentação e variáveis e oferece um download expurgado.'
-              )
-            },
-            {
-              icon: 'lucide:file-code-2',
-              label: menuText(
-                'tfplugindocs keeps provider categories and headings instead of flattening its Markdown tree.',
-                'tfplugindocs behält Provider-Kategorien und Überschriften, statt den Markdown-Baum zu glätten.',
-                'tfplugindocs conserva categorías y encabezados del provider sin aplanar el árbol Markdown.',
-                'tfplugindocs conserve catégories et titres du provider sans aplatir l’arbre Markdown.',
-                'O tfplugindocs conserva categorias e títulos do provider sem achatar a árvore Markdown.'
-              )
-            }
-          ],
-          demo: {
-            type: 'code',
-            files: [
-              {
-                name: 'openapi.yaml',
-                language: 'yaml',
-                code: `openapi: 3.1.0
-info:
-  title: Acme API
-  version: 2.4.0
-paths:
-  /widgets:
-    get:
-      operationId: listWidgets
-      responses:
-        '200':
-          description: A list of widgets
-`
-              },
-              {
-                name: 'list-widgets.bru',
-                language: 'text',
-                code: `meta {
-  name: List widgets
-  type: http
-  seq: 1
-}
-
-get {
-  url: {{baseUrl}}/widgets
-  body: none
-  auth: inherit
-}
-`
-              },
-              {
-                name: 'docs/resources/widget.md',
-                language: 'markdown',
-                code: `---
-page_title: acme_widget Resource
-subcategory: Widgets
----
-
-# acme_widget (Resource)
-
-Creates and manages an Acme widget.
-`
-              }
-            ]
-          }
-        },
-        {
-          badge: menuText(
-            'Try it',
-            'Ausprobieren',
-            'Pruébalo',
-            'Essayer',
-            'Experimentar'
-          ),
-          icon: 'lucide:send',
-          title: menuText(
-            'A client that sends the real request',
-            'Ein Client, der den echten Request schickt',
-            'Un cliente que envía la petición real',
-            'Un client qui envoie la vraie requête',
-            'Um cliente que envia o pedido real'
-          ),
-          description: menuText(
-            'Try the client that comes with each OpenAPI operation. Change the reference or shipping method and send the request to the echo endpoint on this site.',
-            'Probiere den Client aus, den jede OpenAPI-Operation mitbringt. Ändere Referenz oder Versandart und schicke die Anfrage an den Echo-Endpunkt dieser Website.',
-            'Prueba el cliente de cada operación OpenAPI. Cambia la referencia o el método de envío y envía la petición al servicio de eco de este sitio.',
-            'Essayez le client fourni pour chaque opération OpenAPI. Modifiez la référence ou le mode de transport et envoyez la requête au service d’écho de ce site.',
-            'Experimenta o cliente de cada operação OpenAPI. Altera a referência ou o modo de transporte e envia o pedido ao serviço de eco deste site.'
-          ),
-          action: {
-            label: menuText(
-              'Open the echo reference',
-              'Echo-Referenz öffnen',
-              'Abre la referencia de eco',
-              'Ouvrir la référence de l’écho',
-              'Abre a referência de eco'
-            ),
-            to: 'https://demo.duxt.page/openapi/demo/echoconsignment',
-            external: true
-          },
-          bullets: [
-            {
-              icon: 'lucide:braces',
-              label: menuText(
-                'Edit the form or switch to the JSON body.',
-                'Bearbeite das Formular oder wechsle zur JSON-Ansicht.',
-                'Edita el formulario o cambia al cuerpo JSON.',
-                'Modifiez le formulaire ou passez au corps JSON.',
-                'Edita o formulário ou muda para o corpo JSON.'
-              )
-            },
-            {
-              icon: 'lucide:key-round',
-              label: menuText(
-                'Use the sample token. The browser sends it directly to the chosen server.',
-                'Nutze das Beispiel-Token. Der Browser sendet es direkt an den gewählten Server.',
-                'Usa el token de ejemplo. El navegador lo envía directamente al servidor elegido.',
-                'Utilisez le jeton d’exemple. Le navigateur l’envoie directement au serveur choisi.',
-                'Usa o token de exemplo. O navegador envia-o diretamente ao servidor escolhido.'
-              )
-            },
-            {
-              icon: 'lucide:send',
-              label: menuText(
-                'The echo returns your values with an ID and a timestamp.',
-                'Die Antwort enthält deine Eingaben mit ID und Zeitstempel.',
-                'La respuesta devuelve tus datos con un identificador y una marca de tiempo.',
-                'La réponse reprend vos valeurs avec un identifiant et un horodatage.',
-                'A resposta devolve os teus dados com um identificador e uma marca de tempo.'
-              )
-            }
-          ],
-          full: true,
-          demo: {
-            type: 'operation',
-            to: '/demo/openapi/demo/echoconsignment',
-            samples: {
-              badge: menuText(
-                'In your stack',
-                'In deinem Stack',
-                'En tu stack',
-                'Dans votre stack',
-                'Na tua stack'
-              ),
-              icon: 'lucide:terminal',
-              title: menuText(
-                'The same request, in your own language',
-                'Derselbe Request, in deiner Sprache',
-                'La misma petición, en tu propio lenguaje',
-                'La même requête, dans votre langage',
-                'O mesmo pedido, na tua linguagem'
-              ),
-              description: menuText(
-                'Choose a language or client to copy the request. The sample updates as you edit the token or request body.',
-                'Wähle eine Sprache oder einen Client, um den Request zu kopieren. Änderungen am Token oder am Request-Body erscheinen direkt im Beispiel.',
-                'Elige un lenguaje o cliente para copiar la petición. El ejemplo se actualiza al editar el token o el cuerpo de la petición.',
-                'Choisissez un langage ou un client pour copier la requête. L’exemple se met à jour lorsque vous modifiez le jeton ou le corps de la requête.',
-                'Escolhe uma linguagem ou um cliente para copiar o pedido. O exemplo é atualizado quando alteras o token ou o corpo do pedido.'
-              ),
-              action: {
-                label: menuText(
-                  'Request samples',
-                  'Request-Beispiele',
-                  'Ejemplos de petición',
-                  'Exemples de requête',
-                  'Exemplos de pedido'
-                ),
-                to: '/content-types/openapi',
-                // The default edition comes from a release tag. Each translation
-                // has its own heading ID, including both Portuguese locales.
-                anchor: menuText(
-                  'choose-the-request-samples',
-                  'die-request-beispiele-wählen',
-                  'elegir-los-ejemplos-de-petición',
-                  'choisir-les-exemples-de-requête',
-                  'escolher-os-exemplos-de-pedido'
-                )
-              },
-              bullets: [
-                {
-                  icon: 'lucide:refresh-cw',
-                  label: menuText(
-                    'Switch from cURL to Python without retyping the request.',
-                    'Wechsle von cURL zu Python, ohne die Anfrage neu einzugeben.',
-                    'Pasa de cURL a Python sin volver a escribir la petición.',
-                    'Passez de cURL à Python sans ressaisir la requête.',
-                    'Muda de cURL para Python sem voltar a escrever o pedido.'
-                  )
-                },
-                {
-                  icon: 'lucide:list-plus',
-                  label: menuText(
-                    'Choose the samples you offer or add your own with requestSamples.',
-                    'Wähle die Beispiele aus oder ergänze eigene mit requestSamples.',
-                    'Elige los ejemplos que ofreces o añade los tuyos con requestSamples.',
-                    'Choisissez les exemples proposés ou ajoutez les vôtres avec requestSamples.',
-                    'Escolhe os exemplos que ofereces ou adiciona os teus com requestSamples.'
-                  )
-                }
-              ]
-            }
-          }
-        },
-        {
-          badge: menuText(
-            'Machine readers',
-            'Maschinenleser',
-            'Lectores automáticos',
-            'Lecteurs machine',
-            'Leitores automáticos'
-          ),
-          icon: 'lucide:bot',
-          title: menuText(
-            'Written for the model reading it too',
-            'Auch für das Modell geschrieben, das mitliest',
-            'Escrita también para el modelo que la lee',
-            'Écrite aussi pour le modèle qui la lit',
-            'Escrita também para o modelo que a lê'
-          ),
-          description: menuText(
-            'Give models an index at llms.txt, the default-version corpus at llms-full.txt, and Markdown for each page. The MCP route exposes list_pages, list_versions, read_page and search_docs.',
-            'Modelle bekommen einen Index unter llms.txt, die Inhalte der Standardversionen unter llms-full.txt und jede Seite als Markdown. Die MCP-Route bietet list_pages, list_versions, read_page und search_docs.',
-            'Ofrece a los modelos un índice en llms.txt, el contenido de las versiones predeterminadas en llms-full.txt y cada página en Markdown. La ruta MCP ofrece list_pages, list_versions, read_page y search_docs.',
-            'Les modèles disposent d’un index dans llms.txt, du corpus des versions par défaut dans llms-full.txt et de chaque page en Markdown. La route MCP expose list_pages, list_versions, read_page et search_docs.',
-            'Dá aos modelos um índice em llms.txt, o corpus das versões predefinidas em llms-full.txt e cada página em Markdown. A rota MCP disponibiliza list_pages, list_versions, read_page e search_docs.'
-          ),
-          action: {
-            label: menuText(
-              'Machine-readable docs',
-              'Maschinenlesbare Doku',
-              'Documentación legible por máquinas',
-              'Documentation lisible par les machines',
-              'Documentação legível por máquinas'
-            ),
-            to: '/discovery/ai'
-          },
-          bullets: [
-            {
-              icon: 'lucide:file-text',
-              label: menuText(
-                'Export the text files alongside the HTML pages.',
-                'Exportiere die Textdateien zusammen mit den HTML-Seiten.',
-                'Exporta los archivos de texto junto con las páginas HTML.',
-                'Exportez les fichiers texte avec les pages HTML.',
-                'Exporta os ficheiros de texto com as páginas HTML.'
-              )
-            },
-            {
-              icon: 'lucide:clipboard-copy',
-              label: menuText(
-                'Copy a page as Markdown or open it in an assistant.',
-                'Kopiere eine Seite als Markdown oder öffne sie in einem Assistenten.',
-                'Copia una página como Markdown o ábrela en un asistente.',
-                'Copiez une page en Markdown ou ouvrez-la dans un assistant.',
-                'Copia uma página em Markdown ou abre-a num assistente.'
-              )
-            },
-            {
-              icon: 'lucide:plug-zap',
-              label: menuText(
-                'Connect an MCP client to /mcp to search the published versions.',
-                'Verbinde einen MCP-Client mit /mcp, um die veröffentlichten Versionen zu durchsuchen.',
-                'Conecta un cliente MCP a /mcp para buscar en las versiones publicadas.',
-                'Connectez un client MCP à /mcp pour rechercher dans les versions publiées.',
-                'Liga um cliente MCP a /mcp para pesquisar nas versões publicadas.'
-              )
-            }
-          ],
-          demo: {
-            type: 'frame',
-            to: '/llms.txt',
-            height: '28rem',
-            skeleton: 'text'
-          }
-        },
-        {
+          afterFeatures: true,
           badge: menuText(
             'Writing pages',
             'Seiten schreiben',
@@ -1242,6 +920,7 @@ Creates and manages an Acme widget.
           }
         },
         {
+          afterFeatures: true,
           badge: menuText(
             'Deploy and checks',
             'Veröffentlichen und prüfen',
@@ -1332,6 +1011,358 @@ node .output/server/index.mjs`
           }
         },
         {
+          afterFeatures: true,
+          tabGroup: {
+            title: {
+              'en-GB': 'API reference in action',
+              'de-DE': 'Referenz, die mitarbeitet',
+              'es-ES': 'Una referencia para trabajar con tu API',
+              'fr-FR': 'De la référence au premier appel',
+              'pt-PT': 'Da referência ao primeiro pedido',
+              'pt-BR': 'Da referência à primeira requisição'
+            },
+            description: {
+              'en-GB':
+                'Explore the generated reference, send requests from the built-in client and get code samples in your language. There are files for AI models too.',
+              'de-DE':
+                'Generierte Referenz, ein echter Client, Beispiele in deiner Sprache und Dateien für Modelle.',
+              'es-ES':
+                'Consulta la referencia generada, envía peticiones desde el cliente y copia ejemplos en tu lenguaje. También hay archivos para modelos de lenguaje.',
+              'fr-FR':
+                'Parcourez la référence générée, testez une requête avec le client intégré et copiez le code dans votre langage. Des fichiers sont aussi prévus pour les modèles de langage.',
+              'pt-PT':
+                'Consulta a referência gerada, envia pedidos pelo cliente integrado e copia exemplos na tua linguagem. Há também ficheiros para modelos de linguagem.',
+              'pt-BR':
+                'Consulte a referência gerada, envie requisições pelo cliente integrado e copie exemplos na sua linguagem. Há também arquivos para modelos de linguagem.'
+            }
+          },
+          badge: menuText(
+            'Generated reference',
+            'Generierte Referenz',
+            'Referencia generada',
+            'Référence générée',
+            'Referência gerada'
+          ),
+          icon: 'lucide:plug',
+          title: menuText(
+            'Reference from the artefacts you already ship',
+            'Referenz aus den Artefakten, die du schon auslieferst',
+            'Referencia desde los artefactos que ya publicas',
+            'Une référence depuis les artefacts que vous livrez déjà',
+            'Referência a partir dos artefactos que já publicas'
+          ),
+          description: menuText(
+            'Add the API reference or Terraform layer to publish your existing files alongside your guides. Readers can search and switch versions across both.',
+            'Mit dem API-Referenz- oder Terraform-Layer veröffentlichst du vorhandene Dateien neben deinen Anleitungen. Suche und Versionswechsel funktionieren in beiden Bereichen.',
+            'Añade la capa de referencia de API o la de Terraform para publicar los archivos junto a tus guías. La búsqueda y el cambio de versión funcionan en ambos casos.',
+            'Ajoutez la couche de référence API ou celle de Terraform pour publier vos fichiers à côté des guides. La recherche et le sélecteur de version couvrent les deux.',
+            'Adiciona a camada de referência da API ou a do Terraform para publicar os ficheiros junto dos guias. A pesquisa e a mudança de versão funcionam em ambos.'
+          ),
+          action: {
+            label: menuText(
+              'How generated reference works',
+              'So funktioniert generierte Referenz',
+              'Cómo funciona la referencia generada',
+              'Comment fonctionne la référence générée',
+              'Como funciona a referência gerada'
+            ),
+            to: '/content-types/section-types'
+          },
+          bullets: [
+            {
+              icon: 'lucide:braces',
+              label: menuText(
+                'OpenAPI supplies operations, schemas, examples and security models.',
+                'OpenAPI liefert Operationen, Schemas, Beispiele und Security-Modelle.',
+                'OpenAPI aporta operaciones, schemas, ejemplos y modelos de seguridad.',
+                'OpenAPI fournit opérations, schémas, exemples et modèles de sécurité.',
+                'O OpenAPI fornece operações, schemas, exemplos e modelos de segurança.'
+              )
+            },
+            {
+              icon: 'lucide:folder-tree',
+              label: menuText(
+                'Bruno preserves request folders, docs and variables, and offers a redacted download.',
+                'Bruno erhält Request-Ordner, Doku und Variablen und bietet einen bereinigten Download.',
+                'Bruno conserva carpetas, documentación y variables y ofrece una descarga depurada.',
+                'Bruno conserve dossiers, documentation et variables, avec un téléchargement expurgé.',
+                'O Bruno preserva pastas, documentação e variáveis e oferece um download expurgado.'
+              )
+            },
+            {
+              icon: 'lucide:file-code-2',
+              label: menuText(
+                'tfplugindocs keeps provider categories and headings instead of flattening its Markdown tree.',
+                'tfplugindocs behält Provider-Kategorien und Überschriften, statt den Markdown-Baum zu glätten.',
+                'tfplugindocs conserva categorías y encabezados del provider sin aplanar el árbol Markdown.',
+                'tfplugindocs conserve catégories et titres du provider sans aplatir l’arbre Markdown.',
+                'O tfplugindocs conserva categorias e títulos do provider sem achatar a árvore Markdown.'
+              )
+            }
+          ],
+          demo: {
+            type: 'code',
+            files: [
+              {
+                name: 'openapi.yaml',
+                language: 'yaml',
+                code: `openapi: 3.1.0
+info:
+  title: Acme API
+  version: 2.4.0
+paths:
+  /widgets:
+    get:
+      operationId: listWidgets
+      responses:
+        '200':
+          description: A list of widgets
+`
+              },
+              {
+                name: 'list-widgets.bru',
+                language: 'text',
+                code: `meta {
+  name: List widgets
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/widgets
+  body: none
+  auth: inherit
+}
+`
+              },
+              {
+                name: 'docs/resources/widget.md',
+                language: 'markdown',
+                code: `---
+page_title: acme_widget Resource
+subcategory: Widgets
+---
+
+# acme_widget (Resource)
+
+Creates and manages an Acme widget.
+`
+              }
+            ]
+          }
+        },
+        {
+          tabGroup: true,
+          badge: menuText(
+            'Try it',
+            'Ausprobieren',
+            'Pruébalo',
+            'Essayer',
+            'Experimentar'
+          ),
+          icon: 'lucide:send',
+          title: menuText(
+            'A client that sends the real request',
+            'Ein Client, der den echten Request schickt',
+            'Un cliente que envía la petición real',
+            'Un client qui envoie la vraie requête',
+            'Um cliente que envia o pedido real'
+          ),
+          description: menuText(
+            'Try the client that comes with each OpenAPI operation. Change the reference or shipping method and send the request to the echo endpoint on this site.',
+            'Probiere den Client aus, den jede OpenAPI-Operation mitbringt. Ändere Referenz oder Versandart und schicke die Anfrage an den Echo-Endpunkt dieser Website.',
+            'Prueba el cliente de cada operación OpenAPI. Cambia la referencia o el método de envío y envía la petición al servicio de eco de este sitio.',
+            'Essayez le client fourni pour chaque opération OpenAPI. Modifiez la référence ou le mode de transport et envoyez la requête au service d’écho de ce site.',
+            'Experimenta o cliente de cada operação OpenAPI. Altera a referência ou o modo de transporte e envia o pedido ao serviço de eco deste site.'
+          ),
+          action: {
+            label: menuText(
+              'Open the echo reference',
+              'Echo-Referenz öffnen',
+              'Abre la referencia de eco',
+              'Ouvrir la référence de l’écho',
+              'Abre a referência de eco'
+            ),
+            to: 'https://demo.duxt.page/openapi/demo/echoconsignment',
+            external: true
+          },
+          bullets: [
+            {
+              icon: 'lucide:braces',
+              label: menuText(
+                'Edit the form or switch to the JSON body.',
+                'Bearbeite das Formular oder wechsle zur JSON-Ansicht.',
+                'Edita el formulario o cambia al cuerpo JSON.',
+                'Modifiez le formulaire ou passez au corps JSON.',
+                'Edita o formulário ou muda para o corpo JSON.'
+              )
+            },
+            {
+              icon: 'lucide:key-round',
+              label: menuText(
+                'Use the sample token. The browser sends it directly to the chosen server.',
+                'Nutze das Beispiel-Token. Der Browser sendet es direkt an den gewählten Server.',
+                'Usa el token de ejemplo. El navegador lo envía directamente al servidor elegido.',
+                'Utilisez le jeton d’exemple. Le navigateur l’envoie directement au serveur choisi.',
+                'Usa o token de exemplo. O navegador envia-o diretamente ao servidor escolhido.'
+              )
+            },
+            {
+              icon: 'lucide:send',
+              label: menuText(
+                'The echo returns your values with an ID and a timestamp.',
+                'Die Antwort enthält deine Eingaben mit ID und Zeitstempel.',
+                'La respuesta devuelve tus datos con un identificador y una marca de tiempo.',
+                'La réponse reprend vos valeurs avec un identifiant et un horodatage.',
+                'A resposta devolve os teus dados com um identificador e uma marca de tempo.'
+              )
+            }
+          ],
+          full: true,
+          demo: {
+            type: 'operation',
+            to: '/demo/openapi/demo/echoconsignment',
+            samples: {
+              badge: menuText(
+                'In your stack',
+                'In deinem Stack',
+                'En tu stack',
+                'Dans votre stack',
+                'Na tua stack'
+              ),
+              icon: 'lucide:terminal',
+              title: menuText(
+                'The same request, in your own language',
+                'Derselbe Request, in deiner Sprache',
+                'La misma petición, en tu propio lenguaje',
+                'La même requête, dans votre langage',
+                'O mesmo pedido, na tua linguagem'
+              ),
+              description: menuText(
+                'Choose a language or client to copy the request. The sample updates as you edit the token or request body.',
+                'Wähle eine Sprache oder einen Client, um den Request zu kopieren. Änderungen am Token oder am Request-Body erscheinen direkt im Beispiel.',
+                'Elige un lenguaje o cliente para copiar la petición. El ejemplo se actualiza al editar el token o el cuerpo de la petición.',
+                'Choisissez un langage ou un client pour copier la requête. L’exemple se met à jour lorsque vous modifiez le jeton ou le corps de la requête.',
+                'Escolhe uma linguagem ou um cliente para copiar o pedido. O exemplo é atualizado quando alteras o token ou o corpo do pedido.'
+              ),
+              action: {
+                label: menuText(
+                  'Request samples',
+                  'Request-Beispiele',
+                  'Ejemplos de petición',
+                  'Exemples de requête',
+                  'Exemplos de pedido'
+                ),
+                to: '/content-types/openapi',
+                // The default edition comes from a release tag. Each translation
+                // has its own heading ID, including both Portuguese locales.
+                anchor: menuText(
+                  'choose-the-request-samples',
+                  'die-request-beispiele-wählen',
+                  'elegir-los-ejemplos-de-petición',
+                  'choisir-les-exemples-de-requête',
+                  'escolher-os-exemplos-de-pedido'
+                )
+              },
+              bullets: [
+                {
+                  icon: 'lucide:refresh-cw',
+                  label: menuText(
+                    'Switch from cURL to Python without retyping the request.',
+                    'Wechsle von cURL zu Python, ohne die Anfrage neu einzugeben.',
+                    'Pasa de cURL a Python sin volver a escribir la petición.',
+                    'Passez de cURL à Python sans ressaisir la requête.',
+                    'Muda de cURL para Python sem voltar a escrever o pedido.'
+                  )
+                },
+                {
+                  icon: 'lucide:list-plus',
+                  label: menuText(
+                    'Choose the samples you offer or add your own with requestSamples.',
+                    'Wähle die Beispiele aus oder ergänze eigene mit requestSamples.',
+                    'Elige los ejemplos que ofreces o añade los tuyos con requestSamples.',
+                    'Choisissez les exemples proposés ou ajoutez les vôtres avec requestSamples.',
+                    'Escolhe os exemplos que ofereces ou adiciona os teus com requestSamples.'
+                  )
+                }
+              ]
+            }
+          }
+        },
+        {
+          tabGroup: true,
+          badge: menuText(
+            'Machine readers',
+            'Maschinenleser',
+            'Lectores automáticos',
+            'Lecteurs machine',
+            'Leitores automáticos'
+          ),
+          icon: 'lucide:bot',
+          title: menuText(
+            'Written for the model reading it too',
+            'Auch für das Modell geschrieben, das mitliest',
+            'Escrita también para el modelo que la lee',
+            'Écrite aussi pour le modèle qui la lit',
+            'Escrita também para o modelo que a lê'
+          ),
+          description: menuText(
+            'Give models an index at llms.txt, the default-version corpus at llms-full.txt, and Markdown for each page. The MCP route exposes list_pages, list_versions, read_page and search_docs.',
+            'Modelle bekommen einen Index unter llms.txt, die Inhalte der Standardversionen unter llms-full.txt und jede Seite als Markdown. Die MCP-Route bietet list_pages, list_versions, read_page und search_docs.',
+            'Ofrece a los modelos un índice en llms.txt, el contenido de las versiones predeterminadas en llms-full.txt y cada página en Markdown. La ruta MCP ofrece list_pages, list_versions, read_page y search_docs.',
+            'Les modèles disposent d’un index dans llms.txt, du corpus des versions par défaut dans llms-full.txt et de chaque page en Markdown. La route MCP expose list_pages, list_versions, read_page et search_docs.',
+            'Dá aos modelos um índice em llms.txt, o corpus das versões predefinidas em llms-full.txt e cada página em Markdown. A rota MCP disponibiliza list_pages, list_versions, read_page e search_docs.'
+          ),
+          action: {
+            label: menuText(
+              'Machine-readable docs',
+              'Maschinenlesbare Doku',
+              'Documentación legible por máquinas',
+              'Documentation lisible par les machines',
+              'Documentação legível por máquinas'
+            ),
+            to: '/discovery/ai'
+          },
+          bullets: [
+            {
+              icon: 'lucide:file-text',
+              label: menuText(
+                'Export the text files alongside the HTML pages.',
+                'Exportiere die Textdateien zusammen mit den HTML-Seiten.',
+                'Exporta los archivos de texto junto con las páginas HTML.',
+                'Exportez les fichiers texte avec les pages HTML.',
+                'Exporta os ficheiros de texto com as páginas HTML.'
+              )
+            },
+            {
+              icon: 'lucide:clipboard-copy',
+              label: menuText(
+                'Copy a page as Markdown or open it in an assistant.',
+                'Kopiere eine Seite als Markdown oder öffne sie in einem Assistenten.',
+                'Copia una página como Markdown o ábrela en un asistente.',
+                'Copiez une page en Markdown ou ouvrez-la dans un assistant.',
+                'Copia uma página em Markdown ou abre-a num assistente.'
+              )
+            },
+            {
+              icon: 'lucide:plug-zap',
+              label: menuText(
+                'Connect an MCP client to /mcp to search the published versions.',
+                'Verbinde einen MCP-Client mit /mcp, um die veröffentlichten Versionen zu durchsuchen.',
+                'Conecta un cliente MCP a /mcp para buscar en las versiones publicadas.',
+                'Connectez un client MCP à /mcp pour rechercher dans les versions publiées.',
+                'Liga um cliente MCP a /mcp para pesquisar nas versões publicadas.'
+              )
+            }
+          ],
+          demo: {
+            type: 'frame',
+            to: '/llms.txt',
+            height: '28rem',
+            skeleton: 'text'
+          }
+        },
+        {
           badge: menuText(
             'Showcase',
             'Showcase',
@@ -1389,17 +1420,17 @@ node .output/server/index.mjs`
           },
           description: {
             'en-GB':
-              'One line of config brings theme, pages and components. Override any file.',
+              'One line in nuxt.config.ts adds the theme, pages and components. To override a file, put your own at the same path.',
             'de-DE':
-              'Eine Zeile Konfiguration bringt Theme, Seiten und Komponenten. Jede Datei bleibt überschreibbar.',
+              'Eine Zeile in nuxt.config.ts bringt Theme, Seiten und Komponenten. Eine Datei ersetzt du, indem du deine eigene an denselben Pfad legst.',
             'es-ES':
-              'Una línea de configuración aporta tema, páginas y componentes: cualquier archivo se puede sobrescribir.',
+              'Con una línea en nuxt.config.ts tienes el tema, las páginas y los componentes. Para sustituir un archivo, coloca el tuyo en la misma ruta.',
             'fr-FR':
-              'Une ligne de configuration apporte thème, pages et composants, et chaque fichier reste remplaçable.',
+              'Une ligne dans nuxt.config.ts suffit pour ajouter le thème, les pages et les composants. Pour remplacer un fichier, placez le vôtre au même emplacement.',
             'pt-PT':
-              'Uma linha de configuração traz tema, páginas e componentes, e qualquer ficheiro pode ser substituído.',
+              'Uma linha em nuxt.config.ts dá-te o tema, as páginas e os componentes. Para substituíres um ficheiro, coloca o teu no mesmo caminho.',
             'pt-BR':
-              'Uma linha de configuração traz tema, páginas e componentes, e qualquer arquivo pode ser substituído.'
+              'Uma linha em nuxt.config.ts adiciona o tema, as páginas e os componentes. Para substituir um arquivo, coloque o seu no mesmo caminho.'
           },
           icon: 'lucide:package',
           to: '/getting-started/installation'
@@ -1414,15 +1445,17 @@ node .output/server/index.mjs`
           },
           description: {
             'en-GB':
-              'One declaration per source instead of one collection per version and repo.',
+              'Add each folder or repository to sources. duxt creates the collections for each version.',
             'de-DE':
-              'Eine Deklaration pro Quelle statt einer Collection pro Version und Repository.',
+              'Jeder Ordner und jedes Repository ist ein Eintrag in sources. Collections pro Version legst du nicht selbst an.',
             'es-ES':
-              'Una declaración por fuente en lugar de una colección por versión y repositorio.',
+              'Añade cada carpeta o repositorio a sources. duxt crea las colecciones de cada versión.',
             'fr-FR':
-              "Une déclaration par source au lieu d'une collection par version et par dépôt.",
+              'Ajoutez chaque dossier ou dépôt à la liste sources. duxt crée les collections de chaque version.',
             'pt-PT':
-              'Uma declaração por fonte em vez de uma coleção por versão e repositório.'
+              'Acrescenta cada pasta ou repositório à lista sources. O duxt cria as coleções de cada versão.',
+            'pt-BR':
+              'Adicione cada pasta ou repositório à lista sources. O duxt cria as coleções de cada versão.'
           },
           icon: 'lucide:git-branch',
           to: '/sources/sources'
@@ -1437,15 +1470,17 @@ node .output/server/index.mjs`
           },
           description: {
             'en-GB':
-              'Discover every release or retain one per minor or major line; the switcher keeps your page.',
+              'duxt reads the repository’s release tags and can keep one release per minor or major series. Switch versions and you stay on the same page if it exists there.',
             'de-DE':
-              'Alle Releases oder eines je Minor- oder Major-Linie entdecken; der Umschalter hält deine Seite.',
+              'duxt liest die Releases eines Repositorys und behält auf Wunsch eine Version je Minor- oder Major-Linie. Beim Wechsel bleibst du auf derselben Seite, sofern es sie dort gibt.',
             'es-ES':
-              'Descubre cada versión o conserva una por línea minor o major; el selector mantiene tu página.',
+              'duxt lee las etiquetas del repositorio y puede conservar una versión por serie menor o mayor. Al cambiar de versión, sigues en la misma página si existe en esa versión.',
             'fr-FR':
-              'Découvrez chaque version ou une par ligne mineure ou majeure ; le sélecteur garde votre page.',
+              'duxt lit les tags du dépôt et peut retenir une version par branche mineure ou majeure. Quand vous changez de version, vous restez sur la même page si elle existe.',
             'pt-PT':
-              'Descobre cada versão ou mantém uma por linha minor ou major; o seletor conserva a tua página.'
+              'O duxt lê as etiquetas do repositório e pode guardar uma versão por série minor ou major. Ao mudares de versão, ficas na mesma página se ela existir nessa versão.',
+            'pt-BR':
+              'O duxt lê as tags do repositório e pode manter uma versão por série minor ou major. Ao trocar de versão, você continua na mesma página se ela existir na versão escolhida.'
           },
           icon: 'lucide:layers',
           to: '/sources/versions'
@@ -1460,15 +1495,17 @@ node .output/server/index.mjs`
           },
           description: {
             'en-GB':
-              'Locale fallbacks, hreflang and direction-aware UI; add an RTL locale without forking the theme.',
+              'If there’s no translation, duxt shows the page in the default language. The same theme works for right-to-left languages.',
             'de-DE':
-              'Locale-Fallbacks, hreflang und richtungsbewusste UI; RTL ohne Theme-Fork ergänzen.',
+              'Fehlt eine Übersetzung, zeigt duxt die Seite in der Standardsprache. Sprachen, die von rechts nach links laufen, brauchen kein eigenes Theme.',
             'es-ES':
-              'Fallbacks de locale, hreflang e interfaz sensible a la dirección; añade RTL sin bifurcar el tema.',
+              'Si falta una traducción, duxt muestra la página en el idioma predeterminado. El mismo tema sirve para los idiomas que se escriben de derecha a izquierda.',
             'fr-FR':
-              'Fallbacks de locale, hreflang et interface sensible au sens ; ajoutez RTL sans forker le thème.',
+              'Si une traduction manque, duxt affiche la page dans la langue par défaut. Le même thème convient aux langues qui s’écrivent de droite à gauche.',
             'pt-PT':
-              'Fallbacks de locale, hreflang e interface sensível à direção; acrescenta RTL sem fork do tema.'
+              'Se faltar uma tradução, o duxt mostra a página no idioma predefinido. O mesmo tema serve para línguas que se escrevem da direita para a esquerda.',
+            'pt-BR':
+              'Se faltar uma tradução, o duxt exibe a página no idioma padrão. O mesmo tema funciona para idiomas escritos da direita para a esquerda.'
           },
           icon: 'lucide:languages',
           to: '/sources/languages'
@@ -1483,17 +1520,17 @@ node .output/server/index.mjs`
           },
           description: {
             'en-GB':
-              'Dead links, missing anchors and untranslated pages stop or surface in the build.',
+              'The build warns about broken internal links and missing anchors. It also lists pages that still need translating.',
             'de-DE':
-              'Tote Links, fehlende Anker und unübersetzte Seiten stoppen den Build oder werden darin sichtbar.',
+              'Der Build warnt vor toten internen Links und fehlenden Ankern. Er listet auch auf, welche Seiten noch nicht übersetzt sind.',
             'es-ES':
-              'Enlaces muertos, anclas ausentes y páginas sin traducir detienen la build o quedan visibles.',
+              'La compilación avisa de los enlaces internos rotos y de las anclas que faltan. También enumera las páginas pendientes de traducción.',
             'fr-FR':
-              'Liens morts, ancres absentes et pages non traduites arrêtent le build ou y sont signalés.',
+              'La compilation signale les liens internes cassés et les ancres manquantes. Elle indique aussi les pages qui restent à traduire.',
             'pt-PT':
-              'Ligações mortas, âncoras em falta e páginas por traduzir param a build ou ficam visíveis nela.',
+              'A compilação avisa-te de ligações internas quebradas e de âncoras em falta. Também lista as páginas que faltam traduzir.',
             'pt-BR':
-              'Links mortos, âncoras ausentes e páginas sem tradução param a build ou ficam visíveis nela.'
+              'O build avisa sobre links internos quebrados e âncoras ausentes. Também lista as páginas que ainda precisam de tradução.'
           },
           icon: 'lucide:shield-check',
           to: '/operations/build-checks'
@@ -1502,17 +1539,17 @@ node .output/server/index.mjs`
           title: 'shadcn-vue',
           description: {
             'en-GB':
-              'Components are copied in, not imported. Restyling one is editing a file.',
+              'The theme components are shadcn-vue files. To restyle a component, edit its file without changing the theme package.',
             'de-DE':
-              'Komponenten werden kopiert, nicht importiert. Umgestalten heißt eine Datei bearbeiten.',
+              'Die Theme-Komponenten sind shadcn-vue-Dateien. Für ein anderes Aussehen änderst du eine Datei, kein Theme-Paket.',
             'es-ES':
-              'Los componentes se copian, no se importan. Rediseñar uno es editar un archivo.',
+              'Los componentes del tema son archivos de shadcn-vue. Para cambiar el aspecto de uno, edita su archivo sin tocar el paquete del tema.',
             'fr-FR':
-              "Les composants sont copiés, pas importés. En restyler un, c'est modifier un fichier.",
+              'Les composants du thème sont des fichiers shadcn-vue. Pour changer l’aspect d’un composant, modifiez son fichier sans toucher au paquet du thème.',
             'pt-PT':
-              'Os componentes são copiados, não importados. Redesenhar um é editar um ficheiro.',
+              'Os componentes do tema são ficheiros shadcn-vue. Para mudares o aspeto de um componente, edita o respetivo ficheiro sem mexer no pacote do tema.',
             'pt-BR':
-              'Os componentes são copiados, não importados. Redesenhar um é editar um arquivo.'
+              'Os componentes do tema são arquivos do shadcn-vue. Para mudar o visual de um componente, edite o arquivo dele sem mexer no pacote do tema.'
           },
           icon: 'lucide:palette',
           to: '/customization/theme'
@@ -1527,15 +1564,17 @@ node .output/server/index.mjs`
           },
           description: {
             'en-GB':
-              'Sidebar, breadcrumbs, table of contents and previous or next links share one page tree.',
+              'The page tree supplies the sidebar, breadcrumbs and previous and next links. Page headings form the table of contents. You don’t need a separate menu file.',
             'de-DE':
-              'Sidebar, Breadcrumbs, Inhaltsverzeichnis und Vor- oder Zurück-Links teilen einen Seitenbaum.',
+              'Sidebar, Breadcrumbs und die Links zur vorigen und nächsten Seite kommen aus einem Seitenbaum. Das Inhaltsverzeichnis entsteht aus den Überschriften. Eine eigene Menüdatei brauchst du nicht.',
             'es-ES':
-              'Barra lateral, migas, índice y enlaces anterior o siguiente comparten un árbol de páginas.',
+              'Del árbol de páginas salen la barra lateral, las migas de pan y los enlaces a la página anterior y a la siguiente. Los encabezados forman el índice. No necesitas un archivo de menú.',
             'fr-FR':
-              'Barre latérale, fil d’Ariane, sommaire et liens précédent ou suivant partagent le même arbre.',
+              'L’arborescence des pages fournit la barre latérale, le fil d’Ariane et les liens vers les pages précédente et suivante. Les titres de la page forment le sommaire. Aucun fichier de menu à créer.',
             'pt-PT':
-              'Barra lateral, breadcrumbs, índice e ligações anterior ou seguinte partilham uma árvore.'
+              'A árvore de páginas define a barra lateral, o caminho de navegação e as ligações às páginas anterior e seguinte. Os títulos da página formam o índice. Não precisas de um ficheiro de menu.',
+            'pt-BR':
+              'A árvore de páginas define a barra lateral, a trilha de navegação e os links para as páginas anterior e seguinte. Os títulos da página formam o sumário. Você não precisa de um arquivo de menu separado.'
           },
           icon: 'lucide:route',
           to: '/customization/navigation'
@@ -1550,15 +1589,17 @@ node .output/server/index.mjs`
           },
           description: {
             'en-GB':
-              'llms.txt, page Markdown and four MCP tools over the same published content.',
+              'llms.txt, the Markdown for each documentation page and four MCP tools all draw on the same published content.',
             'de-DE':
-              'llms.txt, Seiten-Markdown und vier MCP-Werkzeuge über denselben Inhalt.',
+              'llms.txt, die Markdown-Fassung jeder Doku-Seite und vier MCP-Werkzeuge greifen auf dieselben veröffentlichten Inhalte zu.',
             'es-ES':
-              'llms.txt, Markdown por página y cuatro herramientas MCP sobre el mismo contenido.',
+              'llms.txt, la versión en Markdown de cada página de documentación y cuatro herramientas MCP usan el mismo contenido publicado.',
             'fr-FR':
-              'llms.txt, Markdown par page et quatre outils MCP sur le même contenu.',
+              'Le fichier llms.txt, la version Markdown de chaque page de documentation et quatre outils MCP s’appuient sur le même contenu publié.',
             'pt-PT':
-              'llms.txt, Markdown por página e quatro ferramentas MCP sobre o mesmo conteúdo.'
+              'O ficheiro llms.txt, a versão em Markdown de cada página da documentação e quatro ferramentas MCP usam o mesmo conteúdo publicado.',
+            'pt-BR':
+              'O arquivo llms.txt, a versão em Markdown de cada página da documentação e quatro ferramentas MCP usam o mesmo conteúdo publicado.'
           },
           icon: 'lucide:bot',
           to: '/discovery/ai'

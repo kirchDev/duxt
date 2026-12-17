@@ -99,29 +99,9 @@ const poster = computed(() =>
 
 const featureGridKey = Symbol('features');
 
-/**
- * The bands, each carrying the ROW it starts at rather than its own position.
- *
- * The sides alternate down the page, and a band decides its side from the
- * number it is handed. A split try-it client draws two rows inside one band, so
- * a count of bands puts every band after it back on the side the row above just
- * used — the alternation stops halfway down the page, which is exactly what it
- * did. Counting rows carries it across.
- */
-const bands = computed(() => {
-  let row = 0;
-
-  const showcase = landing.value?.showcase ?? [];
-  const before = showcase.filter((band) => !band.afterFeatures);
-  const after = showcase.filter((band) => band.afterFeatures);
-
-  return [...before, null, ...after].map((band) => {
-    if (!band) return null;
-    const index = row;
-    row += duxtShowcaseRows(band);
-    return { showcase: band, index };
-  });
-});
+const blocks = computed(() =>
+  duxtShowcaseBlocks(landing.value?.showcase ?? [])
+);
 
 useSeoMeta({
   title: duxt.title,
@@ -311,14 +291,20 @@ defineOgImage('Duxt', {
          line across the page between two halves of one argument cuts the
          argument up. -->
     <template
-      v-for="band in bands"
-      :key="band?.showcase.title ?? featureGridKey"
+      v-for="block in blocks"
+      :key="block?.bands[0]?.index ?? featureGridKey"
     >
-      <DuxtLandingShowcase
-        v-if="band"
-        :showcase="band.showcase"
-        :index="band.index"
+      <DuxtLandingTabs
+        v-if="block?.heading"
+        :heading="block.heading"
+        :bands="block.bands"
       >
+        <template v-if="$slots.operation" #operation="operation">
+          <slot name="operation" v-bind="operation" />
+        </template>
+      </DuxtLandingTabs>
+
+      <DuxtLandingShowcase v-else-if="block" v-bind="block.bands[0]!">
         <template v-if="$slots.operation" #operation="operation">
           <slot name="operation" v-bind="operation" />
         </template>

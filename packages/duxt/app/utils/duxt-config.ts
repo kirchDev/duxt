@@ -251,3 +251,44 @@ export function duxtShowcaseRows(showcase: {
 
   return layout === 'split' ? 2 : 1;
 }
+
+type Showcase = DuxtResolved<DuxtShowcase>;
+
+interface ShowcaseBlock {
+  heading?: Exclude<Showcase['tabGroup'], true>;
+  bands: { showcase: Showcase; index: number }[];
+}
+
+/** Group neighbours before moving whole blocks to either side of the grid. */
+export function duxtShowcaseBlocks(showcase: readonly Showcase[]) {
+  const blocks: ShowcaseBlock[] = [];
+  for (const band of showcase) {
+    const previous = blocks.at(-1);
+    const entry = { showcase: band, index: 0 };
+    if (band.tabGroup === true && previous?.heading) {
+      previous.bands.push(entry);
+    } else {
+      blocks.push({
+        heading: band.tabGroup === true ? undefined : band.tabGroup,
+        bands: [entry]
+      });
+    }
+  }
+
+  const after = (block: ShowcaseBlock) =>
+    block.bands[0]!.showcase.afterFeatures;
+  const ordered = [
+    ...blocks.filter((block) => !after(block)),
+    null,
+    ...blocks.filter(after)
+  ];
+  // Count rows in display order, including both halves of a split client.
+  let row = 0;
+  for (const block of ordered) {
+    for (const band of block?.bands ?? []) {
+      band.index = row;
+      row += duxtShowcaseRows(band.showcase);
+    }
+  }
+  return ordered;
+}
