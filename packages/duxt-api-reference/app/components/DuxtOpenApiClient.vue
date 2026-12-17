@@ -885,7 +885,7 @@ function gridColumns(element: HTMLElement): number {
         :class="
           split
             ? [
-                'self-start rounded-lg border',
+                'min-w-0 self-start rounded-lg border',
                 reverse ? 'lg:order-1' : 'lg:order-2'
               ]
             : columns
