@@ -3,6 +3,7 @@ import { sourcesForRoute } from '@kirchdev/duxt/sources-resolve';
 const props = defineProps<{
   showcase: DuxtResolved<DuxtShowcase>;
   reversed: boolean;
+  splitTabs?: number;
   headingId: string;
 }>();
 const demo = computed(() => props.showcase.demo);
@@ -75,6 +76,7 @@ const operation = computed(() =>
       v-bind="operation as any"
       :layout="demo.layout ?? (showcase.full ? 'split' : 'panel')"
       :reverse="reversed"
+      :split-tabs="splitTabs"
     >
       <!-- The band's own words, handed to the row they belong beside.
                  The `h2` the section is labelled by goes with the form; the

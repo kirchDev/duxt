@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { duxtShowcaseRows } from '../app/utils/duxt-config';
+import { duxtShowcaseBlocks, duxtShowcaseRows } from '../app/utils/duxt-config';
 
 /**
  * The bands alternate by position, so a band that draws two rows has to count
@@ -33,5 +33,49 @@ describe('duxtShowcaseRows', () => {
     expect(
       duxtShowcaseRows({ demo: { type: 'operation', layout: 'split' } })
     ).toBe(2);
+  });
+});
+
+describe('duxtShowcaseBlocks', () => {
+  const demo = { type: 'frame', to: '/docs' } as const;
+
+  it('moves a whole group with its first band and counts both split rows', () => {
+    const blocks = duxtShowcaseBlocks([
+      { title: 'Guide', demo, tabGroup: { title: 'API' }, afterFeatures: true },
+      {
+        title: 'Send',
+        demo: { type: 'operation', to: '/api', layout: 'split' },
+        tabGroup: true
+      },
+      { title: 'Setup', demo },
+      { title: 'Examples', demo, afterFeatures: true }
+    ]);
+    expect(
+      blocks.map(
+        (block) =>
+          block?.bands.map(({ showcase, index }) => [showcase.title, index]) ??
+          null
+      )
+    ).toEqual([
+      [['Setup', 0]],
+      null,
+      [
+        ['Guide', 1],
+        ['Send', 2]
+      ],
+      [['Examples', 4]]
+    ]);
+  });
+
+  it('starts a new group at a heading and renders a stray continuation on its own', () => {
+    const blocks = duxtShowcaseBlocks([
+      { title: 'First', demo, tabGroup: true },
+      { title: 'Second', demo, tabGroup: { title: 'A' } },
+      { title: 'Third', demo, tabGroup: { title: 'B' } },
+      { title: 'Fourth', demo, tabGroup: true }
+    ]);
+    expect(
+      blocks.map((block) => block && [block.heading?.title, block.bands.length])
+    ).toEqual([[undefined, 1], ['A', 1], ['B', 2], null]);
   });
 });

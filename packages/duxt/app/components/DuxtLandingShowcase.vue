@@ -19,6 +19,8 @@ const props = defineProps<{
   showcase: DuxtResolved<DuxtShowcase>;
   /** Position in the list. Even bands put the demo on the right. */
   index: number;
+  /** First tab value when the operation supplies two separate panels. */
+  splitTabs?: number;
 }>();
 
 const localeLink = useDuxtLink();
@@ -81,7 +83,7 @@ const files = computed(() =>
 <template>
   <section
     class="mx-auto max-w-(--duxt-container-width) px-4 py-12 sm:py-16 lg:px-8"
-    :aria-labelledby="headingId"
+    :aria-labelledby="splitTabs === undefined ? headingId : undefined"
   >
     <!-- TWO COLUMNS, OR ONE. A demo that is a PICTURE of something — a framed
          page, a screenshot, a block of config — reads fine beside its
@@ -179,12 +181,14 @@ const files = computed(() =>
           name="operation"
           :showcase="showcase"
           :reversed="reversed"
+          :split-tabs="splitTabs"
           :heading-id="headingId"
         >
           <component
             :is="operationDemo"
             :showcase="showcase"
             :reversed="reversed"
+            :split-tabs="splitTabs"
             :heading-id="headingId"
           />
         </slot>

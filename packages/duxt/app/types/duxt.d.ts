@@ -773,7 +773,7 @@ declare global {
      */
     demo?: DuxtLandingDemo;
     /**
-     * The bands between the window and the feature grid: one feature at a time,
+     * The bands above or below the feature grid: one feature at a time,
      * its prose on one side and something running on the other.
      *
      * This is where a site shows rather than tells — a live page of its own API
@@ -937,7 +937,12 @@ declare global {
      * column that is not one. `reverse` means nothing here; there are no sides.
      */
     full?: boolean;
-    /** Place this band after the feature grid. */
+    /**
+     * Start a group with a heading and optional lead. Set true on each
+     * following band in the group. Tab labels use the badge or title.
+     */
+    tabGroup?: { title: DuxtText; description?: DuxtText } | true;
+    /** Place this band after the feature grid. A group follows its first band. */
     afterFeatures?: boolean;
     demo: DuxtDemo;
   }
