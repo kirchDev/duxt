@@ -3,14 +3,18 @@ import {
   duxtConsentAsked,
   duxtConsentChoices,
   duxtConsentDuration,
-  duxtConsentRecords
+  duxtConsentPurposes,
+  duxtConsentRecords,
+  duxtConsentSelection,
+  duxtConsentStorage
 } from '../app/utils/consent';
 import { duxtConsentVideos } from '../app/utils/consent-videos';
 
 vi.mock('@kirchdev/duxt/integration', () => ({ readDuxtBuildConfig: vi.fn() }));
 const { privacyPolicyWarning } = await import('../module');
 
-const DAY = 86_400_000;
+const DAY_SECONDS = 86_400;
+const DAY = DAY_SECONDS * 1000;
 const now = 1_000 * DAY;
 const posthog: DuxtConsentService = {
   id: 'posthog',
@@ -86,9 +90,63 @@ it('asks only about what has no answer yet', () => {
 });
 
 it('says a lifetime in the reader’s language', () => {
-  expect(duxtConsentDuration(365 * 86_400, 'en-GB')).toBe('365 days');
+  expect(duxtConsentDuration(365 * DAY_SECONDS, 'en-GB')).toBe('1 year');
   expect(duxtConsentDuration(30 * 60, 'de-DE')).toBe('30 Minuten');
   expect(duxtConsentDuration(7200, 'fr-FR')).toMatch(/^2\sheures$/);
+  expect(duxtConsentDuration(45, 'en-GB')).toBe('45 seconds');
+});
+
+it('lists each purpose once and only from services still being asked about', () => {
+  expect(duxtConsentPurposes(duxtConsentAsked(services, {}))).toEqual([
+    'analytics',
+    'media'
+  ]);
+  const no = { allowed: false, at: now };
+  expect(
+    duxtConsentPurposes(duxtConsentAsked(services, { youtube: no, vimeo: no }))
+  ).toEqual(['analytics']);
+});
+
+it('opens each switch off until that service has been allowed', () => {
+  expect(duxtConsentSelection(services, () => undefined)).toEqual({
+    posthog: false,
+    youtube: false,
+    vimeo: false
+  });
+  const choices = duxtConsentChoices(
+    services,
+    {
+      posthog: { allowed: false, at: now },
+      youtube: { allowed: true, at: now }
+    },
+    false
+  );
+  expect(duxtConsentSelection(services, (id) => choices[id])).toEqual({
+    posthog: false,
+    youtube: true,
+    vimeo: false
+  });
+});
+
+it('summarises storage by type and longest declared lifetime', () => {
+  const cookies: DuxtConsentCookie[] = [
+    { name: 'visitor', type: 'cookie', lifetime: 30 * DAY_SECONDS },
+    { name: 'visitor', type: 'storage', lifetime: 'unlimited' },
+    { name: 'session', type: 'storage', lifetime: 'session' },
+    { name: 'preferences', type: 'cookie', lifetime: 365 * DAY_SECONDS },
+    { name: 'session', type: 'cookie', lifetime: 'session' }
+  ];
+  expect(duxtConsentStorage(cookies)).toEqual([
+    { type: 'cookie', lifetime: 365 * DAY_SECONDS },
+    { type: 'storage', lifetime: 'unlimited' }
+  ]);
+  expect(duxtConsentStorage(duxtConsentVideos[0]!.cookies)).toEqual([
+    { type: 'storage', lifetime: 'unlimited' }
+  ]);
+  expect(duxtConsentStorage([cookies[2]!])).toEqual([
+    { type: 'storage', lifetime: 'session' }
+  ]);
+  expect(duxtConsentStorage([])).toEqual([]);
 });
 
 it('warns while no config names a privacy policy', () => {

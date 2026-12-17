@@ -179,18 +179,27 @@ export async function checkConsent(browser: Browser, origin: string) {
     'The dialog shows the choice made at the video'
   );
   assert.equal(await toggle('Vimeo').getAttribute('aria-checked'), 'false');
-  assert.equal(
-    await toggle('External media').getAttribute('aria-checked'),
-    'false'
+  assert.deepEqual(
+    await dialog
+      .getByRole('switch')
+      .evaluateAll((all) =>
+        all.map((one) =>
+          document
+            .getElementById(one.getAttribute('aria-labelledby')!)
+            ?.textContent?.trim()
+        )
+      ),
+    ['YouTube', 'Vimeo'],
+    'Each video service has one switch'
   );
   await fits(video);
   await accessible(video, '[role="dialog"]');
-  await toggle('External media').click();
+  await toggle('Vimeo').click();
   assert.equal(await toggle('Vimeo').getAttribute('aria-checked'), 'true');
   assert.equal(await held('vimeo').count(), 1, 'A switch counts once saved');
   await toggle('YouTube').focus();
   await video.keyboard.press('Space');
-  await button(dialog, 'Save choice').click();
+  await button(dialog, 'Save selection').click();
   await held('youtube').waitFor();
   await frame('vimeo').waitFor();
   assert.deepEqual(videos.problems, []);
@@ -205,38 +214,53 @@ export async function checkConsent(browser: Browser, origin: string) {
     'The footer offers Cookie settings while the PostHog banner is open'
   );
   await fits(page);
-  const looks = async () => {
+  const looks = async (buttons: ReturnType<Page['getByRole']>) => {
     await settled(page);
-    return banner(page)
-      .getByRole('button')
-      .evaluateAll((buttons) =>
-        buttons.map((element) => {
-          const { color, backgroundColor, borderColor, font, boxShadow } =
-            getComputedStyle(element);
-          const { width, height, left } = element.getBoundingClientRect();
-          return {
-            name: element.textContent?.trim(),
-            left,
-            look: [
-              color,
-              backgroundColor,
-              borderColor,
-              font,
-              boxShadow,
-              Math.round(width),
-              Math.round(height)
-            ].join(' ')
-          };
-        })
-      );
+    return buttons.evaluateAll((elements) =>
+      elements.map((element) => {
+        const {
+          color,
+          backgroundColor,
+          borderColor,
+          font,
+          boxShadow,
+          borderRadius
+        } = getComputedStyle(element);
+        const { width, height, left, top } = element.getBoundingClientRect();
+        const primary = document.createElement('span');
+        primary.style.backgroundColor = 'var(--primary)';
+        element.append(primary);
+        const primaryColor = getComputedStyle(primary).backgroundColor;
+        primary.remove();
+        return {
+          name: element.textContent?.trim(),
+          left,
+          top,
+          primary: backgroundColor === primaryColor,
+          pill: parseFloat(borderRadius) >= height / 2,
+          look: [
+            color,
+            backgroundColor,
+            borderColor,
+            font,
+            boxShadow,
+            Math.round(width),
+            Math.round(height)
+          ].join(' ')
+        };
+      })
+    );
   };
-  const phone = await looks();
+  const bannerButtons = banner(page).getByRole('button');
+  const phone = await looks(bannerButtons);
   assert.deepEqual(
     phone.map(({ name }) => name),
-    ['Accept all', 'Only necessary', 'Choose'],
+    ['Accept all', 'Reject all', 'Settings'],
     'Three answers and no close button'
   );
   assert.equal(new Set(phone.map(({ look }) => look)).size, 1);
+  assert.ok(phone.every(({ primary, pill }) => primary && pill));
+  assert.equal(new Set(phone.map(({ top }) => top)).size, 3);
   assert.equal(new Set(phone.map(({ left }) => left)).size, 1, 'They stack');
   await page.locator('#__nuxt a').first().focus();
   await page.keyboard.press('Shift+Tab');
@@ -249,13 +273,25 @@ export async function checkConsent(browser: Browser, origin: string) {
   await page.mouse.move(0, 0);
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   await page.setViewportSize({ width: 1280, height: 800 });
-  assert.equal(new Set((await looks()).map(({ look }) => look)).size, 1);
+  const wideBanner = await looks(bannerButtons);
+  assert.equal(new Set(wideBanner.map(({ look }) => look)).size, 1);
+  assert.equal(new Set(wideBanner.map(({ top }) => top)).size, 1);
+  assert.equal(new Set(wideBanner.map(({ left }) => left)).size, 3);
+  assert.ok(wideBanner.every(({ primary, pill }) => primary && pill));
+  const card = (await banner(page).boundingBox())!;
+  const pageRight = () =>
+    page.evaluate(() => document.documentElement.getBoundingClientRect().right);
+  const right = await pageRight();
+  assert.ok(
+    card.width < right && Math.abs(card.x + card.width / 2 - right / 2) <= 1
+  );
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     await accessible(page, '[data-duxt-consent]');
   }
   const bannerText = (await banner(page).textContent()) ?? '';
-  assert.match(bannerText, /PostHog, YouTube,? and Vimeo/);
+  assert.match(bannerText, /Statistics and External media/);
+  assert.doesNotMatch(bannerText, /PostHog|YouTube|Vimeo/);
   assert.ok(
     bannerText.includes(`under “${SETTINGS}” at the bottom of the page`),
     'The banner points to the Cookie settings control in the footer'
@@ -309,23 +345,114 @@ export async function checkConsent(browser: Browser, origin: string) {
   assert.deepEqual(reader.requests, [], 'Nothing loads before the answer');
   assert.deepEqual(await postHogKeys(page), []);
 
-  await button(banner(page), 'Choose').click();
+  await button(banner(page), 'Settings').click();
   dialog = page.getByRole('dialog', { name: SETTINGS });
   await dialog.waitFor();
-  assert.deepEqual(
-    await dialog
-      .getByRole('switch')
-      .evaluateAll((all) => all.map((one) => one.getAttribute('aria-checked'))),
-    Array.from({ length: 5 }, () => 'false'),
-    'Nothing is preselected'
+  const drawerLayout = async (height: number, stacked: boolean) => {
+    await page.mouse.move(0, 0);
+    await settled(page);
+    const bounds = (await dialog.boundingBox())!;
+    assert.ok(
+      Math.abs(bounds.x + bounds.width - (await pageRight())) <= 1,
+      'Right edge'
+    );
+    assert.ok(Math.abs(bounds.y + bounds.height - height) <= 1, 'Bottom edge');
+    if (stacked) {
+      assert.equal(bounds.x, 0, 'The mobile drawer spans the full width');
+      assert.ok(bounds.y > 0, 'The mobile drawer starts below the top');
+    } else {
+      assert.equal(bounds.y, 0, 'The desktop drawer spans the full height');
+      assert.ok(bounds.x > 0, 'The desktop drawer starts to the right');
+    }
+    const actions = await looks(
+      dialog.getByRole('button', {
+        name: /^(Accept all|Reject all|Save selection)$/
+      })
+    );
+    assert.deepEqual(
+      actions.map(({ name }) => name),
+      ['Accept all', 'Reject all', 'Save selection']
+    );
+    assert.equal(new Set(actions.map(({ look }) => look)).size, 1);
+    assert.ok(actions.every(({ primary }) => primary));
+    assert.equal(
+      new Set(actions.map(({ left }) => left)).size,
+      stacked ? 1 : 3
+    );
+    assert.equal(new Set(actions.map(({ top }) => top)).size, stacked ? 3 : 1);
+  };
+  await drawerLayout(800, false);
+  assert.equal(await dialog.getByRole('switch').count(), 3);
+  for (const service of ['PostHog', 'YouTube', 'Vimeo'])
+    assert.equal(
+      await toggle(service).getAttribute('aria-checked'),
+      'false',
+      `${service} starts off`
+    );
+
+  const essential = dialog.getByRole('button', {
+    name: /Strictly necessary.*Always active/
+  });
+  const posthog = dialog.getByRole('button', { name: /PostHog.*Statistics/ });
+  const youtube = dialog.getByRole('button', {
+    name: /YouTube.*External media/
+  });
+  for (const row of [essential, posthog, youtube])
+    assert.equal(await row.getAttribute('aria-expanded'), 'false');
+  assert.equal(
+    await dialog.getByText('PostHog Inc. (USA)', { exact: true }).isVisible(),
+    false
+  );
+  await essential.click();
+  assert.equal(await essential.getAttribute('aria-expanded'), 'true');
+  await dialog
+    .getByText(/recently visited pages and read announcements/)
+    .waitFor();
+  await posthog.focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await posthog.getAttribute('aria-expanded'), 'true');
+  assert.equal(await youtube.getAttribute('aria-expanded'), 'false');
+  await dialog.getByText('PostHog Inc. (USA)', { exact: true }).waitFor();
+  const summary = dialog.getByText(
+    /cookie \(up to 1 year\), browser storage \(until you delete it\)/
+  );
+  await summary.waitFor();
+  assert.equal(
+    await dialog.locator('code').count(),
+    0,
+    'Only storage summaries are shown'
+  );
+  await toggle('PostHog').click();
+  assert.equal(
+    await posthog.getAttribute('aria-expanded'),
+    'true',
+    'The switch leaves the row open'
+  );
+  await posthog.click();
+  await summary.waitFor({ state: 'hidden' });
+  assert.equal(
+    await toggle('PostHog').getAttribute('aria-checked'),
+    'true',
+    'The row leaves the switch on'
   );
   await accessible(page, '[role="dialog"]');
-  const listed = await dialog.locator('code').allTextContents();
-  assert.match((await dialog.textContent()) ?? '', /PostHog Inc\./);
-  assert.match((await dialog.textContent()) ?? '', /365 days/);
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached' });
   assert.equal(await banner(page).count(), 1, 'Closing is no answer');
+
+  await page.setViewportSize({ width: 412, height: 800 });
+  await button(banner(page), 'Settings').click();
+  await dialog.waitFor();
+  await drawerLayout(800, true);
+  assert.equal(
+    await toggle('PostHog').getAttribute('aria-checked'),
+    'false',
+    'Closing discards unsaved changes'
+  );
+  await accessible(page, '[role="dialog"]');
+  await button(dialog, 'Close').click();
+  await dialog.waitFor({ state: 'detached' });
+  await page.setViewportSize({ width: 1280, height: 800 });
 
   await button(banner(page), 'Accept all').click();
   await banner(page).waitFor({ state: 'detached' });
@@ -356,12 +483,6 @@ export async function checkConsent(browser: Browser, origin: string) {
     (await searches()) - dropped,
     'The search before the yes is dropped'
   );
-  const kept = await postHogKeys(page);
-  assert.deepEqual(
-    kept.filter((key) => !listed.includes(key)),
-    [],
-    'The dialog names everything PostHog stores'
-  );
 
   // A second tab, and then the withdrawal in the first.
   const second = await reader.tab(ANALYTICS);
@@ -375,7 +496,7 @@ export async function checkConsent(browser: Browser, origin: string) {
     page.evaluate(() => 'posthog' in window)
   );
   dialog = await settings(page);
-  await button(dialog, 'Only necessary').click();
+  await button(dialog, 'Reject all').click();
   for (const tab of [page, second]) {
     await until('The withdrawal reloads the page without PostHog', async () =>
       tab.evaluate(() => !('posthog' in window)).catch(() => false)
@@ -411,7 +532,7 @@ export async function checkConsent(browser: Browser, origin: string) {
     await banner(page).waitFor();
     assert.match(
       (await banner(page).textContent()) ?? '',
-      /this site uses PostHog\./,
+      /for: Statistics\./,
       'Only the open question is asked'
     );
   };
@@ -429,7 +550,7 @@ export async function checkConsent(browser: Browser, origin: string) {
     Boolean((await postHogKeys(page)).length)
   );
   await rewrite('age');
-  await button(banner(page), 'Only necessary').click();
+  await button(banner(page), 'Reject all').click();
   await until('A no after an expired yes deletes what was stored', async () =>
     postHogKeys(page).then(({ length }) => !length)
   );
@@ -448,7 +569,7 @@ export async function checkConsent(browser: Browser, origin: string) {
   assert.deepEqual(signal.requests, []);
   dialog = await settings(quiet);
   await toggle('PostHog').click();
-  await button(dialog, 'Save choice').click();
+  await button(dialog, 'Save selection').click();
   await until('The footer link still lets them agree', async () =>
     Boolean((await postHogKeys(quiet)).length)
   );

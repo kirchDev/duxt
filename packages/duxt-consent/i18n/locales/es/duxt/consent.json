@@ -1,12 +1,12 @@
 {
   "duxt": {
     "consent": {
-      "banner": "Con tu consentimiento, este sitio usa {services}. Pueden guardar datos en tu navegador y recibir datos sobre tu visita. Puedes cambiar tu elección en cualquier momento en «{settings}», al final de la página.",
+      "banner": "Con tu consentimiento, este sitio usa servicios opcionales para estos fines: {purposes}. Pueden guardar datos en tu navegador y recibir datos sobre tu visita. Puedes cambiar tu elección en cualquier momento en «{settings}», al final de la página.",
       "dialog": "Elige qué servicios pueden cargarse. Tu elección se guarda solo en este navegador.",
       "acceptAll": "Aceptar todo",
-      "onlyNecessary": "Solo lo necesario",
-      "choose": "Elegir",
-      "save": "Guardar elección",
+      "onlyNecessary": "Rechazar todo",
+      "choose": "Ajustes",
+      "save": "Guardar selección",
       "close": "Cerrar",
       "purpose": {
         "analytics": "Estadísticas",
@@ -18,10 +18,18 @@
       "storage": "almacenamiento del navegador",
       "lifetime": {
         "session": "hasta que cierres el navegador",
-        "unlimited": "hasta que lo borres"
+        "unlimited": "hasta que lo borres",
+        "upTo": "hasta {duration}"
       },
       "youtube": "Reproduce vídeos de YouTube en la página. YouTube recibe tu dirección IP y la dirección de este sitio en cuanto se carga un vídeo.",
-      "vimeo": "Reproduce vídeos de Vimeo en la página. Vimeo recibe tu dirección IP y la dirección de este sitio en cuanto se carga un vídeo."
+      "vimeo": "Reproduce vídeos de Vimeo en la página. Vimeo recibe tu dirección IP y la dirección de este sitio en cuanto se carga un vídeo.",
+      "necessary": {
+        "title": "Estrictamente necesario",
+        "active": "Siempre activo",
+        "details": "Este sitio recuerda en este navegador tu elección de consentimiento, el modo de color, el idioma, el estado de la barra lateral, las pestañas de ejemplos de código, las páginas visitadas recientemente y los avisos leídos. Tu elección de consentimiento es válida durante un año de forma predeterminada. Algunas preferencias se guardan en cookies propias para que el sitio pueda aplicarlas al cargar la página. Solo este sitio usa estos datos."
+      },
+      "retention": "{kind} ({duration})",
+      "noStorage": "Sin datos declarados"
     }
   }
 }
