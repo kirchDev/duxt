@@ -116,18 +116,8 @@ onBeforeUnmount(() => revision++);
         @click="open = true"
       >
         <template v-if="themes">
-          <span
-            class="art"
-            :style="{ maxWidth: frame.maxWidth }"
-            data-mermaid-theme="light"
-            v-html="themes.light"
-          />
-          <span
-            class="art"
-            :style="{ maxWidth: frame.maxWidth }"
-            data-mermaid-theme="dark"
-            v-html="themes.dark"
-          />
+          <span class="art" data-mermaid-theme="light" v-html="themes.light" />
+          <span class="art" data-mermaid-theme="dark" v-html="themes.dark" />
         </template>
         <span v-else class="art" v-html="inline" />
         <span
