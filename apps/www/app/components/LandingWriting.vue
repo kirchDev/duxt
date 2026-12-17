@@ -25,7 +25,14 @@ function label(key: keyof typeof props.labels) {
   return typeof value === 'string' ? value : undefined;
 }
 
-const diagram = `flowchart LR
+const diagram = `---
+config:
+  flowchart:
+    nodeSpacing: 12
+    minNodeWidth: 40
+    padding: 8
+---
+flowchart TB
   A[Markdown] --> B[duxt]
   B --> C[HTML]
   B --> D["llms.txt"]
@@ -34,10 +41,10 @@ const diagram = `flowchart LR
 
 <template>
   <div
-    class="grid min-w-0 gap-4 rounded-xl border bg-card p-4 sm:p-5 lg:grid-cols-2 lg:items-center lg:gap-8"
+    class="grid min-w-0 items-center gap-6 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2"
   >
     <div
-      class="typeset min-w-0 [--duxt-surface:var(--card)] [&_[data-duxt-comparison-group]]:mt-0 [&_table]:[--duxt-comparison-feature:8rem]"
+      class="typeset min-w-0 [&_[data-duxt-comparison-group]]:mt-0 [&_table]:min-w-0 [&_table]:[--duxt-comparison-feature:40%] [&_td]:px-1.5 [&_th]:px-1.5 [&_th]:wrap-anywhere [&_td]:wrap-anywhere"
     >
       <Comparison>
         <!-- Comparison redraws the cells from their child VNodes. -->
@@ -89,6 +96,7 @@ const diagram = `flowchart LR
       <Mermaid :code="diagram" class="my-0!" />
       <div class="mt-4 flex flex-wrap items-center gap-2 text-sm">
         <NuxtLink
+          external
           to="https://demo.duxt.page/docs/v2.x/versions"
           class="underline decoration-border underline-offset-4 hover:decoration-current"
         >

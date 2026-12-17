@@ -6,21 +6,31 @@ it('keeps the feature grid and localized bands with same-site previews', async (
     const { default: config } = await import('../app/app.config.ts');
     const { landing } = config.duxt;
     expect(landing.demo.tabs.map(({ to }) => to)).toEqual([
-      '/getting-started/installation',
-      '/sources/versions'
+      '/getting-started/installation'
     ]);
     expect(landing.showcase.map(({ title }) => title['en-GB'])).toEqual([
-      'Set up duxt',
-      'Sources and versions',
-      'Writing pages',
-      'API reference',
-      'Machine readers',
-      'Deploy and checks',
+      'One line, and the folder is a site',
+      'Several repositories, several versions, one list',
+      'Reference from the artefacts you already ship',
+      'A client that sends the real request',
+      'Written for the model reading it too',
+      'Tables and diagrams, right in your Markdown',
+      'The same docs on a static host or a server',
       'Built with duxt'
     ]);
-    const api = landing.showcase.find(
-      ({ title }) => title['en-GB'] === 'API reference'
-    );
+    const [setup, , reference, api, machine] = landing.showcase;
+    expect(setup?.demo).toMatchObject({
+      type: 'code',
+      files: [{ name: 'nuxt.config.ts' }, { name: 'app/app.config.ts' }]
+    });
+    expect(reference?.demo).toMatchObject({
+      type: 'code',
+      files: [
+        { name: 'openapi.yaml' },
+        { name: 'list-widgets.bru' },
+        { name: 'docs/resources/widget.md' }
+      ]
+    });
     expect(api?.action?.to).toBe(
       'https://demo.duxt.page/openapi/demo/echoconsignment'
     );
@@ -28,20 +38,21 @@ it('keeps the feature grid and localized bands with same-site previews', async (
       type: 'operation',
       samples: { title: { 'en-GB': 'The same request, in your own language' } }
     });
-    expect(
-      landing.showcase.find(({ title }) => title['en-GB'] === 'Machine readers')
-        ?.demo
-    ).toMatchObject({
-      type: 'code',
-      files: [{ name: 'llms.txt' }, { name: 'MCP' }]
-    });
+    expect(machine?.demo).toMatchObject({ type: 'frame', to: '/llms.txt' });
     expect(landing.features.map(({ to }) => to)).toContain(
       '/sources/languages'
     );
     expect(
       landing.features.find(({ icon }) => icon === 'lucide:layers')?.to
     ).toBe('/sources/versions');
-    for (const { title, action } of landing.showcase) {
+    for (const {
+      title,
+      action,
+      badge,
+      bullets,
+      description,
+      demo
+    } of landing.showcase) {
       expect(Object.keys(title)).toEqual([
         'en-GB',
         'de-DE',
@@ -50,6 +61,15 @@ it('keeps the feature grid and localized bands with same-site previews', async (
         'pt-PT'
       ]);
       expect(Object.keys(action.label)).toEqual(Object.keys(title));
+      if (demo.name === 'LandingShowcaseStrip') continue;
+      expect(bullets).toHaveLength(3);
+      for (const copy of [
+        badge,
+        description,
+        ...(bullets ?? []).map(({ label }) => label)
+      ]) {
+        expect(Object.keys(copy ?? {})).toEqual(Object.keys(title));
+      }
     }
     expect(landing.closing.action).toEqual(landing.actions[0]);
     for (const { items } of landing.highlightGroups) {

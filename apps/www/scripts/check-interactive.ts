@@ -177,22 +177,25 @@ async function checkLanding(browser: Browser) {
       });
       await page.goto(`${origin}/`);
       await hydrated(page);
-      await page
-        .locator('[aria-labelledby="duxt-demo"] [data-duxt-window]')
-        .scrollIntoViewIfNeeded();
-      await page
+      const preview = page.locator(
+        '[aria-labelledby="duxt-demo"] [data-duxt-window]'
+      );
+      await preview.scrollIntoViewIfNeeded();
+      await preview
         .frameLocator('iframe[title="Guide"]')
         .locator('main h1')
         .waitFor();
-      if (width >= 1024) {
-        await page.getByRole('tab', { name: 'Versions', exact: true }).click();
-        await page
-          .frameLocator('iframe[title="Versions"]')
-          .getByRole('heading', { name: 'Versions', exact: true, level: 1 })
-          .waitFor();
-      }
+      assert.equal(await preview.locator('[role="tablist"]').count(), 0);
+      const setup = page.getByRole('region', {
+        name: 'One line, and the folder is a site'
+      });
+      await setup.getByRole('tab', { name: 'app/app.config.ts' }).click();
+      await setup
+        .getByRole('tabpanel')
+        .filter({ hasText: 'sources:' })
+        .waitFor();
       const sources = page.getByRole('region', {
-        name: 'Sources and versions'
+        name: 'Several repositories, several versions, one list'
       });
       await sources.getByText('app/app.config.ts', { exact: true }).waitFor();
       await sources.locator('[data-duxt-version-trigger]').click();
@@ -201,7 +204,17 @@ async function checkLanding(browser: Browser) {
       await menu.press('Escape');
       await menu.waitFor({ state: 'hidden' });
 
-      const api = page.getByRole('region', { name: 'API reference' });
+      const reference = page.getByRole('region', {
+        name: 'Reference from the artefacts you already ship'
+      });
+      await reference.getByRole('tab', { name: 'list-widgets.bru' }).click();
+      await reference
+        .getByRole('tabpanel')
+        .filter({ hasText: 'List widgets' })
+        .waitFor();
+      const api = page.getByRole('region', {
+        name: 'A client that sends the real request'
+      });
       assert.equal(
         await api
           .getByRole('link', { name: 'Open the echo reference' })
@@ -223,14 +236,25 @@ async function checkLanding(browser: Browser) {
       assert.equal(echo.status(), 201);
       assert.equal((await echo.json()).reference, 'HB-1042');
 
-      const machine = page.getByRole('region', { name: 'Machine readers' });
-      await machine.getByText('llms.txt', { exact: true }).last().waitFor();
-      assert.equal(await machine.locator('iframe').count(), 0);
+      const machine = page.getByRole('region', {
+        name: 'Written for the model reading it too'
+      });
+      await machine.scrollIntoViewIfNeeded();
+      await machine
+        .frameLocator('iframe[src="/llms.txt"]')
+        .locator('pre')
+        .filter({ hasText: '/getting-started/installation.md' })
+        .waitFor();
+      await machine
+        .locator('iframe + [aria-hidden="true"]')
+        .waitFor({ state: 'detached' });
       await page
         .getByRole('heading', { name: 'What duxt brings to your docs' })
         .waitFor();
 
-      const writing = page.getByRole('region', { name: 'Writing pages' });
+      const writing = page.getByRole('region', {
+        name: 'Tables and diagrams, right in your Markdown'
+      });
       await writing
         .getByText('Published files', { exact: true })
         .first()
@@ -541,11 +565,14 @@ async function navigation(browser: Browser) {
   });
   assert.equal(await defaultGrid.getByRole('heading', { level: 3 }).count(), 8);
   await page
-    .getByRole('heading', { name: 'Highlights', exact: true })
+    .getByRole('heading', {
+      name: 'The publishing system around your content',
+      exact: true
+    })
     .waitFor();
   const firstBand = await page
     .getByRole('heading', {
-      name: 'Set up duxt',
+      name: 'One line, and the folder is a site',
       exact: true
     })
     .evaluate(
