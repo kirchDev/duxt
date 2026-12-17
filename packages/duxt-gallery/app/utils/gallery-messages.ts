@@ -163,6 +163,10 @@ export function galleryLabel(
   );
 }
 
+export function galleryPackageLabel(name: string, prefix?: string) {
+  return prefix && name.startsWith(prefix) ? name.slice(prefix.length) : name;
+}
+
 export const websiteKind: GalleryKind = {
   id: 'website',
   label: {

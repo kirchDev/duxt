@@ -937,6 +937,8 @@ declare global {
      * column that is not one. `reverse` means nothing here; there are no sides.
      */
     full?: boolean;
+    /** Place this band after the feature grid. */
+    afterFeatures?: boolean;
     demo: DuxtDemo;
   }
 

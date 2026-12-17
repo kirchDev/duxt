@@ -132,12 +132,24 @@ async function checkLandingShowcase(browser: Browser) {
     await page.goto(`${origin}/de-DE`);
     await hydrated(page);
     const strip = page.getByRole('region', { name: 'Mit duxt gebaut' });
-    const cards = strip.getByRole('listitem').getByRole('link');
+    assert.ok(
+      await strip.evaluate((gallery) => {
+        const features = document.getElementById('duxt-features');
+        if (!features) return false;
+        return Boolean(
+          features.compareDocumentPosition(gallery) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+        );
+      }),
+      'The gallery follows the feature grid in reading order'
+    );
+    const cards = strip.locator('a.showcase-site');
     await cards.first().waitFor();
     const shown = await cards.evaluateAll((links) =>
       links.map((link) => ({
         href: link.getAttribute('href'),
-        preview: link.querySelector('img')?.getAttribute('src')
+        preview: link.querySelector('img')?.getAttribute('src'),
+        copy: link.textContent?.trim()
       }))
     );
     assert.equal(shown.length, 3, 'The strip shows three published sites');
@@ -153,13 +165,14 @@ async function checkLandingShowcase(browser: Browser) {
     const newest = await galleryCards.evaluateAll((links) =>
       links.slice(0, 3).map((link) => ({
         href: link.getAttribute('href'),
-        preview: link.querySelector('img')?.getAttribute('src')
+        preview: link.querySelector('img')?.getAttribute('src'),
+        copy: link.textContent?.trim()
       }))
     );
     assert.deepEqual(
       shown,
       newest,
-      'The strip uses the newest gallery captures'
+      'The strip uses the newest gallery cards with their localized metadata'
     );
   } finally {
     await page.close();
@@ -198,11 +211,15 @@ async function checkLanding(browser: Browser) {
         name: 'Several repositories, several versions, one list'
       });
       await sources.getByText('app/app.config.ts', { exact: true }).waitFor();
-      await sources.locator('[data-duxt-version-trigger]').click();
-      const menu = page.getByRole('menu');
-      await menu.getByRole('menuitem', { name: /main/i }).waitFor();
-      await menu.press('Escape');
-      await menu.waitFor({ state: 'hidden' });
+      assert.equal(
+        await sources.locator('[data-duxt-version-trigger]').count(),
+        0
+      );
+      await sources.getByRole('tab', { name: 'routes' }).click();
+      await sources
+        .getByRole('tabpanel')
+        .filter({ hasText: '/api/v1.4.0/guides/retries' })
+        .waitFor();
 
       const reference = page.getByRole('region', {
         name: 'Reference from the artefacts you already ship'
@@ -269,6 +286,7 @@ async function checkLanding(browser: Browser) {
         [],
         'The landing page makes no demo-site requests'
       );
+      assert.equal(await page.locator('#duxt-closing').count(), 0);
       if (width < 1024) continue;
       const diagram = writing
         .locator('button')
@@ -281,33 +299,17 @@ async function checkLanding(browser: Browser) {
         .waitFor();
       await page.keyboard.press('Escape');
 
-      const closing = page.getByRole('region', {
-        name: 'Build your docs with duxt'
-      });
-      const closingChoice = closing.getByRole('combobox', {
-        name: 'Install with'
-      });
-      await closingChoice.click();
-      await page.getByRole('option', { name: 'npm', exact: true }).click();
-      await closingChoice.waitFor();
-      const commands = page.getByRole('combobox', { name: 'Install with' });
-      assert.equal(await commands.count(), 2);
-      for (const command of await commands.all()) {
-        assert.equal(await command.innerText(), 'npm');
-      }
       const hero = page.locator('section').filter({
         has: page.getByRole('heading', { level: 1 })
       });
+      const command = hero.getByRole('combobox', { name: 'Install with' });
+      await command.click();
+      await page.getByRole('option', { name: 'npm', exact: true }).click();
+      assert.equal(await command.innerText(), 'npm');
       const start = await hero
         .getByRole('link', { name: 'Get started' })
         .getAttribute('href');
       assert.match(start ?? '', /\/getting-started\/installation$/);
-      assert.equal(
-        await closing
-          .getByRole('link', { name: 'Get started' })
-          .getAttribute('href'),
-        start
-      );
 
       await page.goto(`${demoOrigin}/docs/v2.x/versions`);
       await hydrated(page);

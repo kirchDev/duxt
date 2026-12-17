@@ -16,15 +16,12 @@ const routes = `/guides/deploying
 </script>
 
 <template>
-  <div class="grid min-w-0 gap-4">
-    <CodeGroup class="my-0! min-w-0">
-      <DuxtCodeBlock
-        :code="sources"
-        filename="app/app.config.ts"
-        language="typescript"
-      />
-      <DuxtCodeBlock :code="routes" filename="routes" language="text" />
-    </CodeGroup>
-    <DuxtVersion variant="block" />
-  </div>
+  <CodeGroup class="my-0! min-w-0">
+    <DuxtCodeBlock
+      :code="sources"
+      filename="app/app.config.ts"
+      language="typescript"
+    />
+    <DuxtCodeBlock :code="routes" filename="routes" language="text" />
+  </CodeGroup>
 </template>
