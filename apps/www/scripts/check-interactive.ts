@@ -264,7 +264,7 @@ async function checkLanding(browser: Browser) {
       });
       const apiTitle = 'A client that sends the real request';
       const api = page.getByRole('region', { name: apiTitle });
-      const samples = api.getByRole('heading', {
+      const samples = page.getByRole('heading', {
         name: 'The same request, in your own language',
         level: 3
       });
