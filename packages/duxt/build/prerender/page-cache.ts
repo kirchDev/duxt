@@ -278,8 +278,14 @@ export function readPageAnalysis(
   plan: PrerenderPlan,
   directory: string | undefined
 ) {
+  return readAnalysisLines(directory, readPageCache(plan, directory));
+}
+
+export function readAnalysisLines(
+  directory: string | undefined,
+  entries: ReadonlyMap<string, { analysis?: string }>
+) {
   const known = new Map<string, { hash: string; value: PageAnalysis }>();
-  const entries = readPageCache(plan, directory);
   if (!directory || !entries.size) return known;
   const recorded = new Set<string>();
   for (const { analysis } of entries.values())

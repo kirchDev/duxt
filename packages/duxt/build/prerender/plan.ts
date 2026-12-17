@@ -66,6 +66,7 @@ const partSchema = z.object({
   plan: digest,
   part: count,
   clientAssets: digest,
+  linkHashes: z.record(z.string(), digest).optional(),
   routes: z.array(prerenderFileSchema)
 });
 
