@@ -10,6 +10,7 @@ const VIDEOS = '/page-types/videos?fixture-consent';
 const INSTALLATION = '/getting-started/installation';
 // Not a prerendered page: the fixture reads its switches from the request.
 const ANALYTICS = `${INSTALLATION}?fixture-posthog=consent`;
+const SETTINGS = 'Cookie settings';
 
 /**
  * `@kirchdev/duxt-consent` (#257): what asks, what stays off until the answer,
@@ -66,12 +67,12 @@ export async function checkConsent(browser: Browser, origin: string) {
     scope.getByRole('button', { name, exact: true });
   const footerSettings = (page: Page) =>
     page.locator('footer').getByRole('button', {
-      name: 'Privacy settings',
+      name: SETTINGS,
       exact: true
     });
   const settings = async (page: Page) => {
     await footerSettings(page).click();
-    const dialog = page.getByRole('dialog', { name: 'Privacy settings' });
+    const dialog = page.getByRole('dialog', { name: SETTINGS });
     await dialog.waitFor();
     return dialog;
   };
@@ -201,7 +202,7 @@ export async function checkConsent(browser: Browser, origin: string) {
   await banner(page).waitFor();
   assert.ok(
     await footerSettings(page).isVisible(),
-    'The footer offers Privacy settings while the PostHog banner is open'
+    'The footer offers Cookie settings while the PostHog banner is open'
   );
   await fits(page);
   const looks = async () => {
@@ -253,9 +254,11 @@ export async function checkConsent(browser: Browser, origin: string) {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     await accessible(page, '[data-duxt-consent]');
   }
-  assert.match(
-    (await banner(page).textContent()) ?? '',
-    /PostHog, YouTube,? and Vimeo/
+  const bannerText = (await banner(page).textContent()) ?? '';
+  assert.match(bannerText, /PostHog, YouTube,? and Vimeo/);
+  assert.ok(
+    bannerText.includes(`under “${SETTINGS}” at the bottom of the page`),
+    'The banner points to the Cookie settings control in the footer'
   );
   assert.equal(
     await banner(page)
@@ -307,7 +310,7 @@ export async function checkConsent(browser: Browser, origin: string) {
   assert.deepEqual(await postHogKeys(page), []);
 
   await button(banner(page), 'Choose').click();
-  dialog = page.getByRole('dialog', { name: 'Privacy settings' });
+  dialog = page.getByRole('dialog', { name: SETTINGS });
   await dialog.waitFor();
   assert.deepEqual(
     await dialog
