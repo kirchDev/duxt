@@ -244,6 +244,7 @@ async function main() {
         }
       }
       await checkZoomAffordance(browser, `http://localhost:${demoPort}`);
+      await checkViewerAcrossResize(browser, `http://localhost:${demoPort}`);
       for (const width of [1440, 412])
         failures.push(...(await viewer(browser, width)));
     }
@@ -592,6 +593,66 @@ function zoomButton(page: Page, alt: string) {
     name: `Enlarge image: ${alt}`,
     exact: true
   });
+}
+
+export async function checkViewerAcrossResize(
+  browser: Browser,
+  origin: string
+) {
+  // Both widths use the drawer, but Chromium picks a wider page image at 730px.
+  const page = await browser.newPage({
+    viewport: { width: 620, height: 900 },
+    deviceScaleFactor: 1,
+    reducedMotion: 'reduce'
+  });
+
+  try {
+    await page.goto(origin + ROUTE);
+    await hydrated(page);
+    const trigger = zoomButton(page, FIXTURES.light);
+    await trigger.waitFor();
+    const image = await page
+      .getByAltText(FIXTURES.light, { exact: true })
+      .first()
+      .elementHandle();
+    const initialSrc = await image.evaluate((img) =>
+      img instanceof HTMLImageElement ? img.currentSrc : ''
+    );
+    if (!initialSrc) throw new Error('the page image has no selected source');
+
+    await trigger.click();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor();
+    await page.keyboard.press('+');
+    const zoomLevel = dialog.getByText('150%', { exact: true });
+    await zoomLevel.waitFor({ timeout: 5000 });
+
+    await page.setViewportSize({ width: 730, height: 900 });
+    await page.waitForFunction(
+      ({ img, initialSrc }) =>
+        img instanceof HTMLImageElement &&
+        img.currentSrc !== initialSrc &&
+        img.complete &&
+        img.naturalWidth > 0,
+      { img: image, initialSrc },
+      { timeout: 5000 }
+    );
+
+    if (!(await zoomLevel.isVisible())) {
+      throw new Error(
+        'switching the responsive image candidate closes the viewer or resets its zoom'
+      );
+    }
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
+    await page.waitForFunction(
+      (element) => document.activeElement === element,
+      await trigger.elementHandle(),
+      { timeout: 5000 }
+    );
+  } finally {
+    await page.close();
+  }
 }
 
 export async function checkZoomAffordance(browser: Browser, origin: string) {

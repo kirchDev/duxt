@@ -220,8 +220,27 @@ const viewerImage =
 
 const frame = useTemplateRef<HTMLElement>('frame');
 const compact = ref(false);
-const eligible = ref(false);
-const zoomable = computed(() => zoomAllowed.value && eligible.value);
+const eligibility = ref<'pending' | 'eligible' | 'ineligible'>('pending');
+const zoomable = computed(
+  () => zoomAllowed.value && eligibility.value === 'eligible'
+);
+const openedOriginal = ref<string>();
+
+// Keep the viewer mounted while a new candidate of its original is measured.
+const viewerAvailable = computed(
+  () =>
+    zoomable.value ||
+    (zoomAllowed.value &&
+      open.value &&
+      eligibility.value === 'pending' &&
+      openedOriginal.value === original.value)
+);
+
+function openViewer() {
+  openedOriginal.value = original.value;
+  open.value = true;
+}
+
 type OriginalSample = {
   url: string;
   ready: boolean;
@@ -239,27 +258,34 @@ function measure() {
 
   if (
     !zoomAllowed.value ||
-    !picture?.complete ||
-    !picture.naturalWidth ||
+    !picture ||
     !box?.width ||
-    !box.height
+    !box.height ||
+    (picture.complete && !picture.naturalWidth)
   ) {
-    eligible.value = false;
+    eligibility.value = 'ineligible';
+    return;
+  }
+
+  if (!picture.complete) {
+    eligibility.value = 'pending';
     return;
   }
 
   const existing = samples.get(picture);
   if (existing?.url === picture.currentSrc) {
     const size = existing.original;
-    eligible.value =
-      existing.ready &&
-      (!size ||
-        size.width / box.width >= 1.1 ||
-        size.height / box.height >= 1.1);
+    if (!existing.ready) {
+      eligibility.value = 'pending';
+      return;
+    }
+    const canEnlarge =
+      !size || size.width / box.width >= 1.1 || size.height / box.height >= 1.1;
+    eligibility.value = canEnlarge ? 'eligible' : 'ineligible';
     return;
   }
 
-  eligible.value = false;
+  eligibility.value = 'pending';
   const sample: OriginalSample = {
     url: picture.currentSrc,
     ready: false
@@ -285,7 +311,7 @@ onMounted(() => {
 onBeforeUnmount(() => observer?.disconnect());
 watch(variants, observeImages, { flush: 'post' });
 watch([original, zoomAllowed], measure, { flush: 'post' });
-watch(zoomable, (enabled) => {
+watch(viewerAvailable, (enabled) => {
   if (!enabled) open.value = false;
 });
 
@@ -374,11 +400,12 @@ if (import.meta.server && import.meta.prerender) {
         </template>
       </span>
       <button
-        v-if="zoomable"
+        v-if="viewerAvailable"
+        v-show="zoomable"
         type="button"
         class="group ring-offset-background absolute inset-0 cursor-zoom-in rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
         :aria-label="label"
-        @click="open = true"
+        @click="openViewer"
       >
         <span
           aria-hidden="true"
@@ -393,7 +420,7 @@ if (import.meta.server && import.meta.prerender) {
     </span>
 
     <DuxtMediaViewer
-      v-if="zoomable"
+      v-if="viewerAvailable"
       v-model:open="open"
       :title="title"
       :described="Boolean(alt)"
