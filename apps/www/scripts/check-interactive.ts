@@ -1186,25 +1186,22 @@ async function navigation(browser: Browser) {
 async function checkPendingLiveWindow(browser: Browser) {
   const page = await browser.newPage();
   const release = Promise.withResolvers<void>();
-  const demo = 'https://demo.duxt.page/docs/v2.x/versions';
+  const guide = '/en-US/getting-started/installation';
   try {
-    await page.route(demo, async (route) => {
+    await page.route(`${origin}${guide}`, async (route) => {
       await release.promise;
-      await route.fulfill({
-        status: 302,
-        headers: { location: `${demoOrigin}/docs/v2.x/versions` }
-      });
+      await route.continue();
     });
     await page.clock.install();
-    await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${origin}/en-US`, { waitUntil: 'domcontentloaded' });
     await hydrated(page);
     const preview = page.locator('[data-duxt-window]').first();
     await preview.scrollIntoViewIfNeeded();
     const iframe = preview.locator('iframe');
     await iframe.waitFor({ state: 'attached' });
     const previewPath = await iframe.getAttribute('src');
-    assert.equal(previewPath, demo);
-    assert.match(await preview.innerText(), /https:\/\/demo\.duxt\.page\/docs/);
+    assert.equal(previewPath, guide);
+    assert.ok((await preview.innerText()).includes(guide));
     assert.equal(
       await iframe.evaluate(
         (frame: HTMLIFrameElement) => frame.contentWindow?.location.href
