@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useResizeObserver } from '@vueuse/core';
 import { TabsContent, TabsRoot } from 'reka-ui';
+import { TabsContent as UiTabsContent } from '@duxt/components/ui/tabs';
 import type {
   DuxtOpenApiOperation,
   DuxtOpenApiSecurity,
@@ -74,10 +75,9 @@ const split = computed(() => props.layout === 'split');
 const drawer = computed(() => props.layout === 'drawer');
 const columns = computed(() => props.layout === 'columns');
 
-// Keep both rows mounted in one grid cell so the request, response and
-// generated samples survive a tab change without moving the next band.
+// Keep the request and its live samples mounted while switching panels.
 const rowComponent = computed(() =>
-  props.splitTabs === undefined ? 'div' : TabsContent
+  props.splitTabs === undefined ? 'div' : UiTabsContent
 );
 function rowProps(offset: number) {
   const layout = split.value
@@ -87,7 +87,7 @@ function rowProps(offset: number) {
   return {
     class: [
       layout,
-      'col-start-1 row-start-1 min-w-0 data-[state=inactive]:invisible'
+      'min-w-0 data-[state=inactive]:hidden focus-visible:ring-2 focus-visible:ring-ring'
     ],
     value: props.splitTabs + offset,
     forceMount: true
@@ -835,15 +835,12 @@ function gridColumns(element: HTMLElement): number {
        section would show a request that is nearly, but not exactly, the one the
        button sends. The prose arrives through slots, so staying one component
        costs the page nothing in what it can say. -->
-  <!-- THE ROWS SIT AS FAR APART AS TWO BANDS DO. A band is `py-12 sm:py-16`,
-       so two of them stand 24 / 32 apart — half of that between these two read
-       as one band with a gap in it rather than as the two sections they are. -->
   <div
     :class="
       splitTabs !== undefined
-        ? 'grid grid-cols-1 items-start'
+        ? ''
         : split
-          ? 'space-y-24 sm:space-y-32'
+          ? 'space-y-[var(--duxt-landing-gap,4rem)]'
           : drawer
             ? 'flex min-h-0 flex-1 flex-col'
             : columns

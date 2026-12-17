@@ -261,6 +261,26 @@ async function checkLanding(browser: Browser) {
         'Machine readers'
       ]);
       assert.equal(await tabs.first().getAttribute('aria-selected'), 'true');
+      const checkPanelHeight = async () => {
+        const panel = await list.evaluate((element) => {
+          const selected = element.querySelector('[aria-selected="true"]');
+          const active = document.getElementById(
+            selected?.getAttribute('aria-controls') ?? ''
+          );
+          if (!active) return;
+          return {
+            visible: active.checkVisibility(),
+            extra:
+              element.closest('section')!.getBoundingClientRect().bottom -
+              active.getBoundingClientRect().bottom
+          };
+        });
+        assert.ok(
+          panel?.visible && Math.abs(panel.extra) < 1,
+          'Only the active panel sets the height above Showcase'
+        );
+      };
+      await checkPanelHeight();
       const reference = page.getByRole('region', {
         name: 'Reference from the artefacts you already ship'
       });
@@ -306,6 +326,7 @@ async function checkLanding(browser: Browser) {
       await api.getByRole('textbox', { name: /reference/i }).fill('HB-2048');
       await tabs.nth(2).click();
       await sample.filter({ hasText: 'HB-2048' }).waitFor();
+      await checkPanelHeight();
       await tabs.last().click();
       const machine = page.getByRole('region', {
         name: 'Written for the model reading it too'
