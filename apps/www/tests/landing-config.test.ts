@@ -11,16 +11,15 @@ it('keeps the feature grid and localized bands with same-site previews', async (
     expect(landing.showcase.map(({ title }) => title['en-GB'])).toEqual([
       'One line, and the folder is a site',
       'Several repositories, several versions, one list',
-      'Tables and diagrams, right in your Markdown',
       'The same docs on a static host or a server',
       'Reference from the artefacts you already ship',
       'A client that sends the real request',
       'Written for the model reading it too',
       'Built with duxt'
     ]);
-    const [setup, sources, writing, deploy, reference, api, machine, gallery] =
+    const [setup, sources, deploy, reference, api, machine, gallery] =
       landing.showcase;
-    for (const band of [setup, sources, writing, deploy, reference, gallery])
+    for (const band of [setup, sources, deploy, reference, gallery])
       expect(band?.afterFeatures).toBe(true);
     const locales = Object.keys(landing.featuresTitle);
     for (const { description } of landing.features)

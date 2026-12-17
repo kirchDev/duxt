@@ -260,6 +260,33 @@ async function checkLanding(browser: Browser) {
       const sources = page.getByRole('region', {
         name: 'Several repositories, several versions, one list'
       });
+      const deploy = page.getByRole('region', {
+        name: 'The same docs on a static host or a server'
+      });
+      for (const [band, proseOnLeft] of [
+        [setup, true],
+        [sources, false],
+        [deploy, true]
+      ] as const) {
+        const layout = await band.evaluate((section) => {
+          const [prose, demo] = [...section.firstElementChild!.children].map(
+            (element) => element.getBoundingClientRect()
+          );
+          if (prose!.right <= demo!.left) return 'prose left';
+          if (demo!.right <= prose!.left) return 'prose right';
+          if (prose!.bottom <= demo!.top) return 'prose above';
+        });
+        const title = await band.getByRole('heading', { level: 2 }).innerText();
+        assert.equal(
+          layout,
+          width < 1024
+            ? 'prose above'
+            : proseOnLeft
+              ? 'prose left'
+              : 'prose right',
+          `Unexpected column order for “${title}” at ${width}px`
+        );
+      }
       await sources.getByText('app/app.config.ts', { exact: true }).waitFor();
       assert.equal(
         await sources.locator('[data-duxt-version-trigger]').count(),
@@ -371,42 +398,12 @@ async function checkLanding(browser: Browser) {
         8
       );
 
-      const writing = page.getByRole('region', {
-        name: 'Tables and diagrams, right in your Markdown'
-      });
-      await writing
-        .getByText('Published files', { exact: true })
-        .first()
-        .waitFor();
-      await writing.getByRole('button', { name: /Explain.*partly/i }).click();
-      await page
-        .getByText('Requires a reachable API', { exact: true })
-        .waitFor();
-      await page.keyboard.press('Escape');
-      await writing.getByRole('button', { name: 'Markdown' }).click();
-      const source = writing.getByRole('tabpanel').locator('pre');
-      await source
-        .filter({ hasText: ':partly[Requires a reachable API]' })
-        .waitFor();
-      await writing.getByRole('tab', { name: 'Diagram' }).click();
-      await source.filter({ hasText: 'flowchart LR' }).waitFor();
-      await writing.getByRole('button', { name: 'Preview' }).click();
       assert.deepEqual(
         demoRequests,
         [],
         'The landing page makes no demo-site requests'
       );
       assert.equal(await page.locator('#duxt-closing').count(), 0);
-      const diagram = writing
-        .locator('button')
-        .filter({ has: page.locator('svg[aria-roledescription]') });
-      await writing.scrollIntoViewIfNeeded();
-      await diagram.click();
-      await page
-        .getByRole('dialog')
-        .locator('[data-viewer-image] svg')
-        .waitFor();
-      await page.keyboard.press('Escape');
       if (width < 1024) continue;
 
       const hero = page.locator('section').filter({
