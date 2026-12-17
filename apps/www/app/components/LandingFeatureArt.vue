@@ -6,7 +6,7 @@ defineProps<{ icon?: string; large: boolean }>();
   <!-- These are illustrations inside links. Nothing in them is interactive. -->
   <div
     aria-hidden="true"
-    class="relative isolate grid place-items-center rounded-t-xl bg-radial-[ellipse_at_top] from-primary/12 to-transparent to-75% font-mono text-xs"
+    class="relative isolate grid grid-cols-1 place-items-center rounded-t-xl bg-radial-[ellipse_at_top] from-primary/12 to-transparent to-75% font-mono text-xs"
     :class="large ? 'h-40' : 'h-32'"
   >
     <div

@@ -77,11 +77,11 @@ const markdown = computed(() =>
           :value="example.value"
           variant="pill"
           size="lg"
-          class="px-2 text-xs sm:px-3 sm:text-sm"
+          class="px-2 text-xs max-[24rem]:px-1.5 sm:px-3 sm:text-sm"
         >
           <Icon
             :name="example.icon"
-            class="size-4 in-data-[state=active]:text-primary"
+            class="size-4 in-data-[state=active]:text-primary max-[24rem]:hidden"
             aria-hidden="true"
           />
           {{ label(example.value) }}
@@ -90,12 +90,12 @@ const markdown = computed(() =>
       <UiButton
         variant="ghost"
         size="sm"
-        class="ms-auto px-2 text-xs text-muted-foreground"
+        class="ms-auto px-2 text-xs text-muted-foreground max-[24rem]:px-1"
         @click="source = !source"
       >
         <Icon
           :name="source ? 'lucide:eye' : 'lucide:code-xml'"
-          class="size-4"
+          class="size-4 max-[24rem]:hidden"
           aria-hidden="true"
         />
         {{ source ? $t('duxt.code.preview') : 'Markdown' }}
@@ -127,7 +127,7 @@ const markdown = computed(() =>
       </div>
       <div
         v-else
-        class="typeset min-w-0 p-3 sm:p-5 [&_[data-duxt-comparison-bar]]:static [&_[data-duxt-comparison-bar]]:pt-0 [&_[data-duxt-comparison-group]]:mt-0 [&_table]:min-w-0 [&_table]:[--duxt-comparison-feature:38%] [&_td]:px-2 [&_th]:px-2 [&_th]:wrap-anywhere [&_td]:wrap-anywhere [&_th[scope=rowgroup]]:pt-3 [&_th[scope=rowgroup]]:text-xs [&_th[scope=row]]:text-sm [&_td]:py-2"
+        class="typeset min-w-0 p-3 sm:p-5 [&_[data-duxt-comparison-bar]]:static [&_[data-duxt-comparison-bar]]:pt-0 [&_[data-duxt-comparison-group]]:mt-0 [&_table]:min-w-0 [&_table]:[--duxt-comparison-feature:38%] [&_td]:px-2 [&_th]:px-2 [&_th]:wrap-anywhere [&_td]:wrap-anywhere [&_th[scope=rowgroup]]:pt-3 [&_th[scope=rowgroup]]:text-xs [&_th[scope=row]]:text-sm [&_td]:py-2 max-[24rem]:[&_thead_th]:px-1 max-[24rem]:[&_thead_th]:text-xs"
       >
         <Comparison :highlight="label('server')">
           <!-- Comparison redraws the cells from their child VNodes. -->
