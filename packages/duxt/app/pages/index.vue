@@ -20,20 +20,6 @@ if (import.meta.dev && (landing.value?.actions?.length ?? 0) > 2)
   console.warn('[duxt] Use at most two actions in duxt.landing.actions.');
 
 /**
- * CONTAINED UNLESS THE SITE SAYS WIDE (#222). The docs span the window, the
- * hero does not: the preview frame alone came to over 2,500 px. The attribute
- * sits on <html> so the header, every band and the footer agree; `duxt.css`
- * sets 90rem under it, unless the site chose a length of its own.
- */
-useHead({
-  htmlAttrs: {
-    'data-duxt-landing': computed(() =>
-      landing.value?.wide ? 'wide' : 'contained'
-    )
-  }
-});
-
-/**
  * The badge, in either of its two shapes. A string is the label and nothing
  * else; an object may carry an icon, a colour and a link.
  */
@@ -148,7 +134,7 @@ defineOgImage('Duxt', {
 </script>
 
 <template>
-  <div>
+  <div :data-duxt-landing="landing?.wide ? 'wide' : 'contained'">
     <!-- A short demo leaves space below it before the showcase. The header
          is h-14 plus its border. -->
     <div class="min-h-[calc(100svh-3.5rem-1px)]">

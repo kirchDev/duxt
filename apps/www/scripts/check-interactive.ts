@@ -8,6 +8,7 @@ import { chromium, type Browser, type Page } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
 import { checkConsent } from './consent.ts';
+import { checkComparisonLayout } from './comparison-layout.ts';
 import { checkCopyPage } from './copy-page.ts';
 import { checkDecisionLog } from './decision-log.ts';
 import { checkDocsPageInfo } from './docs-page-info.ts';
@@ -105,6 +106,7 @@ try {
     checkPostHog(browser, origin),
     checkConsent(browser, origin),
     checkShortcutOverlay(browser, origin),
+    checkComparisonLayout(browser, origin),
     checkLanding(browser),
     checkLandingShowcase(browser)
   ]);
@@ -540,7 +542,9 @@ async function navigation(browser: Browser) {
     await page.goto(`${origin}/${query}`);
     await hydrated(page);
     return page.evaluate(() => ({
-      mode: document.documentElement.dataset.duxtLanding,
+      mode: document
+        .querySelector('#duxt-main > [data-duxt-landing]')
+        ?.getAttribute('data-duxt-landing'),
       widest: Math.max(
         ...[
           ...document.querySelectorAll(
