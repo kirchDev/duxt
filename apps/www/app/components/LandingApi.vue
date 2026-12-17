@@ -13,9 +13,13 @@ const requestUrl = useRequestURL({
   xForwardedProto: true
 });
 // Nitro's prerender request uses localhost. Published assets use the site URL.
-const origin = import.meta.prerender
-  ? useRuntimeConfig().public.i18n.baseUrl || requestUrl.origin
-  : requestUrl.origin;
+const prerenderOrigin = import.meta.prerender
+  ? useRuntimeConfig().public.i18n.baseUrl
+  : undefined;
+const origin =
+  typeof prerenderOrigin === 'string' && prerenderOrigin
+    ? prerenderOrigin
+    : requestUrl.origin;
 const servers = [{ url: new URL('/api/landing', origin).href }];
 </script>
 
