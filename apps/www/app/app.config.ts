@@ -996,7 +996,16 @@ Creates and manages an Acme widget.
                   'Exemples de requête',
                   'Exemplos de pedido'
                 ),
-                to: '/content-types/openapi#choose-the-request-samples'
+                to: '/content-types/openapi',
+                // The default edition comes from a release tag. Each translation
+                // has its own heading ID, including both Portuguese locales.
+                anchor: menuText(
+                  'choose-the-request-samples',
+                  'die-request-beispiele-wählen',
+                  'elegir-los-ejemplos-de-petición',
+                  'choisir-les-exemples-de-requête',
+                  'escolher-os-exemplos-de-pedido'
+                )
               },
               bullets: [
                 {
