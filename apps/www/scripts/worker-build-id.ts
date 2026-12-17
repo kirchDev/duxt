@@ -67,16 +67,37 @@ export function sampleWorkerDocs(nuxt: Nuxt, routes: ReadonlySet<string>) {
   }
 }
 
-export function timeWorkerSources(nuxt: Nuxt) {
+export function prepareBuildSources(nuxt: Nuxt) {
+  // Content prepares each language separately, even when it uses exactly
+  // the same checkout. Resolve a public Duxt tag once per build and root.
+  // Leave credentials, branches and other repositories to Content.
+  const checkouts = new Map<string, string>();
   let elapsed = 0;
   for (const collection of contentManifest(nuxt)?.collections ?? []) {
     for (const source of collection.source ?? []) {
       const prepare = source.prepare;
-      if (!source.repository || !prepare) continue;
+      const { repository } = source;
+      if (!repository || !prepare) continue;
+      const tag =
+        typeof repository === 'object' &&
+        'url' in repository &&
+        repository.url === 'https://github.com/kirchDev/duxt' &&
+        'tag' in repository &&
+        typeof repository.tag === 'string' &&
+        Object.keys(repository).every((key) => key === 'url' || key === 'tag')
+          ? repository.tag
+          : undefined;
       source.prepare = async (options) => {
+        const key = tag && JSON.stringify([options.rootDir, tag]);
+        const cwd = key && checkouts.get(key);
+        if (cwd) {
+          source.cwd = cwd;
+          return;
+        }
         const start = performance.now();
         try {
           await prepare.call(source, options);
+          if (key && source.cwd) checkouts.set(key, source.cwd);
         } finally {
           elapsed += performance.now() - start;
         }
