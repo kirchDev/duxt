@@ -8,9 +8,13 @@ import {
 export const DEPLOYMENT_ROUTES: readonly DeploymentRoute[] = [
   ...docsRoutes.filter(
     ({ route }) =>
-      !['/{page}', '/{section}', '/{release-tag}/**', '/demo/**'].includes(
-        route
-      )
+      ![
+        '/{page}',
+        '/{section}',
+        '/{release-tag}/**',
+        '/demo/**',
+        '/api/landing/echo'
+      ].includes(route)
   ),
   {
     route: '/{page}',
