@@ -19,33 +19,47 @@ on('help', () => (open.value = !open.value));
 </script>
 
 <template>
-  <UiDialog v-model:open="open">
-    <UiDialogContent class="sm:max-w-sm">
-      <UiDialogHeader>
-        <UiDialogTitle>{{ $t('duxt.shortcuts.title') }}</UiDialogTitle>
-        <UiDialogDescription class="sr-only">
+  <DuxtDialogDrawer
+    v-model:open="open"
+    breakpoint="(min-width: 768px)"
+    :title="$t('duxt.shortcuts.title')"
+    content-class="sm:max-w-sm p-0"
+    class="max-h-[90dvh]"
+  >
+    <template #content="{ title, description, close }">
+      <div class="min-h-0 space-y-4 overflow-y-auto p-6">
+        <component :is="title" class="pe-8">
           {{ $t('duxt.shortcuts.title') }}
-        </UiDialogDescription>
-      </UiDialogHeader>
-
-      <ul class="flex flex-col gap-2 text-sm">
-        <li
-          v-for="shortcut in shortcuts"
-          :key="shortcut.action"
-          class="flex items-center justify-between gap-4"
+        </component>
+        <component :is="description" class="sr-only">
+          {{ $t('duxt.shortcuts.title') }}
+        </component>
+        <component
+          :is="close"
+          class="absolute top-3 end-3 inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span>{{ $t(shortcut.label) }}</span>
-          <span class="flex gap-1">
-            <kbd
-              v-for="key in keys(shortcut)"
-              :key="key"
-              class="rounded border bg-muted px-1.5 py-0.5 font-mono text-xs"
-            >
-              {{ key }}
-            </kbd>
-          </span>
-        </li>
-      </ul>
-    </UiDialogContent>
-  </UiDialog>
+          <Icon name="lucide:x" class="size-4" />
+          <span class="sr-only">Close</span>
+        </component>
+        <ul class="flex flex-col gap-2 text-sm">
+          <li
+            v-for="shortcut in shortcuts"
+            :key="shortcut.action"
+            class="flex items-center justify-between gap-4"
+          >
+            <span>{{ $t(shortcut.label) }}</span>
+            <span class="flex gap-1">
+              <kbd
+                v-for="key in keys(shortcut)"
+                :key="key"
+                class="rounded border bg-muted px-1.5 py-0.5 font-mono text-xs"
+              >
+                {{ key }}
+              </kbd>
+            </span>
+          </li>
+        </ul>
+      </div>
+    </template>
+  </DuxtDialogDrawer>
 </template>
