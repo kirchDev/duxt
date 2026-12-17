@@ -24,7 +24,9 @@ const props = withDefaults(
 const localeLink = useDuxtLink();
 const actionLink = computed(() => {
   const { to = '/', anchor } = props.prose.action ?? {};
-  return localeLink(anchor ? `${to.replace(/#.*$/, '')}#${anchor}` : to);
+  return localeLink(
+    anchor ? `${to.replace(/#.*$/, '')}#${encodeURIComponent(anchor)}` : to
+  );
 });
 </script>
 
