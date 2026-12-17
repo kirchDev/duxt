@@ -602,6 +602,34 @@ export async function checkZoomAffordance(browser: Browser, origin: string) {
     await page.goto(origin + ROUTE);
     await hydrated(page);
 
+    for (const alt of [
+      'A compact table diagram',
+      'A compact table screenshot'
+    ]) {
+      const image = page.getByRole('cell').getByAltText(alt, { exact: true });
+      await image.scrollIntoViewIfNeeded();
+      await image.evaluate((img: HTMLImageElement) => img.decode());
+      const gaps = await image.evaluate((img: HTMLImageElement) => {
+        const frame = img.parentElement!;
+        const frameBox = frame.getBoundingClientRect();
+        const picture = img.getBoundingClientRect();
+        const border = getComputedStyle(frame);
+        return [
+          picture.top - frameBox.top - parseFloat(border.borderTopWidth),
+          picture.left - frameBox.left - parseFloat(border.borderLeftWidth),
+          frameBox.bottom -
+            picture.bottom -
+            parseFloat(border.borderBottomWidth),
+          frameBox.right - picture.right - parseFloat(border.borderRightWidth)
+        ];
+      });
+      if (gaps.some((gap) => gap < 0 || gap > 4)) {
+        throw new Error(
+          `"${alt}" has inner frame gaps of ${gaps.join(', ')} px`
+        );
+      }
+    }
+
     const compactImage = page.getByAltText(FIXTURES.compact, { exact: true });
     const compactButton = zoomButton(page, FIXTURES.compact);
     await compactImage.scrollIntoViewIfNeeded();
@@ -627,6 +655,24 @@ export async function checkZoomAffordance(browser: Browser, origin: string) {
         'closing the viewer does not return focus to the compact image button'
       );
     }
+
+    const narrowAlt = 'A narrow spinner';
+    await page
+      .getByAltText(narrowAlt, { exact: true })
+      .scrollIntoViewIfNeeded();
+    const narrowIndicator = zoomButton(page, narrowAlt)
+      .locator('[aria-hidden="true"]')
+      .first();
+    await narrowIndicator.scrollIntoViewIfNeeded();
+    const bounds = await narrowIndicator.boundingBox();
+    if (!bounds) throw new Error('the narrow spinner has no zoom indicator');
+    await page.mouse.click(
+      bounds.x + bounds.width / 2,
+      bounds.y + bounds.height / 2
+    );
+    await page.getByRole('dialog').waitFor({ timeout: 5000 });
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'hidden' });
 
     for (const alt of [
       FIXTURES.badge,

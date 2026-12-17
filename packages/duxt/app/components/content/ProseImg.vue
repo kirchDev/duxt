@@ -354,7 +354,7 @@ if (import.meta.server && import.meta.prerender) {
             :width="width"
             :height="height"
             loading="lazy"
-            class="h-auto max-w-full rounded-[inherit]"
+            class="m-0 h-auto max-w-full rounded-[inherit]"
             :class="[variant.theme, backdrop?.class]"
             :style="backdrop?.style"
           />
@@ -367,7 +367,7 @@ if (import.meta.server && import.meta.prerender) {
             :height="height"
             :sizes="pageSizes"
             loading="lazy"
-            class="h-auto max-w-full rounded-[inherit]"
+            class="m-0 h-auto max-w-full rounded-[inherit]"
             :class="[variant.theme, backdrop?.class]"
             :style="backdrop?.style"
           />
@@ -382,8 +382,10 @@ if (import.meta.server && import.meta.prerender) {
       >
         <span
           aria-hidden="true"
-          class="pointer-events-none absolute flex size-7 items-center justify-center rounded-md border bg-background text-muted-foreground shadow-sm transition-colors group-hover:text-foreground"
-          :class="compact ? 'end-0 bottom-0' : 'end-2 top-2'"
+          class="absolute flex size-7 items-center justify-center rounded-md border bg-background text-muted-foreground shadow-sm transition-colors group-hover:text-foreground"
+          :class="
+            compact ? 'end-0 bottom-0' : 'pointer-events-none end-2 top-2'
+          "
         >
           <Icon name="lucide:zoom-in" class="size-4" />
         </span>
