@@ -1,4 +1,5 @@
 import type { DeepReadonly } from 'vue';
+import type { MermaidOptions } from '../utils/mermaid-svg';
 
 declare global {
   /**
@@ -1465,6 +1466,7 @@ declare global {
     sources?: DuxtSourceInput[];
     /** Typeset LaTeX formulas in Markdown at build time. Defaults to false. */
     math?: boolean;
+    mermaid?: MermaidOptions;
     /** How those sources become URL prefixes. */
     sourceOptions?: DuxtSourceOptionsInput;
     /**

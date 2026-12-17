@@ -14,6 +14,8 @@
         "thanks": "Merci."
       },
       "diagram": {
+        "error": "Échec du rendu du diagramme. Voir la source",
+        "source": "Source du diagramme",
         "zoom": "Agrandir le diagramme"
       },
       "image": {

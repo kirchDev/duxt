@@ -11,6 +11,7 @@ import {
   readDuxtBuildConfig,
   rememberDuxtBuildDirectories
 } from '../build/config/duxt-app-config';
+import { setupMermaid } from '../build/mermaid/setup';
 import { runtimeGrammars } from '../build/content/runtime-grammars';
 import { withSourceAreas } from '../app/utils/section-scope';
 import {
@@ -64,6 +65,7 @@ export default async function duxtConfig(_options: unknown, nuxt: Nuxt) {
   rememberDuxtBuildDirectories(nuxt.options.rootDir, dirs);
   const config = readDuxtBuildConfig(dirs);
   writeGeneratorMeta(nuxt, config?.generator);
+  setupMermaid(nuxt, config?.mermaid);
   if (config?.math) {
     const { setupMarkdownMath } = await import('../build/math/setup-math');
     setupMarkdownMath(nuxt);

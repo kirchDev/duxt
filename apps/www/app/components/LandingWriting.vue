@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { landingDiagram } from '../landing-diagram';
 import { resolveDuxtText } from '@duxt/utils/duxt-text';
 
 const props = defineProps<{
@@ -34,23 +35,10 @@ const active = ref('table');
 const source = ref(false);
 const { copied, copy } = useDuxtCopy();
 
-const diagram = `---
-config:
-  flowchart:
-    minNodeWidth: 48
-    padding: 10
-    nodeSpacing: 32
----
-flowchart LR
-  A(Markdown) --> B(duxt):::brand
-  B --> C(HTML)
-  B --> D(llms.txt)
-  B --> E(.md)`;
-
 // The same MDC syntax as the examples in the writing guide.
 const markdown = computed(() =>
   active.value === 'diagram'
-    ? ['```mermaid', diagram, '```'].join('\n')
+    ? ['```mermaid', landingDiagram, '```'].join('\n')
     : `::comparison{highlight="${label('server')}"}
 | ${label('feature')} | ${label('staticExport')} | ${label('server')} |
 | --- | --- | --- |
@@ -106,26 +94,29 @@ const markdown = computed(() =>
       v-for="example in examples"
       :key="example.value"
       :value="example.value"
-      class="min-w-0 rounded-b-lg focus-visible:ring-2 focus-visible:ring-ring"
+      force-mount
+      class="min-w-0 rounded-b-lg focus-visible:ring-2 focus-visible:ring-ring data-[state=inactive]:hidden"
     >
       <DuxtCodeBlock
-        v-if="source"
+        v-if="source && example.value === active"
         :header="false"
         :code="markdown"
         language="markdown"
         class="my-0! rounded-t-none! border-0! [&_pre]:whitespace-pre-wrap! [&_pre]:wrap-anywhere [&_pre]:text-xs! sm:[&_pre]:text-sm!"
       />
       <div
-        v-else-if="example.value === 'diagram'"
+        v-if="example.value === 'diagram'"
+        v-show="!source"
         class="diagram grid min-h-78 items-center rounded-b-lg bg-[radial-gradient(var(--border)_1px,transparent_1px)] bg-size-[1rem_1rem]"
       >
         <Mermaid
-          :code="diagram"
-          class="my-0! rounded-none! border-0! [&_button]:focus-visible:ring-inset [&_svg]:max-w-[24rem]! [&_button]:py-10 sm:[&_button]:py-5"
+          :code="landingDiagram"
+          class="my-0! rounded-none! border-0! py-9 [&_button]:focus-visible:ring-inset [&_svg]:max-w-[24rem]!"
         />
       </div>
       <div
         v-else
+        v-show="!source"
         class="comparison typeset mx-auto max-w-lg p-3 text-sm sm:px-6 sm:py-4 max-sm:[&_thead_th]:text-xs"
       >
         <Comparison :highlight="label('server')">

@@ -1,3 +1,4 @@
+import { landingDiagram } from './landing-diagram';
 import { showcaseLabels } from '../showcase/messages.ts';
 
 // Theme and navigation belong to the consuming site. Source declarations live
@@ -33,6 +34,7 @@ const getStarted = {
 export default defineAppConfig({
   duxt: {
     math: true,
+    mermaid: { build: true, sources: [landingDiagram] },
     /**
      * The site's own name. The layer ships no `title` of its own: a name is the
      * one thing a documentation theme cannot guess, and "duxt" in every

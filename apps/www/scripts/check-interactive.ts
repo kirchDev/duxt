@@ -400,6 +400,16 @@ async function checkLanding(browser: Browser) {
       const diagram = writing
         .locator('button')
         .filter({ has: page.locator('svg[aria-roledescription]') });
+      const svg = diagram
+        .locator('svg[aria-roledescription]')
+        .filter({ visible: true });
+      const original = await svg.elementHandle();
+      await writing.getByRole('tab', { name: 'Table' }).click();
+      await svg.waitFor({ state: 'hidden' });
+      await writing.getByRole('tab', { name: 'Diagram' }).click();
+      assert.ok(
+        await svg.evaluate((node, previous) => node === previous, original)
+      );
       await writing.scrollIntoViewIfNeeded();
       await diagram.click();
       await page
@@ -1411,16 +1421,39 @@ async function components(browser: Browser, apiOrigin: string) {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 800 }
   });
-  await page.goto(`${demoOrigin}/docs/diagrams`);
-  await hydrated(page);
-  await page.waitForFunction(
-    () =>
-      document.querySelectorAll('[data-diagram-demo] svg[id^="duxt-mermaid-"]')
-        .length === 3
+  const response = await page.goto(`${demoOrigin}/docs/diagrams`);
+  assert.ok(
+    response && response.ok(),
+    'The diagram fixture must respond successfully'
   );
-  const ids = await page
-    .locator('[data-diagram-demo] svg[id^="duxt-mermaid-"]')
-    .evaluateAll((nodes) => nodes.map((node) => node.id));
+  const ssr = new JSDOM(await response.text());
+  const built = ssr.window.document.querySelectorAll('[data-mermaid-built]');
+  assert.equal(
+    built.length,
+    2,
+    'The fence and MDC block must render in the HTML response'
+  );
+  for (const [index, label] of ['CUSTOMER_ACCOUNT', 'Right'].entries()) {
+    for (const theme of ['light', 'dark']) {
+      const svg = built[index]!.querySelector(
+        `[data-mermaid-theme="${theme}"] svg`
+      );
+      assert.ok(
+        svg?.textContent?.includes(label),
+        `SSR Mermaid SVG missing ${label} in ${theme} mode`
+      );
+    }
+  }
+  ssr.window.close();
+  await hydrated(page);
+  const inline = page
+    .locator('[data-duxt-mermaid] svg[aria-roledescription]')
+    .filter({ visible: true });
+  await page
+    .locator('[data-reactive-diagram] svg[aria-roledescription]')
+    .waitFor();
+  const ids = await inline.evaluateAll((nodes) => nodes.map((node) => node.id));
+  assert.equal(ids.length, 3);
   assert.equal(new Set(ids).size, 3);
   await checkMermaidWidths(page);
   await checkMermaidViewer(page);
@@ -1438,9 +1471,13 @@ async function components(browser: Browser, apiOrigin: string) {
   assert.equal(await diagram.locator('svg .katex-error').count(), 0);
   assert.match((await diagram.locator('svg .katex').textContent()) ?? '', /x/);
   await page.locator('#diagram-source').fill('invalid diagram syntax');
-  await diagram.locator('div.whitespace-pre').waitFor({ state: 'visible' });
-  assert.equal(await diagram.locator('svg').count(), 0);
-  assert.match((await diagram.textContent()) ?? '', /invalid diagram syntax/);
+  const disclosure = diagram.locator('summary');
+  await disclosure.waitFor();
+  await disclosure.click();
+  const authored = diagram.locator('details .whitespace-pre');
+  await authored.waitFor();
+  assert.equal(await diagram.locator('svg[aria-roledescription]').count(), 0);
+  assert.match((await authored.textContent()) ?? '', /invalid diagram syntax/);
   console.log(
     'Mermaid: multiple instances, the viewer, reactive source, overlapping themes, mathematical labels and authored error fallback passed.'
   );
