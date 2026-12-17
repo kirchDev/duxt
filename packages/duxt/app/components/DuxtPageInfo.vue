@@ -37,7 +37,7 @@ const props = defineProps<{
 
 const page = computed(() => props.page);
 
-const { source, sources } = useDuxtCollection();
+const { collection, source, sources } = useDuxtCollection();
 const path = useDuxtPath();
 const { locale, t } = useI18n();
 const duxt = useDuxtConfig();
@@ -82,7 +82,8 @@ const link = computed(() =>
  * `tests/async-data-context.test.ts` holds.
  */
 const { data: editLink } = useAsyncData(
-  () => `duxt-edit-link-${path.value}`,
+  // Nuxt shares prerender data across pages. Translated collections share paths.
+  () => `duxt-edit-link-${collection.value}-${path.value}`,
   async () => {
     const own = source.value;
     const branch = editableEdition(sources.value, own);

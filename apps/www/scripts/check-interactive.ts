@@ -8,6 +8,7 @@ import { chromium, type Browser, type Page } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
 import { checkConsent } from './consent.ts';
+import { checkCopyPage } from './copy-page.ts';
 import { checkDecisionLog } from './decision-log.ts';
 import { checkDocsPageInfo } from './docs-page-info.ts';
 import { checkDocsStructure } from './docs-structure.ts';
@@ -1896,6 +1897,7 @@ async function documentation(browser: Browser, origin: string) {
     await checkDocsStructure(page, origin);
     await checkReleasePages(page, origin, demoOrigin);
     await checkSinceBadges(page, demoOrigin);
+    await checkCopyPage(page, demoOrigin);
     await page.setViewportSize({ width: 2048, height: 900 });
     await checkDocsPageInfo(page, demoOrigin);
   } finally {

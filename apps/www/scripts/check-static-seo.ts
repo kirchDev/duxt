@@ -4,7 +4,8 @@ import { checkStaticSeo } from './static-seo.ts';
 const result = checkStaticSeo(
   fileURLToPath(new URL('../.output/public', import.meta.url)),
   'https://duxt.app',
-  true
+  true,
+  process.argv.includes('--split')
 );
 if (result.failures.length) {
   console.error(result.failures.join('\n'));

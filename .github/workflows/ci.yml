@@ -67,6 +67,7 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
+          node packages/duxt/scripts/check-deploy-release.ts "$BASE_SHA" "$HEAD_SHA"
           plan=$(node scripts/ci-plan.ts "$BASE_REF" "$BASE_SHA" "$HEAD_SHA")
           plan=$(jq -ce 'select(type == "object" and all(.[]; type == "boolean") and .["check:security"])' <<< "$plan")
           echo "Selected checks: $(jq -r '[to_entries[] | select(.value).key] | join(", ")' <<< "$plan")"

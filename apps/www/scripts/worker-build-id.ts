@@ -124,7 +124,7 @@ function readWorkerInput(file: string) {
   }
 }
 
-export function setWorkerBuildId(nuxt: Nuxt) {
+export function setWorkerBuildId(nuxt: Nuxt, preparedBuildId?: string | false) {
   const { rootDir, runtimeConfig } = nuxt.options;
   const root = git(rootDir, 'rev-parse', '--show-toplevel').trim();
   const hash = createHash('sha256');
@@ -183,8 +183,10 @@ export function setWorkerBuildId(nuxt: Nuxt) {
     ])
   );
 
-  const buildId = hash.digest('hex');
-  nuxt.options.buildId = buildId;
-  runtimeConfig.app.buildId = buildId;
+  if (preparedBuildId !== false) {
+    const buildId = preparedBuildId ?? hash.digest('hex');
+    nuxt.options.buildId = buildId;
+    runtimeConfig.app.buildId = buildId;
+  }
   return new Date(timestamp * 1000).toISOString();
 }

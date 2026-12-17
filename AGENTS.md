@@ -50,12 +50,12 @@ Commands, coverage and runtime limits: [`docs/11.contributing/3.checks.md`](docs
 - **Never loosen `minimumReleaseAge` or the isolated linker** in `pnpm-workspace.yaml`, set `pmOnFail`, or move TypeScript to 7 — `vue-tsc` cannot run on it.
 - **Never use enums or parameter properties** in meta scripts: they run on Node without a build step under `erasableSyntaxOnly`.
 - **Never bundle heavy browser dependencies** (mermaid, CodeMirror, asciinema-player); `import()` them on demand.
-- **Never paste a workflow body back in.** Workflows call [`kirchDev/workflows`](https://github.com/kirchDev/workflows); six carry their own jobs, a seventh needs its argument in writing first. Pin each to a commit SHA with the version as a comment (`apps/www/tests/action-pins.test.ts`).
+- **Never paste a workflow body back in.** Workflows call [`kirchDev/workflows`](https://github.com/kirchDev/workflows). The seventh local body, `duxt-build.yml`, is duxt’s public reusable deployment workflow. The caller cancels inventory, shards and assembly together while an active publication finishes. CI requires PRs that change `duxt-build.yml` to also touch `packages/duxt/`. Put the workflow change and a related layer change in the same `feat:` or `fix:` commit, including when squashing into `dev`, so bumpthis credits the layer. The deployment action already lives under `packages/duxt/actions/deploy`. Pin external actions and workflows to a commit SHA with the version as a comment (`apps/www/tests/action-pins.test.ts`).
 - **Never squash the promotion PR** — merge it with a merge commit, or the commits never reach the release.
 - **Never rename `release.yml`** — it is the npm trusted publisher's file name.
 - **Never allow a permission rule that runs arbitrary code**, and keep `turbo` out of `allow`. Change `.claude/settings.json` and `.codex/rules/default.rules` together; `pnpm check:policy` proves parity.
 - **Never change a route's side in prose** — `DEPLOYMENT_ROUTES` in `apps/www/scripts/check-routes.ts` is authoritative.
-- **Never patch core payload fields from the layer.** The `apps/www` Workers build derives `buildId` from its inputs and pins `prerenderedAt`. Change prerender concurrency (8) only on a verdict from `prerender-bench.yml`.
+- **Never patch core payload fields from the layer outside an opt-in split prerender.** That path may derive `buildId` from its inputs and pin `prerenderedAt`. The `apps/www` Workers build sets the same two fields for its own reproducible deploys. Change prerender concurrency (8) only on a verdict from `prerender-bench.yml`.
 
 ## Traps
 

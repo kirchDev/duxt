@@ -37,8 +37,18 @@ import type { DuxtResolvedSource } from '../build/sources/sources-resolve';
  */
 const HOOK = 'duxt:search:records';
 
+/**
+ * Set on the build that only plans a split build. It stops before anything is
+ * rendered or bundled, so a listener would index a site that build never
+ * produces. The builds it plans emit the records.
+ */
+export const planningBuild = Symbol.for('duxt.planningBuild');
+
 export default function duxtSearchRecordsModule(_options: unknown, nuxt: Nuxt) {
-  nuxt.hook('build:done', () => emitDuxtSearchRecords(nuxt));
+  nuxt.hook('build:done', () => {
+    if ((nuxt as Nuxt & { [planningBuild]?: boolean })[planningBuild]) return;
+    return emitDuxtSearchRecords(nuxt);
+  });
 }
 
 /** Shared with the packer, which calls this only after publishing its bundle. */

@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { captureWebsite } from './capture.ts';
 import { committedJson } from './committed-json.ts';
@@ -24,6 +23,7 @@ import {
   updateLabel
 } from './forms.ts';
 import { github } from './github.ts';
+import { parsePlan, replyText, type Plan, type Proposal } from './plan.ts';
 import { convertCapture } from './preview.ts';
 import { inspectSite, verifySite, webProofSources } from './proof.ts';
 
@@ -31,17 +31,7 @@ const directory = 'apps/www/showcase/sites';
 const base = 'dev';
 const bot = 'github-actions[bot]';
 
-type Proposal = {
-  website: string;
-  entry?: SiteEntry;
-  capture?: boolean;
-  issue?: number;
-  note: string;
-  old?: SiteEntry;
-};
-
-type Plan = { proposals: Proposal[]; reply?: { issue: number; text: string } };
-type Capture = { entry: SiteEntry; head: string };
+type Capture = { entry: SiteEntry; head: string; branch: string };
 type Label = { name: string };
 type Pull = {
   number: number;
@@ -292,10 +282,7 @@ async function proposeIssue(issue: NonNullable<Event['issue']>): Promise<Plan> {
       proposals: [],
       reply: {
         issue: issue.number,
-        text:
-          error instanceof Error
-            ? error.message
-            : 'The submission could not be verified.'
+        text: replyText(error)
       }
     };
   }
@@ -394,8 +381,7 @@ async function commit(
 }
 
 async function createDraft(proposal: Proposal) {
-  const { website, old, capture, issue, note } = proposal;
-  const entry = proposal.entry && parseSiteEntry(proposal.entry);
+  const { website, entry, old, capture, issue, note } = proposal;
   const prefix = `showcase/${entryHash(website)}-`;
   const branch = `${prefix}${issue ? `issue-${issue}` : `check-${process.env.GITHUB_RUN_ID}`}`;
   const pullRequests = await forge.api<Pull[]>(
@@ -542,7 +528,7 @@ async function captureCandidate(
   const entry = parseSiteEntry(JSON.parse(entryFile.toString('utf8')));
   if (website !== entry.website)
     throw new Error('The capture does not match the entry.');
-  return { entry, head };
+  return { entry, head, branch: pull.head.ref };
 }
 
 async function prepare(event: Event) {
@@ -559,29 +545,18 @@ async function publishCapture(event: Event, capture: string) {
   const candidate = await captureCandidate(pull.number, pull.head.sha);
   if (!candidate)
     throw new Error('The approved draft or its head changed during capture.');
-  const temporary = mkdtempSync(join(tmpdir(), 'showcase-preview-'));
-  try {
-    const destination = join(temporary, previewName);
-    convertCapture(capture, destination);
-    await commit(
-      pull.head.ref,
-      candidate.head,
-      'fix(showcase): publish approved preview',
-      [
-        addition(
-          paths(candidate.entry.website).preview,
-          readFileSync(destination)
-        )
-      ],
-      [{ path: captureRequest }]
-    );
-    await forge.api(
-      `/repos/${repo}/issues/${pull.number}/labels/${encodeURIComponent(captureLabel)}`,
-      { method: 'DELETE' }
-    );
-  } finally {
-    rmSync(temporary, { recursive: true, force: true });
-  }
+  const preview = convertCapture(capture);
+  await commit(
+    candidate.branch,
+    candidate.head,
+    'fix(showcase): publish approved preview',
+    [addition(paths(candidate.entry.website).preview, preview)],
+    [{ path: captureRequest }]
+  );
+  await forge.api(
+    `/repos/${repo}/issues/${pull.number}/labels/${encodeURIComponent(captureLabel)}`,
+    { method: 'DELETE' }
+  );
 }
 
 async function setupLabels() {
@@ -660,8 +635,8 @@ async function main(mode: string | undefined, input?: string) {
       writeFileSync('showcase-health.json', json(health));
     }
   } else if (mode === 'publish') {
-    const { proposals, reply: response } = readJson<Plan>(
-      artifactFile('showcase-plan.json')
+    const { proposals, reply: response } = parsePlan(
+      readJson(artifactFile('showcase-plan.json'))
     );
     await setupLabels();
     if (response) await reply(response.issue, response.text);

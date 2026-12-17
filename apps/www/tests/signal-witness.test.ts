@@ -32,12 +32,13 @@ afterEach(() => {
 function run(graceful: boolean, closedStderr = false) {
   const child = closedStderr
     ? spawn(
-        'sh',
+        'python3',
         [
           '-c',
-          'exec python3 "$0" "$1" -e "$2" 2>&-',
+          'import os, sys; os.close(2); os.execv(sys.executable, [sys.executable, *sys.argv[1:]])',
           witness,
           process.execPath,
+          '-e',
           server(graceful)
         ],
         { stdio: ['ignore', 'pipe', 'pipe'] }

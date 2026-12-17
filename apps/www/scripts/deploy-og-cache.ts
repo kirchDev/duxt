@@ -1,6 +1,14 @@
 #!/usr/bin/env node
 
-import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs';
 import { join } from 'node:path';
 
 type Entry = {
@@ -24,8 +32,12 @@ function entryIsValid(entry: Entry) {
   );
 }
 
-function liveImages(root: string, witness: string) {
-  const output = join(root, '.output/public');
+/**
+ * The row of every image the site holds: the last one witnessed for its path.
+ * A witness carried from one generation to the next also names images the
+ * site has dropped, and names a kept image once per generation.
+ */
+function heldImages(output: string, witness: string) {
   const witnessed = new Map(
     readFileSync(witness, 'utf8')
       .split('\n')
@@ -35,17 +47,24 @@ function liveImages(root: string, witness: string) {
       .map((entry) => [entry.path, entry] as const)
   );
 
-  const keys = new Set<string>();
+  const held: Entry[] = [];
   const imageDir = '/_og/s/';
-  for (const name of readdirSync(join(output, imageDir))) {
+  for (const name of readdirSync(join(output, imageDir)).sort()) {
     const path = imageDir + name;
     if (!imagePath.test(path)) continue;
     const entry = witnessed.get(path);
     if (!entry) throw new Error(`OG cache has an unwitnessed image: ${path}`);
-    if (entry.expiresAt > Date.now()) keys.add(entry.key);
+    held.push(entry);
   }
-  if (!keys.size) throw new Error('No live OG images found for the cache');
-  return keys;
+  return held;
+}
+
+function liveImages(held: Entry[]) {
+  const live = new Map<string, Entry>();
+  for (const entry of held)
+    if (entry.expiresAt > Date.now()) live.set(entry.key, entry);
+  if (!live.size) throw new Error('No live OG images found for the cache');
+  return live;
 }
 
 function prune(root: string, keys: Set<string>) {
@@ -61,7 +80,26 @@ function prune(root: string, keys: Set<string>) {
   }
 }
 
-const [, , root, witness] = process.argv;
+const [, , root, witness, publicDir, destination] = process.argv;
 if (!root || !witness)
   throw new Error('Provide the built site and its OG witness');
-prune(root, liveImages(root, witness));
+const held = heldImages(publicDir || join(root, '.output/public'), witness);
+const live = liveImages(held);
+const keys = new Set(live.keys());
+if (destination) {
+  const cache = join(root, '.cache/og-image');
+  mkdirSync(destination);
+  for (const key of [stamp, ...keys])
+    copyFileSync(join(cache, key), join(destination, key));
+  writeFileSync(
+    join(destination, 'witness.jsonl'),
+    [...live.values()].map((entry) => JSON.stringify(entry)).join('\n') + '\n'
+  );
+} else {
+  prune(root, keys);
+  // The next generation starts from this witness and adds its own rows.
+  writeFileSync(
+    witness,
+    held.map((entry) => JSON.stringify(entry)).join('\n') + '\n'
+  );
+}

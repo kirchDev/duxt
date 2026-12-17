@@ -8,6 +8,7 @@ import {
 import { join } from 'node:path';
 import { stageConsumerSite } from './consumer-site.ts';
 import { checkConsumerDev } from './consumer-dev.ts';
+import { checkConsumerPrerender } from './consumer-prerender.ts';
 
 /**
  * Does a site build against the layer AS PUBLISHED (#179)?
@@ -118,3 +119,5 @@ try {
 } finally {
   consumer.remove();
 }
+
+checkConsumerPrerender();

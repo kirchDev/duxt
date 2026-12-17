@@ -6,6 +6,14 @@ import { useNuxt } from 'nuxt/kit';
 import { assertShowcaseReady } from './showcase/entries.ts';
 import { showcaseGallery } from './showcase/messages.ts';
 import { fileURLToPath } from 'node:url';
+import {
+  beginSourceSnapshot,
+  hasSourceSnapshot
+} from '../../packages/duxt/build/prerender/source-snapshot';
+import { readPlan } from '../../packages/duxt/build/prerender/plan';
+import { restoreClient } from '../../packages/duxt/build/prerender/inputs';
+import { setupPrerenderHighlight } from '../../packages/duxt/build/prerender/highlight';
+import { enableWwwPageReuse } from './build/page-inputs';
 import { refuseGitDirectory } from '../../scripts/git-dir-guard.ts';
 import { claimNuxtProcess } from './scripts/nuxt-process-guard.ts';
 import { prerenderConcurrency } from './scripts/prerender-bench.ts';
@@ -103,6 +111,11 @@ const siteAnalytics = {
 const determinismDir = cloudflare
   ? process.env.DUXT_DEPLOY_DETERMINISM_DIR
   : undefined;
+const baselineDir = cloudflare
+  ? process.env.DUXT_DEPLOY_BASELINE_PLAN
+  : undefined;
+const baseline = baselineDir && readPlan(join(baselineDir, 'plan.json'));
+const clearBaseline = baselineDir && beginSourceSnapshot(baselineDir, false);
 let workerBuildDate: string | undefined;
 let workerCompilationStart: number;
 
@@ -328,10 +341,22 @@ export default defineNuxtConfig({
   ...(cloudflare || process.env.DUXT_OFFLINE === '1'
     ? { buildDir: '.nuxt' }
     : {}),
-  ...(process.env.DUXT_OFFLINE === '1'
-    ? { experimental: { chromeDevtoolsProjectSettings: false } }
+  ...(process.env.DUXT_OFFLINE === '1' || baseline
+    ? {
+        experimental: {
+          ...(process.env.DUXT_OFFLINE === '1'
+            ? { chromeDevtoolsProjectSettings: false }
+            : {}),
+          ...(baseline ? { buildCache: false } : {})
+        }
+      }
     : {}),
-  ...(determinismDir ? { linkChecker: { runOnBuild: false } } : {}),
+  linkChecker: {
+    // What the deploy holds against `link-baseline.jsonl`. Kept out of
+    // `.output`, which is published as it stands.
+    report: { json: true, storage: '.cache/link-checker' },
+    ...(determinismDir ? { runOnBuild: false } : {})
+  },
 
   // By name, not by path: this is what a consumer writes, so the package's
   // exports map and files allowlist are exercised by the development site.
@@ -491,6 +516,11 @@ export default defineNuxtConfig({
       if (!cloudflare) return;
       const nuxt = useNuxt();
       if (nuxt.options.dev || nuxt.options._prepare) return;
+      if (!baseline && hasSourceSnapshot()) enableWwwPageReuse(nuxt);
+      if (clearBaseline) {
+        nuxt.hook('close', clearBaseline);
+        setupPrerenderHighlight(nuxt);
+      }
       process.env.DUXT_DEPLOY_SITEMAP_TIMESTAMP = new Date(
         workerSourceTimestamp(join(siteDir, '../..')) * 1000
       ).toISOString();
@@ -501,12 +531,21 @@ export default defineNuxtConfig({
         // Register after Content so failed preparations retain their error.
         nuxt.hooks.hookOnce('modules:done', () => {
           console.log(`Remote Content source preparation: ${sourceTime()}ms`);
-          workerBuildDate = setWorkerBuildId(nuxt);
+          workerBuildDate = setWorkerBuildId(
+            nuxt,
+            baseline
+              ? baseline.buildId
+              : hasSourceSnapshot()
+                ? false
+                : undefined
+          );
         });
       });
     },
     'nitro:build:before'(nitro) {
       if (nitro.options.preset !== 'cloudflare-module') return;
+      if (baseline && baselineDir)
+        restoreClient(useNuxt(), baselineDir, baseline.clientAssets);
       const dir = join(nitro.options.buildDir, 'dist/server');
       const assetName =
         /^(?:import\.meta\.ROLLDOWN_FILE_URL_|preview_default(?:\$\d+)?$)/;
@@ -531,6 +570,14 @@ export default defineNuxtConfig({
       if (nitro.options.preset !== 'cloudflare-module' || !workerBuildDate)
         return;
       const { alias, output } = nitro.options;
+      if (!baseline && hasSourceSnapshot()) {
+        writeFileSync(
+          join(output.publicDir, '_headers'),
+          ['/_payload.json', '/*/_payload.json']
+            .map((path) => `${path}\n  Cache-Control: no-store\n`)
+            .join('\n')
+        );
+      }
       const manifest = alias['#app-manifest']!;
       const latest = join(dirname(manifest), '../latest.json');
       const published = join(output.publicDir, '_nuxt/builds');

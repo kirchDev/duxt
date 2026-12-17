@@ -67,3 +67,59 @@ it('retains the live image cache entries with their original expiry', () => {
     rmSync(root, { force: true, recursive: true });
   }
 });
+
+it('leaves one current row in the witness for each image the site holds', () => {
+  const root = mkdtempSync(join(tmpdir(), 'deploy-og-cache-'));
+  try {
+    const images = join(root, '.output/public/_og/s');
+    const cache = join(root, '.cache/og-image');
+    mkdirSync(images, { recursive: true });
+    mkdirSync(cache, { recursive: true });
+    writeFileSync(join(cache, '.duxt-fingerprint'), 'abc123\n');
+    const row = (id: string, createdAt: number, expiresAt: number) => ({
+      key: `${id.repeat(16)}.png`,
+      path: `/_og/s/o_${id.repeat(16)}.png`,
+      expiresAt,
+      createdAt
+    });
+    const kept = row('1', 2_000_000_000_000, 4_000_000_000_000);
+    // Still published by a reused page, though its cache entry ran out.
+    const expired = row('2', 1_000_000_000_000, 1_000_000_000_001);
+    const dropped = row('3', 1_000_000_000_000, 4_000_000_000_000);
+    for (const { key, path } of [kept, expired]) {
+      writeFileSync(join(root, '.output/public', path), 'image');
+      writeFileSync(join(cache, key), '{}');
+    }
+    const witness = join(root, 'witness.jsonl');
+    // Two earlier generations and this build's shards, one after the other.
+    writeFileSync(
+      witness,
+      [
+        { ...kept, createdAt: 1_000_000_000_000 },
+        dropped,
+        expired,
+        dropped,
+        expired,
+        kept
+      ]
+        .map((entry) => `${JSON.stringify(entry)}\n`)
+        .join('')
+    );
+
+    const rows = () =>
+      readFileSync(witness, 'utf8')
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => JSON.parse(line));
+    execFileSync(process.execPath, [script, root, witness]);
+    expect(rows()).toEqual([kept, expired]);
+    expect(readdirSync(cache).sort()).toEqual(['.duxt-fingerprint', kept.key]);
+
+    // What the next build starts from still witnesses every image it reuses.
+    writeFileSync(join(cache, expired.key), '{}');
+    execFileSync(process.execPath, [script, root, witness]);
+    expect(rows()).toEqual([kept, expired]);
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+});
