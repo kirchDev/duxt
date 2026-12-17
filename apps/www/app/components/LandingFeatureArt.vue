@@ -1,13 +1,12 @@
 <script setup lang="ts">
-defineProps<{ icon?: string; large: boolean }>();
+defineProps<{ icon?: string }>();
 </script>
 
 <template>
   <!-- These are illustrations inside links. Nothing in them is interactive. -->
   <div
     aria-hidden="true"
-    class="relative isolate grid grid-cols-1 place-items-center rounded-t-xl bg-radial-[ellipse_at_top] from-primary/12 to-transparent to-75% font-mono text-xs"
-    :class="large ? 'h-40' : 'h-32'"
+    class="relative isolate grid min-h-36 grid-cols-1 place-items-center rounded-t-xl bg-radial-[ellipse_at_top] from-primary/12 to-transparent to-75% font-mono text-xs"
   >
     <div
       class="absolute inset-0 -z-10 rounded-t-xl bg-[linear-gradient(to_right,var(--border)_1px,transparent_1px),linear-gradient(to_bottom,var(--border)_1px,transparent_1px)] bg-center bg-size-[1.5rem_1.5rem] opacity-60 mask-radial-from-10% mask-radial-to-75%"
