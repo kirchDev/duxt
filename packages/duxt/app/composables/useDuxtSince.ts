@@ -35,8 +35,10 @@ export function useDuxtSince() {
         )
           return undefined;
 
-        const label = source.refKind === 'tag' ? source.ref : source.version;
-        const release = label && parseVersionTag(label);
+        // An unversioned local source may carry an edit-link origin ref.
+        if (source.refKind !== 'tag' && source.version === undefined)
+          return undefined;
+        const release = source.ref && parseVersionTag(source.ref);
         return release && !release.pre ? release.numbers : undefined;
       })
       .filter((version): version is DuxtSinceVersion => Boolean(version))

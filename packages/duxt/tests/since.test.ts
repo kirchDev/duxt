@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { useDuxtSince } from '../app/composables/useDuxtSince';
 import { lineStart, showSince, sinceVersion } from '../app/utils/since';
+import { duxtManifest } from '../build/sections/sections-resolve';
 
 describe('sinceVersion', () => {
   it('reads tags, partial versions and line labels', () => {
@@ -88,14 +89,32 @@ describe('useDuxtSince', () => {
   it('uses the latest named local release when reading an upcoming numeric preview', () => {
     const shows = badges({ status: 'upcoming', version: 'v0.44.0' }, [
       { ...latest, ref: 'duxt@v0.40.9', version: 'v0.40.x' },
-      { status: 'current', version: 'v0.42.1' },
-      { status: 'maintained', version: 'v0.41.9' }
+      { status: 'current', version: 'v0.42.1', ref: 'v0.42.1' },
+      { status: 'maintained', version: 'v0.41.9', ref: 'v0.41.9' }
     ]);
 
     expect(shows('v0.28.0')).toBe(false);
     expect(shows('v0.42.1')).toBe(false);
     expect(shows('v0.42.2')).toBe(true);
   });
+
+  it.each([
+    ['v0.42.1', 'v0.42.x', [false, false, true]],
+    ['v0.42.1', '!', [false, false, true]],
+    ['v0.42.1-rc.1', 'v0.42.1', [true, true, true]]
+  ] as const)(
+    'uses the declared local version %s with display label %s',
+    (version, label, expected) => {
+      const sources = duxtManifest([
+        { path: 'docs/stable', version, label, default: true },
+        { path: 'docs/main', version: 'main', status: 'upcoming' }
+      ]);
+      const current = sources.find((source) => source.status === 'upcoming')!;
+      const shows = badges(current, sources);
+
+      expect(['v0.28.0', 'v0.42.1', 'v0.42.2'].map(shows)).toEqual(expected);
+    }
+  );
 
   it.each<[string, Source]>([
     ['another repository', { ...latest, ref: 'v0.43.0', repo: 'other' }],
@@ -107,14 +126,17 @@ describe('useDuxtSince', () => {
     ['a prerelease tag', { ...latest, ref: 'v0.43.0-rc.1' }],
     [
       'a prerelease local version',
-      { status: 'current', version: 'v0.43.0-rc.1' }
+      { status: 'current', version: 'v0.43.0-rc.1', ref: 'v0.43.0-rc.1' }
     ],
     ['an upcoming tag', { ...latest, status: 'upcoming', ref: 'v0.43.0' }],
     [
       'a moving branch',
       { status: 'current', refKind: 'branch', ref: 'next', version: 'v0.43.0' }
     ],
-    ['a line label', { status: 'maintained', version: 'v0.43.x' }]
+    [
+      'a line label',
+      { status: 'maintained', version: 'v0.43.x', ref: 'v0.43.x' }
+    ]
   ])('ignores %s when finding the latest release', (_, other) => {
     const shows = badges(upcoming, [other, { ...latest, ref: 'duxt@v0.42.1' }]);
 
