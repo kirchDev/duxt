@@ -28,23 +28,43 @@ function label(key: keyof typeof props.labels) {
 const diagram = `---
 config:
   flowchart:
-    nodeSpacing: 12
+    rankSpacing: 28
     minNodeWidth: 40
     padding: 8
 ---
-flowchart TB
-  A[Markdown] --> B[duxt]
-  B --> C[HTML]
-  B --> D["llms.txt"]
-  B --> E[".md"]`;
+flowchart LR
+  A[Markdown] --> B[duxt] --> C["HTML<br/>llms.txt<br/>.md"]`;
 </script>
 
 <template>
   <div
-    class="grid min-w-0 items-center gap-6 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2"
+    class="grid min-w-0 rounded-xl border bg-card text-card-foreground shadow-sm [--duxt-surface:var(--card)]"
   >
+    <figure class="min-w-0 rounded-t-xl bg-muted/30">
+      <Mermaid
+        :code="diagram"
+        class="my-0! rounded-none! border-0! [&_button]:pt-8 [&_button]:focus-visible:ring-inset [&_svg]:max-w-[25rem]!"
+      />
+      <figcaption
+        class="flex flex-wrap items-center gap-x-3 gap-y-2 border-y px-4 py-3 text-sm"
+      >
+        <NuxtLink
+          external
+          to="https://demo.duxt.page/docs/v2.x/versions"
+          class="inline-flex items-center gap-1 font-medium underline decoration-border underline-offset-4 hover:decoration-current"
+        >
+          {{ label('versionsPage') }}
+          <Icon
+            name="lucide:arrow-up-right"
+            class="size-3.5 shrink-0"
+            aria-hidden="true"
+          />
+        </NuxtLink>
+        <Since version="v2.1.0" :inline="false" />
+      </figcaption>
+    </figure>
     <div
-      class="typeset min-w-0 [&_[data-duxt-comparison-group]]:mt-0 [&_table]:min-w-0 [&_table]:[--duxt-comparison-feature:40%] [&_td]:px-1.5 [&_th]:px-1.5 [&_th]:wrap-anywhere [&_td]:wrap-anywhere"
+      class="typeset min-w-0 [&_[data-duxt-comparison-bar]]:pt-0 [&_[data-duxt-comparison-group]]:mt-0 [&_[role=group]]:rounded-b-xl [&_table]:min-w-0 [&_table]:[--duxt-comparison-feature:40%] [&_td]:px-2 [&_th]:px-2 [&_th]:wrap-anywhere [&_td]:wrap-anywhere sm:[&_td]:px-3 sm:[&_th]:px-3"
     >
       <Comparison>
         <!-- Comparison redraws the cells from their child VNodes. -->
@@ -90,20 +110,6 @@ flowchart TB
           </tbody>
         </table>
       </Comparison>
-    </div>
-
-    <div class="min-w-0">
-      <Mermaid :code="diagram" class="my-0!" />
-      <div class="mt-4 flex flex-wrap items-center gap-2 text-sm">
-        <NuxtLink
-          external
-          to="https://demo.duxt.page/docs/v2.x/versions"
-          class="underline decoration-border underline-offset-4 hover:decoration-current"
-        >
-          {{ label('versionsPage') }}
-        </NuxtLink>
-        <Since version="v2.1.0" :inline="false" />
-      </div>
     </div>
   </div>
 </template>

@@ -97,6 +97,8 @@ const poster = computed(() =>
   landing.value?.demo?.tabs?.length ? undefined : landing.value?.preview
 );
 
+const featureGridKey = Symbol('features');
+
 /**
  * The bands, each carrying the ROW it starts at rather than its own position.
  *
@@ -109,11 +111,15 @@ const poster = computed(() =>
 const bands = computed(() => {
   let row = 0;
 
-  return (landing.value?.showcase ?? []).map((showcase) => {
-    const at = row;
-    row += duxtShowcaseRows(showcase);
+  const showcase = landing.value?.showcase ?? [];
+  const before = showcase.filter((band) => !band.afterFeatures);
+  const after = showcase.filter((band) => band.afterFeatures);
 
-    return { showcase, index: at };
+  return [...before, null, ...after].map((band) => {
+    if (!band) return null;
+    const index = row;
+    row += duxtShowcaseRows(band);
+    return { showcase: band, index };
   });
 });
 
@@ -304,86 +310,89 @@ defineOgImage('Duxt', {
     <!-- THE BANDS. Separated by their own spacing rather than by a rule: a
          line across the page between two halves of one argument cuts the
          argument up. -->
-    <DuxtLandingShowcase
+    <template
       v-for="band in bands"
-      :key="band.showcase.title"
-      :showcase="band.showcase"
-      :index="band.index"
+      :key="band?.showcase.title ?? featureGridKey"
     >
-      <template v-if="$slots.operation" #operation="operation">
-        <slot name="operation" v-bind="operation" />
-      </template>
-    </DuxtLandingShowcase>
-
-    <section
-      v-if="landing?.features?.length"
-      class="mx-auto max-w-(--duxt-container-width) px-4 py-12 sm:py-16 lg:px-8"
-      aria-labelledby="duxt-features"
-    >
-      <!-- The cards are h3s and the hero above them is the h1: without a
-           heading here the document skips a level, which is what a screen
-           reader's heading list reads as a missing section. -->
-      <h2
-        id="duxt-features"
-        :class="
-          landing.featuresTitle
-            ? 'mb-10 text-center text-2xl font-semibold tracking-tight text-balance'
-            : 'sr-only'
-        "
+      <DuxtLandingShowcase
+        v-if="band"
+        :showcase="band.showcase"
+        :index="band.index"
       >
-        {{ landing.featuresTitle || $t('duxt.defaults.landing.featuresTitle') }}
-      </h2>
+        <template v-if="$slots.operation" #operation="operation">
+          <slot name="operation" v-bind="operation" />
+        </template>
+      </DuxtLandingShowcase>
 
-      <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <!-- A card with a `to` is a LINK, not a card containing one: a reader
-             aims at the card, and a hit area that is only the title is a hit
-             area that gets missed. -->
-        <component
-          :is="feature.to ? linkComponent : 'div'"
-          v-for="feature in landing.features"
-          :key="feature.title"
-          :to="feature.to ? localeLink(feature.to) : undefined"
-          :target="feature.external ? '_blank' : undefined"
-          :rel="feature.external ? 'noopener' : undefined"
-          class="group"
+      <section
+        v-else-if="landing?.features?.length"
+        class="mx-auto max-w-(--duxt-container-width) px-4 py-12 sm:py-16 lg:px-8"
+        aria-labelledby="duxt-features"
+      >
+        <h2
+          id="duxt-features"
+          :class="
+            landing.featuresTitle
+              ? 'mb-10 text-center text-2xl font-semibold tracking-tight text-balance'
+              : 'sr-only'
+          "
         >
-          <UiCard
-            class="h-full transition-colors"
-            :class="
-              feature.to
-                ? 'group-hover:border-foreground/20 group-hover:bg-muted/30'
-                : ''
-            "
+          {{
+            landing.featuresTitle || $t('duxt.defaults.landing.featuresTitle')
+          }}
+        </h2>
+
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <!-- A card with a `to` is a LINK, not a card containing one: a reader
+               aims at the card, and a hit area that is only the title is a hit
+               area that gets missed. -->
+          <component
+            :is="feature.to ? linkComponent : 'div'"
+            v-for="feature in landing.features"
+            :key="feature.title"
+            :to="feature.to ? localeLink(feature.to) : undefined"
+            :target="feature.external ? '_blank' : undefined"
+            :rel="feature.external ? 'noopener' : undefined"
+            class="group"
           >
-            <UiCardHeader>
-              <span
-                v-if="feature.icon"
-                class="mb-1 flex size-9 items-center justify-center rounded-lg border bg-muted/50"
-              >
-                <Icon :name="feature.icon" class="size-4.5 text-primary" />
-              </span>
+            <UiCard
+              class="h-full transition-colors"
+              :class="
+                feature.to
+                  ? 'group-hover:border-foreground/20 group-hover:bg-muted/30'
+                  : ''
+              "
+            >
+              <UiCardHeader>
+                <span
+                  v-if="feature.icon"
+                  class="mb-1 flex size-9 items-center justify-center rounded-lg border bg-muted/50"
+                >
+                  <Icon :name="feature.icon" class="size-4.5 text-primary" />
+                </span>
 
-              <UiCardTitle class="flex items-center gap-1.5 text-base">
-                {{ feature.title }}
-                <Icon
-                  v-if="feature.to"
-                  :name="
-                    feature.external
-                      ? 'lucide:arrow-up-right'
-                      : 'lucide:arrow-right'
-                  "
-                  class="size-3.5 text-muted-foreground rtl:-scale-x-100 transition-transform ltr:group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5"
-                />
-              </UiCardTitle>
+                <UiCardTitle class="flex items-center gap-1.5 text-base">
+                  {{ feature.title }}
+                  <Icon
+                    v-if="feature.to"
+                    :name="
+                      feature.external
+                        ? 'lucide:arrow-up-right'
+                        : 'lucide:arrow-right'
+                    "
+                    class="size-3.5 text-muted-foreground rtl:-scale-x-100 transition-transform ltr:group-hover:translate-x-0.5 rtl:group-hover:-translate-x-0.5"
+                  />
+                </UiCardTitle>
 
-              <UiCardDescription class="text-pretty">
-                {{ feature.description }}
-              </UiCardDescription>
-            </UiCardHeader>
-          </UiCard>
-        </component>
-      </div>
-    </section>
+                <UiCardDescription class="text-pretty">
+                  {{ feature.description }}
+                </UiCardDescription>
+              </UiCardHeader>
+            </UiCard>
+          </component>
+        </div>
+      </section>
+    </template>
 
     <section
       v-if="landing?.highlights?.length || landing?.highlightGroups?.length"
