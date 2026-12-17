@@ -458,8 +458,14 @@ jobs:
         if: env.RUN_CHECK == 'true' && matrix.content-data
         working-directory: apps/www
         run: |
-          tar --zstd -xf "$RUNNER_TEMP/site/data.tar.zst" --exclude='.data/content/contents.sqlite*'
-          tar --zstd -xf "$RUNNER_TEMP/site/pack.tar.zst"
+          if [[ '${{ matrix.tasks }}' == 'check:wikilinks' ]]; then
+            # The report validates the builder's rows against its build notes.
+            tar --zstd -xf "$RUNNER_TEMP/site/data.tar.zst"
+            echo "CI_PACK_CACHE=$RUNNER_TEMP/site/pack.tar.zst" >> "$GITHUB_ENV"
+          else
+            tar --zstd -xf "$RUNNER_TEMP/site/data.tar.zst" --exclude='.data/content/contents.sqlite*'
+            tar --zstd -xf "$RUNNER_TEMP/site/pack.tar.zst"
+          fi
 
       - name: Run the checks
         if: env.RUN_CHECK == 'true'

@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { JSDOM } from 'jsdom';
 import { chromium, type Browser } from 'playwright-core';
 import { startBuiltServer } from './built-server.ts';
@@ -523,6 +523,17 @@ try {
       !wantedNotes.some((line) => line.includes(title)),
       `${title}: existing generated target is not wanted`
     );
+  // The report above needs the original build's database. Switch to the
+  // same run's pack cache only after that reader has exited.
+  if (process.env.CI_PACK_CACHE) {
+    for (const suffix of ['', '-wal', '-shm']) {
+      const file = join(site, '.data/content/contents.sqlite' + suffix);
+      if (existsSync(file)) renameSync(file, file + '.build');
+    }
+    execFileSync('tar', ['--zstd', '-xf', process.env.CI_PACK_CACHE], {
+      cwd: site
+    });
+  }
   primed = stageContentPack(site, bundles, packEnv);
   const staticWanted = join(site, '.output/public/wiki/wanted/index.html');
   phase('static wanted');
