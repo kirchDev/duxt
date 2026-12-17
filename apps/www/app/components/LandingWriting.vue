@@ -33,7 +33,9 @@ const diagram = `flowchart LR
 </script>
 
 <template>
-  <div class="grid min-w-0 gap-4 rounded-xl border bg-card p-4 sm:p-5">
+  <div
+    class="grid min-w-0 gap-4 rounded-xl border bg-card p-4 sm:p-5 lg:grid-cols-2 lg:items-center lg:gap-8"
+  >
     <div
       class="typeset min-w-0 [--duxt-surface:var(--card)] [&_[data-duxt-comparison-group]]:mt-0 [&_table]:[--duxt-comparison-feature:8rem]"
     >
@@ -97,3 +99,10 @@ const diagram = `flowchart LR
     </div>
   </div>
 </template>
+
+<style>
+/* Keep Mermaid's layout measurements synchronous with reduced motion enabled. */
+[id^='dduxt-mermaid-'] * {
+  transition-property: none;
+}
+</style>

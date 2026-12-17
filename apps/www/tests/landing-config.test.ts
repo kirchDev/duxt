@@ -24,7 +24,10 @@ it('keeps the feature grid and localized bands with same-site previews', async (
     expect(api?.action?.to).toBe(
       'https://demo.duxt.page/openapi/demo/echoconsignment'
     );
-    expect(api?.demo).toMatchObject({ type: 'component', name: 'LandingApi' });
+    expect(api?.demo).toMatchObject({
+      type: 'operation',
+      samples: { title: { 'en-GB': 'The same request, in your own language' } }
+    });
     expect(
       landing.showcase.find(({ title }) => title['en-GB'] === 'Machine readers')
         ?.demo
@@ -35,6 +38,9 @@ it('keeps the feature grid and localized bands with same-site previews', async (
     expect(landing.features.map(({ to }) => to)).toContain(
       '/sources/languages'
     );
+    expect(
+      landing.features.find(({ icon }) => icon === 'lucide:layers')?.to
+    ).toBe('/sources/versions');
     for (const { title, action } of landing.showcase) {
       expect(Object.keys(title)).toEqual([
         'en-GB',
