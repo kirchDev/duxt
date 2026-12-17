@@ -26,7 +26,7 @@
       "necessary": {
         "title": "Strictement nécessaire",
         "active": "Toujours actif",
-        "details": "Votre choix de consentement, le mode de couleur, la langue, l’état de la barre latérale, les onglets des exemples de code, les pages récemment visitées et les annonces lues restent dans ce navigateur pendant un an au maximum. Ces données ne sont transmises à personne."
+        "details": "Ce site mémorise dans ce navigateur votre choix de consentement, le mode de couleur, la langue, l’état de la barre latérale, les onglets des exemples de code, les pages récemment visitées et les annonces lues. Par défaut, votre choix de consentement est valable un an. Certaines préférences utilisent des cookies internes pour que le site puisse les appliquer au chargement de la page. Seul ce site utilise ces données."
       },
       "retention": "{kind} ({duration})",
       "noStorage": "Aucun stockage déclaré"

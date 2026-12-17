@@ -11,7 +11,7 @@
       },
       "choose": "Configurações",
       "necessary": {
-        "details": "Sua escolha de consentimento, o modo de cor, o idioma, o estado da barra lateral, as abas dos exemplos de código, as páginas visitadas recentemente e os avisos lidos ficam neste navegador por até um ano. Esses dados não são enviados a ninguém."
+        "details": "Este site memoriza neste navegador sua escolha de consentimento, o modo de cor, o idioma, o estado da barra lateral, as abas dos exemplos de código, as páginas visitadas recentemente e os avisos lidos. Por padrão, sua escolha de consentimento é válida por um ano. Algumas preferências usam cookies próprios para que o site possa aplicá-las ao carregar a página. Só este site usa esses dados."
       }
     }
   }

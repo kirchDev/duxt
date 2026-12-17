@@ -26,7 +26,7 @@
       "necessary": {
         "title": "Estrictamente necesario",
         "active": "Siempre activo",
-        "details": "Tu elección de consentimiento, el modo de color, el idioma, el estado de la barra lateral, las pestañas de ejemplos de código, las páginas visitadas recientemente y los avisos leídos se guardan en este navegador durante un máximo de un año. No se envían a nadie."
+        "details": "Este sitio recuerda en este navegador tu elección de consentimiento, el modo de color, el idioma, el estado de la barra lateral, las pestañas de ejemplos de código, las páginas visitadas recientemente y los avisos leídos. Tu elección de consentimiento es válida durante un año de forma predeterminada. Algunas preferencias se guardan en cookies propias para que el sitio pueda aplicarlas al cargar la página. Solo este sitio usa estos datos."
       },
       "retention": "{kind} ({duration})",
       "noStorage": "Sin datos declarados"

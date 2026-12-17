@@ -26,7 +26,7 @@
       "necessary": {
         "title": "Technisch notwendig",
         "active": "Immer aktiv",
-        "details": "Deine Einwilligung, der Farbmodus, die Sprache, der Zustand der Seitenleiste, die ausgewählten Tabs in Codebeispielen, zuletzt besuchte Seiten und gelesene Ankündigungen bleiben bis zu einem Jahr in diesem Browser. Sie werden an niemanden übertragen."
+        "details": "Diese Seite merkt sich deine Einwilligung, den Farbmodus, die Sprache, den Zustand der Seitenleiste, die ausgewählten Tabs in Codebeispielen, zuletzt besuchte Seiten und gelesene Ankündigungen in diesem Browser. Deine Einwilligung gilt standardmäßig ein Jahr. Einige Einstellungen werden in Erstanbieter-Cookies gespeichert, damit die Seite sie schon beim Laden anwenden kann. Nur diese Seite verwendet die Daten."
       },
       "retention": "{kind} ({duration})",
       "noStorage": "Keine Angaben"

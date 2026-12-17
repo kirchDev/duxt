@@ -26,7 +26,7 @@
       "necessary": {
         "title": "Strictly necessary",
         "active": "Always active",
-        "details": "Your consent choice, colour mode, language, sidebar state, code example tabs, recently visited pages and read announcements stay in this browser for up to one year. They are never sent to anyone."
+        "details": "This site remembers your consent choice, colour mode, language, sidebar state, code example tabs, recently visited pages and read announcements in this browser. Your consent choice is valid for one year by default. Some preferences use first-party cookies so the site can apply them when loading a page. This data is used only by this site."
       },
       "retention": "{kind} ({duration})",
       "noStorage": "None declared"
