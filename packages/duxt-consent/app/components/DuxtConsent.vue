@@ -152,10 +152,9 @@ watchEffect(() => {
     <DuxtDialogDrawer
       v-model:open="open"
       breakpoint="(min-width: 768px)"
-      desktop="sheet"
       :title="$t('duxt.footer.consent')"
       content-class="w-1/2 p-0 sm:max-w-md"
-      class="duxt-consent-overlay text-foreground"
+      class="max-h-[90dvh] text-foreground"
       @close-auto-focus="restoreFocus"
     >
       <template #content="{ title, description, close }">
@@ -306,10 +305,6 @@ watchEffect(() => {
   max-height: 75dvh;
   overflow-y: auto;
   pointer-events: auto;
-}
-
-.duxt-consent-overlay[data-vaul-drawer-direction='bottom'] {
-  max-height: 90dvh;
 }
 
 .duxt-consent-settings {
