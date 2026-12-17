@@ -2,44 +2,38 @@
 import { useMediaQuery } from '@vueuse/core';
 import { DrawerClose, DrawerTrigger } from 'vaul-vue';
 import { DialogClose, DialogTrigger } from 'reka-ui';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle
-} from '@duxt/components/ui/dialog';
+import { DialogDescription, DialogTitle } from '@duxt/components/ui/dialog';
 import { DrawerDescription, DrawerTitle } from '@duxt/components/ui/drawer';
-import { Sheet, SheetContent } from '@duxt/components/ui/sheet';
 
 defineOptions({ inheritAttrs: false });
 
 /**
- * A centred dialog or right-side sheet on wide screens, and a bottom drawer
- * on narrow screens. All presentations share the same slots and open model.
+ * One overlay that is a centred dialog on a wide screen and a drawer pulled up
+ * from the bottom edge on a narrow one, where a dialog leaves the thumb a long
+ * way from its controls. The content is written once, the slots say where it
+ * goes, and the open state is a `v-model` either way. A `media` slot puts a
+ * picture above the title, edge to edge in the dialog.
  */
 const props = withDefaults(
   defineProps<{
     title: string;
     description?: string;
-    /** Media query for the desktop presentation. */
+    /** From which width on it is a dialog. */
     breakpoint?: string;
-    desktop?: 'dialog' | 'sheet';
     contentClass?: string;
   }>(),
   {
     description: undefined,
     breakpoint: '(min-width: 40rem)',
-    desktop: 'dialog',
     contentClass: 'sm:max-w-lg'
   }
 );
 
 const open = defineModel<boolean>('open', { default: false });
 
-// Server-rendered in its desktop mode: nothing is visible until it opens, and
+// Server-rendered as the dialog: nothing of it is visible until it opens, and
 // by then the client knows which one it is.
 const wide = useMediaQuery(props.breakpoint, { ssrWidth: 1024 });
-const sheet = computed(() => props.desktop === 'sheet');
 
 function focusDrawer(event: Event) {
   const content = event.target;
@@ -52,15 +46,14 @@ function focusDrawer(event: Event) {
 </script>
 
 <template>
-  <component :is="sheet ? Sheet : Dialog" v-if="wide" v-model:open="open">
+  <UiDialog v-if="wide" v-model:open="open">
     <DialogTrigger v-if="$slots.trigger" as-child>
       <slot name="trigger" />
     </DialogTrigger>
-    <component
-      :is="sheet ? SheetContent : DialogContent"
-      :class="[sheet && 'overflow-y-auto p-6', contentClass]"
+    <UiDialogContent
+      :class="contentClass"
       :show-close-button="!$slots.content"
-      v-bind="sheet ? { ...$attrs, side: 'right' } : $attrs"
+      v-bind="$attrs"
     >
       <slot
         name="content"
@@ -85,8 +78,8 @@ function focusDrawer(event: Event) {
           <slot name="footer" :close="DialogClose" />
         </UiDialogFooter>
       </slot>
-    </component>
-  </component>
+    </UiDialogContent>
+  </UiDialog>
 
   <UiDrawer v-else v-model:open="open">
     <DrawerTrigger v-if="$slots.trigger" as-child>
