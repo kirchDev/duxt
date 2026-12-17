@@ -9,6 +9,7 @@ import {
   writeFileSync
 } from 'node:fs';
 import { join, relative } from 'node:path';
+import { writeManifest } from '../../../scripts/ci-manifest.ts';
 import { stageConsumerSite } from './consumer-site.ts';
 
 function snapshot(output: string) {
@@ -36,7 +37,12 @@ function snapshot(output: string) {
   return files;
 }
 
-export function checkConsumerPrerender() {
+export function checkConsumerPrerender(part?: string) {
+  assert(
+    !part ||
+      ['ordinary', 'undeclared', 'single', 'double', 'seeded'].includes(part),
+    'Unknown consumer part'
+  );
   const consumer = stageConsumerSite('check:consumer prerender');
   const { site, layer } = consumer;
   try {
@@ -154,73 +160,84 @@ export default defineNuxtConfig({
         }
       );
     const output = join(site, '.output');
-    const ordinary = consumer.nuxt(['build'], { NUXT_TELEMETRY_DISABLED: '1' });
-    assert.equal(ordinary.status, 0, ordinary.output);
-    for (const [page, file] of [
-      ['v1/guide', 'guide.md'],
-      ['de-DE/v1/guide', 'de-DE/guide.md']
-    ]) {
-      const html = readFileSync(
-        join(output, 'public', page, 'index.html'),
-        'utf8'
+    if (!part || part === 'ordinary') {
+      const ordinary = consumer.nuxt(['build'], {
+        NUXT_TELEMETRY_DISABLED: '1'
+      });
+      assert.equal(ordinary.status, 0, ordinary.output);
+      for (const [page, file] of [
+        ['v1/guide', 'guide.md'],
+        ['de-DE/v1/guide', 'de-DE/guide.md']
+      ]) {
+        const html = readFileSync(
+          join(output, 'public', page, 'index.html'),
+          'utf8'
+        );
+        assert(
+          html.includes(
+            `https://github.com/example/fixture/edit/main/docs/${file}`
+          ),
+          `the edit link on /${page} points to its own language on main`
+        );
+      }
+      for (const [page, intro] of [
+        ['shared-intro', 'Introduction to duxt.'],
+        ['de-DE/shared-intro', 'Einführung in duxt.']
+      ]) {
+        const html = readFileSync(
+          join(output, 'public', page, 'index.html'),
+          'utf8'
+        );
+        assert(
+          html.includes(intro),
+          `/${page} renders the partial in its own language`
+        );
+      }
+      assert.match(
+        ordinary.output,
+        /\/catalog\/retired\.json[^\n]*\n[^\n]*404/
+      );
+      assert(!existsSync(join(output, 'public/catalog/retired.json')));
+      assert(
+        existsSync(join(output, 'public/catalog/linked.json')),
+        ordinary.output
+      );
+      assert.deepEqual(
+        JSON.parse(
+          readFileSync(join(output, 'public/catalog/linked.json'), 'utf8')
+        ),
+        { value: 'Prerender-only entry' },
+        'an ordinary Nuxt build crawls the linked route without a seed'
+      );
+      rmSync(output, { recursive: true });
+      if (part) return;
+    }
+    if (!part || part === 'undeclared') {
+      const undeclared = join(site, '.data', 'undeclared');
+      mkdirSync(undeclared, { recursive: true });
+      const undeclaredPlan = join(undeclared, 'plan');
+      const undeclaredPart = join(undeclared, 'part');
+      cli(site, 'inventory', '--plan', undeclaredPlan, '--parts', '1');
+      assert.throws(
+        () =>
+          cli(
+            site,
+            'render',
+            '--plan',
+            undeclaredPlan,
+            '--shard',
+            '1/1',
+            '--output',
+            undeclaredPart
+          ),
+        /routes outside the inventory: .*\/catalog\/linked\.json/
       );
       assert(
-        html.includes(
-          `https://github.com/example/fixture/edit/main/docs/${file}`
-        ),
-        `the edit link on /${page} points to its own language on main`
+        !existsSync(undeclaredPart),
+        'an incomplete part cannot be assembled'
       );
+      if (part) return;
     }
-    for (const [page, intro] of [
-      ['shared-intro', 'Introduction to duxt.'],
-      ['de-DE/shared-intro', 'Einführung in duxt.']
-    ]) {
-      const html = readFileSync(
-        join(output, 'public', page, 'index.html'),
-        'utf8'
-      );
-      assert(
-        html.includes(intro),
-        `/${page} renders the partial in its own language`
-      );
-    }
-    assert.match(ordinary.output, /\/catalog\/retired\.json[^\n]*\n[^\n]*404/);
-    assert(!existsSync(join(output, 'public/catalog/retired.json')));
-    assert(
-      existsSync(join(output, 'public/catalog/linked.json')),
-      ordinary.output
-    );
-    assert.deepEqual(
-      JSON.parse(
-        readFileSync(join(output, 'public/catalog/linked.json'), 'utf8')
-      ),
-      { value: 'Prerender-only entry' },
-      'an ordinary Nuxt build crawls the linked route without a seed'
-    );
-    rmSync(output, { recursive: true });
-    const undeclared = join(site, '.data', 'undeclared');
-    mkdirSync(undeclared, { recursive: true });
-    const undeclaredPlan = join(undeclared, 'plan');
-    const undeclaredPart = join(undeclared, 'part');
-    cli(site, 'inventory', '--plan', undeclaredPlan, '--parts', '1');
-    assert.throws(
-      () =>
-        cli(
-          site,
-          'render',
-          '--plan',
-          undeclaredPlan,
-          '--shard',
-          '1/1',
-          '--output',
-          undeclaredPart
-        ),
-      /routes outside the inventory: .*\/catalog\/linked\.json/
-    );
-    assert(
-      !existsSync(undeclaredPart),
-      'an incomplete part cannot be assembled'
-    );
     const config = join(site, 'nuxt.config.ts');
     writeFileSync(
       config,
@@ -240,19 +257,20 @@ export default defineNuxtConfig({
     ];
     let baseline: Buffer[] | undefined;
     let ordinarySite: ReturnType<typeof snapshot> | undefined;
-    for (const count of [1, 2]) {
+    for (const count of part ? [part === 'double' ? 2 : 1] : [1, 2]) {
       const artifacts = join(site, '.data', String(count));
       const plan = join(artifacts, 'plan');
       const shards = join(artifacts, 'shards');
       mkdirSync(shards, { recursive: true });
       cli(site, 'inventory', '--plan', plan, '--parts', String(count));
-      if (!ordinarySite) {
+      if (!ordinarySite && (!part || part === 'seeded')) {
         const seeded = consumer.nuxt(['build'], {
           NUXT_TELEMETRY_DISABLED: '1',
           FIXTURE_CLIENT_SNAPSHOT: plan
         });
         assert.equal(seeded.status, 0, seeded.output);
         ordinarySite = snapshot(output);
+        if (part === 'seeded') return writeManifest(ordinarySite);
         rmSync(output, { recursive: true });
       }
       for (let index = 1; index <= count; index++) {
@@ -323,23 +341,6 @@ export default defineNuxtConfig({
         'the assembled site has its sitemap index'
       );
       const assembled = snapshot(output);
-      assert.deepEqual(
-        [...assembled.keys()],
-        [...ordinarySite.keys()],
-        'ordinary and split builds write the same public routes'
-      );
-      for (const [file, bytes] of ordinarySite) {
-        const actual = assembled.get(file)!;
-        if (actual.equals(bytes)) continue;
-        const offset = bytes.findIndex((byte, index) => byte !== actual[index]);
-        const start = Math.max(0, offset - 30);
-        const end = start + 140;
-        assert.fail(
-          `Split output differs from ordinary Nuxt at ${file} (byte ${offset}):\n` +
-            `Split: ${actual.subarray(start, end).toString()}\n` +
-            `Ordinary: ${bytes.subarray(start, end).toString()}`
-        );
-      }
       const pages = files.map((file) =>
         readFileSync(join(output, 'public', file))
       );
@@ -361,6 +362,25 @@ export default defineNuxtConfig({
         ...unknown[]
       ];
       assert.equal(payload[payload[0].prerenderedAt], 1);
+      if (part) return writeManifest(assembled);
+      assert(ordinarySite);
+      assert.deepEqual(
+        [...assembled.keys()],
+        [...ordinarySite.keys()],
+        'ordinary and split builds write the same public routes'
+      );
+      for (const [file, bytes] of ordinarySite) {
+        const actual = assembled.get(file)!;
+        if (actual.equals(bytes)) continue;
+        const offset = bytes.findIndex((byte, index) => byte !== actual[index]);
+        const start = Math.max(0, offset - 30);
+        const end = start + 140;
+        assert.fail(
+          `Split output differs from ordinary Nuxt at ${file} (byte ${offset}):\n` +
+            `Split: ${actual.subarray(start, end).toString()}\n` +
+            `Ordinary: ${bytes.subarray(start, end).toString()}`
+        );
+      }
       if (baseline)
         assert.deepEqual(
           pages,

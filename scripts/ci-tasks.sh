@@ -11,7 +11,14 @@ fi
 failed=()
 for task in "$@"; do
   echo "::group::$task"
-  pnpm "$task" || failed+=("$task")
+  case "$task/${CI_CHECK_PART:-}" in
+    build:app/www|build:app/demo) pnpm exec turbo run build --filter="$CI_CHECK_PART" ;;
+    test/workspace) pnpm exec turbo run test --filter='!@kirchdev/duxt' ;;
+    test/layer) pnpm --filter @kirchdev/duxt exec vitest run --exclude tests/content-pack.test.ts ;;
+    test/pack) pnpm --filter @kirchdev/duxt exec vitest run tests/content-pack.test.ts ;;
+    test/?*) echo "::error::Unknown test group $CI_CHECK_PART"; exit 1 ;;
+    *) pnpm "$task" ;;
+  esac || failed+=("$task")
   echo '::endgroup::'
 done
 

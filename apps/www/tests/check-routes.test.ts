@@ -374,6 +374,34 @@ test.each([
   ).toContain(file);
 });
 
+test('each Worker must register its own echo endpoint', () => {
+  const landing = route('/api/landing/echo');
+  expect(landing.handlers).toEqual(['/api/landing/echo']);
+  const demo = demoRoutes.flatMap((entry) => entry.handlers);
+  expect(demo).toContain('/echo');
+  expect(demo).toContain('/echo/**:path');
+  expect(demo).not.toContain(landing.route);
+  expect(verifyHandlerCoverage(demo, demoRoutes)).toEqual([]);
+  expect(
+    verifyHandlerCoverage([...demo, landing.route], demoRoutes).join(' ')
+  ).toContain(landing.route);
+  expect(
+    verifyHandlerCoverage(
+      demo.filter((handler) => handler !== '/echo'),
+      demoRoutes
+    ).join(' ')
+  ).toContain('no such route');
+  expect(
+    verifyHandlerCoverage(
+      registeredHandlers().filter((handler) => handler !== landing.route)
+    ).join(' ')
+  ).toContain(landing.route);
+  for (const probe of landing.probes)
+    expect(
+      verifyDeploymentRoutes([probe], demoRoutes, true).join(' ')
+    ).toContain(probe);
+});
+
 test('published demo articles and categories are required assets', () => {
   const files = demoRoutes
     .filter((route) => route.delivery === 'asset')

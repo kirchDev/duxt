@@ -98,18 +98,35 @@ try {
   assert.ok(address && typeof address !== 'string');
   const apiOrigin = `http://127.0.0.1:${address.port}`;
   await Promise.all([server.ready(), docsServer?.ready(), demoServer.ready()]);
-  await Promise.all([
-    navigation(browser),
-    checkDemoPayloads(),
-    documentation(browser, docsOrigin),
-    components(browser, apiOrigin),
-    checkPostHog(browser, origin),
-    checkConsent(browser, origin),
-    checkShortcutOverlay(browser, origin),
-    checkComparisonLayout(browser, origin),
-    checkLanding(browser),
-    checkLandingShowcase(browser)
+  const activeBrowser = browser;
+  const groups = new Map([
+    ['navigation', () => navigation(activeBrowser)],
+    ['wiki', () => wikiNavigation(activeBrowser)],
+    ['documentation', () => documentation(activeBrowser, docsOrigin)],
+    ['components', () => components(activeBrowser, apiOrigin)],
+    [
+      'interface',
+      async () => {
+        await Promise.all([
+          checkDemoPayloads(),
+          checkPostHog(activeBrowser, origin),
+          checkConsent(activeBrowser, origin),
+          checkShortcutOverlay(activeBrowser, origin),
+          checkComparisonLayout(activeBrowser, origin),
+          checkLanding(activeBrowser),
+          checkLandingShowcase(activeBrowser)
+        ]);
+      }
+    ]
   ]);
+  const part = process.env.CI_CHECK_PART;
+  if (part) {
+    const run = groups.get(part);
+    assert.ok(run, 'Unknown interactive part');
+    await run();
+  } else {
+    await Promise.all([...groups.values()].map((run) => run()));
+  }
 } catch (error) {
   for (const builtServer of [server, docsServer, demoServer]) {
     const stderr = builtServer?.stderr().trim();
@@ -415,7 +432,7 @@ async function checkShortcutOverlay(browser: Browser, origin: string) {
   }
 }
 
-async function navigation(browser: Browser) {
+async function wikiNavigation(browser: Browser) {
   const page = await browser.newPage();
   await checkWikiFixtures(origin);
   for (const route of WIKI_ROUTES) {
@@ -547,8 +564,12 @@ async function navigation(browser: Browser) {
   console.log(
     'Wiki demo: inline contents keyboard controls, category navigation and authored German link to visible English fallback passed.'
   );
-  // The German page can set the cookie that redirects the landing route.
-  await page.context().clearCookies({ name: 'duxt_locale' });
+  await page.close();
+}
+
+async function navigation(browser: Browser) {
+  // Start without the locale cookie set by the German wiki demo.
+  const page = await browser.newPage();
   // #222: on a 2,560 px window the landing page stops at 90rem = 1440px
   // although the docs span the window — header, bands and the preview frame
   // alike — and goes to the window's edges only with `duxt.landing.wide`,

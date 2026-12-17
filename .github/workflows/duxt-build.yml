@@ -349,6 +349,20 @@ jobs:
           path: ${{ runner.temp }}/duxt-pages
           key: ${{ needs.inventory.outputs.page-cache-key }}
 
+      - &download-start
+        name: Record download start
+        id: download
+        run: echo "ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
+
+      - &download-inventory
+        name: Download the inventory
+        id: plan
+        background: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.inventory.outputs.artifact }}
+          path: ${{ runner.temp }}
+
       - *checkout
       - *select-source
       - *setup-pnpm
@@ -358,6 +372,8 @@ jobs:
       - *og-key
 
       - name: Restore rendered OG images
+        id: images
+        background: true
         if: needs.inventory.outputs.public-sources == 'true'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -365,16 +381,9 @@ jobs:
           key: ${{ steps.og.outputs.key }}
           restore-keys: ${{ steps.og.outputs['restore-keys'] }}
 
-      - &download-start
-        name: Record download start
-        id: download
-        run: echo "ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
-
-      - &download-inventory
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: ${{ needs.inventory.outputs.artifact }}
-          path: ${{ runner.temp }}
+      - &await-inventory
+        name: Wait for the inventory
+        wait: plan
 
       - &unpack-inventory
         name: Unpack inventory
@@ -385,6 +394,10 @@ jobs:
       - &await-pages
         name: Wait for the selected pages
         wait: pages
+
+      - &await-images
+        name: Wait for the OG images
+        wait: images
 
       - name: Render owned routes
         id: render
@@ -492,13 +505,17 @@ jobs:
       - *restore-pages
       # The inventory arrives during the setup too: nothing reads it before
       # the wait below.
-      - name: Download the inventory
-        id: plan
+      - *download-start
+      - *download-inventory
+      - name: Download numbered shards
+        id: archives
         background: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: ${{ needs.inventory.outputs.artifact }}
-          path: ${{ runner.temp }}
+          pattern: duxt-shard-${{ github.run_id }}-${{ github.run_attempt }}-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/archives
+
       - *checkout
       - *select-source
       - *setup-pnpm
@@ -518,16 +535,10 @@ jobs:
           key: ${{ steps.og.outputs.key }}
           restore-keys: ${{ steps.og.outputs['restore-keys'] }}
 
-      - *download-start
-      - name: Wait for the inventory
-        wait: plan
+      - *await-inventory
       - *unpack-inventory
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: duxt-shard-${{ github.run_id }}-${{ github.run_attempt }}-*
-          merge-multiple: true
-          path: ${{ runner.temp }}/archives
+      - name: Wait for the numbered shards
+        wait: archives
 
       - name: Unpack numbered shards
         run: |
@@ -545,8 +556,7 @@ jobs:
           rmdir "$RUNNER_TEMP/archives"
 
       - *await-pages
-      - name: Wait for the OG images
-        wait: images
+      - *await-images
 
       - name: Collect the shard OG caches for assembly
         if: env.DUXT_WWW == 'true'
@@ -686,7 +696,11 @@ jobs:
           path: ${{ runner.temp }}/duxt-pages/.duxt-page-cache.json
           key: receipt-duxt-pages-v1-${{ github.run_id }}-${{ github.run_attempt }}
 
+      # Staging has finished moving the analysis out of .output. Both
+      # archives now only read the validated files, including hard links.
       - name: Save validated rendered pages
+        id: save-pages
+        background: true
         if: steps.cache.outcome == 'success'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -718,6 +732,9 @@ jobs:
       - name: Record artifact upload completion
         id: shipped
         run: echo "ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
+
+      - name: Wait for the validated page cache
+        wait: save-pages
 
       - name: Report split prerender
         if: ${{ !cancelled() && env.DUXT_WWW == 'true' && steps.shipped.outcome == 'success' }}

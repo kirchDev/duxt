@@ -75,6 +75,18 @@ try {
   );
   staged = stageContentPack(site, bundleDirectory);
   await server.ready();
+  const executablePath = browserPath();
+  if (!executablePath) throw new Error(missingBrowser('check:extensions'));
+  browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
+  // These checks use their own contexts. Start them while the HTTP
+  // assertions read the original image, before activating the new bundle.
+  const independent = Promise.all([
+    checkTerminals(browser, origin),
+    checkTabIcons(browser, origin),
+    checkInstallChoice(browser, origin)
+  ]);
+  // Always observe early rejection. The await below propagates the failure.
+  void independent.catch(() => {});
   await checkWikiFixtures(origin);
   const response = await fetch(`${origin}/api/extension-fixture`);
   assert.equal(
@@ -375,9 +387,6 @@ try {
   assert.match(docsOverride, /Docs override fixture/);
   assert.match(docsOverride, /Ordinary content/);
 
-  const executablePath = browserPath();
-  if (!executablePath) throw new Error(missingBrowser('check:extensions'));
-  browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
   const page = await browser.newPage();
   const initialDumps: string[] = [];
   page.on('request', (request) => {
@@ -453,13 +462,7 @@ try {
     /\[Big Buck Bunny on YouTube\]\(https:\/\/www\.youtube\.com\/watch\?v=aqz-KE-bpKQ&t=10s\)/
   );
   assert.doesNotMatch(videoMarkdown, /::(?:youtube|vimeo)/);
-  // Side by side: each has a browser context of its own.
-  await Promise.all([
-    checkTerminals(browser, origin),
-    checkTabIcons(browser, origin),
-    checkInstallChoice(browser, origin),
-    checkComparison(origin, page)
-  ]);
+  await Promise.all([independent, checkComparison(origin, page)]);
   await browser.close();
   browser = undefined;
 

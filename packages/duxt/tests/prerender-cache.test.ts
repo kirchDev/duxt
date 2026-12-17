@@ -21,6 +21,7 @@ import {
   stagePageCache,
   takeCachedPages,
   verifyCachedSamples,
+  writePageAnalysis,
   writePageCacheReceipt
 } from '../build/prerender/page-cache';
 import {
@@ -37,6 +38,7 @@ import {
 import {
   assemble,
   checkerSource,
+  extractPayload,
   planOf,
   renderEverything,
   renderWithCache,
@@ -489,6 +491,62 @@ describe('split prerender performance', () => {
             '/source'
           )!.value
         ).toEqual({ links: { title: '', ids: [], links: [target] } });
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    }
+  );
+
+  it.each(['valid', 'changed bytes', 'bad sample', 'damaged line'] as const)(
+    'checks shard analysis against fresh HTML and retains every link with %s',
+    async (scenario) => {
+      const root = mkdtempSync(join(tmpdir(), 'duxt-shard-analysis-'));
+      try {
+        const { pages } = await analysedGeneration(root);
+        const plan = planOf(pages);
+        const shards = join(root, 'shards');
+        const part = join(shards, '1');
+        renderEverything(shards, plan, pages);
+        const lines: [string, string, { links: unknown }][] = [];
+        for (const { path, html } of pages) {
+          const stale = scenario === 'changed bytes' && path === '/source';
+          const bad = scenario === 'bad sample' && path !== '/target';
+          lines.push([
+            path,
+            hashBytes(stale ? 'old' : html),
+            {
+              links: await extractPayload(stale || bad ? '<html></html>' : html)
+            }
+          ]);
+        }
+        const hashes = writePageAnalysis(part, lines);
+        if (scenario === 'damaged line') hashes.set('/source', '0'.repeat(64));
+        const path = join(part, 'part.json');
+        const manifest = JSON.parse(readFileSync(path, 'utf8')) as Record<
+          string,
+          unknown
+        >;
+        writeFileSync(
+          path,
+          JSON.stringify({
+            ...manifest,
+            linkHashes: Object.fromEntries(hashes)
+          })
+        );
+        const { checked, written } = await assemble(
+          root,
+          join(root, 'result'),
+          plan,
+          shards
+        );
+        expect(written).toEqual(['/other', '/source', '/target']);
+        expect(checked.get('/other')?.reused).toBe(false);
+        expect(checked.get('/target')?.reused).toBe(scenario !== 'bad sample');
+        expect(checked.get('/source')?.reused).toBe(scenario === 'valid');
+        for (const { path, html } of pages)
+          expect(checked.get(path)?.payload).toEqual(
+            await extractPayload(html)
+          );
       } finally {
         rmSync(root, { recursive: true, force: true });
       }

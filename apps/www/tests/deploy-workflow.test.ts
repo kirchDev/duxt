@@ -604,6 +604,46 @@ describe('deploy page cache', () => {
     }
   });
 
+  it('joins parallel transfers before their first reader and before reporting success', () => {
+    const render = split.jobs.render!.steps;
+    const build = assembly().steps;
+    const overlaps = (
+      steps: typeof render,
+      id: string,
+      during: number,
+      before: number
+    ) => {
+      const start = steps.findIndex((step) => step.id === id);
+      const wait = steps.findIndex((step) => step.wait === id);
+      expect(steps[start]?.background).toBe(true);
+      expect(start).toBeLessThan(during);
+      expect(wait).toBeGreaterThan(during);
+      expect(wait).toBeLessThan(before);
+    };
+    const checkout = (steps: typeof render) =>
+      steps.findIndex((step) => step.uses?.startsWith('actions/checkout@'));
+    const unpack = render.findIndex((step) => step.name === 'Unpack inventory');
+    overlaps(render, 'plan', checkout(render), unpack);
+    overlaps(
+      render,
+      'images',
+      unpack,
+      render.findIndex((step) => step.id === 'render')
+    );
+    overlaps(
+      build,
+      'archives',
+      checkout(build),
+      build.findIndex((step) => step.name === 'Unpack numbered shards')
+    );
+    overlaps(
+      build,
+      'save-pages',
+      build.findIndex((step) => step.id === 'pack'),
+      build.findIndex((step) => step.name === 'Report split prerender')
+    );
+  });
+
   it('fetches the inventory and the OG images of the assembly while other steps run', () => {
     const steps = assembly().steps;
     const readers = (id: string, marks: string[]) => {

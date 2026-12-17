@@ -63,7 +63,7 @@ import {
  * `check:keyboard`, for the same reason — what it measures is the built site.
  */
 
-import type { Browser, Locator } from 'playwright-core';
+import type { Browser, Locator, Page } from 'playwright-core';
 import { chromium } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
@@ -305,8 +305,8 @@ async function main() {
 
 /**
  * Passes over the pages that run side by side. Each has a browser context of its
- * own and waits for the network to fall idle. Dev CI can start all eight passes
- * together on a dedicated runner. The report keeps the order of the list.
+ * own. CI gives each container a runner and tests all four widths on it.
+ * The report keeps the order of the list.
  */
 const PARALLEL =
   process.env.GITHUB_ACTIONS === 'true' &&
@@ -315,7 +315,10 @@ const PARALLEL =
     : 4;
 
 async function sweep(browser: Browser) {
-  const passes = CONTAINERS.flatMap((container) =>
+  const part = process.env.CI_CHECK_PART;
+  const containers = CONTAINERS.filter(({ name }) => !part || part === name);
+  if (!containers.length) throw new Error('Unknown overflow container');
+  const passes = containers.flatMap((container) =>
     WIDTHS.map((width) => ({ container, width }))
   );
   const results: Awaited<ReturnType<typeof pass>>[] = [];
@@ -333,6 +336,24 @@ async function sweep(browser: Browser) {
     failures: results.flatMap((result) => result.failures),
     notes: results.map((result) => result.note)
   };
+}
+
+// Background requests can keep the landing page busy indefinitely.
+// Wait for the DOM and fonts that determine the controls' actual geometry.
+async function openForLayout(page: Page, address: string) {
+  const response = await page.goto(address, {
+    waitUntil: 'load',
+    timeout: 60_000
+  });
+  if (response?.status() !== 200)
+    throw new Error(
+      `${address} returned ${response?.status() ?? 'no response'}`
+    );
+  await hydrated(page);
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise<void>((done) => requestAnimationFrame(() => done()));
+  });
 }
 
 /** Every page at one width and one container. */
@@ -580,14 +601,10 @@ async function shape(
   });
   const page = await context.newPage();
   try {
-    await page.goto(
-      url(
-        SHAPE_ROUTE,
-        container === 'centred' ? 'fixture-container=90rem' : ''
-      ),
-      { waitUntil: 'networkidle', timeout: 60_000 }
+    await openForLayout(
+      page,
+      url(SHAPE_ROUTE, container === 'centred' ? 'fixture-container=90rem' : '')
     );
-    await hydrated(page);
     const box = await page.evaluate(() => {
       const rect = (selector: string) => {
         const element = document.querySelector(selector);
@@ -716,11 +733,7 @@ async function editionSheet(
   const page = await context.newPage();
   const where = `  ${EDITION_ROUTE} at ${width}px with the sheet open`;
   try {
-    await page.goto(url(EDITION_ROUTE), {
-      waitUntil: 'networkidle',
-      timeout: 60_000
-    });
-    await hydrated(page);
+    await openForLayout(page, url(EDITION_ROUTE));
     // The switcher sits in the reader's scope with the version (#197), where
     // the sheet opens on a page that has one.
     await page
@@ -765,11 +778,7 @@ async function toolsTable(browser: Browser, width: number): Promise<string[]> {
   const page = await context.newPage();
   const where = `  ${TOOLS_ROUTE} at ${width}px`;
   try {
-    await page.goto(url(TOOLS_ROUTE, '', demoPort), {
-      waitUntil: 'networkidle',
-      timeout: 60_000
-    });
-    await hydrated(page);
+    await openForLayout(page, url(TOOLS_ROUTE, '', demoPort));
     const scroller = page.locator('[data-duxt-comparison] [role=group]');
     const tables = await scroller.count();
     if (tables !== 1)
@@ -869,8 +878,7 @@ async function mobile(browser: Browser, width: number): Promise<string[]> {
 
   try {
     const doc = '/getting-started/installation';
-    await page.goto(url(doc), { waitUntil: 'networkidle', timeout: 60_000 });
-    await hydrated(page);
+    await openForLayout(page, url(doc));
     // The outline opens from the header as a sidebar of its own, at the end
     // side, and marks the heading being read.
     const trigger = page.locator('[data-duxt-outline-trigger]');
@@ -948,11 +956,7 @@ async function mobile(browser: Browser, width: number): Promise<string[]> {
     // lengthen; the current version of the docs has none.
     await page.keyboard.press('Escape');
     const captioned = '/docs/v2.x';
-    await page.goto(url(captioned, '', demoPort), {
-      waitUntil: 'networkidle',
-      timeout: 60_000
-    });
-    await hydrated(page);
+    await openForLayout(page, url(captioned, '', demoPort));
     await page
       .getByRole('button', { name: 'Open navigation', exact: true })
       .click();
@@ -990,11 +994,7 @@ async function mobile(browser: Browser, width: number): Promise<string[]> {
 
     // On an edition page the scope names the edition (review of #212).
     const edition = '/php/install';
-    await page.goto(url(edition), {
-      waitUntil: 'networkidle',
-      timeout: 60_000
-    });
-    await hydrated(page);
+    await openForLayout(page, url(edition));
     await page
       .getByRole('button', { name: 'Open navigation', exact: true })
       .click();
@@ -1016,17 +1016,12 @@ async function mobile(browser: Browser, width: number): Promise<string[]> {
     await page.keyboard.press('Escape');
 
     // The landing page has no outline to open and shows no button for one.
-    await page.goto(url('/'), { waitUntil: 'networkidle', timeout: 60_000 });
-    await hydrated(page);
+    await openForLayout(page, url('/'));
     if (await page.locator('[data-duxt-outline-trigger]').isVisible())
       failures.push(at('/', 'shows an outline button on the landing page.'));
 
     for (const path of ['/openapi/demo/echoconsignment', '/bruno/ping']) {
-      await page.goto(url(path, '', demoPort), {
-        waitUntil: 'networkidle',
-        timeout: 60_000
-      });
-      await hydrated(page);
+      await openForLayout(page, url(path, '', demoPort));
       await expectFits(path, 'try-it bar', '[data-duxt-try-it-bar]');
       await page
         .locator('[data-duxt-try-it-bar]')

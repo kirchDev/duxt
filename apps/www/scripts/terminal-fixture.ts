@@ -102,19 +102,22 @@ export async function checkTerminals(browser: Browser, origin: string) {
   await plain.close();
 
   // Before the scripts run, the window is empty only where it will play.
-  for (const [reducedMotion, expected] of [
+  const modes = [
     ['no-preference', '0'],
     ['reduce', '1']
-  ] as const) {
-    const early = await browser.newPage({ reducedMotion });
-    await early.route(/\/_nuxt\/.*\.js/, (route) => route.abort());
-    await early.goto(`${origin}${TERMINAL_ROUTE}`);
-    assert.equal(await opacity(early), expected, `Motion: ${reducedMotion}`);
-    // Scripts that never load must not hide the session for good.
-    await early.waitForTimeout(8500);
-    assert.equal(await opacity(early), '1');
-    await early.close();
-  }
+  ] as const;
+  await Promise.all(
+    modes.map(async ([reducedMotion, expected]) => {
+      const early = await browser.newPage({ reducedMotion });
+      await early.route(/\/_nuxt\/.*\.js/, (route) => route.abort());
+      await early.goto(`${origin}${TERMINAL_ROUTE}`);
+      assert.equal(await opacity(early), expected, `Motion: ${reducedMotion}`);
+      // Scripts that never load must not hide the session for good.
+      await early.waitForTimeout(8500);
+      assert.equal(await opacity(early), '1');
+      await early.close();
+    })
+  );
 
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
@@ -134,11 +137,26 @@ export async function checkTerminals(browser: Browser, origin: string) {
   await hydrated(page);
   const written = terminal(page, 'gitignore-sync');
   const playback = written.locator('[data-duxt-terminal-playback]');
-  await written.scrollIntoViewIfNeeded();
+  await written.evaluate((element) => {
+    element.scrollIntoView({ block: 'center', behavior: 'instant' });
+  });
   await reaches(page, 'gitignore-sync', 'playing');
   const height = async () => (await written.boundingBox())!.height;
   const before = await height();
-  await playback.getByText('❯ ◉ macOS').waitFor({ timeout: 20_000 });
+  // This selected option only lasts 400 ms. A locator with increasing
+  // polling intervals can miss the whole frame on a busy runner.
+  await page.waitForFunction(
+    (screen) =>
+      [...screen.querySelectorAll('span')].some(
+        (option) =>
+          option.textContent === '❯ ◉ macOS' &&
+          option.checkVisibility({ visibilityProperty: true }) &&
+          option.getBoundingClientRect().height > 0 &&
+          option.getBoundingClientRect().width > 0
+      ),
+    await playback.elementHandle({ timeout: 20_000 }),
+    { polling: 'raf', timeout: 20_000 }
+  );
   assert.equal(await height(), before, 'An open list does not move the page');
   const bar = frame(page, 'gitignore-sync');
   await bar.getByRole('button', { name: 'Pause' }).click();

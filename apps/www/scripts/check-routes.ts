@@ -553,6 +553,15 @@ export function verifyDeploymentRoutes(
         `The Workers build publishes internal fixture asset \`${file}\`.`
       );
 
+  // The landing endpoint belongs to www. Handler coverage rejects it on
+  // the demo Worker. Reject the static spellings there as well.
+  if (demo)
+    for (const file of listing)
+      if (/^api\/landing\/echo(?:\/|\.|$)/.test(file))
+        findings.push(
+          `The demo publishes the www landing endpoint as ${file}.`
+        );
+
   for (const entry of routes) {
     for (const probe of entry.probes) {
       const matches = matchProbe(listing, present, probe);

@@ -49,8 +49,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Build both targets from this checkout
         run: |
-          docker build -f examples/content-bundles/Dockerfile --target app -t duxt-bundle-app .
-          docker build -f examples/content-bundles/Dockerfile --target packer -t duxt-bundle-packer .
+          # Both targets share BuildKit's source stage. Export the large
+          # packer image while Nuxt is building the app on the same host.
+          # Both images stay on the runner. Avoid compressing the dependencies
+          # while the app compiler is running on the same cores.
+          docker build -f examples/content-bundles/Dockerfile --target packer \
+            --output type=image,compression=uncompressed,push=false -t duxt-bundle-packer . &
+          packer=$!
+          docker build -f examples/content-bundles/Dockerfile --target app \
+            --output type=image,compression=uncompressed,push=false -t duxt-bundle-app . &
+          app=$!
+          status=0
+          wait "$packer" || status=1
+          wait "$app" || status=1
+          exit "$status"
       - name: Read the app artefact without starting a server and pack changed content
         run: |
           mkdir -p expected publish
