@@ -17,21 +17,12 @@ it('keeps the feature grid and localized bands with same-site previews', async (
       'Written for the model reading it too',
       'Built with duxt'
     ]);
-    const [setup, sources, deploy, reference, api, machine, gallery] =
-      landing.showcase;
-    for (const band of [setup, sources, deploy, reference, gallery])
-      expect(band?.afterFeatures).toBe(true);
+    const [setup, , , reference, api, machine, gallery] = landing.showcase;
+    expect(landing.showcase.every((band) => band.afterFeatures)).toBe(true);
+    expect(landing.showcase.some((band) => 'tabGroup' in band)).toBe(false);
     const locales = Object.keys(landing.featuresTitle);
     for (const { description } of landing.features)
       expect(Object.keys(description)).toEqual(locales);
-    const heading = reference?.tabGroup;
-    expect(heading).toBeTypeOf('object');
-    if (typeof heading === 'object') {
-      expect(Object.keys(heading.title)).toEqual(locales);
-      expect(Object.keys(heading.description)).toEqual(locales);
-    }
-    expect(api?.tabGroup).toBe(true);
-    expect(machine?.tabGroup).toBe(true);
     expect(setup?.demo).toMatchObject({
       type: 'code',
       files: [{ name: 'nuxt.config.ts' }, { name: 'app/app.config.ts' }]

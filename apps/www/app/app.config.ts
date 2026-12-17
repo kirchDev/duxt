@@ -874,30 +874,6 @@ node .output/server/index.mjs`
         },
         {
           afterFeatures: true,
-          tabGroup: {
-            title: {
-              'en-GB': 'API reference in action',
-              'de-DE': 'Referenz, die mitarbeitet',
-              'es-ES': 'Una referencia para trabajar con tu API',
-              'fr-FR': 'De la référence au premier appel',
-              'pt-PT': 'Da referência ao primeiro pedido',
-              'pt-BR': 'Da referência à primeira requisição'
-            },
-            description: {
-              'en-GB':
-                'Explore the generated reference, send requests from the built-in client and get code samples in your language. There are files for AI models too.',
-              'de-DE':
-                'Generierte Referenz, ein echter Client, Beispiele in deiner Sprache und Dateien für Modelle.',
-              'es-ES':
-                'Consulta la referencia generada, envía peticiones desde el cliente y copia ejemplos en tu lenguaje. También hay archivos para modelos de lenguaje.',
-              'fr-FR':
-                'Parcourez la référence générée, testez une requête avec le client intégré et copiez le code dans votre langage. Des fichiers sont aussi prévus pour les modèles de langage.',
-              'pt-PT':
-                'Consulta a referência gerada, envia pedidos pelo cliente integrado e copia exemplos na tua linguagem. Há também ficheiros para modelos de linguagem.',
-              'pt-BR':
-                'Consulte a referência gerada, envie requisições pelo cliente integrado e copie exemplos na sua linguagem. Há também arquivos para modelos de linguagem.'
-            }
-          },
           badge: menuText(
             'Generated reference',
             'Generierte Referenz',
@@ -1014,7 +990,7 @@ Creates and manages an Acme widget.
           }
         },
         {
-          tabGroup: true,
+          afterFeatures: true,
           badge: menuText(
             'Try it',
             'Ausprobieren',
@@ -1152,7 +1128,7 @@ Creates and manages an Acme widget.
           }
         },
         {
-          tabGroup: true,
+          afterFeatures: true,
           badge: menuText(
             'Machine readers',
             'Maschinenleser',
