@@ -128,6 +128,8 @@ jobs:
       # the two `llms` routes. Each one calls `queryCollection()`, which is the
       # only path the layer is allowed to read the database through.
       - name: Probe the runtime endpoints
+        id: probe
+        background: true
         env:
           DUXT_CONTENT_ADAPTER: ${{ matrix.adapter }}
           DUXT_CONTENT_DATABASE_URL: ${{ matrix.url }}
@@ -139,6 +141,9 @@ jobs:
       # does, this step is where it shows.
       - name: Run duxt report
         run: pnpm report
+
+      - name: Wait for the runtime endpoints
+        wait: probe
 
       - name: Stop PostgreSQL
         if: always() && matrix.adapter == 'postgresql'

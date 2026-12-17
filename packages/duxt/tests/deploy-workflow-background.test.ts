@@ -22,6 +22,11 @@ const { jobs } = parse(
 
 /** Files and results that require a transfer to have completed. */
 const fetched: Record<string, string[]> = {
+  'inventory:parsed-content': [
+    'parsed-content.sqlite',
+    'steps.parsed-content.'
+  ],
+  'inventory:timings': ['render-history.json', 'steps.timings.'],
   'render:pages': ['duxt-pages', 'steps.pages.'],
   'render:plan': ['inventory.tar.zst', 'RUNNER_TEMP/plan', 'steps.plan.'],
   'render:images': [
@@ -34,6 +39,11 @@ const fetched: Record<string, string[]> = {
   'build:plan': ['inventory.tar.zst', 'RUNNER_TEMP/plan', 'steps.plan.'],
   'build:archives': ['RUNNER_TEMP/archives', 'steps.archives.'],
   'build:images': ['og-image', 'steps.og.outputs.path', 'steps.images.'],
+  'build:validate': [
+    'stage-page-cache.ts',
+    'steps.validate.',
+    'Attach the www OG witness'
+  ],
   // Report the new generation only after its upload has settled.
   'build:save-pages': [
     'steps.save-pages.',
