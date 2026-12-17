@@ -323,7 +323,11 @@ defineOgImage('Duxt', {
       :key="band.showcase.title"
       :showcase="band.showcase"
       :index="band.index"
-    />
+    >
+      <template v-if="$slots.operation" #operation="operation">
+        <slot name="operation" v-bind="operation" />
+      </template>
+    </DuxtLandingShowcase>
 
     <section
       v-if="landing?.features?.length"
@@ -420,11 +424,11 @@ defineOgImage('Duxt', {
           <div v-for="group in landing.highlightGroups" :key="group.title">
             <component
               :is="landing.highlightsTitle ? 'h3' : 'h2'"
-              class="border-b pb-3 font-semibold"
+              class="mb-6 text-base font-semibold"
             >
               {{ group.title }}
             </component>
-            <ul class="mt-4 space-y-4">
+            <ul class="space-y-6">
               <li
                 v-for="item in group.items"
                 :key="item.title"
@@ -487,12 +491,12 @@ defineOgImage('Duxt', {
 
     <section
       v-if="landing?.closing"
-      class="duxt-flush-footer border-t bg-primary/5 px-4 py-16 text-center sm:py-20 lg:px-8"
+      class="duxt-flush-footer border-t bg-muted/20 px-4 py-12 text-center sm:py-16 lg:px-8"
       aria-labelledby="duxt-closing"
     >
       <h2
         id="duxt-closing"
-        class="text-3xl font-semibold tracking-tight text-balance"
+        class="text-2xl font-semibold tracking-tight text-balance sm:text-3xl"
       >
         {{ landing.closing.title }}
       </h2>
