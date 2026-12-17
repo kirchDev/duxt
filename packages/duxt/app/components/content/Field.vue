@@ -43,7 +43,9 @@ defineProps<{
       </code>
     </div>
 
-    <div class="mt-1.5 text-sm text-muted-foreground [&>*:last-child]:mb-0">
+    <div
+      class="mt-1.5 text-sm text-muted-foreground [&>*:first-child]:mt-0 [&>*:last-child]:mb-0"
+    >
       <slot />
     </div>
   </div>
