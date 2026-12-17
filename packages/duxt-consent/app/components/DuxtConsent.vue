@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Ref } from 'vue';
-import { useElementSize, useResizeObserver } from '@vueuse/core';
+import { useElementSize } from '@vueuse/core';
 import { ConfigProvider } from 'reka-ui';
 import {
   duxtConsentDuration,
@@ -96,26 +96,14 @@ function storageSummary(cookies: readonly DuxtConsentCookie[]) {
     : t('duxt.consent.noStorage');
 }
 
-// Reserve the measured space before the footer. As its links scroll into
-// view the card moves up with them, leaving the footer at the page end.
+// The banner can wrap or stack its buttons. Let the last link scroll clear
+// of the entire frame, including its safe-area inset.
 const banner = useTemplateRef<HTMLElement>('banner');
 const { height } = useElementSize(banner, undefined, { box: 'border-box' });
 watchEffect(() => {
   const room = asked.value.length ? `${height.value}px` : '';
-  document.documentElement.style.scrollPaddingBottom = room;
   document.documentElement.style.setProperty('--duxt-consent-room', room);
 });
-
-const clearFooter = useDuxtViewportMeasure(() => {
-  if (!banner.value) return;
-  const footer = document.getElementById('duxt-main')?.nextElementSibling;
-  const overlap = footer?.matches('footer')
-    ? Math.max(0, window.innerHeight - footer.getBoundingClientRect().top)
-    : 0;
-  banner.value.style.bottom = `${Math.min(overlap, window.innerHeight - height.value)}px`;
-});
-useResizeObserver(document.body, clearFooter);
-watch(banner, clearFooter, { flush: 'post' });
 </script>
 
 <template>
@@ -303,11 +291,13 @@ watch(banner, clearFooter, { flush: 'post' });
 </template>
 
 <style>
-body:has(.duxt-consent-banner-frame) #duxt-main:has(+ footer) {
-  margin-bottom: var(--duxt-consent-room);
+:root:has(.duxt-consent-banner-frame) {
+  scroll-padding-bottom: var(--duxt-consent-room);
 }
 
-/* Error pages and custom layouts can omit the footer. */
+/* Keep the rule and links next to the content. The space below them belongs
+   to the content column so a sticky docs sidebar stays in place. */
+body:has(.duxt-consent-banner-frame) #duxt-main + footer,
 body:has(.duxt-consent-banner-frame):not(:has(#duxt-main + footer)) {
   padding-bottom: var(--duxt-consent-room);
 }

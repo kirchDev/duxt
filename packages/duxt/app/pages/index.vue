@@ -122,7 +122,7 @@ defineOgImage('Duxt', {
 <template>
   <div
     :data-duxt-landing="landing?.wide ? 'wide' : 'contained'"
-    class="grid grid-cols-1 gap-(--duxt-landing-gap) [--duxt-landing-gap:3rem] sm:[--duxt-landing-gap:5rem]"
+    class="grid grid-cols-1 gap-(--duxt-landing-gap) [--duxt-landing-gap:clamp(5rem,10vw,8rem)]"
     :class="{ 'pb-(--duxt-landing-gap)': !landing?.closing }"
   >
     <div class="grid grid-cols-1 [row-gap:inherit]">
