@@ -3,6 +3,7 @@ import type { H3Event } from 'h3';
 import { defineNitroPlugin } from 'nitropack/runtime';
 import { duxtPublicPages } from '../../server/utils/llms-pages';
 import { duxtLocaleSetup, duxtSources } from '../../server/utils/mcp-docs';
+import { docsSearchPath } from '../../app/utils/deployment-links';
 import { stripLocalePrefix } from '../../app/utils/locale-path';
 
 export default defineNitroPlugin((nitro) => {
@@ -29,8 +30,10 @@ export default defineNitroPlugin((nitro) => {
     const available = (href: string | URL) => {
       const path =
         new URL(href, 'http://localhost').pathname.replace(/\/+$/, '') || '/';
+      const localPath = stripLocalePrefix(path, setup.codes);
       return (
-        stripLocalePrefix(path, setup.codes) !== '/' || published.has(path)
+        localPath !== docsSearchPath &&
+        (localPath !== '/' || published.has(path))
       );
     };
     for (let index = urls.length - 1; index >= 0; index--) {

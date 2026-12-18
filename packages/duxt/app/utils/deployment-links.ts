@@ -1,5 +1,7 @@
 import { splitLocalePath } from './locale-path';
 
+export const docsSearchPath = '/_duxt/search';
+
 export const docsOriginHint =
   'Set NUXT_PUBLIC_DUXT_DOCS_ORIGIN or runtimeConfig.public.duxtDocsOrigin to an HTTP(S) origin. Restart the server or regenerate the static site.';
 

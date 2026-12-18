@@ -132,7 +132,7 @@ async function checkConsumer() {
     assert.match(landing, /<h1[^>]*>Harbour home<\/h1>/);
     for (const target of [
       'https://docs.example.test/',
-      'https://docs.example.test/?search=1',
+      'https://docs.example.test/_duxt/search?search=1',
       'https://docs.example.test/guide',
       'https://docs.example.test/guide/install?from=hero#requirements',
       '#features'

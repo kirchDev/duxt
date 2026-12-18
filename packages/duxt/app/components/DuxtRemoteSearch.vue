@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { docsSearchPath } from '@duxt/utils/deployment-links';
+
 const docsLink = useDuxtDocsLink();
-const target = computed(() => docsLink('/?search=1'));
+const target = computed(() => docsLink(`${docsSearchPath}?search=1`));
 const { hint, on } = useDuxtShortcuts();
 const searchHint = computed(() => hint('search'));
 

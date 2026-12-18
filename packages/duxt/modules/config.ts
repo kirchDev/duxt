@@ -13,7 +13,7 @@ import {
   rememberDuxtBuildDirectories
 } from '../build/config/duxt-app-config';
 import { stripLocalePrefix } from '../app/utils/locale-path';
-import { docsOrigin } from '../app/utils/deployment-links';
+import { docsOrigin, docsSearchPath } from '../app/utils/deployment-links';
 import { setupMermaid } from '../build/mermaid/setup';
 import { runtimeGrammars } from '../build/content/runtime-grammars';
 import { withSourceAreas } from '../app/utils/section-scope';
@@ -82,6 +82,7 @@ export default async function duxtConfig(_options: unknown, nuxt: Nuxt) {
   const sources = resolveLatestRefs(deploymentSources(config));
   const deployment = config?.deployment;
   const landingOnly = deployment === 'landing';
+  const searchPage = join(layerDir, 'app/components/DuxtSearchEntry.vue');
   if (landingOnly) {
     nuxt.hook('nitro:init', (nitro) => {
       if (nitro.options.static)
@@ -100,6 +101,11 @@ export default async function duxtConfig(_options: unknown, nuxt: Nuxt) {
       } else {
         const root = pages.find((page) => page.path === '/');
         if (root) root.file = join(layerDir, 'app/pages/[...slug].vue');
+        pages.push({
+          name: 'duxt-search-entry',
+          path: docsSearchPath,
+          file: searchPage
+        });
       }
     });
   }
@@ -209,6 +215,11 @@ export default async function duxtConfig(_options: unknown, nuxt: Nuxt) {
     });
     nuxt.hook('nitro:init', (nitro) => {
       if (!nitro.options.static) return;
+      nitro.hooks.hook('prerender:routes', (routes) => {
+        for (const page of nuxt.apps.default?.pages ?? []) {
+          if (page.file === searchPage) routes.add(page.path);
+        }
+      });
       const locales = nuxt.options.i18n?.locales ?? [];
       const codes = locales.map((locale) =>
         typeof locale === 'string' ? locale : locale.code
