@@ -36,6 +36,7 @@
         "explain": "Explicar «{answer}»"
       },
       "tabs": "Opciones",
+      "new": "Novedad",
       "since": "Novedad en {version}",
       "copy": {
         "label": "Copiar página",

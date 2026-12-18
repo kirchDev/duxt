@@ -65,12 +65,6 @@ const indent = computed(() =>
     ]"
   >
     <Icon v-if="iconOf(item)" :name="iconOf(item)!" class="size-4 shrink-0" />
-    <span class="min-w-0 wrap-anywhere">
-      {{ item.title }}
-      <DuxtSinceMarker
-        v-if="typeof item.since === 'string'"
-        :version="item.since"
-      />
-    </span>
+    <DuxtNavigationTitle :text="item.title" :since="item.since" />
   </NuxtLink>
 </template>

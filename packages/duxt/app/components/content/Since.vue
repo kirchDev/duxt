@@ -10,7 +10,7 @@
  * And it shows only where that is news: within the line being read, or ahead
  * of it. A version the line already started with draws nothing
  * (`app/utils/since.ts`; `since.hideOlder: false` keeps every badge). The
- * page title shows a muted version label from the page's `since`.
+ * page title uses the same badge with the page's `since`.
  *
  * For anything else, `:badge[…]` calls the theme's own Badge directly; MDC
  * resolves any globally registered component by name, so a badge with arbitrary
@@ -42,14 +42,20 @@ const label = computed(() => t('duxt.page.since', { version: props.version }));
     role="img"
     :aria-label="label"
     :title="label"
-    class="rounded-md font-sans leading-tight tracking-normal tabular-nums"
+    class="rounded-md font-sans leading-tight tracking-normal tabular-nums overflow-visible"
     :class="[
       props.quiet
         ? 'bg-transparent p-0 text-xs font-medium text-muted-foreground'
-        : 'text-[length:clamp(0.8125rem,0.65em,1.125rem)] font-semibold',
+        : 'gap-0.75 px-1.5 text-sm font-semibold',
       props.inline ? 'ms-2 align-middle' : 'shrink-0'
     ]"
   >
+    <Icon
+      v-if="!props.quiet"
+      name="lucide:rocket"
+      class="size-3.5 shrink-0"
+      aria-hidden="true"
+    />
     {{ props.version }}
   </UiBadge>
 </template>

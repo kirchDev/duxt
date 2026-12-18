@@ -1048,12 +1048,13 @@ async function navigation(browser: Browser) {
               '[data-duxt-sidebar-group="/docs"] [data-duxt-navigation-folder] > [data-state] > button'
             )
           ]
-            .find(
-              (button) =>
-                button
-                  .querySelector('[data-duxt-navigation-title]')
-                  ?.textContent?.trim() === name
-            )
+            .find((button) => {
+              const title = button
+                .querySelector('[data-duxt-navigation-title]')
+                ?.cloneNode(true) as Element | undefined;
+              title?.querySelector('[data-duxt-since]')?.remove();
+              return title?.textContent?.trim() === name;
+            })
             ?.getAttribute('data-state');
         return state(open!) === 'open' && state(shut!) === 'closed';
       },

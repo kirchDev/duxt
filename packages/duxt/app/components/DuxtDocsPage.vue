@@ -108,7 +108,7 @@ const measure = computed(() =>
             tabindex="-1"
             class="min-w-0 text-4xl font-semibold tracking-tight text-balance wrap-break-word outline-none"
           >
-            {{ page?.title }}<Since v-if="since" :version="since" quiet />
+            {{ page?.title }}<Since v-if="since" :version="since" />
           </h1>
 
           <DuxtCopyPage
