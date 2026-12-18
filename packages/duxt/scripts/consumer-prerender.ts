@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {
+  copyFileSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -45,6 +46,7 @@ export function checkConsumerPrerender(part?: string) {
   );
   const consumer = stageConsumerSite('check:consumer prerender');
   const { site, layer } = consumer;
+  const checkLanding = !part || part === 'ordinary';
   try {
     mkdirSync(join(site, 'docs'));
     writeFileSync(
@@ -77,6 +79,59 @@ export function checkConsumerPrerender(part?: string) {
       );
     }
     mkdirSync(join(site, 'app/pages'), { recursive: true });
+    if (checkLanding) {
+      mkdirSync(join(site, 'docs/pt-PT'));
+      mkdirSync(join(site, 'docs/pt-BR'));
+      copyFileSync(
+        new URL(
+          '../../../apps/demo/fixtures/landing/index.mdc',
+          import.meta.url
+        ),
+        join(site, 'docs/pt-PT/index.md')
+      );
+      copyFileSync(
+        new URL(
+          '../../../apps/demo/fixtures/landing/index.vue',
+          import.meta.url
+        ),
+        join(site, 'app/pages/vue-landing.vue')
+      );
+      writeFileSync(
+        join(site, 'docs/pt-BR/index.draft.md'),
+        '---\ntitle: Draft landing\nlayout: landing\n---\n\n# Draft landing\n'
+      );
+      writeFileSync(
+        join(site, 'docs/pt-BR/guide.md'),
+        '---\ntitle: Guia\ndescription: Guia para a tripulação.\n---\n'
+      );
+      writeFileSync(
+        join(site, 'legacy/index.md'),
+        '---\ntitle: Prefixed landing\nlayout: landing\n---\n\n# Prefixed landing\n'
+      );
+      writeFileSync(
+        join(site, 'docs/_partials/index.md'),
+        '---\ntitle: Partial landing\nlayout: landing\n---\n\n# Partial landing\n'
+      );
+      writeFileSync(
+        join(site, 'docs/de-DE/index.md'),
+        `---
+title: Broken landing
+layout: landing
+---
+
+::landing-showcase
+---
+index: 0
+showcase:
+  title: Broken demo
+  demo:
+    type: component
+    name: UnregisteredLandingDemo
+---
+::
+`
+      );
+    }
     writeFileSync(
       join(site, 'app/pages/shared-intro.vue'),
       `<script setup lang="ts">
@@ -87,11 +142,11 @@ definePageMeta({ layout: false });
     );
     writeFileSync(
       join(site, 'app/app.config.ts'),
-      `const locales = ['en-GB', 'de-DE'];
+      `const locales = ['en-GB', 'de-DE'${checkLanding ? ", 'pt-PT', 'pt-BR'" : ''}];
 const origin = { repo: 'example/fixture' };
-export default defineAppConfig({ duxt: { locales, sources: [
+export default defineAppConfig({ duxt: { locales, landing: { headline: 'Configured landing' }, sources: [
   { path: 'docs', version: 'main', origin, locales, history: false },
-  { path: 'legacy', version: 'v1', origin, locales, history: false }
+  { path: 'legacy', version: 'v1', origin, locales: ['en-GB', 'de-DE'], history: false }
 ] } });\n`
     );
     writeFileSync(
@@ -123,7 +178,7 @@ export default defineNuxtConfig({
   ogImage: { enabled: false },
   sitemap: { credits: false },
   ...(buildId ? { buildId, runtimeConfig: { app: { buildId } }, plugins: ['./pin-prerendered-at.server.ts'] } : {}),
-  nitro: { prerender: { concurrency: 1, crawlLinks: true, failOnError: false, routes: ['/', '/guide', '/sitemap.xml', '/v1/guide', '/de-DE/v1/guide', '/shared-intro', '/de-DE/shared-intro'] } },
+  nitro: { prerender: { concurrency: 1, crawlLinks: true, failOnError: false, routes: ['/', '/guide', '/sitemap.xml', '/v1/guide', '/de-DE/v1/guide', '/shared-intro', '/de-DE/shared-intro'${checkLanding ? ", '/de-DE', '/pt-PT', '/pt-BR', '/vue-landing'" : ''}] } },
   hooks: {
     'modules:done'() {
       // Use local copies of the branch and tag without downloading a remote.
@@ -160,11 +215,57 @@ export default defineNuxtConfig({
         }
       );
     const output = join(site, '.output');
-    if (!part || part === 'ordinary') {
+    if (checkLanding) {
       const ordinary = consumer.nuxt(['build'], {
         NUXT_TELEMETRY_DISABLED: '1'
       });
       assert.equal(ordinary.status, 0, ordinary.output);
+      const readLanding = (path: string) =>
+        readFileSync(join(output, 'public', path, 'index.html'), 'utf8');
+      assert.ok(
+        /<h1[^>]*>Configured landing<\/h1>/.test(readLanding('')),
+        'An ordinary root index, a prefixed index and a partial leave the configured landing in place'
+      );
+      assert.match(
+        ordinary.output,
+        /landing\.showcase component "UnregisteredLandingDemo" was not registered/
+      );
+      assert.ok(
+        !existsSync(join(output, 'public/de-DE/index.html')),
+        'An eligible Markdown landing with a broken component fails instead of rendering the configured default'
+      );
+      rmSync(join(site, 'docs/de-DE/index.md'));
+      for (const [path, mode] of [
+        ['pt-PT', 'authored Markdown'],
+        ['pt-BR', 'locale fallback with a production draft excluded'],
+        ['vue-landing', 'Vue composition']
+      ]) {
+        const html = readLanding(path!);
+        const main = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)?.[1] ?? '';
+        assert.ok(main.includes('data-duxt-landing="contained"'), mode);
+        assert.ok(
+          /<h1[^>]*>Harbour Docs<\/h1>[\s\S]*?<h2[^>]*>On board<\/h2>[\s\S]*?<h2[^>]*>Ready to sail<\/h2>/.test(
+            main
+          ),
+          `${mode} renders the same ordered headings`
+        );
+        for (const text of [
+          'Arrivals',
+          'Read the guide',
+          'public guides',
+          'Offline handbook'
+        ])
+          assert.ok(main.includes(text), `${mode} renders "${text}"`);
+        assert.ok(
+          !main.includes('<article'),
+          `${mode} uses the landing layout`
+        );
+        assert.ok(/<title>Harbour Docs/.test(html), `${mode} sets the title`);
+        assert.ok(
+          /property="og:type" content="website"/.test(html),
+          `${mode} sets the website type`
+        );
+      }
       for (const [page, file] of [
         ['v1/guide', 'guide.md'],
         ['de-DE/v1/guide', 'de-DE/guide.md']

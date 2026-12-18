@@ -1,5 +1,12 @@
 <script setup lang="ts">
-defineProps<{ icon?: string }>();
+defineProps<{
+  icon?: string;
+  packageName?: string;
+  sources?: { label: string; icon: string }[];
+  logo?: { src: string; srcDark?: string };
+  versions?: [string, string, string];
+  languages?: [string, string, string, string];
+}>();
 </script>
 
 <template>
@@ -13,7 +20,7 @@ defineProps<{ icon?: string }>();
     />
 
     <div
-      v-if="icon === 'lucide:package'"
+      v-if="icon === 'lucide:package' && packageName"
       class="w-80 max-w-[90%] rounded-lg border bg-background shadow-lg"
     >
       <div
@@ -31,27 +38,23 @@ defineProps<{ icon?: string }>();
       <div class="flex flex-wrap justify-center px-2 py-4 text-sm">
         <span class="text-(--duxt-cm-key)">extends</span>: [<span
           class="text-(--duxt-cm-string)"
-          >'@kirchdev/duxt'</span
+          >'{{ packageName }}'</span
         >]<span class="ms-1 w-0.5 bg-primary" />
       </div>
     </div>
 
     <div
-      v-else-if="icon === 'lucide:git-branch'"
+      v-else-if="icon === 'lucide:git-branch' && sources?.length"
       class="flex w-80 max-w-[90%] items-center"
     >
       <div class="grid gap-2">
         <span
-          v-for="(name, path) in {
-            'docs/': 'lucide:folder',
-            'acme/api': 'lucide:git-branch',
-            'acme/cli': 'lucide:git-branch'
-          }"
-          :key="path"
+          v-for="{ label, icon: name } in sources"
+          :key="label"
           class="flex h-8 items-center gap-2 rounded-md border bg-background px-3 shadow-sm"
         >
           <Icon :name="name" class="size-4 text-primary" />
-          {{ path }}
+          {{ label }}
         </span>
       </div>
       <svg
@@ -67,37 +70,48 @@ defineProps<{ icon?: string }>();
         <circle cx="78" cy="48" r="3" class="fill-primary" />
       </svg>
       <span
+        v-if="logo"
         class="rounded-xl border border-primary/40 bg-background p-4 shadow-lg ring-4 ring-primary/10"
       >
-        <img src="/wordmark.svg" alt="" class="h-5 dark:hidden" />
-        <img src="/wordmark-dark.svg" alt="" class="hidden h-5 dark:block" />
+        <img
+          :src="logo.src"
+          alt=""
+          class="h-5"
+          :class="{ 'dark:hidden': logo.srcDark }"
+        />
+        <img
+          v-if="logo.srcDark"
+          :src="logo.srcDark"
+          alt=""
+          class="hidden h-5 dark:block"
+        />
       </span>
     </div>
 
     <div
-      v-else-if="icon === 'lucide:layers'"
+      v-else-if="icon === 'lucide:layers' && versions"
       class="flex items-center gap-2 text-muted-foreground"
     >
-      <span class="rounded-md border bg-background px-3 py-1.5 shadow-sm"
-        >v1.x</span
-      >
+      <span class="rounded-md border bg-background px-3 py-1.5 shadow-sm">{{
+        versions[0]
+      }}</span>
       <span
         class="flex items-center gap-2 rounded-lg border border-primary/50 bg-background px-4 py-2.5 text-sm text-primary shadow-md ring-4 ring-primary/10"
       >
-        <Icon name="lucide:check" class="size-4" /> v2.x
+        <Icon name="lucide:check" class="size-4" /> {{ versions[1] }}
       </span>
-      <span class="rounded-md border bg-background px-3 py-1.5 shadow-sm"
-        >main</span
-      >
+      <span class="rounded-md border bg-background px-3 py-1.5 shadow-sm">{{
+        versions[2]
+      }}</span>
     </div>
 
     <div
-      v-else-if="icon === 'lucide:languages'"
+      v-else-if="icon === 'lucide:languages' && languages"
       class="flex items-center gap-4"
     >
       <div class="grid gap-2 ps-3">
         <span
-          v-for="code in ['en-GB', 'de-DE']"
+          v-for="code in languages.slice(0, 2)"
           :key="code"
           class="rounded-md border bg-background px-2 py-1 shadow-sm first:-translate-x-3"
           >{{ code }}</span
@@ -106,7 +120,7 @@ defineProps<{ icon?: string }>();
       <Icon name="lucide:globe" class="size-16 text-primary" />
       <div class="grid gap-2 pe-3">
         <span
-          v-for="code in ['fr-FR', 'pt-BR']"
+          v-for="code in languages.slice(2)"
           :key="code"
           class="rounded-md border bg-background px-2 py-1 shadow-sm last:translate-x-3"
           >{{ code }}</span

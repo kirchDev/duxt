@@ -30,6 +30,21 @@ const getStarted = {
   icon: 'lucide:arrow-right'
 };
 
+const versionSources = `sources: [
+  { path: 'docs' },
+  {
+    repo: 'acme/api',
+    path: 'docs',
+    releases: { select: 'line' },
+    refs: [{ branch: 'main', status: 'upcoming' }]
+  }
+]`;
+
+const versionRoutes = `/guides/deploying
+/api/guides/retries
+/api/main/guides/retries
+/api/v1.4.0/guides/retries`;
+
 export default defineAppConfig({
   duxt: {
     math: true,
@@ -780,7 +795,20 @@ export default defineAppConfig({
               )
             }
           ],
-          demo: { type: 'component', name: 'LandingVersions' }
+          demo: {
+            type: 'component',
+            name: 'DuxtLandingVersions',
+            props: {
+              files: [
+                {
+                  name: 'app/app.config.ts',
+                  language: 'typescript',
+                  code: versionSources
+                },
+                { name: 'routes', language: 'text', code: versionRoutes }
+              ]
+            }
+          }
         },
         {
           afterFeatures: true,
@@ -1236,7 +1264,7 @@ Creates and manages an Acme widget.
           },
           full: true,
           afterFeatures: true,
-          demo: { type: 'component', name: 'LandingShowcaseStrip' }
+          demo: { type: 'component', name: 'DuxtLandingShowcaseGallery' }
         }
       ],
 
