@@ -4,6 +4,7 @@ import { addTemplate } from 'nuxt/kit';
 import type { MermaidOptions } from '../../app/utils/mermaid-svg';
 import { readContentCache } from '../content/content-cache';
 import { browserPath } from '../browser';
+import { toModuleLiteral } from './serialize';
 
 function collectMermaid(nodes: unknown[], sources: Set<string>) {
   for (const node of nodes) {
@@ -93,10 +94,10 @@ export function setupMermaid(nuxt: Nuxt, options?: MermaidOptions) {
         addTemplate({
           filename,
           write: true,
-          getContents: () => `export default ${JSON.stringify(pair)};`
+          getContents: () => `export default ${toModuleLiteral(pair)};`
         });
         entries.push(
-          `[${JSON.stringify(source)}, () => import(${JSON.stringify(`#build/${filename}`)}).then(module => module.default)]`
+          `[${toModuleLiteral(source)}, () => import(${toModuleLiteral(`#build/${filename}`)}).then(module => module.default)]`
         );
       }
     });
