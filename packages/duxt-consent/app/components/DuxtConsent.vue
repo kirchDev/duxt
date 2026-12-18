@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Ref } from 'vue';
-import { useElementSize } from '@vueuse/core';
+import { useEventListener, useResizeObserver } from '@vueuse/core';
 import { ConfigProvider } from 'reka-ui';
 import {
   duxtConsentDuration,
@@ -96,20 +96,50 @@ function storageSummary(cookies: readonly DuxtConsentCookie[]) {
     : t('duxt.consent.noStorage');
 }
 
-// The banner can wrap or stack its buttons. Let the last link scroll clear
-// of the entire frame, including its safe-area inset.
+const frame = useTemplateRef<HTMLElement>('frame');
 const banner = useTemplateRef<HTMLElement>('banner');
-const { height } = useElementSize(banner, undefined, { box: 'border-box' });
-watchEffect(() => {
-  const room = asked.value.length ? `${height.value}px` : '';
-  document.documentElement.style.setProperty('--duxt-consent-room', room);
+
+function updateRoom() {
+  const { style } = document.documentElement;
+  if (!frame.value || !banner.value) {
+    style.removeProperty('--duxt-consent-room');
+    return;
+  }
+
+  const column =
+    document.querySelector('#duxt-main + footer') ??
+    document.getElementById('duxt-main');
+  const card = banner.value.getBoundingClientRect();
+  let overlaps = true;
+  if (column) {
+    const { left, right } = column.getBoundingClientRect();
+    const { paddingLeft, paddingRight } = getComputedStyle(column);
+    overlaps =
+      card.left < right - parseFloat(paddingRight) &&
+      card.right > left + parseFloat(paddingLeft);
+  }
+
+  // Links in the card's path need clearance for the entire frame, including
+  // its safe-area inset.
+  const room = overlaps ? frame.value.getBoundingClientRect().height : 0;
+  style.setProperty('--duxt-consent-room', `${room}px`);
+}
+
+watchPostEffect(updateRoom);
+useEventListener('resize', updateRoom);
+useResizeObserver([frame, banner], updateRoom, { box: 'border-box' });
+const stopPageHook = useNuxtApp().hook('page:finish', updateRoom);
+onScopeDispose(() => {
+  stopPageHook();
+  document.documentElement.style.removeProperty('--duxt-consent-room');
 });
 </script>
 
 <template>
   <ConfigProvider :dir="direction">
-    <div v-if="asked.length" ref="banner" class="duxt-consent-banner-frame">
+    <div v-if="asked.length" ref="frame" class="duxt-consent-banner-frame">
       <section
+        ref="banner"
         aria-labelledby="duxt-consent-title"
         data-duxt-consent
         class="duxt-consent-banner rounded-xl border bg-background p-4 text-foreground shadow-lg"
