@@ -14,6 +14,8 @@
         "thanks": "Obrigado."
       },
       "diagram": {
+        "error": "Não foi possível apresentar o diagrama. Ver código-fonte",
+        "source": "Código-fonte do diagrama",
         "zoom": "Ampliar diagrama"
       },
       "image": {

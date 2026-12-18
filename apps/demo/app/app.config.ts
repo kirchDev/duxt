@@ -18,6 +18,7 @@ export default defineAppConfig({
   duxt: {
     title: 'duxt demo',
     math: true,
+    mermaid: { build: true },
     sources: demoSources,
     sourceOptions: {
       defaultLocale: 'en-GB',

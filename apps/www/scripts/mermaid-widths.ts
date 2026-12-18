@@ -26,9 +26,9 @@ async function measureDiagram(svg: Locator) {
 }
 
 export async function checkMermaidWidths(page: Page) {
-  const diagrams = page.locator(
-    '[data-diagram-demo] svg[aria-roledescription]'
-  );
+  const diagrams = page
+    .locator('[data-mermaid-built] svg[aria-roledescription]')
+    .filter({ visible: true });
   const wide = await measureDiagram(
     diagrams.filter({ hasText: 'CUSTOMER_ACCOUNT' })
   );
@@ -63,8 +63,8 @@ export async function checkMermaidWidths(page: Page) {
  */
 export async function checkMermaidViewer(page: Page) {
   const svg = page
-    .locator('[data-diagram-demo] svg[aria-roledescription]')
-    .filter({ hasText: 'CUSTOMER_ACCOUNT' });
+    .locator('[data-mermaid-built] svg[aria-roledescription]')
+    .filter({ hasText: 'CUSTOMER_ACCOUNT', visible: true });
   const inPage = (await svg.boundingBox())?.width ?? 0;
   await svg.locator('xpath=ancestor::button[1]').click();
   const viewed = page.locator('[role="dialog"] [data-viewer-image] svg');

@@ -19,12 +19,14 @@ import type {
   DuxtSource,
   DuxtSourcesOptions
 } from '../sources/sources-resolve';
+import type { MermaidOptions } from '../../app/utils/mermaid-svg';
 import type { DuxtSectionTypes } from '../sections/sections-resolve';
 import type { DuxtEditions } from '../sources/editions';
 
 /** The build-time half of `app.config`'s `duxt` key. */
 export interface DuxtBuildConfig extends DuxtBuildContribution {
   math?: boolean;
+  mermaid?: MermaidOptions;
   health?: string | false;
   generator?: false | { packages?: boolean };
   /** Documentation sources — one folder, or many, in this repo or others. */

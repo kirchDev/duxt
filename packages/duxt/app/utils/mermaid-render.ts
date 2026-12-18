@@ -1,31 +1,42 @@
-let queue: Promise<unknown> = Promise.resolve();
+import { mermaidConfig, mermaidTemplateId } from './mermaid-svg';
 
-/** Mermaid owns global configuration: initialise and render as one operation. */
+let queue: Promise<unknown> = Promise.resolve();
+const renders = new Map<string, Promise<string>>();
+const cacheSize = 64;
+
+/** Share pending and completed renders across mounts, with separate theme entries. */
 export function renderDuxtMermaid(
-  id: string,
   source: string,
-  dark: boolean,
-  current: () => boolean = () => true
+  dark: boolean
 ): Promise<string> {
+  const key = `${dark ? 'dark' : 'light'}\0${source}`;
+  const cached = renders.get(key);
+  if (cached) {
+    renders.delete(key);
+    renders.set(key, cached);
+    return cached;
+  }
+
+  // Mermaid owns global configuration. Initialize and render as one operation.
   const render = queue
     .catch(() => {})
     .then(async () => {
-      if (!current()) return '';
       const mermaid = (await import('mermaid')).default;
-      if (!current()) return '';
-      mermaid.initialize({
-        startOnLoad: false,
-        securityLevel: 'strict',
-        suppressErrorRendering: true,
-        theme: dark ? 'dark' : 'default'
-      });
+      mermaid.initialize(mermaidConfig(dark));
       try {
-        return (await mermaid.render(id, source)).svg;
+        return (await mermaid.render(mermaidTemplateId, source)).svg;
       } finally {
-        // A parser failure can leave Mermaid's temporary render container behind.
-        document.getElementById(`d${id}`)?.remove();
+        document.getElementById(`d${mermaidTemplateId}`)?.remove();
       }
     });
   queue = render;
+  renders.set(key, render);
+  if (renders.size > cacheSize) {
+    const oldest = renders.keys().next().value;
+    if (oldest !== undefined) renders.delete(oldest);
+  }
+  void render.catch(() => {
+    if (renders.get(key) === render) renders.delete(key);
+  });
   return render;
 }
