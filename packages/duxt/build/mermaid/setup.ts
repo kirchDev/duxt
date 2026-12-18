@@ -35,11 +35,13 @@ export function setupMermaid(nuxt: Nuxt, options?: MermaidOptions) {
   // production bundling. At this point Content has already parsed its sources.
   nuxt.hooks.hookOnce('app:resolve', async () => {
     if (nuxt.options._prepare) return;
+    const requireBrowser = process.env.DUXT_MERMAID_REQUIRE_BROWSER === '1';
     const executable = browserPath();
     if (!executable) {
-      console.warn(
-        '[duxt] Mermaid build rendering needs an installed Chromium-family browser. Set DUXT_BROWSER to its executable. Using client rendering.'
-      );
+      const message =
+        '[duxt] Mermaid build rendering needs an installed Chromium-family browser. Set DUXT_BROWSER to its executable.';
+      if (requireBrowser) throw new Error(message);
+      console.warn(`${message} Using client rendering.`);
       return;
     }
 
@@ -81,9 +83,9 @@ export function setupMermaid(nuxt: Nuxt, options?: MermaidOptions) {
     ).catch((error: unknown) => {
       const message =
         error instanceof Error ? error.message.split('\n')[0] : String(error);
-      console.warn(
-        `[duxt] Mermaid build rendering could not start (${message}). Using client rendering.`
-      );
+      const failure = `[duxt] Mermaid build rendering could not start (${message}).`;
+      if (requireBrowser) throw new Error(failure, { cause: error });
+      console.warn(`${failure} Using client rendering.`);
     });
     if (!diagrams) return;
 

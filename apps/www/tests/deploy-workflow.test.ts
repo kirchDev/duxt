@@ -64,9 +64,13 @@ interface Job {
 interface Workflow {
   on: Record<string, unknown> & {
     workflow_call?: {
-      inputs: Record<string, { type: string; required?: boolean }>;
+      inputs: Record<
+        string,
+        { type: string; required?: boolean; default?: string | boolean }
+      >;
     };
   };
+  env?: Record<string, string>;
   concurrency?: unknown;
   jobs: Record<string, Job>;
   [key: string]: unknown;
@@ -86,6 +90,59 @@ const split = parse(
     'utf8'
   )
 ) as Workflow;
+
+describe('Mermaid browser in the split workflow', () => {
+  it('resolves Chrome before each Nuxt build only when the caller opts in', () => {
+    expect(split.on.workflow_call?.inputs['mermaid-browser']).toMatchObject({
+      type: 'boolean',
+      default: false
+    });
+    expect(split.env?.DUXT_MERMAID_REQUIRE_BROWSER).toBe('1');
+
+    const root = mkdtempSync(join(tmpdir(), 'deploy-mermaid-'));
+    try {
+      const chrome = join(root, 'google-chrome');
+      const githubEnv = join(root, 'env');
+      writeFileSync(chrome, '#!/bin/sh\n', { mode: 0o755 });
+      for (const [job, operation] of [
+        ['inventory', 'inventory'],
+        ['render', 'render'],
+        ['build', 'assemble']
+      ] as const) {
+        const steps = split.jobs[job]!.steps;
+        const selection = steps.findIndex(
+          (step) => step.if === 'inputs.mermaid-browser'
+        );
+        expect(selection).toBeGreaterThanOrEqual(0);
+        expect(selection).toBeLessThan(
+          steps.findIndex((step) =>
+            step.run?.includes(`pnpm exec duxt prerender ${operation}`)
+          )
+        );
+        const command = steps[selection]?.run;
+        if (!command) throw new Error(`Missing browser selection in ${job}`);
+        const run = (path: string) =>
+          spawnSync('/bin/bash', ['-e', '-o', 'pipefail', '-c', command], {
+            env: { PATH: path, GITHUB_ENV: githubEnv },
+            encoding: 'utf8'
+          });
+
+        writeFileSync(githubEnv, '');
+        const missing = run('');
+        expect(missing.status).toBe(1);
+        expect(missing.stdout).toContain('::error::mermaid-browser requires');
+        expect(readFileSync(githubEnv, 'utf8')).toBe('');
+
+        expect(run(root).status).toBe(0);
+        expect(readFileSync(githubEnv, 'utf8')).toBe(
+          `DUXT_BROWSER=${chrome}\n`
+        );
+      }
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+});
 
 /** One operand: a single-quoted literal, or a field of the `github` context. */
 const deployAction = parse(
