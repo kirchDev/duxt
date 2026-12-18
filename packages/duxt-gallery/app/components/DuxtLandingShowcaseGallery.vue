@@ -1,16 +1,24 @@
 <script setup lang="ts">
-import entries from '#build/duxt-gallery-entries.mjs';
+import type { GalleryEntry } from '../types/gallery';
+
+const props = withDefaults(
+  defineProps<{
+    entries: readonly GalleryEntry[];
+    limit?: number;
+  }>(),
+  { limit: 4 }
+);
 
 const { locale } = useI18n();
 const newest = computed(() => {
   const collator = new Intl.Collator(locale.value);
-  return entries
+  return props.entries
     .toSorted(
       (left, right) =>
         right.added.localeCompare(left.added) ||
         collator.compare(right.name, left.name)
     )
-    .slice(0, 4);
+    .slice(0, props.limit);
 });
 </script>
 
