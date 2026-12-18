@@ -20,7 +20,7 @@ const words = computed(() => {
   <span data-duxt-navigation-title class="min-w-0 wrap-anywhere">
     <template v-if="version">
       {{ words.start
-      }}<span class="inline-flex max-w-full items-end gap-0.75">
+      }}<span class="inline-flex max-w-full items-end gap-2">
         <span class="min-w-0">{{ words.last }}</span>
         <DuxtSinceMarker :version="version" />
       </span>
