@@ -195,6 +195,7 @@ const consumerPack = [
 const consumerChecks = {
   'check:consumer': [
     ...consumerPack,
+    /^apps\/demo\/fixtures\/landing\//,
     /^packages\/duxt\/scripts\/(?:check-consumer\.ts|consumer-prerender\.ts|consumer-dev\.ts|consumer-showcase\.vue)$/
   ],
   'check:static-export': [

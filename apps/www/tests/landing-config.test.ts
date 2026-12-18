@@ -65,7 +65,8 @@ it('keeps the feature grid and localized bands with same-site previews', async (
         'pt-PT'
       ]);
       expect(Object.keys(action.label)).toEqual(Object.keys(title));
-      if (demo.name !== 'LandingShowcaseStrip') expect(bullets).toHaveLength(3);
+      if (demo.name !== 'DuxtLandingShowcaseGallery')
+        expect(bullets).toHaveLength(3);
       for (const copy of [
         badge,
         description,
@@ -77,7 +78,7 @@ it('keeps the feature grid and localized bands with same-site previews', async (
     expect(landing).not.toHaveProperty('closing');
     expect(gallery).toMatchObject({
       icon: 'lucide:panels-top-left',
-      demo: { type: 'component', name: 'LandingShowcaseStrip' }
+      demo: { type: 'component', name: 'DuxtLandingShowcaseGallery' }
     });
     for (const { items } of landing.highlightGroups) {
       expect(items.length).toBeGreaterThan(0);

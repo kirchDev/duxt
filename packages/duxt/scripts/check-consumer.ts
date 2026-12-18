@@ -1,7 +1,9 @@
+import assert from 'node:assert/strict';
 import {
   copyFileSync,
   existsSync,
   mkdirSync,
+  readFileSync,
   rmSync,
   writeFileSync
 } from 'node:fs';
@@ -59,6 +61,27 @@ async function checkConsumer() {
 
     await checkConsumerDev(consumer);
 
+    mkdirSync(join(site, 'app/pages'), { recursive: true });
+    copyFileSync(
+      new URL('../../../apps/demo/fixtures/landing/index.vue', import.meta.url),
+      join(site, 'app/pages/index.vue')
+    );
+    writeFileSync(
+      join(site, 'docs/index.md'),
+      '---\ntitle: Markdown landing\nlayout: landing\n---\n\n# Shadowed Markdown landing\n'
+    );
+    writeFileSync(
+      join(site, 'docs/guide.md'),
+      '---\ntitle: Guide\ndescription: The harbour guide.\n---\n'
+    );
+    writeFileSync(
+      join(site, 'nuxt.config.ts'),
+      `export default defineNuxtConfig({
+        extends: [${JSON.stringify(manifest.name)}],
+        nitro: { prerender: { routes: ['/'], failOnError: true } }
+      });\n`
+    );
+
     const built = consumer.nuxt(['build']);
     if (built.status !== 0) {
       throw new Error(
@@ -71,6 +94,11 @@ async function checkConsumer() {
         'check:consumer: `nuxt build` exited 0 but wrote no server.'
       );
     }
+    const root = readFileSync(join(site, '.output/public/index.html'), 'utf8');
+    assert.ok(
+      /<h1[^>]*>Harbour Docs<\/h1>/.test(root),
+      'The Vue index owns the root even when the Markdown index opts in'
+    );
 
     // A core-only site that still configures the API reference fails, naming
     // the package — through either input Nuxt reads app config from (#129,
