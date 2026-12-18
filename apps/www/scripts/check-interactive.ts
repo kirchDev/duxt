@@ -1035,8 +1035,8 @@ async function navigation(browser: Browser) {
   await page.goto(`${demoOrigin}/docs/nesting/harbour/arrival`);
   await hydrated(page);
   const nest = group('/docs');
-  // By the title alone: Harbour carries a `since` badge (`since-badges.ts`),
-  // which is part of its accessible name.
+  // Match the title prefix: Harbour's `since` marker contributes its version
+  // to the accessible name (`since-badges.ts`).
   const folderButton = (name: string) =>
     nest.getByRole('button', { name: new RegExp(`^${name}\\b`) });
   const folderStates = ([a, b]: [string, string]) =>

@@ -197,7 +197,7 @@ function setOpen(item: ContentNavigationItem, value: boolean) {
             />
             <span class="min-w-0 wrap-anywhere">
               <span data-duxt-navigation-title>{{ item.title }}</span>
-              <Since
+              <DuxtSinceMarker
                 v-if="typeof item.since === 'string'"
                 :version="item.since"
               />
@@ -239,7 +239,7 @@ function setOpen(item: ContentNavigationItem, value: boolean) {
             />
             <span class="min-w-0 flex-1 wrap-anywhere text-start">
               <span data-duxt-navigation-title>{{ item.title }}</span>
-              <Since
+              <DuxtSinceMarker
                 v-if="typeof item.since === 'string'"
                 :version="item.since"
               />
