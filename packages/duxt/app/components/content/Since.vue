@@ -11,7 +11,7 @@
  * of it. A version the line already started with draws nothing
  * (`app/utils/since.ts`; `since.hideOlder: false` keeps every badge). The
  * sidebar and the page title draw the same badge from a page's or a folder's
- * `since`, through `inline: false`.
+ * `since`.
  *
  * For anything else, `:badge[…]` calls the theme's own Badge directly; MDC
  * resolves any globally registered component by name, so a badge with arbitrary
@@ -35,14 +35,14 @@ const label = computed(() => t('duxt.page.since', { version: props.version }));
 <template>
   <UiBadge
     v-if="shows(props.version)"
+    as="span"
     data-duxt-since
     role="img"
     :aria-label="label"
     :title="label"
-    class="gap-0.5 px-1.5 py-0 font-mono text-[10px] leading-4"
+    class="rounded-md font-sans text-[length:clamp(0.8125rem,0.65em,1.125rem)] leading-tight font-semibold tracking-normal tabular-nums"
     :class="props.inline ? 'ms-2 align-middle' : 'shrink-0'"
   >
-    <Icon name="lucide:rocket" aria-hidden="true" />
     {{ props.version }}
   </UiBadge>
 </template>
