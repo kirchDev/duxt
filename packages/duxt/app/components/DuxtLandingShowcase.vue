@@ -138,8 +138,10 @@ const files = computed(() =>
           'lg:order-1': reversed && !showcase.full
         }"
       >
+        <slot v-if="$slots.demo" name="demo" />
+
         <DuxtLiveWindow
-          v-if="demo.type === 'frame'"
+          v-else-if="demo.type === 'frame'"
           :tabs="[
             { label: showcase.title, to: demo.to, skeleton: demo.skeleton }
           ]"
