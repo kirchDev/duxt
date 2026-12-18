@@ -52,7 +52,30 @@ useHead(() => ({
 
 if (baseUrl) {
   const localeHead = useLocaleHead({ dir: false, lang: false, seo: true });
-  useHead(() => localeHead.value);
+  if (duxt.deployment === 'docs') {
+    const rootLocales = useState<string[]>('duxt-docs-root-locales', () => []);
+    const path = useDuxtPath();
+    const localePath = useLocalePath();
+    useHead(() => {
+      if (path.value !== '/') return localeHead.value;
+      const roots = new Set(
+        locales.value
+          .map((entry) => (typeof entry === 'string' ? entry : entry.code))
+          .filter((code) => rootLocales.value.includes(code))
+          .map((code) => localePath('/', code).replace(/\/+$/, '') || '/')
+      );
+      return {
+        ...localeHead.value,
+        link: localeHead.value.link?.filter(
+          (link) =>
+            !('hreflang' in link) ||
+            roots.has(
+              new URL(link.href, baseUrl).pathname.replace(/\/+$/, '') || '/'
+            )
+        )
+      };
+    });
+  } else useHead(() => localeHead.value);
 }
 
 /**

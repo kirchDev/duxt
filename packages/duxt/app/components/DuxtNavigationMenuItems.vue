@@ -5,6 +5,7 @@ defineProps<{ items: readonly DuxtReadonlyLink[] }>();
 
 const path = useDuxtPath();
 const localeLink = useDuxtLink();
+const docsLink = useDuxtDocsLink();
 
 function current(to?: string) {
   if (!to) return undefined;
@@ -33,9 +34,9 @@ function current(to?: string) {
       </UiDropdownMenuPortal>
     </UiDropdownMenuSub>
 
-    <UiDropdownMenuItem v-else-if="item.to" as-child>
+    <UiDropdownMenuItem v-else-if="item.to || item.docs" as-child>
       <NuxtLink
-        :to="localeLink(item.to)"
+        :to="item.docs ? docsLink(item.to) : localeLink(item.to)"
         :target="item.external ? '_blank' : undefined"
         :aria-current="current(item.to)"
         class="block"

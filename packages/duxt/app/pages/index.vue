@@ -31,7 +31,8 @@ if (route.meta.duxtMarkdownLanding === true) {
         const landing = roots.find(
           (root: PageCollectionItemBase & { layout?: string }) =>
             root.extension === 'md' &&
-            (root.layout ?? root.meta?.layout) === 'landing'
+            (duxt.deployment === 'landing' ||
+              (root.layout ?? root.meta?.layout) === 'landing')
         );
         if (landing) return { page: landing };
       }

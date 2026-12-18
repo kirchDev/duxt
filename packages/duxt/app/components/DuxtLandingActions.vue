@@ -3,7 +3,7 @@ defineProps<{
   actions: readonly DuxtResolved<DuxtAction>[];
   fallbackTo?: string;
 }>();
-const localeLink = useDuxtLink();
+const actionLink = useDuxtActionLink();
 </script>
 
 <template>
@@ -19,7 +19,7 @@ const localeLink = useDuxtLink();
       :variant="action.variant ?? 'default'"
     >
       <NuxtLink
-        :to="localeLink(action.to ?? fallbackTo ?? '/')"
+        :to="actionLink(action, fallbackTo)"
         :target="action.external ? '_blank' : undefined"
         :rel="action.external ? 'noopener' : undefined"
       >

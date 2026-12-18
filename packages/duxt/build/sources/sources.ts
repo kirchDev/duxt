@@ -268,8 +268,12 @@ const excluded = (source: DuxtSource) => {
 export function duxtSources(
   input: DuxtSource[],
   options: DuxtSourcesOptions = {},
-  schema: typeof pageSchema = pageSchema
+  schema: typeof pageSchema = pageSchema,
+  landingOnly = false
 ) {
+  const include = landingOnly
+    ? '**/{index,index.draft,[0-9]*.index,[0-9]*.index.draft}.md'
+    : PAGES_INCLUDE;
   // `latest` is a shorthand for a tag git has to be asked about, and both the
   // collections here and the manifest the module resolves must land on the
   // same one — so it is settled before either reads the list.
@@ -283,7 +287,7 @@ export function duxtSources(
 
   resolved.forEach((entry, index) => {
     const { source, ref, effective } = expanded[index]!;
-    if (source.content === false) return;
+    if (source.content === false || (landingOnly && entry.prefix)) return;
 
     // A locale entry may carry a ref of its own — a translation repository
     // that tags on its own schedule.
@@ -310,6 +314,8 @@ export function duxtSources(
         (other) => `${other.effective.path.slice(effective.path.length + 1)}/**`
       );
 
+    if (landingOnly) nested.push('*/*');
+
     const collection = defineCollection({
       type: 'page',
       schema,
@@ -326,12 +332,12 @@ export function duxtSources(
                 ? { url: repoUrl(effective.repo), tag: refName(usedRef) }
                 : { url: repoUrl(effective.repo), branch: refName(usedRef) }
               : repoUrl(effective.repo),
-            include: `${effective.path}/${PAGES_INCLUDE}`,
+            include: `${effective.path}/${include}`,
             prefix: entry.prefix
           }
         : {
             exclude: [...excluded(source), ...nested],
-            include: PAGES_INCLUDE,
+            include,
             cwd: join(repositoryRoot(), effective.path),
             prefix: entry.prefix
           }

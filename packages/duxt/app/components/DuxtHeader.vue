@@ -11,13 +11,15 @@ const duxt = useDuxtConfig();
 const colorMode = useColorMode();
 const path = useDuxtPath();
 const localeLink = useDuxtLink();
+const landingOnly = duxt.deployment === 'landing';
+const docsLink = landingOnly ? useDuxtDocsLink() : undefined;
 const { t } = useI18n();
 
 const themeLabel = computed(() =>
   colorMode.value === 'dark' ? t('duxt.theme.toLight') : t('duxt.theme.toDark')
 );
 
-const { data: navigation } = await useDuxtNavigation();
+const navigation = landingOnly ? ref([]) : (await useDuxtNavigation()).data;
 
 // Nitro's HTML crawler treats v0.1.0 as a file with extension .0 and skips it.
 // Register known pages explicitly so their HTML and Nuxt payloads are emitted.
@@ -25,7 +27,11 @@ const { data: navigation } = await useDuxtNavigation();
 // link: the other versions are named by their roots — see `versionRoots`.
 // A utility page prerendered on its own opts out: on a server-rendered site its
 // one seed would otherwise freeze the whole navigation at the build's origin.
-if (import.meta.prerender && useRoute().meta.prerenderNavigation !== false) {
+if (
+  import.meta.prerender &&
+  !landingOnly &&
+  useRoute().meta.prerenderNavigation !== false
+) {
   const sources = duxt.resolvedSources ?? [];
   prerenderRoutes(
     [
@@ -66,7 +72,8 @@ const { toggle: toggleTheme } = useDuxtThemeToggle();
  * as an anchor with no href.
  */
 function linkTarget(link: DuxtReadonlyLink) {
-  return link.to ?? menuAnchor(duxt.sections?.[0] ?? {}) ?? '/';
+  if (docsLink && (link.docs || !link.to)) return docsLink(link.to);
+  return localeLink(link.to ?? menuAnchor(duxt.sections?.[0] ?? {}) ?? '/');
 }
 
 function isActive(to?: string) {
@@ -398,7 +405,7 @@ onMounted(() =>
 
                     <NuxtLink
                       v-else
-                      :to="localeLink(linkTarget(link))"
+                      :to="linkTarget(link)"
                       :target="link.external ? '_blank' : undefined"
                       :aria-current="current(link.to)"
                       class="flex items-center gap-2 rounded-md px-2 py-1.5 transition-colors"
@@ -541,7 +548,7 @@ onMounted(() =>
               "
             >
               <NuxtLink
-                :to="localeLink(linkTarget(link))"
+                :to="linkTarget(link)"
                 :target="link.external ? '_blank' : undefined"
               >
                 {{ link.label }}

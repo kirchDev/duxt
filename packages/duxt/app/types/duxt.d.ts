@@ -517,6 +517,8 @@ declare global {
 
   interface DuxtLink {
     label: DuxtText;
+    /** Resolve this documentation path on the docs deployment. */
+    docs?: boolean;
     to?: string;
     icon?: string;
     description?: DuxtText;
@@ -1229,6 +1231,8 @@ declare global {
 
   interface DuxtConfig {
     title: DuxtText;
+    /** Opt into a docs root or a standalone landing deployment. */
+    deployment?: 'docs' | 'landing';
     /** Base path of the runtime health endpoints. Defaults to /health. */
     health?: string | false;
     /**

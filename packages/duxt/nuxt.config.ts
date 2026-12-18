@@ -240,6 +240,7 @@ const locales = [
 // which resolves through package.json's `main` to this file.
 export default defineNuxtConfig({
   components: [{ path: layer('./app/components') }],
+  runtimeConfig: { public: { duxtDocsOrigin: '' } },
   modules: [
     // First: it narrows the locale list before @nuxtjs/i18n reads it, and
     // resolves the source manifest before anything queries a collection.

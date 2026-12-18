@@ -1,6 +1,9 @@
 import { fileURLToPath } from 'node:url';
 import type { Nuxt } from '@nuxt/schema';
-import { readDuxtBuildConfig } from '../build/config/duxt-app-config';
+import {
+  deploymentSources,
+  readDuxtBuildConfig
+} from '../build/config/duxt-app-config';
 import {
   duxtManifest,
   duxtSectionTypes
@@ -49,7 +52,7 @@ export default function duxtValidate(_options: unknown, nuxt: Nuxt) {
 
   const config = readDuxtBuildConfig(dirs);
   const sources = duxtManifest(
-    resolveLatestRefs(config?.sources ?? [{ path: 'docs' }]),
+    resolveLatestRefs(deploymentSources(config)),
     config?.sourceOptions ?? {},
     duxtSectionTypes(config?.sectionTypes)
   );
@@ -129,7 +132,11 @@ export default function duxtValidate(_options: unknown, nuxt: Nuxt) {
     });
 
     const problems = report(
-      sources,
+      config?.deployment === 'landing'
+        ? sources.filter((source) =>
+            pages.some((page) => page.collection === source.collection)
+          )
+        : sources,
       pages,
       (collection) => sectionTargets.get(collection) ?? {}
     );
