@@ -230,12 +230,54 @@ export async function checkConsent(browser: Browser, origin: string) {
   assert.deepEqual(preview.requests, []);
   await preview.context.close();
 
-  // The longest German action used to wrap even on a wide screen.
   const german = await open({
     locale: 'de-DE',
-    viewport: { width: 1440, height: 900 }
+    colorScheme: 'dark',
+    reducedMotion: 'reduce',
+    viewport: { width: 390, height: 900 }
   });
-  const de = await german.tab(`/de-DE${ANALYTICS}`);
+  const de = await german.tab(`/de-DE${ANALYTICS}&fixture-container=90rem`);
+  await banner(de).waitFor();
+  const footer = de.locator('#duxt-main + footer');
+  const lastLink = footer.getByRole('link').last();
+  for (const width of [390, 1024, 1440]) {
+    await de.setViewportSize({ width, height: 900 });
+    await until(
+      `The last footer link scrolls above the banner at ${width}px`,
+      () =>
+        lastLink.evaluate((link) => {
+          window.scrollTo({
+            top: document.documentElement.scrollHeight,
+            behavior: 'instant'
+          });
+          const bounds = link.getBoundingClientRect();
+          const card = document
+            .querySelector('[data-duxt-consent]')!
+            .getBoundingClientRect();
+          return (
+            bounds.left < card.right &&
+            card.left < bounds.right &&
+            bounds.top >= 0 &&
+            bounds.bottom <= card.top
+          );
+        })
+    );
+  }
+  await de.setViewportSize({ width: 2480, height: 900 });
+  const row = (await footer.locator(':scope > div').boundingBox())!;
+  const beside = (await banner(de).boundingBox())!;
+  assert.ok(
+    row.x + row.width <= beside.x,
+    'The wide card sits beside the footer'
+  );
+  await until('A card beside the footer adds no footer padding', () =>
+    footer.evaluate(
+      (element) => getComputedStyle(element).paddingBottom === '0px'
+    )
+  );
+
+  // The longest German action used to wrap even on a wide screen.
+  await de.setViewportSize({ width: 1440, height: 900 });
   await button(banner(de), 'Einstellungen').click();
   const save = button(de.getByRole('dialog'), 'Auswahl speichern');
   await save.waitFor();

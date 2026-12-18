@@ -30,6 +30,10 @@ on:
       posthog-key:
         description: Optional public PostHog project key exposed to the site build as DUXT_POSTHOG_KEY
         type: string
+      mermaid-browser:
+        description: Require the runner's installed Google Chrome and expose it as DUXT_BROWSER
+        type: boolean
+        default: false
     outputs:
       artifact:
         value: ${{ jobs.build.outputs.artifact }}
@@ -68,6 +72,7 @@ defaults:
 
 env:
   NITRO_PRESET: cloudflare-module
+  DUXT_MERMAID_REQUIRE_BROWSER: '1'
   SITE: ${{ inputs.site }}
   DUXT_WWW: ${{ github.repository == 'kirchDev/duxt' && inputs.site == 'apps/www' }}
   NODE_OPTIONS: --max-old-space-size=8192
@@ -140,6 +145,17 @@ jobs:
       - &install
         name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - &mermaid-browser
+        name: Select the runner's Chrome for Mermaid
+        if: inputs.mermaid-browser
+        run: |
+          chrome=$(command -v google-chrome || command -v google-chrome-stable || true)
+          if [ ! -x "$chrome" ]; then
+            echo '::error::mermaid-browser requires Google Chrome preinstalled on the runner. No executable was found on PATH.'
+            exit 1
+          fi
+          printf 'DUXT_BROWSER=%s\n' "$chrome" >> "$GITHUB_ENV"
 
       - name: Require a duxt release with split prerender support
         working-directory: ${{ inputs.site }}
@@ -378,6 +394,7 @@ jobs:
       - *setup-pnpm
       - *setup-node
       - *install
+      - *mermaid-browser
 
       - *og-key
 
@@ -531,6 +548,7 @@ jobs:
       - *setup-pnpm
       - *setup-node
       - *install
+      - *mermaid-browser
       - *og-key
 
       # Restored while the inventory and the shards are unpacked: nothing

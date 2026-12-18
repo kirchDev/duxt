@@ -104,6 +104,7 @@ jobs:
       site: apps/www
       max-parts: '12'
       posthog-key: ${{ vars.POSTHOG_PROJECT_TOKEN }}
+      mermaid-browser: true
 
   publish:
     name: Publish www
