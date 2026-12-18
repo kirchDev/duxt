@@ -265,10 +265,13 @@ export async function checkDocsStructure(page: Page, origin: string) {
         await button.evaluate((trigger) => {
           const item = trigger.closest('[data-duxt-navigation-folder]')!;
           item.setAttribute('data-check-read', '');
-          const titleOf = (element: Element) =>
-            element
+          const titleOf = (element: Element) => {
+            const title = element
               .querySelector('[data-duxt-navigation-title]')
-              ?.textContent?.trim() ?? '';
+              ?.cloneNode(true) as Element | undefined;
+            title?.querySelector('[data-duxt-since]')?.remove();
+            return title?.textContent?.trim() ?? '';
+          };
           return {
             title: titleOf(item),
             entries: [...(item.querySelector('ul')?.children ?? [])].map(
@@ -276,9 +279,7 @@ export async function checkDocsStructure(page: Page, origin: string) {
                 const folder = child.querySelector(
                   '[data-duxt-navigation-folder]'
                 );
-                return folder
-                  ? titleOf(folder)
-                  : (child.querySelector('a')?.textContent?.trim() ?? '');
+                return titleOf(folder ?? child);
               }
             )
           };
@@ -300,11 +301,13 @@ export async function checkDocsStructure(page: Page, origin: string) {
           // The group's own label is the first truncated text in it.
           title: item.querySelector('.truncate')?.textContent?.trim() ?? '',
           entries: [...(item.querySelector('ul')?.children ?? [])].map(
-            (child) =>
-              (
-                child.querySelector('[data-duxt-navigation-title]') ??
-                child.querySelector('a')
-              )?.textContent?.trim() ?? ''
+            (child) => {
+              const title = child
+                .querySelector('[data-duxt-navigation-title]')
+                ?.cloneNode(true) as Element | undefined;
+              title?.querySelector('[data-duxt-since]')?.remove();
+              return title?.textContent?.trim() ?? '';
+            }
           )
         }))
       );

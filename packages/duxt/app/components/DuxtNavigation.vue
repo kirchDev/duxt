@@ -195,14 +195,7 @@ function setOpen(item: ContentNavigationItem, value: boolean) {
               :name="iconOf(item)!"
               class="size-4 shrink-0 text-muted-foreground"
             />
-            <span class="min-w-0 wrap-anywhere">
-              <span data-duxt-navigation-title>{{ item.title }}</span>
-              {{ ' ' }}
-              <DuxtSinceMarker
-                v-if="typeof item.since === 'string'"
-                :version="item.since"
-              />
-            </span>
+            <DuxtNavigationTitle :text="item.title" :since="item.since" />
           </p>
           <ul class="mt-0.5 ms-3.5 space-y-0.5 border-s">
             <li v-for="child in item.children" :key="child.path">
@@ -238,14 +231,11 @@ function setOpen(item: ContentNavigationItem, value: boolean) {
               class="size-4 shrink-0"
               :class="{ 'text-muted-foreground': isGroup(item) }"
             />
-            <span class="min-w-0 flex-1 wrap-anywhere text-start">
-              <span data-duxt-navigation-title>{{ item.title }}</span>
-              {{ ' ' }}
-              <DuxtSinceMarker
-                v-if="typeof item.since === 'string'"
-                :version="item.since"
-              />
-            </span>
+            <DuxtNavigationTitle
+              :text="item.title"
+              :since="item.since"
+              class="flex-1 text-start"
+            />
             <Icon
               name="lucide:chevron-right"
               class="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-90"
