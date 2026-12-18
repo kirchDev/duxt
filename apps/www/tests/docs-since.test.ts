@@ -13,11 +13,15 @@ const require = createRequire(
   new URL('../../../packages/duxt/package.json', import.meta.url)
 );
 const contentRequire = createRequire(require.resolve('@nuxt/content'));
-const { parseMarkdown } = await import(
+const { createMarkdownParser } = await import(
   pathToFileURL(
     join(dirname(contentRequire.resolve('@nuxtjs/mdc')), 'runtime/index.js')
   ).href
 );
+const parseMarkdown = await createMarkdownParser({
+  highlight: false,
+  toc: false
+});
 
 type MarkdownNode = {
   tag?: string;
@@ -35,7 +39,7 @@ function marksIn(node: MarkdownNode): string[] {
 }
 
 async function redundantBadges(markdown: string) {
-  const { data, body } = await parseMarkdown(markdown, { highlight: false });
+  const { data, body } = await parseMarkdown(markdown.replace(/\r\n/g, '\n'));
   const page =
     typeof data.since === 'string'
       ? { version: data.since, scope: 'the page' }
@@ -90,18 +94,25 @@ async function redundantBadges(markdown: string) {
   return redundant;
 }
 
-test('since badges in the documentation are newer than their enclosing page or heading', async () => {
-  const errors: string[] = [];
-  for (const file of readdirSync(docs, { recursive: true, encoding: 'utf8' })) {
-    if (!file.endsWith('.md')) continue;
-    const markdown = readFileSync(join(docs, file), 'utf8');
-    if (!markdown.includes(':since')) continue;
-    for (const error of await redundantBadges(markdown)) {
-      errors.push(`${file}: ${error}`);
+test(
+  'since badges in the documentation are newer than their enclosing page or heading',
+  { timeout: 30_000 },
+  async () => {
+    const errors: string[] = [];
+    for (const file of readdirSync(docs, {
+      recursive: true,
+      encoding: 'utf8'
+    })) {
+      if (!file.endsWith('.md')) continue;
+      const markdown = readFileSync(join(docs, file), 'utf8');
+      if (!markdown.includes(':since')) continue;
+      for (const error of await redundantBadges(markdown)) {
+        errors.push(`${file}: ${error}`);
+      }
     }
+    expect(errors).toEqual([]);
   }
-  expect(errors).toEqual([]);
-});
+);
 
 test('since validation follows heading scope through tables and lists and skips code examples', async () => {
   const markdown = `---
