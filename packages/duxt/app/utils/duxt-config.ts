@@ -162,6 +162,7 @@ export const duxtDefaults: DuxtConfig = {
     actions: [
       {
         label: 'duxt.defaults.landing.actions.docs',
+        docs: true,
         icon: 'lucide:arrow-right'
       }
     ],

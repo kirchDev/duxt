@@ -11,6 +11,7 @@ const emit = defineEmits<{ drill: [link: DuxtReadonlyLink, event: Event] }>();
 
 const path = useDuxtPath();
 const localeLink = useDuxtLink();
+const docsLink = useDuxtDocsLink();
 
 function current(to?: string) {
   if (!to) return undefined;
@@ -57,7 +58,7 @@ const keyOf = (link: DuxtReadonlyLink) => link.to ?? asText(link.label) ?? '';
 
       <NuxtLink
         v-else
-        :to="localeLink(link.to)"
+        :to="link.docs ? docsLink(link.to) : localeLink(link.to)"
         :target="link.external ? '_blank' : undefined"
         :aria-current="current(link.to)"
         class="block rounded-md px-2 py-1.5 transition-colors"

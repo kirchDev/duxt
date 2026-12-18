@@ -5,6 +5,7 @@ const props = defineProps<{ entry: DuxtReadonlyLink }>();
 const heading = computed<DuxtReadonlyLink>(() => ({
   label: props.entry.label,
   to: props.entry.to,
+  docs: props.entry.docs,
   icon: props.entry.icon,
   external: props.entry.external,
   badge: props.entry.badge
@@ -16,7 +17,7 @@ const heading = computed<DuxtReadonlyLink>(() => ({
     <UiDropdownMenuLabel v-if="entry.hideLabel" class="sr-only">
       {{ entry.label }}
     </UiDropdownMenuLabel>
-    <div v-else-if="entry.to" class="font-semibold">
+    <div v-else-if="entry.to || entry.docs" class="font-semibold">
       <DuxtNavigationMenuItems :items="[heading]" />
     </div>
     <UiDropdownMenuLabel v-else class="flex items-center gap-2 font-semibold">

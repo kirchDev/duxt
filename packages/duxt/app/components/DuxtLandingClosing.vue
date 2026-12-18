@@ -6,7 +6,7 @@ const props = defineProps<{
   command?: string | DuxtResolved<DuxtLandingCommand>;
   headingId?: string;
 }>();
-const localeLink = useDuxtLink();
+const actionLink = useDuxtActionLink();
 const generatedId = useId();
 const id = computed(() => props.headingId ?? generatedId);
 </script>
@@ -33,7 +33,7 @@ const id = computed(() => props.headingId ?? generatedId);
         class="mt-6"
       >
         <NuxtLink
-          :to="localeLink(action.to ?? fallbackTo ?? '/')"
+          :to="actionLink(action, fallbackTo)"
           :target="action.external ? '_blank' : undefined"
           :rel="action.external ? 'noopener' : undefined"
         >

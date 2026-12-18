@@ -100,6 +100,49 @@ async function checkConsumer() {
       'The Vue index owns the root even when the Markdown index opts in'
     );
 
+    rmSync(join(site, 'app/pages/index.vue'));
+    mkdirSync(join(site, 'landing'));
+    copyFileSync(
+      new URL(
+        '../../../apps/demo/fixtures/landing/separate-domains.mdc',
+        import.meta.url
+      ),
+      join(site, 'landing/index.md')
+    );
+    writeFileSync(
+      join(site, 'app/app.config.ts'),
+      "export default defineAppConfig({ duxt: { deployment: 'landing', locales: ['en-GB'] } });\n"
+    );
+    writeFileSync(
+      join(site, 'nuxt.config.ts'),
+      `export default defineNuxtConfig({
+        extends: [${JSON.stringify(manifest.name)}],
+        runtimeConfig: { public: { duxtDocsOrigin: 'https://docs.example.test' } },
+        nitro: { prerender: { routes: ['/'], failOnError: true } }
+      });\n`
+    );
+    const split = consumer.nuxt(['build'], {
+      NUXT_PUBLIC_DUXT_DOCS_ORIGIN: undefined
+    });
+    assert.equal(split.status, 0, split.output);
+    const landing = readFileSync(
+      join(site, '.output/public/index.html'),
+      'utf8'
+    );
+    assert.match(landing, /<h1[^>]*>Harbour home<\/h1>/);
+    for (const target of [
+      'https://docs.example.test/',
+      'https://docs.example.test/?search=1',
+      'https://docs.example.test/guide',
+      'https://docs.example.test/guide/install?from=hero#requirements',
+      '#features'
+    ]) {
+      assert.ok(
+        landing.includes(`href="${target}"`),
+        `Landing has a link to ${target}`
+      );
+    }
+
     // A core-only site that still configures the API reference fails, naming
     // the package — through either input Nuxt reads app config from (#129,
     // review rounds 1 and 2): the app.config file and `appConfig` in
