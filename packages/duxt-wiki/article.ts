@@ -1,6 +1,8 @@
 import { wikiCategory } from './queries';
 import { wikiCategorySlug, type WikiPage } from './metadata';
 
+export { wikiCategorySlug };
+
 export function wikiCategoryName(segment: string, names: string[]) {
   return names.find(
     (name) => wikiCategorySlug(name) === wikiCategorySlug(segment)

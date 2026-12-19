@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { wikiNavboxGroups } from '../../../article';
-import { wikiCategorySlug } from '../../../metadata';
+import { wikiNavboxGroups, wikiCategorySlug } from '../../../article';
 const props = defineProps<{ category: string }>();
 const { pages, ready, source } = useWikiPages();
 const link = useDuxtLink();
