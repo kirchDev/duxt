@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Ref } from 'vue';
-import { useEventListener, useResizeObserver } from '@vueuse/core';
+import { useResizeObserver } from '@vueuse/core';
 import { ConfigProvider } from 'reka-ui';
 import {
   duxtConsentDuration,
@@ -97,40 +97,22 @@ function storageSummary(cookies: readonly DuxtConsentCookie[]) {
 }
 
 const frame = useTemplateRef<HTMLElement>('frame');
-const banner = useTemplateRef<HTMLElement>('banner');
 
 function updateRoom() {
   const { style } = document.documentElement;
-  if (!frame.value || !banner.value) {
+  if (!frame.value) {
     style.removeProperty('--duxt-consent-room');
     return;
   }
-
-  const column =
-    document.querySelector('#duxt-main + footer') ??
-    document.getElementById('duxt-main');
-  const card = banner.value.getBoundingClientRect();
-  let overlaps = true;
-  if (column) {
-    const { left, right } = column.getBoundingClientRect();
-    const { paddingLeft, paddingRight } = getComputedStyle(column);
-    overlaps =
-      card.left < right - parseFloat(paddingRight) &&
-      card.right > left + parseFloat(paddingLeft);
-  }
-
-  // Links in the card's path need clearance for the entire frame, including
-  // its safe-area inset.
-  const room = overlaps ? frame.value.getBoundingClientRect().height : 0;
-  style.setProperty('--duxt-consent-room', `${room}px`);
+  style.setProperty(
+    '--duxt-consent-room',
+    `${frame.value.getBoundingClientRect().height}px`
+  );
 }
 
 watchPostEffect(updateRoom);
-useEventListener('resize', updateRoom);
-useResizeObserver([frame, banner], updateRoom, { box: 'border-box' });
-const stopPageHook = useNuxtApp().hook('page:finish', updateRoom);
+useResizeObserver(frame, updateRoom, { box: 'border-box' });
 onScopeDispose(() => {
-  stopPageHook();
   document.documentElement.style.removeProperty('--duxt-consent-room');
 });
 </script>
@@ -139,7 +121,6 @@ onScopeDispose(() => {
   <ConfigProvider :dir="direction">
     <div v-if="asked.length" ref="frame" class="duxt-consent-banner-frame">
       <section
-        ref="banner"
         aria-labelledby="duxt-consent-title"
         data-duxt-consent
         class="duxt-consent-banner rounded-xl border bg-background p-4 text-foreground shadow-lg"
@@ -321,17 +302,6 @@ onScopeDispose(() => {
 </template>
 
 <style>
-:root:has(.duxt-consent-banner-frame) {
-  scroll-padding-bottom: var(--duxt-consent-room);
-}
-
-/* Keep the rule and links next to the content. The space below them belongs
-   to the content column so a sticky docs sidebar stays in place. */
-body:has(.duxt-consent-banner-frame) #duxt-main + footer,
-body:has(.duxt-consent-banner-frame):not(:has(#duxt-main + footer)) {
-  padding-bottom: var(--duxt-consent-room);
-}
-
 .duxt-consent-banner-frame {
   position: fixed;
   inset: auto 0 0;
@@ -416,6 +386,18 @@ body:has(.duxt-consent-banner-frame):not(:has(#duxt-main + footer)) {
   min-height: 2.5rem;
   padding-inline: 0.5rem;
   white-space: normal;
+}
+
+@media (width < 768px) {
+  :root:has(.duxt-consent-banner-frame) {
+    scroll-padding-bottom: var(--duxt-consent-room);
+  }
+
+  /* Keep the scroll room in the footer's column so sticky sidebars stay put. */
+  body:has(.duxt-consent-banner-frame) #duxt-main + footer,
+  body:has(.duxt-consent-banner-frame):not(:has(#duxt-main + footer)) {
+    padding-bottom: var(--duxt-consent-room);
+  }
 }
 
 @media (width >= 40rem) {
