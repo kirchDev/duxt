@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
+  copyFileSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -218,23 +219,19 @@ function release(runId: string, sha = 'ddd'): RunContext {
 const build = () => workflow.jobs.build!;
 const assembly = () => split.jobs.build!;
 const publish = () => workflow.jobs.publish!;
+const resolveDeploy = () => workflow.jobs.resolve!;
 
-/**
- * The one build condition this workflow is allowed to carry.
- *
- * A release pull request's merge first fires `push`, while its tag does not exist, and
- * then `release`, when it does. The first build must stand down. Keeping the
- * evaluator deliberately narrow makes a rewritten condition fail loudly.
- */
-function builds(github: RunContext): boolean {
-  const condition = build().if?.replaceAll(/\s+/g, ' ').trim();
+function resolves(github: RunContext): boolean {
+  const condition = resolveDeploy().if?.replaceAll(/\s+/g, ' ').trim();
   const expected =
     "${{ github.event_name != 'push' || " +
     "!startsWith(github.event.head_commit.message, 'chore(main): release') " +
     "&& !startsWith(github.event.head_commit.message, 'chore: release') }}";
 
   if (condition !== expected) {
-    throw new Error('deploy.yml uses a build condition this test cannot read');
+    throw new Error(
+      'deploy.yml uses a resolution condition this test cannot read'
+    );
   }
 
   return (
@@ -244,6 +241,122 @@ function builds(github: RunContext): boolean {
   );
 }
 
+interface ReleaseResult {
+  status: number | null;
+  stderr: string;
+  output: string;
+}
+
+function withRelease(
+  released: Record<string, string>,
+  check: (event: (tag: string) => ReleaseResult) => void
+) {
+  const root = mkdtempSync(join(tmpdir(), 'deploy-release-'));
+  const output = join(root, 'outputs');
+  const components = [
+    'duxt-gallery',
+    'duxt',
+    'duxt-api-reference',
+    'duxt-consent'
+  ];
+  const git = (...args: string[]) =>
+    execFileSync('git', args, {
+      cwd: root,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        GIT_CONFIG_GLOBAL: '/dev/null',
+        GIT_CONFIG_NOSYSTEM: '1'
+      }
+    }).trim();
+
+  try {
+    git('init', '-q');
+    git('config', 'user.name', 'Release fixture');
+    git('config', 'user.email', 'fixture@example.com');
+    mkdirSync(join(root, 'scripts'));
+    copyFileSync(
+      new URL('../../../scripts/select-deploy-release.py', import.meta.url),
+      join(root, 'scripts/select-deploy-release.py')
+    );
+    writeFileSync(
+      join(root, 'bumpthis.toml'),
+      `latest-release = "duxt"\n[version-families]\nduxt = ${JSON.stringify(components)}\n` +
+        components
+          .map(
+            (name) =>
+              `[components.${name}]\npath = "packages/${name}"\ntag-template = "${name}@v{version}"\n`
+          )
+          .join('')
+    );
+    for (const name of components) {
+      const directory = join(root, 'packages', name);
+      mkdirSync(directory, { recursive: true });
+      writeFileSync(join(directory, 'package.json'), '{"version":"0.25.0"}');
+    }
+    git('add', '.');
+    git('commit', '-qm', 'previous release');
+    const parent = git('rev-parse', 'HEAD');
+    for (const [name, version] of Object.entries(released))
+      writeFileSync(
+        join(root, 'packages', name, 'package.json'),
+        JSON.stringify({ version })
+      );
+    git('add', '.');
+    git('commit', '-qm', 'release versions');
+    const commit = git(
+      'commit-tree',
+      'HEAD^{tree}',
+      '-p',
+      parent,
+      '-p',
+      'HEAD',
+      '-m',
+      'release merge'
+    );
+
+    const select = resolveDeploy().steps.find((step) => step.id === 'release');
+    if (!select?.run) throw new Error('Missing release selection command');
+    const checkout = resolveDeploy().steps.find((step) =>
+      step.uses?.startsWith('actions/checkout@')
+    );
+    expect(checkout?.if).toBe("github.event_name == 'release'");
+    expect(checkout?.with).toMatchObject({
+      ref: '${{ github.sha }}',
+      'fetch-depth': 2,
+      'persist-credentials': false
+    });
+    expect(select.if).toBe("github.event_name == 'release'");
+    expect(select.env?.RELEASE_TAG).toBe(
+      '${{ github.event.release.tag_name }}'
+    );
+    check((tag) => {
+      writeFileSync(output, '');
+      const result = spawnSync(
+        'bash',
+        ['-e', '-o', 'pipefail', '-c', select.run!],
+        {
+          cwd: root,
+          env: {
+            ...process.env,
+            GITHUB_SHA: commit,
+            RELEASE_TAG: tag,
+            GITHUB_OUTPUT: output
+          },
+          encoding: 'utf8'
+        }
+      );
+      return {
+        status: result.status,
+        stderr: result.stderr,
+        output: readFileSync(output, 'utf8')
+      };
+    });
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
+}
+
 describe('deploy build supersession', () => {
   it('leaves a release commit to the build that can see its tag', () => {
     const scoped = push('aaa', '1');
@@ -251,10 +364,85 @@ describe('deploy build supersession', () => {
     const unscoped = push('bbb', '2');
     unscoped.head_commit_message = 'chore: release 1.2.3';
 
-    expect(builds(scoped)).toBe(false);
-    expect(builds(unscoped)).toBe(false);
-    expect(builds(push('ccc', '3'))).toBe(true);
-    expect(builds(release('4'))).toBe(true);
+    expect(resolves(scoped)).toBe(false);
+    expect(resolves(unscoped)).toBe(false);
+    expect(resolves(push('ccc', '3'))).toBe(true);
+    expect(resolves(release('4'))).toBe(true);
+    expect(resolves(dispatch('5'))).toBe(true);
+  });
+
+  it('starts one build for the four component releases of 0.26.0', () => {
+    const published = [
+      'duxt-api-reference',
+      'duxt-consent',
+      'duxt',
+      'duxt-gallery'
+    ];
+    const released = Object.fromEntries(
+      published.map((name) => [name, '0.26.0'])
+    );
+    withRelease(released, (event) => {
+      const tags = published.map((name) => `${name}@v0.26.0`);
+      expect(
+        tags.filter((tag) => {
+          const result = event(tag);
+          expect(result.status, result.stderr).toBe(0);
+          return result.output === 'deploy=true\n';
+        })
+      ).toEqual(['duxt@v0.26.0']);
+      expect(event('duxt@v0.26.0').output).toBe('deploy=true\n');
+    });
+
+    const source = resolveDeploy().steps.find((step) => step.id === 'source');
+    expect(source?.if).toBe(
+      "github.event_name != 'release' || steps.release.outputs.deploy == 'true'"
+    );
+    expect(resolveDeploy().outputs?.sha).toBe(
+      '${{ steps.source.outputs.sha }}'
+    );
+    expect(build().needs).toBe('resolve');
+    expect(build().if).toBe("${{ needs.resolve.outputs.sha != '' }}");
+    const demo = workflow.jobs['build-demo'];
+    expect(demo?.needs).toBe('resolve');
+    expect(demo?.if).toBe(
+      "${{ !inputs.measure && needs.resolve.outputs.sha != '' }}"
+    );
+  });
+
+  it('lets the first released companion in family order deploy', () => {
+    withRelease(
+      { 'duxt-consent': '0.26.0', 'duxt-gallery': '0.26.0' },
+      (event) => {
+        expect(event('duxt-consent@v0.26.0')).toEqual({
+          status: 0,
+          stderr: '',
+          output: 'deploy=false\n'
+        });
+        expect(event('duxt-gallery@v0.26.0')).toEqual({
+          status: 0,
+          stderr: '',
+          output: 'deploy=true\n'
+        });
+      }
+    );
+  });
+
+  it('fails resolution when the release tag disagrees with the merge', () => {
+    withRelease({ duxt: '0.26.0' }, (event) => {
+      const result = event('duxt@v0.25.0');
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('does not match a version changed');
+      expect(result.output).toBe('');
+    });
+  });
+
+  it('fails resolution when released family members have different versions', () => {
+    withRelease({ duxt: '0.26.0', 'duxt-gallery': '0.27.0' }, (event) => {
+      const result = event('duxt@v0.26.0');
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('released at different versions');
+      expect(result.output).toBe('');
+    });
   });
 
   it('puts two pushes to main in one group that cancels the older build', () => {
@@ -291,12 +479,9 @@ describe('deploy build supersession', () => {
     );
   });
 
-  it('keeps only one overlapping release build across components and commits', () => {
+  it('lets a selected release supersede an older selected release', () => {
     const { group } = build().concurrency!;
 
-    expect(interpolate(group, release('9', 'eee'))).toBe(
-      interpolate(group, release('10', 'eee'))
-    );
     expect(interpolate(group, release('9', 'eee'))).toBe(
       interpolate(group, release('11', 'fff'))
     );
@@ -885,7 +1070,7 @@ describe('deploy source ref', () => {
 
   const ref = (github: RunContext, measure = false) => {
     expect(build().with?.sha).toBe('${{ needs.resolve.outputs.sha }}');
-    const resolve = workflow.jobs.resolve!.steps[0]!;
+    const resolve = resolveDeploy().steps.find((step) => step.id === 'source')!;
     expect(resolve.env?.USE_SELECTED_SHA).toBe(
       "${{ inputs.measure || github.event_name == 'push' }}"
     );
