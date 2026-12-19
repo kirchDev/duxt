@@ -25,6 +25,7 @@ const iconOf = (item: ContentNavigationItem) =>
     : resolvePageIcon(item, menuLinks(duxt.sections ?? []), duxt.pageIcon);
 
 // A decision record is read under its log, which stays the marked entry (#265).
+// Selection keeps the same font weight so the title and badge keep their layout.
 const active = computed(() => isCurrentEntry(props.item, path.value));
 
 // Deeper entries step in on the same line; the step matches `DuxtNavigation`.
@@ -52,9 +53,7 @@ const indent = computed(() =>
     :style="indent"
     class="-ms-px flex items-center gap-2 rounded-e-md border-s px-2 py-1.5 leading-5 transition-colors hover:bg-accent"
     :class="[
-      active
-        ? 'font-medium text-primary'
-        : 'text-muted-foreground hover:text-foreground',
+      active ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
       // Only the first level lies on the group's line; deeper levels step in
       // without one, and colour alone marks the current page.
       props.depth > 1
