@@ -252,22 +252,26 @@ export async function checkConsent(browser: Browser, origin: string) {
     '/?fixture-preview-consent&fixture-posthog=consent'
   );
   await banner(outer).waitFor();
-  await outer
-    .getByRole('heading', { name: 'Consent preview fixture' })
-    .scrollIntoViewIfNeeded();
-  const liveWindow = outer.locator('iframe[title="Consent preview fixture"]');
-  const embedded = await (await liveWindow.elementHandle()).contentFrame();
-  assert.ok(embedded);
-  await embedded.waitForURL(`**${ANALYTICS}`);
-  await hydrated(embedded);
+  const livePreview = async () => {
+    await outer
+      .getByRole('heading', { name: 'Consent preview fixture' })
+      .scrollIntoViewIfNeeded();
+    const liveWindow = outer.locator('iframe[title="Consent preview fixture"]');
+    const frame = await (await liveWindow.elementHandle()).contentFrame();
+    assert.ok(frame);
+    await frame.waitForURL(`**${ANALYTICS}`);
+    await hydrated(frame);
+    return frame;
+  };
+  const embedded = await livePreview();
   const embeddedDialog = await settings(embedded);
   const embeddedPostHog = embeddedDialog.getByRole('switch', {
     name: 'PostHog'
   });
   assert.equal(await embeddedPostHog.getAttribute('aria-checked'), 'false');
-  const neverAskedInPreview = async () =>
+  const neverAskedInPreview = async (frame = embedded) =>
     assert.ok(
-      !(await embedded
+      !(await frame
         .locator('html')
         .getAttribute('data-fixture-consent-prompted')),
       'An unanswered PostHog service opens no banner inside the live window, even briefly'
@@ -320,16 +324,22 @@ export async function checkConsent(browser: Browser, origin: string) {
   );
   await neverAskedInPreview();
   const outerDialog = await settings(outer);
-  const embeddedReloaded = outer.waitForEvent(
+  const outerReloaded = outer.waitForEvent(
     'framenavigated',
-    (frame) => frame === embedded
+    (frame) => frame === outer.mainFrame()
   );
   await button(outerDialog, 'Reject all').click();
-  await embeddedReloaded;
-  await hydrated(embedded);
-  await settings(embedded);
-  assert.equal(await embeddedPostHog.getAttribute('aria-checked'), 'false');
-  await neverAskedInPreview();
+  await outerReloaded;
+  await hydrated(outer);
+  const reloaded = await livePreview();
+  const reloadedDialog = await settings(reloaded);
+  assert.equal(
+    await reloadedDialog
+      .getByRole('switch', { name: 'PostHog' })
+      .getAttribute('aria-checked'),
+    'false'
+  );
+  await neverAskedInPreview(reloaded);
   await showcase.context.close();
 
   const german = await open({
