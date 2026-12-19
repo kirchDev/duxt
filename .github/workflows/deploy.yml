@@ -12,8 +12,7 @@ on:
   push:
     branches:
       - main
-  # This follows the normal main deploy. The release tag exists by then, so a
-  # build-time `latest` source cannot race release-me and read the prior tag.
+  # One component release starts the deploy after its tag exists.
   release:
     types:
       - published
@@ -30,16 +29,16 @@ on:
         type: boolean
         default: false
 
-# ON EVERY ORDINARY PUSH TO MAIN, AND FOR A PUBLISHED RELEASE. `apps/www/` reads
+# ON EVERY ORDINARY PUSH TO MAIN, AND ONCE PER RELEASE MERGE. `apps/www/` reads
 # `docs/` off the CHECKOUT — `origin.ref` in its `app.config.ts` names the
 # repository for the edit links and downloads nothing — so a documentation fix
 # does not wait for a release. A release merge is the exception: its push
-# arrives before the tags and stands down for the release events that follow.
+# arrives before the tags and stands down for the selected release event.
 # Otherwise both builds may publish in either order, and the tag-blind push can
 # overwrite the release build that resolved `latest` correctly.
 #
 # The consequence, stated rather than hidden: the version badge comes from
-# `package.json`, which release-me bumps, so between a promotion and its
+# `package.json`, which bumpthis bumps, so between a promotion and its
 # release the site shows the last released number while documenting what is
 # already on main. main only moves when the promotion PR merges, so that window
 # is short — but it is real, and it is the price of this trigger.
@@ -61,12 +60,34 @@ permissions:
 
 jobs:
   resolve:
-    name: Resolve www source
+    name: Resolve deployment
+    # Keep both release merge title prefixes for the push that precedes the tags.
+    if: >-
+      ${{
+        github.event_name != 'push'
+        || !startsWith(github.event.head_commit.message, 'chore(main): release')
+        && !startsWith(github.event.head_commit.message, 'chore: release')
+      }}
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ steps.source.outputs.sha }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'release'
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Select the release that deploys
+        id: release
+        if: github.event_name == 'release'
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: python3 scripts/select-deploy-release.py "$GITHUB_SHA" "$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+
       - id: source
+        if: github.event_name != 'release' || steps.release.outputs.deploy == 'true'
         env:
           USE_SELECTED_SHA: ${{ inputs.measure || github.event_name == 'push' }}
           GH_TOKEN: ${{ github.token }}
@@ -80,20 +101,9 @@ jobs:
 
   build:
     name: Build www
-    # A release merge fires this workflow before its tags exist. The
-    # published-release events fire it again once they are available, so only
-    # those runs may build and publish the release commit. `chore: release` is
-    # release-me's title; `chore(main): release` stays for release-please's.
-    if: >-
-      ${{
-        github.event_name != 'push'
-        || !startsWith(github.event.head_commit.message, 'chore(main): release')
-        && !startsWith(github.event.head_commit.message, 'chore: release')
-      }}
-    # Pushes and published releases supersede one another, including releases
-    # published together for one commit. A push can pick up the release's tag
-    # because `latest` resolves during the build. A manual dispatch has its own
-    # group so it can build alongside automatic deployments.
+    if: ${{ needs.resolve.outputs.sha != '' }}
+    # The selected release and ordinary pushes share the automatic build group.
+    # A manual dispatch can build alongside automatic deployments.
     concurrency:
       group: deploy-www-build-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'main' }}
       cancel-in-progress: true
@@ -249,12 +259,8 @@ jobs:
     name: Build demo
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    if: >-
-      ${{
-        !inputs.measure && (github.event_name != 'push'
-        || !startsWith(github.event.head_commit.message, 'chore(main): release')
-        && !startsWith(github.event.head_commit.message, 'chore: release'))
-      }}
+    needs: resolve
+    if: ${{ !inputs.measure && needs.resolve.outputs.sha != '' }}
     concurrency:
       group: deploy-demo-build-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'main' }}
       cancel-in-progress: true
