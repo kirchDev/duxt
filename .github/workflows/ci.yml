@@ -149,6 +149,8 @@ jobs:
             part-of: check:deploy-determinism
             part: second
             compare: true
+          - name: Workers (split redirects)
+            tasks: check:split-redirects
     steps:
       - name: Select this job’s checks
         id: select
