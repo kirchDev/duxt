@@ -1137,6 +1137,55 @@ async function navigation(browser: Browser) {
   assert.match(foot.text ?? '', /duxt v\d/, 'The sidebar names the layer');
   assert.ok(foot.below, 'The version sits below the tree, outside its scroll');
   assert.ok(!foot.footer, 'The footer leaves the version to the sidebar');
+  // The folder fixture keeps a badged and a plain page visible across selection.
+  const sidebar = page.locator('[data-duxt-sidebar]:visible');
+  // Some system fonts draw weights 400 and 500 with the same face.
+  await page.addStyleTag({
+    content: '[data-duxt-sidebar] { --font-weight-medium: 700; }'
+  });
+  const moorings = sidebar.locator('a[href="/docs/nesting/harbour/moorings"]');
+  const arrival = sidebar.locator('a[href="/docs/nesting/harbour/arrival"]');
+  const mooringsTitle = moorings.locator('[data-duxt-navigation-title]');
+  const arrivalTitle = arrival.locator('[data-duxt-navigation-title]');
+  const newBadge = mooringsTitle.locator('[data-duxt-since]');
+  const geometry = async () => {
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
+    const mooringsBox = await mooringsTitle.boundingBox();
+    const arrivalBox = await arrivalTitle.boundingBox();
+    const badgeBox = await newBadge.boundingBox();
+    assert.ok(
+      mooringsBox && arrivalBox && badgeBox,
+      'both titles and the New badge are visible'
+    );
+    return {
+      mooringsWidth: mooringsBox.width,
+      arrivalWidth: arrivalBox.width,
+      // Measure within the label so a viewport offset affects neither state.
+      badgeX: badgeBox.x - mooringsBox.x
+    };
+  };
+  await arrival.and(page.locator('[aria-current="page"]')).waitFor();
+  const before = await geometry();
+  await moorings.hover();
+  const hovered = await geometry();
+  await moorings.click();
+  await moorings.and(page.locator('[aria-current="page"]')).waitFor();
+  await page.mouse.move(0, 0);
+  const selected = await geometry();
+  for (const [state, after] of [
+    ['hover', hovered],
+    ['selection', selected]
+  ] as const) {
+    for (const metric of ['mooringsWidth', 'arrivalWidth', 'badgeX'] as const) {
+      assert.ok(
+        Math.abs(before[metric] - after[metric]) <= 0.5,
+        `Sidebar ${metric} shifted on ${state} (${before[metric]}px → ${after[metric]}px)`
+      );
+    }
+  }
+
   // #239, review round 1: the API reference's layout draws the same sidebar
   // and must tell the footer so; below `lg`, where no column is drawn, the
   // footer keeps the version.
