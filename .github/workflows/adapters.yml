@@ -60,27 +60,12 @@ jobs:
             url: postgresql://postgres:postgres@127.0.0.1:5432/duxt
 
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # `modules/git-meta.ts` reads git for "last updated" and the
-          # contributor list. A shallow clone gives every page one date — which
-          # builds fine and is wrong, so the report below would report on it.
-          fetch-depth: 0
-
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
       # SERVICE CONTAINERS ARE PER-JOB, NOT PER-MATRIX-LEG — declaring one at
       # the job level would start PostgreSQL for the libsql leg too, and wait on
       # it. Starting it as a step keeps each leg paying only for what it uses.
       - name: Start PostgreSQL
+        id: postgres
+        background: true
         if: matrix.adapter == 'postgresql'
         run: |
           docker run -d --name duxt-postgres \
@@ -95,6 +80,41 @@ jobs:
           echo "PostgreSQL did not accept connections within 60s" >&2
           exit 1
 
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # `modules/git-meta.ts` reads git for "last updated" and the
+          # contributor list. A shallow clone gives every page one date — which
+          # builds fine and is wrong, so the report below would report on it.
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Keep the adapter-specific Nuxt builds and runtime probes fresh.
+      # Only Content's own parser can reuse unchanged source rows.
+      - name: Identify public sources and parser inputs
+        if: github.base_ref == 'dev'
+        id: content
+        run: |
+          node ./packages/duxt/bin/duxt-cache-key.mjs --root apps/www --github >> "$GITHUB_OUTPUT"
+          bash scripts/ci-content-key.sh
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.content.outputs.cacheable == 'true'
+        with:
+          path: apps/www/.data/content/contents.sqlite*
+          key: ci-adapter-${{ matrix.adapter }}-v1-${{ steps.content.outputs.fingerprint }}
+
+      - name: Wait for PostgreSQL readiness
+        wait: postgres
+
       # The adapter is a BUILD-time decision: it decides which connector Nitro
       # bundles behind `#content/adapter`. Probing a server built without it
       # would prove nothing at all.
@@ -102,12 +122,14 @@ jobs:
         env:
           DUXT_CONTENT_ADAPTER: ${{ matrix.adapter }}
           DUXT_CONTENT_DATABASE_URL: ${{ matrix.url }}
-        run: pnpm build:app
+        run: pnpm exec turbo run build --filter=www
 
       # The endpoints that cannot be a file: the `.md` middleware, `/mcp` and
       # the two `llms` routes. Each one calls `queryCollection()`, which is the
       # only path the layer is allowed to read the database through.
       - name: Probe the runtime endpoints
+        id: probe
+        background: true
         env:
           DUXT_CONTENT_ADAPTER: ${{ matrix.adapter }}
           DUXT_CONTENT_DATABASE_URL: ${{ matrix.url }}
@@ -119,6 +141,9 @@ jobs:
       # does, this step is where it shows.
       - name: Run duxt report
         run: pnpm report
+
+      - name: Wait for the runtime endpoints
+        wait: probe
 
       - name: Stop PostgreSQL
         if: always() && matrix.adapter == 'postgresql'

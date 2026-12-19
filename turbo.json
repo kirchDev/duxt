@@ -27,6 +27,7 @@
         "$TURBO_ROOT$/packages/duxt-meilisearch/**",
         "$TURBO_ROOT$/packages/duxt-posthog/**",
         "$TURBO_ROOT$/packages/duxt-consent/**",
+        "$TURBO_ROOT$/packages/duxt-gallery/**",
         "$TURBO_ROOT$/scripts/**",
         "$TURBO_ROOT$/docs/**"
       ]
@@ -46,12 +47,18 @@
         "$TURBO_ROOT$/docs/**",
         "$TURBO_ROOT$/scripts/**",
         "$TURBO_ROOT$/.github/workflows/**",
+        "$TURBO_ROOT$/.github/actions/**",
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/.tituskirch-skills.json",
-        "$TURBO_ROOT$/packages/duxt/package.json"
+        "$TURBO_ROOT$/packages/duxt/package.json",
+        "$TURBO_ROOT$/packages/duxt-gallery/app/utils/gallery-filter.ts",
+        "$TURBO_ROOT$/packages/duxt-gallery/build/website.ts"
       ]
     },
     "check:consumer": {
+      "cache": false
+    },
+    "check:deploy-determinism": {
       "cache": false
     },
     "check:static-export": {

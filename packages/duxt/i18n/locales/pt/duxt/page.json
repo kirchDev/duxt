@@ -14,6 +14,8 @@
         "thanks": "Obrigado."
       },
       "diagram": {
+        "error": "Não foi possível apresentar o diagrama. Ver código-fonte",
+        "source": "Código-fonte do diagrama",
         "zoom": "Ampliar diagrama"
       },
       "image": {
@@ -34,13 +36,16 @@
         "explain": "Explicar «{answer}»"
       },
       "tabs": "Opções",
+      "new": "Novo",
       "since": "Novo em {version}",
       "copy": {
         "label": "Copiar página",
         "more": "Outras formas de copiar esta página",
         "view": "Ver como Markdown",
+        "assistants": "Perguntar à IA sobre esta página",
         "chatgpt": "Abrir no ChatGPT",
         "claude": "Abrir no Claude",
+        "perplexity": "Abrir no Perplexity",
         "prompt": "Lê {url} para que eu te possa fazer perguntas sobre isso."
       },
       "view": "Ver a fonte",

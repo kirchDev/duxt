@@ -3,6 +3,7 @@
     "edition": {
       "label": "Edition",
       "fallback": "Kein Gegenstück — öffnet die nächstgelegene Seite",
+      "fallbackSummary": "Diese Seite fehlt in {editions}. Stattdessen öffnet sich die nächstgelegene Seite.",
       "missing": "{page} gibt es in der Edition {edition} nicht. Das ist die nächstgelegene Seite.",
       "back": "Zurück zu {page} in {edition}"
     }

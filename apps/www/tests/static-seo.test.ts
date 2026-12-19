@@ -16,6 +16,23 @@ afterEach(() =>
     .splice(0)
     .forEach((root) => rmSync(root, { recursive: true, force: true }))
 );
+it('requires effective no-store rules for both root and nested split payloads', () => {
+  const root = site('<link rel="canonical" href="https://duxt.app">');
+  const check = () =>
+    checkStaticSeo(root, 'https://duxt.app', false, true).failures;
+  expect(check()).toHaveLength(2);
+  const headers = join(root, '_headers');
+  writeFileSync(
+    headers,
+    '/_payload.json\n  Cache-Control: no-store\n/*/_payload.json\n  Cache-Control: public\n'
+  );
+  expect(check()).toEqual([expect.stringContaining('/*/_payload.json')]);
+  writeFileSync(
+    headers,
+    '/_payload.json\n  Cache-Control: no-store\n/*/_payload.json\n  cache-control: no-store\n'
+  );
+  expect(check()).toEqual([]);
+});
 it.each(['canonical', 'og:url', 'hreflang'])(
   'rejects a dev origin in deployed %s',
   (kind) => {

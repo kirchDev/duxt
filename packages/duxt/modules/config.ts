@@ -7,10 +7,14 @@ import { bundledLanguagesInfo } from 'shiki/langs';
 import { enableWriteAheadLog } from '../build/content/content-cache';
 import type { DuxtBuildConfig } from '../build/config/duxt-app-config';
 import {
+  deploymentSources,
   readDuxtAppConfig,
   readDuxtBuildConfig,
   rememberDuxtBuildDirectories
 } from '../build/config/duxt-app-config';
+import { stripLocalePrefix } from '../app/utils/locale-path';
+import { docsOrigin, docsSearchPath } from '../app/utils/deployment-links';
+import { setupMermaid } from '../build/mermaid/setup';
 import { runtimeGrammars } from '../build/content/runtime-grammars';
 import { withSourceAreas } from '../app/utils/section-scope';
 import {
@@ -64,6 +68,7 @@ export default async function duxtConfig(_options: unknown, nuxt: Nuxt) {
   rememberDuxtBuildDirectories(nuxt.options.rootDir, dirs);
   const config = readDuxtBuildConfig(dirs);
   writeGeneratorMeta(nuxt, config?.generator);
+  setupMermaid(nuxt, config?.mermaid);
   if (config?.math) {
     const { setupMarkdownMath } = await import('../build/math/setup-math');
     setupMarkdownMath(nuxt);
@@ -74,7 +79,36 @@ export default async function duxtConfig(_options: unknown, nuxt: Nuxt) {
   // Read here, and the reports travel with the manifest into `appConfig` — the
   // only route by which what an artefact said reaches the running server, and
   // therefore the Checks panel. See `readSectionReports`.
-  const sources = resolveLatestRefs(config?.sources ?? [{ path: 'docs' }]);
+  const sources = resolveLatestRefs(deploymentSources(config));
+  const deployment = config?.deployment;
+  const landingOnly = deployment === 'landing';
+  const searchPage = join(layerDir, 'app/components/DuxtSearchEntry.vue');
+  if (landingOnly) {
+    nuxt.hook('nitro:init', (nitro) => {
+      if (nitro.options.static)
+        docsOrigin(
+          process.env.NUXT_PUBLIC_DUXT_DOCS_ORIGIN ??
+            nuxt.options.runtimeConfig.public.duxtDocsOrigin
+        );
+    });
+  }
+  if (deployment) {
+    nuxt.hook('pages:extend', (pages) => {
+      if (landingOnly) {
+        const fallback = join(layerDir, 'app/pages/[...slug].vue');
+        const index = pages.findIndex((page) => page.file === fallback);
+        if (index >= 0) pages.splice(index, 1);
+      } else {
+        const root = pages.find((page) => page.path === '/');
+        if (root) root.file = join(layerDir, 'app/pages/[...slug].vue');
+        pages.push({
+          name: 'duxt-search-entry',
+          path: docsSearchPath,
+          file: searchPage
+        });
+      }
+    });
+  }
   const resolvedSources = recordEditions(
     readSectionReports(
       duxtManifest(sources, config?.sourceOptions ?? {}, sectionTypes),
@@ -82,8 +116,8 @@ export default async function duxtConfig(_options: unknown, nuxt: Nuxt) {
     ),
     // Validated here, before anything is written: an edition naming no source
     // fails the build rather than going missing from the switcher.
-    resolveEditions(sources, config?.editions)
-  );
+    landingOnly ? [] : resolveEditions(sources, config?.editions)
+  ).filter((source) => !landingOnly || (!source.prefix && !source.generated));
 
   // Written into `appConfig`, which the generated template merges LAST — behind
   // every app.config.ts file. That is the right way round: a value the build
@@ -173,6 +207,34 @@ export default async function duxtConfig(_options: unknown, nuxt: Nuxt) {
   shareSiteUrl(nuxt);
   nameMcpServer(nuxt, config?.title);
   excludeOldVersionsFromSitemap(nuxt, resolvedSources);
+  if (deployment === 'docs') {
+    nuxt.hook('nitro:config', (nitro) => {
+      (nitro.plugins ??= []).push(
+        join(layerDir, 'modules/runtime/docs-root-sitemap.ts')
+      );
+    });
+    nuxt.hook('nitro:init', (nitro) => {
+      if (!nitro.options.static) return;
+      nitro.hooks.hook('prerender:routes', (routes) => {
+        for (const page of nuxt.apps.default?.pages ?? []) {
+          if (page.file === searchPage) routes.add(page.path);
+        }
+      });
+      const locales = nuxt.options.i18n?.locales ?? [];
+      const codes = locales.map((locale) =>
+        typeof locale === 'string' ? locale : locale.code
+      );
+      nitro.hooks.hook('prerender:generate', (route) => {
+        if (
+          route.error?.statusCode !== 404 ||
+          stripLocalePrefix(route.route, codes) !== '/'
+        )
+          return;
+        delete route.error;
+        route.skip = true;
+      });
+    });
+  }
 }
 
 function writeShowcaseComponents(nuxt: Nuxt): void {

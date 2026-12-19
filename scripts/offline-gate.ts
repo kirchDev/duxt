@@ -25,18 +25,18 @@ const inputs = {
   ],
   typecheck: [
     toolchain,
-    /^(?:scripts\/|apps\/www\/|packages\/).*\.[cm]?[jt]sx?$/,
+    /^(?:scripts\/|apps\/(?:www|demo)\/|packages\/).*\.[cm]?[jt]sx?$/,
     /^(?:[\w-]+\.config\.[cm]?[jt]s|tsconfig.*\.json)$/
   ],
   'typecheck:app': [
     toolchain,
-    /^(?:apps\/www\/|packages\/|docs\/|tsconfig\.json$|CHANGELOG\.md$)/,
+    /^(?:apps\/(?:www|demo|fixtures)\/|packages\/|docs\/|tsconfig\.json$|CHANGELOG\.md$)/,
     /^scripts\/git-dir-guard\.ts$/
   ],
   test: [
     toolchain,
     workspaceSource,
-    /^(?:\.github\/workflows\/|\.tituskirch-skills\.json$|tsconfig\.json$|CHANGELOG\.md$|\.git(?:ignore|attributes)$)/
+    /^(?:\.github\/(?:workflows|actions)\/|\.tituskirch-skills\.json$|tsconfig\.json$|CHANGELOG\.md$|\.git(?:ignore|attributes)$)/
   ],
   'check:policy': [
     /^\.claude\/settings\.json$/,
@@ -54,6 +54,8 @@ export const OFFLINE_EXCLUSIONS: Record<string, string> = {
   'check:security': 'pnpm audit needs the npm registry.',
   'check:consumer':
     'Packing and building a second consumer site exceeds the loop budget.',
+  'check:deploy-determinism':
+    'Needs two independent Workers builds and their public source repositories.',
   'check:static-export':
     'Generating and serving the packed consumer fixture exceeds the loop budget.',
   'build:app':
@@ -73,24 +75,37 @@ export const OFFLINE_EXCLUSIONS: Record<string, string> = {
 };
 
 const ciControl =
-  /^\.github\/workflows\/ci\.yml$|^scripts\/(?:ci-tasks\.sh|ci-plan\.ts|offline-gate\.ts)$/;
+  /^\.github\/workflows\/ci\.yml$|^scripts\/(?:ci-tasks\.sh|ci-content-key\.sh|ci-manifest\.ts|ci-plan\.ts|offline-gate\.ts)$/;
 const ciToolchain = [toolchain, /^(?:\.npmrc|tsconfig\.json)$/];
 const packedLayer = [
   /^packages\/duxt\/(?:app|bin|build|i18n|modules|public|server)\//,
   /^packages\/duxt\/(?:components\.json|package\.json|(?:content\.config|duxt\.build|mdc\.config|nuxt\.config)\.ts)$/
 ];
-const siteBuild = [
+const sharedSiteInputs = [
   ...ciToolchain,
   ...packedLayer,
-  /^(?:docs\/|CHANGELOG\.md$)/,
-  /^apps\/www\/(?:app|content|demo|fixtures|i18n|layers|modules|public|server|showcase|site-layers)\//,
-  /^apps\/www\/(?:package\.json|tsconfig\.json|(?:app\.config|content\.config|duxt\.build|mdc\.config|nuxt\.config)\.ts)$/,
-  /^packages\/duxt-(?:api-reference|consent|posthog|tfplugindocs|wiki)\/(?!tests\/|vitest\.config\.ts$)/,
-  /^apps\/www\/scripts\/(?:nuxt-process-guard|prerender-bench)\.ts$/,
+  /^apps\/fixtures\//,
+  /^apps\/(?:www|demo)\/(?:app|content|fixtures|i18n|layers|modules|public|server|showcase|site-layers)\//,
+  /^apps\/(?:www|demo)\/(?:package\.json|tsconfig\.json|(?:app\.config|content\.config|duxt\.build|mdc\.config|nuxt\.config)\.ts)$/,
+  /^packages\/duxt-(?:api-reference|consent|gallery|posthog|tfplugindocs|wiki)\/(?!tests\/|vitest\.config\.ts$)/,
+  /^apps\/(?:www|demo)\/scripts\/(?:nuxt-process-guard|prerender-bench)\.ts$/,
   /^scripts\/git-dir-guard\.ts$/
 ];
+const siteBuild = [...sharedSiteInputs, /^(?:docs\/|CHANGELOG\.md$)/];
 const siteScript = (...names: string[]) =>
   new RegExp(`^apps/www/scripts/(?:${names.join('|')})\\.ts$`);
+const workerDeterminism = [
+  ...sharedSiteInputs,
+  /^apps\/www\/(?:build\/|wrangler\.jsonc$)/,
+  /^\.github\/(?:workflows\/(?:deploy|duxt-build)\.yml$|actions\/save-deploy-og-cache\/)/,
+  siteScript(
+    'check-deploy-determinism',
+    'compare-deploy-output',
+    'split-deploy-report',
+    'stage-page-cache',
+    'worker-build-id'
+  )
+];
 const builtServer = siteScript('built-server');
 const browser = siteScript('browser');
 const wikiFixture = siteScript('wiki-fixture');
@@ -130,7 +145,9 @@ const siteChecks = {
   'check:interactive': [
     siteScript(
       'check-interactive',
+      'comparison-layout',
       'consent',
+      'copy-page',
       'decision-log',
       'docs-page-info',
       'docs-structure',
@@ -178,7 +195,8 @@ const consumerPack = [
 const consumerChecks = {
   'check:consumer': [
     ...consumerPack,
-    /^packages\/duxt\/scripts\/(?:check-consumer\.ts|consumer-dev\.ts|consumer-showcase\.vue)$/
+    /^apps\/demo\/fixtures\/landing\//,
+    /^packages\/duxt\/scripts\/(?:check-consumer\.ts|consumer-prerender\.ts|consumer-dev\.ts|consumer-showcase\.vue)$/
   ],
   'check:static-export': [
     ...consumerPack,
@@ -210,6 +228,7 @@ export function ciGatePlan(
     ),
     ...Object.fromEntries(site),
     'build:app': site.some(([, run]) => run),
+    'check:deploy-determinism': affected(workerDeterminism),
     'check:security': true
   };
 }

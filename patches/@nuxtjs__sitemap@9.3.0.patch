@@ -1,0 +1,49 @@
+diff --git a/dist/module.mjs b/dist/module.mjs
+index 855c8ae959b812704554e7bd4b93c2ba472ecc1c..d4802faab04944fa26e733b2117884454a62ace9 100644
+--- a/dist/module.mjs
++++ b/dist/module.mjs
+@@ -91,11 +91,19 @@ export async function readSourcesFromFilesystem(filename) {
+ 		nitro.hooks.hook("prerender:generate", async (route) => {
+ 			const html = route.contents;
+ 			if (!route.fileName?.endsWith(".html") || !html || ["/200.html", "/404.html"].includes(route.route)) return;
++			// A split build hands back what these bytes yielded before, and takes
++			// what a first parse yields.
++			const known = route.duxtAnalysis;
++			if (known?.sitemap) {
++				route._sitemap = known.sitemap;
++				return;
++			}
+ 			if (NuxtRedirectHtmlRegex.test(html)) {
+ 				route._sitemap = {
+ 					loc: route.route,
+ 					_sitemap: false
+ 				};
++				if (known) known.sitemap = route._sitemap;
+ 				return;
+ 			}
+ 			const extractedMeta = parseHtmlExtractSitemapMeta(html, {
+@@ -112,6 +120,7 @@ export async function readSourcesFromFilesystem(filename) {
+ 					loc: route.route,
+ 					_sitemap: false
+ 				};
++				if (known) known.sitemap = route._sitemap;
+ 				return;
+ 			}
+ 			route._sitemap = defu(route._sitemap, { loc: route.route });
+@@ -124,6 +133,7 @@ export async function readSourcesFromFilesystem(filename) {
+ 				}
+ 			}
+ 			route._sitemap = defu(extractedMeta, route._sitemap);
++			if (known) known.sitemap = route._sitemap;
+ 		});
+ 		nitro.hooks.hook("prerender:done", async () => {
+ 			if (!prerenderSitemap) return;
+@@ -1046,7 +1056,7 @@ var module_default = defineNuxtModule({
+ 		if (prerenderSitemap) routeRules.headers = {
+ 			"Content-Type": "text/xml; charset=UTF-8",
+ 			"Cache-Control": config.cacheMaxAgeSeconds ? `public, max-age=${config.cacheMaxAgeSeconds}, must-revalidate` : "no-cache, no-store",
+-			"X-Sitemap-Prerendered": (/* @__PURE__ */ new Date()).toISOString()
++			"X-Sitemap-Prerendered": process.env.DUXT_DEPLOY_SITEMAP_TIMESTAMP || (/* @__PURE__ */ new Date()).toISOString()
+ 		};
+ 		const hasRouteRuleContent = Object.keys(routeRules).length > 0;
+ 		if (usingMultiSitemaps) {

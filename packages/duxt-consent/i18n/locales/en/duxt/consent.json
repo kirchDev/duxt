@@ -1,12 +1,12 @@
 {
   "duxt": {
     "consent": {
-      "banner": "With your consent, this site uses {services}. They may store data in your browser and receive data about your visit. You can change your choice at any time under “{settings}” at the bottom of the page.",
+      "banner": "With your consent, this site uses optional services for: {purposes}. These services may store data in your browser and receive data about your visit. You can change your choice at any time under “{settings}” at the bottom of the page.",
       "dialog": "Choose which services may load. Your choice is kept in this browser only.",
       "acceptAll": "Accept all",
-      "onlyNecessary": "Only necessary",
-      "choose": "Choose",
-      "save": "Save choice",
+      "onlyNecessary": "Reject all",
+      "choose": "Settings",
+      "save": "Save selection",
       "close": "Close",
       "purpose": {
         "analytics": "Statistics",
@@ -18,10 +18,18 @@
       "storage": "browser storage",
       "lifetime": {
         "session": "until you close the browser",
-        "unlimited": "until you delete it"
+        "unlimited": "until you delete it",
+        "upTo": "up to {duration}"
       },
       "youtube": "Plays YouTube videos on the page. YouTube receives your IP address, and the address of this site, as soon as a video loads.",
-      "vimeo": "Plays Vimeo videos on the page. Vimeo receives your IP address, and the address of this site, as soon as a video loads."
+      "vimeo": "Plays Vimeo videos on the page. Vimeo receives your IP address, and the address of this site, as soon as a video loads.",
+      "necessary": {
+        "title": "Strictly necessary",
+        "active": "Always active",
+        "details": "This site remembers your consent choice, colour mode, language, sidebar state, code example tabs, recently visited pages and read announcements in this browser. Your consent choice is valid for one year by default. Some preferences use first-party cookies so the site can apply them when loading a page. This data is used only by this site."
+      },
+      "retention": "{kind} ({duration})",
+      "noStorage": "None declared"
     }
   }
 }

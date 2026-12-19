@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useResizeObserver } from '@vueuse/core';
 import { TabsContent, TabsRoot } from 'reka-ui';
+import { TabsContent as UiTabsContent } from '@duxt/components/ui/tabs';
 import type {
   DuxtOpenApiOperation,
   DuxtOpenApiSecurity,
@@ -48,13 +49,14 @@ const props = defineProps<{
   securitySchemes?: DuxtOpenApiSecurityScheme[];
   /**
    * `panel` — one card, which is what the 23rem column beside an endpoint has
-   * room for. `split` — the form and the samples as two, for a place with the
+   * room for. `columns` pairs the form and samples. `split` puts them in
+   * separate rows, for a place with the
    * whole width and no column to be narrow in. `drawer` — the bottom drawer a
    * phone opens from its "Try it" bar (#197): Request, Response and cURL as
    * tabs, the send button and the status in a footer that never scrolls away.
    * See the template.
    */
-  layout?: 'panel' | 'split' | 'drawer';
+  layout?: 'panel' | 'split' | 'drawer' | 'columns';
   /**
    * Which side the FORM takes in the first of the two split rows; the samples
    * row then takes the other one.
@@ -65,10 +67,32 @@ const props = defineProps<{
    * it.
    */
   reverse?: boolean;
+  /** In a landing tab group, the two rows share this client and its edits. */
+  splitTabs?: number;
 }>();
 
 const split = computed(() => props.layout === 'split');
 const drawer = computed(() => props.layout === 'drawer');
+const columns = computed(() => props.layout === 'columns');
+
+// Keep the request and its live samples mounted while switching panels.
+const rowComponent = computed(() =>
+  props.splitTabs === undefined ? 'div' : UiTabsContent
+);
+function rowProps(offset: number) {
+  const layout = split.value
+    ? 'grid items-center gap-8 lg:grid-cols-2 lg:gap-16'
+    : 'contents';
+  if (props.splitTabs === undefined) return { class: layout };
+  return {
+    class: [
+      layout,
+      'min-w-0 data-[state=inactive]:hidden focus-visible:ring-2 focus-visible:ring-ring'
+    ],
+    value: props.splitTabs + offset,
+    forceMount: true
+  };
+}
 
 const id = useId();
 const { t } = useI18n();
@@ -516,16 +540,11 @@ const clients = computed(() =>
   samples.value.filter((entry) => entry.group === group.value)
 );
 
-/**
- * The sample, coloured the way every other block on the page is.
- *
- * A STABLE KEY with `shown` watched, rather than the code in the key: the
- * sample is rewritten on every keystroke, and keying on it would leave one
- * cache entry per character typed. This way the server highlights what it
- * renders and the client replaces it as the request changes.
- */
+// Vue can give components on different pages the same ID. Scope the shared
+// prerender cache key to the page and keep it stable as the reader types.
+const samplePage = useRoute().path;
 const { data: sampleHtml } = await useAsyncData(
-  `duxt-openapi-sample-${id}`,
+  `duxt-openapi-sample-${samplePage}-${id}`,
   () => {
     const lang = duxtCodeLang(shown.value.language);
 
@@ -816,16 +835,17 @@ function gridColumns(element: HTMLElement): number {
        section would show a request that is nearly, but not exactly, the one the
        button sends. The prose arrives through slots, so staying one component
        costs the page nothing in what it can say. -->
-  <!-- THE ROWS SIT AS FAR APART AS TWO BANDS DO. A band is `py-12 sm:py-16`,
-       so two of them stand 24 / 32 apart — half of that between these two read
-       as one band with a gap in it rather than as the two sections they are. -->
   <div
     :class="
-      split
-        ? 'space-y-24 sm:space-y-32'
-        : drawer
-          ? 'flex min-h-0 flex-1 flex-col'
-          : 'rounded-lg border'
+      splitTabs !== undefined
+        ? ''
+        : split
+          ? 'space-y-[var(--duxt-landing-gap,4rem)]'
+          : drawer
+            ? 'flex min-h-0 flex-1 flex-col'
+            : columns
+              ? 'grid items-start gap-6 lg:grid-cols-2'
+              : 'rounded-lg border'
     "
   >
     <!-- The drawer's tabs. Hand-rolled rather than `ui/tabs`: the panes are
@@ -857,11 +877,7 @@ function gridColumns(element: HTMLElement): number {
       </button>
     </div>
 
-    <div
-      :class="
-        split ? 'grid items-center gap-8 lg:grid-cols-2 lg:gap-16' : 'contents'
-      "
-    >
+    <component :is="rowComponent" v-bind="rowProps(0)">
       <div
         v-if="split"
         ref="formProse"
@@ -886,16 +902,18 @@ function gridColumns(element: HTMLElement): number {
         :class="
           split
             ? [
-                'self-start rounded-lg border',
+                'min-w-0 self-start rounded-lg border',
                 reverse ? 'lg:order-1' : 'lg:order-2'
               ]
-            : 'contents'
+            : columns
+              ? 'min-w-0 rounded-lg border'
+              : 'contents'
         "
       >
         <div v-if="!drawer" class="border-b px-4 py-3">
-          <h2 class="text-sm font-semibold">
+          <component :is="columns ? 'h3' : 'h2'" class="text-sm font-semibold">
             {{ $t('duxt.openapi.client.title') }}
-          </h2>
+          </component>
         </div>
 
         <!-- NOT A LOGIN, and password managers have to be told so. A `<form>`
@@ -1365,7 +1383,7 @@ function gridColumns(element: HTMLElement): number {
           </div>
         </div>
       </div>
-    </div>
+    </component>
 
     <!-- the same request, as something to paste elsewhere -->
     <!-- ONE CARD, tabs and code together, exactly as `::preview` and the
@@ -1379,11 +1397,7 @@ function gridColumns(element: HTMLElement): number {
          sizes to its card again — and the card's height is ANIMATED rather than
          switched, so the sections below slide rather than jump. See
          `measureSample` for why that needs JavaScript. -->
-    <div
-      :class="
-        split ? 'grid items-center gap-8 lg:grid-cols-2 lg:gap-16' : 'contents'
-      "
-    >
+    <component :is="rowComponent" v-bind="rowProps(1)">
       <div
         v-if="split"
         ref="sampleProse"
@@ -1416,12 +1430,18 @@ function gridColumns(element: HTMLElement): number {
             ? ['min-w-0 self-start', reverse ? 'lg:order-2' : 'lg:order-1']
             : drawer
               ? 'min-h-0 flex-1 overflow-y-auto px-4 py-3'
-              : 'border-t px-4 py-3'
+              : columns
+                ? 'min-w-0 self-start'
+                : 'border-t px-4 py-3'
         "
       >
-        <h2 v-if="split" class="mb-2 text-sm font-semibold">
+        <component
+          :is="columns ? 'h3' : 'h2'"
+          v-if="split || columns"
+          class="mb-2 text-sm font-semibold"
+        >
           {{ $t('duxt.openapi.client.samples') }}
-        </h2>
+        </component>
 
         <!-- THE BOX FOLLOWS ITS CONTENT, but takes 300ms to get there.
 
@@ -1587,7 +1607,7 @@ function gridColumns(element: HTMLElement): number {
           </div>
         </div>
       </div>
-    </div>
+    </component>
 
     <!-- The drawer's footer: what the request is doing, and the buttons, on
          every pane. `form` ties the send button to the form in the Request

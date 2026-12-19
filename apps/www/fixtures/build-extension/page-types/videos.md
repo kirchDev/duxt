@@ -11,5 +11,5 @@ type: docs
 
 ## Vimeo
 
-::vimeo{id="1084537" title="Big Buck Bunny on Vimeo" poster="/demo/screenshot.png"}
+::vimeo{id="1084537" title="Big Buck Bunny on Vimeo" poster="/fixture-assets/screenshot.png"}
 ::

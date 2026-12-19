@@ -1,0 +1,55 @@
+{
+  "$schema": "https://www.schemastore.org/package.json",
+  "name": "@kirchdev/duxt-gallery",
+  "version": "0.22.1",
+  "description": "An opt-in directory of projects, tools and websites for duxt.",
+  "homepage": "https://duxt.app",
+  "bugs": {
+    "url": "https://github.com/kirchDev/duxt/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kirchDev/duxt.git",
+    "directory": "packages/duxt-gallery"
+  },
+  "files": [
+    "nuxt.config.ts",
+    "module.ts",
+    "build",
+    "app",
+    "CHANGELOG.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "type": "module",
+  "main": "./nuxt.config.ts",
+  "exports": {
+    ".": "./nuxt.config.ts"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "prepack": "node -e \"require('node:fs').copyFileSync('../../LICENSE', 'LICENSE')\"",
+    "postpack": "node -e \"require('node:fs').rmSync('LICENSE', { force: true })\""
+  },
+  "dependencies": {
+    "@vueuse/core": "^15.1.0",
+    "sharp": "^0.35.5",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@kirchdev/duxt": "workspace:*",
+    "vitest": "^5.1.2"
+  },
+  "peerDependencies": {
+    "@kirchdev/duxt": ">=0.23.0 <1",
+    "nuxt": "^4.0.0",
+    "vue": "^3.5.0"
+  },
+  "engines": {
+    "node": ">=24.15.0"
+  }
+}

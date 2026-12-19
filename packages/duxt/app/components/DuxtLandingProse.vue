@@ -11,7 +11,7 @@
  * `h2` its `aria-labelledby` points at; a second row inside the same section is
  * a part of it, and an `h2` there would announce a section that does not exist.
  */
-withDefaults(
+const props = withDefaults(
   defineProps<{
     prose: DuxtResolved<DuxtShowcaseProse>;
     /** The DOM id the band's section is labelled by. Only the `h2` needs one. */
@@ -22,6 +22,12 @@ withDefaults(
 );
 
 const localeLink = useDuxtLink();
+const actionLink = computed(() => {
+  const { to = '/', anchor } = props.prose.action ?? {};
+  return localeLink(
+    anchor ? `${to.replace(/#.*$/, '')}#${encodeURIComponent(anchor)}` : to
+  );
+});
 </script>
 
 <template>
@@ -68,9 +74,14 @@ const localeLink = useDuxtLink();
       </li>
     </ul>
 
-    <UiButton v-if="prose.action" as-child variant="link" class="mt-6 px-0">
+    <UiButton
+      v-if="prose.action"
+      as-child
+      variant="link"
+      class="mt-6 h-auto min-h-9 max-w-full px-0 text-start whitespace-normal"
+    >
       <NuxtLink
-        :to="localeLink(prose.action.to ?? '/')"
+        :to="actionLink"
         :target="prose.action.external ? '_blank' : undefined"
         :rel="prose.action.external ? 'noopener' : undefined"
       >

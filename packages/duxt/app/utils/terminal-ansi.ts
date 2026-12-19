@@ -136,7 +136,7 @@ const WRITTEN = /\\(?:e|x1b|033|u001b)(?=[[\]])/gi;
 
 /* oxlint-disable no-control-regex -- escape sequences are the input here */
 const SEQUENCE =
-  /\x1b(?:\[([\d;:]*)m|\[[\d;:?<=>]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[ -/]*[0-Z\\^-~])/g;
+  /\x1b(?:\[([\d;:]*)m|\[[\d;:?<=>]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[ -/]*[0-9:;<=>?@A-Z\\^-~])/g;
 const CONTROL = /[\x00-\x08\x0b-\x1f\x7f]/g;
 /* oxlint-enable no-control-regex */
 

@@ -14,6 +14,8 @@
         "thanks": "Merci."
       },
       "diagram": {
+        "error": "Échec du rendu du diagramme. Voir la source",
+        "source": "Source du diagramme",
         "zoom": "Agrandir le diagramme"
       },
       "image": {
@@ -34,13 +36,16 @@
         "explain": "Expliquer « {answer} »"
       },
       "tabs": "Options",
+      "new": "Nouveau",
       "since": "Nouveau dans {version}",
       "copy": {
         "label": "Copier la page",
         "more": "Autres façons de copier cette page",
         "view": "Voir en Markdown",
+        "assistants": "Interroger l’IA sur cette page",
         "chatgpt": "Ouvrir dans ChatGPT",
         "claude": "Ouvrir dans Claude",
+        "perplexity": "Ouvrir dans Perplexity",
         "prompt": "Lis {url} afin que je puisse te poser des questions dessus."
       },
       "view": "Voir la source",

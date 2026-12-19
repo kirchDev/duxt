@@ -31,6 +31,8 @@ import { checkStaticSeo } from './static-seo.ts';
 import { startBuiltServer } from './built-server.ts';
 
 const PORT = Number(process.env.SEO_CHECK_PORT ?? 3124);
+const DEMO_PORT = Number(process.env.SEO_DEMO_PORT ?? 3134);
+const DEMO_ORIGIN = `http://127.0.0.1:${DEMO_PORT}`;
 const ORIGIN = `http://127.0.0.1:${PORT}`;
 const TIMEOUT = Number(process.env.SEO_CHECK_TIMEOUT_MS ?? 30_000);
 
@@ -84,11 +86,20 @@ async function main() {
     }
   });
 
+  const demo = startBuiltServer({
+    port: DEMO_PORT,
+    origin: DEMO_ORIGIN,
+    app: 'demo',
+    timeout: TIMEOUT,
+    env: { NUXT_PUBLIC_I18N_BASE_URL: DEMO_ORIGIN, NUXT_SITE_URL: DEMO_ORIGIN }
+  });
+
   try {
     const failures = await Promise.race([
       server.exited,
+      demo.exited,
       (async () => {
-        await server.ready();
+        await Promise.all([server.ready(), demo.ready()]);
         return [
           ...(await checkCanonicals()),
           ...(await checkAlternates()),
@@ -119,7 +130,7 @@ async function main() {
     if (server.stderr().trim()) console.error(server.stderr().trim());
     process.exitCode = 1;
   } finally {
-    await server.stop();
+    await Promise.all([server.stop(), demo.stop()]);
     // A broken socket can reject fetch before Node emits the child's exit.
     if (server.child.exitCode !== null && server.child.exitCode !== 0) {
       console.error(
@@ -129,8 +140,8 @@ async function main() {
   }
 }
 
-async function head(route: string) {
-  const requested = `${ORIGIN}${route}`;
+async function head(route: string, origin = ORIGIN) {
+  const requested = `${origin}${route}`;
   const signal = AbortSignal.timeout(TIMEOUT);
   let response: Response | undefined;
   let html: string;
@@ -168,7 +179,7 @@ async function head(route: string) {
   }
 
   const { window } = new JSDOM(html, {
-    url: `${ORIGIN}${route}`
+    url: `${origin}${route}`
   });
 
   return window.document;
@@ -266,8 +277,11 @@ async function checkAlternates() {
 async function checkMachineReadableLinks() {
   const failures: string[] = [];
 
-  for (const route of [PAGES.doc, PAGES.translated, '/demo/v1.x/openapi']) {
-    const document = await head(route);
+  for (const route of [PAGES.doc, PAGES.translated, '/v1.x/openapi']) {
+    const document = await head(
+      route,
+      route.endsWith('/openapi') ? DEMO_ORIGIN : ORIGIN
+    );
     const markdown = document.querySelector(
       'link[rel="alternate"][type="text/markdown"]'
     );
@@ -308,14 +322,14 @@ async function checkRobots() {
 async function checkSourceLanguage() {
   const failures: string[] = [];
   for (const [route, fallback, noindex] of [
-    ['/demo', false, false],
-    ['/en-US/demo', false, false],
-    ['/de-DE/demo', true, true],
-    ['/demo/openapi', false, false],
-    ['/de-DE/demo/openapi', true, true],
-    ['/demo/v1.x/openapi', false, true]
+    ['/docs', false, false],
+    ['/en-US/docs', false, false],
+    ['/de-DE/docs', true, true],
+    ['/openapi', false, false],
+    ['/de-DE/openapi', true, true],
+    ['/v1.x/openapi', false, true]
   ] as const) {
-    const document = await head(route);
+    const document = await head(route, DEMO_ORIGIN);
     const title = route.endsWith('/openapi') ? 'Harbour' : 'Overview';
     if (document.querySelector('h1')?.textContent?.trim() !== title) {
       failures.push(`${route}: expected the demo page to render`);
@@ -337,19 +351,19 @@ async function checkSourceLanguage() {
 async function checkRemovedVersionPages() {
   const failures: string[] = [];
   for (const route of [
-    '/demo/v1.x/openapi/shipments',
-    '/demo/v1.x/openapi/shipments/createshipment',
-    '/demo/v1.x/openapi/shipments/listshipments'
+    '/v1.x/openapi/shipments',
+    '/v1.x/openapi/shipments/createshipment',
+    '/v1.x/openapi/shipments/listshipments'
   ]) {
-    const document = await head(route);
+    const document = await head(route, DEMO_ORIGIN);
     const canonical = document
       .querySelector('link[rel="canonical"]')
       ?.getAttribute('href');
-    if (canonical !== `${ORIGIN}/demo/openapi`)
+    if (canonical !== `${DEMO_ORIGIN}/openapi`)
       failures.push(
         `${route}: removed page canonical did not fall back to the preferred overview: ${canonical}`
       );
-    if (document.querySelector('a[href^="/demo/openapi/shipments"]'))
+    if (document.querySelector('a[href^="/openapi/shipments"]'))
       failures.push(
         `${route}: lifecycle banner still links to a missing endpoint`
       );

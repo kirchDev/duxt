@@ -1,12 +1,29 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { defineNuxtConfig } from 'nuxt/config';
-import { publishedShowcase } from './showcase/entries.ts';
+import { addTemplate, useNuxt } from 'nuxt/kit';
+import { parseOpenApiDocument } from '@kirchdev/duxt-api-reference/openapi-parse';
+import { assertShowcaseReady } from './showcase/entries.ts';
+import { showcaseGallery } from './showcase/messages.ts';
 import { fileURLToPath } from 'node:url';
+import {
+  beginSourceSnapshot,
+  hasSourceSnapshot
+} from '../../packages/duxt/build/prerender/source-snapshot';
+import { readPlan } from '../../packages/duxt/build/prerender/plan';
+import { restoreClient } from '../../packages/duxt/build/prerender/inputs';
+import { setupPrerenderHighlight } from '../../packages/duxt/build/prerender/highlight';
+import { enableWwwPageReuse } from './build/page-inputs';
 import { refuseGitDirectory } from '../../scripts/git-dir-guard.ts';
 import { claimNuxtProcess } from './scripts/nuxt-process-guard.ts';
 import { prerenderConcurrency } from './scripts/prerender-bench.ts';
+import {
+  sampleWorkerDocs,
+  setWorkerBuildId,
+  prepareBuildSources,
+  workerSourceTimestamp
+} from './scripts/worker-build-id.ts';
 import {
   duxtOgImageBuildCache,
   duxtOgImageFingerprint,
@@ -77,6 +94,31 @@ const version = (() => {
 const cloudflare = (process.env.NITRO_PRESET ?? '').startsWith('cloudflare');
 
 /**
+ * PostHog on the deployed site, behind the consent banner.
+ *
+ * The deploy workflow passes the public `POSTHOG_PROJECT_TOKEN` repository
+ * variable as `DUXT_POSTHOG_KEY`; a local build or dev server that sets it
+ * gets the banner too. Without a key, the layer loads nothing and the banner
+ * has no service to ask about, so CI and forks stay without it. `apps/demo`
+ * uses the same project.
+ */
+const siteAnalytics = {
+  key: process.env.DUXT_POSTHOG_KEY || undefined,
+  region: 'eu',
+  mode: 'consent'
+} as const;
+const determinismDir = cloudflare
+  ? process.env.DUXT_DEPLOY_DETERMINISM_DIR
+  : undefined;
+const baselineDir = cloudflare
+  ? process.env.DUXT_DEPLOY_BASELINE_PLAN
+  : undefined;
+const baseline = baselineDir && readPlan(join(baselineDir, 'plan.json'));
+const clearBaseline = baselineDir && beginSourceSnapshot(baselineDir, false);
+let workerBuildDate: string | undefined;
+let workerCompilationStart: number;
+
+/**
  * Which Content database adapter this build targets.
  *
  * Unset — every ordinary build, `pnpm build:app` included — leaves Content on
@@ -118,7 +160,7 @@ const adapter = process.env.DUXT_CONTENT_ADAPTER;
  * A verification lever, not a deployment setting: the Cloudflare branch ignores
  * it, because a deploy must crawl the whole site.
  *
- *     NITRO_PRESET=static DUXT_PRERENDER_ROUTES=/demo/images pnpm --filter www build
+ *     NITRO_PRESET=static DUXT_PRERENDER_ROUTES=/getting-started/installation pnpm --filter www build
  */
 const prerenderRoutes = (process.env.DUXT_PRERENDER_ROUTES ?? '')
   .split(',')
@@ -230,6 +272,9 @@ const ogImage = cloudflare
  */
 const ogImageCache = duxtOgImageBuildCache({
   rootDir: siteDir,
+  ...(determinismDir
+    ? { dir: relative(siteDir, join(determinismDir, 'og-cache')) }
+    : {}),
   fingerprint: duxtOgImageFingerprint({
     options: ogImage,
     dependencies: duxtOgImageRendererVersions(siteDir)
@@ -238,19 +283,6 @@ const ogImageCache = duxtOgImageBuildCache({
 
 // Consumes the layer exactly as a downstream repo does. Modules, the Content
 // driver and the theme all arrive with the extend.
-/**
- * THE DEMO AREA'S OLD URLS, redirected to where its parts live now.
- *
- * The Terraform provider reference used to be an area of its own at `/tf`, and
- * the demo's API reference and Bruno collection sat at `/demo/api` and
- * `/demo/collection`. All three are parts of `/demo` now, under the name of the
- * thing they render. `redirectFrom` cannot say this: none of these pages has
- * frontmatter this site writes — two are generated, one is another repository's.
- *
- * One rule per locale segment, because i18n puts the locale in front of the
- * path and a route rule matches the path as requested. The API reference is
- * versioned, so each version's segment moves too.
- */
 const ROUTE_LOCALES = [
   '',
   '/en-US',
@@ -260,28 +292,33 @@ const ROUTE_LOCALES = [
   '/pt-PT',
   '/pt-BR'
 ];
-const DEMO_MOVES: [string, string][] = [
-  ['/tf', '/demo/terraform'],
-  ['/demo/collection', '/demo/bruno'],
-  ...['', '/main', '/v2.x', '/v1.x'].map((version): [string, string] => [
-    `/demo${version}/api`,
-    `/demo${version}/openapi`
-  ])
-];
-const movedDemoRoutes = Object.fromEntries(
-  ROUTE_LOCALES.flatMap((locale) =>
-    DEMO_MOVES.flatMap(([from, to]) => [
-      [
-        `${locale}${from}`,
-        { redirect: { to: `${locale}${to}`, statusCode: 301 } }
-      ],
-      [
-        `${locale}${from}/**`,
-        { redirect: { to: `${locale}${to}/**`, statusCode: 301 } }
-      ]
+
+const determinismRoutes = determinismDir
+  ? new Set([
+      ...ROUTE_LOCALES.flatMap((locale) =>
+        ['', '/showcase', '/main'].map((path) => locale + path || '/')
+      ),
+      '/0.15.x/discovery/ai',
+      '/0.12.x/reference/devtools',
+      '/0.12.x/reference/components/controls/duxt-locale',
+      '/de-DE/0.5.x',
+      '/main/writing/pages',
+      '/de-DE/main/writing/pages',
+      '/getting-started/installation',
+      '/getting-started',
+      '/sitemap_index.xml'
     ])
-  )
-);
+  : undefined;
+
+function outsideDeterminismRoutes(path: string) {
+  const page = path.replace(/\/_payload\.json$/, '') || '/';
+  return (
+    !determinismRoutes?.has(page) &&
+    !/^\/(?:_og\/s\/|__sitemap__\/(?!nuxt-content-urls\.json$)|__nuxt_content\/)/.test(
+      path
+    )
+  );
+}
 
 // The retired Guides section started with the multi-repository guide.
 const retiredGuideRoutes = Object.fromEntries(
@@ -294,29 +331,48 @@ const retiredGuideRoutes = Object.fromEntries(
   ])
 );
 
+assertShowcaseReady();
+
 export default defineNuxtConfig({
   // A production build beside a prepared `.nuxt` moves its build directory
-  // into `node_modules/.cache`, and the offline gate's dependencies are mounted
-  // read-only. DevTools also writes its workspace file there during typecheck.
-  ...(process.env.DUXT_OFFLINE === '1'
+  // into `node_modules/.cache`. Pin the directory for Workers and for the
+  // offline gate, whose dependency mount is read-only.
+  ...(cloudflare || process.env.DUXT_OFFLINE === '1'
+    ? { buildDir: '.nuxt' }
+    : {}),
+  ...(process.env.DUXT_OFFLINE === '1' || baseline
     ? {
-        buildDir: '.nuxt',
-        experimental: { chromeDevtoolsProjectSettings: false }
+        experimental: {
+          ...(process.env.DUXT_OFFLINE === '1'
+            ? { chromeDevtoolsProjectSettings: false }
+            : {}),
+          ...(baseline ? { buildCache: false } : {})
+        }
       }
     : {}),
+  linkChecker: {
+    // What the deploy holds against `link-baseline.jsonl`. Kept out of
+    // `.output`, which is published as it stands.
+    report: { json: true, storage: '.cache/link-checker' },
+    ...(determinismDir ? { runOnBuild: false } : {})
+  },
 
   // By name, not by path: this is what a consumer writes, so the package's
   // exports map and files allowlist are exercised by the development site.
   extends: [
     '@kirchdev/duxt',
-    '@kirchdev/duxt-api-reference',
-    '@kirchdev/duxt-tfplugindocs',
+    '@kirchdev/duxt-gallery',
     '@kirchdev/duxt-wiki',
+    '@kirchdev/duxt-api-reference',
     // Optional layers stay outside layers/: Nuxt discovers that directory
     // automatically, including entries omitted from extends. Both Content's
     // loader and the runtime app config read only this selected source layer.
     ...(cloudflare
-      ? ['./site-layers/site-content']
+      ? [
+          './site-layers/site-content',
+          '@kirchdev/duxt-posthog',
+          '@kirchdev/duxt-consent'
+        ]
       : [
           './site-layers/check-content',
           './fixtures/wiki-fixture',
@@ -360,7 +416,13 @@ export default defineNuxtConfig({
     : {}),
   compatibilityDate: '2026-09-02',
 
-  appConfig: { duxt: { version }, wwwShowcase: publishedShowcase() },
+  appConfig: {
+    duxt: {
+      version,
+      ...(siteAnalytics.key ? { posthog: siteAnalytics } : {})
+    },
+    gallery: showcaseGallery
+  },
   ...(devCi ? { sourcemap: { client: false, server: false } } : {}),
 
   /**
@@ -373,6 +435,12 @@ export default defineNuxtConfig({
    * prerender outright with "You must provide a site URL".
    */
   i18n: { baseUrl: 'https://duxt.app' },
+  ...(cloudflare
+    ? {
+        sitemap: { credits: false },
+        plugins: [join(siteDir, 'build/prerender-payload.server.ts')]
+      }
+    : {}),
 
   /**
    * THE SAME ORIGIN AGAIN, AND IT IS NOT A DUPLICATE. `@nuxtjs/i18n` copies its
@@ -419,7 +487,7 @@ export default defineNuxtConfig({
    *
    * The short of it: documentation pages are files, and `llms.txt`,
    * `llms-full.txt`, `rss.xml`, every `…/page.md`, `/mcp` and
-   * `/demo/echo` are not — nor are `robots.txt`, `/mcp/deeplink`,
+   * the legacy demo redirects are handled on request, as are `robots.txt`, `/mcp/deeplink`,
    * `/mcp/badge.svg` and the sitemap's `nuxt-content-urls.json`. A page nobody
    * links to is served by the Worker and is still correct — just slower, and
    * that is the right failure.
@@ -429,8 +497,16 @@ export default defineNuxtConfig({
    * check rather than quietly joining this sentence.
    */
   routeRules: {
-    ...movedDemoRoutes,
     ...retiredGuideRoutes,
+    '/api/landing/echo': { prerender: false },
+    ...Object.fromEntries(
+      ROUTE_LOCALES.flatMap((locale) =>
+        ['/demo', '/demo/**', '/tf', '/tf/**'].map((path) => [
+          `${locale}${path}`,
+          { prerender: false }
+        ])
+      )
+    ),
     ...(cloudflare
       ? {
           '/**': { prerender: true }
@@ -439,7 +515,204 @@ export default defineNuxtConfig({
   },
 
   hooks: {
+    'modules:before'() {
+      addTemplate({
+        filename: 'duxt-landing-echo.ts',
+        write: true,
+        getContents() {
+          const spec = parseOpenApiDocument(
+            readFileSync(
+              new URL('../demo/content/v3.yaml', import.meta.url),
+              'utf8'
+            )
+          );
+          const operation = spec.tags
+            ?.flatMap((tag) => tag.operations ?? [])
+            .find(({ operationId }) => operationId === 'echoConsignment');
+          if (!operation)
+            throw new Error('The landing echo operation is missing');
+
+          return `import type { DuxtOpenApiOperation, DuxtOpenApiSecurityScheme } from '@kirchdev/duxt-api-reference/openapi-model';
+export default ${JSON.stringify({
+            operation,
+            securitySchemes:
+              spec.securitySchemes?.filter(({ key }) => key === 'bearer') ?? []
+          })} satisfies { operation: DuxtOpenApiOperation; securitySchemes: DuxtOpenApiSecurityScheme[] };
+`;
+        }
+      });
+      const nuxt = useNuxt();
+      if (nuxt.options.dev || nuxt.options._prepare) return;
+      if (cloudflare) {
+        if (!baseline && hasSourceSnapshot()) enableWwwPageReuse(nuxt);
+        if (clearBaseline) {
+          nuxt.hook('close', clearBaseline);
+          setupPrerenderHighlight(nuxt);
+        }
+        process.env.DUXT_DEPLOY_SITEMAP_TIMESTAMP = new Date(
+          workerSourceTimestamp(join(siteDir, '../..')) * 1000
+        ).toISOString();
+      }
+      nuxt.hooks.beforeEach(({ name }) => {
+        if (name !== 'modules:done') return;
+        if (determinismRoutes) sampleWorkerDocs(nuxt, determinismRoutes);
+        const sourceTime = prepareBuildSources(nuxt);
+        // Register after Content so failed preparations retain their error.
+        nuxt.hooks.hookOnce('modules:done', () => {
+          console.log(`Remote Content source preparation: ${sourceTime()}ms`);
+          if (!cloudflare) return;
+          workerBuildDate = setWorkerBuildId(
+            nuxt,
+            baseline
+              ? baseline.buildId
+              : hasSourceSnapshot()
+                ? false
+                : undefined
+          );
+        });
+      });
+    },
+    'nitro:build:before'(nitro) {
+      if (nitro.options.preset !== 'cloudflare-module') return;
+      if (baseline && baselineDir)
+        restoreClient(useNuxt(), baselineDir, baseline.clientAssets);
+      const dir = join(nitro.options.buildDir, 'dist/server');
+      const assetName =
+        /^(?:import\.meta\.ROLLDOWN_FILE_URL_|preview_default(?:\$\d+)?$)/;
+      for (const path of readdirSync(dir, {
+        recursive: true,
+        encoding: 'utf8'
+      })) {
+        if (!/\.map(?:\.json)?$/.test(path)) continue;
+        const file = join(dir, path);
+        const map = JSON.parse(readFileSync(file, 'utf8')) as {
+          names?: string[];
+        };
+        // Rolldown assigns these asset references in module completion order.
+        if (!map.names?.some((name) => assetName.test(name))) continue;
+        map.names = map.names.map((name) =>
+          assetName.test(name) ? 'asset' : name
+        );
+        writeFileSync(file, JSON.stringify(map));
+      }
+    },
+    'nitro:build:public-assets'(nitro) {
+      if (nitro.options.preset !== 'cloudflare-module' || !workerBuildDate)
+        return;
+      const { alias, output } = nitro.options;
+      if (!baseline && hasSourceSnapshot()) {
+        writeFileSync(
+          join(output.publicDir, '_headers'),
+          ['/_payload.json', '/*/_payload.json']
+            .map((path) => `${path}\n  Cache-Control: no-store\n`)
+            .join('\n')
+        );
+      }
+      const manifest = alias['#app-manifest']!;
+      const latest = join(dirname(manifest), '../latest.json');
+      const published = join(output.publicDir, '_nuxt/builds');
+      for (const path of [
+        manifest,
+        latest,
+        join(published, 'meta', basename(manifest)),
+        join(published, 'latest.json')
+      ]) {
+        const data = JSON.parse(readFileSync(path, 'utf8'));
+        data.timestamp = Date.parse(workerBuildDate);
+        writeFileSync(path, JSON.stringify(data));
+      }
+      workerCompilationStart = performance.now();
+    },
     'nitro:init'(nitro) {
+      if (nitro.options.preset === 'cloudflare-module') {
+        if (determinismRoutes) {
+          const sources = useNuxt().options.appConfig.duxt?.resolvedSources as
+            | readonly {
+                version?: string;
+                prefix: string;
+                isDefaultLocale: boolean;
+              }[]
+            | undefined;
+          if (!sources?.length)
+            throw new Error('The deployment check needs the resolved editions');
+          const sampleHomes = new Set([
+            ...ROUTE_LOCALES.map((locale) => locale || '/'),
+            ...sources
+              .filter(
+                ({ version, isDefaultLocale }) => version && isDefaultLocale
+              )
+              .map(({ prefix }) => prefix || '/')
+          ]);
+          nitro.hooks.hook('prerender:routes', (routes) => {
+            for (const route of sampleHomes) {
+              determinismRoutes.add(route);
+              routes.add(route);
+            }
+          });
+          nitro.hooks.hook('prerender:done', ({ prerenderedRoutes }) => {
+            const rendered = new Set(
+              prerenderedRoutes.map(({ route }) => route)
+            );
+            const missing = [...sampleHomes].filter(
+              (route) => !rendered.has(route)
+            );
+            if (missing.length)
+              throw new Error(
+                `Missing determinism sample pages: ${missing.join(', ')}`
+              );
+          });
+        }
+        // The build's Node renderer can load the same pinned icon sets as the
+        // client. Keep network timeouts out of prerendered HTML and payloads.
+        const iconBundle = nitro.options.alias['#nuxt-icon-server-bundle'];
+        if (iconBundle) {
+          nitro.hooks.hook('prerender:config', (config) => {
+            const localCollections = [
+              'flag',
+              'lucide',
+              'simple-icons',
+              'vscode-icons'
+            ];
+            const loaders = localCollections.map(
+              (name) =>
+                `${JSON.stringify(name)}: () => import('@iconify-json/${name}/icons.json', { with: { type: 'json' } }).then(m => m.default)`
+            );
+            config.virtual = {
+              ...config.virtual,
+              '#nuxt-icon-server-bundle': `
+                import { collections as remote } from ${JSON.stringify(iconBundle)};
+                export const collections = { ...remote, ${loaders.join(', ')} };
+              `
+            };
+          });
+        }
+        if (process.env.DUXT_DEPLOY_UNSTAGED !== '1') {
+          Object.assign(nitro, {
+            [Symbol.for('duxt.stageWorkerTransforms')]: true
+          });
+        }
+        if (workerBuildDate) {
+          Object.assign(nitro, {
+            [Symbol.for('duxt.workerBuildDate')]: workerBuildDate
+          });
+        }
+        nitro.hooks.hook('prerender:done', ({ prerenderedRoutes }) => {
+          prerenderedRoutes.sort((left, right) =>
+            left.route.localeCompare(right.route)
+          );
+        });
+        nitro.hooks.hook('compiled', ({ options }) => {
+          if (!workerBuildDate) return;
+          const path = join(options.output.dir, 'nitro.json');
+          const data = JSON.parse(readFileSync(path, 'utf8'));
+          data.date = workerBuildDate;
+          writeFileSync(path, JSON.stringify(data, null, 2));
+          if (workerCompilationStart)
+            console.log(
+              `Final Worker compilation: ${Math.round(performance.now() - workerCompilationStart)}ms`
+            );
+        });
+      }
       if (!nitro.options.static) return;
       nitro.hooks.hook('prerender:routes', (routes) => {
         for (const [from, { redirect }] of Object.entries(retiredGuideRoutes)) {
@@ -475,31 +748,31 @@ export default defineNuxtConfig({
         { prerender: { crawlLinks: false, routes: prerenderRoutes } }
       : cloudflare
         ? {
+            plugins: [join(siteDir, 'build/sitemap-order.ts')],
+            ...(determinismDir
+              ? { output: { dir: join(determinismDir, 'output') } }
+              : {}),
             prerender: {
               crawlLinks: true,
               routes: [
                 '/',
                 '/sitemap.xml',
-                ...ROUTE_LOCALES.map((locale) => `${locale}/showcase`)
+                ...ROUTE_LOCALES.map((locale) => `${locale}/showcase`),
+                ...(determinismRoutes ?? [])
               ],
               // Nuxt queues the plain payload and also preloads it with `_b` in
               // HTML. Nitro fetches both but cannot write a query-string route.
-              ignore: [/\/_payload\.json\?_b=/],
+              ignore: [
+                /\/_payload\.json\?_b=/,
+                ...(determinismRoutes ? [outsideDeterminismRoutes] : [])
+              ],
 
               /*
                * A BROKEN LINK COSTS ONE PAGE, NOT THE DEPLOY.
                *
                * Nuxt's default is to exit the build on the first prerender error,
-               * and crawling every link finds every dead one by construction: this
-               * site currently reaches `/demo/openapi/shipments` and its two
-               * operations — unversioned paths the versioned demo section links to
-               * and nothing serves — 42 times across the locales.
-               *
-               * That wants fixing where the links are generated, and it is not
-               * worth a documentation site that cannot ship until it is. Such a
-               * page is left to the Worker, which answers it exactly as it would
-               * have anyway. Every one of them is still printed, so the list does
-               * not go quiet.
+               * and crawling every link can discover historical broken links.
+               * Nitro reports those errors and continues rendering the remaining pages.
                */
               failOnError: false,
 

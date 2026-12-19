@@ -159,7 +159,7 @@ async function drive(browser: Browser) {
   const notes: string[] = [];
 
   const context = await browser.newContext({
-    viewport: { width: 1280, height: 900 }
+    viewport: { width: 1440, height: 900 }
   });
   const page = await context.newPage();
 
@@ -249,6 +249,9 @@ async function drive(browser: Browser) {
         `focus landed on ${opened.focused} rather than the search input`
       );
     }
+    const palette = page.getByRole('dialog', { name: 'Search', exact: true });
+    if ((await palette.getAttribute('data-slot')) !== 'dialog-content')
+      failures.push('Search must use the desktop dialog at 1440px');
 
     if (opened.options < 3) {
       failures.push(
@@ -313,6 +316,23 @@ async function drive(browser: Browser) {
 
       failures.push(...(await walk(step, results, 'the results')));
     }
+
+    await page.keyboard.press('Escape');
+    if (!(await closed(page)))
+      failures.push('Escape did not close the desktop search');
+    await page.setViewportSize({ width: 412, height: 860 });
+    await open(page);
+    if ((await palette.getAttribute('data-vaul-drawer-direction')) !== 'bottom')
+      failures.push('Search must use a bottom drawer at 412px');
+    const mobile = await at();
+    if (mobile.focused !== 'INPUT')
+      failures.push('Opening search on mobile must focus the input');
+    await palette.locator('input').fill('');
+    await palette.getByRole('option').nth(2).waitFor();
+    failures.push(...(await walk(step, await at(), 'the mobile entry list')));
+    await page.keyboard.press('Escape');
+    if (!(await closed(page)))
+      failures.push('Escape did not close the mobile search');
   } finally {
     await context.close();
   }

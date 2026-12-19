@@ -193,20 +193,9 @@ function setOpen(item: ContentNavigationItem, value: boolean) {
             <Icon
               v-if="iconOf(item)"
               :name="iconOf(item)!"
-              class="size-4 text-muted-foreground"
+              class="size-4 shrink-0 text-muted-foreground"
             />
-            <span
-              data-duxt-navigation-title
-              class="truncate"
-              :title="item.title"
-              >{{ item.title }}</span
-            >
-            <Since
-              v-if="typeof item.since === 'string'"
-              :version="item.since"
-              :inline="false"
-              class="ms-auto"
-            />
+            <DuxtNavigationTitle :text="item.title" :since="item.since" />
           </p>
           <ul class="mt-0.5 ms-3.5 space-y-0.5 border-s">
             <li v-for="child in item.children" :key="child.path">
@@ -242,15 +231,10 @@ function setOpen(item: ContentNavigationItem, value: boolean) {
               class="size-4 shrink-0"
               :class="{ 'text-muted-foreground': isGroup(item) }"
             />
-            <!-- `me-auto` rather than the chevron's `ms-auto`, so a `since`
-                 badge sits beside the chevron whether or not it shows. -->
-            <span data-duxt-navigation-title class="me-auto truncate">{{
-              item.title
-            }}</span>
-            <Since
-              v-if="typeof item.since === 'string'"
-              :version="item.since"
-              :inline="false"
+            <DuxtNavigationTitle
+              :text="item.title"
+              :since="item.since"
+              class="flex-1 text-start"
             />
             <Icon
               name="lucide:chevron-right"

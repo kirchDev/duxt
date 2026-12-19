@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sourcesForRoute } from '../../build/sources/sources-resolve';
 import { isNavigationMeta } from '../../build/content/navigation-meta';
 import templates from '#build/duxt-page-templates';
 import { duxtMarkdownPath } from '@duxt/utils/locale-path';
@@ -13,7 +14,11 @@ const route = useRoute();
 const duxt = useDuxtConfig();
 const localeLink = useDuxtLink();
 const { absolute } = useDuxtSiteUrl();
-const { locale } = useI18n();
+const { locale, locales, fallbackLocale } = useI18n();
+const docsRoot = duxt.deployment === 'docs' && path.value === '/';
+const rootLocales = docsRoot
+  ? useState<string[]>('duxt-docs-root-locales', () => [])
+  : undefined;
 // Read before the first await: a server-rendered page is already the answer.
 const navigated = import.meta.client && !useNuxtApp().isHydrating;
 
@@ -26,7 +31,9 @@ const navigated = import.meta.client && !useNuxtApp().isHydrating;
  * `fallbacks` is empty on a site without translations, so this is one query
  * there, exactly as before.
  */
-const { data: found } = await useAsyncData<DuxtLoadedPage | null>(
+const { data: found } = await useAsyncData<
+  (DuxtLoadedPage & { rootLocales?: string[] }) | null
+>(
   () => `docs-${locale.value}-${path.value}`,
   async () => {
     // Source OBJECTS, not names: the language each one carries is what the
@@ -39,6 +46,53 @@ const { data: found } = await useAsyncData<DuxtLoadedPage | null>(
     const entries = chain.length
       ? chain
       : [{ collection: collection.value, locale: undefined }];
+
+    if (docsRoot) {
+      const manifest = duxt.resolvedSources ?? [];
+      const fallback = fallbackLocale.value as string | string[] | undefined;
+      const byLocale = localeCodesOf(locales.value).map(
+        (code) =>
+          [
+            code,
+            sourcesForRoute('/', code, manifest, fallback).map(
+              (source) => source.collection
+            )
+          ] as const
+      );
+      const names = new Set([
+        ...entries.map((entry) => entry!.collection),
+        ...byLocale.flatMap(([, names]) => names)
+      ]);
+      const roots = new Map(
+        await Promise.all(
+          [...names].map(
+            async (name) =>
+              [
+                name,
+                await queryCollection(name as DuxtCollectionArg)
+                  .path('/')
+                  .first()
+              ] as const
+          )
+        )
+      );
+      const entry = entries.find((candidate) =>
+        roots.get(candidate!.collection)
+      );
+      const page = entry && roots.get(entry.collection);
+      if (!entry || !page) return null;
+      const available = byLocale.filter(([, chain]) =>
+        chain.length
+          ? chain.some((name) => roots.get(name))
+          : roots.get(collection.value)
+      );
+      return {
+        page,
+        from: entry.locale,
+        asked: locale.value,
+        rootLocales: available.map(([code]) => code)
+      };
+    }
 
     for (const entry of entries) {
       // A folder's `.navigation.yml` is a row, not a page (#223): its path
@@ -76,6 +130,10 @@ const { data: found } = await useAsyncData<DuxtLoadedPage | null>(
 );
 
 const page = computed(() => found.value?.page);
+if (rootLocales)
+  watchEffect(() => {
+    rootLocales.value = found.value?.rootLocales ?? [];
+  });
 const pageType = computed(() =>
   duxtPageType(page.value, source.value, duxt.resolvedPageTypes ?? {})
 );

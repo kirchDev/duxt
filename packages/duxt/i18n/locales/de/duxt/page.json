@@ -14,6 +14,8 @@
         "thanks": "Vielen Dank."
       },
       "diagram": {
+        "error": "Das Diagramm konnte nicht gerendert werden. Quelltext anzeigen",
+        "source": "Diagrammquelltext",
         "zoom": "Diagramm vergrößern"
       },
       "image": {
@@ -34,13 +36,16 @@
         "explain": "„{answer}“ erklären"
       },
       "tabs": "Varianten",
+      "new": "Neu",
       "since": "Neu in {version}",
       "copy": {
         "label": "Seite kopieren",
         "more": "Weitere Wege, diese Seite zu kopieren",
         "view": "Als Markdown ansehen",
+        "assistants": "KI zu dieser Seite fragen",
         "chatgpt": "In ChatGPT öffnen",
         "claude": "In Claude öffnen",
+        "perplexity": "In Perplexity öffnen",
         "prompt": "Lies {url}, damit ich dir dazu Fragen stellen kann."
       },
       "view": "Quelle ansehen",

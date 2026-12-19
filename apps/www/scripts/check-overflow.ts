@@ -68,6 +68,7 @@ import { chromium } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
 
+const demoPort = 3136;
 const PORT = Number(process.env.OVERFLOW_CHECK_PORT ?? 3127);
 
 /** In CSS pixels, at device pixel ratio 1. */
@@ -101,9 +102,9 @@ const EDITION_ROUTE = '/php/only-php';
 const SHEET = '[data-mobile="true"][role="dialog"]';
 
 /** A demo fixture: ten products in one comparison table. */
-const TOOLS_ROUTE = '/demo/comparison';
+const TOOLS_ROUTE = '/docs/comparison';
 
-const ROUTES: { path: string; why: string }[] = [
+const ROUTES: { path: string; why: string; demo?: boolean }[] = [
   { path: '/', why: 'the landing layout — hero, showcase, tabs, no article' },
   {
     path: '/getting-started/installation',
@@ -118,10 +119,15 @@ const ROUTES: { path: string; why: string }[] = [
     why: 'a generated index whose body is a table far wider than the column'
   },
   {
-    path: '/demo',
+    path: '/docs',
+    demo: true,
     why: 'a versioned section — the version switcher and banners ride along'
   },
-  { path: MATH_ROUTE, why: 'a display equation wider than the phone column' },
+  {
+    path: MATH_ROUTE,
+    demo: true,
+    why: 'a display equation wider than the phone column'
+  },
   ...WIKI_ROUTES.map((path) => ({
     path,
     why: 'a rendered wiki page type, including virtual categories'
@@ -132,13 +138,19 @@ const ROUTES: { path: string; why: string }[] = [
   })),
   ...WIKI_DEMO_ROUTES.map((path) => ({
     path,
+    demo: true,
     why: 'the published wiki guide’s article facts and category members'
   })),
   {
-    path: '/demo/changelog/v0.5.0',
+    path: '/changelog/v0.5.0',
+    demo: true,
     why: 'a release page: its date and compare link in a row below the title'
   },
-  { path: '/demo/images', why: 'the image fixture: one picture of each shape' },
+  {
+    path: '/docs/images',
+    demo: true,
+    why: 'the image fixture: one picture of each shape'
+  },
   {
     path: TERMINAL_ROUTE,
     why: 'terminal sessions with lines wider than a phone, and a recording'
@@ -157,6 +169,7 @@ const ROUTES: { path: string; why: string }[] = [
   },
   {
     path: TOOLS_ROUTE,
+    demo: true,
     why: 'a comparison of ten products in one table'
   }
 ];
@@ -252,6 +265,7 @@ async function main() {
   }
 
   const server = startBuiltServer({ port: PORT });
+  const demo = startBuiltServer({ port: demoPort, app: 'demo' });
 
   // `--no-sandbox` because CI and this repo's containers run as root, where
   // Chromium's own sandbox refuses to start. Nothing untrusted is loaded here.
@@ -261,7 +275,7 @@ async function main() {
   });
 
   try {
-    await server.ready();
+    await Promise.all([server.ready(), demo.ready()]);
     await checkWikiFixtures(`http://localhost:${PORT}`);
     await checkInfoboxFixtures(`http://localhost:${PORT}`);
 
@@ -285,14 +299,14 @@ async function main() {
     process.exitCode = 1;
   } finally {
     await browser.close();
-    await server.stop();
+    await Promise.all([server.stop(), demo.stop()]);
   }
 }
 
 /**
  * Passes over the pages that run side by side. Each has a browser context of its
- * own and waits for the network to fall idle. Dev CI can start all eight passes
- * together on a dedicated runner. The report keeps the order of the list.
+ * own. CI gives each container a runner and tests all four widths on it.
+ * The report keeps the order of the list.
  */
 const PARALLEL =
   process.env.GITHUB_ACTIONS === 'true' &&
@@ -301,7 +315,10 @@ const PARALLEL =
     : 4;
 
 async function sweep(browser: Browser) {
-  const passes = CONTAINERS.flatMap((container) =>
+  const part = process.env.CI_CHECK_PART;
+  const containers = CONTAINERS.filter(({ name }) => !part || part === name);
+  if (!containers.length) throw new Error('Unknown overflow container');
+  const passes = containers.flatMap((container) =>
     WIDTHS.map((width) => ({ container, width }))
   );
   const results: Awaited<ReturnType<typeof pass>>[] = [];
@@ -321,6 +338,24 @@ async function sweep(browser: Browser) {
   };
 }
 
+// Background requests can keep the landing page busy indefinitely.
+// Wait for the DOM and fonts that determine the controls' actual geometry.
+async function openForLayout(page: Page, address: string) {
+  const response = await page.goto(address, {
+    waitUntil: 'load',
+    timeout: 60_000
+  });
+  if (response?.status() !== 200)
+    throw new Error(
+      `${address} returned ${response?.status() ?? 'no response'}`
+    );
+  await hydrated(page);
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise<void>((done) => requestAnimationFrame(() => done()));
+  });
+}
+
 /** Every page at one width and one container. */
 async function pass(
   browser: Browser,
@@ -336,19 +371,23 @@ async function pass(
 
   try {
     if (width === 320 && container.name === 'wide') {
-      await checkMathAssetsAndExports(page, url('/').replace(/\/$/, '')).catch(
-        (error) => {
-          failures.push(
-            `  ${MATH_ROUTE} asset or Markdown export check failed: ${String(error)}`
-          );
-        }
-      );
+      await checkMathAssetsAndExports(
+        page,
+        `http://localhost:${demoPort}`
+      ).catch((error) => {
+        failures.push(
+          `  ${MATH_ROUTE} asset or Markdown export check failed: ${String(error)}`
+        );
+      });
     }
     for (const route of ROUTES) {
-      const response = await page.goto(url(route.path, container.query), {
-        waitUntil: 'load',
-        timeout: 60_000
-      });
+      const response = await page.goto(
+        url(route.path, container.query, route.demo ? demoPort : PORT),
+        {
+          waitUntil: 'load',
+          timeout: 60_000
+        }
+      );
 
       const status = response?.status() ?? 0;
 
@@ -400,7 +439,12 @@ async function pass(
 
       if (route.path === EDITION_ROUTE && width >= 1024)
         failures.push(
-          ...(await editionLabels(page, `${width}px (${container.name})`))
+          ...(await checkEditionSwitcher(
+            page.locator(
+              '[data-duxt-sidebar-column] [data-duxt-edition-switch]'
+            ),
+            `  ${EDITION_ROUTE} at ${width}px (${container.name})`
+          ))
         );
 
       if (
@@ -536,8 +580,8 @@ function verdict(
   return failures;
 }
 
-const url = (route: string, query = '') =>
-  `http://localhost:${PORT}${route}${query ? `?${query}` : ''}`;
+const url = (route: string, query = '', port = PORT) =>
+  `http://localhost:${port}${route}${query ? `?${query}` : ''}`;
 
 /** A written page with a sidebar and contents, for the layout's own shape. */
 const SHAPE_ROUTE = '/checkout/sources/sources';
@@ -557,14 +601,10 @@ async function shape(
   });
   const page = await context.newPage();
   try {
-    await page.goto(
-      url(
-        SHAPE_ROUTE,
-        container === 'centred' ? 'fixture-container=90rem' : ''
-      ),
-      { waitUntil: 'networkidle', timeout: 60_000 }
+    await openForLayout(
+      page,
+      url(SHAPE_ROUTE, container === 'centred' ? 'fixture-container=90rem' : '')
     );
-    await hydrated(page);
     const box = await page.evaluate(() => {
       const rect = (selector: string) => {
         const element = document.querySelector(selector);
@@ -617,13 +657,23 @@ async function shape(
   }
 }
 
-async function editionLabels(page: Page, viewport: string): Promise<string[]> {
-  const where = `  ${EDITION_ROUTE} at ${viewport}`;
-  const switcher = page.locator(
-    '[data-duxt-sidebar-column] [data-duxt-edition-switch]'
-  );
+async function checkEditionSwitcher(
+  switcher: Locator,
+  where: string
+): Promise<string[]> {
   if (!(await switcher.isVisible()))
-    return [`${where}: the sidebar edition switcher is missing.`];
+    return [`${where}: the edition switcher is missing.`];
+
+  const failures: string[] = [];
+  const explanation = switcher.getByText(
+    'This page is missing in Go and Rust. The closest page opens instead.',
+    { exact: true }
+  );
+  if (
+    !(await explanation.isVisible()) ||
+    ((await explanation.boundingBox())?.height ?? 0) <= 1
+  )
+    failures.push(`${where}: the fallback explanation must be visible.`);
 
   const expected = ['PHP', 'Go', 'Rust'];
   const labels = await switcher.getByRole('link').evaluateAll((links) =>
@@ -654,10 +704,10 @@ async function editionLabels(page: Page, viewport: string): Promise<string[]> {
     labels.some(({ text }, i) => text !== expected[i])
   )
     return [
+      ...failures,
       `${where}: the switcher must show ${expected.join(', ')} in order.`
     ];
 
-  const failures: string[] = [];
   for (const { text, top, lines, fits } of labels) {
     if (lines !== 1 || !fits)
       failures.push(
@@ -683,11 +733,7 @@ async function editionSheet(
   const page = await context.newPage();
   const where = `  ${EDITION_ROUTE} at ${width}px with the sheet open`;
   try {
-    await page.goto(url(EDITION_ROUTE), {
-      waitUntil: 'networkidle',
-      timeout: 60_000
-    });
-    await hydrated(page);
+    await openForLayout(page, url(EDITION_ROUTE));
     // The switcher sits in the reader's scope with the version (#197), where
     // the sheet opens on a page that has one.
     await page
@@ -696,6 +742,7 @@ async function editionSheet(
     const sheet = page.locator(SHEET);
     const switcher = sheet.locator('[data-duxt-edition-switch]');
     await switcher.waitFor();
+    const failures = await checkEditionSwitcher(switcher, where);
     const measured = await sheet.evaluate((element) => {
       const nav = element.querySelector('[data-duxt-edition-switch]')!;
       const de = document.documentElement;
@@ -706,12 +753,13 @@ async function editionSheet(
         right: nav.getBoundingClientRect().right - de.clientWidth
       };
     });
-    return Object.entries(measured)
-      .filter(([, value]) => value > 0.5)
-      .map(
-        ([part, value]) =>
+    for (const [part, value] of Object.entries(measured)) {
+      if (value > 0.5)
+        failures.push(
           `${where}: the ${part} overflows by ${Math.round(value)}px.`
-      );
+        );
+    }
+    return failures;
   } catch (error) {
     return [`${where} could not be measured: ${String(error)}`];
   } finally {
@@ -730,11 +778,7 @@ async function toolsTable(browser: Browser, width: number): Promise<string[]> {
   const page = await context.newPage();
   const where = `  ${TOOLS_ROUTE} at ${width}px`;
   try {
-    await page.goto(url(TOOLS_ROUTE), {
-      waitUntil: 'networkidle',
-      timeout: 60_000
-    });
-    await hydrated(page);
+    await openForLayout(page, url(TOOLS_ROUTE, '', demoPort));
     const scroller = page.locator('[data-duxt-comparison] [role=group]');
     const tables = await scroller.count();
     if (tables !== 1)
@@ -834,8 +878,7 @@ async function mobile(browser: Browser, width: number): Promise<string[]> {
 
   try {
     const doc = '/getting-started/installation';
-    await page.goto(url(doc), { waitUntil: 'networkidle', timeout: 60_000 });
-    await hydrated(page);
+    await openForLayout(page, url(doc));
     // The outline opens from the header as a sidebar of its own, at the end
     // side, and marks the heading being read.
     const trigger = page.locator('[data-duxt-outline-trigger]');
@@ -909,15 +952,11 @@ async function mobile(browser: Browser, width: number): Promise<string[]> {
     // A caption is free text where a consumer configures `versions`, so
     // give the one on screen a long one: the version number keeps a width,
     // and the chevron stays inside the button (review of #221).
-    // `/demo/v2.x` is deprecated, so its picker carries a caption to
+    // `/docs/v2.x` is deprecated, so its picker carries a caption to
     // lengthen; the current version of the docs has none.
     await page.keyboard.press('Escape');
-    const captioned = '/demo/v2.x';
-    await page.goto(url(captioned), {
-      waitUntil: 'networkidle',
-      timeout: 60_000
-    });
-    await hydrated(page);
+    const captioned = '/docs/v2.x';
+    await openForLayout(page, url(captioned, '', demoPort));
     await page
       .getByRole('button', { name: 'Open navigation', exact: true })
       .click();
@@ -955,11 +994,7 @@ async function mobile(browser: Browser, width: number): Promise<string[]> {
 
     // On an edition page the scope names the edition (review of #212).
     const edition = '/php/install';
-    await page.goto(url(edition), {
-      waitUntil: 'networkidle',
-      timeout: 60_000
-    });
-    await hydrated(page);
+    await openForLayout(page, url(edition));
     await page
       .getByRole('button', { name: 'Open navigation', exact: true })
       .click();
@@ -981,17 +1016,12 @@ async function mobile(browser: Browser, width: number): Promise<string[]> {
     await page.keyboard.press('Escape');
 
     // The landing page has no outline to open and shows no button for one.
-    await page.goto(url('/'), { waitUntil: 'networkidle', timeout: 60_000 });
-    await hydrated(page);
+    await openForLayout(page, url('/'));
     if (await page.locator('[data-duxt-outline-trigger]').isVisible())
       failures.push(at('/', 'shows an outline button on the landing page.'));
 
-    for (const path of [
-      '/demo/openapi/demo/echoconsignment',
-      '/demo/bruno/ping'
-    ]) {
-      await page.goto(url(path), { waitUntil: 'networkidle', timeout: 60_000 });
-      await hydrated(page);
+    for (const path of ['/openapi/demo/echoconsignment', '/bruno/ping']) {
+      await openForLayout(page, url(path, '', demoPort));
       await expectFits(path, 'try-it bar', '[data-duxt-try-it-bar]');
       await page
         .locator('[data-duxt-try-it-bar]')

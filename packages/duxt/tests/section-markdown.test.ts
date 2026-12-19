@@ -37,4 +37,11 @@ describe('firstLine', () => {
     expect(firstLine(undefined)).toBeUndefined();
     expect(firstLine('   \n\nlater')).toBeUndefined();
   });
+
+  it('keeps unmatched Markdown while converting a link at the end', () => {
+    const text = '!['.repeat(60_000);
+    expect(firstLine(`${text}]ignored [ok](page.md)`)).toBe(
+      `${text}]ignored ok`
+    );
+  });
 });

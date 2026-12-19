@@ -4,6 +4,8 @@ import { parse } from 'yaml';
 
 type Step = {
   id?: string;
+  background?: boolean;
+  wait?: string;
   name?: string;
   uses?: string;
   run?: string;
@@ -70,4 +72,19 @@ it('installs ffmpeg before publish-capture converts the screenshot', () => {
   );
   expect(install).toBeGreaterThan(-1);
   expect(install).toBeLessThan(convert);
+  expect(steps[install]?.background).toBe(true);
+  const wait = steps.findIndex((step) => step.wait === steps[install]?.id);
+  expect(wait).toBeGreaterThan(install);
+  expect(wait).toBeLessThan(convert);
+});
+
+it('installs only the automation workspace in every Showcase job', () => {
+  for (const { steps } of Object.values(workflow.jobs)) {
+    const install = steps.filter((step) =>
+      step.run?.includes('install --frozen-lockfile')
+    );
+    expect(install.map((step) => step.run)).toEqual([
+      'pnpm --filter duxt-showcase-automation --fail-if-no-match install --frozen-lockfile'
+    ]);
+  }
 });

@@ -19,6 +19,8 @@ const props = defineProps<{
   showcase: DuxtResolved<DuxtShowcase>;
   /** Position in the list. Even bands put the demo on the right. */
   index: number;
+  /** First tab value when the operation supplies two separate panels. */
+  splitTabs?: number;
 }>();
 
 const localeLink = useDuxtLink();
@@ -63,6 +65,15 @@ const splitClient = computed(
  */
 const headingId = computed(() => `duxt-showcase-${props.index}`);
 
+/** A full-width gallery can keep its heading and link on the same line. */
+const compactHeader = computed(
+  () =>
+    props.showcase.full &&
+    !props.showcase.badge &&
+    !props.showcase.description &&
+    !props.showcase.bullets?.length
+);
+
 /** The files of a code demo. One draws a plain block, several draw a group. */
 const files = computed(() =>
   demo.value.type === 'code' ? demo.value.files : []
@@ -71,8 +82,8 @@ const files = computed(() =>
 
 <template>
   <section
-    class="mx-auto max-w-(--duxt-container-width) px-4 py-12 sm:py-16 lg:px-8"
-    :aria-labelledby="headingId"
+    class="mx-auto w-full max-w-(--duxt-container-width) px-4 lg:px-8"
+    :aria-labelledby="splitTabs === undefined ? headingId : undefined"
   >
     <!-- TWO COLUMNS, OR ONE. A demo that is a PICTURE of something — a framed
          page, a screenshot, a block of config — reads fine beside its
@@ -104,7 +115,11 @@ const files = computed(() =>
         :heading-id="headingId"
         :class="[
           reversed && !showcase.full ? 'lg:order-2' : '',
-          showcase.full ? 'max-w-3xl' : ''
+          compactHeader
+            ? 'flex flex-wrap items-center justify-between gap-x-6 gap-y-2 [&>a]:mt-0 [&>h2]:text-2xl'
+            : showcase.full
+              ? 'max-w-3xl'
+              : ''
         ]"
       />
 
@@ -117,11 +132,16 @@ const files = computed(() =>
            just clicked moved up under their cursor. The prose beside it stays
            centred, which is what the row's `items-center` does. -->
       <div
-        class="min-w-0 lg:self-start"
-        :class="reversed && !showcase.full ? 'lg:order-1' : ''"
+        class="min-w-0"
+        :class="{
+          'lg:self-start': !showcase.full,
+          'lg:order-1': reversed && !showcase.full
+        }"
       >
+        <slot v-if="$slots.demo" name="demo" />
+
         <DuxtLiveWindow
-          v-if="demo.type === 'frame'"
+          v-else-if="demo.type === 'frame'"
           :tabs="[
             { label: showcase.title, to: demo.to, skeleton: demo.skeleton }
           ]"
@@ -166,12 +186,14 @@ const files = computed(() =>
           name="operation"
           :showcase="showcase"
           :reversed="reversed"
+          :split-tabs="splitTabs"
           :heading-id="headingId"
         >
           <component
             :is="operationDemo"
             :showcase="showcase"
             :reversed="reversed"
+            :split-tabs="splitTabs"
             :heading-id="headingId"
           />
         </slot>

@@ -1,0 +1,20 @@
+---
+title: Harbour home
+layout: landing
+---
+
+::landing-hero
+---
+headline: Harbour home
+actions:
+  - label: Install the tools
+    to: /guide/install?from=hero#requirements
+    docs: true
+  - label: See the features
+    to: '#features'
+---
+::
+
+## Features
+
+:duxt-docs-link[Read the guide]{to="/guide"}

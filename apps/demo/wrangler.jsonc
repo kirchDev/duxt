@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "duxt-demo",
+  "main": "./.output/server/index.mjs",
+  "assets": {
+    "directory": "./.output/public",
+    "binding": "ASSETS",
+    "html_handling": "drop-trailing-slash"
+  },
+  "compatibility_date": "2026-09-02",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "duxt-demo-content",
+      "database_id": "dd100d9d-47df-484d-881f-8419856decbd"
+    }
+  ],
+  "observability": { "enabled": true }
+}

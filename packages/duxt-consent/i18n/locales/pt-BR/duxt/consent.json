@@ -1,13 +1,17 @@
 {
   "duxt": {
     "consent": {
-      "banner": "Com o seu consentimento, este site usa {services}. Eles podem armazenar dados no seu navegador e receber dados sobre a sua visita. Você pode mudar sua escolha a qualquer momento em “{settings}”, no final da página.",
+      "banner": "Com o seu consentimento, este site usa serviços opcionais para as seguintes finalidades: {purposes}. Esses serviços podem armazenar dados no seu navegador e receber dados sobre a sua visita. Você pode mudar sua escolha a qualquer momento em “{settings}”, no final da página.",
       "dialog": "Escolha quais serviços podem ser carregados. Sua escolha fica salva apenas neste navegador.",
-      "save": "Salvar escolha",
+      "save": "Salvar seleção",
       "cookies": "Armazenado no seu navegador",
       "lifetime": {
         "session": "até você fechar o navegador",
         "unlimited": "até você apagar"
+      },
+      "choose": "Configurações",
+      "necessary": {
+        "details": "Este site memoriza neste navegador sua escolha de consentimento, o modo de cor, o idioma, o estado da barra lateral, as abas dos exemplos de código, as páginas visitadas recentemente e os avisos lidos. Por padrão, sua escolha de consentimento é válida por um ano. Algumas preferências usam cookies próprios para que o site possa aplicá-las ao carregar a página. Só este site usa esses dados."
       }
     }
   }

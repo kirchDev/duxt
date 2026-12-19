@@ -41,6 +41,10 @@ try {
         '../build/cli/content-pack'
       );
       return duxtContentPack(options);
+    },
+    async (options) => {
+      const { duxtPrerender } = await jiti.import('../build/cli/prerender');
+      await duxtPrerender(options);
     }
   );
 

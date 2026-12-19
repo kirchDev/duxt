@@ -37,25 +37,33 @@ import type { DuxtResolvedSource } from '../build/sources/sources-resolve';
  */
 const HOOK = 'duxt:search:records';
 
+/**
+ * Set on the build that only plans a split build. It stops before anything is
+ * rendered or bundled, so a listener would index a site that build never
+ * produces. The builds it plans emit the records.
+ */
+export const planningBuild = Symbol.for('duxt.planningBuild');
+
 export default function duxtSearchRecordsModule(_options: unknown, nuxt: Nuxt) {
-  nuxt.hook('build:done', () => emitDuxtSearchRecords(nuxt));
+  nuxt.hook('build:done', () => {
+    if ((nuxt as Nuxt & { [planningBuild]?: boolean })[planningBuild]) return;
+    return emitDuxtSearchRecords(nuxt);
+  });
 }
 
 /** Shared with the packer, which calls this only after publishing its bundle. */
 export async function emitDuxtSearchRecords(nuxt: Nuxt) {
   if (!listening(nuxt)) return;
 
-  // The manifest `modules/config.ts` already resolved, rather than a second
-  // pass of its own: resolving it means `git ls-remote` for every source that
-  // tracks a moving ref, and asking twice is both a second network round trip
-  // and a second chance for the two answers to differ.
-  const sources =
-    (
-      nuxt.options.appConfig.duxt as
-        | { resolvedSources?: DuxtResolvedSource[] }
-        | undefined
-    )?.resolvedSources ?? [];
-
+  // Read the manifest modules/config.ts already resolved to avoid fetching refs again.
+  const config = nuxt.options.appConfig.duxt as
+    | {
+        deployment?: 'docs' | 'landing';
+        resolvedSources?: DuxtResolvedSource[];
+      }
+    | undefined;
+  if (config?.deployment === 'landing') return;
+  const sources = config?.resolvedSources ?? [];
   if (!sources.length) return;
 
   const cached = readContentCache(

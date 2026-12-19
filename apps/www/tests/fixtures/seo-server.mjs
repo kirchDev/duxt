@@ -19,15 +19,15 @@ const pages = new Map(
     '/de-DE/wiki',
     '/de-DE/wiki/category/unpaged',
     '/de-DE/wiki/category/modes',
-    '/demo',
-    '/en-US/demo',
-    '/de-DE/demo',
-    '/demo/openapi',
-    '/de-DE/demo/openapi',
-    '/demo/v1.x/openapi',
-    '/demo/v1.x/openapi/shipments',
-    '/demo/v1.x/openapi/shipments/createshipment',
-    '/demo/v1.x/openapi/shipments/listshipments',
+    '/docs',
+    '/en-US/docs',
+    '/de-DE/docs',
+    '/openapi',
+    '/de-DE/openapi',
+    '/v1.x/openapi',
+    '/v1.x/openapi/shipments',
+    '/v1.x/openapi/shipments/createshipment',
+    '/v1.x/openapi/shipments/listshipments',
     // Editions (#198): three defaults and one older version.
     '/php/install',
     '/go/install',
@@ -38,16 +38,16 @@ const pages = new Map(
 
 function renderPage(route) {
   const fallback =
-    route === '/de-DE/demo' ||
-    route === '/de-DE/demo/openapi' ||
+    route === '/de-DE/docs' ||
+    route === '/de-DE/openapi' ||
     (route.startsWith('/de-DE/wiki') && !route.endsWith('/modes'));
   const noindex =
     route === '/does-not-exist' ||
-    route === '/demo/v1.x/openapi' ||
+    route === '/v1.x/openapi' ||
     route === '/go/v1/install' ||
     fallback;
-  const canonical = route.startsWith('/demo/v1.x/openapi/shipments')
-    ? '/demo/openapi'
+  const canonical = route.startsWith('/v1.x/openapi/shipments')
+    ? '/openapi'
     : route === '/go/v1/install'
       ? '/go/install'
       : route;

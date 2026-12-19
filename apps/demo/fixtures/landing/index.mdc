@@ -1,0 +1,38 @@
+---
+title: Harbour Docs
+layout: landing
+description: Guides and examples for the harbour crew.
+---
+
+::landing-hero
+---
+headline: Harbour Docs
+description: Guides and examples for the harbour crew.
+actions:
+  - label: Read the guide
+    to: /guide
+command: pnpm add @acme/harbour
+stats:
+  - value: '2'
+    label: public guides
+---
+::
+
+::landing-section{title="On board"}
+  :::landing-features
+  ---
+  features:
+    - title: Arrivals
+      description: Plan your first visit.
+      to: /guide
+  ---
+  :::
+::
+
+::landing-highlights{title="Ready to sail"}
+---
+items:
+  - title: Offline handbook
+    description: Keep a copy with your charts.
+---
+::

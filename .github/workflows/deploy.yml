@@ -1,8 +1,7 @@
 # yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
 
-# NOT A STUB. Workflows normally call a body in kirchDev/workflows;
-# there is no body for a Cloudflare deploy, so this one carries its own jobs. If
-# a second repo ever deploys a Nuxt site to Workers, this is what moves out.
+# This caller owns duxt.app's triggers, site checks and protected publication.
+# Its build graph and Cloudflare publication action are provided by duxt.
 #
 # AGENTS.md inventories the workflows carrying their own jobs. Each
 # states its reason in its header; `prerender-bench.yml` measures what the
@@ -21,6 +20,15 @@ on:
   # First run, a rotated token, or a redeploy after `infrastructure` has applied
   # the hostname — none of which is a commit.
   workflow_dispatch:
+    inputs:
+      measure:
+        description: Build and validate the selected ref, then run Wrangler without publishing
+        type: boolean
+        default: false
+      fresh:
+        description: Render every page for a measurement, even when output is cached
+        type: boolean
+        default: false
 
 # ON EVERY ORDINARY PUSH TO MAIN, AND FOR A PUBLISHED RELEASE. `apps/www/` reads
 # `docs/` off the CHECKOUT — `origin.ref` in its `app.config.ts` names the
@@ -49,16 +57,29 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
+  resolve:
+    name: Resolve www source
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
+    steps:
+      - id: source
+        env:
+          USE_SELECTED_SHA: ${{ inputs.measure || github.event_name == 'push' }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$USE_SELECTED_SHA" = true ]; then
+            sha=$GITHUB_SHA
+          else
+            sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          fi
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build www
-    runs-on: ubuntu-latest
-    # A BOUND, NOT A BUDGET. A green build takes well under an hour; one whose
-    # prerender stops making progress ran for four hours and more until it was
-    # cancelled by hand, and GitHub's own limit is six. Hitting this means the
-    # build is stuck, and the run's log says where.
-    timeout-minutes: 90
     # A release merge fires this workflow before its tags exist. The
     # published-release events fire it again once they are available, so only
     # those runs may build and publish the release commit. `chore: release` is
@@ -76,248 +97,21 @@ jobs:
     concurrency:
       group: deploy-www-build-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'main' }}
       cancel-in-progress: true
-    outputs:
-      # The publish job checks out `main` and unpacks an artefact; neither tells
-      # it how old the commit inside that artefact is. This is the only way the
-      # freshness row gets a start time.
-      committed-at: ${{ steps.source.outputs.committed-at }}
-      sha: ${{ steps.source.outputs.sha }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # WHAT PRODUCTION IS, RATHER THAN WHAT STARTED THE RUN. A push builds
-          # its own commit; everything else builds `main` as it stands now.
-          #
-          # A release event points at the tag, and building that would roll the
-          # site back whenever main has moved past it — the build exists to
-          # refresh `latest`, not to republish the tag. A `workflow_dispatch`
-          # points at whichever branch the dropdown was left on, and honouring
-          # that makes the Run button a two-click route from any branch into
-          # production.
-          ref: ${{ github.event_name == 'push' && github.sha || 'main' }}
-          # The layer reads git for "last updated" and the edit links. A shallow
-          # clone gives every page the same commit date.
-          fetch-depth: 0
-
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      # THE DOWNLOAD CACHE, NOT THE PARSE CACHE. Content clones every remote
-      # source into `apps/www/.data/content` and keys the directory by repository AND
-      # ref, so what a run downloads is a function of the RESOLVED source list —
-      # which is exactly what this command prints, `latest` already replaced by
-      # the tag it means. `contents.sqlite` lives in the same directory and is
-      # excluded by the `paths` it emits: it is the OUTPUT of the parse, so it
-      # follows the pages rather than the source list, and has a cache of its
-      # own with a rolling key further down.
-      #
-      # PUBLIC SOURCES ONLY, decided by the command rather than here. An Actions
-      # cache written on this branch is readable by every pull request against
-      # it, so a list holding an SSH or credential-bearing remote gets no key at
-      # all and both steps below skip.
-      #
-      # HERE, AND AS AN INPUT IN `ci.yml`, which is a stub: a reusable workflow
-      # runs in its own job with its own filesystem, so a restore beside the call
-      # could not reach it. The pull-request half is the body's
-      # `remote-source-cache-command`, which `ci.yml` passes this same command.
-      - name: Resolve the remote-source cache key
-        id: sources
-        run: node ./packages/duxt/bin/duxt-cache-key.mjs --root apps/www --github >> "$GITHUB_OUTPUT"
-
-      # NO `restore-keys`, deliberately. An exact key means a hit never re-saves,
-      # which is right for the tags this site pins — they cannot move, so one
-      # save serves every later run. A `branch:` source is the exception and
-      # keeps re-downloading, because Content compares the remote's hash on every
-      # build and re-clones a moved branch: no worse than today for that one
-      # entry, where the alternative — a key carrying the run id — would write a
-      # fresh copy of the whole directory on every single deploy.
-      - name: Restore the downloaded sources
-        if: steps.sources.outputs.cacheable == 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.sources.outputs.paths }}
-          key: ${{ steps.sources.outputs.key }}
-
-      # Read off the CHECKOUT, not off the event: a release run and a manual one
-      # both build `main` rather than the ref they were triggered from, so
-      # `github.sha` is the wrong commit for two of the three triggers.
-      - name: Record the source commit
-        id: source
-        run: |
-          {
-            echo "committed-at=$(git log -1 --format=%cI)"
-            echo "sha=$(git rev-parse HEAD)"
-          } >> "$GITHUB_OUTPUT"
-
-      # THE RENDERED IMAGES, NOT THE PAGES, and a different cache from the one
-      # above: that one holds what was DOWNLOADED, this one what was DRAWN.
-      # Every page of this site carries an OG image rendered through satori
-      # during the prerender crawl, and deploy #4 drew 1,053 of them in a
-      # 158-second pass, almost all redrawing something no commit had touched.
-      # nuxt-og-image can keep them and does nothing with that until the
-      # directory outlives the runner, which is what this is.
-      #
-      # A ROLLING KEY, where the sources cache uses an exact one. That one holds
-      # a function of the source list: pin the list and one save serves every
-      # later run. This holds a function of the PAGES, so a commit that adds one
-      # has something new to save, and an exact key would hit, never re-save,
-      # and freeze the cache at whatever the first build wrote.
-      #
-      # The key's namespace is the renderer VERSIONS, so a satori bump misses
-      # the restore instead of downloading images it is about to discard. What
-      # the command cannot see — the site's own renderer options, which live in
-      # a `nuxt.config.ts` that would claim a Nuxt process if a command loaded
-      # it — the BUILD sees, and empties the directory over. Two levels, and the
-      # one that decides whether an image may be served is the build's.
-      #
-      # `steps.source.outputs.sha` rather than `github.sha`, for the reason the
-      # step above exists: two of the three triggers build `main` rather than
-      # the ref they fired from.
-      - name: Resolve the OG image cache key
-        id: og
-        env:
-          SOURCE_SHA: ${{ steps.source.outputs.sha }}
-        run: |
-          node ./packages/duxt/bin/duxt-og-cache.mjs --root apps/www --run "$SOURCE_SHA" --github \
-            >> "$GITHUB_OUTPUT"
-
-      - name: Restore the rendered OG images
-        id: og-restore
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.og.outputs.path }}
-          key: ${{ steps.og.outputs.key }}
-          restore-keys: ${{ steps.og.outputs['restore-keys'] }}
-
-      # THE PARSE, KEPT. Content's parse cache turns a cold build's parse of
-      # every file — 12,232 of them, three to six minutes measured locally —
-      # into a checksum comparison of about thirty seconds. It used to be left
-      # out because a restored copy still held the rows of deleted pages, and
-      # duxt's own readers took them for live ones: their `redirectFrom` became
-      # rules, `duxt report` counted them and a content pack shipped them.
-      # `readContentCacheAt` now keeps only the rows Content's freshly rebuilt
-      # collection tables still hold, and Content itself reparses every file
-      # whose content, collection or Markdown configuration moved. A stale
-      # restore therefore costs a parse, never a page that does not exist.
-      #
-      # A ROLLING KEY, for the reason the OG images have one: what it holds
-      # follows the pages, so an exact key would freeze it at the first save.
-      # The lockfile is in the namespace so a Content upgrade starts empty
-      # instead of downloading rows its new database version discards. The
-      # glob takes the write-ahead log with the database, which is where the
-      # last pages of a build sit until a checkpoint moves them.
-      - name: Restore the Content parse cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: apps/www/.data/content/contents.sqlite*
-          key: content-parse-${{ hashFiles('pnpm-lock.yaml') }}-${{ steps.source.outputs.sha }}
-          restore-keys: content-parse-${{ hashFiles('pnpm-lock.yaml') }}-
-
-      # THE BUILD HAPPENS HERE, NOT AT CLOUDFLARE. No Pages git integration and
-      # no build on their side: the artefact is produced by this runner, with
-      # this lockfile and this Node, and wrangler only uploads it — one place
-      # builds, and it is the one whose logs we keep.
-      #
-      # TIMED, AND ITS LOG KEPT, because the step after it has nothing else to
-      # read. A render that ran out of time is a line in this output and nowhere
-      # else — no file is written, nothing fails — so the count only exists if
-      # the log does. `pipefail` because the log is teed: without it the step's
-      # status is `tee`'s, and a failed build reads as a green one.
-      - name: Build www for Workers
-        id: build
-        run: |
-          set -o pipefail
-          started=$(date +%s%3N)
-          # BEFORE the build rather than after it: a build that FAILED is
-          # exactly the one whose render count wants reporting, and the report
-          # is a function of this timestamp.
-          echo "started=$started" >> "$GITHUB_OUTPUT"
-          pnpm build:www 2>&1 | tee build.log
-          echo "ms=$(($(date +%s%3N) - started))" >> "$GITHUB_OUTPUT"
-
-      # AFTER THE BUILD, WHETHER OR NOT IT PASSED. What this counts — images in
-      # the output, entries the build wrote, renders that ran out of time — is
-      # exactly what a failed build needs reported, and the numbers are what
-      # makes the cache's worth readable off a run rather than asserted here.
-      #
-      # No `--upload-ms`: the upload is a job of its own now, on another runner,
-      # and the run already shows each job's duration. The option stays on the
-      # command for whoever runs both halves by hand.
-      - name: Report the OG image cache
-        id: og-report
-        if: always() && steps.build.outputs.started != ''
-        env:
-          SINCE: ${{ steps.build.outputs.started }}
-          BUILD_MS: ${{ steps.build.outputs.ms }}
-        run: |
-          report() {
-            node ./packages/duxt/bin/duxt-og-cache.mjs --root apps/www --report \
-              --since "$SINCE" --log build.log --build-ms "$BUILD_MS" "$@"
-          }
-          report | tee -a "$GITHUB_STEP_SUMMARY"
-          report --github >> "$GITHUB_OUTPUT"
-
-      # Asset validation can fail after Nitro has rendered the entire site.
-      # The image cache is keyed on the renderer and image inputs, so its work
-      # is still reusable even when that artifact cannot be published.
-      - name: Save the rendered OG images
-        if: >-
-          !cancelled()
-          && steps.og-restore.outputs.cache-hit != 'true'
-          && steps.og-report.outputs.rendered > 0
-          && hashFiles('apps/www/.output/nitro.json') != ''
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.og.outputs.path }}
-          key: ${{ steps.og.outputs.key }}
-
-      # A MISSING OG IMAGE FAILS NOTHING, which is why it needs saying out loud.
-      # A render that exceeds its budget is logged and dropped, the page ships
-      # without an image, and the build is green. This does not fail the deploy
-      # either — the site is still correct — it makes the count visible in the
-      # run's annotations instead of on line 9,000 of a log nobody opens.
-      - name: Flag the renders that ran out of time
-        if: always() && steps.og-report.outputs.complete == 'false'
-        env:
-          TIMEOUTS: ${{ steps.og-report.outputs.timeouts }}
-        run: |
-          echo "::warning::$TIMEOUTS OG image renders timed out; that many" \
-            "pages shipped with no image."
-
-      # The build/publication boundary, made literal. `.output` is the whole of
-      # what wrangler uploads: the module Worker and the prerendered assets
-      # beside it, exactly as `apps/www/wrangler.jsonc` names them.
-      #
-      # This round trip is the price of being able to cancel a build without
-      # risking an upload, and it is paid on every deploy. `retention-days: 1`
-      # keeps it from also being paid in storage — nothing reads this artefact
-      # after the publish job that follows it.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: www-output
-          path: apps/www/.output
-          retention-days: 1
-          # Nitro emits dotfiles into `.output/public` — `_headers`' neighbours,
-          # and whatever a module drops under `.well-known`. The action skips
-          # hidden files unless told otherwise, and a deploy missing one of them
-          # fails at the edge rather than here.
-          include-hidden-files: true
-          if-no-files-found: error
+    needs: resolve
+    uses: ./.github/workflows/duxt-build.yml
+    with:
+      sha: ${{ needs.resolve.outputs.sha }}
+      site: apps/www
+      max-parts: '12'
+      posthog-key: ${{ vars.POSTHOG_PROJECT_TOKEN }}
+      mermaid-browser: true
 
   publish:
     name: Publish www
-    # A cancelled or failed build never reaches here, which is what keeps an
-    # older artefact from going out behind a newer commit: if the newest build
-    # fails, production stays on the last published version rather than falling
-    # back to a stale one that happens to be sitting in a queue.
-    needs: build
+    # Give the demo its first chance to go live. The www publish command checks
+    # the live demo before it uploads the redirects.
+    needs: [resolve, build, publish-demo]
+    if: ${{ !cancelled() && !inputs.measure && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     # The upload and the warm-up take minutes. An upload that hangs holds the
     # publish group, and every newer build waits behind it.
@@ -335,37 +129,66 @@ jobs:
       group: deploy-www-publish
       cancel-in-progress: false
     steps:
+      - name: Record publication runner start
+        id: publish-start
+        run: echo "ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
+
       # wrangler, `apps/www/wrangler.jsonc` and the workspace it resolves from. The
       # site itself is not rebuilt here; it arrives as the artefact below, so
       # this checkout is the build's exact COMMIT rather than `main` resolved a
       # second time — `main` can move while the build runs, and wrangler would
       # then deploy one commit's artefact with another commit's configuration.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout-deploy-source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.build.outputs.sha }}
+          ref: ${{ (inputs.measure || github.event_name == 'push') && github.sha || 'refs/heads/main' }}
+          fetch-depth: ${{ (inputs.measure || github.event_name == 'push') && 1 || 0 }}
+          persist-credentials: false
 
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Select the pinned build commit
+        env:
+          BUILD_SHA: ${{ needs.resolve.outputs.sha }}
+        run: &select-deploy-source |
+          if [[ ! "$BUILD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo '::error::The build must have a full Git commit SHA.'
+            exit 1
+          fi
+          if [ "$BUILD_SHA" != "$(git rev-parse HEAD)" ]; then
+            # A release or redeploy can continue with its original main commit after main advances.
+            if ! git merge-base --is-ancestor "$BUILD_SHA" refs/remotes/origin/main; then
+              echo '::error::The build commit must match the checkout or be reachable from main.'
+              exit 1
+            fi
+            git checkout --detach "$BUILD_SHA"
+          fi
 
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - &setup-pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - &setup-node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 26
+          node-version-file: .nvmrc
           cache: pnpm
-
-      - name: Install dependencies
+      - &install-dependencies
+        name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          name: www-output
-          path: apps/www/.output
+          ref: ${{ github.sha }}
+          path: .duxt-integration
+          persist-credentials: false
+
+      - name: Verify the live demo
+        run: node apps/www/scripts/verify-demo.ts
 
       # The Cloudflare deploy token from the kirchDev-ci Bitwarden project. It
-      # needs `Workers Scripts: Edit` AND `D1: Edit`; the D1 half is newer than
-      # the token, so verify it is there before blaming the build.
+      # needs `Workers Scripts: Edit` to publish the artifact.
       #
       # No `Workers Routes: Edit`: the route is tofu's, not wrangler's — see the
       # header of `apps/www/wrangler.jsonc`.
-      - name: Fetch secrets from Bitwarden
+      - &cloudflare-token
+        name: Fetch secrets from Bitwarden
         uses: bitwarden/sm-action@1238aae8fc64b212641190a9227c8a734ab1a793 # v3.0.1
         with:
           access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
@@ -373,11 +196,14 @@ jobs:
           secrets: |
             1c906de8-7fb1-4d43-9996-b4810165cacf > CLOUDFLARE_API_TOKEN
 
-      # wrangler reads CLOUDFLARE_API_TOKEN from the env and uploads the Worker
-      # together with `.output/public`.
       - name: Publish to Cloudflare
         id: publish
-        run: pnpm publish:www
+        uses: ./.duxt-integration/packages/duxt/actions/deploy
+        with:
+          site: apps/www
+          sha: ${{ needs.resolve.outputs.sha }}
+          artifact: ${{ needs.build.outputs.artifact }}
+          archive-sha256: ${{ needs.build.outputs.archive-sha256 }}
 
       # Restores every collection now, one at a time, instead of leaving a
       # dozen at once to the first reader of a docs page. Reported, not gated:
@@ -385,17 +211,109 @@ jobs:
       # the Worker itself — see
       # `packages/duxt/server/plugins/content-restore-recovery.ts`.
       - name: Warm Content collections
+        id: warmup
         if: ${{ !cancelled() && steps.publish.outcome == 'success' }}
-        run: node apps/www/scripts/warm-content.ts https://duxt.app
+        run: |
+          started=$(date +%s%3N)
+          status=0
+          node apps/www/scripts/warm-content.ts https://duxt.app || status=$?
+          echo "ms=$(($(date +%s%3N) - started))" >> "$GITHUB_OUTPUT"
+          exit "$status"
 
-      # Freshness is REPORTED, NOT GATED — see the header of the script. The
-      # upload has already happened when this runs, so nothing it prints can
-      # fail the deploy, and there is no threshold for it to fail against.
       - name: Deployment summary
         if: ${{ !cancelled() && steps.publish.outcome == 'success' }}
+        continue-on-error: true
         env:
-          DEPLOY_SHA: ${{ needs.build.outputs.sha }}
+          DEPLOY_SHA: ${{ needs.resolve.outputs.sha }}
           DEPLOY_COMMITTED_AT: ${{ needs.build.outputs.committed-at }}
+          DEPLOY_PUBLISHED_AT: ${{ steps.publish.outputs.finished }}
+          DEPLOY_BUILD_STARTED_AT: ${{ needs.build.outputs.started-at }}
+          DEPLOY_RENDERING_AT: ${{ needs.build.outputs.rendering-at }}
+          DEPLOY_BUILD_MS: ${{ needs.build.outputs.build-ms }}
+          DEPLOY_ROUTES_MS: ${{ needs.build.outputs.routes-ms }}
+          DEPLOY_SEO_MS: ${{ needs.build.outputs.seo-ms }}
+          DEPLOY_PACK_MS: ${{ needs.build.outputs.pack-ms }}
+          DEPLOY_PACKED_AT: ${{ needs.build.outputs.packed-at }}
+          DEPLOY_SHIPPED_AT: ${{ needs.build.outputs.shipped-at }}
+          DEPLOY_PUBLISH_STARTED_AT: ${{ steps.publish-start.outputs.ms }}
+          DEPLOY_DOWNLOAD_STARTED_AT: ${{ steps.publish.outputs.download-started }}
+          DEPLOY_UNPACK_STARTED_AT: ${{ steps.publish.outputs.unpack-started }}
+          DEPLOY_UNPACK_MS: ${{ steps.publish.outputs.unpack-ms }}
+          DEPLOY_PUBLISH_MS: ${{ steps.publish.outputs.publish-ms }}
+          DEPLOY_WARMUP_MS: ${{ steps.warmup.outputs.ms }}
           DEPLOY_TRIGGER: ${{ github.event_name }}
           DEPLOY_WORKER: duxt-www
-        run: node apps/www/scripts/deploy-summary.ts >> "$GITHUB_STEP_SUMMARY"
+        run: node apps/www/scripts/deploy-summary.ts
+
+  build-demo:
+    name: Build demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    if: >-
+      ${{
+        !inputs.measure && (github.event_name != 'push'
+        || !startsWith(github.event.head_commit.message, 'chore(main): release')
+        && !startsWith(github.event.head_commit.message, 'chore: release'))
+      }}
+    concurrency:
+      group: deploy-demo-build-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'main' }}
+      cancel-in-progress: true
+    outputs:
+      sha: ${{ steps.source.outputs.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event_name == 'push' && github.sha || 'refs/heads/main' }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Record the source commit
+        id: source
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - *setup-pnpm
+      - *setup-node
+      - *install-dependencies
+
+      - name: Build demo for Workers
+        env:
+          DUXT_POSTHOG_KEY: ${{ vars.POSTHOG_PROJECT_TOKEN }}
+        run: pnpm --filter demo build:cf
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: demo-output
+          path: apps/demo/.output
+          retention-days: 1
+          include-hidden-files: true
+          if-no-files-found: error
+
+  publish-demo:
+    name: Publish demo
+    needs: build-demo
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: production
+    concurrency:
+      group: deploy-demo-publish
+      cancel-in-progress: false
+    steps:
+      - *checkout-deploy-source
+      - name: Select the pinned demo build commit
+        env:
+          BUILD_SHA: ${{ needs.build-demo.outputs.sha }}
+        run: *select-deploy-source
+      - *setup-pnpm
+      - *setup-node
+      - *install-dependencies
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: demo-output
+          path: apps/demo/.output
+
+      - *cloudflare-token
+
+      - name: Publish demo to Cloudflare
+        run: pnpm --filter demo publish:cf

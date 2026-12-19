@@ -175,6 +175,10 @@ export function useDuxtNavigation() {
     () =>
       `duxt-navigation-${baseCollection.value}-${collection.value}-${localePrefix.value}`,
     handler,
-    { watch: [collection, baseCollection] }
+    {
+      watch: [collection, baseCollection],
+      // The prerender's navigation comes from the same fixed collections.
+      ...(import.meta.prerender ? { dedupe: 'defer' } : {})
+    }
   );
 }

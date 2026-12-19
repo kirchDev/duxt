@@ -3,10 +3,13 @@ import { WIKI_DEMO_ROUTES } from './wiki-demo.ts';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
+import { JSDOM } from 'jsdom';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
 import { checkConsent } from './consent.ts';
+import { checkComparisonLayout } from './comparison-layout.ts';
+import { checkCopyPage } from './copy-page.ts';
 import { checkDecisionLog } from './decision-log.ts';
 import { checkDocsPageInfo } from './docs-page-info.ts';
 import { checkDocsStructure } from './docs-structure.ts';
@@ -20,6 +23,12 @@ const executablePath = browserPath();
 if (!executablePath) throw new Error(missingBrowser('check:interactive'));
 const origin = 'http://127.0.0.1:3137';
 const server = startBuiltServer({ port: 3137, origin });
+const demoOrigin = 'http://127.0.0.1:3141';
+const demoServer = startBuiltServer({
+  port: 3141,
+  origin: demoOrigin,
+  app: 'demo'
+});
 const devCi =
   process.env.GITHUB_ACTIONS === 'true' &&
   process.env.GITHUB_WORKFLOW === 'CI' &&
@@ -88,16 +97,39 @@ try {
   const address = api.address();
   assert.ok(address && typeof address !== 'string');
   const apiOrigin = `http://127.0.0.1:${address.port}`;
-  await Promise.all([server.ready(), docsServer?.ready()]);
-  await Promise.all([
-    navigation(browser),
-    documentation(browser, docsOrigin),
-    components(browser, apiOrigin),
-    checkPostHog(browser, origin),
-    checkConsent(browser, origin)
+  await Promise.all([server.ready(), docsServer?.ready(), demoServer.ready()]);
+  const activeBrowser = browser;
+  const groups = new Map([
+    ['navigation', () => navigation(activeBrowser)],
+    ['wiki', () => wikiNavigation(activeBrowser)],
+    ['documentation', () => documentation(activeBrowser, docsOrigin)],
+    ['components', () => components(activeBrowser, apiOrigin)],
+    [
+      'interface',
+      async () => {
+        await Promise.all([
+          checkDemoPayloads(),
+          checkPostHog(activeBrowser, origin),
+          checkConsent(activeBrowser, origin),
+          checkShortcutOverlay(activeBrowser, origin),
+          checkComparisonLayout(activeBrowser, origin),
+          checkLanding(activeBrowser),
+          checkLandingTabGroup(activeBrowser),
+          checkLandingShowcase(activeBrowser)
+        ]);
+      }
+    ]
   ]);
+  const part = process.env.CI_CHECK_PART;
+  if (part) {
+    const run = groups.get(part);
+    assert.ok(run, 'Unknown interactive part');
+    await run();
+  } else {
+    await Promise.all([...groups.values()].map((run) => run()));
+  }
 } catch (error) {
-  for (const builtServer of [server, docsServer]) {
+  for (const builtServer of [server, docsServer, demoServer]) {
     const stderr = builtServer?.stderr().trim();
     if (stderr) console.error(stderr.slice(-4000));
   }
@@ -106,13 +138,409 @@ try {
   try {
     await browser?.close();
   } finally {
-    await Promise.all([server.stop(), docsServer?.stop()]);
+    await Promise.all([server.stop(), docsServer?.stop(), demoServer.stop()]);
     api.closeAllConnections();
     await new Promise<void>((resolve) => api.close(() => resolve()));
   }
 }
 
-async function navigation(browser: Browser) {
+async function checkLandingShowcase(browser: Browser) {
+  const page = await browser.newPage();
+  try {
+    await page.goto(`${origin}/de-DE`);
+    await hydrated(page);
+    const strip = page.getByRole('region', { name: 'Mit duxt gebaut' });
+    assert.ok(
+      await strip.evaluate((gallery) => {
+        const features = document.getElementById('duxt-features');
+        if (!features) return false;
+        return Boolean(
+          features.compareDocumentPosition(gallery) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+        );
+      }),
+      'The gallery follows the feature grid in reading order'
+    );
+    const cards = strip.locator('a.showcase-site');
+    await cards.first().waitFor();
+    const shown = await cards.evaluateAll((links) =>
+      links.map((link) => ({
+        href: link.getAttribute('href'),
+        preview: link.querySelector('img')?.getAttribute('src'),
+        copy: link.textContent?.trim()
+      }))
+    );
+    assert.equal(shown.length, 4, 'The strip shows four published sites');
+    for (const [width, columns] of [
+      [390, 1],
+      [768, 2],
+      [1440, 4]
+    ] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      const firstRow = await cards.evaluateAll((links) => {
+        const tops = links.map((link) => link.getBoundingClientRect().top);
+        return tops.filter((top) => top === tops[0]).length;
+      });
+      assert.equal(firstRow, columns, `Showcase columns at ${width}px`);
+    }
+    assert.ok(
+      shown.every(({ preview }) => preview),
+      'Each site has a capture'
+    );
+
+    await strip.getByRole('link', { name: 'Zur Showcase-Übersicht' }).click();
+    await page.waitForURL(`${origin}/de-DE/showcase`);
+    const galleryCards = page.locator('a.showcase-site');
+    await galleryCards.nth(3).waitFor();
+    const newest = await galleryCards.evaluateAll((links) =>
+      links.slice(0, 4).map((link) => ({
+        href: link.getAttribute('href'),
+        preview: link.querySelector('img')?.getAttribute('src'),
+        copy: link.textContent?.trim()
+      }))
+    );
+    assert.deepEqual(
+      shown,
+      newest,
+      'The strip uses the newest gallery cards with their localized metadata'
+    );
+  } finally {
+    await page.close();
+  }
+}
+
+async function checkLanding(browser: Browser) {
+  for (const [width, expectedGap] of [
+    [1440, 128],
+    [412, 80]
+  ] as const) {
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    try {
+      const demoRequests: string[] = [];
+      await page.route('https://demo.duxt.page/**', async (route) => {
+        demoRequests.push(route.request().url());
+        await route.abort();
+      });
+      await page.goto(`${origin}/`);
+      await hydrated(page);
+      const gaps = await page
+        .locator('[data-duxt-landing]')
+        .evaluate((grid) => {
+          const footer = document.querySelector('#duxt-main + footer')!;
+          const sections = [...grid.children, footer].map((element) =>
+            element.getBoundingClientRect()
+          );
+          return sections
+            .slice(1)
+            .map((section, index) =>
+              Math.round(section.top - sections[index]!.bottom)
+            );
+        });
+      assert.deepEqual(
+        [...new Set(gaps)],
+        [expectedGap],
+        `One gap between landing sections and into the footer at ${width}px`
+      );
+      const preview = page.locator(
+        '[aria-labelledby="duxt-demo"] [data-duxt-window]'
+      );
+      await preview.scrollIntoViewIfNeeded();
+      await preview
+        .frameLocator('iframe[title="Guide"]')
+        .locator('main h1')
+        .waitFor();
+      assert.equal(await preview.locator('[role="tablist"]').count(), 0);
+      const setup = page.getByRole('region', {
+        name: 'One line, and the folder is a site'
+      });
+      const sources = page.getByRole('region', {
+        name: 'Several repositories, several versions, one list'
+      });
+      const deploy = page.getByRole('region', {
+        name: 'The same docs on a static host or a server'
+      });
+      const reference = page.getByRole('region', {
+        name: 'Reference from the artefacts you already ship'
+      });
+      const apiTitle = 'A client that sends the real request';
+      const api = page.getByRole('region', { name: apiTitle });
+      const samples = page.getByRole('heading', {
+        name: 'The same request, in your own language',
+        level: 3
+      });
+      const machine = page.getByRole('region', {
+        name: 'Written for the model reading it too'
+      });
+      const rows: { top: number; bottom: number }[] = [];
+      for (const [heading, desktopLayout] of [
+        [setup.getByRole('heading', { level: 2 }), 'prose left'],
+        [sources.getByRole('heading', { level: 2 }), 'prose right'],
+        [deploy.getByRole('heading', { level: 2 }), 'prose left'],
+        [reference.getByRole('heading', { level: 2 }), 'prose right'],
+        [api.getByRole('heading', { name: apiTitle, level: 2 }), 'prose left'],
+        [samples, 'prose right'],
+        [machine.getByRole('heading', { level: 2 }), 'prose left']
+      ] as const) {
+        const row = await heading.evaluate((element) => {
+          const grid = element.closest('[class~="lg:grid-cols-2"]')!;
+          const { top, bottom } = grid.getBoundingClientRect();
+          const [prose, demo] = [...grid.children].map((element) =>
+            element.getBoundingClientRect()
+          );
+          let layout: string | undefined;
+          if (prose!.right <= demo!.left) layout = 'prose left';
+          else if (demo!.right <= prose!.left) layout = 'prose right';
+          else if (prose!.bottom <= demo!.top) layout = 'prose above';
+          return {
+            layout,
+            top: top + window.scrollY,
+            bottom: bottom + window.scrollY,
+            title: element.textContent
+          };
+        });
+        assert.equal(
+          row.layout,
+          width < 1024 ? 'prose above' : desktopLayout,
+          `Unexpected column order for “${row.title}” at ${width}px`
+        );
+        rows.push(row);
+      }
+      assert.deepEqual(
+        rows
+          .slice(1)
+          .map(({ top }, index) => Math.round(top - rows[index]!.bottom)),
+        Array(6).fill(expectedGap),
+        `Showcase bands are in order with equal gaps at ${width}px`
+      );
+      await setup.getByRole('tab', { name: 'app/app.config.ts' }).click();
+      await setup
+        .getByRole('tabpanel')
+        .filter({ hasText: 'sources:' })
+        .waitFor();
+      await sources.getByText('app/app.config.ts', { exact: true }).waitFor();
+      assert.equal(
+        await sources.locator('[data-duxt-version-trigger]').count(),
+        0
+      );
+      await sources.getByRole('tab', { name: 'routes' }).click();
+      await sources
+        .getByRole('tabpanel')
+        .filter({ hasText: '/api/v1.4.0/guides/retries' })
+        .waitFor();
+
+      await reference.getByRole('tab', { name: 'list-widgets.bru' }).click();
+      await reference
+        .getByRole('tabpanel')
+        .filter({ hasText: 'List widgets' })
+        .waitFor();
+      assert.equal(
+        await api
+          .getByRole('link', { name: 'Open the echo reference' })
+          .getAttribute('href'),
+        'https://demo.duxt.page/openapi/demo/echoconsignment'
+      );
+      const echoUrl = `${origin}/api/landing/echo`;
+      const sample = api
+        .locator('[class~="lg:grid-cols-2"]')
+        .filter({ has: samples })
+        .getByRole('tabpanel')
+        .locator('pre');
+      await sample.waitFor();
+      assert.ok(
+        (await sample.innerText()).startsWith(`curl '${echoUrl}'`),
+        'The initial cURL sample uses the absolute echo URL before any edit'
+      );
+      const response = page.waitForResponse(
+        (response) => response.url() === echoUrl
+      );
+      await api.getByRole('button', { name: 'Send', exact: true }).click();
+      const echo = await response;
+      assert.equal(echo.status(), 201);
+      assert.equal((await echo.json()).reference, 'HB-1042');
+
+      await api.getByRole('textbox', { name: /reference/i }).fill('HB-2048');
+      await sample.filter({ hasText: 'HB-2048' }).waitFor();
+      await machine.scrollIntoViewIfNeeded();
+      await machine
+        .frameLocator('iframe[src="/llms.txt"]')
+        .locator('pre')
+        .filter({ hasText: '/getting-started/installation.md' })
+        .waitFor();
+      await machine
+        .locator('iframe + [aria-hidden="true"]')
+        .waitFor({ state: 'detached' });
+      const features = page.getByRole('region', {
+        name: 'What duxt brings to your docs'
+      });
+      await features.getByText('Features', { exact: true }).waitFor();
+      assert.equal(await features.getByRole('link').count(), 8);
+      assert.equal(
+        await features.getByRole('heading', { level: 3 }).count(),
+        8
+      );
+
+      assert.deepEqual(
+        demoRequests,
+        [],
+        'The landing page makes no demo-site requests'
+      );
+      assert.equal(await page.locator('#duxt-closing').count(), 0);
+      if (width < 1024) continue;
+
+      const hero = page.locator('section').filter({
+        has: page.getByRole('heading', { level: 1 })
+      });
+      const command = hero.getByRole('combobox', { name: 'Install with' });
+      await command.click();
+      await page.getByRole('option', { name: 'npm', exact: true }).click();
+      assert.equal(await command.innerText(), 'npm');
+      const start = await hero
+        .getByRole('link', { name: 'Get started' })
+        .getAttribute('href');
+      assert.match(start ?? '', /\/getting-started\/installation$/);
+
+      await page.goto(`${demoOrigin}/docs/v2.x/versions`);
+      await hydrated(page);
+      assert.equal(
+        await page
+          .locator('[data-duxt-version-trigger]')
+          .filter({ visible: true })
+          .getAttribute('aria-expanded'),
+        'false',
+        'The version menu starts closed outside the landing demo'
+      );
+    } finally {
+      await page.close();
+    }
+  }
+}
+
+async function checkLandingTabGroup(browser: Browser) {
+  const page = await browser.newPage({
+    viewport: { width: 1440, height: 900 }
+  });
+  try {
+    await page.goto(`${origin}/?fixture-landing=tabs`);
+    await hydrated(page);
+    const list = page.getByRole('tablist', { name: 'API showcase tabs' });
+    const tabs = list.getByRole('tab');
+    assert.deepEqual(await tabs.allInnerTexts(), [
+      'Reference fixture',
+      'Client fixture',
+      'Samples fixture',
+      'Machine fixture'
+    ]);
+    assert.equal(await tabs.first().getAttribute('aria-selected'), 'true');
+    const reference = page.getByRole('tabpanel', { name: 'Reference fixture' });
+    await reference
+      .locator('pre')
+      .filter({ hasText: 'openapi: 3.1.0' })
+      .waitFor();
+    await tabs.first().press('ArrowRight');
+    const client = page.getByRole('tabpanel', { name: 'Client fixture' });
+    await client.getByRole('textbox', { name: /reference/i }).fill('HB-2048');
+    assert.equal(await tabs.nth(1).getAttribute('aria-selected'), 'true');
+    await reference.waitFor({ state: 'hidden' });
+    await tabs.nth(1).press('ArrowRight');
+    const samples = page.getByRole('tabpanel', { name: 'Samples fixture' });
+    await samples.locator('pre').filter({ hasText: 'HB-2048' }).waitFor();
+    await client.waitFor({ state: 'hidden' });
+    const extra = await samples.evaluate(
+      (panel) =>
+        panel.closest('section[aria-labelledby]')!.getBoundingClientRect()
+          .bottom - panel.getBoundingClientRect().bottom
+    );
+    assert.ok(
+      Math.abs(extra) < 1,
+      'Only the active tab panel sets the group height'
+    );
+    await tabs.last().click();
+    const machine = page.getByRole('tabpanel', { name: 'Machine fixture' });
+    await machine
+      .getByRole('heading', { name: 'Machine fixture' })
+      .scrollIntoViewIfNeeded();
+    await machine.locator('iframe[src="/llms.txt"]').waitFor();
+    await samples.waitFor({ state: 'hidden' });
+  } finally {
+    await page.close();
+  }
+}
+
+async function demoDocument(route: string) {
+  const response = await fetch(`${demoOrigin}${route}`, {
+    signal: AbortSignal.timeout(30_000)
+  });
+  assert.ok(response.ok, `${route} returned HTTP ${response.status}`);
+  return JSDOM.fragment(await response.text());
+}
+
+async function checkDemoPayloads() {
+  const wiki = await demoDocument('/wiki/lumen-harbour');
+  const inlinePayload = wiki.querySelector('#__NUXT_DATA__')?.textContent;
+  assert.ok(inlinePayload, 'The rendered wiki payload is missing');
+  const wikiPayload = JSON.parse(inlinePayload) as unknown[];
+  const root = wikiPayload[0];
+  const payload = (
+    Array.isArray(root) ? wikiPayload[root[1] as number] : root
+  ) as { data: number };
+  const dataRef = wikiPayload[payload.data];
+  assert.ok(
+    Array.isArray(dataRef) && dataRef[0] === 'ShallowReactive',
+    'The rendered wiki payload lost its reactive data'
+  );
+  const data = wikiPayload[dataRef[1] as number] as Record<string, number>;
+  const navigation = wikiPayload[data['duxt-navigation-docs_wiki-docs_wiki-']!];
+  assert.ok(
+    Array.isArray(navigation) && navigation.length,
+    'The rendered wiki payload is missing its navigation'
+  );
+
+  for (const [route, expected] of [
+    ['/fr-FR/bruno/ping', 'Accept: application/json'],
+    ['/fr-FR/openapi/consignments/cancelconsignment', 'curl -X DELETE '],
+    ['/fr-FR/openapi/demo/echoconsignment', 'Content-Type: application/json']
+  ] as const) {
+    const document = await demoDocument(route);
+    const sample = document.querySelector(
+      'div.duxt-code-body.duxt-code-body-sm > pre'
+    )?.textContent;
+    assert.ok(
+      sample?.includes(expected),
+      `The rendered request sample for ${route} is incorrect`
+    );
+  }
+}
+
+async function checkShortcutOverlay(browser: Browser, origin: string) {
+  const context = await browser.newContext({ reducedMotion: 'reduce' });
+  try {
+    const page = await context.newPage();
+    await page.goto(`${origin}/getting-started/installation`);
+    await hydrated(page);
+    const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+    for (const width of [1440, 412]) {
+      await page.setViewportSize({ width, height: 860 });
+      await page.keyboard.press('?');
+      await dialog.waitFor();
+      assert.equal(
+        await dialog.getAttribute('data-vaul-drawer-direction'),
+        width === 412 ? 'bottom' : null,
+        `Keyboard shortcuts use the responsive overlay at ${width}px`
+      );
+      if (width === 1440)
+        assert.equal(await dialog.getAttribute('data-slot'), 'dialog-content');
+      await dialog
+        .getByText('Search the documentation', { exact: true })
+        .waitFor();
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'detached' });
+    }
+  } finally {
+    await context.close();
+  }
+}
+
+async function wikiNavigation(browser: Browser) {
   const page = await browser.newPage();
   await checkWikiFixtures(origin);
   for (const route of WIKI_ROUTES) {
@@ -200,11 +628,11 @@ async function navigation(browser: Browser) {
     }
   }
   for (const route of WIKI_DEMO_ROUTES) {
-    const response = await page.goto(`${origin}${route}`);
+    const response = await page.goto(`${demoOrigin}${route}`);
     assert.equal(response?.status(), 200, `${route}: demo page renders`);
     await hydrated(page);
     await page.locator('[data-wiki-article]').waitFor();
-    if (route === '/demo/wiki/lumen-harbour') {
+    if (route === '/wiki/lumen-harbour') {
       const contents = page.locator('[data-wiki-toc]');
       await contents.locator('summary').focus();
       await page.keyboard.press('Enter');
@@ -215,28 +643,23 @@ async function navigation(browser: Browser) {
       assert.equal(new URL(page.url()).hash, '#arrival');
     } else {
       await page
-        .locator('[data-wiki-category] a[href="/demo/wiki/crown-light"]')
+        .locator('[data-wiki-category] a[href="/wiki/crown-light"]')
         .click();
       await hydrated(page);
       await page.locator('[data-infobox]').waitFor();
-      assert.equal(new URL(page.url()).pathname, '/demo/wiki/crown-light');
+      assert.equal(new URL(page.url()).pathname, '/wiki/crown-light');
     }
   }
-  await page.goto(`${origin}/de-DE/demo/wiki`);
+  await page.goto(`${demoOrigin}/de-DE/wiki`);
   await hydrated(page);
   const harbour = page
-    .locator('main .typeset p a[href="/de-DE/demo/wiki/lumen-harbour"]')
+    .locator('main .typeset p a[href="/de-DE/wiki/lumen-harbour"]')
     .first();
-  assert.equal(
-    await harbour.getAttribute('href'),
-    '/de-DE/demo/wiki/lumen-harbour'
-  );
+  assert.equal(await harbour.getAttribute('href'), '/de-DE/wiki/lumen-harbour');
   await harbour.click();
-  await page.waitForURL(
-    (url) => url.pathname === '/de-DE/demo/wiki/lumen-harbour'
-  );
+  await page.waitForURL((url) => url.pathname === '/de-DE/wiki/lumen-harbour');
   await hydrated(page);
-  assert.equal(new URL(page.url()).pathname, '/de-DE/demo/wiki/lumen-harbour');
+  assert.equal(new URL(page.url()).pathname, '/de-DE/wiki/lumen-harbour');
   await page
     .getByRole('heading', { level: 1, name: 'Lumen Harbour', exact: true })
     .waitFor();
@@ -249,8 +672,12 @@ async function navigation(browser: Browser) {
   console.log(
     'Wiki demo: inline contents keyboard controls, category navigation and authored German link to visible English fallback passed.'
   );
-  // The German page can set the cookie that redirects the landing route.
-  await page.context().clearCookies({ name: 'duxt_locale' });
+  await page.close();
+}
+
+async function navigation(browser: Browser) {
+  // Start without the locale cookie set by the German wiki demo.
+  const page = await browser.newPage();
   // #222: on a 2,560 px window the landing page stops at 90rem = 1440px
   // although the docs span the window — header, bands and the preview frame
   // alike — and goes to the window's edges only with `duxt.landing.wide`,
@@ -260,7 +687,9 @@ async function navigation(browser: Browser) {
     await page.goto(`${origin}/${query}`);
     await hydrated(page);
     return page.evaluate(() => ({
-      mode: document.documentElement.dataset.duxtLanding,
+      mode: document
+        .querySelector('#duxt-main > [data-duxt-landing]')
+        ?.getAttribute('data-duxt-landing'),
       widest: Math.max(
         ...[
           ...document.querySelectorAll(
@@ -276,15 +705,16 @@ async function navigation(browser: Browser) {
     }));
   };
   const contained = await landingWidth('');
-  const featuresTitle = page.locator('h2#duxt-features');
-  assert.equal(
-    await featuresTitle.textContent(),
-    'What duxt brings to your docs'
-  );
-  assert.ok(
-    (await featuresTitle.boundingBox())!.height > 1,
-    'The configured features heading is visible above the cards'
-  );
+  const defaultGrid = page.getByRole('region', {
+    name: 'What duxt brings to your docs'
+  });
+  assert.equal(await defaultGrid.getByRole('heading', { level: 3 }).count(), 8);
+  await page
+    .getByRole('heading', {
+      name: 'The publishing system around your content',
+      exact: true
+    })
+    .waitFor();
   const firstBand = await page
     .getByRole('heading', {
       name: 'One line, and the folder is a site',
@@ -318,6 +748,11 @@ async function navigation(browser: Browser) {
     `the landing footer keeps the container width, rule included: ${JSON.stringify(contained)}`
   );
   const wide = await landingWidth('?fixture-landing=wide');
+  const featureGrid = page.getByRole('region', { name: 'Fixture features' });
+  await featureGrid
+    .getByRole('heading', { name: 'Fixture features' })
+    .waitFor();
+  await featureGrid.getByText('Fixture feature', { exact: true }).waitFor();
   assert.equal(wide.mode, 'wide');
   assert.ok(
     wide.widest > 2400,
@@ -385,7 +820,6 @@ async function navigation(browser: Browser) {
       .count();
   assert.equal(await versionPicker(), 0, 'No version picker on /releases');
   for (const [path, expected] of [
-    ['/demo/changelog', 0],
     ['/getting-started/installation', 1]
   ] as const) {
     await page.goto(`${origin}${path}`);
@@ -400,7 +834,7 @@ async function navigation(browser: Browser) {
   console.log(
     'Version picker: hidden on the releases and the changelog, kept on versioned docs.'
   );
-  await checkHeaderVersion(browser, origin);
+  await checkHeaderVersion(browser, origin, demoOrigin);
   // The navbar and the landing page are ahead of the release: a page it does
   // not have yet opens in an upcoming edition instead of a 404.
   await checkPendingLiveWindow(browser);
@@ -428,23 +862,6 @@ async function navigation(browser: Browser) {
     `Site links: ${siteLinks.length} on the landing page open, unreleased pages included.`
   );
   await checkDecisionLog(page, origin);
-  // Every page template under /demo says the demo is being rebuilt (#232), and
-  // nothing outside it does.
-  for (const [path, expected] of [
-    ['/demo', 1],
-    ['/de-DE/demo/openapi', 1],
-    ['/demo/changelog', 1],
-    ['/demo/wiki', 1],
-    ['/getting-started/installation', 0]
-  ] as const) {
-    const html = await (await fetch(`${origin}${path}`)).text();
-    assert.equal(
-      html.match(/<[a-z]+[^>]* data-demo-notice/g)?.length ?? 0,
-      expected,
-      `${path} ${expected ? 'has' : 'has no'} demo notice`
-    );
-  }
-  console.log('Demo notice: on every kind of demo page, nowhere else.');
   // The links `duxt.legal` names carry the layer's label in every language.
   for (const [path, label] of [
     ['/getting-started/installation', 'Legal notice'],
@@ -460,56 +877,44 @@ async function navigation(browser: Browser) {
     );
   }
   console.log('Legal links: labelled by the layer in the reader language.');
-  // #220: the changelog is built once, and the URLs its per-version copies
-  // had answer with a 301 — the same release, or the overview where the
-  // changelog has no such page — keeping the reader's locale.
-  await page.goto(`${origin}/demo/changelog`);
-  await hydrated(page);
-  const release = await page
-    .locator('main a[href^="/demo/changelog/"]')
-    .first()
-    .getAttribute('href');
-  assert.ok(release, 'The demo changelog lists a release page');
-  const moved = async (from: string) => {
-    const response = await fetch(`${origin}${from}`, { redirect: 'manual' });
-    return [response.status, response.headers.get('location')];
-  };
-  const releaseSlug = release.slice('/demo/changelog'.length);
-  for (const [from, to] of [
-    ['/demo/v2.x/changelog', '/demo/changelog'],
-    [`/demo/v1.x/changelog${releaseSlug}`, release],
-    ['/demo/main/changelog/no-such-release', '/demo/changelog'],
-    [`/de-DE/demo/v2.x/changelog${releaseSlug}`, `/de-DE${release}`],
-    ['/demo/v2.x/changelog-flat', '/demo/changelog-flat'],
-    ['/main/releases', '/releases'],
-    // The whole query, a nested `?` included (review of #220, round 4).
+  await page.goto(`${demoOrigin}/changelog`);
+  assert.equal(
+    await page.getByRole('main').locator('[data-duxt-version-trigger]').count(),
+    0
+  );
+  for (const [from, to, status] of [
+    ['/demo/v2.x/changelog', '/changelog', 301],
+    ['/de-DE/demo/v1.x/changelog/v0.5.0', '/de-DE/changelog/v0.5.0', 301],
+    ['/demo/main/changelog/no-such-release', '/changelog', 301],
+    ['/demo/v2.x/changelog-flat', '/changelog-flat', 301],
     [
       '/demo/v2.x/changelog?return=/guide?tab=go&src=legacy',
-      '/demo/changelog?return=/guide?tab=go&src=legacy'
-    ]
-  ]) {
-    assert.deepEqual(await moved(from!), [301, to], `${from} moves to ${to}`);
+      '/changelog?return=/guide?tab=go&src=legacy',
+      301
+    ],
+    ['/demo/v2.x', '/docs/v2.x', 301],
+    ['/demo/v2.x/changelog/feed.json', '/v2.x/changelog/feed.json', 301],
+    ['/demo/echo/items?probe=redirect', '/echo/items?probe=redirect', 308]
+  ] as const) {
+    const response = await fetch(origin + from, {
+      redirect: 'manual',
+      method: status === 308 ? 'POST' : 'GET'
+    });
+    assert.equal(response.status, status, from);
+    assert.equal(
+      response.headers.get('location'),
+      `https://demo.duxt.page${to}`,
+      from
+    );
   }
-  assert.equal(
-    (await fetch(`${origin}/demo/v2.x`, { redirect: 'manual' })).status,
-    200,
-    'The versioned docs beside the retired changelog still serve'
-  );
-  // A live handler under a retired prefix keeps answering (review of #220,
-  // round 2), between the overview and the releases that redirect.
-  const feed = await fetch(`${origin}/demo/v2.x/changelog/feed.json`, {
+  const feed = await fetch(`${demoOrigin}/v2.x/changelog/feed.json`, {
     redirect: 'manual'
   });
-  assert.equal(
-    feed.status,
-    200,
-    'The live handler under the retired changelog prefix still answers'
-  );
-  assert.match(await feed.text(), /retired changelog prefix/);
-  console.log(
-    'Retired changelog URLs: the overview, a release, a missing release and a locale move with a 301; a live handler under them still answers.'
-  );
-  await page.setViewportSize({ width: 1280, height: 800 });
+  assert.equal(feed.status, 200);
+  assert.deepEqual(await feed.json(), {
+    fixture: 'live handler under a retired changelog prefix'
+  });
+
   await page.goto(`${origin}/getting-started/installation`);
   await hydrated(page);
   await page.locator('[data-duxt-sidebar-head] button:has(kbd)').waitFor();
@@ -627,11 +1032,11 @@ async function navigation(browser: Browser) {
   // Deeper levels live in the demo's nested-folder area: the documentation
   // keeps one level below each section, so this fixture is where a folder
   // below a group is drawn at all.
-  await page.goto(`${origin}/demo/nesting/harbour/arrival`);
+  await page.goto(`${demoOrigin}/docs/nesting/harbour/arrival`);
   await hydrated(page);
-  const nest = group('/demo');
-  // By the title alone: Harbour carries a `since` badge (`since-badges.ts`),
-  // which is part of its accessible name.
+  const nest = group('/docs');
+  // Match the title prefix: Harbour's `since` marker contributes its version
+  // to the accessible name (`since-badges.ts`).
   const folderButton = (name: string) =>
     nest.getByRole('button', { name: new RegExp(`^${name}\\b`) });
   const folderStates = ([a, b]: [string, string]) =>
@@ -640,15 +1045,16 @@ async function navigation(browser: Browser) {
         const state = (name: string) =>
           [
             ...document.querySelectorAll(
-              '[data-duxt-sidebar-group="/demo"] [data-duxt-navigation-folder] > [data-state] > button'
+              '[data-duxt-sidebar-group="/docs"] [data-duxt-navigation-folder] > [data-state] > button'
             )
           ]
-            .find(
-              (button) =>
-                button
-                  .querySelector('[data-duxt-navigation-title]')
-                  ?.textContent?.trim() === name
-            )
+            .find((button) => {
+              const title = button
+                .querySelector('[data-duxt-navigation-title]')
+                ?.cloneNode(true) as Element | undefined;
+              title?.querySelector('[data-duxt-since]')?.remove();
+              return title?.textContent?.trim() === name;
+            })
             ?.getAttribute('data-state');
         return state(open!) === 'open' && state(shut!) === 'closed';
       },
@@ -673,10 +1079,10 @@ async function navigation(browser: Browser) {
     const primary = getComputedStyle(probe).color;
     probe.remove();
     const heading = sidebar.querySelector(
-      '[data-duxt-sidebar-group="/demo"] > [data-state] > button'
+      '[data-duxt-sidebar-group="/docs"] > [data-state] > button'
     );
     const folder = sidebar.querySelector(
-      '[data-duxt-sidebar-group="/demo"] [data-duxt-navigation-folder] > [data-state] > button'
+      '[data-duxt-sidebar-group="/docs"] [data-duxt-navigation-folder] > [data-state] > button'
     );
     const lines: string[] = [];
     for (
@@ -731,10 +1137,59 @@ async function navigation(browser: Browser) {
   assert.match(foot.text ?? '', /duxt v\d/, 'The sidebar names the layer');
   assert.ok(foot.below, 'The version sits below the tree, outside its scroll');
   assert.ok(!foot.footer, 'The footer leaves the version to the sidebar');
+  // The folder fixture keeps a badged and a plain page visible across selection.
+  const sidebar = page.locator('[data-duxt-sidebar]:visible');
+  // Some system fonts draw weights 400 and 500 with the same face.
+  await page.addStyleTag({
+    content: '[data-duxt-sidebar] { --font-weight-medium: 700; }'
+  });
+  const moorings = sidebar.locator('a[href="/docs/nesting/harbour/moorings"]');
+  const arrival = sidebar.locator('a[href="/docs/nesting/harbour/arrival"]');
+  const mooringsTitle = moorings.locator('[data-duxt-navigation-title]');
+  const arrivalTitle = arrival.locator('[data-duxt-navigation-title]');
+  const newBadge = mooringsTitle.locator('[data-duxt-since]');
+  const geometry = async () => {
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
+    const mooringsBox = await mooringsTitle.boundingBox();
+    const arrivalBox = await arrivalTitle.boundingBox();
+    const badgeBox = await newBadge.boundingBox();
+    assert.ok(
+      mooringsBox && arrivalBox && badgeBox,
+      'both titles and the New badge are visible'
+    );
+    return {
+      mooringsWidth: mooringsBox.width,
+      arrivalWidth: arrivalBox.width,
+      // Measure within the label so a viewport offset affects neither state.
+      badgeX: badgeBox.x - mooringsBox.x
+    };
+  };
+  await arrival.and(page.locator('[aria-current="page"]')).waitFor();
+  const before = await geometry();
+  await moorings.hover();
+  const hovered = await geometry();
+  await moorings.click();
+  await moorings.and(page.locator('[aria-current="page"]')).waitFor();
+  await page.mouse.move(0, 0);
+  const selected = await geometry();
+  for (const [state, after] of [
+    ['hover', hovered],
+    ['selection', selected]
+  ] as const) {
+    for (const metric of ['mooringsWidth', 'arrivalWidth', 'badgeX'] as const) {
+      assert.ok(
+        Math.abs(before[metric] - after[metric]) <= 0.5,
+        `Sidebar ${metric} shifted on ${state} (${before[metric]}px → ${after[metric]}px)`
+      );
+    }
+  }
+
   // #239, review round 1: the API reference's layout draws the same sidebar
   // and must tell the footer so; below `lg`, where no column is drawn, the
   // footer keeps the version.
-  await page.goto(`${origin}/demo/openapi/demo/echoconsignment`);
+  await page.goto(`${demoOrigin}/openapi/demo/echoconsignment`);
   await hydrated(page);
   await page.locator('[data-duxt-sidebar-foot]').waitFor();
   assert.deepEqual(
@@ -752,67 +1207,32 @@ async function navigation(browser: Browser) {
   console.log(
     'Sidebar (#239): sections fold as an accordion, one folder open per level below them, the current page lights its segment on the line, and the version sits at the foot.'
   );
-  // #219: the demo's row repeats its pages in menus, and its areas live in
-  // collections beside the overview's tree. Each place is one group, and every
-  // area is reachable — as a group heading that is a link.
-  await page.goto(`${origin}/demo`);
+  await page.goto(`${demoOrigin}/`);
   await hydrated(page);
-  await group('/demo').waitFor();
-  const demoGroups = await page
-    .locator('[data-duxt-sidebar-group]')
-    .evaluateAll((items) =>
-      items.map((item) => item.getAttribute('data-duxt-sidebar-group'))
-    );
-  assert.deepEqual(
-    demoGroups.filter((to, index) => demoGroups.indexOf(to) !== index),
-    [],
-    `The demo sidebar lists each group once: ${demoGroups.join(', ')}`
-  );
-  // The row's own order, its pages under the overview rather than beside it.
-  // The nested menu's endpoint stays an entry of its own: the OpenAPI group is
-  // only a link and draws nothing below it.
-  assert.deepEqual(
-    demoGroups,
-    [
-      '/demo',
-      '/demo/openapi',
-      '/demo/bruno',
-      '/demo/wiki',
-      '/demo/changelog',
-      '/demo/terraform',
-      '/demo/openapi/demo/echoconsignment'
-    ],
-    'The demo sidebar is the area row, each entry once'
-  );
+  const header = page.locator('header').first();
   for (const area of [
-    '/demo/openapi',
-    '/demo/bruno',
-    '/demo/changelog',
-    '/demo/terraform'
+    '/docs',
+    '/openapi',
+    '/bruno',
+    '/wiki',
+    '/changelog',
+    '/terraform',
+    '/showcase'
   ]) {
-    assert.equal(
-      await group(area).locator(`a[href="${area}"]`).count(),
-      1,
-      `The demo sidebar links ${area}`
-    );
+    await header.locator(`a[href="${area}"]`).first().waitFor();
   }
-  // On a generated section's own pages the area row is the same, and the
-  // section being read is an open group, not folded into the overview.
-  for (const area of ['/demo/openapi', '/demo/bruno']) {
-    await page.goto(`${origin}${area}`);
+  await header.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByText('Nested menu', { exact: true }).first().waitFor();
+  for (const area of ['/openapi', '/bruno']) {
+    await page.goto(demoOrigin + area);
     await hydrated(page);
-    await group('/demo').waitFor();
-    assert.ok(
-      await group(area)
-        .getByRole('button', { name: 'Consignments' })
-        .first()
-        .isVisible(),
-      `The sidebar on ${area} lists its folders`
-    );
+    await group(area)
+      .getByRole('button', { name: 'Consignments' })
+      .first()
+      .waitFor();
   }
-  await page.goto(`${origin}/demo`);
+  await page.goto(`${demoOrigin}/docs`);
   await hydrated(page);
-  await group('/demo').waitFor();
   // #219: the sidebar stays below the header however far the page scrolls —
   // the footer sits in the content column beside it, so nothing reaches under
   // the sticky column to push it up at the end of a short page.
@@ -1029,20 +1449,22 @@ async function navigation(browser: Browser) {
 async function checkPendingLiveWindow(browser: Browser) {
   const page = await browser.newPage();
   const release = Promise.withResolvers<void>();
+  const guide = '/en-US/getting-started/installation';
   try {
-    await page.route('**/getting-started/installation', async (route) => {
+    await page.route(`${origin}${guide}`, async (route) => {
       await release.promise;
       await route.continue();
     });
     await page.clock.install();
-    await page.goto(`${origin}/`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${origin}/en-US`, { waitUntil: 'domcontentloaded' });
     await hydrated(page);
     const preview = page.locator('[data-duxt-window]').first();
     await preview.scrollIntoViewIfNeeded();
     const iframe = preview.locator('iframe');
     await iframe.waitFor({ state: 'attached' });
     const previewPath = await iframe.getAttribute('src');
-    assert.ok(previewPath?.endsWith('/getting-started/installation'));
+    assert.equal(previewPath, guide);
+    assert.ok((await preview.innerText()).includes(guide));
     assert.equal(
       await iframe.evaluate(
         (frame: HTMLIFrameElement) => frame.contentWindow?.location.href
@@ -1068,16 +1490,39 @@ async function components(browser: Browser, apiOrigin: string) {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 800 }
   });
-  await page.goto(`${origin}/demo/diagrams`);
-  await hydrated(page);
-  await page.waitForFunction(
-    () =>
-      document.querySelectorAll('[data-diagram-demo] svg[id^="duxt-mermaid-"]')
-        .length === 3
+  const response = await page.goto(`${demoOrigin}/docs/diagrams`);
+  assert.ok(
+    response && response.ok(),
+    'The diagram fixture must respond successfully'
   );
-  const ids = await page
-    .locator('[data-diagram-demo] svg[id^="duxt-mermaid-"]')
-    .evaluateAll((nodes) => nodes.map((node) => node.id));
+  const ssr = new JSDOM(await response.text());
+  const built = ssr.window.document.querySelectorAll('[data-mermaid-built]');
+  assert.equal(
+    built.length,
+    2,
+    'The fence and MDC block must render in the HTML response'
+  );
+  for (const [index, label] of ['CUSTOMER_ACCOUNT', 'Right'].entries()) {
+    for (const theme of ['light', 'dark']) {
+      const svg = built[index]!.querySelector(
+        `[data-mermaid-theme="${theme}"] svg`
+      );
+      assert.ok(
+        svg?.textContent?.includes(label),
+        `SSR Mermaid SVG missing ${label} in ${theme} mode`
+      );
+    }
+  }
+  ssr.window.close();
+  await hydrated(page);
+  const inline = page
+    .locator('[data-duxt-mermaid] svg[aria-roledescription]')
+    .filter({ visible: true });
+  await page
+    .locator('[data-reactive-diagram] svg[aria-roledescription]')
+    .waitFor();
+  const ids = await inline.evaluateAll((nodes) => nodes.map((node) => node.id));
+  assert.equal(ids.length, 3);
   assert.equal(new Set(ids).size, 3);
   await checkMermaidWidths(page);
   await checkMermaidViewer(page);
@@ -1095,9 +1540,13 @@ async function components(browser: Browser, apiOrigin: string) {
   assert.equal(await diagram.locator('svg .katex-error').count(), 0);
   assert.match((await diagram.locator('svg .katex').textContent()) ?? '', /x/);
   await page.locator('#diagram-source').fill('invalid diagram syntax');
-  await diagram.locator('div.whitespace-pre').waitFor({ state: 'visible' });
-  assert.equal(await diagram.locator('svg').count(), 0);
-  assert.match((await diagram.textContent()) ?? '', /invalid diagram syntax/);
+  const disclosure = diagram.locator('summary');
+  await disclosure.waitFor();
+  await disclosure.click();
+  const authored = diagram.locator('details .whitespace-pre');
+  await authored.waitFor();
+  assert.equal(await diagram.locator('svg[aria-roledescription]').count(), 0);
+  assert.match((await authored.textContent()) ?? '', /invalid diagram syntax/);
   console.log(
     'Mermaid: multiple instances, the viewer, reactive source, overlapping themes, mathematical labels and authored error fallback passed.'
   );
@@ -1134,7 +1583,7 @@ async function components(browser: Browser, apiOrigin: string) {
     if (/hydration/i.test(message.text())) hydrationErrors.push(message.text());
   };
   page.on('console', onConsole);
-  await page.goto(`${origin}/demo/synced-tabs`);
+  await page.goto(`${demoOrigin}/docs/synced-tabs`);
   await hydrated(page);
   assert.equal(await synced.count(), 4, 'four groups synced on os');
   assert.deepEqual(await showing(synced.nth(0)), ['macOS', 'macOS']);
@@ -1262,7 +1711,7 @@ async function components(browser: Browser, apiOrigin: string) {
   // The first paint, with the app held back: only the server's markup and the
   // boot script run, so the remembered tab here is not Vue's doing.
   await page.route('**/_nuxt/**', (route) => route.abort());
-  await page.goto(`${origin}/demo/synced-tabs`, { waitUntil: 'load' });
+  await page.goto(`${demoOrigin}/docs/synced-tabs`, { waitUntil: 'load' });
   assert.deepEqual(
     await showing(synced.nth(1)),
     ['Windows', 'Windows'],
@@ -1294,7 +1743,7 @@ async function components(browser: Browser, apiOrigin: string) {
       'a reload keeps the choice'
     );
   assert.deepEqual(await showing(unsynced.first()), ['macOS', 'macOS']);
-  await page.goto(`${origin}/demo/v2.x/synced-tabs`);
+  await page.goto(`${demoOrigin}/docs/v2.x/synced-tabs`);
   await hydrated(page);
   assert.deepEqual(
     await showing(synced.nth(1)),
@@ -1323,7 +1772,7 @@ async function components(browser: Browser, apiOrigin: string) {
    * visibility (review of #202, round 2).
    */
   async function stagedFirstPaint() {
-    const html = await (await fetch(`${origin}/demo/synced-tabs`)).text();
+    const html = await (await fetch(`${demoOrigin}/docs/synced-tabs`)).text();
     let at = -1;
     for (let found = 0; found < 2; found++)
       at = html.indexOf('data-duxt-sync="os"', at + 1);
@@ -1340,7 +1789,7 @@ async function components(browser: Browser, apiOrigin: string) {
     let release = () => {};
     const released = new Promise<void>((resolve) => (release = resolve));
     const staged = createServer(async (request, response) => {
-      if (request.url !== '/demo/synced-tabs') {
+      if (request.url !== '/docs/synced-tabs') {
         response.statusCode = 404;
         response.end('<!doctype html><title>blank</title>');
         return;
@@ -1367,7 +1816,7 @@ async function components(browser: Browser, apiOrigin: string) {
         stored
       );
       await page.route(`${stagedOrigin}/_nuxt/**`, (route) => route.abort());
-      await page.goto(`${stagedOrigin}/demo/synced-tabs`, {
+      await page.goto(`${stagedOrigin}/docs/synced-tabs`, {
         waitUntil: 'commit'
       });
       await synced.nth(1).waitFor({ state: 'attached' });
@@ -1429,11 +1878,11 @@ async function components(browser: Browser, apiOrigin: string) {
       staged.closeAllConnections();
       await new Promise<void>((resolve) => staged.close(() => resolve()));
     }
-    await page.goto(`${origin}/demo/synced-tabs`);
+    await page.goto(`${demoOrigin}/docs/synced-tabs`);
   }
 
   async function requestPage(path: string) {
-    await page.goto(`${origin}${path}`);
+    await page.goto(`${demoOrigin}${path}`);
     await hydrated(page);
     // The specification's servers remain unchanged; this test redirects only
     // this page's fetch to a local CORS server with observable stream closure.
@@ -1448,7 +1897,7 @@ async function components(browser: Browser, apiOrigin: string) {
               : input.url,
           window.location.href
         );
-        return url.pathname.includes('/demo/echo') ||
+        return url.pathname.includes('/echo') ||
           url.hostname === 'api.example.org'
           ? original(apiOrigin, init)
           : original(input, init);
@@ -1460,7 +1909,7 @@ async function components(browser: Browser, apiOrigin: string) {
       await credentials.first().fill('ephemeral-test-token');
     return form;
   }
-  let form = await requestPage('/demo/openapi/demo/echoconsignment');
+  let form = await requestPage('/openapi/demo/echoconsignment');
   await form.getByRole('button', { name: 'Send', exact: true }).click();
   await page
     .getByRole('status')
@@ -1506,7 +1955,7 @@ async function components(browser: Browser, apiOrigin: string) {
     'OpenAPI: bounded response, cancellation, timeout and navigation cleanup passed.'
   );
   mode = 'large';
-  form = await requestPage('/demo/bruno/ping');
+  form = await requestPage('/bruno/ping');
   await form.getByRole('button', { name: 'Send', exact: true }).click();
   await page
     .getByRole('status')
@@ -1517,15 +1966,15 @@ async function components(browser: Browser, apiOrigin: string) {
   );
 
   // Below `xl` the client is a drawer (#197): it opens, sends a real request
-  // to `/demo/echo` on this origin, closes, and closing aborts what it sent.
+  // to `/echo` on this origin, closes, and closing aborts what it sent.
   const phone = await browser.newPage({
     viewport: { width: 412, height: 900 }
   });
   try {
     // The Bruno demo, because its `tryIt.baseUrl` is `/`: the one page kind
-    // here whose requests really go to this origin's `/demo/echo`.
-    const operation = '/demo/bruno/ping';
-    await phone.goto(`${origin}${operation}`);
+    // here whose requests really go to this origin's `/echo`.
+    const operation = '/bruno/ping';
+    await phone.goto(`${demoOrigin}${operation}`);
     await hydrated(phone);
     const drawer = phone.locator('[data-duxt-try-it-drawer]');
     const openDrawer = async () => {
@@ -1540,14 +1989,14 @@ async function components(browser: Browser, apiOrigin: string) {
     };
     await openDrawer();
     const echoed = phone.waitForResponse((response) =>
-      new URL(response.url()).pathname.startsWith('/demo/echo')
+      new URL(response.url()).pathname.startsWith('/echo')
     );
     await drawer.getByRole('button', { name: 'Send', exact: true }).click();
     const echo = await echoed;
     assert.equal(
       new URL(echo.url()).origin,
-      origin,
-      'The drawer sends to /demo/echo on its own origin'
+      demoOrigin,
+      'The drawer sends to /echo on its own origin'
     );
     await drawer
       .getByRole('tab', { name: 'Response', selected: true })
@@ -1569,7 +2018,7 @@ async function components(browser: Browser, apiOrigin: string) {
               ? input.href
               : input.url,
           window.location.href
-        ).pathname.includes('/demo/echo')
+        ).pathname.includes('/echo')
           ? original(apiOrigin, init)
           : original(input, init);
     }, apiOrigin);
@@ -1646,7 +2095,7 @@ async function components(browser: Browser, apiOrigin: string) {
     await phone.close();
   }
   console.log(
-    'Try-it drawer: opens, sends to /demo/echo, closes, and closing or widening aborts.'
+    'Try-it drawer: opens, sends to /echo, closes, and closing or widening aborts.'
   );
 
   await checkEditionStartSidebar(page);
@@ -1754,13 +2203,29 @@ async function documentation(browser: Browser, origin: string) {
     viewport: { width: 1280, height: 800 }
   });
   try {
+    const route = '/checkout/writing/components';
+    const response = await fetch(origin + route, {
+      signal: AbortSignal.timeout(30_000)
+    });
+    assert.ok(response.ok, `${route} returned HTTP ${response.status}`);
+    const document = JSDOM.fragment(await response.text());
+    for (const theme of ['light', 'dark']) {
+      const svg = document.querySelector(
+        `article [data-mermaid-built] [data-mermaid-theme="${theme}"] svg`
+      );
+      assert.ok(
+        svg?.textContent?.includes('resolveSources'),
+        `SSR Mermaid SVG missing on ${route} in ${theme} mode`
+      );
+    }
     await checkArchivedDemoLinks(page, origin);
     await checkSectionRedirects(page, origin);
     await checkDocsStructure(page, origin);
-    await checkReleasePages(page, origin);
-    await checkSinceBadges(page, origin);
+    await checkReleasePages(page, origin, demoOrigin);
+    await checkSinceBadges(page, demoOrigin);
+    await checkCopyPage(page, demoOrigin);
     await page.setViewportSize({ width: 2048, height: 900 });
-    await checkDocsPageInfo(page, origin);
+    await checkDocsPageInfo(page, demoOrigin);
   } finally {
     await page.close();
   }
@@ -1783,7 +2248,10 @@ async function checkArchivedDemoLinks(page: Page, origin: string) {
       .getByRole('link', { name: label, exact: true });
     assert.equal(await link.getAttribute('href'), to, from);
     const response = await fetch(origin + to, { redirect: 'manual' });
-    assert.equal(response.status, 200, to);
+    assert.equal(response.status, 301, to);
+    const target = new URL(response.headers.get('location') ?? '');
+    assert.equal(target.origin, 'https://demo.duxt.page');
+    assert.equal((await fetch(demoOrigin + target.pathname)).status, 200, to);
     await response.body?.cancel();
   }
 }
@@ -1808,23 +2276,18 @@ async function checkSectionRedirects(page: Page, origin: string) {
     ['/de-DE/guides', '/de-DE/sources/sources'],
     ...versionedGuides,
     ['/checkout/contributing', '/checkout/contributing/development'],
-    [
-      '/de-DE/checkout/contributing',
-      '/de-DE/checkout/contributing/development'
-    ],
-    ['/demo/nesting/harbour', '/demo/nesting/harbour/arrival'],
-    ['/demo/v2.x/nesting', '/demo/v2.x/nesting/harbour/arrival']
+    ['/de-DE/checkout/contributing', '/de-DE/checkout/contributing/development']
   ]) {
     const response = await fetch(origin + from, { redirect: 'manual' });
     assert.equal(response.status, 301, from);
     assert.equal(response.headers.get('location'), to, from);
   }
 
-  await page.goto(`${origin}/demo/nesting/harbour/arrival`);
+  await page.goto(`${demoOrigin}/docs/nesting/harbour/arrival`);
   await hydrated(page);
   assert.equal(
     await page.getByRole('link', { name: 'Open Ridge' }).getAttribute('href'),
-    '/demo/nesting/ridge/path'
+    '/docs/nesting/ridge/path'
   );
   let documentRequests = 0;
   page.on('request', (request) => {
@@ -1835,11 +2298,11 @@ async function checkSectionRedirects(page: Page, origin: string) {
   });
   assert.equal(
     await link.getAttribute('href'),
-    '/demo/v2.x/nesting?from=fixture#arrival'
+    '/docs/v2.x/nesting?from=fixture#arrival'
   );
   await link.click();
   await page.waitForURL(
-    `${origin}/demo/v2.x/nesting/harbour/arrival?from=fixture#arrival`
+    `${demoOrigin}/docs/v2.x/nesting/harbour/arrival?from=fixture#arrival`
   );
   await hydrated(page);
   assert.equal(

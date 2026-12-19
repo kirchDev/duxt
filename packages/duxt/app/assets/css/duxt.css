@@ -253,27 +253,25 @@
    style queries keeps the text and contents centred together inside the
    wider frame. The value itself sits with the other
    tokens in the anonymous layer above, so a consumer's override wins. */
-/* The landing page is contained at 90rem unless `duxt.landing.wide` (#222).
-   For the default that needs no style query: the token itself is 90rem there,
-   in a layer like the one above, so a site's own width still wins. The query
-   after it catches a site that writes `none` itself; a browser without style
-   queries shows that site's landing page as wide as the docs. Queried on
-   <body>, whose container is <html>: a site that chose a length keeps it. */
+/* Match the rendered landing page so its width stops applying in the same
+   frame that replaces it. The shared token covers the header, bands and footer.
+   The landing default is 90rem (#222). A site's own length wins in the cascade,
+   while the style query also gives sites that explicitly set none the default. */
 @layer {
-  [data-duxt-landing='contained'] {
+  :root:where(:has([data-duxt-landing='contained'])) {
     --duxt-container-width: 90rem;
   }
 }
 
 @container style(--duxt-container-width: none) {
-  [data-duxt-landing='contained'] body {
+  :root:where(:has([data-duxt-landing='contained'])) body {
     --duxt-container-width: 90rem;
   }
 }
 
 /* `duxt.landing.wide` widens the landing page on its own, whatever width the
    docs use (review of #222, round 1). */
-[data-duxt-landing='wide'] body {
+:root:where(:has([data-duxt-landing='wide'])) body {
   --duxt-container-width: none;
 }
 
@@ -641,16 +639,17 @@ pre.shiki,
    mobile sheet and the toasts, but each of the three animates through a
    different mechanism — tw-animate-css keyframes on a data-state, reka-ui's
    presence, vue-sonner's own stylesheet — and naming them one by one leaves the
-   next component to be added moving again. A near-zero duration rather than
-   `none`: reka-ui waits for `animationend` before it unmounts a panel, and an
-   animation that never runs never ends. */
+   next component to be added moving again. Keep keyframes long enough for
+   reka-ui to receive `animationend` and unmount its panels. Disable transitions
+   entirely so changes like clearing the consent footer padding take effect
+   immediately. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }
@@ -753,19 +752,9 @@ pre.shiki,
   user-select: none;
 }
 
-/* A page whose LAST band carries a background of its own runs straight into the
-   footer.
-
-   `DuxtFooter` sets `mt-16`, which is right for a documentation page: the prose
-   ends and the footer needs air under it. It is wrong after a tinted, bordered
-   section — the tint stops, four rems of page colour follow, and then the
-   footer's own rule draws a second line under the first. Three edges where the
-   design has one.
-
-   Written as a rule rather than as a margin the page removes, because the two
-   elements are siblings of the layout and neither can reach the other: the
-   section is inside `main`, and `main` is what stands next to the footer. */
-main:has(.duxt-flush-footer) + footer {
+/* The landing grid already ends with one section gap. Other layouts leave
+   the final inset to the shared footer. */
+main:has([data-duxt-landing]) + footer {
   margin-top: 0;
 }
 

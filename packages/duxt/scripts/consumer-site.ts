@@ -5,7 +5,6 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   realpathSync,
@@ -13,7 +12,7 @@ import {
   symlinkSync,
   writeFileSync
 } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { fixtureRoot } from '../../../scripts/ci-manifest.ts';
 import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -89,7 +88,7 @@ function packagesIn(dir: string): string[] {
 
 /** `check` names the calling check in every failure, as `check:consumer`. */
 export function stageConsumerSite(check: string): ConsumerSite {
-  const root = mkdtempSync(join(tmpdir(), 'duxt-consumer-'));
+  const root = fixtureRoot('duxt-consumer');
 
   // Never under a `.git` directory: nitropack and Vite exclude those paths, and
   // the build would fail for that reason instead of this one (#87).

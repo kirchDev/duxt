@@ -19,12 +19,15 @@ import type {
   DuxtSource,
   DuxtSourcesOptions
 } from '../sources/sources-resolve';
+import type { MermaidOptions } from '../../app/utils/mermaid-svg';
 import type { DuxtSectionTypes } from '../sections/sections-resolve';
 import type { DuxtEditions } from '../sources/editions';
 
 /** The build-time half of `app.config`'s `duxt` key. */
 export interface DuxtBuildConfig extends DuxtBuildContribution {
+  deployment?: 'docs' | 'landing';
   math?: boolean;
+  mermaid?: MermaidOptions;
   health?: string | false;
   generator?: false | { packages?: boolean };
   /** Documentation sources — one folder, or many, in this repo or others. */
@@ -66,6 +69,12 @@ export interface DuxtBuildConfig extends DuxtBuildContribution {
       demo?: { type?: string; files?: { language?: string }[]; name?: unknown };
     }[];
   };
+}
+
+export function deploymentSources(config: DuxtBuildConfig | undefined) {
+  if (config?.deployment === 'landing' && !config.sources?.length)
+    return [{ path: 'landing' }];
+  return config?.sources ?? [{ path: 'docs' }];
 }
 
 // Reuse the loader without caching the executed app config across Nuxt restarts.

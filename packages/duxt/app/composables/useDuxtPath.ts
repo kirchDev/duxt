@@ -49,6 +49,9 @@ export function useDuxtLink() {
   const router = useRouter();
   const route = useRoute();
   const contentPath = useDuxtPath();
+  const prerenderLocaleRoot = import.meta.prerender
+    ? computed(() => localePath('/').replace(/\/$/, ''))
+    : undefined;
 
   /**
    * Nuxt gives every redirect rule a route without a name, and `localePath`
@@ -62,7 +65,9 @@ export function useDuxtLink() {
       return route.path;
 
     const localised = localePath(path);
-    const root = localePath('/').replace(/\/$/, '');
+    const root = prerenderLocaleRoot
+      ? prerenderLocaleRoot.value
+      : localePath('/').replace(/\/$/, '');
     if (localised !== path || !root || isInside(path, root)) return localised;
 
     return router.resolve(`${root}${path}`).name ? path : `${root}${path}`;

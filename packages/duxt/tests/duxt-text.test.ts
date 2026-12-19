@@ -160,6 +160,17 @@ describe('resolveDuxtTexts', () => {
     expect(landing.showcase[0]!.action.to).toBe('/guide');
   });
 
+  it('selects a translated heading ID without translating the path', () => {
+    const action = {
+      to: 'nav.guide',
+      anchor: { 'en-GB': 'samples', 'pt-PT': 'exemplos' }
+    };
+    expect(resolveDuxtTexts(action, 'pt-BR', lookup)).toEqual({
+      to: 'nav.guide',
+      anchor: 'exemplos'
+    });
+  });
+
   it('does not touch a string under a non-text key', () => {
     // `nav.guide` IS a registered key — it still must not be translated here,
     // because `to` is a path and paths are not prose.

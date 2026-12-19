@@ -240,6 +240,7 @@ describe('what the cache is allowed to hold', () => {
     expect(paths[0]).toBe('www/.data/content');
     expect(paths).toContain('!www/.data/content/contents.sqlite');
     expect(paths.some((glob) => glob.includes('contents.sqlite-'))).toBe(true);
+    expect(paths).toContain('!www/.data/content/contents.sqlite.prerender*');
   });
 });
 

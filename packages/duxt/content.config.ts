@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { defineContentConfig, z } from '@nuxt/content';
 import {
+  deploymentSources,
   duxtBuildDirectories,
   readDuxtBuildConfig
 } from './build/config/duxt-app-config';
@@ -29,16 +30,18 @@ const config = readDuxtBuildConfig(
   duxtBuildDirectories([process.cwd(), layerDir])
 );
 
-const sources = config?.sources ?? [{ path: 'docs' }];
+const sources = deploymentSources(config);
+const landingOnly = config?.deployment === 'landing';
 const options = config?.sourceOptions ?? {};
 const types = duxtSectionTypes(config?.sectionTypes);
 const schema = pageSchema.extend(config?.pageSchema?.(z) ?? {});
 
 export default defineContentConfig({
   collections: {
-    ...duxtSources(sources, options, schema),
+    ...duxtSources(sources, options, schema, landingOnly),
     // Off until a source declares one, so a site that generates nothing gets
     // exactly the collections it always got, under the names it always had.
-    ...duxtGeneratedCollections(sources, options, types, schema)
+    ...(!landingOnly &&
+      duxtGeneratedCollections(sources, options, types, schema))
   }
 });

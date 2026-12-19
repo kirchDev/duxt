@@ -1,0 +1,14 @@
+diff --git a/dist/runtime/components/svg.js b/dist/runtime/components/svg.js
+--- a/dist/runtime/components/svg.js
++++ b/dist/runtime/components/svg.js
+@@ -30,6 +30,10 @@
+           const icon = getIcon(name.value);
+           if (icon) {
+             nuxt.payload.data[storeKey] = icon;
++            return;
++          }
++          if (import.meta.prerender && process.env.NITRO_PRESET?.startsWith("cloudflare")) {
++            nuxt.payload.data[storeKey] = await loadIcon(name.value, options.fetchTimeout);
+             return;
+           }
+           await useAsyncData(

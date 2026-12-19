@@ -13,15 +13,28 @@ import { join, resolve } from 'node:path';
 import { expect, test } from 'vitest';
 
 async function runCheck(mode: string) {
-  const root = await mkdtemp(join(tmpdir(), 'duxt-seo-test-'));
+  const workspace = await mkdtemp(join(tmpdir(), 'duxt-seo-test-'));
+  const root = join(workspace, 'www');
   const reservation = createServer();
+  const demoReservation = createServer();
+  await new Promise<void>((done) =>
+    demoReservation.listen(0, '127.0.0.1', done)
+  );
+  const demoAddress = demoReservation.address();
+  if (!demoAddress || typeof demoAddress === 'string')
+    throw new Error('No demo test port');
   await new Promise<void>((done) => reservation.listen(0, '127.0.0.1', done));
   const address = reservation.address();
   if (!address || typeof address === 'string') throw new Error('No test port');
   const port = address.port;
   await new Promise<void>((done) => reservation.close(() => done()));
   // The site's own shape: `scripts/` beside the `.output` a build writes.
-  await mkdir(join(root, 'scripts'));
+  await mkdir(join(root, 'scripts'), { recursive: true });
+  await mkdir(join(workspace, 'demo/.output/server'), { recursive: true });
+  await copyFile(
+    resolve('tests/fixtures/seo-server.mjs'),
+    join(workspace, 'demo/.output/server/index.mjs')
+  );
   await mkdir(join(root, '.output/server'), { recursive: true });
   await symlink(resolve('node_modules'), join(root, 'node_modules'), 'dir');
   await copyFile(
@@ -71,6 +84,7 @@ async function runCheck(mode: string) {
       foreign.once('error', reject);
       foreign.stdout.once('data', () => done());
     });
+  await new Promise<void>((done) => demoReservation.close(() => done()));
   const child = spawn(process.execPath, [join(root, 'scripts/check-seo.ts')], {
     env: {
       ...process.env,
@@ -78,6 +92,7 @@ async function runCheck(mode: string) {
       DUXT_DOCS_RELEASES: 'few',
       SEO_FIXTURE_MODE: mode,
       SEO_CHECK_PORT: String(port),
+      SEO_DEMO_PORT: String(demoAddress.port),
       SEO_CHECK_TIMEOUT_MS: '1000'
     },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -124,7 +139,7 @@ async function runCheck(mode: string) {
       foreign.kill('SIGTERM');
       await exited;
     }
-    await rm(root, { recursive: true, force: true });
+    await rm(workspace, { recursive: true, force: true });
   }
 }
 

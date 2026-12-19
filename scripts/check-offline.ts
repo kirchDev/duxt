@@ -101,6 +101,8 @@ async function checkApp() {
     : await check('nuxt prepare', [
         '--filter',
         'www',
+        '--filter',
+        'demo',
         'exec',
         'nuxt',
         'prepare'

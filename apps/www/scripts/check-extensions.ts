@@ -41,6 +41,10 @@ const server = startBuiltServer({
     NUXT_SITE_URL: origin,
     NUXT_PUBLIC_I18N_BASE_URL: origin,
     DUXT_CONTENT_BUNDLE_DIR: bundleDirectory,
+    NUXT_IPX_FS_DIR: JSON.stringify([
+      join(bundleDirectory, 'active/media'),
+      join(site, '.output/public')
+    ]),
     NUXT_DUXT_CONTENT_BUNDLES_POLL_SECONDS: '1'
   }
 });
@@ -71,6 +75,18 @@ try {
   );
   staged = stageContentPack(site, bundleDirectory);
   await server.ready();
+  const executablePath = browserPath();
+  if (!executablePath) throw new Error(missingBrowser('check:extensions'));
+  browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
+  // These checks use their own contexts. Start them while the HTTP
+  // assertions read the original image, before activating the new bundle.
+  const independent = Promise.all([
+    checkTerminals(browser, origin),
+    checkTabIcons(browser, origin),
+    checkInstallChoice(browser, origin)
+  ]);
+  // Always observe early rejection. The await below propagates the failure.
+  void independent.catch(() => {});
   await checkWikiFixtures(origin);
   const response = await fetch(`${origin}/api/extension-fixture`);
   assert.equal(
@@ -338,7 +354,9 @@ try {
   const llms = await (await fetch(`${origin}/llms.txt`)).text();
   assert.match(llms, /extension-fixture\/fixture-section/);
   assert.match(llms, /extension-fixture\/inherited-layer-section/);
-  const home = await (await fetch(origin)).text();
+  const fixture = await fetch(`${origin}/?fixture-landing=operation`);
+  assert.equal(fixture.status, 200);
+  const home = await fixture.text();
   assert.match(home, /data-form-type="other"/);
   assert.match(home, /echoconsignment|\/echo/);
   for (const [path, expected] of [
@@ -369,9 +387,6 @@ try {
   assert.match(docsOverride, /Docs override fixture/);
   assert.match(docsOverride, /Ordinary content/);
 
-  const executablePath = browserPath();
-  if (!executablePath) throw new Error(missingBrowser('check:extensions'));
-  browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
   const page = await browser.newPage();
   const initialDumps: string[] = [];
   page.on('request', (request) => {
@@ -447,13 +462,7 @@ try {
     /\[Big Buck Bunny on YouTube\]\(https:\/\/www\.youtube\.com\/watch\?v=aqz-KE-bpKQ&t=10s\)/
   );
   assert.doesNotMatch(videoMarkdown, /::(?:youtube|vimeo)/);
-  // Side by side: each has a browser context of its own.
-  await Promise.all([
-    checkTerminals(browser, origin),
-    checkTabIcons(browser, origin),
-    checkInstallChoice(browser, origin),
-    checkComparison(origin, page)
-  ]);
+  await Promise.all([independent, checkComparison(origin, page)]);
   await browser.close();
   browser = undefined;
 

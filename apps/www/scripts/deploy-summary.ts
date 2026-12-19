@@ -1,53 +1,41 @@
 #!/usr/bin/env node
 
-/**
- * Writes the deployment step summary, and with it the one number the deploy
- * pipeline had no way of stating: how long the published commit waited.
- *
- * FRESHNESS IS REPORTED, NOT GATED. Nothing here fails a deploy — by the time
- * this runs the Worker is already live, and a slow queue is a fact to look at
- * rather than an error to raise. There is deliberately no threshold, no SLO and
- * no non-zero exit: the row exists so that a regression in delivery time shows
- * up in the deploy log instead of being noticed months later as "the site feels
- * behind".
- *
- * WHICH CLOCK IT STARTS ON, and why it is not the push. A push event's payload
- * does carry a push time, but a release build and a manual one have none, and a
- * freshness number that means a different thing per trigger is worse than one
- * that means the same thing every time. So the start is the COMMITTER DATE of
- * the commit that was built — `git log -1 --format=%cI`, readable afterwards
- * from the same repository by anyone checking the figure. For the merges that
- * actually reach `main` the two are seconds apart: GitHub writes the merge
- * commit when the button is pressed, and that press is the push.
- */
+import { appendFileSync, readFileSync } from 'node:fs';
+import { parsePrerenderLog, stripBuildLogAnsi } from './prerender-bench.ts';
 
-/** One publication, as the workflow knows it at the moment it finishes. */
 export interface Publication {
-  /** The full commit sha that was built. */
   sha: string;
-  /** The Cloudflare Worker the artefact went to. */
   worker: string;
-  /** The event that started the run — `push`, `release`, `workflow_dispatch`. */
   trigger: string;
-  /** ISO-8601 committer date of `sha`. */
+  /** Committer date of the built commit, which can differ from the event's SHA. */
   committedAt: string;
-  /** ISO-8601 instant the upload to Cloudflare completed. */
   publishedAt: string;
+  buildStartedAt?: number;
+  renderingAt?: number;
+  buildMs?: number;
+  routesMs?: number;
+  seoMs?: number;
+  packMs?: number;
+  packedAt?: number;
+  shippedAt?: number;
+  publishStartedAt?: number;
+  downloadStartedAt?: number;
+  unpackStartedAt?: number;
+  unpackMs?: number;
+  publishMs?: number;
+  warmupMs?: number;
 }
 
-/**
- * The gap between two instants, or `undefined` where there is no gap to state.
- *
- * A source dated AFTER the publication is not a negative age, it is a clock
- * that cannot be trusted — an amended commit date, a runner out of step — so it
- * reports nothing rather than a number the reader would have to discount.
- */
-export function elapsed(fromIso: string, toIso: string): string | undefined {
-  const from = Date.parse(fromIso);
-  const to = Date.parse(toIso);
-  if (Number.isNaN(from) || Number.isNaN(to) || to < from) return undefined;
+const targetMs = 600_000;
 
-  const total = Math.floor((to - from) / 1000);
+function elapsedMs(from: string, to: string): number | undefined {
+  const ms = Date.parse(to) - Date.parse(from);
+  return ms >= 0 ? ms : undefined;
+}
+
+function duration(ms: number | undefined): string | undefined {
+  if (ms === undefined || !Number.isFinite(ms) || ms < 0) return undefined;
+  const total = Math.floor(ms / 1000);
   const seconds = total % 60;
   const minutes = Math.floor(total / 60) % 60;
   const hours = Math.floor(total / 3600);
@@ -57,9 +45,22 @@ export function elapsed(fromIso: string, toIso: string): string | undefined {
   return `${seconds}s`;
 }
 
-/** The Markdown GitHub renders under the run. */
+export function elapsed(fromIso: string, toIso: string): string | undefined {
+  return duration(elapsedMs(fromIso, toIso));
+}
+
+function target(publication: Publication): string {
+  if (!['push', 'release'].includes(publication.trigger))
+    return 'Outside target';
+  const wait = elapsedMs(publication.committedAt, publication.publishedAt);
+  if (wait === undefined) return 'Unknown';
+  return wait <= targetMs ? 'Met' : 'Missed';
+}
+
 export function deploymentSummary(publication: Publication): string {
   const wait = elapsed(publication.committedAt, publication.publishedAt);
+  const difference = (later?: number, earlier?: number) =>
+    duration((later ?? NaN) - (earlier ?? NaN)) ?? 'unknown';
 
   return [
     '## 🚀 www deployed',
@@ -70,29 +71,136 @@ export function deploymentSummary(publication: Publication): string {
     `| Worker | \`${publication.worker}\` |`,
     `| Trigger | \`${publication.trigger}\` |`,
     `| Time to publish | ${wait ?? 'unknown'} |`,
+    `| Time to publish target | ${target(publication)} |`,
+    `| Trigger and build queue | ${difference(publication.buildStartedAt, Date.parse(publication.committedAt))} |`,
+    `| Build setup and cache restore | ${difference(publication.renderingAt, publication.buildStartedAt)} |`,
+    `| Workers build | ${duration(publication.buildMs) ?? 'unknown'} |`,
+    `| Route validation | ${duration(publication.routesMs) ?? 'unknown'} |`,
+    `| Static SEO validation | ${duration(publication.seoMs) ?? 'unknown'} |`,
+    `| Pack artifact | ${duration(publication.packMs) ?? 'unknown'} |`,
+    `| Upload artifact | ${difference(publication.shippedAt, publication.packedAt)} |`,
+    `| Build finalization and publication queue | ${difference(publication.publishStartedAt, publication.shippedAt)} |`,
+    `| Publication setup | ${difference(publication.downloadStartedAt, publication.publishStartedAt)} |`,
+    `| Download artifact | ${difference(publication.unpackStartedAt, publication.downloadStartedAt)} |`,
+    `| Unpack artifact | ${duration(publication.unpackMs) ?? 'unknown'} |`,
+    `| Cloudflare upload | ${duration(publication.publishMs) ?? 'unknown'} |`,
+    `| Content warm-up | ${duration(publication.warmupMs) ?? 'unknown'} |`,
     '',
     '<sub>Time to publish is measured from the committer date of the published',
-    'commit to the moment the upload to Cloudflare finished. It is reported,',
-    'not enforced.</sub>',
+    'commit to the moment the upload to Cloudflare finished. The 10-minute target',
+    'applies to automatic deploys and is reported as a warning.</sub>',
     ''
   ].join('\n');
 }
 
-/**
- * The workflow entry point: print the summary, exit 0 whatever it found.
- *
- * `deploy.yml` redirects this into `$GITHUB_STEP_SUMMARY` rather than appending
- * from here, so the same command can be run locally to see what a deploy would
- * print.
- */
-if (process.env.DEPLOY_WORKER) {
-  process.stdout.write(
-    deploymentSummary({
-      sha: process.env.DEPLOY_SHA ?? '',
-      worker: process.env.DEPLOY_WORKER,
-      trigger: process.env.DEPLOY_TRIGGER ?? 'unknown',
-      committedAt: process.env.DEPLOY_COMMITTED_AT ?? '',
-      publishedAt: new Date().toISOString()
-    })
+export function buildSummary(log: string): string {
+  const plain = stripBuildLogAnsi(log);
+  const sources = plain.match(/Remote Content source preparation: (\d+)ms/);
+  const content = plain.match(
+    /Processed \d+ collections and \d+ files in ([\d.]+)ms \((\d+) cached, (\d+) parsed\)/
   );
+  const format = (ms: number) =>
+    Number.isFinite(ms) && ms >= 0 ? `${Math.round(ms)} ms` : 'unknown';
+  const phases = [
+    ['Remote Content source preparation', Number(sources?.[1])],
+    [
+      'Remaining Content processing',
+      Number(content?.[1]) - Number(sources?.[1])
+    ],
+    ['Vite client bundle', Number(plain.match(/Client built in (\d+)ms/)?.[1])],
+    ['Vite server bundle', Number(plain.match(/Server built in (\d+)ms/)?.[1])],
+    ['Prerender wall time', parsePrerenderLog(plain).prerenderMs ?? NaN],
+    [
+      'Staged Worker transforms',
+      Number(
+        plain.match(/Staged Worker transforms: \d+ modules in (\d+)ms/)?.[1]
+      )
+    ],
+    [
+      'Final Worker compilation',
+      Number(plain.match(/Final Worker compilation: (\d+)ms/)?.[1])
+    ]
+  ] as const;
+  const routes = new Map<string, { count: number; ms: number }>();
+  for (const match of plain.matchAll(/├─ (\/\S*) \((\d+)ms\)/g)) {
+    const segments = match[1]!.split('/').filter(Boolean);
+    const locale = /^[a-z]{2}-[A-Z]{2}$/.test(segments[0] ?? '')
+      ? segments.shift()
+      : 'default';
+    const site = segments[0] === 'demo' ? segments.shift() : undefined;
+    const edition = /^(?:main|v?\d+\.\d+(?:\.(?:\d+|x))?)$/.test(
+      segments[0] ?? ''
+    )
+      ? segments[0]
+      : 'default';
+    const key = `${locale} | ${site ? `${site}/` : ''}${edition}`;
+    const group = routes.get(key) ?? { count: 0, ms: 0 };
+    group.count++;
+    group.ms += Number(match[2]);
+    routes.set(key, group);
+  }
+  return [
+    '## Workers build phases',
+    '',
+    '| Phase | Duration |',
+    '| --- | ---: |',
+    ...phases.map(([phase, ms]) => `| ${phase} | ${format(ms)} |`),
+    '',
+    ...(content
+      ? [`Content files reused: ${content[2]}. Parsed: ${content[3]}.`, '']
+      : []),
+    'Prerender request times are summed. Concurrent requests overlap in wall time.',
+    '',
+    '| Locale | Edition | Routes | Request time |',
+    '| --- | --- | ---: | ---: |',
+    ...[...routes]
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([key, { count, ms }]) => `| ${key} | ${count} | ${format(ms)} |`),
+    ''
+  ].join('\n');
+}
+
+if (import.meta.main && process.argv[2] === '--build-log') {
+  process.stdout.write(buildSummary(readFileSync(process.argv[3]!, 'utf8')));
+} else if (process.env.DEPLOY_WORKER) {
+  const publication: Publication = {
+    sha: process.env.DEPLOY_SHA ?? '',
+    worker: process.env.DEPLOY_WORKER,
+    trigger: process.env.DEPLOY_TRIGGER ?? 'unknown',
+    committedAt: process.env.DEPLOY_COMMITTED_AT ?? '',
+    publishedAt: process.env.DEPLOY_PUBLISHED_AT ?? '',
+    buildStartedAt: Number.parseInt(
+      process.env.DEPLOY_BUILD_STARTED_AT ?? '',
+      10
+    ),
+    renderingAt: Number.parseInt(process.env.DEPLOY_RENDERING_AT ?? '', 10),
+    buildMs: Number.parseInt(process.env.DEPLOY_BUILD_MS ?? '', 10),
+    routesMs: Number.parseInt(process.env.DEPLOY_ROUTES_MS ?? '', 10),
+    seoMs: Number.parseInt(process.env.DEPLOY_SEO_MS ?? '', 10),
+    packMs: Number.parseInt(process.env.DEPLOY_PACK_MS ?? '', 10),
+    packedAt: Number.parseInt(process.env.DEPLOY_PACKED_AT ?? '', 10),
+    shippedAt: Number.parseInt(process.env.DEPLOY_SHIPPED_AT ?? '', 10),
+    publishStartedAt: Number.parseInt(
+      process.env.DEPLOY_PUBLISH_STARTED_AT ?? '',
+      10
+    ),
+    downloadStartedAt: Number.parseInt(
+      process.env.DEPLOY_DOWNLOAD_STARTED_AT ?? '',
+      10
+    ),
+    unpackStartedAt: Number.parseInt(
+      process.env.DEPLOY_UNPACK_STARTED_AT ?? '',
+      10
+    ),
+    unpackMs: Number.parseInt(process.env.DEPLOY_UNPACK_MS ?? '', 10),
+    publishMs: Number.parseInt(process.env.DEPLOY_PUBLISH_MS ?? '', 10),
+    warmupMs: Number.parseInt(process.env.DEPLOY_WARMUP_MS ?? '', 10)
+  };
+  const summary = deploymentSummary(publication);
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
+    if (target(publication) === 'Missed') {
+      console.log('::warning::Time to publish exceeded the 10-minute target');
+    }
+  } else process.stdout.write(summary);
 }

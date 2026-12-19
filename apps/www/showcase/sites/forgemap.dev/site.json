@@ -1,4 +1,5 @@
 {
+  "kind": "website",
   "name": "forgemap",
   "website": "https://forgemap.dev",
   "description": "CLI that keeps a local layout of repositories grouped by forge, namespace and name.",

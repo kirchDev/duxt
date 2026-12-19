@@ -96,6 +96,37 @@ export function proseImagePassThrough(src?: string): boolean {
   return /\.(?:svg|gif)$/i.test(path);
 }
 
+/** A resized candidate can stand in for the original only if IPX stopped at its source dimensions. */
+export async function proseImageOriginalSize(
+  picture: HTMLImageElement,
+  original?: string
+): Promise<{ width: number; height: number } | undefined> {
+  const url = new URL(picture.currentSrc);
+  const direct =
+    original && url.href === new URL(original, picture.baseURI).href;
+  const resize = url.pathname.match(/\/_ipx\/(?:w_(\d+)|s_(\d+)x(\d+))\//);
+  const targetWidth = Number(resize?.[1] ?? resize?.[2]);
+  const targetHeight = Number(resize?.[3] ?? 0);
+
+  if (direct && !picture.srcset) {
+    return { width: picture.naturalWidth, height: picture.naturalHeight };
+  }
+  if ((!direct && !targetWidth) || !globalThis.createImageBitmap) return;
+
+  // naturalWidth is density-corrected when srcset is active. The bitmap uses
+  // the pixels already decoded by the browser, with no request for the original.
+  const bitmap = await createImageBitmap(picture).catch(() => undefined);
+  if (!bitmap) return;
+  const { width, height } = bitmap;
+  bitmap.close();
+  if (
+    direct ||
+    (width < targetWidth && (!targetHeight || height < targetHeight))
+  ) {
+    return { width, height };
+  }
+}
+
 /**
  * The images whose DIALOG variants a static build has to write ahead of time.
  *

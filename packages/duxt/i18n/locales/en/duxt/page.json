@@ -14,6 +14,8 @@
         "thanks": "Thank you."
       },
       "diagram": {
+        "error": "Diagram could not be rendered. View source",
+        "source": "Diagram source",
         "zoom": "Enlarge diagram"
       },
       "image": {
@@ -34,13 +36,16 @@
         "explain": "Explain “{answer}”"
       },
       "tabs": "Options",
+      "new": "New",
       "since": "New in {version}",
       "copy": {
         "label": "Copy page",
         "more": "More ways to copy this page",
         "view": "View as Markdown",
+        "assistants": "Ask AI about this page",
         "chatgpt": "Open in ChatGPT",
         "claude": "Open in Claude",
+        "perplexity": "Open in Perplexity",
         "prompt": "Read {url} so I can ask you questions about it."
       },
       "view": "View source",

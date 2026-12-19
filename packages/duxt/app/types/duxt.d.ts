@@ -1,4 +1,5 @@
 import type { DeepReadonly } from 'vue';
+import type { MermaidOptions } from '../utils/mermaid-svg';
 
 declare global {
   /**
@@ -495,6 +496,8 @@ declare global {
        * Compared for equality only, inside one manifest.
        */
       declaration: number;
+      /** The version declared for this file, before it is slugified. */
+      fileVersion?: string;
       navigation: DuxtSectionPlacementInput;
       icon?: string;
       layout?: string;
@@ -514,6 +517,8 @@ declare global {
 
   interface DuxtLink {
     label: DuxtText;
+    /** Resolve this documentation path on the docs deployment. */
+    docs?: boolean;
     to?: string;
     icon?: string;
     description?: DuxtText;
@@ -773,7 +778,7 @@ declare global {
      */
     demo?: DuxtLandingDemo;
     /**
-     * The bands between the window and the feature grid: one feature at a time,
+     * The bands above or below the feature grid: one feature at a time,
      * its prose on one side and something running on the other.
      *
      * This is where a site shows rather than tells — a live page of its own API
@@ -790,8 +795,20 @@ declare global {
      * it in the navigation.
      */
     highlights?: DuxtFeature[];
-    /** Visible heading over the highlights list, which has no heading by default. */
+    /** Named lists of highlights with links to their documentation. */
+    highlightGroups?: DuxtHighlightGroup[];
+    /** Visible heading over the highlights, which have no heading by default. */
     highlightsTitle?: DuxtText;
+    /** End the page with an action and the same install command as the hero. */
+    closing?: {
+      title: DuxtText;
+      action: DuxtAction;
+    };
+  }
+
+  interface DuxtHighlightGroup {
+    title: DuxtText;
+    items: (DuxtFeature & { to: string })[];
   }
 
   /** One number in the hero's row, with the words that give it a meaning. */
@@ -902,7 +919,10 @@ declare global {
     /** The three things this feature actually does, as a checked list. */
     bullets?: DuxtShowcaseBullet[];
     /** The way into the page that explains it. */
-    action?: DuxtAction;
+    action?: DuxtAction & {
+      /** Translated heading ID without the leading #. Overrides a hash in to. */
+      anchor?: DuxtText;
+    };
   }
 
   /** One band: prose on one side, something running on the other. */
@@ -925,6 +945,13 @@ declare global {
      * column that is not one. `reverse` means nothing here; there are no sides.
      */
     full?: boolean;
+    /**
+     * Start a group with a heading and optional lead. Set true on each
+     * following band in the group. Tab labels use the badge or title.
+     */
+    tabGroup?: { title: DuxtText; description?: DuxtText } | true;
+    /** Place this band after the feature grid. A group follows its first band. */
+    afterFeatures?: boolean;
     demo: DuxtDemo;
   }
 
@@ -979,9 +1006,10 @@ declare global {
      * `split` breaks the client into two rows — the form in one, the request
      * samples in the next — each with its own prose beside it, and the sides
      * alternating the way the bands themselves do. The shape a full-width band
-     * wants. Defaults to the single card an operation page draws.
+     * wants. `columns` pairs the form and samples in one responsive row.
+     * Defaults to the single card an operation page draws.
      */
-    layout?: 'panel' | 'split';
+    layout?: 'panel' | 'split' | 'columns';
     /**
      * The words beside the samples row.
      *
@@ -1203,6 +1231,8 @@ declare global {
 
   interface DuxtConfig {
     title: DuxtText;
+    /** Opt into a docs root or a standalone landing deployment. */
+    deployment?: 'docs' | 'landing';
     /** Base path of the runtime health endpoints. Defaults to /health. */
     health?: string | false;
     /**
@@ -1440,6 +1470,7 @@ declare global {
     sources?: DuxtSourceInput[];
     /** Typeset LaTeX formulas in Markdown at build time. Defaults to false. */
     math?: boolean;
+    mermaid?: MermaidOptions;
     /** How those sources become URL prefixes. */
     sourceOptions?: DuxtSourceOptionsInput;
     /**

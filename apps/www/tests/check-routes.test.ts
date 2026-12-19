@@ -3,6 +3,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { DEPLOYMENT_ROUTES as demoRoutes } from '../../demo/scripts/check-routes';
 import { expect, test } from 'vitest';
 import {
   DEPLOYMENT_ROUTES,
@@ -31,7 +32,7 @@ const REQUIRED = [
   '/rss.xml',
   '/{page}.md',
   '/mcp',
-  '/demo/echo'
+  '/demo/**'
 ];
 
 function route(id: string): DeploymentRoute {
@@ -336,7 +337,11 @@ test('a bundle with no manifest in it fails open', () => {
 
 test('the classification carries the handler each row accounts for', () => {
   for (const entry of DEPLOYMENT_ROUTES) {
-    if (['/{page}.md', '/{section}', '/{release-tag}/**'].includes(entry.route))
+    if (
+      ['/{page}.md', '/{section}', '/{release-tag}/**', '/demo/**'].includes(
+        entry.route
+      )
+    )
       expect(entry.handlers).toEqual([]);
     else expect(entry.handlers.length).toBeGreaterThan(0);
   }
@@ -369,12 +374,41 @@ test.each([
   ).toContain(file);
 });
 
+test('each Worker must register its own echo endpoint', () => {
+  const landing = route('/api/landing/echo');
+  expect(landing.handlers).toEqual(['/api/landing/echo']);
+  const demo = demoRoutes.flatMap((entry) => entry.handlers);
+  expect(demo).toContain('/echo');
+  expect(demo).toContain('/echo/**:path');
+  expect(demo).not.toContain(landing.route);
+  expect(verifyHandlerCoverage(demo, demoRoutes)).toEqual([]);
+  expect(
+    verifyHandlerCoverage([...demo, landing.route], demoRoutes).join(' ')
+  ).toContain(landing.route);
+  expect(
+    verifyHandlerCoverage(
+      demo.filter((handler) => handler !== '/echo'),
+      demoRoutes
+    ).join(' ')
+  ).toContain('no such route');
+  expect(
+    verifyHandlerCoverage(
+      registeredHandlers().filter((handler) => handler !== landing.route)
+    ).join(' ')
+  ).toContain(landing.route);
+  for (const probe of landing.probes)
+    expect(
+      verifyDeploymentRoutes([probe], demoRoutes, true).join(' ')
+    ).toContain(probe);
+});
+
 test('published demo articles and categories are required assets', () => {
-  const files = matchingArtifact().filter(
-    (file) => !file.startsWith('demo/wiki/')
-  );
-  const findings = verifyDeploymentRoutes(files).join('\n');
-  expect(findings).toContain('demo/wiki/index.html');
-  expect(findings).toContain('demo/wiki/lumen-harbour/index.html');
-  expect(findings).toContain('demo/wiki/category/beacons/index.html');
+  const files = demoRoutes
+    .filter((route) => route.delivery === 'asset')
+    .flatMap((route) => route.probes)
+    .filter((file) => !file.startsWith('wiki/'));
+  const findings = verifyDeploymentRoutes(files, demoRoutes, true).join('\n');
+  expect(findings).toContain('wiki/index.html');
+  expect(findings).toContain('wiki/lumen-harbour/index.html');
+  expect(findings).toContain('wiki/category/beacons/index.html');
 });

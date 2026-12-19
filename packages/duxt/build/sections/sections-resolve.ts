@@ -471,6 +471,8 @@ export interface DuxtGeneratedMeta {
    * source list, only ever compared for equality inside one manifest.
    */
   declaration: number;
+  /** The version declared for this file, before it is slugified. */
+  fileVersion?: string;
   /** Where its navbar entry goes. */
   navigation: DuxtSectionPlacement;
   /** Icon for that entry. */
@@ -728,6 +730,7 @@ export function resolveGeneratedSections(
               label: declared.label,
               slug,
               declaration,
+              ...(edition ? { fileVersion: edition.version } : {}),
               navigation: declared.navigation ?? 'sections',
               icon: declared.icon ?? type.icon,
               layout:

@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import {
   closeSync,
+  constants,
   fstatSync,
   openSync,
-  readFileSync,
-  writeFileSync
+  readFileSync
 } from 'node:fs';
 
 export const captureWidth = 1920;
@@ -29,8 +29,11 @@ export function readCapture(data: Buffer) {
   return data;
 }
 
-export function convertCapture(source: string, destination: string) {
-  const screenshot = openSync(source, 'r');
+export function convertCapture(source: string) {
+  const screenshot = openSync(
+    source,
+    constants.O_RDONLY | constants.O_NOFOLLOW
+  );
   let input: Buffer;
   try {
     const stat = fstatSync(screenshot);
@@ -80,5 +83,5 @@ export function convertCapture(source: string, destination: string) {
   if (!output.length || output.length > maxPreviewBytes) {
     throw new Error('The optimized preview exceeds 350 KiB or is empty.');
   }
-  writeFileSync(destination, output);
+  return output;
 }

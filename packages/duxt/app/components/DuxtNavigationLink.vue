@@ -25,6 +25,7 @@ const iconOf = (item: ContentNavigationItem) =>
     : resolvePageIcon(item, menuLinks(duxt.sections ?? []), duxt.pageIcon);
 
 // A decision record is read under its log, which stays the marked entry (#265).
+// Selection keeps the same font weight so the title and badge keep their layout.
 const active = computed(() => isCurrentEntry(props.item, path.value));
 
 // Deeper entries step in on the same line; the step matches `DuxtNavigation`.
@@ -52,9 +53,7 @@ const indent = computed(() =>
     :style="indent"
     class="-ms-px flex items-center gap-2 rounded-e-md border-s px-2 py-1.5 leading-5 transition-colors hover:bg-accent"
     :class="[
-      active
-        ? 'font-medium text-primary'
-        : 'text-muted-foreground hover:text-foreground',
+      active ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
       // Only the first level lies on the group's line; deeper levels step in
       // without one, and colour alone marks the current page.
       props.depth > 1
@@ -65,18 +64,6 @@ const indent = computed(() =>
     ]"
   >
     <Icon v-if="iconOf(item)" :name="iconOf(item)!" class="size-4 shrink-0" />
-    <!-- Truncated, not wrapped, and the reason is the active state: `font-medium`
-         is wider than the same string at normal weight, so an entry that fitted
-         on one line reflowed onto two the moment it became the current page and
-         the whole sidebar shifted under the pointer. One line per entry makes the
-         weight change invisible to the layout. The `title` keeps the full text
-         reachable for the handful of entries long enough to be cut. -->
-    <span class="truncate" :title="item.title">{{ item.title }}</span>
-    <Since
-      v-if="typeof item.since === 'string'"
-      :version="item.since"
-      :inline="false"
-      class="ms-auto"
-    />
+    <DuxtNavigationTitle :text="item.title" :since="item.since" />
   </NuxtLink>
 </template>

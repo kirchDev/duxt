@@ -35,6 +35,7 @@ nodeLinker: isolated
 packages:
   - packages/*
   - apps/*
+  - apps/www/showcase
 
 # The layer's dependencies, hoisted to the workspace root so apps/www resolves
 # them exactly as it did while the root WAS the layer. The site builds the
@@ -177,10 +178,41 @@ patchedDependencies:
   # Keep relative internal URLs local in LinkChecker prerender requests. Copy
   # the links it keeps for each prerendered page out of that page's HTML: as
   # slices they held every page until the end of the prerender, 0.2 MB each on
-  # apps/www, which took the deploy build to the heap limit.
+  # apps/www, which took the deploy build to the heap limit. Take those links
+  # from a split build that already holds them for the same bytes, and hand it
+  # the ones a page was parsed for: the inspection of every page is unchanged.
+  # Hold a fragment to the ids of the page it points into, whichever page of
+  # the prerender that is, and decode it first: the rule looked at links back
+  # into the same page only, and compared the encoded text, so every heading
+  # outside ASCII was reported and no fragment into another page was.
+  # Check a link as what a browser on its page resolves it to, the path and
+  # the fragment each on its own. A link that names this site in full passed
+  # as a remote URL, which nothing fetches, one relative to its page was asked
+  # of the published site from the root, and the fragment of either was held
+  # to no page. What is checked follows neither the spelling of the host nor
+  # the spelling a rule suggests for the link, and an excluded folder is the
+  # one a link resolves into. The fragment is everything after the first `#`,
+  # not the part up to a second.
   nuxt-link-checker@6.0.1: patches/nuxt-link-checker@6.0.1.patch
   # Keep absolute `build.transpile` dirs as plain strings in dev (#218). Since
   # 4.6.2 (nuxt/nuxt#36540) Nuxt turns them into node_modules-excluding RegExps,
   # and `pnpm --filter www dev` runs out of heap while building the server.
   # Production builds are untouched. Drop once upstream fixes it.
   '@nuxt/nitro-server@4.6.4': patches/@nuxt__nitro-server@4.6.4.patch
+  # Store a prerendered icon through the same path on cold and warm loads.
+  '@nuxt/icon@2.6.5': patches/@nuxt__icon@2.6.5.patch
+  # Emit the Workers site's SSR style lookup in component order.
+  '@nuxt/vite-builder@4.6.4': patches/@nuxt__vite-builder@4.6.4.patch
+  # Let the Workers site set the sitemap header date from its inputs. Take a
+  # page's sitemap entry from a split build that already holds it for the same
+  # bytes, and hand it the entry a page was parsed for.
+  '@nuxtjs/sitemap@9.3.0': patches/@nuxtjs__sitemap@9.3.0.patch
+  # Serialize the Workers site's async data and errors in key order.
+  nuxt@4.6.4: patches/nuxt@4.6.4.patch
+  # Stage the Worker’s independent SSR transforms during its prerender crawl.
+  'nitropack@2.13.6': patches/nitropack@2.13.6.patch
+  # Carry the cache identity of the OG images written by the Workers build.
+  'nuxt-og-image@7.3.1': patches/nuxt-og-image@7.3.1.patch
+  # Resolve an upload hash to the first path in one pass over the manifest.
+  # Drop once Wrangler indexes the manifest itself.
+  'wrangler@4.171.1': patches/wrangler@4.171.1.patch

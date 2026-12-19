@@ -1,0 +1,16 @@
+diff --git a/dist/index.mjs b/dist/index.mjs
+--- a/dist/index.mjs
++++ b/dist/index.mjs
+@@ -2661,7 +2661,11 @@
+ 					}
+ 					const emitted = {};
+ 					const usedNames = /* @__PURE__ */ new Set();
+-					for (const [file, { files, inBundle }] of Object.entries(cssMap)) {
++					const styles = Object.entries(cssMap);
++					if (process.env.NITRO_PRESET?.startsWith("cloudflare")) {
++						styles.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
++					}
++					for (const [file, { files, inBundle }] of styles) {
+ 						if (!files.length || !inBundle) continue;
+ 						const baseName = filename$1(file);
+ 						let assetName = `${baseName}-styles.mjs`;

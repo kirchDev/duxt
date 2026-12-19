@@ -327,7 +327,7 @@ const PHYSICAL_ON_PURPOSE: Record<
     }
   ],
 
-  'pages/index.vue': [
+  'components/DuxtLandingHero.vue': [
     {
       tokens: ['left-1/2', '-translate-x-1/2'],
       reason: 'Centring the hero glow, symmetric — same as DialogContent.'
@@ -336,6 +336,13 @@ const PHYSICAL_ON_PURPOSE: Record<
       tokens: ['-right-32'],
       reason:
         'A blurred ornament bled off the corner. It carries no content and anchors nothing; mirroring it would move a smudge for no reader.'
+    }
+  ],
+
+  'components/DuxtLandingFeatureArt.vue': [
+    {
+      tokens: ['-translate-x-3', 'translate-x-3'],
+      reason: 'The offsets are part of the decorative language illustration.'
     }
   ]
 };

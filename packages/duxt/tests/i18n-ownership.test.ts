@@ -63,14 +63,15 @@ const PRODUCTS = /\b(duxt|nuxt|shadcn|tailwind|mdc|kirch)\b/i;
 /**
  * Product names the interface may say, each because the layer DRAWS the thing.
  *
- * A fourth entry needs a sentence here saying which control the layer renders
+ * A new entry needs a sentence here saying which control the layer renders
  * that cannot be named any other way. If one cannot be written, the string is
  * a leak.
  */
 const ALLOW = new Set([
   'Markdown', // `page.copy.view` — the format the button hands you
   'ChatGPT', // `page.copy.chatgpt` — the button's destination
-  'Claude' // `page.copy.claude` — the button's destination
+  'Claude', // `page.copy.claude` — the button's destination
+  'Perplexity' // `page.copy.perplexity` — the button's destination
 ]);
 
 /** An internal key resolved at render time, not a rendered string. */
@@ -79,6 +80,7 @@ const isKey = (value: string) => value.startsWith('duxt.');
 const DEFAULT_URLS = new Set([
   'copy.models.0.url',
   'copy.models.1.url',
+  'copy.models.2.url',
   'contributors.avatarUrl'
 ]);
 

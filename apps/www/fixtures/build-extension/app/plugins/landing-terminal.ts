@@ -78,7 +78,11 @@ export default defineNuxtPlugin({
             ? [
                 short,
                 { label: 'Guide', to: '/getting-started/installation' },
-                { label: 'Recording', cast: '/demo/terminal.cast', speed: 2 }
+                {
+                  label: 'Recording',
+                  cast: '/fixture-assets/terminal.cast',
+                  speed: 2
+                }
               ]
             : [shape === 'terminal-short' ? short : long]
       },

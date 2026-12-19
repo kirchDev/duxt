@@ -1,0 +1,101 @@
+diff --git a/dist/module.mjs b/dist/module.mjs
+index b6d2be3..53986d6 100644
+--- a/dist/module.mjs
++++ b/dist/module.mjs
+@@ -2278,7 +2278,13 @@ function setupPrerenderHandler(options, resolve, getDetectedRenderers, nuxt = us
+ 			for (const file of files) {
+ 				if (file.startsWith(".")) continue;
+ 				const filePath = join(buildCacheDir, file);
+-				const content = JSON.parse(readFileSync(filePath, "utf-8"));
++				let content;
++				try {
++					content = JSON.parse(readFileSync(filePath, "utf-8"));
++				} catch {
++					continue;
++				}
++				if (!content) continue;
+ 				const createdAt = content.createdAt || statSync(filePath).mtimeMs;
+ 				const isExpired = (content.expiresAt || 0) < now;
+ 				const isOld = now - createdAt > ONE_WEEK_MS;
+diff --git a/dist/runtime/server/og-image/cache/buildCache.js b/dist/runtime/server/og-image/cache/buildCache.js
+index 6201706..3f177e4 100644
+--- a/dist/runtime/server/og-image/cache/buildCache.js
++++ b/dist/runtime/server/og-image/cache/buildCache.js
+@@ -1,4 +1,4 @@
+-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
++import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+ import { join } from "pathe";
+ import { componentNames } from "#og-image-virtual/component-names.mjs";
+ import { hashOgImageOptions } from "../../../shared/urlEncoding.js";
+@@ -30,23 +30,30 @@ export function generateBuildCacheKey(options, extension, renderer) {
+ /**
+ * Check if an image exists in the build cache
+ */
+-export function getBuildCachedImage(options, extension, renderer) {
++export function getBuildCachedImage(options, extension, renderer, requestPath) {
+ 	const { buildCacheDir } = useOgImageRuntimeConfig();
+ 	if (!buildCacheDir) return null;
+ 	const cacheKey = generateBuildCacheKey(options, extension, renderer);
+ 	const cachePath = join(buildCacheDir, cacheKey);
+ 	if (!existsSync(cachePath)) return null;
+-	const cached = JSON.parse(readFileSync(cachePath, "utf-8"));
++	let cached;
++	try {
++		cached = JSON.parse(readFileSync(cachePath, "utf-8"));
++	} catch {
++		return null;
++	}
++	if (typeof cached?.data !== "string" || !cached.data) return null;
+ 	// Check expiry
+ 	if (cached.expiresAt && cached.expiresAt < Date.now()) {
+ 		return null;
+ 	}
++	witnessCacheUse(cacheKey, cached, requestPath);
+ 	return Buffer.from(cached.data, "base64");
+ }
+ /**
+ * Save an image to the build cache
+ */
+-export function setBuildCachedImage(options, extension, data, maxAgeSeconds, renderer) {
++export function setBuildCachedImage(options, extension, data, maxAgeSeconds, renderer, requestPath) {
+ 	const { buildCacheDir } = useOgImageRuntimeConfig();
+ 	if (!buildCacheDir) return;
+ 	const cacheKey = generateBuildCacheKey(options, extension, renderer);
+@@ -61,4 +68,15 @@ export function setBuildCachedImage(options, extension, data, maxAgeSeconds, ren
+ 		createdAt: Date.now()
+ 	};
+ 	writeFileSync(cachePath, JSON.stringify(cached));
++	witnessCacheUse(cacheKey, cached, requestPath);
++}
++function witnessCacheUse(key, { createdAt, expiresAt }, requestPath) {
++	const witness = process.env.DUXT_DEPLOY_OG_WITNESS;
++	if (!witness || !requestPath) return;
++	try {
++		const path = new URL(requestPath, "https://duxt.app").pathname;
++		appendFileSync(witness, JSON.stringify({ key, path, createdAt, expiresAt }) + "\n");
++	} catch {
++		// The consumer requires a witness for every output image before saving.
++	}
+ }
+diff --git a/dist/runtime/server/util/eventHandlers.js b/dist/runtime/server/util/eventHandlers.js
+index d7fefe1..f4bb5e6 100644
+--- a/dist/runtime/server/util/eventHandlers.js
++++ b/dist/runtime/server/util/eventHandlers.js
+@@ -163,7 +163,7 @@ async function renderOgImage(e, ctx) {
+ 		});
+ 	}
+ 	// Check build cache first (CI persistence)
+-	const buildCachedImage = import.meta.prerender ? getBuildCachedImage(ctx.options, extension, ctx.renderer.name) : null;
++	const buildCachedImage = import.meta.prerender ? getBuildCachedImage(ctx.options, extension, ctx.renderer.name, e.path) : null;
+ 	if (buildCachedImage) {
+ 		timings.record("cache-hit", 0);
+ 		return buildCachedImage;
+@@ -246,7 +246,7 @@ async function renderOgImage(e, ctx) {
+ 		await cacheApi.update(image);
+ 		// Save to build cache for CI persistence
+ 		if (import.meta.prerender && ctx.options.cacheMaxAgeSeconds) {
+-			setBuildCachedImage(ctx.options, extension, image, ctx.options.cacheMaxAgeSeconds, ctx.renderer.name);
++			setBuildCachedImage(ctx.options, extension, image, ctx.options.cacheMaxAgeSeconds, ctx.renderer.name, e.path);
+ 		}
+ 	}
+ 	if (publication) {

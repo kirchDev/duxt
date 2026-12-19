@@ -1,137 +1,212 @@
 <script setup lang="ts">
+import diagrams from '#build/duxt-mermaid';
 import { renderDuxtMermaid } from '../../utils/mermaid-render';
-/**
- * A mermaid diagram, from ```mermaid or from `::mermaid`.
- *
- * Loaded on demand and only in the browser: mermaid is roughly half a megabyte
- * and pulls in its own parser, and a documentation site where three pages in
- * sixty carry a diagram must not make the other fifty-seven pay for it. That
- * also means the diagram is client-rendered — the SSR output is the source
- * text, which is the honest fallback for a reader with no JavaScript.
- *
- * The theme follows the site's own: mermaid takes a base theme at init, so the
- * colour mode is read and the diagram is re-rendered when it changes.
- *
- * A wide diagram fitted to the prose column is often unreadable, so it opens
- * into `DuxtMediaViewer`, the lightbox an image opens into, and zooms and pans
- * the same way. It has no intrinsic size, so the viewer box takes the SVG's
- * `viewBox` ratio — on its content box, so the padding does not eat into a
- * wide diagram's height — and fits the stage with container units; its surface is the
- * page's own background, because the diagram is drawn for the site's theme
- * and would vanish on the viewer's dark surface in light mode.
- */
-const props = defineProps<{ code?: string }>();
+import {
+  mermaidBox,
+  mermaidInstance,
+  type MermaidThemes
+} from '../../utils/mermaid-svg';
 
+const props = defineProps<{ code?: string }>();
 const authored = useTemplateRef<HTMLElement>('authored');
 const colorMode = useColorMode();
-const source = ref('');
-const failed = ref(false);
-const svg = ref('');
-const open = ref(false);
 const { t } = useI18n();
 const label = computed(() => t('duxt.page.diagram.zoom'));
+const id = `duxt-mermaid-${useId().replace(/[^A-Za-z0-9_-]/g, '_')}`;
 
-/** Width over height, read from the rendered `viewBox`; square until there is one. */
-const ratio = computed(() => {
-  const box = /viewBox="[\d.-]+\s+[\d.-]+\s+([\d.]+)\s+([\d.]+)"/.exec(
-    svg.value
-  );
-  const width = Number(box?.[1]);
-  const height = Number(box?.[2]);
-  return width > 0 && height > 0 ? width / height : 1;
+const source = ref(props.code?.trim() ?? '');
+const dark = computed(() => colorMode.value === 'dark');
+const open = ref(false);
+const failed = ref(false);
+const svg = ref('');
+const initial = diagrams.get(source.value);
+const prerendered = shallowRef<MermaidThemes | undefined>(
+  initial ? await initial() : undefined
+);
+let prerenderedSource = prerendered.value ? source.value : '';
+
+const box = prerendered.value ? mermaidBox(prerendered.value.light) : undefined;
+// Keep the first paint's dimensions while the diagram loads. Unknown sources
+// get a wider frame for horizontal flows and a taller one for other diagrams.
+const frame = {
+  aspectRatio: box
+    ? box.width / box.height
+    : /^(?:(?:flowchart|graph)\s+|\s*direction\s+)(?:LR|RL)\b/m.test(
+          source.value
+        )
+      ? 2.5
+      : 1.5,
+  maxWidth: box ? `${box.width}px` : undefined
+};
+const inline = computed(() => mermaidInstance(svg.value, id));
+const themes = computed(() => {
+  const pair = prerendered.value;
+  return pair
+    ? {
+        light: mermaidInstance(pair.light, `${id}-light`),
+        dark: mermaidInstance(pair.dark, `${id}-dark`)
+      }
+    : undefined;
+});
+const activeSvg = computed(() => {
+  const theme = dark.value ? 'dark' : 'light';
+  return prerendered.value?.[theme] ?? svg.value;
+});
+const viewerSvg = computed(() =>
+  mermaidInstance(activeSvg.value, `${id}-viewer`)
+);
+const viewerRatio = computed(() => {
+  const { width, height } = mermaidBox(activeSvg.value);
+  return width / height;
 });
 
-const id = `duxt-mermaid-${useId().replace(/[^A-Za-z0-9_-]/g, '_')}`;
 let revision = 0;
-let mounted = false;
-
 async function render() {
-  if (!import.meta.client || !mounted) return;
   const current = ++revision;
-  const text = source.value.trim();
+  const text = source.value;
+  if (prerendered.value && prerenderedSource === text) return;
   if (!text) {
+    prerendered.value = undefined;
     svg.value = '';
+    failed.value = false;
     return;
   }
 
   try {
-    const rendered = await renderDuxtMermaid(
-      `${id}-${current}`,
-      text,
-      colorMode.value === 'dark',
-      () => mounted && current === revision
-    );
-    if (current !== revision || !mounted) return;
+    const load = diagrams.get(text);
+    const pair = load ? await load() : undefined;
+    const rendered = pair ? '' : await renderDuxtMermaid(text, dark.value);
+    if (current !== revision) return;
+    prerenderedSource = pair ? text : '';
+    prerendered.value = pair;
     svg.value = rendered;
     failed.value = false;
   } catch {
-    if (current !== revision || !mounted) return;
-    // A diagram that does not parse must not take the page with it. The source
-    // stays on screen, which is more useful than an empty box.
+    if (current !== revision) return;
+    prerendered.value = undefined;
     svg.value = '';
     failed.value = true;
   }
 }
 
+function updateSource() {
+  source.value = (props.code ?? authored.value?.textContent ?? '').trim();
+}
+
 onMounted(() => {
-  mounted = true;
-  source.value = props.code ?? authored.value?.textContent?.trim() ?? '';
-  void render();
+  updateSource();
+  watch([source, dark], render, { immediate: true });
 });
-onUpdated(() => {
-  const next = props.code ?? authored.value?.textContent?.trim() ?? '';
-  if (next !== source.value) {
-    source.value = next;
-    void render();
-  }
-});
-watch(() => colorMode.value, render);
-onBeforeUnmount(() => {
-  mounted = false;
-  revision++;
-});
+onUpdated(updateSource);
+onBeforeUnmount(() => revision++);
 </script>
 
 <template>
-  <div class="my-6 rounded-lg border">
-    <!-- Kept in the DOM while the diagram shows: `onUpdated` reads the
-         authored source from it. -->
-    <div
-      ref="authored"
-      :hidden="Boolean(svg)"
-      class="flex justify-center overflow-x-auto p-4"
-      :class="{ 'text-sm whitespace-pre': failed }"
-    >
-      <slot>{{ code }}</slot>
-    </div>
-    <button
-      v-if="svg"
-      type="button"
-      class="group ring-offset-background relative block w-full cursor-zoom-in rounded-lg p-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
-      :aria-label="label"
-      @click="open = true"
-    >
-      <span class="block w-full overflow-x-auto [&>svg]:mx-auto" v-html="svg" />
-      <span
-        aria-hidden="true"
-        class="pointer-events-none absolute top-2 end-2 flex size-7 items-center justify-center rounded-md border bg-background text-muted-foreground shadow-sm transition-colors group-hover:text-foreground"
+  <div
+    class="relative my-6 rounded-lg border p-4 pt-9"
+    data-duxt-mermaid
+    :data-mermaid-built="prerendered ? '' : undefined"
+  >
+    <div class="frame mx-auto" :style="frame">
+      <button
+        v-if="themes || inline"
+        type="button"
+        class="group ring-offset-background absolute inset-0 w-full cursor-zoom-in rounded-lg p-[inherit] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
+        :aria-label="label"
+        @click="open = true"
       >
-        <Icon name="lucide:zoom-in" class="size-4" />
-      </span>
-    </button>
+        <template v-if="themes">
+          <span class="art" data-mermaid-theme="light" v-html="themes.light" />
+          <span class="art" data-mermaid-theme="dark" v-html="themes.dark" />
+        </template>
+        <span v-else class="art" v-html="inline" />
+        <span
+          aria-hidden="true"
+          class="pointer-events-none absolute top-2 end-2 flex size-7 items-center justify-center rounded-md border bg-background text-muted-foreground shadow-sm transition-colors group-hover:text-foreground"
+        >
+          <Icon name="lucide:zoom-in" class="size-4" />
+        </span>
+      </button>
+      <div
+        v-else-if="!failed"
+        aria-hidden="true"
+        class="placeholder absolute inset-x-4 inset-y-4 grid place-items-center rounded-md bg-muted/40 text-muted-foreground"
+      >
+        <Icon name="lucide:workflow" class="size-6 opacity-60" />
+      </div>
+      <details
+        v-if="!prerendered"
+        class="source absolute inset-0 overflow-auto rounded-md bg-background p-4 text-sm"
+        :class="{ 'source-error': failed }"
+      >
+        <summary class="cursor-pointer">
+          {{
+            t(failed ? 'duxt.page.diagram.error' : 'duxt.page.diagram.source')
+          }}
+        </summary>
+        <div ref="authored" class="mt-2 font-mono whitespace-pre">
+          <slot>{{ code }}</slot>
+        </div>
+      </details>
+    </div>
 
-    <DuxtMediaViewer v-if="svg" v-model:open="open" :title="label">
+    <DuxtMediaViewer v-if="activeSvg" v-model:open="open" :title="label">
       <template #default="{ media }">
         <div
           v-bind="media"
           class="box-content bg-background p-6 [&>svg]:size-full [&>svg]:max-w-none!"
           :style="{
-            aspectRatio: ratio,
-            width: `min(100cqw - 3rem, 80rem, (100cqh - 3rem) * ${ratio})`
+            aspectRatio: viewerRatio,
+            width: `min(100cqw - 3rem, 80rem, (100cqh - 3rem) * ${viewerRatio})`
           }"
-          v-html="svg"
+          v-html="viewerSvg"
         />
       </template>
     </DuxtMediaViewer>
   </div>
 </template>
+
+<style scoped>
+.art {
+  display: grid;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  overflow-x: auto;
+  margin-inline: auto;
+}
+
+.art :deep(svg) {
+  display: block;
+  max-height: 100%;
+  margin-inline: auto;
+}
+
+[data-mermaid-theme='dark'],
+:global(.dark [data-mermaid-theme='light']) {
+  display: none;
+}
+
+:global(.dark [data-mermaid-theme='dark']) {
+  display: grid;
+}
+
+.source:not(.source-error) {
+  display: none;
+}
+
+@media (scripting: none) {
+  .frame:has(.placeholder) {
+    aspect-ratio: auto !important;
+  }
+
+  .placeholder {
+    display: none;
+  }
+
+  .source:not(.source-error) {
+    display: block;
+    position: static;
+  }
+}
+</style>

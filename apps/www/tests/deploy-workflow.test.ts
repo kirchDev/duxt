@@ -1,4 +1,13 @@
-import { readFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
@@ -34,7 +43,9 @@ interface Step {
   name?: string;
   run?: string;
   id?: string;
-  with?: Record<string, string>;
+  background?: boolean;
+  wait?: string;
+  with?: Record<string, string | number | boolean>;
   env?: Record<string, string>;
 }
 
@@ -45,11 +56,21 @@ interface Job {
   concurrency?: { group: string; 'cancel-in-progress': boolean };
   environment?: { name: string } | string;
   'timeout-minutes'?: number;
+  uses?: string;
+  with?: Record<string, string | number>;
   steps: Step[];
 }
 
 interface Workflow {
-  on: Record<string, unknown>;
+  on: Record<string, unknown> & {
+    workflow_call?: {
+      inputs: Record<
+        string,
+        { type: string; required?: boolean; default?: string | boolean }
+      >;
+    };
+  };
+  env?: Record<string, string>;
   concurrency?: unknown;
   jobs: Record<string, Job>;
   [key: string]: unknown;
@@ -63,8 +84,77 @@ const workflow = parse(
     'utf8'
   )
 ) as Workflow;
+const split = parse(
+  readFileSync(
+    new URL('../../../.github/workflows/duxt-build.yml', import.meta.url),
+    'utf8'
+  )
+) as Workflow;
+
+describe('Mermaid browser in the split workflow', () => {
+  it('resolves Chrome before each Nuxt build only when the caller opts in', () => {
+    expect(split.on.workflow_call?.inputs['mermaid-browser']).toMatchObject({
+      type: 'boolean',
+      default: false
+    });
+    expect(split.env?.DUXT_MERMAID_REQUIRE_BROWSER).toBe('1');
+
+    const root = mkdtempSync(join(tmpdir(), 'deploy-mermaid-'));
+    try {
+      const chrome = join(root, 'google-chrome');
+      const githubEnv = join(root, 'env');
+      writeFileSync(chrome, '#!/bin/sh\n', { mode: 0o755 });
+      for (const [job, operation] of [
+        ['inventory', 'inventory'],
+        ['render', 'render'],
+        ['build', 'assemble']
+      ] as const) {
+        const steps = split.jobs[job]!.steps;
+        const selection = steps.findIndex(
+          (step) => step.if === 'inputs.mermaid-browser'
+        );
+        expect(selection).toBeGreaterThanOrEqual(0);
+        expect(selection).toBeLessThan(
+          steps.findIndex((step) =>
+            step.run?.includes(`pnpm exec duxt prerender ${operation}`)
+          )
+        );
+        const command = steps[selection]?.run;
+        if (!command) throw new Error(`Missing browser selection in ${job}`);
+        const run = (path: string) =>
+          spawnSync('/bin/bash', ['-e', '-o', 'pipefail', '-c', command], {
+            env: { PATH: path, GITHUB_ENV: githubEnv },
+            encoding: 'utf8'
+          });
+
+        writeFileSync(githubEnv, '');
+        const missing = run('');
+        expect(missing.status).toBe(1);
+        expect(missing.stdout).toContain('::error::mermaid-browser requires');
+        expect(readFileSync(githubEnv, 'utf8')).toBe('');
+
+        expect(run(root).status).toBe(0);
+        expect(readFileSync(githubEnv, 'utf8')).toBe(
+          `DUXT_BROWSER=${chrome}\n`
+        );
+      }
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+});
 
 /** One operand: a single-quoted literal, or a field of the `github` context. */
+const deployAction = parse(
+  readFileSync(
+    new URL(
+      '../../../packages/duxt/actions/deploy/action.yml',
+      import.meta.url
+    ),
+    'utf8'
+  )
+) as { runs: { steps: Step[] } };
+
 function operand(token: string, github: RunContext): string {
   const literal = /^'(.*)'$/.exec(token);
   if (literal) return literal[1]!;
@@ -126,6 +216,7 @@ function release(runId: string, sha = 'ddd'): RunContext {
 }
 
 const build = () => workflow.jobs.build!;
+const assembly = () => split.jobs.build!;
 const publish = () => workflow.jobs.publish!;
 
 /**
@@ -151,16 +242,6 @@ function builds(github: RunContext): boolean {
     (!github.head_commit_message.startsWith('chore(main): release') &&
       !github.head_commit_message.startsWith('chore: release'))
   );
-}
-
-/** What `actions/checkout` is told to check out, for one run. */
-function checkoutRef(job: Job, github: RunContext): string {
-  const step = job.steps.find((s) => s.uses?.startsWith('actions/checkout@'));
-  if (!step) throw new Error('deploy.yml has a job that checks nothing out');
-
-  const ref = step.with?.ref;
-  // No `ref` is GitHub's own default: the commit that triggered the run.
-  return ref === undefined ? github.sha : interpolate(ref, github);
 }
 
 describe('deploy build supersession', () => {
@@ -223,6 +304,228 @@ describe('deploy build supersession', () => {
 });
 
 describe('deploy publication', () => {
+  it('passes the optional PostHog project key to the www and demo builds', () => {
+    const repositoryVariable = '${{ vars.POSTHOG_PROJECT_TOKEN }}';
+    expect(build().with?.['posthog-key']).toBe(repositoryVariable);
+    const input = split.on.workflow_call?.inputs['posthog-key'];
+    expect(input?.type).toBe('string');
+    expect(input?.required).not.toBe(true);
+    for (const [job, operation] of [
+      ['inventory', 'inventory'],
+      ['render', 'render'],
+      ['build', 'assemble']
+    ] as const) {
+      const step = split.jobs[job]?.steps.find(({ run }) =>
+        run?.includes(`duxt prerender ${operation}`)
+      );
+      expect(step?.env?.DUXT_POSTHOG_KEY).toBe('${{ inputs.posthog-key }}');
+    }
+    const demo = workflow.jobs['build-demo']?.steps.find(({ run }) =>
+      run?.includes('pnpm --filter demo build:cf')
+    );
+    expect(demo?.env?.DUXT_POSTHOG_KEY).toBe(repositoryVariable);
+  });
+
+  it('requires the complete render matrix before assembling and validating www', () => {
+    expect(build().uses).toBe('./.github/workflows/duxt-build.yml');
+    expect(split.jobs.render?.needs).toBe('inventory');
+    expect(assembly().needs).toEqual(['inventory', 'render']);
+    const steps = assembly().steps;
+    const assemble = steps.findIndex((step) =>
+      step.run?.includes('duxt prerender assemble')
+    );
+    const upload = steps.findIndex((step) =>
+      step.uses?.startsWith('actions/upload-artifact@')
+    );
+    expect(assemble).toBeGreaterThanOrEqual(0);
+    expect(upload).toBeGreaterThan(assemble);
+    expect(workflow.jobs.validate).toBeUndefined();
+    const validate = steps.findIndex((step) => step.id === 'validate');
+    const save = steps.findIndex(
+      (step) => step.name === 'Save validated rendered pages'
+    );
+    expect(steps[validate]?.if).toBe("env.DUXT_WWW == 'true'");
+    expect(steps[validate]?.run).toContain('check:routes');
+    expect(steps[validate]?.run).toContain('check:seo:static --split');
+    expect(steps[validate]?.run).toContain('check:links');
+    for (const check of ['routes', 'seo', 'links'])
+      expect(steps[validate]?.run).toContain(`wait "$${check}" || status=1`);
+    expect(validate).toBeGreaterThan(assemble);
+    expect(save).toBeGreaterThan(validate);
+    expect(upload).toBeGreaterThan(save);
+    const staged = steps.findIndex((step) =>
+      step.run?.includes('stage-page-cache.ts')
+    );
+    const waited = steps.findIndex((step) => step.wait === 'validate');
+    const prune = steps.findIndex(
+      (step) => step.uses === './.github/actions/save-deploy-og-cache'
+    );
+    expect(steps[validate]?.background).toBe(true);
+    expect(prune).toBeGreaterThan(validate);
+    expect(waited).toBeGreaterThan(prune);
+    expect(staged).toBeGreaterThan(waited);
+    expect(save).toBeGreaterThan(staged);
+  });
+
+  it('collects shards with and without literal OG cache files', () => {
+    const collect = assembly().steps.find(
+      (step) => step.name === 'Collect the shard OG caches for assembly'
+    )!;
+    const root = mkdtempSync(join(tmpdir(), 'duxt-collect-'));
+    const site = join(root, 'site');
+    const cache = join(site, '.cache/og-image');
+    try {
+      for (const id of ['1', '2']) {
+        const part = join(root, 'shards', id);
+        mkdirSync(join(part, 'og-cache'), { recursive: true });
+        writeFileSync(join(part, 'og-cache/.duxt-fingerprint'), 'renderer');
+        writeFileSync(join(part, 'og-witness.jsonl'), id + '\n');
+        if (id === '2') writeFileSync(join(part, 'og-cache/entry'), 'literal');
+      }
+      execFileSync('bash', ['-e', '-c', collect.run!], {
+        env: { ...process.env, RUNNER_TEMP: root, SITE: site }
+      });
+      expect(readFileSync(join(root, 'www-og-usage.jsonl'), 'utf8')).toBe(
+        '1\n2\n'
+      );
+      expect(readFileSync(join(cache, '.duxt-fingerprint'), 'utf8')).toBe(
+        'renderer'
+      );
+      expect(readFileSync(join(cache, 'entry'), 'utf8')).toBe('literal');
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+
+  it('carries the OG witness into the next generation as the prune left it', () => {
+    const steps = assembly().steps;
+    const prune = steps.findIndex(
+      (step) => step.uses === './.github/actions/save-deploy-og-cache'
+    );
+    const attach = steps.findIndex((step) =>
+      step.run?.includes('.output/.duxt-og-witness.jsonl')
+    );
+    expect(prune).toBeGreaterThanOrEqual(0);
+    expect(attach).toBeGreaterThan(prune);
+    expect(steps[attach]?.run).toBe(
+      'cp "$RUNNER_TEMP/www-og-usage.jsonl" "$SITE/.output/.duxt-og-witness.jsonl"'
+    );
+    expect(
+      readFileSync(
+        new URL(
+          '../../../.github/actions/save-deploy-og-cache/action.yml',
+          import.meta.url
+        ),
+        'utf8'
+      )
+    ).toContain(
+      'deploy-og-cache.ts apps/www "$RUNNER_TEMP/www-og-usage.jsonl"'
+    );
+  });
+
+  it('withholds a baseline finding only in a measurement, after the upload', () => {
+    const steps = assembly().steps;
+    const control = steps.findIndex((step) =>
+      step.run?.includes('check:links --withhold-reused')
+    );
+    const upload = steps.findIndex((step) =>
+      step.uses?.startsWith('actions/upload-artifact@')
+    );
+    expect(steps[control]?.if).toBe(
+      "env.DUXT_WWW == 'true' && github.event.inputs.measure == 'true'"
+    );
+    expect(control).toBeGreaterThan(upload);
+    expect(
+      steps.filter((step) => step.run?.includes('check:links'))
+    ).toHaveLength(2);
+  });
+
+  it('round-trips the Worker and a hidden public file through one archive', () => {
+    const upload = assembly().steps.find((step) =>
+      step.uses?.startsWith('actions/upload-artifact@')
+    );
+    const download = deployAction.runs.steps.find((step) =>
+      step.uses?.startsWith('actions/download-artifact@')
+    );
+    const pack = assembly().steps.find(
+      (step) => step.name === 'Pack the build'
+    );
+    const unpack = deployAction.runs.steps.find((step) => step.id === 'unpack');
+    expect(upload?.with).toMatchObject({
+      name: '${{ steps.pack.outputs.artifact }}',
+      path: '${{ runner.temp }}/duxt-output.tar.zst',
+      'compression-level': 0
+    });
+    expect(download?.with?.name).toBe('${{ inputs.artifact }}');
+    expect(download?.with?.path).toBe('${{ steps.prepare.outputs.directory }}');
+    const root = mkdtempSync(join(tmpdir(), 'deploy-artifact-'));
+    try {
+      const buildDir = join(root, 'build');
+      const publishDir = join(root, 'publish');
+      mkdirSync(join(buildDir, 'apps/www/.output/server'), { recursive: true });
+      mkdirSync(join(buildDir, 'apps/www/.output/public/.well-known'), {
+        recursive: true
+      });
+      mkdirSync(join(publishDir, 'apps/www'), { recursive: true });
+      writeFileSync(
+        join(buildDir, 'apps/www/.output/server/index.mjs'),
+        'export default {};'
+      );
+      writeFileSync(
+        join(buildDir, 'apps/www/.output/public/.well-known/asset'),
+        'fixture'
+      );
+
+      if (!pack?.run || !unpack?.run)
+        throw new Error('Missing archive command');
+      const outputs = join(root, 'outputs');
+      execFileSync('bash', ['-e', '-c', pack.run], {
+        cwd: buildDir,
+        env: {
+          ...process.env,
+          DUXT_WWW: 'false',
+          SITE: 'apps/www',
+          RUNNER_TEMP: root,
+          GITHUB_OUTPUT: outputs
+        }
+      });
+      const digest = /^sha256=([a-f0-9]{64})$/m.exec(
+        readFileSync(outputs, 'utf8')
+      )?.[1];
+      expect(digest).toBeDefined();
+      const unpackWith = (sha: string) =>
+        spawnSync('bash', ['-e', '-o', 'pipefail', '-c', unpack.run!], {
+          cwd: join(publishDir, 'apps/www'),
+          env: {
+            ...process.env,
+            ARCHIVE_DIR: root,
+            ARCHIVE_SHA256: sha,
+            GITHUB_OUTPUT: outputs
+          },
+          encoding: 'utf8'
+        });
+      const invalid = unpackWith('0'.repeat(64));
+      expect(invalid.status).toBe(1);
+      expect(invalid.stdout).toContain('duxt-output.tar.zst: FAILED');
+      expect(unpackWith(digest!).status).toBe(0);
+
+      expect(
+        readFileSync(
+          join(publishDir, 'apps/www/.output/server/index.mjs'),
+          'utf8'
+        )
+      ).toBe('export default {};');
+      expect(
+        readFileSync(
+          join(publishDir, 'apps/www/.output/public/.well-known/asset'),
+          'utf8'
+        )
+      ).toBe('fixture');
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+
   it('serializes publication without ever cancelling one in flight', () => {
     // An upload to Cloudflare that has started completes: a newer successful
     // build publishes AFTER it, never over it.
@@ -233,10 +536,22 @@ describe('deploy publication', () => {
   });
 
   it('publishes nothing unless the build it belongs to succeeded', () => {
-    // A superseded build is cancelled and a failed build fails, and `needs`
-    // is what turns either into "production keeps the last published version"
-    // rather than "an older artifact goes out".
-    expect(publish().needs).toBe('build');
+    expect(publish().needs).toEqual(['resolve', 'build', 'publish-demo']);
+    expect(workflow.jobs['publish-demo']?.needs).toBe('build-demo');
+    const deployment = publish().steps.find((step) => step.id === 'publish');
+    expect(deployment?.uses).toBe(
+      './.duxt-integration/packages/duxt/actions/deploy'
+    );
+    expect(deployment?.with?.sha).toBe('${{ needs.resolve.outputs.sha }}');
+    expect(deployment?.with?.['archive-sha256']).toBe(
+      '${{ needs.build.outputs.archive-sha256 }}'
+    );
+  });
+
+  it('lets www reach its cutover check after an unsuccessful demo deploy', () => {
+    expect(publish().if?.trim()).toBe(
+      "${{ !cancelled() && !inputs.measure && needs.build.result == 'success' }}"
+    );
   });
 
   it('holds the whole deploy in one concurrency policy per job', () => {
@@ -252,8 +567,10 @@ describe('deploy time limit', () => {
     // Without a limit a prerender that stopped making progress ran for hours
     // and was cancelled by hand. The limit is well above a normal build, so
     // only a stuck one reaches it.
-    expect(build()['timeout-minutes']).toBeGreaterThanOrEqual(60);
-    expect(build()['timeout-minutes']).toBeLessThanOrEqual(120);
+    for (const job of [split.jobs.render!, assembly()]) {
+      expect(job['timeout-minutes']).toBeGreaterThanOrEqual(60);
+      expect(job['timeout-minutes']).toBeLessThanOrEqual(120);
+    }
   });
 
   it('stops a stuck upload as well', () => {
@@ -264,48 +581,344 @@ describe('deploy time limit', () => {
 
 describe('deploy OG image cache', () => {
   it('keeps new images from a finished Nitro build when artifact validation fails', () => {
-    const steps = build().steps;
-    const restore = steps.find(
+    const steps = assembly().steps;
+    const restore = split.jobs.render?.steps.find(
       (step) =>
         step.uses?.startsWith('actions/cache/restore@') &&
-        step.name === 'Restore the rendered OG images'
+        step.name === 'Restore rendered OG images'
     );
-    const save = steps.find((step) =>
-      step.uses?.startsWith('actions/cache/save@')
-    );
+    const save = steps.find((step) => step.name === 'Save pruned OG images');
 
-    expect(restore?.id).toBe('og-restore');
+    expect(restore).toBeDefined();
+    // The assembly renders no image. It restores the cache only for the
+    // images behind pages that no shard carried.
+    expect(
+      steps
+        .filter(
+          (step) =>
+            step.uses?.startsWith('actions/cache/restore@') &&
+            step.with?.path === restore?.with?.path
+        )
+        .map((step) => step.if)
+    ).toEqual([
+      "env.DUXT_WWW == 'true' && needs.inventory.outputs.page-cache-key != ''"
+    ]);
+    expect(save?.if).toContain("steps.assemble.outcome == 'success'");
     expect(save?.with).toEqual({
       key: '${{ steps.og.outputs.key }}',
       path: '${{ steps.og.outputs.path }}'
     });
-    expect(save?.if?.trim().split(/\s*&&\s*/)).toEqual([
-      '!cancelled()',
-      "steps.og-restore.outputs.cache-hit != 'true'",
-      'steps.og-report.outputs.rendered > 0',
-      "hashFiles('apps/www/.output/nitro.json') != ''"
-    ]);
     expect(steps.indexOf(save!)).toBeGreaterThan(
-      steps.findIndex((step) => step.id === 'og-report')
+      steps.findIndex((step) => step.id === 'assemble')
     );
   });
 });
 
+describe('deploy page cache', () => {
+  const pages = '${{ runner.temp }}/duxt-pages';
+  const receipt = `${pages}/.duxt-page-cache.json`;
+  const generation =
+    'duxt-pages-v1-${{ github.run_id }}-${{ github.run_attempt }}';
+  const restores = (job: Job) =>
+    job.steps.filter((step) => step.uses?.startsWith('actions/cache/restore@'));
+
+  it('plans from the receipt of a generation without downloading its pages', () => {
+    const steps = split.jobs.inventory!.steps;
+    const found = steps.find((step) => step.id === 'pages');
+    expect(found?.with).toEqual({
+      path: pages,
+      key: generation,
+      'restore-keys': 'duxt-pages-v1-',
+      'lookup-only': true
+    });
+    const selected = steps.find((step) => step.id === 'receipt');
+    expect(selected?.if).toBe("steps.reuse.outputs.key != ''");
+    expect(selected?.with).toEqual({
+      path: receipt,
+      key: 'receipt-${{ steps.reuse.outputs.key }}'
+    });
+    // Only a generation saved without a receipt is downloaded for it.
+    expect(
+      restores(split.jobs.inventory!)
+        .filter(
+          (step) => step.with?.path === pages && !step.with['lookup-only']
+        )
+        .map((step) => [step.if, step.with?.key])
+    ).toEqual([
+      [
+        "steps.reuse.outputs.key != '' && steps.receipt.outputs.cache-hit != 'true'",
+        '${{ steps.reuse.outputs.key }}'
+      ]
+    ]);
+    expect(steps.find((step) => step.id === 'plan')?.env).toMatchObject({
+      DUXT_PRERENDER_PAGE_CACHE:
+        "${{ steps.reuse.outputs.key != '' && format('{0}/duxt-pages', runner.temp) || '' }}"
+    });
+  });
+
+  it('gives the shards and the assembly the one generation the inventory selected', () => {
+    const cache =
+      "${{ steps.pages.outputs.cache-hit == 'true' && format('{0}/duxt-pages', runner.temp) || '' }}";
+    for (const [job, command] of [
+      [split.jobs.render!, 'duxt prerender render'],
+      [assembly(), 'duxt prerender assemble']
+    ] as const) {
+      const restored = restores(job).filter(
+        (step) => step.with?.path === pages
+      );
+      expect(restored.map((step) => [step.id, step.if, step.with])).toEqual([
+        [
+          'pages',
+          "needs.inventory.outputs.page-cache-key != ''",
+          { path: pages, key: '${{ needs.inventory.outputs.page-cache-key }}' }
+        ]
+      ]);
+      const run = job.steps.findIndex((step) => step.run?.includes(command));
+      expect(job.steps[run]?.env?.DUXT_PRERENDER_PAGE_CACHE).toBe(cache);
+      // The restore overlaps the job's setup. Whatever reads the pages or
+      // the outcome of the restore comes after the wait for it.
+      const started = job.steps.indexOf(restored[0]!);
+      const waited = job.steps.findIndex((step) => step.wait === 'pages');
+      expect(restored[0]?.background).toBe(true);
+      expect(started).toBeLessThan(
+        job.steps.findIndex((step) =>
+          step.uses?.startsWith('actions/checkout@')
+        )
+      );
+      expect(waited).toBeGreaterThan(started);
+      const readers = job.steps.flatMap((step, index) =>
+        JSON.stringify(step).includes('duxt-pages') ||
+        JSON.stringify(step).includes('steps.pages.')
+          ? [index]
+          : []
+      );
+      expect(readers.filter((index) => index !== started)).not.toEqual([]);
+      for (const index of readers)
+        if (index !== started) expect(index).toBeGreaterThan(waited);
+    }
+  });
+
+  it('joins parallel transfers before their first reader and before reporting success', () => {
+    const render = split.jobs.render!.steps;
+    const build = assembly().steps;
+    const overlaps = (
+      steps: typeof render,
+      id: string,
+      during: number,
+      before: number
+    ) => {
+      const start = steps.findIndex((step) => step.id === id);
+      const wait = steps.findIndex((step) => step.wait === id);
+      expect(steps[start]?.background).toBe(true);
+      expect(start).toBeLessThan(during);
+      expect(wait).toBeGreaterThan(during);
+      expect(wait).toBeLessThan(before);
+    };
+    const checkout = (steps: typeof render) =>
+      steps.findIndex((step) => step.uses?.startsWith('actions/checkout@'));
+    const unpack = render.findIndex((step) => step.name === 'Unpack inventory');
+    overlaps(render, 'plan', checkout(render), unpack);
+    overlaps(
+      render,
+      'images',
+      unpack,
+      render.findIndex((step) => step.id === 'render')
+    );
+    overlaps(
+      build,
+      'archives',
+      checkout(build),
+      build.findIndex((step) => step.name === 'Unpack numbered shards')
+    );
+    overlaps(
+      build,
+      'save-pages',
+      build.findIndex((step) => step.id === 'pack'),
+      build.findIndex((step) => step.name === 'Report split prerender')
+    );
+  });
+
+  it('fetches the inventory and the OG images of the assembly while other steps run', () => {
+    const steps = assembly().steps;
+    const readers = (id: string, marks: string[]) => {
+      const started = steps.findIndex((step) => step.id === id);
+      const waited = steps.findIndex((step) => step.wait === id);
+      expect(steps[started]?.background).toBe(true);
+      expect(waited).toBeGreaterThan(started);
+      const reading = steps.flatMap((step, index) =>
+        index !== started &&
+        marks.some((mark) => JSON.stringify(step).includes(mark))
+          ? [index]
+          : []
+      );
+      expect(reading).not.toEqual([]);
+      for (const index of reading) expect(index).toBeGreaterThan(waited);
+      return { started, waited };
+    };
+    const plan = readers('plan', ['inventory.tar.zst', 'RUNNER_TEMP/plan']);
+    const images = readers('images', ['og-image', 'steps.og.outputs.path']);
+    expect(steps[plan.started]?.with).toEqual({
+      name: '${{ needs.inventory.outputs.artifact }}',
+      path: '${{ runner.temp }}'
+    });
+    // The download needs nothing of the checkout; the restore needs its key.
+    expect(plan.started).toBeLessThan(
+      steps.findIndex((step) => step.uses?.startsWith('actions/checkout@'))
+    );
+    expect(images.started).toBeGreaterThan(
+      steps.findIndex((step) => step.id === 'og')
+    );
+    expect(images.started).toBeLessThan(plan.waited);
+    expect(images.waited).toBeLessThan(
+      steps.findIndex((step) => step.run?.includes('duxt prerender assemble'))
+    );
+  });
+
+  it('saves a new generation, receipt first, in place of the one it restored', () => {
+    const steps = assembly().steps;
+    const stage = steps.findIndex((step) => step.id === 'cache');
+    const saved = steps
+      .filter((step) => step.uses?.startsWith('actions/cache/save@'))
+      .filter((step) => String(step.with?.path).startsWith(pages));
+    expect(saved.map((step) => [step.if, step.with])).toEqual([
+      [
+        "steps.cache.outcome == 'success'",
+        { path: receipt, key: `receipt-${generation}` }
+      ],
+      ["steps.cache.outcome == 'success'", { path: pages, key: generation }]
+    ]);
+    expect(steps.indexOf(saved[0]!)).toBeGreaterThan(stage);
+    expect(stage).toBeGreaterThan(
+      steps.findIndex((step) => step.id === 'validate')
+    );
+    const run = steps[stage]!.run!;
+    const aside = run.indexOf(
+      'mv "$RUNNER_TEMP/duxt-pages" "$RUNNER_TEMP/duxt-pages-restored"'
+    );
+    expect(aside).toBeGreaterThanOrEqual(0);
+    expect(run.indexOf('stage-page-cache.ts')).toBeGreaterThan(aside);
+  });
+});
+
 describe('deploy source ref', () => {
+  it('only selects the event commit or default-branch history before installing', () => {
+    const inventory = split.jobs.inventory!.steps;
+    const select = inventory.find(
+      (step) => step.name === 'Select a trusted source commit'
+    );
+    if (!select?.run) throw new Error('Missing source selection command');
+    for (const steps of [
+      inventory,
+      split.jobs.render!.steps,
+      assembly().steps
+    ]) {
+      const checkout = steps.findIndex((step) =>
+        step.uses?.startsWith('actions/checkout@')
+      );
+      expect(steps[checkout]?.with).toEqual({
+        'fetch-depth': 0,
+        'persist-credentials': false
+      });
+      expect(steps[checkout + 1]).toEqual(select);
+      expect(
+        steps.findIndex((step) => step.run?.includes('pnpm install'))
+      ).toBeGreaterThan(checkout + 1);
+    }
+    const deploySelections = ['publish', 'publish-demo'].map((job) => {
+      const steps = workflow.jobs[job]!.steps;
+      const checkout = steps.findIndex((step) =>
+        step.uses?.startsWith('actions/checkout@')
+      );
+      expect(steps[checkout]?.with?.ref).toBe(
+        "${{ (inputs.measure || github.event_name == 'push') && github.sha || 'refs/heads/main' }}"
+      );
+      expect(steps[checkout]?.with?.['persist-credentials']).toBe(false);
+      const selection = steps[checkout + 1];
+      if (!selection?.run) throw new Error(`Missing ${job} source selection`);
+      expect(steps[checkout + 2]?.uses).toMatch(/^pnpm\/action-setup@/);
+      return selection.run;
+    });
+
+    const root = mkdtempSync(join(tmpdir(), 'deploy-source-'));
+    const git = (...args: string[]) =>
+      execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+    try {
+      git('init', '-q', '-b', 'main');
+      const commit = (message: string) => {
+        git(
+          '-c',
+          'user.name=Fixture',
+          '-c',
+          'user.email=fixture@example.org',
+          'commit',
+          '-q',
+          '--allow-empty',
+          '--no-gpg-sign',
+          '-m',
+          message
+        );
+        return git('rev-parse', 'HEAD');
+      };
+      const main = commit('Default branch');
+      git('update-ref', 'refs/remotes/origin/main', main);
+      const event = commit('Event commit');
+      const unrelated = commit('Other commit in the local object database');
+      for (const command of [select.run, ...new Set(deploySelections)]) {
+        git('checkout', '--quiet', '--detach', event);
+        const selectSha = (sha: string) =>
+          spawnSync('bash', ['-e', '-o', 'pipefail', '-c', command], {
+            cwd: root,
+            env: { ...process.env, BUILD_SHA: sha, DEFAULT_BRANCH: 'main' },
+            encoding: 'utf8'
+          });
+        expect(selectSha('main').status).toBe(1);
+        expect(selectSha(unrelated).status).toBe(1);
+        expect(git('rev-parse', 'HEAD')).toBe(event);
+        expect(selectSha(event).status).toBe(0);
+        expect(selectSha(main).status).toBe(0);
+        expect(git('rev-parse', 'HEAD')).toBe(main);
+      }
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
+  });
+
+  const ref = (github: RunContext, measure = false) => {
+    expect(build().with?.sha).toBe('${{ needs.resolve.outputs.sha }}');
+    const resolve = workflow.jobs.resolve!.steps[0]!;
+    expect(resolve.env?.USE_SELECTED_SHA).toBe(
+      "${{ inputs.measure || github.event_name == 'push' }}"
+    );
+    expect(resolve.run).toContain('git/ref/heads/main');
+    return measure || github.event_name === 'push' ? github.sha : 'main';
+  };
+
   it('builds the pushed commit for an automatic deploy', () => {
-    expect(checkoutRef(build(), push('aaa', '1'))).toBe('aaa');
+    expect(ref(push('aaa', '1'))).toBe('aaa');
   });
 
   it('ignores the ref a manual dispatch was started from', () => {
     // Otherwise `workflow_dispatch` on any branch is a way to put arbitrary
     // code into production, and the dropdown makes it a two-click one.
-    expect(checkoutRef(build(), dispatch('7'))).toBe('main');
+    expect(ref(dispatch('7'))).toBe('main');
   });
 
   it('rebuilds main for a published release rather than its tag', () => {
     // The release build exists to refresh `latest` once the tag is there. It
     // must not also roll production back to the tag when main has moved on.
-    expect(checkoutRef(build(), release('9'))).toBe('main');
+    expect(ref(release('9'))).toBe('main');
+  });
+  it('uses the selected ref only for the build-only measurement', () => {
+    expect(ref(dispatch('7'), true)).toBe('ccc');
+    expect(publish().if).toContain('!inputs.measure');
+    expect(workflow.jobs['build-demo']?.if).toContain('!inputs.measure');
+    expect(split.jobs.baseline).toBeUndefined();
+    expect(split.jobs.compare).toBeUndefined();
+    expect(build().with?.parts).toBeUndefined();
+    expect(build().with?.['max-parts']).toBe('12');
+    expect(split.on.workflow_call).toMatchObject({
+      inputs: { parts: { type: 'string', default: 'auto' } }
+    });
   });
 });
 
@@ -323,7 +936,7 @@ describe('deploy freshness report', () => {
     // way of knowing how old the commit inside that artefact is unless the
     // build job hands the date over. Without this the row reads `unknown` on
     // every deploy, silently, which is worse than no row at all.
-    expect(build().outputs?.['committed-at']).toContain(
+    expect(split.jobs.inventory?.outputs?.['committed-at']).toContain(
       'steps.source.outputs.committed-at'
     );
   });

@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 
 export const WIKI_DEMO_ROUTES = [
-  '/demo/wiki/lumen-harbour',
-  '/demo/wiki/category/beacons'
+  '/wiki/lumen-harbour',
+  '/wiki/category/beacons'
 ];
 
 export const WIKI_DEMO_SHOWCASE_ROUTES = [
   ...WIKI_DEMO_ROUTES,
-  '/demo/wiki/beacon-register',
-  '/demo/wiki/crown',
-  '/de-DE/demo/wiki',
-  '/de-DE/demo/wiki/lumen-harbour'
+  '/wiki/beacon-register',
+  '/wiki/crown',
+  '/de-DE/wiki',
+  '/de-DE/wiki/lumen-harbour'
 ];
 
 /** Check the reader-facing demo through rendered output, alongside axe. */
@@ -30,7 +30,7 @@ export function assertWikiDemo(document: Document, route: string) {
     `${route}: one title`
   );
 
-  if (route === '/demo/wiki/lumen-harbour') {
+  if (route === '/wiki/lumen-harbour') {
     const article = document.querySelector('main article')!;
     const contents = article.querySelector('[data-wiki-toc]');
     const heading = article.querySelector('#arrival');
@@ -48,14 +48,12 @@ export function assertWikiDemo(document: Document, route: string) {
       'harbour facts use the duxt logo'
     );
     assert.ok(
-      article.querySelector(
-        '[data-wiki-navbox] a[href="/demo/wiki/crown-light"]'
-      ),
+      article.querySelector('[data-wiki-navbox] a[href="/wiki/crown-light"]'),
       'navbox contains the guide’s beacons'
     );
     assert.ok(
       article.querySelector(
-        '[data-wiki-backlinks] a[href="/demo/wiki/beacon-ridge"]'
+        '[data-wiki-backlinks] a[href="/wiki/beacon-ridge"]'
       ),
       'other guide articles link back to the harbour'
     );
@@ -71,39 +69,39 @@ export function assertWikiDemo(document: Document, route: string) {
     );
   }
 
-  if (route === '/demo/wiki/category/beacons') {
+  if (route === '/wiki/category/beacons') {
     const category = document.querySelector('[data-wiki-category]');
     assert.ok(
-      category?.querySelector('a[href="/demo/wiki/crown-light"]'),
+      category?.querySelector('a[href="/wiki/crown-light"]'),
       'beacon category lists Crown Light'
     );
     assert.ok(
-      category?.querySelector('a[href="/demo/wiki/reed-light"]'),
+      category?.querySelector('a[href="/wiki/reed-light"]'),
       'beacon category lists Reed Light'
     );
   }
 
-  if (route === '/demo/wiki/beacon-register') {
+  if (route === '/wiki/beacon-register') {
     const query = document.querySelector('[data-infobox-query]');
     assert.ok(
-      query?.querySelector('tbody a[href="/demo/wiki/crown-light"]'),
+      query?.querySelector('tbody a[href="/wiki/crown-light"]'),
       'structured query returns Crown Light'
     );
     assert.ok(
-      query?.querySelector('tbody a[href="/demo/wiki/reed-light"]'),
+      query?.querySelector('tbody a[href="/wiki/reed-light"]'),
       'structured query returns Reed Light'
     );
   }
 
-  if (route === '/demo/wiki/crown')
+  if (route === '/wiki/crown')
     assert.ok(
       document.querySelector('[data-wiki-disambiguation]'),
       'Crown renders as disambiguation'
     );
 
-  if (route === '/de-DE/demo/wiki') {
+  if (route === '/de-DE/wiki') {
     assert.ok(
-      document.querySelector('main a[href="/de-DE/demo/wiki/lumen-harbour"]'),
+      document.querySelector('main a[href="/de-DE/wiki/lumen-harbour"]'),
       'German introduction leads to the fallback article'
     );
     assert.ok(
@@ -114,7 +112,7 @@ export function assertWikiDemo(document: Document, route: string) {
     );
   }
 
-  if (route === '/de-DE/demo/wiki/lumen-harbour') {
+  if (route === '/de-DE/wiki/lumen-harbour') {
     assert.equal(
       document.querySelector('main h1')?.textContent?.trim(),
       'Lumen Harbour'
