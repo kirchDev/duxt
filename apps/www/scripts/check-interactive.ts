@@ -1162,7 +1162,8 @@ async function navigation(browser: Browser) {
     return {
       mooringsWidth: mooringsBox.width,
       arrivalWidth: arrivalBox.width,
-      badgeX: badgeBox.x
+      // Measure within the label so a viewport offset affects neither state.
+      badgeX: badgeBox.x - mooringsBox.x
     };
   };
   await arrival.and(page.locator('[aria-current="page"]')).waitFor();
