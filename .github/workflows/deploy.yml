@@ -123,9 +123,8 @@ jobs:
     needs: [resolve, build, publish-demo]
     if: ${{ !cancelled() && !inputs.measure && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
-    # The upload and the warm-up take minutes. An upload that hangs holds the
-    # publish group, and every newer build waits behind it.
-    timeout-minutes: 30
+    # An upload that hangs holds the publish group for every newer build.
+    timeout-minutes: &www-publish-timeout 30
     environment:
       name: production
     # NOT DISPOSABLE. One publication at a time, and an upload that has started
@@ -215,20 +214,32 @@ jobs:
           artifact: ${{ needs.build.outputs.artifact }}
           archive-sha256: ${{ needs.build.outputs.archive-sha256 }}
 
-      # Restores every collection now, one at a time, instead of leaving a
-      # dozen at once to the first reader of a docs page. Reported, not gated:
-      # the Worker is live either way. A restore stranded anyway is cleared by
-      # the Worker itself — see
-      # `packages/duxt/server/plugins/content-restore-recovery.ts`.
+      # Give sequential restores time to warm while reserving the last minute
+      # of the publish job for the summary and runner cleanup.
       - name: Warm Content collections
         id: warmup
         if: ${{ !cancelled() && steps.publish.outcome == 'success' }}
+        continue-on-error: true
+        env:
+          PUBLISH_STARTED_MS: ${{ steps.publish-start.outputs.ms }}
+          PUBLISH_TIMEOUT_MINUTES: *www-publish-timeout
         run: |
           started=$(date +%s%3N)
-          status=0
-          node apps/www/scripts/warm-content.ts https://duxt.app || status=$?
+          elapsed=$(((started - PUBLISH_STARTED_MS + 999) / 1000))
+          budget=$((PUBLISH_TIMEOUT_MINUTES * 60 - 60 - elapsed))
+          if (( budget <= 0 )); then
+            echo '::warning::Content warm-up skipped because the publish job is near its deadline.'
+          else
+            if (( budget > 300 )); then budget=300; fi
+            status=0
+            timeout --kill-after=5s "${budget}s" node apps/www/scripts/warm-content.ts https://duxt.app || status=$?
+            case "$status" in
+              0) ;;
+              124|137) echo "::warning::Content warm-up timed out after ${budget}s. Remaining collections will restore on demand." ;;
+              *) echo "::warning::Content warm-up failed with exit status $status." ;;
+            esac
+          fi
           echo "ms=$(($(date +%s%3N) - started))" >> "$GITHUB_OUTPUT"
-          exit "$status"
 
       - name: Deployment summary
         if: ${{ !cancelled() && steps.publish.outcome == 'success' }}
