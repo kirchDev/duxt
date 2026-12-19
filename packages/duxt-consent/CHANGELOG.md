@@ -1,5 +1,20 @@
 # Changelog
 
+# 0.26.0 (2026-12-19)
+
+## Features
+
+- **consent:** show service settings in a responsive drawer ([f1c387b](https://github.com/kirchdev/duxt/commit/f1c387b5b58cca95afa9045ace4a5371585e2f92))
+
+## Bug fixes
+
+- use responsive dialogs for consent, search, shortcuts and media ([328ec5b](https://github.com/kirchdev/duxt/commit/328ec5b516a1225aecb59b88e71eab10e8831446))
+- **consent:** open cookie settings in a right-side sheet ([5c18151](https://github.com/kirchdev/duxt/commit/5c181516b969d1f9d8b60357f84749912e50329d))
+- **consent:** restore the centred cookie settings dialog ([57704f3](https://github.com/kirchdev/duxt/commit/57704f3f9b7d9248bb8a739acfa6bf309321c91e))
+- **landing:** align sections, comparison tables and consent controls (#494) ([9a19e96](https://github.com/kirchdev/duxt/commit/9a19e9697e6c413e6780c4d199dd179f00cfe3f3))
+- **landing:** refine footer and section spacing, writing preview and card links ([dd4a13a](https://github.com/kirchdev/duxt/commit/dd4a13ae3382f33ff30fe5706ba9c409743f3a43))
+- **consent:** reserve footer room only when the banner overlaps ([e5f6c79](https://github.com/kirchdev/duxt/commit/e5f6c7955ba00a5736652c0a66720bd22f012e13))
+
 ## v0.16.0 (2026-12-08)
 
 ### Features

@@ -1,5 +1,55 @@
 # Changelog
 
+# 0.26.0 (2026-12-19)
+
+## Breaking changes
+
+- **deploy:** improve split builds and validation ([7b1cf71](https://github.com/kirchdev/duxt/commit/7b1cf7171a051c718a10be77612744123577049c))
+
+## Features
+
+- **duxt:** render site components in landing showcase bands ([5ac17f5](https://github.com/kirchdev/duxt/commit/5ac17f54b33b432de83c76b857c9d6b3865d9530))
+- **www:** rework the duxt.app landing page ([f4e6577](https://github.com/kirchdev/duxt/commit/f4e65773ea9b4ddf18a4d6908dc62a3f0bd06fb2))
+- **demo:** move the demo to demo.duxt.page ([2040cca](https://github.com/kirchdev/duxt/commit/2040ccaf198c7ca074b58f3e12303c650c9baaf4))
+- **duxt:** add Perplexity to the page copy menu ([b5d2188](https://github.com/kirchdev/duxt/commit/b5d218805a7f87cda0633759e7e211f6b25b5a77))
+- **prerender:** add split builds to the duxt CLI ([b1131ac](https://github.com/kirchdev/duxt/commit/b1131ac30b863125ea4ca6080b31e346796816e4))
+- **www:** load PostHog behind the consent banner on duxt.app and the demo ([d7cfb35](https://github.com/kirchdev/duxt/commit/d7cfb35934c66dc2857093373855fb38fd86f7ea))
+- **consent:** show service settings in a responsive drawer ([f1c387b](https://github.com/kirchdev/duxt/commit/f1c387b5b58cca95afa9045ace4a5371585e2f92))
+- **landing:** group reference demos into tabs below illustrated features ([23a64df](https://github.com/kirchdev/duxt/commit/23a64dff46bcf4d9ea43888424cc47c7fc446d70))
+- **mermaid:** render diagrams at build time on demand ([be6a35c](https://github.com/kirchdev/duxt/commit/be6a35cb255140b9a0d4aaf999b7b2aec7377ee7))
+- **landing:** build landing pages in Vue or Markdown ([cbf6699](https://github.com/kirchdev/duxt/commit/cbf66996bc9ff437644b0933d6b4fb8a21754eef))
+- **deploy:** select runner Chrome for Mermaid builds ([3ab6c38](https://github.com/kirchdev/duxt/commit/3ab6c38a8432c2ec9c3b0b92ba5f7c39c3557e1d))
+- **deploy:** serve landing pages and docs on separate domains ([9f3ec0a](https://github.com/kirchdev/duxt/commit/9f3ec0ab79e32fcbf5b7b8bf91b7399c9773d22e))
+
+## Bug fixes
+
+- **changelog:** drop the old title a prepending release tool left behind ([934166c](https://github.com/kirchdev/duxt/commit/934166cdd1abe4944f3dbce558c5461acc1b1003))
+- **changelog:** give the release sidebar the docs sidebar's width and spacing ([3f12d8a](https://github.com/kirchdev/duxt/commit/3f12d8a09909a455c134da67da23df8526c053f0))
+- **deploy:** shorten Workers deployments ([a6bc12a](https://github.com/kirchdev/duxt/commit/a6bc12ad8e88dfc67dd44ce43e2ab87498a6fe3c))
+- **duxt:** explain edition switch fallbacks ([1b55868](https://github.com/kirchdev/duxt/commit/1b558687a9f41f9b6f0ef7590744e5b0cd8ce1d9))
+- **www:** restore the landing layout ([665e51d](https://github.com/kirchdev/duxt/commit/665e51d0a73e2bb978874c39210f87b04af71697))
+- **www:** address landing layout review findings ([3dea991](https://github.com/kirchdev/duxt/commit/3dea991155d28c6e3e668507d03777b9dc517b4f))
+- **consent:** keep privacy settings in the footer ([0db48b8](https://github.com/kirchdev/duxt/commit/0db48b808a013997eb137a28b68213c944827ae8))
+- use responsive dialogs for consent, search, shortcuts and media ([328ec5b](https://github.com/kirchdev/duxt/commit/328ec5b516a1225aecb59b88e71eab10e8831446))
+- **www:** restore the landing layout and refresh the examples in five locales ([72236fb](https://github.com/kirchdev/duxt/commit/72236fb40e90cdbd0ee8226dedeb00c79a14cc1c))
+- **comparison:** apply docs width on the first frame ([b471319](https://github.com/kirchdev/duxt/commit/b4713197b2039492daf81d169e816e6608244aa6))
+- **consent:** open cookie settings in a right-side sheet ([5c18151](https://github.com/kirchdev/duxt/commit/5c181516b969d1f9d8b60357f84749912e50329d))
+- **consent:** restore the centred cookie settings dialog ([57704f3](https://github.com/kirchdev/duxt/commit/57704f3f9b7d9248bb8a739acfa6bf309321c91e))
+- **www:** polish the landing page bands ([607bc44](https://github.com/kirchdev/duxt/commit/607bc44c8f3dde1f5970cd7f227fb1e89fdf4b37))
+- **www:** illustrate landing features and separate the writing examples ([3b0d5ab](https://github.com/kirchdev/duxt/commit/3b0d5abe59396efd162cff6838bdc510c0ff5437))
+- **deploy:** parallelize validated builds and speed up Duxt CI ([f05b502](https://github.com/kirchdev/duxt/commit/f05b502b676fd065ef7c5f2181cc33240c01cd1d))
+- **landing:** align sections, comparison tables and consent controls (#494) ([9a19e96](https://github.com/kirchdev/duxt/commit/9a19e9697e6c413e6780c4d199dd179f00cfe3f3))
+- **deploy:** avoid duplicate image transfers and overlap independent workflow checks ([5d4c20a](https://github.com/kirchdev/duxt/commit/5d4c20a8e49bce4a88deef4062220e098f2418de))
+- **content:** correct field description spacing ([5f4279f](https://github.com/kirchdev/duxt/commit/5f4279f96610a9941f528c6ad161f708312f0483))
+- **landing:** refine footer and section spacing, writing preview and card links ([dd4a13a](https://github.com/kirchdev/duxt/commit/dd4a13ae3382f33ff30fe5706ba9c409743f3a43))
+- **duxt:** keep zoom controls clear of compact images ([205301b](https://github.com/kirchdev/duxt/commit/205301bbe95ea0b1439384ef8359c0840391d7b3))
+- **navigation:** hide shipped badges on upcoming versions ([2f76679](https://github.com/kirchdev/duxt/commit/2f76679dd951b893744b2afec0eb613f6b9482db))
+- improve since badge readability and scope ([5f82b6b](https://github.com/kirchdev/duxt/commit/5f82b6b03b6f3b9e1cb6a4d6a5daf17402a4f800))
+- **since:** quiet title badges and mark new sidebar entries ([7d59729](https://github.com/kirchdev/duxt/commit/7d597292f6d5d4fcb6e435b098789a21e8fb9b71))
+- **since:** restore rocket badges in titles and navigation ([3941056](https://github.com/kirchdev/duxt/commit/3941056e666b728a5d7c2283daf16d421ccb2279))
+- **since:** refine sidebar and page title badge spacing ([8d163b9](https://github.com/kirchdev/duxt/commit/8d163b97eb95f8e628a79bfe7a725817618d8cc3))
+- **navigation:** keep sidebar labels steady on selection ([545b6b1](https://github.com/kirchdev/duxt/commit/545b6b1f448dc21217c364695730e3e5bd0bb437))
+
 ## [v0.25.0](https://github.com/kirchDev/duxt/compare/duxt@v0.24.1...duxt@v0.25.0) (2026-12-14)
 
 ### Features

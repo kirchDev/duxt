@@ -1,5 +1,19 @@
 # Changelog
 
+# 0.26.0 (2026-12-19)
+
+## Features
+
+- **www:** rework the duxt.app landing page ([f4e6577](https://github.com/kirchdev/duxt/commit/f4e65773ea9b4ddf18a4d6908dc62a3f0bd06fb2))
+- **landing:** group reference demos into tabs below illustrated features ([23a64df](https://github.com/kirchdev/duxt/commit/23a64dff46bcf4d9ea43888424cc47c7fc446d70))
+- **landing:** build landing pages in Vue or Markdown ([cbf6699](https://github.com/kirchdev/duxt/commit/cbf66996bc9ff437644b0933d6b4fb8a21754eef))
+
+## Bug fixes
+
+- **deploy:** shorten Workers deployments ([a6bc12a](https://github.com/kirchdev/duxt/commit/a6bc12ad8e88dfc67dd44ce43e2ab87498a6fe3c))
+- **www:** address landing layout review findings ([3dea991](https://github.com/kirchdev/duxt/commit/3dea991155d28c6e3e668507d03777b9dc517b4f))
+- **landing:** align sections, comparison tables and consent controls (#494) ([9a19e96](https://github.com/kirchdev/duxt/commit/9a19e9697e6c413e6780c4d199dd179f00cfe3f3))
+
 ## [v0.23.0](https://github.com/kirchDev/duxt/compare/duxt-api-reference@v0.21.0...duxt-api-reference@v0.23.0) (2026-12-13)
 
 ### Bug Fixes
