@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import type { Browser, BrowserContext, Page } from 'playwright-core';
+import type { Browser, BrowserContext, Frame, Page } from 'playwright-core';
 import { hydrated } from './browser.ts';
 import { eventsIn, isPostHogKey, type Sent } from './posthog.ts';
 
@@ -62,15 +62,15 @@ export async function checkConsent(browser: Browser, origin: string) {
     await page.reload();
     await hydrated(page);
   };
-  const banner = (page: Page) => page.locator('[data-duxt-consent]');
+  const banner = (page: Page | Frame) => page.locator('[data-duxt-consent]');
   const button = (scope: ReturnType<typeof banner>, name: string) =>
     scope.getByRole('button', { name, exact: true });
-  const footerSettings = (page: Page) =>
+  const footerSettings = (page: Page | Frame) =>
     page.locator('footer').getByRole('button', {
       name: SETTINGS,
       exact: true
     });
-  const settings = async (page: Page) => {
+  const settings = async (page: Page | Frame) => {
     await footerSettings(page).click();
     const dialog = page.getByRole('dialog', { name: SETTINGS });
     await dialog.waitFor();
@@ -229,6 +229,108 @@ export async function checkConsent(browser: Browser, origin: string) {
   assert.equal(await frameGuide.locator('[data-duxt-consent]').count(), 0);
   assert.deepEqual(preview.requests, []);
   await preview.context.close();
+
+  // The showcase uses the same live window with PostHog still registered.
+  const showcase = await open({}, (context) =>
+    context.addInitScript(() => {
+      if (window === window.top) return;
+      const selector = '[data-duxt-consent]';
+      new MutationObserver((changes) => {
+        for (const { addedNodes } of changes) {
+          for (const node of addedNodes) {
+            if (
+              node instanceof Element &&
+              (node.matches(selector) || node.querySelector(selector))
+            )
+              document.documentElement.dataset.fixtureConsentPrompted = 'yes';
+          }
+        }
+      }).observe(document, { childList: true, subtree: true });
+    })
+  );
+  const outer = await showcase.tab(
+    '/?fixture-preview-consent&fixture-posthog=consent'
+  );
+  await banner(outer).waitFor();
+  await outer
+    .getByRole('heading', { name: 'Consent preview fixture' })
+    .scrollIntoViewIfNeeded();
+  const liveWindow = outer.locator('iframe[title="Consent preview fixture"]');
+  const embedded = await (await liveWindow.elementHandle()).contentFrame();
+  assert.ok(embedded);
+  await embedded.waitForURL(`**${ANALYTICS}`);
+  await hydrated(embedded);
+  const embeddedDialog = await settings(embedded);
+  const embeddedPostHog = embeddedDialog.getByRole('switch', {
+    name: 'PostHog'
+  });
+  assert.equal(await embeddedPostHog.getAttribute('aria-checked'), 'false');
+  const neverAskedInPreview = async () =>
+    assert.ok(
+      !(await embedded
+        .locator('html')
+        .getAttribute('data-fixture-consent-prompted')),
+      'An unanswered PostHog service opens no banner inside the live window, even briefly'
+    );
+  await neverAskedInPreview();
+  await embeddedPostHog.press('Space');
+  assert.equal(await embeddedPostHog.getAttribute('aria-checked'), 'true');
+  await embeddedPostHog.press('Escape');
+  await embeddedDialog.waitFor({ state: 'hidden' });
+  assert.deepEqual(
+    showcase.requests,
+    [],
+    'An unsaved choice loads no services'
+  );
+  assert.equal(
+    await outer.evaluate(() => localStorage.getItem('duxt:consent')),
+    null
+  );
+
+  await embedded
+    .locator('main a[href$="/getting-started/configuration"]:visible')
+    .last()
+    .click();
+  await embedded.waitForURL('**/getting-started/configuration');
+  await neverAskedInPreview();
+  await embedded.goto(origin + ANALYTICS);
+  await hydrated(embedded);
+  await neverAskedInPreview();
+
+  await outer.evaluate((src) => {
+    const frame = document.createElement('iframe');
+    frame.title = 'Ordinary frame';
+    frame.src = src;
+    document.body.append(frame);
+  }, ANALYTICS);
+  const ordinary = outer.frameLocator('iframe[title="Ordinary frame"]');
+  await ordinary.locator('[data-duxt-consent]').waitFor();
+  await outer
+    .locator('iframe[title="Ordinary frame"]')
+    .evaluate((frame) => frame.remove());
+
+  await button(banner(outer), 'Accept all').click();
+  await settings(embedded);
+  assert.equal(await embeddedPostHog.getAttribute('aria-checked'), 'true');
+  await embedded.goto(embedded.url());
+  await hydrated(embedded);
+  await until(
+    'The reloaded preview counts a page view with the saved yes',
+    () => pageviews(showcase.sent).includes(INSTALLATION)
+  );
+  await neverAskedInPreview();
+  const outerDialog = await settings(outer);
+  const embeddedReloaded = outer.waitForEvent(
+    'framenavigated',
+    (frame) => frame === embedded
+  );
+  await button(outerDialog, 'Reject all').click();
+  await embeddedReloaded;
+  await hydrated(embedded);
+  await settings(embedded);
+  assert.equal(await embeddedPostHog.getAttribute('aria-checked'), 'false');
+  await neverAskedInPreview();
+  await showcase.context.close();
 
   const german = await open({
     locale: 'de-DE',
