@@ -10,6 +10,19 @@ import { duxtConsentVideos } from '../utils/consent-videos';
 
 const STORAGE_KEY = 'duxt:consent';
 
+function inLivePreview(): boolean {
+  try {
+    const frame = window.frameElement;
+    return (
+      frame?.localName === 'iframe' &&
+      frame.ownerDocument.location?.origin === window.location.origin &&
+      frame.closest('[data-duxt-window]') !== null
+    );
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Keeps the reader's choice and hands it to `useDuxtConsent`.
  *
@@ -68,8 +81,9 @@ export default defineNuxtPlugin({
     for (const event of ['storage', 'pageshow'])
       window.addEventListener(event, () => (records.value = read()));
 
+    const preview = inLivePreview();
     const asked = computed(() =>
-      gpc || unstored.value
+      preview || gpc || unstored.value
         ? []
         : duxtConsentAsked(consent.services.value, records.value)
     );
