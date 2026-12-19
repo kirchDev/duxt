@@ -6,7 +6,8 @@ Core site and theme options live under `duxt` in `app/app.config.ts` in a standa
 
 - `duxt.title`, `logo`, `organization` and `ogImage` control site identity. `duxt.navigation`, `sections` and `sidebar` cover different navigation surfaces. Verify the actual link shape and resolved destinations before editing entries.
 - When the target accepts localized text, keep the site's literal, locale record or registered i18n key convention. Preserve the owner's translations and links. Review any affected pre-existing locale values explicitly.
-- Arrays supplied to Duxt replace the corresponding layer defaults. Read the effective configuration first when multiple Nuxt layers supply arrays. For a requested entry edit, retain the unaffected effective entries and their order. Leave other sections and site settings in place.
+- Nuxt first concatenates arrays from the consumer and extended layers' `app.config` files. Duxt then uses each resulting array in place of its built-in default array. Copying a resolved menu into the consumer's config repeats inherited entries.
+- Trace a navigation entry to the app config that supplies it. Edit it there when that layer is in scope, preserving unaffected entries and their order. If the supplying layer is outside the edit's scope, report where the change belongs. Check the rendered menu for duplicates.
 - Source paths, refs, URL prefixes, default locales and deployment modes affect routes. Check their build-time effects before changing an authorized setting. For translated pages, align `duxt.sourceOptions.defaultLocale` with `i18n.defaultLocale`; use `duxt.locales` to select the interface languages shipped by the layer.
 - Site page controls act as defaults for per-page frontmatter. For home-specific configuration, see [Landing pages](landing.md).
 
