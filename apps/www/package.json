@@ -13,6 +13,7 @@
     "check:a11y": "node scripts/check-a11y.ts",
     "check:adapters": "node scripts/check-adapters.ts",
     "check:deploy-determinism": "node scripts/check-deploy-determinism.ts",
+    "check:split-redirects": "node scripts/check-split-redirects.ts",
     "check:images": "node scripts/check-images.ts",
     "check:keyboard": "node scripts/check-keyboard.ts",
     "check:links": "node scripts/check-links.ts",

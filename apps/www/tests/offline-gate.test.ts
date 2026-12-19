@@ -105,6 +105,11 @@ it.each([
     ]
   ],
   [
+    'split Workers redirect check',
+    ['apps/www/scripts/check-split-redirects.ts'],
+    ['check:split-redirects']
+  ],
+  [
     'Worker output comparison change',
     ['apps/www/scripts/compare-deploy-output.ts'],
     ['check:deploy-determinism']

@@ -56,6 +56,8 @@ export const OFFLINE_EXCLUSIONS: Record<string, string> = {
     'Packing and building a second consumer site exceeds the loop budget.',
   'check:deploy-determinism':
     'Needs two independent Workers builds and their public source repositories.',
+  'check:split-redirects':
+    'Needs split inventory, render and assembly on the Workers preset.',
   'check:static-export':
     'Generating and serving the packed consumer fixture exceeds the loop budget.',
   'build:app':
@@ -105,6 +107,13 @@ const workerDeterminism = [
     'stage-page-cache',
     'worker-build-id'
   )
+];
+const splitRedirects = [
+  ...ciToolchain,
+  ...packedLayer,
+  /^apps\/fixtures\/unreleased-pages\//,
+  /^apps\/www\/(?:modules\/unreleased-pages\.ts|package\.json)$/,
+  siteScript('check-split-redirects')
 ];
 const builtServer = siteScript('built-server');
 const browser = siteScript('browser');
@@ -229,6 +238,7 @@ export function ciGatePlan(
     ...Object.fromEntries(site),
     'build:app': site.some(([, run]) => run),
     'check:deploy-determinism': affected(workerDeterminism),
+    'check:split-redirects': affected(splitRedirects),
     'check:security': true
   };
 }
