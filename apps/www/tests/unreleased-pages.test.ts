@@ -4,19 +4,28 @@ import { unreleasedPageRules } from '../modules/unreleased-pages';
 const released = { collection: 'docs', path: '/writing/pages' };
 
 describe('unreleasedPageRules', () => {
-  it('leads a page only main has to main, in every language', () => {
-    expect(
-      unreleasedPageRules(
-        [released, { collection: 'docs_main', path: '/main/about' }],
-        ['de-DE']
-      )
-    ).toEqual({
-      '/about': { redirect: { to: '/main/about', statusCode: 302 } },
-      '/de-DE/about': {
-        redirect: { to: '/de-DE/main/about', statusCode: 302 }
-      }
-    });
-  });
+  it.each([false, true])(
+    'leads a page only main has to main in every language (Workers: %s)',
+    (cloudflare) => {
+      const prerender = cloudflare ? { prerender: false } : {};
+      expect(
+        unreleasedPageRules(
+          [released, { collection: 'docs_main', path: '/main/about' }],
+          ['de-DE'],
+          cloudflare
+        )
+      ).toEqual({
+        '/about': {
+          redirect: { to: '/main/about', statusCode: 302 },
+          ...prerender
+        },
+        '/de-DE/about': {
+          redirect: { to: '/de-DE/main/about', statusCode: 302 },
+          ...prerender
+        }
+      });
+    }
+  );
 
   it('leaves a released page and the root alone', () => {
     expect(
