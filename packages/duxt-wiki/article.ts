@@ -1,8 +1,6 @@
 import { wikiCategory } from './queries';
-import type { WikiPage } from './metadata';
+import { wikiCategorySlug, type WikiPage } from './metadata';
 
-export const wikiCategorySlug = (name: string) =>
-  name.trim().normalize('NFC').toLowerCase().replace(/\s+/g, '-');
 export function wikiCategoryName(segment: string, names: string[]) {
   return names.find(
     (name) => wikiCategorySlug(name) === wikiCategorySlug(segment)

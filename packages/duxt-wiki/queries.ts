@@ -1,4 +1,9 @@
-import { wikiName, wikiPage, type WikiPage } from './metadata';
+import {
+  wikiCategorySlug,
+  wikiName,
+  wikiPage,
+  type WikiPage
+} from './metadata';
 
 export const WIKI_FIELDS = [
   'path',
@@ -155,6 +160,35 @@ function categoryNames(page: WikiPage): string[] {
     ...page.aliases,
     decodeURIComponent(page.path.split('/').at(-1)!)
   ];
+}
+
+export function generatedWikiCategories(pages: WikiPage[], folder: string) {
+  const visible = visiblePages(pages);
+  const authoredPaths = new Set<string>();
+  const authoredNames = new Set<string>();
+  for (const page of visible) {
+    const segment = page.path.slice(folder.length + 1);
+    if (
+      !page.path.startsWith(`${folder}/`) ||
+      !segment ||
+      segment.includes('/')
+    )
+      continue;
+    authoredPaths.add(decodeURIComponent(segment));
+    for (const name of categoryNames(page)) authoredNames.add(wikiName(name));
+  }
+
+  const categories = new Map<string, { path: string; title: string }>();
+  for (const page of visible) {
+    for (const title of page.categories) {
+      const slug = wikiCategorySlug(title);
+      if (authoredPaths.has(slug) || authoredNames.has(wikiName(title)))
+        continue;
+      const path = `${folder}/${encodeURIComponent(slug)}`;
+      if (!categories.has(path)) categories.set(path, { path, title });
+    }
+  }
+  return [...categories.values()];
 }
 
 function categoryPage(pages: WikiPage[], name: string): WikiPage | undefined {

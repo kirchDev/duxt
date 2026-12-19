@@ -1,8 +1,39 @@
 <script setup lang="ts">
-const appConfig = useAppConfig();
-const { data: navigation } = await useDuxtNavigation();
+import { generatedWikiCategories } from '../../queries';
+import { wikiMessages } from '../utils/wiki-messages';
 
-const { items } = useDuxtSection(navigation);
+const appConfig = useAppConfig();
+const { t } = useI18n({ useScope: 'local', messages: wikiMessages });
+const navigation = useDuxtNavigation();
+const { pages, ready, source } = useWikiPages();
+await Promise.all([navigation, ready]);
+
+const { items: authored } = useDuxtSection(navigation.data);
+const items = computed(() => {
+  if (source.value?.pageType !== 'article') return authored.value;
+  const path = `${source.value.prefix}/category`;
+  const generated = generatedWikiCategories(pages.value ?? [], path);
+  if (!generated.length) return authored.value;
+
+  const group = authored.value.find((item) => item.path === path);
+  if (!group)
+    return [
+      ...authored.value,
+      { path, title: t('categories'), children: generated }
+    ];
+
+  return authored.value.map((item) =>
+    item === group
+      ? {
+          ...group,
+          children: [
+            ...(group.children?.length ? group.children : [group]),
+            ...generated
+          ]
+        }
+      : item
+  );
+});
 const column = computed(
   () => appConfig.wiki?.sidebar !== false && items.value.length > 0
 );

@@ -35,6 +35,13 @@ export async function checkWikiFixtures(origin: string) {
         doc.querySelector('[data-wiki-category] a[href="/wiki"]'),
         `${path}: dynamic member`
       );
+    if (path === '/wiki/category/unpaged')
+      assert.ok(
+        doc.querySelector(
+          '[data-wiki-sidebar] a[href="/wiki/category/unpaged"]'
+        ),
+        `${path}: default sidebar links to the generated category`
+      );
     if (path === '/wiki/category/modes') {
       const intro = [...doc.querySelectorAll('p')].find((node) =>
         node.textContent?.includes('Category fixture.')

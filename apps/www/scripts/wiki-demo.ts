@@ -38,6 +38,12 @@ export async function assertWikiReadingLayout(page: Page, centred: boolean) {
     });
   }
   assert.ok(await category.isVisible(), 'wiki navigation lists the category');
+  assert.ok(
+    await sidebar
+      .locator('a[href="/de-DE/wiki/category/lumen-guide"]')
+      .isVisible(),
+    'wiki navigation lists the generated category in the reader’s locale'
+  );
   assert.ok(await outline.isVisible(), 'the German heading outline is visible');
   assert.ok(await action.isVisible(), 'the German edit action is visible');
   const [shell, left, prose, right, edit] = await Promise.all(
