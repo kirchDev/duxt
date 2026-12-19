@@ -210,6 +210,26 @@ export default defineAppConfig({
         icon: 'lucide:list-tree',
         children: [
           {
+            label: menuText(
+              'Images',
+              'Bilder',
+              'Imágenes',
+              'Images',
+              'Imagens'
+            ),
+            to: '/docs/images'
+          },
+          {
+            label: menuText(
+              'Diagrams',
+              'Diagramme',
+              'Diagramas',
+              'Diagrammes',
+              'Diagramas'
+            ),
+            to: '/docs/diagrams'
+          },
+          {
             label: {
               'en-GB': 'Nested menu',
               'de-DE': 'Verschachteltes Menü',
