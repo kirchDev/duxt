@@ -352,44 +352,48 @@ export async function checkConsent(browser: Browser, origin: string) {
   await banner(de).waitFor();
   const footer = de.locator('#duxt-main + footer');
   const lastLink = footer.getByRole('link').last();
-  for (const width of [390, 1024, 1440]) {
-    await de.setViewportSize({ width, height: 900 });
-    await until(
-      `The last footer link scrolls above the banner at ${width}px`,
-      () =>
-        lastLink.evaluate((link) => {
-          window.scrollTo({
-            top: document.documentElement.scrollHeight,
-            behavior: 'instant'
-          });
-          const bounds = link.getBoundingClientRect();
-          const card = document
-            .querySelector('[data-duxt-consent]')!
-            .getBoundingClientRect();
-          return (
-            bounds.left < card.right &&
-            card.left < bounds.right &&
-            bounds.top >= 0 &&
-            bounds.bottom <= card.top
-          );
-        })
-    );
-  }
-  await de.setViewportSize({ width: 2480, height: 900 });
-  const row = (await footer.locator(':scope > div').boundingBox())!;
-  const beside = (await banner(de).boundingBox())!;
-  assert.ok(
-    row.x + row.width <= beside.x,
-    'The wide card sits beside the footer'
+  await until('The last footer link scrolls above the full-width banner', () =>
+    lastLink.evaluate((link) => {
+      window.scrollTo({
+        top: document.documentElement.scrollHeight,
+        behavior: 'instant'
+      });
+      const bounds = link.getBoundingClientRect();
+      const card = document
+        .querySelector('[data-duxt-consent]')!
+        .getBoundingClientRect();
+      return (
+        bounds.left < card.right &&
+        card.left < bounds.right &&
+        bounds.top >= 0 &&
+        bounds.bottom <= card.top
+      );
+    })
   );
-  await until('A card beside the footer adds no footer padding', () =>
-    footer.evaluate(
-      (element) => getComputedStyle(element).paddingBottom === '0px'
-    )
+
+  await de.setViewportSize({ width: 1440, height: 900 });
+  const row = (await footer.locator(':scope > div').boundingBox())!;
+  const desktopCard = (await banner(de).boundingBox())!;
+  assert.ok(
+    row.x < desktopCard.x + desktopCard.width &&
+      desktopCard.x < row.x + row.width,
+    'The desktop card overlaps the footer horizontally'
+  );
+  const room = await footer.evaluate((element) => {
+    window.scrollTo({
+      top: document.documentElement.scrollHeight,
+      behavior: 'instant'
+    });
+    return (
+      innerHeight - element.firstElementChild!.getBoundingClientRect().bottom
+    );
+  });
+  assert.ok(
+    Math.abs(room) <= 1,
+    `The footer reaches the viewport bottom with the desktop card open (gap: ${room}px)`
   );
 
   // The longest German action used to wrap even on a wide screen.
-  await de.setViewportSize({ width: 1440, height: 900 });
   await button(banner(de), 'Einstellungen').click();
   const save = button(de.getByRole('dialog'), 'Auswahl speichern');
   await save.waitFor();
@@ -462,6 +466,27 @@ export async function checkConsent(browser: Browser, origin: string) {
       Math.abs(mobileCard.x * 2 + mobileCard.width - (await pageRight())) <= 1,
     'The mobile banner fills the width between equal margins'
   );
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await until(
+    'The footer follows the page and its links clear the banner',
+    () =>
+      page.evaluate(() => {
+        const main = document
+          .querySelector('#duxt-main')!
+          .getBoundingClientRect();
+        const footer = document.querySelector('#duxt-main + footer')!;
+        const row = footer.firstElementChild!.getBoundingClientRect();
+        const card = document
+          .querySelector('[data-duxt-consent]')!
+          .getBoundingClientRect();
+        return (
+          Math.abs(row.top - main.bottom - 32) <= 1 &&
+          row.bottom <= card.top &&
+          Math.abs(footer.getBoundingClientRect().bottom - innerHeight) <= 1
+        );
+      })
+  );
+
   assert.deepEqual(
     phone.map(({ name }) => name),
     ['Accept all', 'Reject all', 'Settings'],
@@ -512,26 +537,6 @@ export async function checkConsent(browser: Browser, origin: string) {
       .getByRole('link', { name: 'Privacy policy' })
       .getAttribute('href'),
     'https://kirch.dev/datenschutz'
-  );
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await until(
-    'The footer follows the page and its links clear the banner',
-    () =>
-      page.evaluate(() => {
-        const main = document
-          .querySelector('#duxt-main')!
-          .getBoundingClientRect();
-        const footer = document.querySelector('#duxt-main + footer')!;
-        const row = footer.firstElementChild!.getBoundingClientRect();
-        const card = document
-          .querySelector('[data-duxt-consent]')!
-          .getBoundingClientRect();
-        return (
-          Math.abs(row.top - main.bottom - 32) <= 1 &&
-          row.bottom <= card.top &&
-          Math.abs(footer.getBoundingClientRect().bottom - innerHeight) <= 1
-        );
-      })
   );
 
   // The page works while the banner is open; what is done there is not sent.
@@ -753,8 +758,6 @@ export async function checkConsent(browser: Browser, origin: string) {
       (element) => element === document.activeElement
     )
   );
-  await page.setViewportSize({ width: 1440, height: 800 });
-
   await button(banner(page), 'Accept all').click();
   await banner(page).waitFor({ state: 'detached' });
   assert.ok(
@@ -767,6 +770,7 @@ export async function checkConsent(browser: Browser, origin: string) {
     }),
     'Answering removes the space reserved below the footer links'
   );
+  await page.setViewportSize({ width: 1440, height: 800 });
   await until('PostHog loads after the yes', async () =>
     Boolean((await postHogKeys(page)).length)
   );
