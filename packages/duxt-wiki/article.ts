@@ -1,23 +1,6 @@
 import { wikiCategory } from './queries';
 import type { WikiPage } from './metadata';
 
-/** Split only the render copy: Content's cached body and anchors stay intact. */
-export function splitWikiBody(body: unknown) {
-  const document = (body ?? {}) as {
-    value?: unknown[];
-    [key: string]: unknown;
-  };
-  const nodes = document.value ?? [];
-  const first = nodes.findIndex(
-    (node) => Array.isArray(node) && /^h[2-6]$/.test(String(node[0]))
-  );
-  const at = first < 0 ? nodes.length : first;
-  return {
-    lead: { ...document, value: nodes.slice(0, at) },
-    rest: { ...document, value: nodes.slice(at) }
-  };
-}
-
 export const wikiCategorySlug = (name: string) =>
   name.trim().normalize('NFC').toLowerCase().replace(/\s+/g, '-');
 export function wikiCategoryName(segment: string, names: string[]) {

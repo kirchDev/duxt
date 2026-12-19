@@ -1,15 +1,11 @@
 <script setup lang="ts">
 const appConfig = useAppConfig();
-const sidebar = computed(
-  () => (appConfig.wiki as { sidebar?: boolean } | undefined)?.sidebar === true
-);
 const { data: navigation } = await useDuxtNavigation();
 
 const { items } = useDuxtSection(navigation);
-
-// The column is drawn only when the wiki opts in and there is more than one
-// page to list.
-const column = computed(() => sidebar.value && items.value.length > 1);
+const column = computed(
+  () => appConfig.wiki?.sidebar !== false && items.value.length > 0
+);
 
 // The footer reads this to leave the layer's version to the column's foot
 // (#239). Reactive, because the site can switch the column at runtime.
@@ -58,14 +54,11 @@ const { headerOffset } = useDuxtSectionRow();
       <!-- A div, not an aside. The <nav> inside is the landmark and carries
            the label; a second, unnamed `complementary` around it only makes a
            screen reader's landmark list longer. -->
-      <!-- A section with one page has nothing to navigate: the sidebar would be
-           a column listing the page the reader is already on. It drops out, and
-           the content takes the width. -->
       <div
         v-if="column"
         data-wiki-sidebar
         data-duxt-sidebar-column
-        class="hidden w-56 shrink-0 lg:block"
+        class="hidden w-64 shrink-0 lg:-ms-4 lg:block"
       >
         <!-- A flex column, as in the docs layout: the tree scrolls and the
              layer's version stays at its foot (#239). The column is the
@@ -85,16 +78,20 @@ const { headerOffset } = useDuxtSectionRow();
         </nav>
       </div>
 
-      <main
-        id="duxt-main"
-        tabindex="-1"
-        class="flex min-w-0 flex-1 outline-none"
+      <div
+        data-duxt-content-column
+        class="flex min-w-0 flex-1 flex-col [&>footer]:px-0"
       >
-        <slot />
-      </main>
+        <main
+          id="duxt-main"
+          tabindex="-1"
+          class="flex min-w-0 flex-1 outline-none"
+        >
+          <slot />
+        </main>
+        <DuxtFooter />
+      </div>
     </div>
-
-    <DuxtFooter />
 
     <!-- One toaster per layout: toast() needs a mounted target to draw into. -->
     <UiToaster position="bottom-right" />

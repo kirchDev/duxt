@@ -541,15 +541,14 @@ async function checkShortcutOverlay(browser: Browser, origin: string) {
 }
 
 async function wikiNavigation(browser: Browser) {
-  const page = await browser.newPage();
+  const page = await browser.newPage({
+    viewport: { width: 1920, height: 900 }
+  });
   await checkWikiFixtures(origin);
   for (const route of WIKI_ROUTES) {
     await page.goto(`${origin}${route}`);
     await hydrated(page);
     if (route === '/wiki') {
-      await page
-        .getByRole('button', { name: 'Show wiki sidebar', exact: true })
-        .click();
       await page.locator('[data-wiki-sidebar]').waitFor();
       // #239: the wiki's own column carries the version at its foot, and the
       // footer leaves it out while the column is drawn — and takes it back
@@ -616,30 +615,38 @@ async function wikiNavigation(browser: Browser) {
         { foot: 0, footer: 1 },
         'Without the wiki sidebar the footer names the version'
       );
-      const contents = page.locator('[data-wiki-toc]');
-      const summary = contents.locator('summary');
-      await summary.focus();
+      const history = page.locator('main nav a[href="#history"]');
+      await history.focus();
       await page.keyboard.press('Enter');
-      assert.equal(await contents.getAttribute('open'), null);
-      await page.keyboard.press('Enter');
-      assert.notEqual(await contents.getAttribute('open'), null);
-      await contents.locator('a[href="#history"]').click();
       assert.equal(new URL(page.url()).hash, '#history');
+      await page.setViewportSize({ width: 412, height: 900 });
+      await page.locator('[data-duxt-outline-trigger]').click();
+      await page
+        .getByRole('dialog')
+        .locator('nav a[href="#history"]')
+        .waitFor();
+      await page.keyboard.press('Escape');
+      await page.setViewportSize({ width: 1920, height: 900 });
     }
   }
+  await page.goto(`${origin}/wiki/target`);
+  await hydrated(page);
+  const wideArticle = await page.locator('[data-wiki-article]').boundingBox();
+  assert.ok(
+    wideArticle && wideArticle.width > 768,
+    'fullWidth expands wiki prose beyond the reading width'
+  );
+  await page.locator('[data-wiki-sidebar]').waitFor();
+  await page.locator('main nav a[href="#part"]').waitFor();
   for (const route of WIKI_DEMO_ROUTES) {
     const response = await page.goto(`${demoOrigin}${route}`);
     assert.equal(response?.status(), 200, `${route}: demo page renders`);
     await hydrated(page);
     await page.locator('[data-wiki-article]').waitFor();
     if (route === '/wiki/lumen-harbour') {
-      const contents = page.locator('[data-wiki-toc]');
-      await contents.locator('summary').focus();
+      const arrival = page.locator('main nav a[href="#arrival"]');
+      await arrival.focus();
       await page.keyboard.press('Enter');
-      assert.equal(await contents.getAttribute('open'), null);
-      await page.keyboard.press('Enter');
-      assert.notEqual(await contents.getAttribute('open'), null);
-      await contents.locator('a[href="#arrival"]').click();
       assert.equal(new URL(page.url()).hash, '#arrival');
     } else {
       await page
@@ -670,7 +677,7 @@ async function wikiNavigation(browser: Browser) {
     })
     .waitFor();
   console.log(
-    'Wiki demo: inline contents keyboard controls, category navigation and authored German link to visible English fallback passed.'
+    'Wiki demo: keyboard navigation through headings, category navigation and authored German link to visible English fallback passed.'
   );
   await page.close();
 }
