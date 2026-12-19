@@ -9,7 +9,7 @@ const UPCOMING = [
   { collection: 'docs_checkout', prefix: '/checkout' }
 ];
 
-type Rule = { redirect: { to: string; statusCode: 302 } };
+type Rule = { redirect: { to: string; statusCode: 302 }; prerender?: false };
 
 /**
  * One rule per page only an upcoming edition has: its unprefixed URL leads
@@ -22,7 +22,8 @@ type Rule = { redirect: { to: string; statusCode: 302 } };
  */
 export function unreleasedPageRules(
   pages: readonly { collection: string; path: string }[],
-  locales: readonly string[]
+  locales: readonly string[],
+  cloudflare = false
 ): Record<string, Rule> {
   const served = new Set(pages.map((page) => page.path));
   const rules: Record<string, Rule> = {};
@@ -37,7 +38,9 @@ export function unreleasedPageRules(
 
       for (const locale of ['', ...locales.map((code) => `/${code}`)]) {
         rules[`${locale}${from}`] ??= {
-          redirect: { to: `${locale}${page.path}`, statusCode: 302 }
+          redirect: { to: `${locale}${page.path}`, statusCode: 302 },
+          // The Workers crawl otherwise inherits prerender from /**.
+          ...(cloudflare && { prerender: false })
         };
       }
     }
@@ -60,7 +63,11 @@ export default function wwwUnreleasedPages(_options: unknown, nuxt: Nuxt) {
 
     // A rule already there wins: a released page's own `redirectFrom`.
     nitro.routeRules = {
-      ...unreleasedPageRules(pages, localeSegments(nuxt)),
+      ...unreleasedPageRules(
+        pages,
+        localeSegments(nuxt),
+        process.env.NITRO_PRESET?.startsWith('cloudflare')
+      ),
       ...nitro.routeRules
     };
   });

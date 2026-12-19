@@ -61,6 +61,9 @@
     "check:deploy-determinism": {
       "cache": false
     },
+    "check:split-redirects": {
+      "cache": false
+    },
     "check:static-export": {
       "cache": false
     },
