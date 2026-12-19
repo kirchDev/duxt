@@ -1,6 +1,14 @@
 /** Where the dismissals are kept. Namespaced so a consumer's keys cannot collide. */
 const STORAGE_KEY = 'duxt:announcements';
 
+const variants = new Set<DuxtAnnouncementVariant>([
+  'info',
+  'success',
+  'warning',
+  'neutral',
+  'brand'
+]);
+
 /**
  * The one timer the whole page needs, at module scope.
  *
@@ -138,7 +146,11 @@ export function useDuxtAnnouncements(placement: DuxtAnnouncementPlacement) {
             {
               key: duxtAnnouncementKey(announcement),
               text: duxt.announcements?.[index]?.text ?? '',
-              link: duxt.announcements?.[index]?.link
+              link: duxt.announcements?.[index]?.link,
+              variant:
+                announcement.variant && variants.has(announcement.variant)
+                  ? announcement.variant
+                  : undefined
             }
           ]
         : []

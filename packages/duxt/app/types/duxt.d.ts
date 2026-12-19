@@ -620,6 +620,13 @@ declare global {
     | 'below-header'
     | 'above-content';
 
+  type DuxtAnnouncementVariant =
+    | 'info'
+    | 'success'
+    | 'warning'
+    | 'neutral'
+    | 'brand';
+
   /**
    * How many announcements a placement may draw at once.
    *
@@ -663,6 +670,8 @@ declare global {
     link?: DuxtLink;
     /** Where the notice is drawn. Defaults to `above-header`. */
     placement?: DuxtAnnouncementPlacement;
+    /** The notice's appearance. Defaults to `neutral`. */
+    variant?: DuxtAnnouncementVariant;
     /**
      * When the notice starts and stops showing, as anything `Date` parses —
      * `2026-03-01`, or a full ISO timestamp with an offset.
