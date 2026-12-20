@@ -20,6 +20,8 @@ export async function assertDemoSidebarAlignment(
     content: `:root { --duxt-container-width: ${containerWidth}; }`
   });
 
+  const viewportWidth = page.viewportSize()?.width;
+
   async function measure(path: string, landmark: string, hasPicker: boolean) {
     await page
       .locator('[data-duxt-sidebar-column]')
@@ -33,9 +35,15 @@ export async function assertDemoSidebarAlignment(
       const search = head?.querySelector('button:has(kbd)');
       const version = head?.querySelector('[data-duxt-sidebar-version]');
       const tree = head?.nextElementSibling;
-      const controls = header?.firstElementChild?.lastElementChild;
+      const locale = header?.querySelector(
+        'button[aria-label="Sprache wechseln"]'
+      );
+      const theme = header?.querySelector(
+        'button[aria-label="Zum hellen Erscheinungsbild wechseln"], button[aria-label="Zum dunklen Erscheinungsbild wechseln"]'
+      );
       function bounds(element: Element | null | undefined) {
-        if (!element?.checkVisibility()) return null;
+        if (!element?.checkVisibility({ visibilityProperty: true }))
+          return null;
         const { x, y, width, height } = element.getBoundingClientRect();
         return [x, y, width, height].map(Math.round);
       }
@@ -53,7 +61,8 @@ export async function assertDemoSidebarAlignment(
               parseFloat(getComputedStyle(tree).paddingTop) +
               parseFloat(getComputedStyle(tree).borderTopWidth)
           ),
-        controls: bounds(controls),
+        locale: bounds(locale),
+        theme: bounds(theme),
         visibleSearches: [
           ...(head?.querySelectorAll('button:has(kbd)') ?? []),
           ...(header?.querySelectorAll('button:has(kbd)') ?? [])
@@ -68,7 +77,11 @@ export async function assertDemoSidebarAlignment(
       geometry;
     assert.equal(container, containerWidth, path);
     assert.ok(
-      boxes.sidebar && boxes.search && boxes.treeStart && boxes.controls,
+      boxes.sidebar &&
+        boxes.search &&
+        boxes.treeStart &&
+        boxes.locale &&
+        boxes.theme,
       `${path}: visible sidebar, search, tree and header controls`
     );
     assert.equal(visibleSearches, 1, `${path}: one desktop search`);
@@ -82,6 +95,13 @@ export async function assertDemoSidebarAlignment(
       hasPicker,
       `${path}: reserved version space is inert`
     );
+    if (path === '/de-DE/wiki' || path === '/de-DE/changelog') {
+      assert.equal(
+        await page.locator('[data-duxt-outline-trigger]').isVisible(),
+        path === '/de-DE/wiki' && viewportWidth === 1152,
+        `${path}: outline is available where the desktop page needs it`
+      );
+    }
     return boxes;
   }
 
@@ -111,6 +131,6 @@ export async function assertDemoSidebarAlignment(
   assert.deepEqual(
     failures,
     [],
-    `Desktop sidebar alignment (${containerWidth})\n${failures.join('\n')}`
+    `Desktop sidebar alignment (${viewportWidth}px, ${containerWidth})\n${failures.join('\n')}`
   );
 }

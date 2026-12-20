@@ -376,11 +376,15 @@ async function pass(
 
   try {
     if (width === 1920) {
-      await assertDemoSidebarAlignment(
-        page,
-        `http://localhost:${demoPort}`,
-        container.name === 'centred' ? '90rem' : 'none'
-      ).catch((error) => failures.push(String(error)));
+      // Exercise both the desktop outline button and the wide contents column.
+      for (const sidebarWidth of [1152, width]) {
+        await page.setViewportSize({ width: sidebarWidth, height: 900 });
+        await assertDemoSidebarAlignment(
+          page,
+          `http://localhost:${demoPort}`,
+          container.name === 'centred' ? '90rem' : 'none'
+        ).catch((error) => failures.push(String(error)));
+      }
     }
     if (width === 320 && container.name === 'wide') {
       await checkMathAssetsAndExports(
