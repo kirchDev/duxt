@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import type { Browser, BrowserContext, Page } from 'playwright-core';
+import type { Browser, BrowserContext, Frame, Page } from 'playwright-core';
 import { hydrated } from './browser.ts';
 import { eventsIn, isPostHogKey, type Sent } from './posthog.ts';
 
@@ -62,15 +62,15 @@ export async function checkConsent(browser: Browser, origin: string) {
     await page.reload();
     await hydrated(page);
   };
-  const banner = (page: Page) => page.locator('[data-duxt-consent]');
+  const banner = (page: Page | Frame) => page.locator('[data-duxt-consent]');
   const button = (scope: ReturnType<typeof banner>, name: string) =>
     scope.getByRole('button', { name, exact: true });
-  const footerSettings = (page: Page) =>
+  const footerSettings = (page: Page | Frame) =>
     page.locator('footer').getByRole('button', {
       name: SETTINGS,
       exact: true
     });
-  const settings = async (page: Page) => {
+  const settings = async (page: Page | Frame) => {
     await footerSettings(page).click();
     const dialog = page.getByRole('dialog', { name: SETTINGS });
     await dialog.waitFor();
@@ -230,6 +230,118 @@ export async function checkConsent(browser: Browser, origin: string) {
   assert.deepEqual(preview.requests, []);
   await preview.context.close();
 
+  // The showcase uses the same live window with PostHog still registered.
+  const showcase = await open({}, (context) =>
+    context.addInitScript(() => {
+      if (window === window.top) return;
+      const selector = '[data-duxt-consent]';
+      new MutationObserver((changes) => {
+        for (const { addedNodes } of changes) {
+          for (const node of addedNodes) {
+            if (
+              node instanceof Element &&
+              (node.matches(selector) || node.querySelector(selector))
+            )
+              document.documentElement.dataset.fixtureConsentPrompted = 'yes';
+          }
+        }
+      }).observe(document, { childList: true, subtree: true });
+    })
+  );
+  const outer = await showcase.tab(
+    '/?fixture-preview-consent&fixture-posthog=consent'
+  );
+  await banner(outer).waitFor();
+  const livePreview = async () => {
+    await outer
+      .getByRole('heading', { name: 'Consent preview fixture' })
+      .scrollIntoViewIfNeeded();
+    const liveWindow = outer.locator('iframe[title="Consent preview fixture"]');
+    const frame = await (await liveWindow.elementHandle()).contentFrame();
+    assert.ok(frame);
+    await frame.waitForURL(`**${ANALYTICS}`);
+    await hydrated(frame);
+    return frame;
+  };
+  const embedded = await livePreview();
+  const embeddedDialog = await settings(embedded);
+  const embeddedPostHog = embeddedDialog.getByRole('switch', {
+    name: 'PostHog'
+  });
+  assert.equal(await embeddedPostHog.getAttribute('aria-checked'), 'false');
+  const neverAskedInPreview = async (frame = embedded) =>
+    assert.ok(
+      !(await frame
+        .locator('html')
+        .getAttribute('data-fixture-consent-prompted')),
+      'An unanswered PostHog service opens no banner inside the live window, even briefly'
+    );
+  await neverAskedInPreview();
+  await embeddedPostHog.press('Space');
+  assert.equal(await embeddedPostHog.getAttribute('aria-checked'), 'true');
+  await embeddedPostHog.press('Escape');
+  await embeddedDialog.waitFor({ state: 'hidden' });
+  assert.deepEqual(
+    showcase.requests,
+    [],
+    'An unsaved choice loads no services'
+  );
+  assert.equal(
+    await outer.evaluate(() => localStorage.getItem('duxt:consent')),
+    null
+  );
+
+  await embedded
+    .locator('main a[href$="/getting-started/configuration"]:visible')
+    .last()
+    .click();
+  await embedded.waitForURL('**/getting-started/configuration');
+  await neverAskedInPreview();
+  await embedded.goto(origin + ANALYTICS);
+  await hydrated(embedded);
+  await neverAskedInPreview();
+
+  await outer.evaluate((src) => {
+    const frame = document.createElement('iframe');
+    frame.title = 'Ordinary frame';
+    frame.src = src;
+    document.body.append(frame);
+  }, ANALYTICS);
+  const ordinary = outer.frameLocator('iframe[title="Ordinary frame"]');
+  await ordinary.locator('[data-duxt-consent]').waitFor();
+  await outer
+    .locator('iframe[title="Ordinary frame"]')
+    .evaluate((frame) => frame.remove());
+
+  await button(banner(outer), 'Accept all').click();
+  await settings(embedded);
+  assert.equal(await embeddedPostHog.getAttribute('aria-checked'), 'true');
+  await embedded.goto(embedded.url());
+  await hydrated(embedded);
+  await until(
+    'The reloaded preview counts a page view with the saved yes',
+    () => pageviews(showcase.sent).includes(INSTALLATION)
+  );
+  await neverAskedInPreview();
+  const outerDialog = await settings(outer);
+  const outerReloaded = outer.waitForEvent(
+    'framenavigated',
+    (frame) => frame === outer.mainFrame()
+  );
+  await button(outerDialog, 'Reject all').click();
+  await outerReloaded;
+  await hydrated(outer);
+  const reloaded = await livePreview();
+  const reloadedDialog = await settings(reloaded);
+  assert.equal(
+    await reloadedDialog
+      .getByRole('switch', { name: 'PostHog' })
+      .getAttribute('aria-checked'),
+    'false'
+  );
+  await neverAskedInPreview(reloaded);
+  await showcase.context.close();
+
   const german = await open({
     locale: 'de-DE',
     colorScheme: 'dark',
@@ -240,44 +352,48 @@ export async function checkConsent(browser: Browser, origin: string) {
   await banner(de).waitFor();
   const footer = de.locator('#duxt-main + footer');
   const lastLink = footer.getByRole('link').last();
-  for (const width of [390, 1024, 1440]) {
-    await de.setViewportSize({ width, height: 900 });
-    await until(
-      `The last footer link scrolls above the banner at ${width}px`,
-      () =>
-        lastLink.evaluate((link) => {
-          window.scrollTo({
-            top: document.documentElement.scrollHeight,
-            behavior: 'instant'
-          });
-          const bounds = link.getBoundingClientRect();
-          const card = document
-            .querySelector('[data-duxt-consent]')!
-            .getBoundingClientRect();
-          return (
-            bounds.left < card.right &&
-            card.left < bounds.right &&
-            bounds.top >= 0 &&
-            bounds.bottom <= card.top
-          );
-        })
-    );
-  }
-  await de.setViewportSize({ width: 2480, height: 900 });
-  const row = (await footer.locator(':scope > div').boundingBox())!;
-  const beside = (await banner(de).boundingBox())!;
-  assert.ok(
-    row.x + row.width <= beside.x,
-    'The wide card sits beside the footer'
+  await until('The last footer link scrolls above the full-width banner', () =>
+    lastLink.evaluate((link) => {
+      window.scrollTo({
+        top: document.documentElement.scrollHeight,
+        behavior: 'instant'
+      });
+      const bounds = link.getBoundingClientRect();
+      const card = document
+        .querySelector('[data-duxt-consent]')!
+        .getBoundingClientRect();
+      return (
+        bounds.left < card.right &&
+        card.left < bounds.right &&
+        bounds.top >= 0 &&
+        bounds.bottom <= card.top
+      );
+    })
   );
-  await until('A card beside the footer adds no footer padding', () =>
-    footer.evaluate(
-      (element) => getComputedStyle(element).paddingBottom === '0px'
-    )
+
+  await de.setViewportSize({ width: 1440, height: 900 });
+  const row = (await footer.locator(':scope > div').boundingBox())!;
+  const desktopCard = (await banner(de).boundingBox())!;
+  assert.ok(
+    row.x < desktopCard.x + desktopCard.width &&
+      desktopCard.x < row.x + row.width,
+    'The desktop card overlaps the footer horizontally'
+  );
+  const room = await footer.evaluate((element) => {
+    window.scrollTo({
+      top: document.documentElement.scrollHeight,
+      behavior: 'instant'
+    });
+    return (
+      innerHeight - element.firstElementChild!.getBoundingClientRect().bottom
+    );
+  });
+  assert.ok(
+    Math.abs(room) <= 1,
+    `The footer reaches the viewport bottom with the desktop card open (gap: ${room}px)`
   );
 
   // The longest German action used to wrap even on a wide screen.
-  await de.setViewportSize({ width: 1440, height: 900 });
   await button(banner(de), 'Einstellungen').click();
   const save = button(de.getByRole('dialog'), 'Auswahl speichern');
   await save.waitFor();
@@ -350,6 +466,27 @@ export async function checkConsent(browser: Browser, origin: string) {
       Math.abs(mobileCard.x * 2 + mobileCard.width - (await pageRight())) <= 1,
     'The mobile banner fills the width between equal margins'
   );
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await until(
+    'The footer follows the page and its links clear the banner',
+    () =>
+      page.evaluate(() => {
+        const main = document
+          .querySelector('#duxt-main')!
+          .getBoundingClientRect();
+        const footer = document.querySelector('#duxt-main + footer')!;
+        const row = footer.firstElementChild!.getBoundingClientRect();
+        const card = document
+          .querySelector('[data-duxt-consent]')!
+          .getBoundingClientRect();
+        return (
+          Math.abs(row.top - main.bottom - 32) <= 1 &&
+          row.bottom <= card.top &&
+          Math.abs(footer.getBoundingClientRect().bottom - innerHeight) <= 1
+        );
+      })
+  );
+
   assert.deepEqual(
     phone.map(({ name }) => name),
     ['Accept all', 'Reject all', 'Settings'],
@@ -400,26 +537,6 @@ export async function checkConsent(browser: Browser, origin: string) {
       .getByRole('link', { name: 'Privacy policy' })
       .getAttribute('href'),
     'https://kirch.dev/datenschutz'
-  );
-  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-  await until(
-    'The footer follows the page and its links clear the banner',
-    () =>
-      page.evaluate(() => {
-        const main = document
-          .querySelector('#duxt-main')!
-          .getBoundingClientRect();
-        const footer = document.querySelector('#duxt-main + footer')!;
-        const row = footer.firstElementChild!.getBoundingClientRect();
-        const card = document
-          .querySelector('[data-duxt-consent]')!
-          .getBoundingClientRect();
-        return (
-          Math.abs(row.top - main.bottom - 32) <= 1 &&
-          row.bottom <= card.top &&
-          Math.abs(footer.getBoundingClientRect().bottom - innerHeight) <= 1
-        );
-      })
   );
 
   // The page works while the banner is open; what is done there is not sent.
@@ -641,8 +758,6 @@ export async function checkConsent(browser: Browser, origin: string) {
       (element) => element === document.activeElement
     )
   );
-  await page.setViewportSize({ width: 1440, height: 800 });
-
   await button(banner(page), 'Accept all').click();
   await banner(page).waitFor({ state: 'detached' });
   assert.ok(
@@ -655,6 +770,7 @@ export async function checkConsent(browser: Browser, origin: string) {
     }),
     'Answering removes the space reserved below the footer links'
   );
+  await page.setViewportSize({ width: 1440, height: 800 });
   await until('PostHog loads after the yes', async () =>
     Boolean((await postHogKeys(page)).length)
   );

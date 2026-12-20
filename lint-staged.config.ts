@@ -2,9 +2,8 @@ import type { Configuration } from 'lint-staged';
 
 const config: Configuration = {
   '*.md': (filenames) => {
-    // docs/ is MDC, not plain Markdown: oxfmt rewrites a component block's
-    // YAML props into a list and indents its closing `::`, which silently
-    // turns a rendered component back into literal text.
+    // Markdown under docs/ and skills/duxt/ carries MDC. Oxfmt can rewrite
+    // component props and closing delimiters into text that MDC cannot render.
     //
     // The same list `.oxfmtrc.json` ignores, and it has to be repeated here:
     // handed a file it ignores, oxfmt exits non-zero with "expected at least
@@ -15,6 +14,7 @@ const config: Configuration = {
       (f) =>
         !/(?:^|\/)(README|AGENTS|CHANGELOG)\.md$/.test(f) &&
         !/(?:^|\/)docs\//.test(f) &&
+        !/(?:^|\/)skills\/duxt\//.test(f) &&
         !f.endsWith('fixtures/build-extension/page-types/terminal.md')
     );
     return files.length > 0 ? `pnpm exec oxfmt ${files.join(' ')}` : [];

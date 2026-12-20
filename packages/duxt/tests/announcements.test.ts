@@ -1,10 +1,65 @@
-import { describe, expect, it } from 'vitest';
+import { computed, ref, toRaw } from 'vue';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useDuxtAnnouncements } from '../app/composables/useDuxtAnnouncements';
+import { useDuxtConfig } from '../app/composables/useDuxtConfig';
 import {
   duxtAnnouncementActive,
   duxtAnnouncementKey,
   duxtNextAnnouncementChange,
   duxtVisibleAnnouncements
 } from '../app/utils/announcements';
+import { duxtDefaults, mergeDuxtConfig } from '../app/utils/duxt-config';
+
+afterEach(() => vi.unstubAllGlobals());
+
+it('exposes each visible variant alongside the localised notice', () => {
+  const appConfig = {
+    duxt: {
+      announcements: [
+        {
+          id: 'release',
+          text: { 'en-GB': 'New version', 'de-DE': 'Neue Version' },
+          link: { label: { 'de-DE': 'Details' }, to: '/releases/v2' },
+          variant: 'success'
+        },
+        { id: 'plain', text: 'Plain notice' },
+        { id: 'invalid', text: 'Unknown style', variant: 'constructor' },
+        { id: 'elsewhere', text: 'Elsewhere', placement: 'below-header' }
+      ]
+    }
+  };
+  const nuxtApp = { $i18n: { locale: ref('de-DE'), te: () => false } };
+
+  // Provide the Nuxt auto-imports while running the real config and selection.
+  for (const [name, value] of Object.entries({
+    computed,
+    toRaw,
+    onMounted: () => undefined,
+    useAppConfig: () => appConfig,
+    useNuxtApp: () => nuxtApp,
+    useDuxtPath: () => ref('/docs'),
+    useState: (_key: string, init: () => unknown) => ref(init()),
+    useDuxtConfig,
+    mergeDuxtConfig,
+    duxtDefaults,
+    duxtVisibleAnnouncements,
+    duxtAnnouncementKey
+  })) {
+    vi.stubGlobal(name, value);
+  }
+
+  const { visible } = useDuxtAnnouncements('above-header');
+  expect(visible.value).toEqual([
+    {
+      key: 'release',
+      text: 'Neue Version',
+      link: { label: 'Details', to: '/releases/v2' },
+      variant: 'success'
+    },
+    { key: 'plain', text: 'Plain notice' },
+    { key: 'invalid', text: 'Unknown style' }
+  ]);
+});
 
 const at = (iso: string) => Date.parse(iso);
 
@@ -36,6 +91,25 @@ describe('duxtAnnouncementKey', () => {
         text: { 'en-GB': 'Version 2 is out', 'de-DE': 'Version 2 ist raus' }
       })
     ).not.toBe(english);
+  });
+
+  it('keeps a dismissed announcement hidden after restyling', () => {
+    const original: DuxtAnnouncement = { text: 'Version 2 is out' };
+    const restyled: DuxtAnnouncement = { ...original, variant: 'success' };
+    const options = {
+      placement: 'above-header',
+      now: at('2026-03-05T12:00:00Z')
+    } as const;
+
+    expect(
+      duxtVisibleAnnouncements([restyled], { ...options, dismissed: [] })
+    ).toEqual([restyled]);
+    expect(
+      duxtVisibleAnnouncements([restyled], {
+        ...options,
+        dismissed: [duxtAnnouncementKey(original)]
+      })
+    ).toEqual([]);
   });
 
   it('counts the link as content, and the placement and window as not', () => {

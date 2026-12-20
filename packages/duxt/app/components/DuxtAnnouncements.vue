@@ -32,6 +32,33 @@ const localeLink = useDuxtLink();
  */
 const edge = computed(() => props.placement !== 'above-content');
 
+const appearance = {
+  info: { surface: 'bg-info text-info-foreground', icon: 'lucide:info' },
+  success: {
+    surface: 'bg-success text-success-foreground',
+    icon: 'lucide:circle-check'
+  },
+  warning: {
+    surface: 'bg-warning text-warning-foreground',
+    icon: 'lucide:triangle-alert'
+  },
+  neutral: { surface: undefined, icon: 'lucide:megaphone' },
+  brand: {
+    surface: 'bg-primary text-primary-foreground',
+    icon: 'lucide:megaphone'
+  }
+} satisfies Record<
+  DuxtAnnouncementVariant,
+  { surface: string | undefined; icon: string }
+>;
+
+const rows = computed(() =>
+  visible.value.map((entry) => ({
+    ...entry,
+    ...appearance[entry.variant ?? 'neutral']
+  }))
+);
+
 const strip = useTemplateRef<HTMLElement>('strip');
 
 /**
@@ -63,54 +90,69 @@ async function close(key: string) {
       tabindex="-1"
       class="outline-none"
       :class="
-        edge
-          ? 'w-full divide-y border-b bg-muted/40'
-          : 'mb-6 divide-y rounded-md border bg-muted/30'
+        edge ? 'w-full divide-y border-b' : 'mb-6 divide-y rounded-md border'
       "
     >
       <div
-        v-for="entry in visible"
+        v-for="entry in rows"
         :key="entry.key"
+        class="first:rounded-t-[inherit] last:rounded-b-[inherit]"
         :class="
-          edge
-            ? 'mx-auto flex max-w-(--duxt-container-width) items-start gap-3 px-4 py-2.5 lg:px-8'
-            : 'flex items-start gap-3 px-3 py-2.5'
+          entry.surface ?? [
+            'text-foreground',
+            edge ? 'bg-muted/40' : 'bg-muted/30'
+          ]
         "
       >
-        <Icon
-          name="lucide:megaphone"
-          class="mt-0.5 size-4 shrink-0 text-muted-foreground"
-        />
-
-        <!-- `min-w-0` and `flex-wrap`, because the sentence is the part that
-             grows: a German or Portuguese translation of an English notice runs
-             half as long again, and on a phone it has to wrap under itself
-             rather than push the close button off the row. -->
-        <p
-          class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-foreground text-pretty"
+        <div
+          class="flex items-start gap-3 py-2.5"
+          :class="
+            edge
+              ? 'mx-auto max-w-(--duxt-container-width) px-4 lg:px-8'
+              : 'px-3'
+          "
         >
-          <span>{{ entry.text }}</span>
+          <Icon
+            :name="entry.icon"
+            class="mt-0.5 size-4 shrink-0"
+            :class="{ 'text-muted-foreground': !entry.surface }"
+          />
 
-          <NuxtLink
-            v-if="entry.link?.to"
-            :to="localeLink(entry.link.to)"
-            :target="entry.link.external ? '_blank' : undefined"
-            :rel="entry.link.external ? 'noopener' : undefined"
-            class="font-medium underline underline-offset-4"
+          <!-- `min-w-0` and `flex-wrap`, because the sentence is the part that
+               grows: a German or Portuguese translation of an English notice runs
+               half as long again, and on a phone it has to wrap under itself
+               rather than push the close button off the row. -->
+          <p
+            class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-pretty"
           >
-            {{ entry.link.label }}
-          </NuxtLink>
-        </p>
+            <span>{{ entry.text }}</span>
 
-        <UiButton
-          variant="ghost"
-          size="icon"
-          class="-my-1 -me-2 size-8 shrink-0 text-muted-foreground hover:text-foreground"
-          :aria-label="$t('duxt.announcement.dismiss')"
-          @click="close(entry.key)"
-        >
-          <Icon name="lucide:x" class="size-4" />
-        </UiButton>
+            <NuxtLink
+              v-if="entry.link?.to"
+              :to="localeLink(entry.link.to)"
+              :target="entry.link.external ? '_blank' : undefined"
+              :rel="entry.link.external ? 'noopener' : undefined"
+              class="font-medium underline underline-offset-4"
+            >
+              {{ entry.link.label }}
+            </NuxtLink>
+          </p>
+
+          <UiButton
+            variant="ghost"
+            size="icon"
+            class="-my-1 -me-2 size-8 shrink-0"
+            :class="
+              entry.surface
+                ? 'text-inherit hover:bg-transparent hover:text-inherit hover:outline-1 hover:outline-solid hover:outline-current focus-visible:ring-0 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-current dark:hover:bg-transparent'
+                : 'text-muted-foreground hover:text-foreground'
+            "
+            :aria-label="$t('duxt.announcement.dismiss')"
+            @click="close(entry.key)"
+          >
+            <Icon name="lucide:x" class="size-4" />
+          </UiButton>
+        </div>
       </div>
     </div>
   </ClientOnly>

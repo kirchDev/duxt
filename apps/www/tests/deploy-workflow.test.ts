@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -1104,6 +1105,79 @@ describe('deploy source ref', () => {
     expect(split.on.workflow_call).toMatchObject({
       inputs: { parts: { type: 'string', default: 'auto' } }
     });
+  });
+});
+
+describe('post-publish Content warm-up', () => {
+  it.each([
+    {
+      elapsed: 0,
+      node: 'exit 1',
+      warning: 'Content warm-up failed',
+      started: true
+    },
+    {
+      elapsed: 28 * 60 + 59,
+      node: 'exec sleep 30',
+      warning: 'Content warm-up timed out',
+      started: true
+    },
+    {
+      elapsed: 29 * 60,
+      node: 'exit 1',
+      warning: 'Content warm-up skipped',
+      started: false
+    }
+  ])('reports warm-up after $elapsed seconds of publication', (scenario) => {
+    const steps = publish().steps;
+    const warmup = steps.find((step) => step.id === 'warmup');
+    if (!warmup?.run) throw new Error('Missing warm-up command');
+    expect(warmup.env).toEqual({
+      PUBLISH_STARTED_MS: '${{ steps.publish-start.outputs.ms }}',
+      PUBLISH_TIMEOUT_MINUTES: publish()['timeout-minutes']
+    });
+    const summary = steps.find((step) =>
+      step.run?.includes('scripts/deploy-summary.ts')
+    );
+    expect(steps.indexOf(summary!)).toBeGreaterThan(steps.indexOf(warmup));
+
+    const root = mkdtempSync(join(tmpdir(), 'deploy-warmup-'));
+    const output = join(root, 'output');
+    const invoked = join(root, 'invoked');
+    const now = 1_800_000;
+    try {
+      writeFileSync(join(root, 'date'), `#!/bin/sh\necho ${now}\n`, {
+        mode: 0o755
+      });
+      writeFileSync(
+        join(root, 'node'),
+        `#!/bin/sh\ntouch "$INVOKED"\n${scenario.node}\n`,
+        { mode: 0o755 }
+      );
+      const result = spawnSync(
+        'bash',
+        ['-e', '-o', 'pipefail', '-c', warmup.run],
+        {
+          encoding: 'utf8',
+          timeout: 5000,
+          env: {
+            ...process.env,
+            PATH: `${root}:${process.env.PATH}`,
+            GITHUB_OUTPUT: output,
+            INVOKED: invoked,
+            PUBLISH_STARTED_MS: String(now - scenario.elapsed * 1000),
+            PUBLISH_TIMEOUT_MINUTES: String(publish()['timeout-minutes'])
+          }
+        }
+      );
+      expect(result.error).toBeUndefined();
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain(`::warning::${scenario.warning}`);
+      expect(existsSync(invoked)).toBe(scenario.started);
+      expect(readFileSync(output, 'utf8')).toMatch(/^ms=\d+\n$/);
+    } finally {
+      rmSync(root, { force: true, recursive: true });
+    }
   });
 });
 
