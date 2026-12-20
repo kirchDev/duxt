@@ -1,5 +1,12 @@
 # Changelog
 
+# 0.27.0 (2026-12-20)
+
+## Bug fixes
+
+- **consent:** suppress the banner inside live previews ([766c0bf](https://github.com/kirchdev/duxt/commit/766c0bf10678519f6e0acad743147ec942444aac))
+- **consent:** keep desktop cookie cards over the footer ([0a17827](https://github.com/kirchdev/duxt/commit/0a17827f389ea1bf725f3ceb38361b0bb1ee1ceb))
+
 # 0.26.0 (2026-12-19)
 
 ## Features
