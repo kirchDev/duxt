@@ -2384,6 +2384,41 @@ async function checkEditionStartSidebar(page: Page) {
   assert.equal(await notice.count(), 0, 'The notice is gone on the way back');
 }
 
+async function checkAttributionLinks(origin: string) {
+  for (const [url, href, target, rel] of [
+    [`${origin}/checkout/writing/components`, '/', null, null],
+    [`${origin}/de-DE/checkout/writing/components`, '/de-DE', null, null],
+    [
+      `${demoOrigin}/docs/nesting/harbour/arrival`,
+      'https://duxt.app',
+      '_blank',
+      'noopener'
+    ]
+  ] as const) {
+    const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+    assert.equal(response.status, 200, url);
+    const document = JSDOM.fragment(await response.text());
+
+    for (const selector of ['footer a', '[data-duxt-sidebar-foot] a']) {
+      const links = [...document.querySelectorAll(selector)].filter((link) =>
+        /duxt\s+v\d/.test(link.textContent ?? '')
+      );
+      const placement = `${url} ${selector}`;
+      assert.equal(links.length, 1, `${placement} attribution count`);
+      const [link] = links;
+      assert.deepEqual(
+        {
+          href: link!.getAttribute('href'),
+          target: link!.getAttribute('target'),
+          rel: link!.getAttribute('rel')
+        },
+        { href, target, rel },
+        `${placement} attribution link`
+      );
+    }
+  }
+}
+
 async function documentation(browser: Browser, origin: string) {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 800 }
@@ -2404,6 +2439,7 @@ async function documentation(browser: Browser, origin: string) {
         `SSR Mermaid SVG missing on ${route} in ${theme} mode`
       );
     }
+    await checkAttributionLinks(origin);
     await checkArchivedDemoLinks(page, origin);
     await checkSectionRedirects(page, origin);
     await checkDocsStructure(page, origin);

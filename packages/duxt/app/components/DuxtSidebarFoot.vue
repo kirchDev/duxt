@@ -5,6 +5,7 @@
 // layout's own column such as the wiki's. A layout that draws it provides
 // `duxtSidebarFootKey`, and the footer then leaves its own line out.
 const duxt = useDuxtConfig();
+const attribution = useDuxtAttributionLink(duxt);
 const shown = computed(() => sidebarShowsVersion(duxt));
 </script>
 
@@ -22,15 +23,16 @@ const shown = computed(() => sidebarShowsVersion(duxt));
          reason. A real non-breaking space, for the footer's reason too: Vue's `condense`
          drops a whitespace-only text node with a newline in it, and a version
          belongs to the name it follows. -->
-    <a
-      :href="duxt.layerHomepage ?? duxt.layerRepository"
-      target="_blank"
-      rel="noopener"
+    <NuxtLink
+      :to="attribution.to"
+      :external="attribution.external"
+      :target="attribution.external ? '_blank' : undefined"
+      :rel="attribution.external ? 'noopener' : undefined"
       class="transition-colors hover:text-foreground"
       >{{ $t('duxt.footer.poweredBy') }}&nbsp;<span
         class="font-medium text-foreground"
         >duxt</span
-      >&nbsp;<span class="font-mono">v{{ duxt.layerVersion }}</span></a
+      >&nbsp;<span class="font-mono">v{{ duxt.layerVersion }}</span></NuxtLink
     >
   </p>
 </template>
