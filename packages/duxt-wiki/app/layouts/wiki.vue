@@ -36,8 +36,9 @@ const items = computed(() => {
   );
 });
 const column = computed(
-  () => appConfig.wiki?.sidebar !== false && items.value.length > 0
+  () => appConfig.wiki?.sidebar !== false && items.value.length > 1
 );
+provide(duxtSidebarHeadKey, column);
 
 // A collapsed category group omits its links from the HTML Nitro crawls.
 if (
@@ -116,6 +117,9 @@ const { headerOffset } = useDuxtSectionRow();
           :aria-label="$t('duxt.nav.docs')"
           class="sticky top-[var(--duxt-header-offset)] flex h-[calc(100vh-var(--duxt-header-offset))] flex-col pt-8"
         >
+          <div data-duxt-sidebar-head class="shrink-0 pe-2 pb-3">
+            <DuxtSearch />
+          </div>
           <div class="min-h-0 flex-1 overflow-y-auto pe-2">
             <DuxtNavigation :items="items" />
           </div>
