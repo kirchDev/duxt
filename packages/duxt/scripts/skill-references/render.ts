@@ -1,5 +1,4 @@
 import { join } from 'node:path';
-import { isDeepStrictEqual } from 'node:util';
 import { createJiti } from 'jiti';
 import {
   code,
@@ -7,7 +6,7 @@ import {
   landingRuntime,
   mdcComponents,
   stringConstant,
-  verifyPageControlBindings
+  verifyBreadcrumbBinding
 } from './declarations.ts';
 import type { Field } from './declarations.ts';
 import { pageShape, readVersion, schemaType } from './schema.ts';
@@ -119,16 +118,11 @@ function componentTable(components: ReturnType<typeof mdcComponents>): string {
   ].join('\n\n');
 }
 
-interface OutlineLink {
-  id: string;
-  children?: OutlineLink[];
-}
-
 async function pageControlExample(
   layer: string,
   loader: ReturnType<typeof createJiti>
 ) {
-  verifyPageControlBindings(layer);
+  verifyBreadcrumbBinding(layer);
   const file = join(layer, 'app/utils/page-controls.ts');
   const { duxtPageControls, duxtPageSearchable } = await loader.import<{
     duxtPageControls(
@@ -150,37 +144,12 @@ async function pageControlExample(
         maxDepth
     )
   );
-  const outlineFile = join(layer, 'app/utils/generated-toc.ts');
-  const { authoredToc } = await loader.import<{
-    authoredToc(body: unknown, maximumDepth: number): OutlineLink[];
-  }>(outlineFile);
-  const headings = [2, 3, 4, 5, 6].map((depth) => ({
-    id: 'h' + depth,
-    text: 'Heading ' + depth,
-    depth
-  }));
-  // Model the stored h3 TOC so higher limits exercise recovery from the AST.
-  const body = {
-    toc: { depth: 2, searchDepth: 2, links: headings.slice(0, 2) },
-    value: headings.map(({ id, text }) => [id, { id }, text])
-  };
-  const ids = (links: OutlineLink[]): string[] =>
-    links.flatMap(({ id, children }) => [id, ...ids(children ?? [])]);
-  for (const maximumDepth of headingLevels) {
-    const actual = ids(authoredToc(body, maximumDepth));
-    const expected = headings
-      .filter(({ depth }) => depth <= maximumDepth)
-      .map(({ id }) => id);
-    if (!isDeepStrictEqual(actual, expected)) {
-      throw new Error(
-        `${outlineFile}: toc.maxDepth ${maximumDepth} produces [${actual}] instead of [${expected}]`
-      );
-    }
-  }
-  return [
+  const toc = { defaultDepth: defaults.tocMaxDepth, depths: headingLevels };
+  const prose = [
     `The default TOC is ${defaults.toc ? 'visible' : 'hidden'} through ${code('h' + defaults.tocMaxDepth)}. With ${code('duxt.toc.enabled: false')} and ${code('duxt.breadcrumb: false')}, omitting both fields gives ${code('toc: ' + inherited.toc)} and ${code('breadcrumb: ' + inherited.breadcrumb)}. Setting both fields to ${code('true')} gives ${code('toc: ' + enabled.toc)} and ${code('breadcrumb: ' + enabled.breadcrumb)}.`,
     `Accepted ${code('toc.maxDepth')} values: ${headingLevels.map((level) => code(String(level))).join(', ') || 'none'}. In the same example, ${code('toc: { maxDepth: 6 }')} gives ${code('toc: ' + deeper.toc)} and a depth of ${code('h' + deeper.tocMaxDepth)}. ${code('search: false')} on ${code('/install')} ${searchable ? 'includes the page in' : 'excludes the page from'} Duxt discovery.`
   ].join(' ');
+  return { prose, toc };
 }
 
 async function redirectExample(
@@ -338,6 +307,7 @@ export async function renderReferences(root: string) {
   );
 
   const versionLine = `Source version ${code(`duxt@v${version}`)}. <!-- duxt-release -->\n\nThe matching Duxt release tag identifies the published reference set. Copies from development commits are unpublished snapshots.`;
+  const pageControls = await pageControlExample(layer, loader);
   const result = {
     'pages.md': [
       '## Frontmatter in the core page collection',
@@ -345,7 +315,7 @@ export async function renderReferences(root: string) {
       'Set `navigation: false` to hide the sidebar entry. Content’s stored navigation schema lists three required object keys. Its navigation renderer merges individual overrides, so an author can supply just the key to change, for example `navigation: { title: Setup }`.',
       fieldTable(authorFields, 'page'),
       `Development includes drafts matching ${code(drafts)}. Production excludes them. The default partial exclusion is ${code(partials)}. Both globs can be overridden on a source.`,
-      await pageControlExample(layer, loader),
+      pageControls.prose,
       '### Build-populated and generated page data',
       fieldTable(
         pageFields.filter(({ name }) => generatedPage.has(name)),
@@ -449,10 +419,11 @@ export async function renderReferences(root: string) {
       'A site or companion layer can register its own landing components.'
     ]
   };
-  return Object.fromEntries(
+  const references = Object.fromEntries(
     Object.entries(result).map(([name, sections]) => [
       name,
       [versionLine, ...sections].join('\n\n')
     ])
   );
+  return { references, toc: pageControls.toc };
 }

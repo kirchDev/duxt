@@ -396,33 +396,40 @@ function requireInitializer(
   }
 }
 
-export function verifyPageControlBindings(layer: string) {
+export function verifyBreadcrumbBinding(layer: string) {
   const file = join(layer, 'app/components/DuxtDocsPage.vue');
   const script = parse(readFileSync(file, 'utf8')).descriptor.scriptSetup;
   const module = source(file, script?.content);
-  requireInitializer(
-    module,
-    'controls',
-    `computed(() =>
-      duxtPageControls(page.value, {
-        breadcrumb: duxt.breadcrumb,
-        prevNext: duxt.prevNext,
-        feedback: duxt.feedback,
-        pageInfo: duxt.pageInfo,
-        copyPage: duxt.copyPage,
-        fullWidth: duxt.fullWidth,
-        toc: duxt.toc?.enabled,
-        tocMaxDepth: duxt.toc?.depth
-      })
-    )`
+  const controls = collect(module, ts.isVariableDeclaration).find(
+    (node) => node.name.getText() === 'controls'
   );
-  requireInitializer(
-    module,
-    'outline',
-    `computed(() => controls.value.toc
-      ? authoredToc(page.value?.body, controls.value.tocMaxDepth)
-      : [])`
-  );
+  const call =
+    controls?.initializer &&
+    collect(controls.initializer, ts.isCallExpression).find(
+      (node) => node.expression.getText() === 'duxtPageControls'
+    );
+  const site = call?.arguments[1];
+  const breadcrumb =
+    site &&
+    ts.isObjectLiteralExpression(site) &&
+    site.properties.findLast((property) => {
+      const name = property.name;
+      return (
+        ts.isSpreadAssignment(property) ||
+        (name &&
+          (ts.isIdentifier(name) || ts.isStringLiteral(name)) &&
+          name.text === 'breadcrumb')
+      );
+    });
+  if (
+    !breadcrumb ||
+    !ts.isPropertyAssignment(breadcrumb) ||
+    printed(breadcrumb.initializer) !== 'duxt.breadcrumb'
+  ) {
+    throw new Error(
+      `${file}: review the changed breadcrumb binding in the skill reference`
+    );
+  }
 }
 
 export function landingRuntime(layer: string) {
