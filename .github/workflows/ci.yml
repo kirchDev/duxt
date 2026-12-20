@@ -35,7 +35,7 @@ concurrency:
   group: >-
     ci-${{ github.event.pull_request.number || github.ref }}${{
       github.base_ref == 'dev' && github.event.pull_request.draft
-      && vars.DUXT_REUSE_DRAFT_CI != 'false' && '-draft' || '' }}
+      && vars.DUXT_REUSE_DRAFT_CI != 'false' && format('-draft-{0}', github.sha) || '' }}
   cancel-in-progress: true
 
 permissions:
@@ -112,9 +112,10 @@ jobs:
       github.event_name == 'pull_request' && github.base_ref == 'dev'
       && !github.event.pull_request.draft && vars.DUXT_REUSE_DRAFT_CI != 'false'
       && needs.plan.outputs.draft-run == ''
-    # Taking this group cancels the draft workflow before fresh fan-out.
+    # Scope cancellation to the tested merge revision so a stale ready run
+    # cannot cancel verification for a newer draft.
     concurrency:
-      group: ci-${{ github.event.pull_request.number }}-draft
+      group: ci-${{ github.event.pull_request.number }}-draft-${{ github.sha }}
       cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 1

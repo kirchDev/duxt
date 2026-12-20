@@ -93,10 +93,12 @@ it('requires non-empty matching outputs from every comparison job', () => {
   expect(gate).toContain('diff -u seeded.txt double.txt');
 });
 
-it('cancels the active dev draft before starting fresh build and fixture checks', () => {
+it('cancels only draft verification for the same merge revision before fresh checks', () => {
   const { concurrency, jobs } = parse(read('.github/workflows/ci.yml'));
-  expect(concurrency.group).toMatch(
-    /github\.base_ref == 'dev' && github\.event\.pull_request\.draft\s+&& vars\.DUXT_REUSE_DRAFT_CI != 'false' && '-draft'/
+  expect(concurrency.group.replace(/\s+/g, ' ')).toBe(
+    'ci-${{ github.event.pull_request.number || github.ref }}${{ ' +
+      "github.base_ref == 'dev' && github.event.pull_request.draft " +
+      "&& vars.DUXT_REUSE_DRAFT_CI != 'false' && format('-draft-{0}', github.sha) || '' }}"
   );
   expect(concurrency['cancel-in-progress']).toBe(true);
 
@@ -105,7 +107,7 @@ it('cancels the active dev draft before starting fresh build and fixture checks'
   expect(cancel.if).toContain("needs.plan.outputs.draft-run == ''");
   expect(cancel.if).toContain('!github.event.pull_request.draft');
   expect(cancel.concurrency).toEqual({
-    group: 'ci-${{ github.event.pull_request.number }}-draft',
+    group: 'ci-${{ github.event.pull_request.number }}-draft-${{ github.sha }}',
     'cancel-in-progress': true
   });
   for (const job of [jobs.independent, jobs.build]) {
