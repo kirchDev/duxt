@@ -26,24 +26,21 @@ export async function checkWikiFixtures(origin: string) {
       1,
       `${path}: one title`
     );
-    assert.equal(
-      doc.querySelectorAll('[data-wiki-sidebar]').length,
-      0,
-      `${path}: sidebar off by default`
-    );
-    assert.equal(
-      doc.querySelectorAll('main > div > div.hidden').length,
-      0,
-      `${path}: no right column`
-    );
     assert.ok(
-      doc.querySelector('[data-wiki-page-info]'),
-      `${path}: page info below article`
+      doc.querySelector('[data-wiki-sidebar] a[href="/wiki/target"]'),
+      `${path}: default sidebar links to the target article`
     );
     if (path.includes('/category/'))
       assert.ok(
         doc.querySelector('[data-wiki-category] a[href="/wiki"]'),
         `${path}: dynamic member`
+      );
+    if (path === '/wiki/category/unpaged')
+      assert.ok(
+        doc.querySelector(
+          '[data-wiki-sidebar] a[href="/wiki/category/unpaged"]'
+        ),
+        `${path}: default sidebar links to the generated category`
       );
     if (path === '/wiki/category/modes') {
       const intro = [...doc.querySelectorAll('p')].find((node) =>
@@ -67,18 +64,13 @@ export async function checkWikiFixtures(origin: string) {
           node.textContent?.includes('and FAST#Part') &&
           node.querySelector('a[href="/wiki/target#part"]')
       );
-      const toc = content.querySelector('[data-wiki-toc]')!;
+      const toc = doc.querySelector('main nav:has(a[href="#history"])')!;
       const heading = content.querySelector('h2#history')!;
       assert.ok(
         lead && toc && heading,
-        'real lead, inline outline and authored heading render'
+        'real lead, outline and authored heading render'
       );
-      assert.ok(lead.compareDocumentPosition(toc) & 4, 'lead before contents');
-      assert.ok(
-        toc.compareDocumentPosition(heading) & 4,
-        'contents before first heading'
-      );
-      assert.match(toc.textContent ?? '', /1\.History/);
+      assert.ok(!content.contains(toc), 'outline is beside the article');
       assert.ok(toc.querySelector('a[href="#details"]'), 'nested outline');
       assert.ok(
         toc.querySelector('a[href="#deep-detail"]'),
@@ -92,11 +84,6 @@ export async function checkWikiFixtures(origin: string) {
       assert.ok(
         content.querySelector('[data-wiki-navbox] a[href="/wiki/target"]'),
         'subcategory members populate navbox'
-      );
-      const info = content.querySelector('[data-wiki-page-info]')!;
-      assert.ok(
-        heading.compareDocumentPosition(info) & 4,
-        'page info after article body'
       );
     }
     doc.defaultView?.close();

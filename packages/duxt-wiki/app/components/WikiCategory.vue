@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { DuxtPageTemplateProps } from '@duxt/utils/page-types';
-import { wikiCategory } from '../../queries';
+import { visibleWikiCategoryNames, wikiCategory } from '../../queries';
 import { wikiCategoryName } from '../../article';
 // The keys are spelled out rather than `defineProps<DuxtPageTemplateProps>()`:
 // the SFC compiler resolves a whole props type through tsconfig, not Vite's
@@ -15,11 +15,9 @@ const { pages, ready } = useWikiPages();
 await ready;
 const category = computed(() => {
   const segment = props.page.path.split('/').at(-1)!;
-  const names = (pages.value ?? []).flatMap((page) => page.categories);
-  return wikiCategory(
-    pages.value ?? [],
-    wikiCategoryName(segment, names) ?? props.page.title ?? segment
-  );
+  const wikiPages = pages.value ?? [];
+  const name = wikiCategoryName(segment, visibleWikiCategoryNames(wikiPages));
+  return wikiCategory(wikiPages, name ?? props.page.title ?? segment);
 });
 const link = useDuxtLink();
 </script>
