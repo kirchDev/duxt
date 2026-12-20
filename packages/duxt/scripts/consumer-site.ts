@@ -5,6 +5,7 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   realpathSync,
@@ -13,6 +14,7 @@ import {
   writeFileSync
 } from 'node:fs';
 import { fixtureRoot } from '../../../scripts/ci-manifest.ts';
+import { tmpdir } from 'node:os';
 import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -36,14 +38,6 @@ import { fileURLToPath } from 'node:url';
  */
 const layer = fileURLToPath(new URL('../', import.meta.url));
 const workspace = join(layer, '../..');
-const manifest = JSON.parse(
-  readFileSync(join(layer, 'package.json'), 'utf8')
-) as {
-  name: string;
-  dependencies?: Record<string, string>;
-  peerDependencies?: Record<string, string>;
-};
-
 export interface ConsumerSite {
   /** The published name of the layer the site extends. */
   layer: string;
@@ -87,8 +81,22 @@ function packagesIn(dir: string): string[] {
 }
 
 /** `check` names the calling check in every failure, as `check:consumer`. */
-export function stageConsumerSite(check: string): ConsumerSite {
-  const root = fixtureRoot('duxt-consumer');
+export function stageConsumerSite(
+  check: string,
+  sourceWorkspace = workspace
+): ConsumerSite {
+  const sourceLayer = join(sourceWorkspace, 'packages/duxt');
+  const manifest = JSON.parse(
+    readFileSync(join(sourceLayer, 'package.json'), 'utf8')
+  ) as {
+    name: string;
+    dependencies?: Record<string, string>;
+    peerDependencies?: Record<string, string>;
+  };
+  const root =
+    sourceWorkspace === workspace
+      ? fixtureRoot('duxt-consumer')
+      : mkdtempSync(join(tmpdir(), 'duxt-release-consumer-'));
 
   // Never under a `.git` directory: nitropack and Vite exclude those paths, and
   // the build would fail for that reason instead of this one (#87).
@@ -125,12 +133,12 @@ export function stageConsumerSite(check: string): ConsumerSite {
   try {
     // The pack hooks write beside the package and in node_modules/.tmp.
     const copy = join(root, 'repository/packages/duxt');
-    cpSync(layer, copy, {
+    cpSync(sourceLayer, copy, {
       recursive: true,
-      filter: (source) => source !== join(layer, 'node_modules')
+      filter: (source) => source !== join(sourceLayer, 'node_modules')
     });
     for (const file of ['README.md', 'LICENSE'])
-      copyFileSync(join(workspace, file), join(root, 'repository', file));
+      copyFileSync(join(sourceWorkspace, file), join(root, 'repository', file));
 
     const pack = join(root, 'pack');
     mkdirSync(pack);
