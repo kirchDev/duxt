@@ -2528,6 +2528,7 @@ async function checkDemoNavigation(page: Page) {
     .getByRole('button', { name: 'Open navigation', exact: true })
     .click();
   const sheet = page.getByRole('dialog');
+  const back = sheet.getByRole('button', { name: 'Back', exact: true });
   for (const [index, label] of locales[0][1].entries()) {
     const trigger = sheet.getByRole('button', {
       name: label,
@@ -2539,7 +2540,8 @@ async function checkDemoNavigation(page: Page) {
     if (index !== 1) {
       await sheet.getByText('API', { exact: true }).waitFor();
     }
-    await sheet.getByRole('button', { name: 'Back', exact: true }).click();
+    await back.click();
+    await back.waitFor({ state: 'hidden' });
     assert.ok(
       await trigger.evaluate((element) => document.activeElement === element),
       `${label} restores focus in the mobile sheet`
