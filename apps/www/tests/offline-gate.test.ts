@@ -172,12 +172,22 @@ it.each([
   expect(offlineGatePlan([path]).run).toEqual(['format']);
 });
 
-it('checks skill reference freshness while skipping MDC formatting', () => {
-  expect(offlineGatePlan(['skills/duxt/references/components.md']).run).toEqual(
-    ['check:skill-references']
-  );
-  expect(offlineGatePlan(['skills/duxt/SKILL.md']).run).toEqual(['test']);
-});
+it.each([
+  ['skills/duxt/examples/new-page.md', ['check:skill']],
+  [
+    'skills/duxt/references/components.md',
+    ['check:skill-references', 'check:skill']
+  ],
+  ['skills/duxt/SKILL.md', ['test', 'check:skill']]
+])(
+  'checks shipped skill Markdown without formatting or building the site (%s)',
+  (path, tasks) => {
+    const paths = [path];
+    expect(offlineGatePlan(paths).run).toEqual(tasks);
+    expect(ciGatePlan(paths)['check:skill']).toBe(true);
+    expect(ciGatePlan(paths)['build:app']).toBe(false);
+  }
+);
 
 function gitFixture(root: string) {
   const env = {

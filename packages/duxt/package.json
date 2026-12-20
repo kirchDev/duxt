@@ -64,6 +64,7 @@
   },
   "scripts": {
     "check:consumer": "node scripts/check-consumer.ts",
+    "check:skill": "node scripts/check-skill.ts",
     "check:static-export": "node scripts/check-static-export.ts",
     "skill:references": "node scripts/skill-references/cli.ts",
     "check:skill-references": "node scripts/skill-references/cli.ts --check && node --test scripts/skill-references/references.test.ts",
