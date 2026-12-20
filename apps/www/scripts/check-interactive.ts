@@ -1233,27 +1233,52 @@ async function navigation(browser: Browser) {
   }
   await page.goto(`${demoOrigin}/docs`);
   await hydrated(page);
-  // #219: the sidebar stays below the header however far the page scrolls —
-  // the footer sits in the content column beside it, so nothing reaches under
-  // the sticky column to push it up at the end of a short page.
-  const sidebarTop = () =>
-    page
-      .locator('[data-duxt-sidebar]')
-      .evaluate((nav) => Math.round(nav.getBoundingClientRect().top));
-  const atRest = await sidebarTop();
+  const notice = page.getByRole('status').filter({
+    hasText: 'This is the duxt demo with fictional content.'
+  });
+  assert.equal(
+    await notice
+      .getByRole('link', { name: 'Visit duxt.app' })
+      .getAttribute('href'),
+    'https://duxt.app',
+    'The demo docs show the notice with a link to duxt.app'
+  );
+  assert.equal(
+    await notice.getByRole('button').count(),
+    0,
+    'The demo notice cannot be dismissed'
+  );
+  // #219: the footer sits beside the sidebar so it cannot push the column up.
+  // The notice scrolls away, so measure the gap from the sticky header.
+  const sidebarGap = () =>
+    page.locator('[data-duxt-sidebar]').evaluate((nav) => {
+      const header = document.querySelector('header');
+      if (!header) throw new Error('The demo header is missing');
+      return Math.round(
+        nav.getBoundingClientRect().top - header.getBoundingClientRect().bottom
+      );
+    });
+  const stickyScrollY = await header.evaluate((element) => {
+    const top = element.getBoundingClientRect().top + window.scrollY;
+    window.scrollTo({ top: Math.ceil(top) + 1, behavior: 'instant' });
+    return window.scrollY;
+  });
+  const stickyGap = await sidebarGap();
+  assert.ok(stickyGap >= 0, 'The demo sidebar starts below the sticky header');
   await page.evaluate(() =>
     window.scrollTo(0, document.documentElement.scrollHeight)
   );
   await page.waitForFunction(
-    () =>
-      window.scrollY > 0 &&
+    (previousScrollY) =>
+      window.scrollY > previousScrollY &&
       Math.ceil(window.scrollY + window.innerHeight) >=
-        document.documentElement.scrollHeight - 1
+        document.documentElement.scrollHeight - 1,
+    stickyScrollY
   );
   assert.equal(
-    await sidebarTop(),
-    atRest,
-    'The demo sidebar stays in place at the end of the page'
+    await sidebarGap(),
+    stickyGap,
+    'The demo sidebar keeps its gap below the sticky header at the end of the page'
   );
   const columns = await page.evaluate(() => ({
     sidebar: document
@@ -1267,6 +1292,18 @@ async function navigation(browser: Browser) {
       columns.footer >= columns.sidebar,
     `The footer sits beside the sidebar, not under it: ${JSON.stringify(columns)}`
   );
+  // Simulate a reader who closed the original English notice.
+  await page.evaluate(() =>
+    localStorage.setItem('duxt:announcements', JSON.stringify(['7ok7xj']))
+  );
+  await page.goto(`${demoOrigin}/de-DE/changelog`);
+  await hydrated(page);
+  await page
+    .getByRole('status')
+    .filter({ hasText: 'Das ist die duxt-Demo mit erfundenen Inhalten.' })
+    .getByRole('link', { name: 'duxt.app besuchen' })
+    .waitFor();
+
   // The other two shapes, in requests of their own: duxt.app itself uses
   // groups, and the fixture layer renders a request in another mode.
   await page.goto(
