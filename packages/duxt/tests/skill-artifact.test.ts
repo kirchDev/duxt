@@ -141,3 +141,33 @@ it.each(['for-contributors', 'local-checks'])(
     );
   }
 );
+
+it('rejects the plain-text consumer prerequisite from review', () => {
+  writeFileSync(
+    join(root, 'SKILL.md'),
+    header +
+      '## Apply and verify\n\nBefore authoring any page, complete the setup under ‘Local checks’ in the For contributors section below.\n\n' +
+      contributorSection +
+      '\n### Local checks\n\nRun `hc run duxt`.\n'
+  );
+  expect(() => readSkillArtifact(root)).toThrow(
+    'SKILL.md: consumer text refers to ## For contributors'
+  );
+});
+
+it('rejects a bundled guide that refers to a contributor subheading in prose', () => {
+  writeFileSync(
+    join(root, 'SKILL.md'),
+    header +
+      '[Guide](references/guide.md)\n\n' +
+      contributorSection +
+      '\n### Workstation preparation\n\nRun `hc run duxt`.\n'
+  );
+  writeFileSync(
+    join(root, 'references/guide.md'),
+    'Revisit **Workstation\npreparation** whenever you set up a new machine.\n'
+  );
+  expect(() => readSkillArtifact(root)).toThrow(
+    'references/guide.md: consumer text refers to ## For contributors'
+  );
+});

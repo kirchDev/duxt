@@ -30,16 +30,19 @@ function markdownFiles(root: string, dir = ''): Map<string, string> {
   return files;
 }
 
+function headingLabel(heading: Heading): string {
+  return Array.from(nodes(heading.children), (child) => {
+    if (child.type === 'text' || child.type === 'inlineCode')
+      return child.value;
+    return child.type === 'image' ? child.alt : '';
+  }).join('');
+}
+
 function headings(children: RootContent[]): Map<string, Heading> {
   const anchors = new Map<string, Heading>();
   for (const node of children) {
     if (node.type !== 'heading') continue;
-    const label = Array.from(nodes(node.children), (child) => {
-      if (child.type === 'text' || child.type === 'inlineCode')
-        return child.value;
-      return child.type === 'image' ? child.alt : '';
-    }).join('');
-    const base = label
+    const base = headingLabel(node)
       .toLowerCase()
       .replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, '')
       .replace(/ /g, '-');
@@ -89,6 +92,30 @@ function contributorSection(text: string, children: RootContent[]) {
   return { start, end: next?.position?.start.offset ?? text.length };
 }
 
+function words(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
+    .trim();
+}
+
+function checkContributorReferences(
+  file: string,
+  text: string,
+  labels: string[]
+) {
+  // Compare whole words so Markdown formatting, punctuation and wrapping do not hide a title.
+  const prose = ' ' + words(text) + ' ';
+  if (
+    /\bcontributors?(?: only)? (?:section|subsection|heading|notes|instructions)\b/.test(
+      prose
+    ) ||
+    labels.some((label) => prose.includes(' ' + label + ' '))
+  ) {
+    throw new Error(file + ': consumer text refers to ' + contributorHeading);
+  }
+}
+
 /** Inspect the extracted distribution, including links inside its references. */
 export function readSkillArtifact(root: string): Map<string, string> {
   if (!lstatSync(root, { throwIfNoEntry: false })?.isDirectory()) {
@@ -116,15 +143,27 @@ export function readSkillArtifact(root: string): Map<string, string> {
   const documents = new Map(
     Array.from(files, ([file, text]) => [file, fromMarkdown(text).children])
   );
-  const section = contributorSection(entry, documents.get('SKILL.md')!);
+  const entryDocument = documents.get('SKILL.md')!;
+  const section = contributorSection(entry, entryDocument);
+  const contributorLabels = section
+    ? entryDocument
+        .filter(
+          (node): node is Heading =>
+            node.type === 'heading' &&
+            node.position?.start.offset !== undefined &&
+            node.position.start.offset >= section.start &&
+            node.position.start.offset < section.end
+        )
+        .map((heading) => words(headingLabel(heading)))
+        .filter(Boolean)
+    : [];
   for (const [file, children] of documents) {
     const text = files.get(file)!;
-    if (file === 'SKILL.md' && section) {
-      checkContributorMentions(file, text.slice(0, section.start));
-      checkContributorMentions(file, text.slice(section.end));
-    } else {
-      checkContributorMentions(file, text);
-    }
+    const consumerText =
+      file === 'SKILL.md' && section
+        ? [text.slice(0, section.start), text.slice(section.end)]
+        : [text];
+    for (const part of consumerText) checkContributorMentions(file, part);
     for (const node of nodes(children)) {
       if (
         node.type !== 'link' &&
@@ -170,6 +209,10 @@ export function readSkillArtifact(root: string): Map<string, string> {
           );
         }
       }
+    }
+    if (section) {
+      for (const part of consumerText)
+        checkContributorReferences(file, part, contributorLabels);
     }
   }
   return files;
