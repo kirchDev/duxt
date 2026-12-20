@@ -5,7 +5,8 @@ import {
   declarations,
   landingRuntime,
   mdcComponents,
-  stringConstant
+  stringConstant,
+  verifyPageControlBindings
 } from './declarations.ts';
 import type { Field } from './declarations.ts';
 import { pageShape, readVersion, schemaType } from './schema.ts';
@@ -80,8 +81,12 @@ function defaultFields(
   }));
 }
 
-function shapes(source: ReturnType<typeof declarations>, names: string[]) {
-  return '```ts\n' + source.shapes(names) + '\n```';
+function shapes(
+  source: ReturnType<typeof declarations>,
+  names: string[],
+  followDependencies = false
+) {
+  return '```ts\n' + source.shapes(names, followDependencies) + '\n```';
 }
 
 function componentTable(components: ReturnType<typeof mdcComponents>): string {
@@ -111,6 +116,102 @@ function componentTable(components: ReturnType<typeof mdcComponents>): string {
     ].join('\n'),
     ...related
   ].join('\n\n');
+}
+
+async function pageControlExample(
+  layer: string,
+  loader: ReturnType<typeof createJiti>
+) {
+  verifyPageControlBindings(layer);
+  const file = join(layer, 'app/utils/page-controls.ts');
+  const { duxtPageControls, duxtPageSearchable } = await loader.import<{
+    duxtPageControls(
+      page: { toc?: boolean | { maxDepth: number }; breadcrumb?: boolean },
+      site?: { toc?: boolean; breadcrumb?: boolean; tocMaxDepth?: number }
+    ): { toc: boolean; breadcrumb: boolean; tocMaxDepth: number };
+    duxtPageSearchable(page: { path: string; search: boolean }): boolean;
+  }>(file);
+  const defaults = duxtPageControls({});
+  const site = { toc: false, breadcrumb: false, tocMaxDepth: 5 };
+  const inherited = duxtPageControls({}, site);
+  const enabled = duxtPageControls({ toc: true, breadcrumb: true }, site);
+  const deeper = duxtPageControls({ toc: { maxDepth: 6 } }, site);
+  const searchable = duxtPageSearchable({ path: '/install', search: false });
+  const headingLevels = [1, 2, 3, 4, 5, 6].filter((maxDepth) =>
+    [2, 3].every(
+      (tocMaxDepth) =>
+        duxtPageControls({ toc: { maxDepth } }, { tocMaxDepth }).tocMaxDepth ===
+        maxDepth
+    )
+  );
+  return [
+    `The default TOC is ${defaults.toc ? 'visible' : 'hidden'} through ${code('h' + defaults.tocMaxDepth)}. With ${code('duxt.toc.enabled: false')} and ${code('duxt.breadcrumb: false')}, omitting both fields gives ${code('toc: ' + inherited.toc)} and ${code('breadcrumb: ' + inherited.breadcrumb)}. Setting both fields to ${code('true')} gives ${code('toc: ' + enabled.toc)} and ${code('breadcrumb: ' + enabled.breadcrumb)}.`,
+    `Accepted ${code('toc.maxDepth')} values: ${headingLevels.map((level) => code(String(level))).join(', ') || 'none'}. In the same example, ${code('toc: { maxDepth: 6 }')} gives ${code('toc: ' + deeper.toc)} and a depth of ${code('h' + deeper.tocMaxDepth)}. ${code('search: false')} on ${code('/install')} ${searchable ? 'includes the page in' : 'excludes the page from'} Duxt discovery.`
+  ].join(' ');
+}
+
+async function redirectExample(
+  layer: string,
+  loader: ReturnType<typeof createJiti>
+) {
+  const pages = [
+    {
+      path: '/sdk/v2/install',
+      collection: 'sdk',
+      content: { redirectFrom: ['/setup'] }
+    }
+  ];
+  const sources = [{ collection: 'sdk', prefix: '/sdk/v2' }];
+  const { pageRedirectRuleSets } = await loader.import<{
+    pageRedirectRuleSets(
+      rows: typeof pages,
+      manifest: typeof sources,
+      editions: string[],
+      locales: string[]
+    ): {
+      frontmatter: Record<
+        string,
+        { redirect: { to: string; statusCode: number } }
+      >;
+    };
+  }>(join(layer, 'modules/redirects.ts'));
+  const { frontmatter } = pageRedirectRuleSets(pages, sources, [], ['fr']);
+  const rules = Object.entries(frontmatter).map(
+    ([from, { redirect }]) =>
+      `${code(from)} → ${code(redirect.to)} (${redirect.statusCode})`
+  );
+  return `For a page at ${code('/sdk/v2/install')} in a source with prefix ${code('/sdk/v2')} and locale ${code('fr')}, ${code("redirectFrom: ['/setup']")} produces ${rules.join(', ') || 'no redirects'}.`;
+}
+
+async function editionExample(
+  layer: string,
+  loader: ReturnType<typeof createJiti>
+) {
+  const pages = [
+    {
+      path: '/js/install',
+      collection: 'js',
+      content: { editions: { go: '/setup' } }
+    },
+    { path: '/go/setup', collection: 'go', content: {} }
+  ];
+  const sources = [
+    { collection: 'js', prefix: '/js', edition: 'js', isDefault: true },
+    { collection: 'go', prefix: '/go', edition: 'go', isDefault: true }
+  ];
+  type EditionPage = {
+    targets: Record<string, Record<string, { to: string }>>;
+  };
+  const { editionCounterparts } = await loader.import<{
+    editionCounterparts(
+      rows: typeof pages,
+      manifest: typeof sources,
+      editions: string[]
+    ): Record<string, Record<string, EditionPage>>;
+  }>(join(layer, 'build/sources/edition-counterparts.ts'));
+  const table = editionCounterparts(pages, sources, ['js', 'go']);
+  const target = table['/js/install']?.['']?.targets.go?.['']?.to;
+  return `With a page at ${code('/go/setup')} in the Go edition, ${code('editions: { go: /setup }')} on ${code('/js/install')} resolves to ${target ? code(target) : 'no counterpart'}.`;
 }
 
 async function navigationExample(
@@ -169,6 +270,7 @@ export async function renderReferences(root: string) {
   const { fields, required } = await pageShape(layer);
   const source = declarations(layer);
   const components = mdcComponents(layer);
+  const terminal = components.find(({ terminal }) => terminal)?.terminal;
   const home = landingRuntime(layer);
   const sourcesFile = join(layer, 'build/sources/sources.ts');
   const drafts = stringConstant(sourcesFile, 'DRAFTS');
@@ -210,7 +312,7 @@ export async function renderReferences(root: string) {
       'Set `navigation: false` to hide the sidebar entry. Content’s stored navigation schema lists three required object keys. Its navigation renderer merges individual overrides, so an author can supply just the key to change, for example `navigation: { title: Setup }`.',
       fieldTable(authorFields, 'page'),
       `Development includes drafts matching ${code(drafts)}. Production excludes them. The default partial exclusion is ${code(partials)}. Both globs can be overridden on a source.`,
-      'An unset layout control inherits the corresponding site default. For `toc`, a boolean sets visibility and `maxDepth` sets the deepest heading level. `search: false` removes the page from Duxt discovery surfaces while keeping its URL served.',
+      await pageControlExample(layer, loader),
       '### Build-populated and generated page data',
       fieldTable(
         pageFields.filter(({ name }) => generatedPage.has(name)),
@@ -224,6 +326,13 @@ export async function renderReferences(root: string) {
       componentTable(
         components.filter(({ name }) => !name.startsWith('landing-'))
       ),
+      ...(terminal
+        ? [
+            '### Terminal input',
+            ...terminal.notes,
+            shapes(source, [terminal.stepType], true)
+          ]
+        : []),
       'Use an ordered list inside `steps`, fenced code blocks inside `code-group`, `tab` children inside `tab-group` and `accordion-item` children inside `accordion`. Use a `mermaid` fence or put the diagram in the `mermaid` component. Use `:partial{name="install"}` to include an `install.md` partial, with locale fallback.',
       'Home-page components are listed in [Landing pages](landing.md). A site or companion layer can register additional components.'
     ],
@@ -237,7 +346,13 @@ export async function renderReferences(root: string) {
         rank: Object.hasOwn(fields, 'navigationRank'),
         group: Object.hasOwn(fields, 'navigationGroup')
       }),
-      'Numeric prefixes set the default file order. Folder metadata is written in `.navigation.yml`. A page’s `redirectFrom` entries are former root-relative paths within its source. Duxt applies the source, version and locale prefixes to those redirects. An `editions` entry maps an edition slug to an existing path in that edition.',
+      'Numeric prefixes set the default file order. Folder metadata is written in `.navigation.yml`.',
+      ...(Object.hasOwn(fields, 'redirectFrom')
+        ? [await redirectExample(layer, loader)]
+        : []),
+      ...(Object.hasOwn(fields, 'editions')
+        ? [await editionExample(layer, loader)]
+        : []),
       'The site can supply menus in `duxt.navigation` and a documentation section row in `duxt.sections`. Their objects use these shapes.',
       shapes(source, ['DuxtText', 'DuxtLink', 'DuxtSection']),
       'A source can specify separate locale paths, repositories and refs. Work with the target source’s fallback chain when moving translated pages.'
@@ -271,24 +386,28 @@ export async function renderReferences(root: string) {
       '## Home route and configuration',
       `A consumer’s \`app/pages/index.vue\` can own the home route. The core route tries Markdown from an unprefixed, non-generated source in locale fallback order. It reads ${code(`layout: ${home.layout}`)} on a root Markdown page in a combined deployment. An app with ${code(`duxt.deployment: "${home.deployment}"`)} also accepts an ordinary Markdown root. A \`docs\` deployment serves the docs at its root. If no eligible page is found, the core home uses \`duxt.landing\`.`,
       fieldTable(landingFields, 'config'),
-      `The configured headline falls back to ${code(home.headlineFallback)}. A tabbed \`demo\` takes precedence over a single \`preview\`. For Markdown landings, \`title\` and \`description\` provide metadata and \`seo.title\` or \`seo.description\` override them.`,
+      `The configured headline falls back to ${code(home.headlineFallback)}. A nonempty \`demo.tabs\` takes precedence over a single \`preview\`. For Markdown landings, \`title\` and \`description\` provide metadata and \`seo.title\` or \`seo.description\` override them.`,
       'Configured landing text can resolve i18n keys and locale records. The corresponding props in Markdown consume resolved values. For example, use the actual text for `landing-hero`’s `headline`.',
-      shapes(source, [
-        ...actionTypes,
-        'DuxtFeature',
-        ...(landingFields.some(({ name }) => name === 'highlightGroups')
-          ? ['DuxtHighlightGroup']
-          : []),
-        'DuxtStat',
-        'DuxtLandingCommand',
-        'DuxtLandingCommandChoice',
-        'DuxtLandingDemo',
-        'DuxtDemoTab',
-        'DuxtDemoPageTab',
-        'DuxtDemoTerminalTab',
-        'DuxtPreview',
-        'DuxtShowcase'
-      ]),
+      shapes(
+        source,
+        [
+          ...actionTypes,
+          'DuxtFeature',
+          ...(landingFields.some(({ name }) => name === 'highlightGroups')
+            ? ['DuxtHighlightGroup']
+            : []),
+          'DuxtStat',
+          'DuxtLandingCommand',
+          'DuxtLandingCommandChoice',
+          'DuxtLandingDemo',
+          'DuxtDemoTab',
+          'DuxtDemoPageTab',
+          'DuxtDemoTerminalTab',
+          'DuxtPreview',
+          'DuxtShowcase'
+        ],
+        true
+      ),
       '## Landing components in Markdown',
       componentTable(
         components.filter(({ name }) => name.startsWith('landing-'))

@@ -39,7 +39,7 @@ Set `navigation: false` to hide the sidebar entry. Content’s stored navigation
 
 Development includes drafts matching `**/*.draft.md`. Production excludes them. The default partial exclusion is `**/_partials/**`. Both globs can be overridden on a source.
 
-An unset layout control inherits the corresponding site default. For `toc`, a boolean sets visibility and `maxDepth` sets the deepest heading level. `search: false` removes the page from Duxt discovery surfaces while keeping its URL served.
+The default TOC is visible through `h3`. With `duxt.toc.enabled: false` and `duxt.breadcrumb: false`, omitting both fields gives `toc: false` and `breadcrumb: false`. Setting both fields to `true` gives `toc: true` and `breadcrumb: true`. Accepted `toc.maxDepth` values: `2`, `3`, `4`, `5`, `6`. In the same example, `toc: { maxDepth: 6 }` gives `toc: false` and a depth of `h6`. `search: false` on `/install` excludes the page from Duxt discovery.
 
 ### Build-populated and generated page data
 

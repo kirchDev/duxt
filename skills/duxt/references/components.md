@@ -32,13 +32,46 @@ These core MDC names can be used in Markdown. Use a block such as `::callout` fo
 | `steps` | — | `default` |
 | `tab` | `label` `string`, `icon` `string` | `default` |
 | `tab-group` | `sync` `string` | `default` |
-| `terminal` | `title` `string`, `steps` `object[]`, `cast` `string`, `speed` `number \| string`, `maxPause` `number \| string`, `loop` `boolean` = `false`, `height` `string` | — |
+| `terminal` | `title` `string`, `steps` `DuxtTerminalStep[]`, `cast` `string`, `speed` `number \| string`, `maxPause` `number \| string`, `loop` `boolean` = `false`, `height` `string` | — |
 | `unknown` | — | `default` |
 | `vimeo` | `id` (required) `string \| number`, `title` `string` = `'Vimeo'`, `start` `string \| number` = `undefined`, `poster` `string` = `undefined`, `hash` `string` = `undefined` | — |
 | `yes` | — | `default` |
 | `youtube` | `id` (required) `string \| number`, `title` `string` = `'YouTube'`, `start` `string \| number` = `undefined`, `poster` `string` = `undefined` | — |
 
 - `file-tree` uses `interface Entry { name: string; children?: Entry[]; }`.
+
+### Terminal input
+
+`title` — Required with `cast`: the recording's name for a screen reader.
+
+`height` — Any CSS length. Defaults to the session's own height; `24rem` for a recording.
+
+```ts
+type DuxtTerminalStep = {
+    delay?: number;
+} & ({
+    prompt: string;
+} | {
+    command: string;
+} | {
+    output: DuxtText;
+} | {
+    frames: DuxtText[];
+} | {
+    confirm: DuxtText;
+    answer?: boolean | DuxtText;
+} | {
+    message: DuxtText;
+    select: DuxtText[];
+    pick: DuxtText;
+} | {
+    message: DuxtText;
+    multiselect: DuxtText[];
+    pick: DuxtText[];
+});
+
+type DuxtText = string | Record<string, string>;
+```
 
 Use an ordered list inside `steps`, fenced code blocks inside `code-group`, `tab` children inside `tab-group` and `accordion-item` children inside `accordion`. Use a `mermaid` fence or put the diagram in the `mermaid` component. Use `:partial{name="install"}` to include an `install.md` partial, with locale fallback.
 

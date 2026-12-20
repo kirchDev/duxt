@@ -90,8 +90,29 @@ export function declarations(layer: string) {
         throw new Error(`${file.fileName}: unsupported shape for ${name}`);
       return properties(node.members);
     },
-    shapes(names: string[]) {
-      return names
+    shapes(names: string[], followDependencies = false) {
+      const included = new Set(names);
+      if (followDependencies) {
+        for (const name of included) {
+          const references = collect(
+            get(name),
+            (
+              node
+            ): node is ts.TypeReferenceNode | ts.ExpressionWithTypeArguments =>
+              ts.isTypeReferenceNode(node) ||
+              ts.isExpressionWithTypeArguments(node)
+          );
+          for (const reference of references) {
+            const dependency = (
+              ts.isTypeReferenceNode(reference)
+                ? reference.typeName
+                : reference.expression
+            ).getText();
+            if (byName.has(dependency)) included.add(dependency);
+          }
+        }
+      }
+      return [...included]
         .map((name) =>
           printer.printNode(ts.EmitHint.Unspecified, get(name), file).trim()
         )
@@ -129,6 +150,7 @@ interface Component {
   props: Field[];
   slots: string[];
   relatedTypes: string[];
+  terminal?: { stepType: string; notes: string[] };
 }
 
 // These files provide the renderer for ordinary Markdown or for Duxt's own
@@ -138,6 +160,50 @@ const internal = new Set([
   'ChangelogReleases',
   'DevtoolsPanel'
 ]);
+
+function terminalInput(
+  module: ts.SourceFile,
+  propType: ts.TypeLiteralNode | undefined,
+  props: Field[]
+) {
+  // Vue needs the runtime prop validator to accept an array. The assertion
+  // where the component hands steps to the player supplies its element type.
+  const steps = props.find((prop) => prop.name === 'steps');
+  const assertion = collect(module, ts.isAsExpression).find(
+    (node) => printed(node.expression) === '(props.steps ?? [])'
+  );
+  const input = assertion?.type;
+  if (
+    !steps ||
+    steps.type !== 'object[]' ||
+    !input ||
+    !ts.isArrayTypeNode(input) ||
+    !ts.isTypeReferenceNode(input.elementType) ||
+    input.elementType.typeName.getText() !== 'DuxtResolved' ||
+    input.elementType.typeArguments?.length !== 1
+  ) {
+    throw new Error(
+      module.fileName + ': review the changed terminal steps input'
+    );
+  }
+  const step = input.elementType.typeArguments[0]!;
+  if (!ts.isTypeReferenceNode(step) || !ts.isIdentifier(step.typeName)) {
+    throw new Error(module.fileName + ': unsupported terminal step type');
+  }
+  steps.type = step.typeName.text + '[]';
+
+  const notes = (propType?.members ?? []).flatMap((prop) =>
+    ts
+      .getJSDocCommentsAndTags(prop)
+      .filter(ts.isJSDoc)
+      .flatMap(({ comment }) =>
+        typeof comment === 'string' && prop.name
+          ? [code(prop.name.getText()) + ' — ' + comment]
+          : []
+      )
+  );
+  return { stepType: step.typeName.text, notes };
+}
 
 function inspectComponent(
   file: string,
@@ -261,7 +327,15 @@ function inspectComponent(
       )
     )
     .map((node) => printed(node));
-  return { props, slots: [...slotNames], relatedTypes };
+  const terminal =
+    file === join(componentRoot, 'content/Terminal.vue')
+      ? terminalInput(
+          module,
+          propType && ts.isTypeLiteralNode(propType) ? propType : undefined,
+          props
+        )
+      : undefined;
+  return { props, slots: [...slotNames], relatedTypes, terminal };
 }
 
 export function mdcComponents(layer: string): Component[] {
@@ -293,6 +367,53 @@ export function stringConstant(file: string, name: string) {
   return node.initializer.text;
 }
 
+// These expressions use Nuxt auto-imports. A changed condition needs a
+// reference update before the generator can describe the new rule.
+function requireInitializer(
+  module: ts.SourceFile,
+  name: string,
+  expected: string
+) {
+  const declaration = collect(module, ts.isVariableDeclaration).find(
+    (node) => node.name.getText() === name
+  );
+  const template = source('expected.ts', 'const value = ' + expected);
+  const initializer = collect(template, ts.isVariableDeclaration)[0]!
+    .initializer!;
+  if (
+    !declaration?.initializer ||
+    printed(declaration.initializer) !== printed(initializer)
+  ) {
+    throw new Error(
+      module.fileName +
+        ': review the changed ' +
+        name +
+        ' rule in the skill reference'
+    );
+  }
+}
+
+export function verifyPageControlBindings(layer: string) {
+  const file = join(layer, 'app/components/DuxtDocsPage.vue');
+  const script = parse(readFileSync(file, 'utf8')).descriptor.scriptSetup;
+  requireInitializer(
+    source(file, script?.content),
+    'controls',
+    `computed(() =>
+      duxtPageControls(page.value, {
+        breadcrumb: duxt.breadcrumb,
+        prevNext: duxt.prevNext,
+        feedback: duxt.feedback,
+        pageInfo: duxt.pageInfo,
+        copyPage: duxt.copyPage,
+        fullWidth: duxt.fullWidth,
+        toc: duxt.toc?.enabled,
+        tocMaxDepth: duxt.toc?.depth
+      })
+    )`
+  );
+}
+
 export function landingRuntime(layer: string) {
   const pageFile = join(layer, 'app/pages/index.vue');
   const index = readFileSync(pageFile, 'utf8');
@@ -300,15 +421,63 @@ export function landingRuntime(layer: string) {
     /\(root\.layout \?\? root\.meta\?\.layout\) === '([^']+)'/
   )?.[1];
   const deployment = index.match(/duxt\.deployment === '([^']+)'/)?.[1];
-  if (
-    !layout ||
-    !deployment ||
-    !index.includes("root.extension === 'md'") ||
-    !index.includes('!source.prefix && !source.generated') ||
-    !index.includes('sourcesForRoute(')
-  ) {
-    throw new Error(`${pageFile}: review the changed Markdown home selection`);
-  }
+  if (!layout || !deployment)
+    throw new Error(pageFile + ': review the changed Markdown home selection');
+
+  const indexScript = source(
+    pageFile,
+    parse(index).descriptor.scriptSetup?.content
+  );
+  requireInitializer(
+    indexScript,
+    'sources',
+    '(duxt.resolvedSources ?? []).filter((source) => !source.prefix && !source.generated)'
+  );
+  requireInitializer(
+    indexScript,
+    'chain',
+    "sourcesForRoute('/', locale.value, sources, fallbackLocale.value as string | string[] | undefined)"
+  );
+  requireInitializer(
+    indexScript,
+    'landing',
+    `roots.find((root: PageCollectionItemBase & { layout?: string }) =>
+      root.extension === 'md' &&
+      (duxt.deployment === '${deployment}' ||
+        (root.layout ?? root.meta?.layout) === '${layout}')
+    )`
+  );
+
+  const model = source(
+    join(layer, 'app/composables/useDuxtConfiguredLanding.ts')
+  );
+  requireInitializer(
+    model,
+    'demoTabs',
+    `computed<readonly DuxtResolved<DuxtDemoTab>[]>(() => {
+      const tabs = landing.value?.demo?.tabs;
+      if (tabs?.length) return tabs;
+      const preview = landing.value?.preview;
+      const to = preview?.to && preview.to !== '/' ? preview.to : firstSection.value;
+      return [{ label: t('duxt.defaults.landing.preview'), to }];
+    })`
+  );
+  requireInitializer(
+    model,
+    'poster',
+    'computed(() => landing.value?.demo?.tabs?.length ? undefined : landing.value?.preview)'
+  );
+  const seo = source(join(layer, 'app/composables/useDuxtLandingSeo.ts'));
+  requireInitializer(
+    seo,
+    'title',
+    '() => page?.value?.seo?.title || page?.value?.title || duxt.title'
+  );
+  requireInitializer(
+    seo,
+    'description',
+    '() => page?.value?.seo?.description || page?.value?.description || duxt.landing?.description'
+  );
 
   const configuredFile = join(
     layer,
@@ -316,8 +485,14 @@ export function landingRuntime(layer: string) {
   );
   const configured = readFileSync(configuredFile, 'utf8');
   const headline = configured.match(/:headline="([^"]+)"/)?.[1];
-  if (!headline?.startsWith('landing?.headline ?? ')) {
-    throw new Error(`${configuredFile}: review the changed headline fallback`);
+  if (
+    !headline?.startsWith('landing?.headline ?? ') ||
+    !configured.includes(':tabs="demoTabs"') ||
+    !configured.includes(':poster="poster"')
+  ) {
+    throw new Error(
+      `${configuredFile}: review the changed hero or demo bindings`
+    );
   }
   return { layout, deployment, headlineFallback: headline.split(' ?? ')[1]! };
 }

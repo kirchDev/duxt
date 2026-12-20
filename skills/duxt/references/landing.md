@@ -29,7 +29,7 @@ A consumer’s `app/pages/index.vue` can own the home route. The core route trie
 | `highlightsTitle` | `DuxtText` | Optional | — |
 | `closing` | `{ title: DuxtText; action: DuxtAction; }` | Optional | — |
 
-The configured headline falls back to `duxt.title`. A tabbed `demo` takes precedence over a single `preview`. For Markdown landings, `title` and `description` provide metadata and `seo.title` or `seo.description` override them.
+The configured headline falls back to `duxt.title`. A nonempty `demo.tabs` takes precedence over a single `preview`. For Markdown landings, `title` and `description` provide metadata and `seo.title` or `seo.description` override them.
 
 Configured landing text can resolve i18n keys and locale records. The corresponding props in Markdown consume resolved values. For example, use the actual text for `landing-hero`’s `headline`.
 
@@ -138,6 +138,113 @@ interface DuxtShowcase extends DuxtShowcaseProse {
     } | true;
     afterFeatures?: boolean;
     demo: DuxtDemo;
+}
+
+type DuxtOs = 'macos' | 'linux' | 'windows';
+
+type DuxtSkeletonVariant = 'docs' | 'api' | 'text';
+
+type DuxtTerminalSession = DuxtTerminalSteps | DuxtTerminalRecording;
+
+interface DuxtShowcaseProse {
+    badge?: DuxtText;
+    icon?: string;
+    title: DuxtText;
+    description?: DuxtText;
+    bullets?: DuxtShowcaseBullet[];
+    action?: DuxtAction & {
+        anchor?: DuxtText;
+    };
+}
+
+type DuxtDemo = DuxtDemoFrame | DuxtDemoCode | DuxtDemoComponent | DuxtDemoImage | DuxtDemoOperation | DuxtDemoTerminal;
+
+interface DuxtTerminalSteps extends DuxtTerminalOptions {
+    terminal: DuxtTerminalStep[];
+}
+
+interface DuxtTerminalRecording extends DuxtTerminalOptions {
+    cast: string;
+    speed?: number;
+    maxPause?: number;
+}
+
+interface DuxtShowcaseBullet {
+    label: DuxtText;
+    icon?: string;
+}
+
+interface DuxtDemoFrame {
+    type: 'frame';
+    to: string;
+    height?: string;
+    chrome?: boolean;
+    skeleton?: DuxtSkeletonVariant;
+}
+
+interface DuxtDemoCode {
+    type: 'code';
+    files: DuxtDemoFile[];
+}
+
+interface DuxtDemoComponent {
+    type: 'component';
+    name: string;
+    props?: Record<string, unknown>;
+}
+
+interface DuxtDemoImage {
+    type: 'image';
+    src: string;
+    srcDark?: string;
+    alt?: DuxtText;
+}
+
+interface DuxtDemoOperation {
+    type: 'operation';
+    to: string;
+    layout?: 'panel' | 'split' | 'columns';
+    samples?: DuxtShowcaseProse;
+    height?: string;
+}
+
+type DuxtDemoTerminal = DuxtTerminalSession & {
+    type: 'terminal';
+    height?: string;
+};
+
+interface DuxtTerminalOptions {
+    title?: DuxtText;
+    loop?: boolean;
+}
+
+type DuxtTerminalStep = {
+    delay?: number;
+} & ({
+    prompt: string;
+} | {
+    command: string;
+} | {
+    output: DuxtText;
+} | {
+    frames: DuxtText[];
+} | {
+    confirm: DuxtText;
+    answer?: boolean | DuxtText;
+} | {
+    message: DuxtText;
+    select: DuxtText[];
+    pick: DuxtText;
+} | {
+    message: DuxtText;
+    multiselect: DuxtText[];
+    pick: DuxtText[];
+});
+
+interface DuxtDemoFile {
+    name?: string;
+    language?: string;
+    code: string;
 }
 ```
 

@@ -19,7 +19,11 @@ The matching Duxt release tag identifies the published reference set. Copies fro
 
 For siblings Install, Advanced (group More) and Start (rank 1), the order is Start, Install, More (Advanced). In a source with prefix `/sdk`, `/install#cli` resolves to `/sdk/install#cli` and `~/help` resolves to `/help` before localization.
 
-Numeric prefixes set the default file order. Folder metadata is written in `.navigation.yml`. A page’s `redirectFrom` entries are former root-relative paths within its source. Duxt applies the source, version and locale prefixes to those redirects. An `editions` entry maps an edition slug to an existing path in that edition.
+Numeric prefixes set the default file order. Folder metadata is written in `.navigation.yml`.
+
+For a page at `/sdk/v2/install` in a source with prefix `/sdk/v2` and locale `fr`, `redirectFrom: ['/setup']` produces `/sdk/v2/setup` → `/sdk/v2/install` (301), `/fr/sdk/v2/setup` → `/fr/sdk/v2/install` (301).
+
+With a page at `/go/setup` in the Go edition, `editions: { go: /setup }` on `/js/install` resolves to `/go/setup`.
 
 The site can supply menus in `duxt.navigation` and a documentation section row in `duxt.sections`. Their objects use these shapes.
 
