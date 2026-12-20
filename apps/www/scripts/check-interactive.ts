@@ -570,6 +570,18 @@ async function wikiNavigation(browser: Browser) {
   const page = await browser.newPage({
     viewport: { width: 1920, height: 900 }
   });
+  const singlePage = await page.goto(`${origin}/single-page-wiki`);
+  assert.equal(singlePage?.status(), 200, 'The single-page Wiki renders');
+  await hydrated(page);
+  await page
+    .getByRole('heading', { name: 'Single-page Wiki', level: 1 })
+    .waitFor();
+  await checkWikiSearch(page, 'header');
+  assert.equal(
+    await page.locator('[data-wiki-sidebar]').count(),
+    0,
+    'A Wiki with one navigation item has no sidebar'
+  );
   await checkWikiFixtures(origin);
   for (const route of WIKI_ROUTES) {
     await page.goto(`${origin}${route}`);

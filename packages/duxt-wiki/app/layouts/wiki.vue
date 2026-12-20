@@ -36,7 +36,7 @@ const items = computed(() => {
   );
 });
 const column = computed(
-  () => appConfig.wiki?.sidebar !== false && items.value.length > 0
+  () => appConfig.wiki?.sidebar !== false && items.value.length > 1
 );
 provide(duxtSidebarHeadKey, column);
 
