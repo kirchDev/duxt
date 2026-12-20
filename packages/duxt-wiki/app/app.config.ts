@@ -1,3 +1,3 @@
 export default defineAppConfig({
-  wiki: { sidebar: false }
+  wiki: { sidebar: true }
 });

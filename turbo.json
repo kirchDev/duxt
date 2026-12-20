@@ -70,6 +70,12 @@
     "check:static-export": {
       "cache": false
     },
+    "skill:references": {
+      "cache": false
+    },
+    "check:skill-references": {
+      "cache": false
+    },
     "check:previews": {
       "outputs": []
     },

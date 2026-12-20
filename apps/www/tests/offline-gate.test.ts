@@ -173,13 +173,17 @@ it.each([
 });
 
 it.each([
-  'skills/duxt/examples/new-page.md',
-  'skills/duxt/references/components.md'
+  ['skills/duxt/examples/new-page.md', ['check:skill']],
+  [
+    'skills/duxt/references/components.md',
+    ['check:skill-references', 'check:skill']
+  ],
+  ['skills/duxt/SKILL.md', ['test', 'check:skill']]
 ])(
   'checks shipped skill Markdown without formatting or building the site (%s)',
-  (path) => {
+  (path, tasks) => {
     const paths = [path];
-    expect(offlineGatePlan(paths).run).toEqual(['check:skill']);
+    expect(offlineGatePlan(paths).run).toEqual(tasks);
     expect(ciGatePlan(paths)['check:skill']).toBe(true);
     expect(ciGatePlan(paths)['build:app']).toBe(false);
   }
@@ -453,5 +457,13 @@ it.skipIf(process.platform === 'win32')(
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  }
+);
+
+it.each(['skills/duxt/SKILL.md', 'skills/upgrade-duxt/SKILL.md'])(
+  'runs the joint skill contract when %s changes',
+  (path) => {
+    expect(offlineGatePlan([path]).run).toContain('test');
+    expect(ciGatePlan([path]).test).toBe(true);
   }
 );

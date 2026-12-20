@@ -42,6 +42,7 @@ const inputs = {
   test: [
     toolchain,
     workspaceSource,
+    /^skills\/(?:duxt|upgrade-duxt)\/SKILL\.md$/,
     /^(?:\.github\/(?:workflows|actions)\/|\.tituskirch-skills\.json$|tsconfig\.json$|CHANGELOG\.md$|\.git(?:ignore|attributes)$)/
   ],
   'check:policy': [
@@ -51,6 +52,12 @@ const inputs = {
     /^package\.json$/
   ],
   'check:previews': [toolchain, /^packages\/duxt\//],
+  'check:skill-references': [
+    toolchain,
+    /^packages\/duxt\//,
+    /^skills\/duxt\/references\//,
+    /^bumpthis\.toml$/
+  ],
   'check:skill': skillArtifact
 } satisfies Record<string, RegExp[]>;
 
@@ -84,7 +91,7 @@ export const OFFLINE_EXCLUSIONS: Record<string, string> = {
 };
 
 const ciControl =
-  /^\.github\/workflows\/ci\.yml$|^scripts\/(?:ci-tasks\.sh|ci-content-key\.sh|ci-manifest\.ts|ci-plan\.ts|offline-gate\.ts)$/;
+  /^\.github\/workflows\/ci\.yml$|^scripts\/(?:ci-tasks\.sh|ci-content-key\.sh|ci-draft\.ts|ci-manifest\.ts|ci-plan\.ts|offline-gate\.ts)$/;
 const ciToolchain = [toolchain, /^(?:\.npmrc|tsconfig\.json)$/];
 const packedLayer = [
   /^packages\/duxt\/(?:app|bin|build|i18n|modules|public|server)\//,
@@ -216,6 +223,7 @@ const consumerChecks = {
   ],
   'check:static-export': [
     ...consumerPack,
+    /^packages\/duxt-wiki\/(?!tests\/|vitest\.config\.ts$)/,
     /^packages\/duxt\/scripts\/(?:check-static-export\.ts$|static-export-fixture\/)/
   ]
 };
