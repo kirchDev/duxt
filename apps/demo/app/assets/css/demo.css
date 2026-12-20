@@ -1,0 +1,21 @@
+/* Scope the shared announcement's close control to the demo notice link. */
+[role='status'] p:has(> a[href='https://duxt.app']) + button {
+  display: none;
+}
+
+/* The four mega-menu labels share the desktop row with the site controls. */
+@media (64rem <= width < 80rem) {
+  header > div.grid {
+    column-gap: 0.5rem;
+    padding-inline: 1rem;
+  }
+
+  header nav > button[aria-haspopup='menu'] {
+    padding-inline: 0.375rem;
+  }
+}
+
+/* Keep long destination names within the narrow columns of the mega panels. */
+[data-slot='dropdown-menu-content'] > .grid > [role='group'] {
+  overflow-wrap: anywhere;
+}
