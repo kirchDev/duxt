@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 
+import { legacyDemoRedirect } from '../server/utils/legacy-demo.ts';
+
 /**
- * Restores every Content collection into D1 right after a deploy, one at a
- * time, before a reader's request has to.
+ * Restores Content collections into D1 one at a time after a deploy.
  *
  * Content restores a collection lazily, on the first request that reads it
- * after a deploy, and on duxt.app that takes about ten seconds a collection. A
- * docs page reads every version's collection to draw its version switcher, so
- * the first reader of a page after a release triggers a dozen restores at
- * once — and a reader who gives up cancels them halfway, which leaves the
+ * after a deploy. A docs page reads every version's collection to draw its
+ * version switcher, so the first reader after a release can trigger a dozen
+ * restores at once. A reader who gives up cancels them halfway, leaving the
  * collection's `_content_info` row unready and every later read of it waiting
  * 90 seconds and failing. `server/plugins/content-import-lifetime.ts` in the
  * layer keeps a cancelled request's work alive for the platform's grace
@@ -93,7 +93,9 @@ async function main() {
     process.exit(2);
   }
 
-  const prefixes = prefixesOf(await call(origin, 'list_versions', {}));
+  const prefixes = prefixesOf(await call(origin, 'list_versions', {})).filter(
+    (prefix) => !legacyDemoRedirect(prefix)
+  );
   const failed: string[] = [];
 
   for (const prefix of prefixes) {

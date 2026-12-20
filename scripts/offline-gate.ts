@@ -18,7 +18,7 @@ const inputs = {
     /\.(?:ya?ml|mir|reek|rviz|syntax|yaml-tmlanguage|toml|(?:json|toml)\.example)$/i,
     /\.(?:css|wxss|pcss|postcss|scss|less|graphqls?|gql|html?|xht(?:ml)?|hta|inc|mjml|mdx|hbs|handlebars)$/i,
     /\.(?:livemd|markdown|mdown|mdwn|mkd|mkdn|mkdown|ronn|scd|workbook)$/i,
-    /^(?!docs\/|(?:README|AGENTS|CHANGELOG)\.md$).*\.md$/i,
+    /^(?!docs\/|skills\/duxt\/|(?:README|AGENTS|CHANGELOG)\.md$).*\.md$/i,
     /(?:^|\/)(?:Jakefile|(?:start|end)\.frag|Pipfile|Cargo\.toml\.orig|contents\.lr|CITATION\.cff|(?:glide|pixi)\.lock)$/,
     /(?:^|\/)\.(?:all-contributorsrc|arcconfig|auto-changelog|babelrc|c8rc|clang-format|clang-tidy|clangd|gemrc|htmlhintrc|imgbotconfig|jscsrc|jshintrc|jslintrc|lintstagedrc|nycrc|prettierrc|stylelintrc|swcrc|tern-config|tern-project|watchmanconfig)$/,
     /(?:^|\/)\.(?:editorconfig|gitignore|prettierignore)$/
