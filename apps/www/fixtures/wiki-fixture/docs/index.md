@@ -19,7 +19,7 @@ toc: { maxDepth: 4 }
 
 ## History
 
-A wiki article keeps its contents between the lead and this heading.
+A wiki article includes this heading in its contents.
 
 ### Details
 

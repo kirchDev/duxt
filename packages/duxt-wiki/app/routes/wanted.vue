@@ -14,6 +14,7 @@ const { t } = useI18n({ useScope: 'local', messages: wikiMessages });
 const path = useDuxtPath();
 const link = useDuxtLink();
 const { absolute } = useDuxtSiteUrl();
+const duxt = useDuxtConfig();
 const page = computed(
   () =>
     ({
@@ -67,7 +68,11 @@ useHead(() => ({
 }));
 </script>
 <template>
-  <article class="min-w-0 flex-1 py-8">
+  <article
+    data-wiki-article
+    class="mx-auto min-w-0 flex-1 py-8"
+    :class="!duxt.fullWidth && 'max-w-3xl'"
+  >
     <header class="mb-8 border-b pb-8">
       <NuxtLink
         :to="link(wiki.source.value?.prefix || '/')"
@@ -80,7 +85,7 @@ useHead(() => ({
         />
         {{ t('back') }}
       </NuxtLink>
-      <h1 class="mt-3 text-4xl font-semibold tracking-tight">
+      <h1 class="mt-3 text-4xl font-semibold tracking-tight wrap-break-word">
         {{ t('wantedTitle') }}
       </h1>
       <p class="mt-3 text-lg text-pretty text-muted-foreground">

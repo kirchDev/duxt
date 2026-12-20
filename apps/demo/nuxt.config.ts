@@ -67,6 +67,7 @@ export default defineNuxtConfig({
         ]
       }
     : {}),
+  css: ['~/assets/css/demo-notice.css'],
   compatibilityDate: '2026-09-02',
   i18n: { baseUrl: origin },
   runtimeConfig: { public: { i18n: { baseUrl: origin } } },

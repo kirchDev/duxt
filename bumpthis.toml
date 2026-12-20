@@ -3,6 +3,16 @@
 # Publishing to npm stays in `.github/workflows/release.yml` (#428).
 changelog-commit-links = true
 changelog-issue-references = true
+# Regenerate the version projection of the checked reference set in the same
+# signed release commit as packages/duxt/package.json. The PR freshness check
+# renders the complete set from that commit.
+version-files = [
+  { path = "skills/duxt/references/pages.md", updater = "marker", key = "<!-- duxt-release -->", component = "duxt" },
+  { path = "skills/duxt/references/components.md", updater = "marker", key = "<!-- duxt-release -->", component = "duxt" },
+  { path = "skills/duxt/references/navigation.md", updater = "marker", key = "<!-- duxt-release -->", component = "duxt" },
+  { path = "skills/duxt/references/site-configuration.md", updater = "marker", key = "<!-- duxt-release -->", component = "duxt" },
+  { path = "skills/duxt/references/landing.md", updater = "marker", key = "<!-- duxt-release -->", component = "duxt" }
+]
 # Readers install the layer. The companion layers extend it.
 latest-release = "duxt"
 

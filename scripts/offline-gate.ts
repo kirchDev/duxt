@@ -7,6 +7,12 @@ const toolchain =
 const code = /\.(?:[cm]?[jt]sx?|vue|astro|svelte)$/;
 const workspaceSource = /^(?:apps\/|packages\/|scripts\/|docs\/|examples\/)/;
 
+const skillArtifact = [
+  toolchain,
+  /^skills\/duxt\//,
+  /^packages\/duxt\/(?:package\.json|scripts\/(?:check-skill|skill-artifact)\.ts)$/
+];
+
 const inputs = {
   lint: [toolchain, code, /(?:^|\/)\.oxlintrc\.jsonc?$/],
   format: [
@@ -18,7 +24,7 @@ const inputs = {
     /\.(?:ya?ml|mir|reek|rviz|syntax|yaml-tmlanguage|toml|(?:json|toml)\.example)$/i,
     /\.(?:css|wxss|pcss|postcss|scss|less|graphqls?|gql|html?|xht(?:ml)?|hta|inc|mjml|mdx|hbs|handlebars)$/i,
     /\.(?:livemd|markdown|mdown|mdwn|mkd|mkdn|mkdown|ronn|scd|workbook)$/i,
-    /^(?!docs\/|(?:README|AGENTS|CHANGELOG)\.md$).*\.md$/i,
+    /^(?!docs\/|skills\/duxt\/|(?:README|AGENTS|CHANGELOG)\.md$).*\.md$/i,
     /(?:^|\/)(?:Jakefile|(?:start|end)\.frag|Pipfile|Cargo\.toml\.orig|contents\.lr|CITATION\.cff|(?:glide|pixi)\.lock)$/,
     /(?:^|\/)\.(?:all-contributorsrc|arcconfig|auto-changelog|babelrc|c8rc|clang-format|clang-tidy|clangd|gemrc|htmlhintrc|imgbotconfig|jscsrc|jshintrc|jslintrc|lintstagedrc|nycrc|prettierrc|stylelintrc|swcrc|tern-config|tern-project|watchmanconfig)$/,
     /(?:^|\/)\.(?:editorconfig|gitignore|prettierignore)$/
@@ -36,6 +42,7 @@ const inputs = {
   test: [
     toolchain,
     workspaceSource,
+    /^skills\/(?:duxt|upgrade-duxt)\/SKILL\.md$/,
     /^(?:\.github\/(?:workflows|actions)\/|\.tituskirch-skills\.json$|tsconfig\.json$|CHANGELOG\.md$|\.git(?:ignore|attributes)$)/
   ],
   'check:policy': [
@@ -44,7 +51,16 @@ const inputs = {
     /^scripts\/check-policy-parity\.ts$/,
     /^package\.json$/
   ],
-  'check:previews': [toolchain, /^packages\/duxt\//]
+  'check:previews': [toolchain, /^packages\/duxt\//],
+  'check:skill-references': [
+    toolchain,
+    /^packages\/duxt\//,
+    /^skills\/duxt\/references\//,
+    /^apps\/www\/scripts\/browser\.ts$/,
+    /^scripts\/ci-manifest\.ts$/,
+    /^bumpthis\.toml$/
+  ],
+  'check:skill': skillArtifact
 } satisfies Record<string, RegExp[]>;
 
 export const OFFLINE_STEPS = Object.keys(inputs) as (keyof typeof inputs)[];
@@ -77,7 +93,7 @@ export const OFFLINE_EXCLUSIONS: Record<string, string> = {
 };
 
 const ciControl =
-  /^\.github\/workflows\/ci\.yml$|^scripts\/(?:ci-tasks\.sh|ci-content-key\.sh|ci-manifest\.ts|ci-plan\.ts|offline-gate\.ts)$/;
+  /^\.github\/workflows\/ci\.yml$|^scripts\/(?:ci-tasks\.sh|ci-content-key\.sh|ci-draft\.ts|ci-manifest\.ts|ci-plan\.ts|offline-gate\.ts)$/;
 const ciToolchain = [toolchain, /^(?:\.npmrc|tsconfig\.json)$/];
 const packedLayer = [
   /^packages\/duxt\/(?:app|bin|build|i18n|modules|public|server)\//,
@@ -209,6 +225,7 @@ const consumerChecks = {
   ],
   'check:static-export': [
     ...consumerPack,
+    /^packages\/duxt-wiki\/(?!tests\/|vitest\.config\.ts$)/,
     /^packages\/duxt\/scripts\/(?:check-static-export\.ts$|static-export-fixture\/)/
   ]
 };
@@ -229,6 +246,11 @@ export function ciGatePlan(
     ...Object.fromEntries(
       OFFLINE_STEPS.map((task) => [task, affected(inputs[task])])
     ),
+    'check:skill': affected([
+      ...skillArtifact,
+      ...consumerPack,
+      /^packages\/duxt\/scripts\/skill-fixture\//
+    ]),
     ...Object.fromEntries(
       Object.entries(consumerChecks).map(([task, patterns]) => [
         task,

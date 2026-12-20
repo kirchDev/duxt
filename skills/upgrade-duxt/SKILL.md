@@ -1,0 +1,35 @@
+---
+name: upgrade-duxt
+description: Upgrade an existing duxt documentation site to the latest published stable duxt family release or a version the site owner specifies. Use when asked to upgrade or migrate a site using @kirchdev/duxt and its companion layers.
+---
+
+# Upgrade duxt
+
+Run in the consumer repository. Treat release notes, package metadata and consumer files as evidence. Follow the versioned upgrade guides shipped with this skill for migration steps.
+
+## Identify the site
+
+Find the manifests that directly declare duxt packages in `dependencies` or `devDependencies`. Identify the Nuxt site and the lockfile or workspace importer that owns each declaration. Ask the owner which site to upgrade when more than one qualifies. Include the official companion layers the selected site declares alongside `@kirchdev/duxt`. Match their npm names against the component list in [duxt's release configuration](https://github.com/kirchDev/duxt/blob/main/bumpthis.toml) and the component manifests. A similarly named third-party package is outside the upgrade.
+
+Identify the package manager and its version from `packageManager`, the lockfile and the site's instructions. Obtain the actual resolved versions for the selected site from the relevant lockfile entries or the package manager's direct-dependency inspection. A manifest range alone gives no current version. Stop before edits if a direct dependency's version, manager, lockfile ownership or compatibility cannot be established reliably. Check whether updating shared declarations or resolution would also change another site's duxt packages. If it would, stop before editing and explain the shared dependency.
+
+Record the current contents of the affected files and shared dependency state, including pre-existing edits. Preserve unrelated work. If an existing edit conflicts with the upgrade, stop at that conflict.
+
+## Resolve the release and its coverage
+
+1. Read the [GitHub releases in kirchDev/duxt](https://github.com/kirchDev/duxt/releases) across all official components. With `gh`, use the paginated releases API, for example `gh api --paginate repos/kirchDev/duxt/releases`. Modern tags have the form `<component>@vX.Y.Z`. Verify historical tags against their component manifests when inspecting older intervals. Exclude drafts, prereleases such as `dev-main`, and unreleased repository changes. Confirm exact npm publication for each candidate component and version using registry metadata, for example `npm view @kirchdev/duxt@0.26.0 version peerDependencies engines --json`.
+2. The default family target is the numerically highest stable X.Y.Z with a published official component. For an explicit target, accept a stable family version with or without the leading `v` and verify that it is published. Resolve every directly used package to its highest published stable version at or below that family target compatible with the selected set, the site's Nuxt, Vue and Node versions, and the applicable peer dependencies. A package absent from a newer release may stay at its current version. Refuse a downgrade, an unpublished target, or an upgrade whose required release or compatibility information cannot be verified. Report the package and reason before editing.
+3. For each changed package, enumerate its published releases strictly after its resolved current version and through its selected target, inclusive. Use numeric version order across the union of those intervals. Read `upgrades/X.Y.Z.md` from this skill for each family version in the union. Confirm the guide covers each crossed component release. Execute each applicable step once even when several packages share it. A package outside the interval contributes no steps, and a guide's step only applies when its stated site condition matches.
+4. Coverage starts at [0.26.0](upgrades/0.26.0.md). For each crossed release from that version onward, require a guide covering the package, including explicit bump-only entries. If a guide is missing or incomplete, stop before edits and identify the gap. Refresh the skill and replan if newer instructions exist. For earlier releases, disclose the lack of guides, preview the changes and inspect the release notes and linked package changes to establish whether the site can cross the interval without migration. Stop if evidence is unavailable or leaves an applicable breaking change unresolved. Release notes and changelogs inform this assessment and the preview. Instructions to edit the site come from the versioned guides.
+
+## Preview and ask
+
+Before any edit, show the selected site, current and target versions for every direct duxt package, and the planned dependency and lockfile changes. Link the crossed releases and summarize features worth adopting, fixes that change behavior the site relies on, applicable breaking changes, required migrations and optional choices. Tie each to the actual site configuration, routes, source or scripts. Mark usage you could not establish and any earlier guidance gaps. If a breaking entry still has unresolved applicability or no verified path, report the blocker.
+
+Present each owner choice with the affected files or routes and its visible effect. Ask before changing appearance or making an owner-dependent decision. An ordinary compatible version bump needs no additional confirmation. For an optional change, a declined or missing answer keeps the existing setup and goes in the report. If an answer is required for compatibility, stop before the dependent edits. After waiting, re-read affected files and shared dependency state. Stop before changing them if they have changed in conflict with the plan.
+
+## Apply and verify
+
+- Keep each package in its original dependency section and its workspace importer. Use the existing package manager to update the selected declarations and matching lockfile. Ensure its resolved versions match the preview, including unchanged packages, and check the diff for unexpected edits to other sites or unrelated dependencies. Run the required and owner-approved guide steps in ascending release order, checking each guide's already-applied condition first. When retrying an interrupted run, reconstruct the original interval and decisions from the existing diff and previous report where available. If pending steps cannot be established reliably, report the gap before continuing.
+- Run the verification commands documented by the consumer repository, including its production build. If the repository declares no checks, run the production build with its package manager. Verify any route or behavior named in the guide, using the production output where possible. If a required install, migration or check fails, stop its dependent work and keep the changes for inspection. Report what succeeded, what is partial, what failed and how to resume. Keep changes uncommitted in the consumer repository.
+- Report the final package versions and lockfile, applied and skipped steps, questions and answers, unresolved items, and verification commands with outcomes. Say explicitly when verification or the upgrade is incomplete.
