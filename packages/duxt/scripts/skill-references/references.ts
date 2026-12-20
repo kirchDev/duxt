@@ -46,13 +46,14 @@ function generatedRegion(text: string) {
 }
 
 async function expected(root: string) {
-  const references = await renderReferences(root);
-  return new Map(
+  const { references, toc } = await renderReferences(root);
+  const wanted = new Map(
     Object.entries(references).map(([name, body]) => [
       name,
       `${start}\n\n${body}\n\n${end}`
     ])
   );
+  return { wanted, toc };
 }
 
 function obsolete(files: Map<string, string>, wanted: Map<string, string>) {
@@ -63,7 +64,7 @@ function obsolete(files: Map<string, string>, wanted: Map<string, string>) {
 }
 
 export async function checkReferences(root: string) {
-  const wanted = await expected(root);
+  const { wanted, toc } = await expected(root);
   const files = existing(folder(root));
   const stale: string[] = [];
   for (const [name, region] of wanted) {
@@ -74,11 +75,11 @@ export async function checkReferences(root: string) {
   }
   for (const [name] of obsolete(files, wanted))
     stale.push(`${name} is obsolete`);
-  return stale;
+  return { stale, toc };
 }
 
 export async function writeReferences(root: string) {
-  const wanted = await expected(root);
+  const { wanted } = await expected(root);
   const target = folder(root);
   const files = existing(target);
   const next = new Map<string, string>();

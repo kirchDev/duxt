@@ -399,9 +399,11 @@ it('names the tags of the offline editions in `verifyRefs`, and the offline gate
   );
 });
 
-it.skipIf(process.platform === 'win32')(
-  'reports a browser that cannot launch as unavailable before running any task',
-  () => {
+it
+  .skipIf(process.platform === 'win32')
+  .each(['CHANGELOG.md', 'skills/duxt/references/pages.md'])(
+  'reports a broken browser as unavailable for a change to %s',
+  (path) => {
     const root = mkdtempSync(join(tmpdir(), 'duxt-offline-browser-'));
     try {
       const repository = join(root, 'repository');
@@ -418,7 +420,9 @@ it.skipIf(process.platform === 'win32')(
         'fixture base'
       );
       git('update-ref', OFFLINE_BASE, 'HEAD');
-      writeFileSync(join(repository, 'CHANGELOG.md'), '# Candidate change\n');
+      const changed = join(repository, path);
+      mkdirSync(dirname(changed), { recursive: true });
+      writeFileSync(changed, '# Candidate change\n');
 
       const browser = join(root, 'chrome');
       writeFileSync(
