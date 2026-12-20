@@ -4,25 +4,7 @@ const localeLink = useDuxtLink();
 const { t } = useI18n();
 const consent = useDuxtConsent();
 
-/**
- * The layer's own line, in the middle.
- *
- * Version and link come from duxt's `package.json` (its site, else its
- * repository), read at build time: the release tool bumps that file, and a
- * second copy of the number is a copy that is wrong from the first release
- * onwards.
- *
- * Switchable, because a layer that cannot be told to stop naming itself is
- * adware. `poweredBy: false` drops it.
- */
-const poweredBy = computed(() =>
-  duxt.poweredBy !== false && duxt.layerVersion
-    ? {
-        version: duxt.layerVersion,
-        to: duxt.layerHomepage ?? duxt.layerRepository
-      }
-    : undefined
-);
+const attribution = useDuxtAttributionLink(duxt);
 
 /**
  * Whether the sidebar beside this footer already names the layer (#239). The
@@ -88,14 +70,15 @@ const legal = computed(() =>
            "Powered by duxt v0.0.0" reads as a sentence where a bare "Powered
            by" beside it would read as nothing at all. -->
       <p
-        v-if="poweredBy"
+        v-if="duxt.poweredBy !== false && duxt.layerVersion"
         class="sm:flex-1 sm:basis-0 sm:text-center"
         :class="{ 'lg:hidden': sidebarFoot }"
       >
-        <a
-          :href="poweredBy.to"
-          target="_blank"
-          rel="noopener"
+        <NuxtLink
+          :to="attribution.to"
+          :external="attribution.external"
+          :target="attribution.external ? '_blank' : undefined"
+          :rel="attribution.external ? 'noopener' : undefined"
           class="transition-colors hover:text-foreground"
         >
           {{ $t('duxt.footer.poweredBy') }}
@@ -107,9 +90,9 @@ const legal = computed(() =>
                version belongs to the name it follows. -->
           <span class="font-medium text-foreground">duxt</span>&nbsp;<span
             class="font-mono"
-            >v{{ poweredBy.version }}</span
+            >v{{ duxt.layerVersion }}</span
           >
-        </a>
+        </NuxtLink>
       </p>
 
       <!-- A consumer's legal links belong to the consumer: the layer offers the

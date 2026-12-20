@@ -122,6 +122,7 @@ function component(
   const globals = {
     ...vue,
     useDuxtConfig: () => duxt,
+    useDuxtAttributionLink: () => vue.ref({ to: undefined, external: true }),
     useColorMode: () => ({ value: 'dark' }),
     useDuxtPath: () => vue.ref('/demo/v1/guide'),
     useDuxtLink: () => (path: string) =>
