@@ -19,6 +19,9 @@ export interface WikiPage {
 export const wikiName = (name: string) =>
   name.trim().normalize('NFC').toLowerCase();
 
+export const wikiCategorySlug = (name: string) =>
+  wikiName(name).replace(/\s+/g, '-');
+
 function names(value: unknown): string[] {
   const seen = new Set<string>();
   return (Array.isArray(value) ? value : []).flatMap((entry) => {

@@ -1,0 +1,4 @@
+/* Scope the shared announcement's close control to the demo notice link. */
+[role='status'] p:has(> a[href='https://duxt.app']) + button {
+  display: none;
+}

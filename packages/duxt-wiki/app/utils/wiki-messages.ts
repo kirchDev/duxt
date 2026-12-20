@@ -1,4 +1,5 @@
 const en = {
+  categories: 'Categories',
   backlinks: 'Links to this page',
   backlinksMore: '{count} more',
   back: 'Back to the wiki',
@@ -18,6 +19,7 @@ export const wikiMessages = {
   'en-GB': en,
   'en-US': en,
   'de-DE': {
+    categories: 'Kategorien',
     backlinks: 'Links auf diese Seite',
     backlinksMore: '{count} weitere',
     back: 'Zurück zum Wiki',
@@ -33,6 +35,7 @@ export const wikiMessages = {
     linkers: 'Verlinkt von {count}'
   },
   'es-ES': {
+    categories: 'Categorías',
     backlinks: 'Enlaces a esta página',
     backlinksMore: '{count} más',
     back: 'Volver a la wiki',
@@ -48,6 +51,7 @@ export const wikiMessages = {
     linkers: 'Enlazada desde {count}'
   },
   'fr-FR': {
+    categories: 'Catégories',
     backlinks: 'Liens vers cette page',
     backlinksMore: '{count} de plus',
     back: 'Retour au wiki',
@@ -63,6 +67,7 @@ export const wikiMessages = {
     linkers: 'Liée depuis {count}'
   },
   'pt-BR': {
+    categories: 'Categorias',
     backlinks: 'Links para esta página',
     backlinksMore: 'mais {count}',
     back: 'Voltar à wiki',
@@ -78,6 +83,7 @@ export const wikiMessages = {
     linkers: 'Com link de {count}'
   },
   'pt-PT': {
+    categories: 'Categorias',
     backlinks: 'Ligações para esta página',
     backlinksMore: 'mais {count}',
     back: 'Voltar à wiki',
