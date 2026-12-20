@@ -1,5 +1,11 @@
 # Changelog
 
+# 0.27.1 (2026-12-20)
+
+## Bug fixes
+
+- **demo:** align sidebars across sections ([672b913](https://github.com/kirchdev/duxt/commit/672b9136190c0c3159d8d55154a5b78efb44ec10))
+
 # 0.26.0 (2026-12-19)
 
 ## Features

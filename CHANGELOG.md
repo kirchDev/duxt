@@ -1,5 +1,13 @@
 # Changelog
 
+# 0.27.1 (2026-12-20)
+
+## Bug fixes
+
+- link duxt attribution to the local homepage ([6b6cf6f](https://github.com/kirchdev/duxt/commit/6b6cf6f2452e6f8443a71ee3133d342b2309e9b2))
+- **demo:** hide the demo notice inside live previews ([5ff712d](https://github.com/kirchdev/duxt/commit/5ff712d968f3aaf8f5c1672654f880d1b7dfd9f9))
+- **demo:** align sidebars across sections ([672b913](https://github.com/kirchdev/duxt/commit/672b9136190c0c3159d8d55154a5b78efb44ec10))
+
 # 0.27.0 (2026-12-20)
 
 ## Breaking changes
