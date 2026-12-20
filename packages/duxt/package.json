@@ -65,6 +65,8 @@
   "scripts": {
     "check:consumer": "node scripts/check-consumer.ts",
     "check:static-export": "node scripts/check-static-export.ts",
+    "skill:references": "node scripts/skill-references/cli.ts",
+    "check:skill-references": "node scripts/skill-references/cli.ts --check && node --test scripts/skill-references/references.test.ts",
     "check:previews": "node scripts/check-previews.ts",
     "postpack": "node -e \"for (const f of ['README.md', 'LICENSE']) require('node:fs').rmSync(f, { force: true })\"",
     "prepack": "node -e \"for (const f of ['README.md', 'LICENSE']) require('node:fs').copyFileSync('../../' + f, f)\"",
