@@ -1,4 +1,19 @@
+function inLivePreview(): boolean {
+  try {
+    const frame = window.frameElement;
+    return (
+      frame?.localName === 'iframe' &&
+      frame.ownerDocument.location?.origin === window.location.origin &&
+      frame.closest('[data-duxt-window]') !== null
+    );
+  } catch {
+    return false;
+  }
+}
+
 export default defineNuxtPlugin(() => {
+  if (inLivePreview())
+    document.documentElement.setAttribute('data-demo-preview', '');
   if (window.parent === window) return;
 
   const isDemo = () => window.location.pathname.endsWith('/docs/v2.x/versions');

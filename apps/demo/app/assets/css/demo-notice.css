@@ -2,3 +2,10 @@
 [role='status'] p:has(> a[href='https://duxt.app']) + button {
   display: none;
 }
+
+/* Hide the strip too when the demo notice is its only row. */
+[data-demo-preview] [data-duxt-announcement='demo-notice'],
+[data-demo-preview]
+  [role='status']:has(> [data-duxt-announcement='demo-notice']:only-child) {
+  display: none;
+}
