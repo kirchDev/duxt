@@ -46,6 +46,39 @@ function headings(text: string): Set<string> {
   return anchors;
 }
 
+const contributorTool =
+  /\b(?:TitusKirch(?:\/[\w-]+| suite)?|hc(?: run)?|launcher)\b/gi;
+const toolingInstruction =
+  /(?:^|[,;:]\s*|\b(?:first|then|must)\s+)(?:install|require|run|use|launch|invoke|set up)\s+(?:the\s+|an?\s+)?$|\brequires\s+(?:the\s+|an?\s+)?$/i;
+
+function requiredTooling(node: RootContent): string | undefined {
+  if (
+    node.type === 'code' &&
+    (!node.lang || /^(?:sh|bash|shell|zsh|console)$/.test(node.lang))
+  ) {
+    return /^\s*(?:\$\s+)?(hc(?:[ \t]+[^\r\n]*)?)$/m
+      .exec(node.value)?.[1]
+      .trim();
+  }
+  if (node.type !== 'paragraph') return;
+
+  const prose = Array.from(nodes(node.children), (child) =>
+    child.type === 'text' || child.type === 'inlineCode' ? child.value : ''
+  ).join('');
+  for (const sentence of prose.split(/[.!?]\s+|\n/)) {
+    for (const tool of sentence.matchAll(contributorTool)) {
+      if (
+        toolingInstruction.test(sentence.slice(0, tool.index)) ||
+        /^\s+(?:is|are)\s+(?:required|mandatory)\b/i.test(
+          sentence.slice(tool.index + tool[0].length)
+        )
+      ) {
+        return tool[0];
+      }
+    }
+  }
+}
+
 /** Inspect the extracted distribution, including links inside its references. */
 export function readSkillArtifact(root: string): Map<string, string> {
   if (!lstatSync(root, { throwIfNoEntry: false })?.isDirectory()) {
@@ -72,6 +105,10 @@ export function readSkillArtifact(root: string): Map<string, string> {
 
   for (const [file, text] of files) {
     for (const node of nodes(fromMarkdown(text).children)) {
+      const tooling = requiredTooling(node);
+      if (tooling) {
+        throw new Error(file + ': requires contributor tooling: ' + tooling);
+      }
       if (
         node.type !== 'link' &&
         node.type !== 'image' &&

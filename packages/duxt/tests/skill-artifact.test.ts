@@ -44,3 +44,31 @@ it('rejects links that escape the exported skill', () => {
     'references/guide.md: bundled link leaves the skill: ../../AGENTS.md'
   );
 });
+
+it('rejects contributor tooling required by the skill instructions', () => {
+  writeFileSync(
+    join(root, 'SKILL.md'),
+    '---\nname: duxt\ndescription: A Duxt skill\n---\nBefore authoring, **install the TitusKirch suite** and run `hc run duxt`.\n'
+  );
+  expect(() => readSkillArtifact(root)).toThrow(
+    'SKILL.md: requires contributor tooling: TitusKirch suite'
+  );
+});
+
+it('rejects a launcher command in a bundled reference', () => {
+  writeFileSync(
+    join(root, 'references/guide.md'),
+    'Start the authoring session.\n\n```sh\nhc run duxt\n```\n'
+  );
+  expect(() => readSkillArtifact(root)).toThrow(
+    'references/guide.md: requires contributor tooling: hc run duxt'
+  );
+});
+
+it('allows explanatory mentions of contributor tooling', () => {
+  writeFileSync(
+    join(root, 'references/guide.md'),
+    'The TitusKirch suite uses the `hc run` launcher in contributors’ projects. You do not need the suite or launcher to author a Duxt site.\n'
+  );
+  expect(readSkillArtifact(root).has('references/guide.md')).toBe(true);
+});
