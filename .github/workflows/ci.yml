@@ -31,11 +31,11 @@ on:
 # run on every pull request, including a README-only one.
 
 concurrency:
-  # Readiness may need the draft run to finish before it can verify its results.
+  # Keep the draft alive while readiness checks its evidence.
   group: >-
     ci-${{ github.event.pull_request.number || github.ref }}${{
-      github.base_ref == 'dev' && github.event.action == 'ready_for_review'
-      && vars.DUXT_REUSE_DRAFT_CI != 'false' && '-ready' || '' }}
+      github.base_ref == 'dev' && github.event.pull_request.draft
+      && vars.DUXT_REUSE_DRAFT_CI != 'false' && '-draft' || '' }}
   cancel-in-progress: true
 
 permissions:
@@ -105,6 +105,23 @@ jobs:
           FINGERPRINT: ${{ steps.plan.outputs.fingerprint }}
         run: node scripts/ci-draft.ts
 
+  supersede-draft:
+    name: CI / Supersede draft
+    needs: plan
+    if: >-
+      github.event_name == 'pull_request' && github.base_ref == 'dev'
+      && !github.event.pull_request.draft && vars.DUXT_REUSE_DRAFT_CI != 'false'
+      && needs.plan.outputs.draft-run == ''
+    # Taking this group cancels the draft workflow before fresh fan-out.
+    concurrency:
+      group: ci-${{ github.event.pull_request.number }}-draft
+      cancel-in-progress: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    permissions: {}
+    steps:
+      - run: 'true'
+
   security:
     name: CI / Security
     needs: plan
@@ -134,8 +151,12 @@ jobs:
   # What needs no built site.
   independent:
     name: CI / ${{ matrix.name }}
-    needs: plan
-    if: needs.plan.outputs.draft-run == '' && github.event_name == 'pull_request' && (github.base_ref == 'dev' || github.event.pull_request.draft == false)
+    needs: [plan, supersede-draft]
+    if: >-
+      ${{ !cancelled() && needs.plan.result == 'success'
+      && (needs.supersede-draft.result == 'success' || needs.supersede-draft.result == 'skipped')
+      && needs.plan.outputs.draft-run == '' && github.event_name == 'pull_request'
+      && (github.base_ref == 'dev' || github.event.pull_request.draft == false) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -316,8 +337,11 @@ jobs:
            fromJSON(needs.plan.outputs.selected)['check:wikilinks'] ||
            fromJSON(needs.plan.outputs.selected)['check:infobox']) &&
           '["www","demo","pack"]' || '["www","demo"]') }}
-    needs: plan
-    if: ${{ !cancelled() && (github.event_name == 'push' || (needs.plan.result == 'success' && needs.plan.outputs.draft-run == '')) }}
+    needs: [plan, supersede-draft]
+    if: >-
+      ${{ !cancelled() && (github.event_name == 'push' ||
+      (needs.plan.result == 'success' && needs.plan.outputs.draft-run == ''
+      && (needs.supersede-draft.result == 'success' || needs.supersede-draft.result == 'skipped'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -576,7 +600,7 @@ jobs:
   # ruleset. Dev drafts run CI so review can read results on the draft head.
   gate:
     name: CI / Gate
-    needs: [plan, security, independent, build, site]
+    needs: [plan, supersede-draft, security, independent, build, site]
     if: ${{ !cancelled() && github.event_name == 'pull_request' && (github.base_ref == 'dev' || github.event.pull_request.draft == false) }}
     runs-on: ubuntu-latest
     permissions: {}

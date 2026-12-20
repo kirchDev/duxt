@@ -93,6 +93,27 @@ it('requires non-empty matching outputs from every comparison job', () => {
   expect(gate).toContain('diff -u seeded.txt double.txt');
 });
 
+it('cancels the active dev draft before starting fresh build and fixture checks', () => {
+  const { concurrency, jobs } = parse(read('.github/workflows/ci.yml'));
+  expect(concurrency.group).toMatch(
+    /github\.base_ref == 'dev' && github\.event\.pull_request\.draft\s+&& vars\.DUXT_REUSE_DRAFT_CI != 'false' && '-draft'/
+  );
+  expect(concurrency['cancel-in-progress']).toBe(true);
+
+  const cancel = jobs['supersede-draft'];
+  expect(cancel.needs).toBe('plan');
+  expect(cancel.if).toContain("needs.plan.outputs.draft-run == ''");
+  expect(cancel.if).toContain('!github.event.pull_request.draft');
+  expect(cancel.concurrency).toEqual({
+    group: 'ci-${{ github.event.pull_request.number }}-draft',
+    'cancel-in-progress': true
+  });
+  for (const job of [jobs.independent, jobs.build]) {
+    expect(job.needs).toContain('supersede-draft');
+    expect(job.if).toContain("needs.supersede-draft.result == 'success'");
+  }
+});
+
 it('requires current verification or a proven draft run at the gate', () => {
   const { jobs } = parse(read('.github/workflows/ci.yml')) as {
     jobs: { gate: { needs: string[]; steps: { run: string }[] } };

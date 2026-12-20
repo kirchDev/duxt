@@ -77,8 +77,17 @@ function check({
   return { result, paths, ticks: () => ticks };
 }
 
-it('reuses completed verification from the same merge revision and selected plan', async () => {
-  await expect(check().result).resolves.toBe(123);
+it('reuses completed verification when the draft-only plan skips the readiness coordinator', async () => {
+  const priorJobs = [
+    ...jobs,
+    {
+      name: 'CI / Supersede draft',
+      status: 'completed',
+      conclusion: 'skipped',
+      steps: []
+    }
+  ];
+  await expect(check({ priorJobs }).result).resolves.toBe(123);
 });
 
 it('waits for matching draft verification to finish within the wait budget', async () => {
@@ -90,6 +99,16 @@ it('waits for matching draft verification to finish within the wait budget', asy
   expect(expired.paths).not.toContain(
     'actions/runs/123/attempts/1/jobs?per_page=100'
   );
+});
+
+it('takes the fresh path without waiting for an ineligible active draft', async () => {
+  const active = check({
+    selected: { ...plan, 'build:app': true },
+    waits: 2
+  });
+  await expect(active.result).resolves.toBeUndefined();
+  expect(active.paths).toEqual([]);
+  expect(active.ticks()).toBe(0);
 });
 
 it.each([

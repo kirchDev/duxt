@@ -125,7 +125,14 @@ export async function findDraftVerification(
     const plan = jobs.find((job) => job.name === 'CI / Plan');
     if (
       jobs.length !== total_count ||
-      !jobs.every(successful) ||
+      !jobs.every(
+        (job) =>
+          successful(job) ||
+          // The coordinator is only applicable to fresh runs on ready PRs.
+          (job.name === 'CI / Supersede draft' &&
+            job.status === 'completed' &&
+            job.conclusion === 'skipped')
+      ) ||
       !['CI / Security', 'CI / Static', 'CI / Gate'].every((name) =>
         jobs.some((job) => job.name === name)
       ) ||
