@@ -6,7 +6,9 @@ changelog-issue-references = true
 # Regenerate the version projection of the checked reference set in the same
 # signed release commit as packages/duxt/package.json. The PR freshness check
 # renders the complete set from that commit.
+# Starter manifests are standalone. Update their duxt ranges from tracked paths.
 version-files = [
+  { path = ":(glob)starters/*/package.json", updater = "json", key = "$['dependencies']['@kirchdev/duxt']", component = "duxt" },
   { path = "skills/duxt/references/pages.md", updater = "marker", key = "<!-- duxt-release -->", component = "duxt" },
   { path = "skills/duxt/references/components.md", updater = "marker", key = "<!-- duxt-release -->", component = "duxt" },
   { path = "skills/duxt/references/navigation.md", updater = "marker", key = "<!-- duxt-release -->", component = "duxt" },

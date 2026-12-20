@@ -1,8 +1,8 @@
 import { defineConfig } from 'taze';
 
 export default defineConfig({
-  // A workspace: the root carries only the meta tooling, and every dependency
-  // the layer and the site run on lives in `packages/*` and `apps/*`.
+  // Also scan standalone starter manifests. Their duxt range follows releases.
   recursive: true,
-  ignorePaths: ['**/node_modules/**']
+  ignorePaths: ['**/node_modules/**'],
+  packageMode: { '@kirchdev/duxt': 'ignore' }
 });

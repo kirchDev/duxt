@@ -1,0 +1,14 @@
+# Resolve published dependencies with the same three-day cooldown as the monorepo.
+minimumReleaseAge: 4320
+# A release updates this starter before its new duxt version has aged for three days.
+minimumReleaseAgeExclude:
+  - '@kirchdev/duxt'
+
+allowBuilds:
+  better-sqlite3: false
+  esbuild: true
+  vue-demi: true
+overrides:
+  # GHSA-px8p-9vwx-vf98: satori pins fflate 0.7.3, the fix is 0.7.5. Remove this
+  # once `pnpm why fflate` resolves 0.7.5 or later without it.
+  fflate: ^0.7.5

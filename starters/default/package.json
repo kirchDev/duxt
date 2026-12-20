@@ -1,0 +1,31 @@
+{
+  "$schema": "https://www.schemastore.org/package.json",
+  "name": "duxt-starter",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Minimal Nuxt documentation site built on the duxt layer — create a site with `npm create nuxt@latest my-docs -- -t gh:kirchDev/duxt/starters/default`.",
+  "keywords": [
+    "documentation",
+    "duxt",
+    "kirchdev",
+    "nuxt",
+    "nuxt-content",
+    "starter",
+    "template"
+  ],
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev",
+    "build": "nuxt build",
+    "generate": "nuxt generate",
+    "check": "pnpm build"
+  },
+  "dependencies": {
+    "@kirchdev/duxt": "^0.27.1",
+    "nuxt": "^4.7.1"
+  },
+  "engines": {
+    "node": ">=24.15.0"
+  },
+  "packageManager": "pnpm@12.3.4"
+}
