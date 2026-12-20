@@ -114,6 +114,7 @@ try {
           checkShortcutOverlay(activeBrowser, origin),
           checkComparisonLayout(activeBrowser, origin),
           checkLanding(activeBrowser),
+          checkDemoLanding(activeBrowser),
           checkLandingTabGroup(activeBrowser),
           checkLandingShowcase(activeBrowser)
         ]);
@@ -206,6 +207,147 @@ async function checkLandingShowcase(browser: Browser) {
     );
   } finally {
     await page.close();
+  }
+}
+
+async function checkDemoLanding(browser: Browser) {
+  for (const [width, height] of [
+    [1440, 900],
+    [1280, 800],
+    [412, 800]
+  ] as const) {
+    for (const [path, docsAction, tagline, features] of [
+      [
+        '/',
+        'Read the docs',
+        /^See how duxt turns Markdown/,
+        'Explore the demo'
+      ],
+      ['/de-DE', 'Dokumentation lesen', /^Erlebe, wie duxt/, 'Demo erkunden']
+    ] as const) {
+      const page = await browser.newPage({
+        viewport: { width, height },
+        locale: 'en-GB'
+      });
+      const label = `Demo landing ${path} at ${width} × ${height}`;
+      try {
+        const response = await page.goto(demoOrigin + path, {
+          waitUntil: 'domcontentloaded'
+        });
+        assert.equal(response?.status(), 200, label);
+        await hydrated(page);
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+
+        const main = page.getByRole('main');
+        const title = main.getByRole('heading', {
+          name: 'duxt demo',
+          exact: true
+        });
+        const preview = main.locator('[data-duxt-window]');
+        const toolbarAction = preview.getByRole('link');
+        const framedDocs = preview.frameLocator('iframe').getByRole('main');
+        const docsHeading = framedDocs.getByRole('heading', {
+          name: 'Overview',
+          exact: true
+        });
+        await docsHeading.waitFor();
+
+        const notice = page.getByRole('link', {
+          name: path === '/' ? 'Visit duxt.app' : 'duxt.app besuchen'
+        });
+        const action = main.getByRole('link', {
+          name: docsAction,
+          exact: true
+        });
+        for (const element of [
+          notice,
+          title,
+          main.getByText(tagline),
+          action,
+          toolbarAction
+        ]) {
+          const box = await element.boundingBox();
+          assert.ok(
+            box &&
+              box.x >= 0 &&
+              box.x + box.width <= width &&
+              box.y >= 0 &&
+              box.y + box.height <= height,
+            `${label}: ${await element.textContent()} fits on the first screen`
+          );
+        }
+        const docsPath = path === '/' ? '/docs' : `${path}/docs`;
+        assert.equal(await action.getAttribute('href'), docsPath, label);
+        assert.equal(await toolbarAction.getAttribute('href'), docsPath, label);
+        assert.equal(await page.evaluate(() => window.scrollY), 0, label);
+        assert.ok(
+          await page.evaluate(
+            () =>
+              document.documentElement.scrollWidth <=
+              document.documentElement.clientWidth
+          ),
+          `${label}: the page fits horizontally`
+        );
+
+        if (width > 412) {
+          const heading = await title.boundingBox();
+          const header = await page.getByRole('banner').boundingBox();
+          assert.ok(
+            heading && header,
+            `${label}: title and header are present`
+          );
+          const gap = heading.y - header.y - header.height;
+          assert.ok(
+            gap >= 0 && gap <= 80,
+            `${label}: the title starts within 80px of the header (gap ${gap}px)`
+          );
+
+          const intro = framedDocs.getByText(
+            /^Explore an invented freight API/
+          );
+          await intro.waitFor();
+          await framedDocs.evaluate(() =>
+            document.fonts.ready.then(() => undefined)
+          );
+          for (const element of [docsHeading, intro]) {
+            const box = await element.boundingBox();
+            assert.ok(
+              box && box.y >= 0 && box.y + box.height <= height,
+              `${label}: ${await element.textContent()} is visible inside the preview (${JSON.stringify(box)})`
+            );
+          }
+        }
+
+        const links = await main
+          .getByRole('region', { name: features })
+          .getByRole('link')
+          .evaluateAll((entries) =>
+            entries.map((entry) =>
+              new URL((entry as HTMLAnchorElement).href).pathname
+                .split('/')
+                .at(-1)
+            )
+          );
+        assert.deepEqual(
+          links,
+          [
+            'docs',
+            'openapi',
+            'bruno',
+            'wiki',
+            'changelog',
+            'terraform',
+            'showcase'
+          ],
+          label
+        );
+        console.log(
+          `${label}: compact hero, live docs and ordered entry points passed.`
+        );
+      } finally {
+        await page.close();
+      }
+    }
   }
 }
 
@@ -2286,6 +2428,41 @@ async function checkEditionStartSidebar(page: Page) {
   assert.equal(await notice.count(), 0, 'The notice is gone on the way back');
 }
 
+async function checkAttributionLinks(origin: string) {
+  for (const [url, href, target, rel] of [
+    [`${origin}/checkout/writing/components`, '/', null, null],
+    [`${origin}/de-DE/checkout/writing/components`, '/de-DE', null, null],
+    [
+      `${demoOrigin}/docs/nesting/harbour/arrival`,
+      'https://duxt.app',
+      '_blank',
+      'noopener'
+    ]
+  ] as const) {
+    const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+    assert.equal(response.status, 200, url);
+    const document = JSDOM.fragment(await response.text());
+
+    for (const selector of ['footer a', '[data-duxt-sidebar-foot] a']) {
+      const links = [...document.querySelectorAll(selector)].filter((link) =>
+        /duxt\s+v\d/.test(link.textContent ?? '')
+      );
+      const placement = `${url} ${selector}`;
+      assert.equal(links.length, 1, `${placement} attribution count`);
+      const [link] = links;
+      assert.deepEqual(
+        {
+          href: link!.getAttribute('href'),
+          target: link!.getAttribute('target'),
+          rel: link!.getAttribute('rel')
+        },
+        { href, target, rel },
+        `${placement} attribution link`
+      );
+    }
+  }
+}
+
 async function documentation(browser: Browser, origin: string) {
   const page = await browser.newPage({
     viewport: { width: 1280, height: 800 }
@@ -2306,6 +2483,7 @@ async function documentation(browser: Browser, origin: string) {
         `SSR Mermaid SVG missing on ${route} in ${theme} mode`
       );
     }
+    await checkAttributionLinks(origin);
     await checkArchivedDemoLinks(page, origin);
     await checkSectionRedirects(page, origin);
     await checkDocsStructure(page, origin);
