@@ -242,6 +242,22 @@ test('freshness detects changes to page controls and redirect rules', async (t) 
   ]);
 });
 
+test('freshness rejects a page that ignores the site breadcrumb setting', async (t) => {
+  const { root, reference, editSource } = fixture((fn) => t.after(fn));
+  await writeReferences(root);
+  const pages = reference('pages');
+  editSource(
+    'app/components/DuxtDocsPage.vue',
+    'breadcrumb: duxt.breadcrumb',
+    'breadcrumb: true'
+  );
+  await assert.rejects(
+    () => checkReferences(root),
+    /DuxtDocsPage\.vue:.*changed breadcrumb binding/
+  );
+  assert.equal(reference('pages'), pages);
+});
+
 test('source freshness accepts an equivalent page outline initializer', async (t) => {
   const { root, editSource } = fixture((fn) => t.after(fn));
   await writeReferences(root);

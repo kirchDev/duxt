@@ -5,7 +5,8 @@ import {
   declarations,
   landingRuntime,
   mdcComponents,
-  stringConstant
+  stringConstant,
+  verifyBreadcrumbBinding
 } from './declarations.ts';
 import type { Field } from './declarations.ts';
 import { pageShape, readVersion, schemaType } from './schema.ts';
@@ -121,6 +122,7 @@ async function pageControlExample(
   layer: string,
   loader: ReturnType<typeof createJiti>
 ) {
+  verifyBreadcrumbBinding(layer);
   const file = join(layer, 'app/utils/page-controls.ts');
   const { duxtPageControls, duxtPageSearchable } = await loader.import<{
     duxtPageControls(

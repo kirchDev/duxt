@@ -396,6 +396,42 @@ function requireInitializer(
   }
 }
 
+export function verifyBreadcrumbBinding(layer: string) {
+  const file = join(layer, 'app/components/DuxtDocsPage.vue');
+  const script = parse(readFileSync(file, 'utf8')).descriptor.scriptSetup;
+  const module = source(file, script?.content);
+  const controls = collect(module, ts.isVariableDeclaration).find(
+    (node) => node.name.getText() === 'controls'
+  );
+  const call =
+    controls?.initializer &&
+    collect(controls.initializer, ts.isCallExpression).find(
+      (node) => node.expression.getText() === 'duxtPageControls'
+    );
+  const site = call?.arguments[1];
+  const breadcrumb =
+    site &&
+    ts.isObjectLiteralExpression(site) &&
+    site.properties.findLast((property) => {
+      const name = property.name;
+      return (
+        ts.isSpreadAssignment(property) ||
+        (name &&
+          (ts.isIdentifier(name) || ts.isStringLiteral(name)) &&
+          name.text === 'breadcrumb')
+      );
+    });
+  if (
+    !breadcrumb ||
+    !ts.isPropertyAssignment(breadcrumb) ||
+    printed(breadcrumb.initializer) !== 'duxt.breadcrumb'
+  ) {
+    throw new Error(
+      `${file}: review the changed breadcrumb binding in the skill reference`
+    );
+  }
+}
+
 export function landingRuntime(layer: string) {
   const pageFile = join(layer, 'app/pages/index.vue');
   const index = readFileSync(pageFile, 'utf8');
