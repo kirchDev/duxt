@@ -17,6 +17,35 @@ const menuText = (
 export default defineAppConfig({
   duxt: {
     title: 'duxt demo',
+    announcements: [
+      {
+        // Use a new identity so a dismissal of the old notice cannot hide this one.
+        id: 'demo-notice',
+        placement: 'above-header',
+        variant: 'brand',
+        text: {
+          'en-GB': 'This is the duxt demo with fictional content.',
+          'en-US': 'This is the duxt demo with fictional content.',
+          'de-DE': 'Das ist die duxt-Demo mit erfundenen Inhalten.',
+          'es-ES': 'Esta es la demo de duxt con contenido ficticio.',
+          'fr-FR': 'C’est la démo de duxt, avec du contenu fictif.',
+          'pt-PT': 'Esta é a demonstração do duxt, com conteúdo fictício.',
+          'pt-BR': 'Esta é a demo do duxt, com conteúdo fictício.'
+        },
+        link: {
+          to: 'https://duxt.app',
+          label: {
+            'en-GB': 'Visit duxt.app',
+            'en-US': 'Visit duxt.app',
+            'de-DE': 'duxt.app besuchen',
+            'es-ES': 'Visitar duxt.app',
+            'fr-FR': 'Visiter duxt.app',
+            'pt-PT': 'Visitar duxt.app',
+            'pt-BR': 'Visite duxt.app'
+          }
+        }
+      }
+    ],
     landing: {
       description: {
         'en-GB':

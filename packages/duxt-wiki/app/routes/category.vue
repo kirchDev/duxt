@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { DuxtLoadedPage } from '@duxt/utils/page-types';
-import { wikiCategory } from '../../queries';
+import { visibleWikiCategoryNames, wikiCategory } from '../../queries';
 import { wikiCategoryName } from '../../article';
 definePageMeta({ layout: 'wiki' });
 const { pages, ready, source, fallbacks } = useWikiPages();
@@ -9,12 +9,10 @@ const { locale } = useI18n();
 const fallbackPage = async (): Promise<DuxtLoadedPage | null> => {
   await ready;
   const segment = decodeURIComponent(path.value.split('/').at(-1)!);
-  const name = wikiCategoryName(
-    segment,
-    (pages.value ?? []).flatMap((page) => page.categories)
-  );
+  const wikiPages = pages.value ?? [];
+  const name = wikiCategoryName(segment, visibleWikiCategoryNames(wikiPages));
   if (!name) return null;
-  const category = wikiCategory(pages.value ?? [], name);
+  const category = wikiCategory(wikiPages, name);
   if (!category.members.length) return null;
   const delivered = [source.value, ...fallbacks.value].find(
     (entry) => entry?.collection === category.members[0]?.collection

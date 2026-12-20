@@ -36,6 +36,7 @@ const inputs = {
   test: [
     toolchain,
     workspaceSource,
+    /^skills\/(?:duxt|upgrade-duxt)\/SKILL\.md$/,
     /^(?:\.github\/(?:workflows|actions)\/|\.tituskirch-skills\.json$|tsconfig\.json$|CHANGELOG\.md$|\.git(?:ignore|attributes)$)/
   ],
   'check:policy': [
@@ -44,7 +45,13 @@ const inputs = {
     /^scripts\/check-policy-parity\.ts$/,
     /^package\.json$/
   ],
-  'check:previews': [toolchain, /^packages\/duxt\//]
+  'check:previews': [toolchain, /^packages\/duxt\//],
+  'check:skill-references': [
+    toolchain,
+    /^packages\/duxt\//,
+    /^skills\/duxt\/references\//,
+    /^bumpthis\.toml$/
+  ]
 } satisfies Record<string, RegExp[]>;
 
 export const OFFLINE_STEPS = Object.keys(inputs) as (keyof typeof inputs)[];
@@ -209,6 +216,7 @@ const consumerChecks = {
   ],
   'check:static-export': [
     ...consumerPack,
+    /^packages\/duxt-wiki\/(?!tests\/|vitest\.config\.ts$)/,
     /^packages\/duxt\/scripts\/(?:check-static-export\.ts$|static-export-fixture\/)/
   ]
 };

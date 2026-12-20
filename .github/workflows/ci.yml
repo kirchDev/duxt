@@ -165,7 +165,7 @@ jobs:
       matrix:
         include:
           - name: Static
-            tasks: lint format typecheck check:policy check:previews
+            tasks: lint format typecheck check:policy check:previews check:skill-references
           - name: App types
             tasks: typecheck:app
           - name: Test (workspace)

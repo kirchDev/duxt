@@ -1,15 +1,56 @@
 <script setup lang="ts">
+import { generatedWikiCategories } from '../../queries';
+import { wikiMessages } from '../utils/wiki-messages';
+
 const appConfig = useAppConfig();
-const sidebar = computed(
-  () => (appConfig.wiki as { sidebar?: boolean } | undefined)?.sidebar === true
+const { t } = useI18n({ useScope: 'local', messages: wikiMessages });
+const navigation = useDuxtNavigation();
+const { pages, ready, source } = useWikiPages();
+await Promise.all([navigation, ready]);
+
+const { items: authored } = useDuxtSection(navigation.data);
+const categoryGroup = computed(() => {
+  if (source.value?.pageType !== 'article') return;
+  const path = `${source.value.prefix}/category`;
+  const children = generatedWikiCategories(pages.value ?? [], path);
+  if (children.length) return { path, children };
+});
+const items = computed(() => {
+  if (!categoryGroup.value) return authored.value;
+  const { path, children } = categoryGroup.value;
+
+  const group = authored.value.find((item) => item.path === path);
+  if (!group)
+    return [...authored.value, { path, title: t('categories'), children }];
+
+  return authored.value.map((item) =>
+    item === group
+      ? {
+          ...group,
+          children: [
+            ...(group.children?.length ? group.children : [group]),
+            ...children
+          ]
+        }
+      : item
+  );
+});
+const column = computed(
+  () => appConfig.wiki?.sidebar !== false && items.value.length > 0
 );
-const { data: navigation } = await useDuxtNavigation();
 
-const { items } = useDuxtSection(navigation);
-
-// The column is drawn only when the wiki opts in and there is more than one
-// page to list.
-const column = computed(() => sidebar.value && items.value.length > 1);
+// A collapsed category group omits its links from the HTML Nitro crawls.
+if (
+  import.meta.prerender &&
+  column.value &&
+  useRoute().meta.prerenderNavigation !== false &&
+  categoryGroup.value
+) {
+  const localeLink = useDuxtLink();
+  prerenderRoutes(
+    categoryGroup.value.children.map(({ path }) => localeLink(path)!)
+  );
+}
 
 // The footer reads this to leave the layer's version to the column's foot
 // (#239). Reactive, because the site can switch the column at runtime.
@@ -58,14 +99,11 @@ const { headerOffset } = useDuxtSectionRow();
       <!-- A div, not an aside. The <nav> inside is the landmark and carries
            the label; a second, unnamed `complementary` around it only makes a
            screen reader's landmark list longer. -->
-      <!-- A section with one page has nothing to navigate: the sidebar would be
-           a column listing the page the reader is already on. It drops out, and
-           the content takes the width. -->
       <div
         v-if="column"
         data-wiki-sidebar
         data-duxt-sidebar-column
-        class="hidden w-56 shrink-0 lg:block"
+        class="hidden w-64 shrink-0 lg:-ms-4 lg:block"
       >
         <!-- A flex column, as in the docs layout: the tree scrolls and the
              layer's version stays at its foot (#239). The column is the
@@ -85,16 +123,20 @@ const { headerOffset } = useDuxtSectionRow();
         </nav>
       </div>
 
-      <main
-        id="duxt-main"
-        tabindex="-1"
-        class="flex min-w-0 flex-1 outline-none"
+      <div
+        data-duxt-content-column
+        class="flex min-w-0 flex-1 flex-col [&>footer]:px-0"
       >
-        <slot />
-      </main>
+        <main
+          id="duxt-main"
+          tabindex="-1"
+          class="flex min-w-0 flex-1 outline-none"
+        >
+          <slot />
+        </main>
+        <DuxtFooter />
+      </div>
     </div>
-
-    <DuxtFooter />
 
     <!-- One toaster per layout: toast() needs a mounted target to draw into. -->
     <UiToaster position="bottom-right" />
