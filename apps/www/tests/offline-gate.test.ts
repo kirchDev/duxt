@@ -172,10 +172,11 @@ it.each([
   expect(offlineGatePlan([path]).run).toEqual(['format']);
 });
 
-it('skips formatting for Duxt skill Markdown containing MDC', () => {
+it('checks skill reference freshness while skipping MDC formatting', () => {
   expect(offlineGatePlan(['skills/duxt/references/components.md']).run).toEqual(
-    []
+    ['check:skill-references']
   );
+  expect(offlineGatePlan(['skills/duxt/SKILL.md']).run).toEqual([]);
 });
 
 function gitFixture(root: string) {
