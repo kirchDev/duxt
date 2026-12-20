@@ -1,5 +1,10 @@
+{"route":"/de-DE/0.26.x/reference/cli","link":"/de-DE/0.26.x/operations/deployment#automatische-shard-anzahl","rule":"missing-hash"}
 {"route":"/de-DE/reference/cli","link":"/de-DE/operations/deployment#automatische-shard-anzahl","rule":"missing-hash"}
+{"route":"/es-ES/0.26.x/reference/cli","link":"/es-ES/0.26.x/operations/deployment#dimensionamiento-autom%C3%A1tico","rule":"missing-hash"}
 {"route":"/es-ES/reference/cli","link":"/es-ES/operations/deployment#dimensionamiento-autom%C3%A1tico","rule":"missing-hash"}
+{"route":"/fr-FR/0.26.x/reference/cli","link":"/fr-FR/0.26.x/operations/deployment#dimensionnement-automatique","rule":"missing-hash"}
 {"route":"/fr-FR/reference/cli","link":"/fr-FR/operations/deployment#dimensionnement-automatique","rule":"missing-hash"}
+{"route":"/pt-BR/0.26.x/reference/cli","link":"/pt-BR/0.26.x/operations/deployment#dimensionamento-autom%C3%A1tico","rule":"missing-hash"}
 {"route":"/pt-BR/reference/cli","link":"/pt-BR/operations/deployment#dimensionamento-autom%C3%A1tico","rule":"missing-hash"}
+{"route":"/pt-PT/0.26.x/reference/cli","link":"/pt-PT/0.26.x/operations/deployment#dimensionamento-autom%C3%A1tico","rule":"missing-hash"}
 {"route":"/pt-PT/reference/cli","link":"/pt-PT/operations/deployment#dimensionamento-autom%C3%A1tico","rule":"missing-hash"}
