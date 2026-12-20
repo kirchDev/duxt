@@ -13,6 +13,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
 import { fromMarkdown } from 'mdast-util-from-markdown';
+import { browserPath, launchBrowser } from '../build/browser.ts';
 import { stageConsumerSite } from './consumer-site.ts';
 import { checkSkillComponents, readSkillArtifact } from './skill-artifact.ts';
 
@@ -171,6 +172,41 @@ async function verifyMinimal(origin: string) {
   );
 }
 
+async function verifyLocaleSwitch(origin: string) {
+  const executable = browserPath();
+  assert.ok(
+    executable,
+    'locale switch requires an installed Chromium-family browser (DUXT_BROWSER)'
+  );
+  const browser = await launchBrowser(executable);
+  try {
+    const page = await browser.newPage();
+    await page.goto(origin + '/guides/first-run', {
+      waitUntil: 'domcontentloaded'
+    });
+    await page.waitForFunction(() => {
+      const root = document.querySelector('#__nuxt') as Element & {
+        __vue_app__?: {
+          config: { globalProperties: { $nuxt?: { isHydrating: boolean } } };
+        };
+      };
+      return (
+        root?.__vue_app__?.config.globalProperties.$nuxt?.isHydrating === false
+      );
+    });
+    for (const [trigger, language, route] of [
+      ['Change language', 'Deutsch', '/de-DE/guides/first-run'],
+      ['Sprache wechseln', 'English (UK)', '/guides/first-run']
+    ]) {
+      await page.getByRole('button', { name: trigger, exact: true }).click();
+      await page.getByRole('menuitem', { name: language, exact: true }).click();
+      await page.waitForURL(origin + route);
+    }
+  } finally {
+    await browser.close();
+  }
+}
+
 async function verifySeparate(origin: string) {
   const variants = [
     {
@@ -230,6 +266,7 @@ async function verifySeparate(origin: string) {
       await response.body?.cancel();
     }
   }
+  await verifyLocaleSwitch(origin);
 }
 
 type Arrangement = 'minimal' | 'separate';
