@@ -43,6 +43,13 @@ export default defineAppConfig({
         ]
       },
       {
+        path: 'apps/www/fixtures/wiki-fixture/single',
+        slug: 'single-page-wiki',
+        pageType: 'article',
+        history: false,
+        locales: ['en-GB']
+      },
+      {
         path: 'apps/www/fixtures/build-extension/page-types',
         slug: 'page-types',
         pageType: 'fixture-article',

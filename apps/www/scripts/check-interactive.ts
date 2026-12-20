@@ -682,16 +682,58 @@ async function checkShortcutOverlay(browser: Browser, origin: string) {
   }
 }
 
+async function checkWikiSearch(page: Page, placement: 'sidebar' | 'header') {
+  const trigger = page.getByRole('button', { name: /^Search(?:$|\s)/ });
+  assert.equal(await trigger.count(), 1, 'Wiki has one visible search trigger');
+  const container = page.locator(
+    placement === 'sidebar' ? '[data-wiki-sidebar-nav]' : 'header'
+  );
+  assert.equal(
+    await container.getByRole('button', { name: /^Search(?:$|\s)/ }).count(),
+    1,
+    `Wiki search is in the ${placement}`
+  );
+  if (placement === 'sidebar') {
+    const button = await trigger.boundingBox();
+    const list = await container.locator('ul').first().boundingBox();
+    assert.ok(
+      button && list && button.y + button.height <= list.y,
+      'Wiki search sits above the page list'
+    );
+  }
+  await trigger.click();
+  const dialog = page.getByRole('dialog', { name: 'Search', exact: true });
+  await dialog.waitFor();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+}
+
 async function wikiNavigation(browser: Browser) {
   const page = await browser.newPage({
     viewport: { width: 1920, height: 900 }
   });
+  const singlePage = await page.goto(`${origin}/single-page-wiki`);
+  assert.equal(singlePage?.status(), 200, 'The single-page Wiki renders');
+  await hydrated(page);
+  await page
+    .getByRole('heading', { name: 'Single-page Wiki', level: 1 })
+    .waitFor();
+  await checkWikiSearch(page, 'header');
+  assert.equal(
+    await page.locator('[data-wiki-sidebar]').count(),
+    0,
+    'A Wiki with one navigation item has no sidebar'
+  );
   await checkWikiFixtures(origin);
   for (const route of WIKI_ROUTES) {
     await page.goto(`${origin}${route}`);
     await hydrated(page);
     if (route === '/wiki') {
       await page.locator('[data-wiki-sidebar]').waitFor();
+      await checkWikiSearch(page, 'sidebar');
+      await page.setViewportSize({ width: 412, height: 900 });
+      await checkWikiSearch(page, 'header');
+      await page.setViewportSize({ width: 1920, height: 900 });
       // #239: the wiki's own column carries the version at its foot, and the
       // footer leaves it out while the column is drawn — and takes it back
       // when the column goes.
@@ -752,6 +794,7 @@ async function wikiNavigation(browser: Browser) {
         .getByRole('button', { name: 'Hide wiki sidebar', exact: true })
         .click();
       assert.equal(await page.locator('[data-wiki-sidebar]').count(), 0);
+      await checkWikiSearch(page, 'header');
       assert.deepEqual(
         await versionPlacement(page),
         { foot: 0, footer: 1 },
@@ -786,6 +829,7 @@ async function wikiNavigation(browser: Browser) {
     await hydrated(page);
     await page.locator('[data-wiki-article]').waitFor();
     if (route === '/wiki/lumen-harbour') {
+      await checkWikiSearch(page, 'sidebar');
       const arrival = page.locator('main nav a[href="#arrival"]');
       await arrival.focus();
       await page.keyboard.press('Enter');
