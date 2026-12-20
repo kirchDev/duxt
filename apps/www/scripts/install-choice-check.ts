@@ -169,10 +169,17 @@ export async function checkInstallChoice(browser: Browser, origin: string) {
     (await page.getByRole('option').allInnerTexts()).map((name) => name.trim()),
     ['pnpm', 'npm', 'yarn', 'bun']
   );
+  const shownCommand = own.locator('[data-duxt-tab-panel]:visible');
+  await page.getByRole('option', { name: 'npm', exact: true }).click();
+  assert.equal(
+    (await shownCommand.innerText()).trim(),
+    'npm create nuxt@latest my-docs -- -t gh:kirchDev/duxt/starters/default'
+  );
+  await own.getByRole('combobox').click();
   await page.getByRole('option', { name: 'bun', exact: true }).click();
-  assert.match(
-    await own.locator('[data-duxt-tab-panel]:visible').innerText(),
-    /^bunx nuxi@latest init/
+  assert.equal(
+    (await shownCommand.innerText()).trim(),
+    'bun create nuxt@latest my-docs -t gh:kirchDev/duxt/starters/default'
   );
   await page.goto(docs);
   await hydrated(page);

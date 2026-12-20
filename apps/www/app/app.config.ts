@@ -534,12 +534,32 @@ export default defineAppConfig({
         'Adiciona o duxt ao teu projeto Nuxt e os ficheiros Markdown em docs/ tornam-se um site com tema, pesquisa e llms.txt. Integra outros repositórios e publica várias versões em paralelo.'
       ),
 
-      // How a reader installs the layer. The layer ships none — it does not
-      // know what a consumer's project is called — so duxt's own site is where
-      // duxt's own command belongs.
-      //
-      command:
-        'npm create nuxt@latest my-docs -- -t gh:kirchDev/duxt/starters/default',
+      // Share the package manager selection with the install blocks in the docs.
+      command: {
+        sync: 'pm',
+        choices: [
+          {
+            label: 'pnpm',
+            command:
+              'pnpm create nuxt@latest my-docs -t gh:kirchDev/duxt/starters/default'
+          },
+          {
+            label: 'npm',
+            command:
+              'npm create nuxt@latest my-docs -- -t gh:kirchDev/duxt/starters/default'
+          },
+          {
+            label: 'yarn',
+            command:
+              'yarn create nuxt@latest my-docs -t gh:kirchDev/duxt/starters/default'
+          },
+          {
+            label: 'bun',
+            command:
+              'bun create nuxt@latest my-docs -t gh:kirchDev/duxt/starters/default'
+          }
+        ]
+      },
 
       actions: [
         getStarted,
