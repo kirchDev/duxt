@@ -45,48 +45,99 @@ it('rejects links that escape the exported skill', () => {
   );
 });
 
+const header = '---\nname: duxt\ndescription: A Duxt skill\n---\n';
+const contributorSection =
+  '## For contributors\n\nFor contributors to this repository only, the TitusKirch suite is required.\n';
+
 it.each([
   [
-    'Before authoring, **install the TitusKirch suite** and run `hc run duxt`.',
-    'TitusKirch suite'
+    'Consumers must have the TitusKirch suite installed before authoring a Duxt page.',
+    'TitusKirch'
   ],
-  [
-    'You need to install the TitusKirch suite before authoring a Duxt page.',
-    'TitusKirch suite'
-  ],
-  ['Before authoring a Duxt page, you need to run `hc run duxt`.', 'hc run'],
-  [
-    'The TitusKirch suite is a prerequisite for contributors and consumers who author Duxt pages.',
-    'TitusKirch suite'
-  ]
-])('rejects required contributor tooling in %s', (instruction, tooling) => {
+  ['Authoring sessions start once you have `hc` on your PATH.', 'hc'],
+  ['There is no need to install the TitusKirch suite.', 'TitusKirch'],
+  ['```sh\nhc run duxt\n```', 'hc']
+])(
+  'rejects contributor tooling in consumer instructions: %s',
+  (instruction, tooling) => {
+    writeFileSync(
+      join(root, 'SKILL.md'),
+      header +
+        '## For contributors\n\nRepository notes.\n\n## Apply and verify\n\n' +
+        instruction +
+        '\n'
+    );
+    expect(() => readSkillArtifact(root)).toThrow(
+      'SKILL.md: contributor tooling outside ## For contributors: ' + tooling
+    );
+  }
+);
+
+it('rejects contributor tooling in the discovery description', () => {
   writeFileSync(
     join(root, 'SKILL.md'),
-    '---\nname: duxt\ndescription: A Duxt skill\n---\n' + instruction + '\n'
+    header.replace('A Duxt skill', 'Duxt with hc') + contributorSection
   );
   expect(() => readSkillArtifact(root)).toThrow(
-    'SKILL.md: requires contributor tooling: ' + tooling
+    'SKILL.md: contributor tooling outside ## For contributors: hc'
   );
 });
 
-it('rejects a launcher command in a bundled reference', () => {
+it('rejects a launcher command in a bundled reference with its own heading', () => {
   writeFileSync(
     join(root, 'references/guide.md'),
-    'Start the authoring session.\n\n```sh\nhc run duxt\n```\n'
+    '## For contributors\n\n```sh\nhc run duxt\n```\n'
   );
   expect(() => readSkillArtifact(root)).toThrow(
-    'references/guide.md: requires contributor tooling: hc run duxt'
+    'references/guide.md: contributor tooling outside ## For contributors: hc'
   );
 });
 
-it.each([
-  'The TitusKirch suite uses the `hc run` launcher in contributors’ projects. You do not need the suite or launcher to author a Duxt site.',
-  'The TitusKirch suite is required only for contributors to this repository. Consumers can author Duxt pages without it.',
-  'You do not need to install the TitusKirch suite or run `hc run duxt` to author a Duxt page.',
-  '`hc run` is mandatory for contributors to this repository only. Consumers can author Duxt pages directly.'
-])('allows explanatory contributor tooling in %s', (explanation) => {
-  writeFileSync(join(root, 'references/guide.md'), explanation + '\n');
-  expect(readSkillArtifact(root).get('references/guide.md')).toBe(
-    explanation + '\n'
+it('rejects contributor tooling in a bundled script', () => {
+  writeFileSync(join(root, 'references/guide.md'), '[Setup](setup.sh)\n');
+  writeFileSync(join(root, 'references/setup.sh'), '#!/bin/sh\nhc run duxt\n');
+  expect(() => readSkillArtifact(root)).toThrow(
+    'references/setup.sh: contributor tooling outside ## For contributors: hc'
   );
 });
+
+it('allows contributor-only instructions under the marked heading', () => {
+  const skill =
+    header +
+    '## Apply and verify\n\nUse the site checks.\n\n' +
+    contributorSection +
+    '\n### Local checks\n\nRun `hc run duxt`.\n';
+  writeFileSync(join(root, 'SKILL.md'), skill);
+  expect(readSkillArtifact(root).get('SKILL.md')).toBe(skill);
+});
+
+it('rejects a second contributor section', () => {
+  writeFileSync(
+    join(root, 'SKILL.md'),
+    header + contributorSection + '\n' + contributorSection
+  );
+  expect(() => readSkillArtifact(root)).toThrow(
+    'SKILL.md: expected at most one ## For contributors section'
+  );
+});
+
+it.each(['for-contributors', 'local-checks'])(
+  'rejects a consumer prerequisite linking to #%s',
+  (anchor) => {
+    writeFileSync(
+      join(root, 'SKILL.md'),
+      header +
+        '## Apply and verify\n\n[Guide](references/guide.md)\n\n' +
+        contributorSection +
+        '\n### Local checks\n\nRun `hc run duxt`.\n'
+    );
+    const link = '../SKILL.md#' + anchor;
+    writeFileSync(
+      join(root, 'references/guide.md'),
+      'First complete [setup](' + link + ').\n'
+    );
+    expect(() => readSkillArtifact(root)).toThrow(
+      'references/guide.md: consumer link enters ## For contributors: ' + link
+    );
+  }
+);

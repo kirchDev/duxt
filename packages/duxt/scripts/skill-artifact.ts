@@ -1,6 +1,7 @@
+import { isUtf8 } from 'node:buffer';
 import { lstatSync, readFileSync, readdirSync } from 'node:fs';
 import { extname, join, posix } from 'node:path';
-import type { RootContent } from 'mdast';
+import type { Heading, RootContent } from 'mdast';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import { parse } from 'yaml';
 
@@ -17,18 +18,21 @@ function markdownFiles(root: string, dir = ''): Map<string, string> {
     const path = posix.join(dir, entry.name);
     if (entry.isDirectory()) {
       for (const pair of markdownFiles(root, path)) files.set(...pair);
-    } else if (entry.isFile() && extname(path) === '.md') {
-      files.set(path, readFileSync(join(root, path), 'utf8'));
-    } else if (!entry.isFile()) {
+    } else if (entry.isFile()) {
+      const content = readFileSync(join(root, path));
+      if (extname(path) === '.md') files.set(path, content.toString('utf8'));
+      else if (isUtf8(content))
+        checkContributorMentions(path, content.toString('utf8'));
+    } else {
       throw new Error(path + ': expected a regular bundled file');
     }
   }
   return files;
 }
 
-function headings(text: string): Set<string> {
-  const anchors = new Set<string>();
-  for (const node of fromMarkdown(text).children) {
+function headings(children: RootContent[]): Map<string, Heading> {
+  const anchors = new Map<string, Heading>();
+  for (const node of children) {
     if (node.type !== 'heading') continue;
     const label = Array.from(nodes(node.children), (child) => {
       if (child.type === 'text' || child.type === 'inlineCode')
@@ -41,46 +45,48 @@ function headings(text: string): Set<string> {
       .replace(/ /g, '-');
     let id = base;
     for (let suffix = 1; anchors.has(id); suffix++) id = base + '-' + suffix;
-    anchors.add(id);
+    anchors.set(id, node);
   }
   return anchors;
 }
 
-const contributorTool =
-  /\b(?:TitusKirch(?:\/[\w-]+| suite)?|hc(?: run)?|launcher)\b/gi;
-const toolingInstruction =
-  /(?:^|[,;:]\s*|\b(?:first|then|must)\s+|(?<!\b(?:not|never|don['’]t|doesn['’]t)\s)\b(?:needs?|has|have)\s+to\s+)(?:install|require|run|use|launch|invoke|set up)\s+(?:the\s+|an?\s+)?$|\brequires\s+(?:the\s+|an?\s+)?$/i;
-const toolingRequirement =
-  /^\s+(?:is|are)\s+(?:required|mandatory|a\s+prerequisite)\b(.*)$/i;
-const contributorOnly =
-  /^\s+(?:only\s+for|for)\s+(?:repository\s+)?contributors(?:\s+to\s+(?:this|the)\s+repository)?(?:\s+only)?\s*[.!?]?$/i;
+const contributorHeading = '## For contributors';
 
-function requiredTooling(node: RootContent): string | undefined {
-  if (
-    node.type === 'code' &&
-    (!node.lang || /^(?:sh|bash|shell|zsh|console)$/.test(node.lang))
-  ) {
-    return /^\s*(?:\$\s+)?(hc(?:[ \t]+[^\r\n]*)?)$/m
-      .exec(node.value)?.[1]
-      .trim();
+function checkContributorMentions(file: string, text: string) {
+  const tooling = /\b(?:TitusKirch|hc)\b/i.exec(text);
+  if (tooling) {
+    throw new Error(
+      file +
+        ': contributor tooling outside ' +
+        contributorHeading +
+        ': ' +
+        tooling[0]
+    );
   }
-  if (node.type !== 'paragraph') return;
+}
 
-  const prose = Array.from(nodes(node.children), (child) =>
-    child.type === 'text' || child.type === 'inlineCode' ? child.value : ''
-  ).join('');
-  for (const sentence of prose.split(/[.!?]\s+|\n/)) {
-    for (const tool of sentence.matchAll(contributorTool)) {
-      const afterTool = sentence.slice(tool.index + tool[0].length);
-      const requirement = toolingRequirement.exec(afterTool);
-      if (
-        toolingInstruction.test(sentence.slice(0, tool.index)) ||
-        (requirement && !contributorOnly.test(requirement[1]))
-      ) {
-        return tool[0];
-      }
-    }
+function contributorSection(text: string, children: RootContent[]) {
+  const markers = children.filter(
+    (node) =>
+      node.type === 'heading' &&
+      node.position &&
+      text.slice(node.position.start.offset, node.position.end.offset) ===
+        contributorHeading
+  );
+  if (markers.length > 1) {
+    throw new Error(
+      'SKILL.md: expected at most one ' + contributorHeading + ' section'
+    );
   }
+  const start = markers[0]?.position?.start.offset;
+  if (start === undefined) return;
+  const next = children.find(
+    (node) =>
+      node.type === 'heading' &&
+      node.depth <= 2 &&
+      (node.position?.start.offset ?? 0) > start
+  );
+  return { start, end: next?.position?.start.offset ?? text.length };
 }
 
 /** Inspect the extracted distribution, including links inside its references. */
@@ -107,12 +113,19 @@ export function readSkillArtifact(root: string): Map<string, string> {
     );
   }
 
-  for (const [file, text] of files) {
-    for (const node of nodes(fromMarkdown(text).children)) {
-      const tooling = requiredTooling(node);
-      if (tooling) {
-        throw new Error(file + ': requires contributor tooling: ' + tooling);
-      }
+  const documents = new Map(
+    Array.from(files, ([file, text]) => [file, fromMarkdown(text).children])
+  );
+  const section = contributorSection(entry, documents.get('SKILL.md')!);
+  for (const [file, children] of documents) {
+    const text = files.get(file)!;
+    if (file === 'SKILL.md' && section) {
+      checkContributorMentions(file, text.slice(0, section.start));
+      checkContributorMentions(file, text.slice(section.end));
+    } else {
+      checkContributorMentions(file, text);
+    }
+    for (const node of nodes(children)) {
       if (
         node.type !== 'link' &&
         node.type !== 'image' &&
@@ -137,11 +150,24 @@ export function readSkillArtifact(root: string): Map<string, string> {
       if (!lstatSync(join(root, target), { throwIfNoEntry: false })) {
         throw new Error(file + ': missing bundled link ' + url);
       }
-      const text = files.get(target);
-      if (fragment >= 0 && fragment + 1 < url.length && text !== undefined) {
+      const targetDocument = documents.get(target);
+      if (fragment >= 0 && fragment + 1 < url.length && targetDocument) {
         const anchor = decodeURIComponent(url.slice(fragment + 1));
-        if (!headings(text).has(anchor)) {
+        const heading = headings(targetDocument).get(anchor);
+        if (!heading) {
           throw new Error(file + ': missing bundled anchor ' + url);
+        }
+        const offset = heading.position?.start.offset;
+        if (
+          target === 'SKILL.md' &&
+          section &&
+          offset !== undefined &&
+          offset >= section.start &&
+          offset < section.end
+        ) {
+          throw new Error(
+            file + ': consumer link enters ' + contributorHeading + ': ' + url
+          );
         }
       }
     }
