@@ -73,6 +73,8 @@ const MARKDOWN = [
   '/en-GB/v1.md',
   '/en-GB/v1/guide/install.md',
   '/en-GB/wiki.md',
+  '/en-GB/wiki/bay.md',
+  '/en-GB/wiki/log.md',
   '/de-DE.md',
   '/de-DE/guide.md',
   '/de-DE/guide/install.md',
@@ -85,7 +87,9 @@ const MARKDOWN = [
   '/de-DE/news/sonder.md',
   '/de-DE/v1.md',
   '/de-DE/v1/guide/install.md',
-  '/de-DE/wiki.md'
+  '/de-DE/wiki.md',
+  '/de-DE/wiki/bay.md',
+  '/de-DE/wiki/log.md'
 ];
 
 const ENGLISH_FEED = {
@@ -605,7 +609,7 @@ useHead({ meta: [{ key: 'custom-generator', name: 'generator', content: 'Consume
       join(site, 'app/app.config.ts'),
       `import fixture from './fixture-config';
 export default { duxt: { ...fixture.duxt, sources: [
-  ...fixture.duxt.sources, { path: 'wiki', slug: 'wiki', pageType: 'article', history: false }
+  ...fixture.duxt.sources, { path: 'wiki', slug: 'wiki', pageType: 'article', history: false, locales: ['en-GB', 'de-DE'] }
 ] } };
 `
     );
@@ -616,19 +620,23 @@ export default { duxt: { ...fixture.duxt, sources: [
     );
     renameSync(join(site, '.output/public'), exported);
 
-    for (const locale of ['en-GB', 'de-DE']) {
-      const wiki = `/${locale}/wiki`;
-      const category = `${wiki}/category/fieldwork`;
+    for (const [wiki, slug, title, member] of [
+      ['/en-GB/wiki', 'fieldwork', 'Fieldwork', '/en-GB/wiki'],
+      ['/de-DE/wiki', 'fieldwork', 'Fieldwork', '/de-DE/wiki'],
+      ['/en-GB/wiki', 'field-work', 'Field-Work', '/en-GB/wiki/bay'],
+      ['/de-DE/wiki', 'field-work', 'Field Work', '/de-DE/wiki/log']
+    ] as const) {
+      const category = `${wiki}/category/${slug}`;
       assert.ok(isFile(`${wiki}/index.html`), `${wiki} was exported`);
       assert.ok(isFile(`${category}/index.html`), `${category} was exported`);
       const html = readFileSync(join(exported, category, 'index.html'), 'utf8');
       const doc = JSDOM.fragment(html);
-      assert.equal(doc.querySelector('h1')?.textContent?.trim(), 'Fieldwork');
+      assert.equal(doc.querySelector('h1')?.textContent?.trim(), title);
       assert.ok(
         doc.querySelector(
-          `[data-wiki-category] a:is([href="${wiki}"], [href="${wiki}/"])`
+          `[data-wiki-category] a:is([href="${member}"], [href="${member}/"])`
         ),
-        `${category} links back to its member in the reader’s locale`
+        `${category} links back to ${member}`
       );
     }
 

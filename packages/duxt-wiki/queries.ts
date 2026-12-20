@@ -154,6 +154,10 @@ export function wikiIncoming(
   );
 }
 
+export function visibleWikiCategoryNames(pages: WikiPage[]): string[] {
+  return visiblePages(pages).flatMap((page) => page.categories);
+}
+
 function categoryNames(page: WikiPage): string[] {
   return [
     page.title,
