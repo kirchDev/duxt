@@ -1,5 +1,11 @@
 # Changelog
 
+# 0.27.0 (2026-12-20)
+
+## Breaking changes
+
+- **wiki:** adopt the docs reading layout ([865446f](https://github.com/kirchdev/duxt/commit/865446f2ef8670ed4fd155156494090d33f99e48))
+
 ## [v0.21.0](https://github.com/kirchDev/duxt/compare/duxt-wiki@v0.15.0...duxt-wiki@v0.21.0) (2026-12-12)
 
 ### Bug Fixes

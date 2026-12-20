@@ -1,5 +1,20 @@
 # Changelog
 
+# 0.27.0 (2026-12-20)
+
+## Breaking changes
+
+- **wiki:** adopt the docs reading layout ([865446f](https://github.com/kirchdev/duxt/commit/865446f2ef8670ed4fd155156494090d33f99e48))
+
+## Features
+
+- **announcements:** add display variants ([4b96a55](https://github.com/kirchdev/duxt/commit/4b96a55d4e2340df136c8096823910f2c6d4f1b2))
+- **skills:** derive Duxt authoring references ([3099765](https://github.com/kirchdev/duxt/commit/30997653a1b3d6ac0349434188d239416313ed66))
+
+## Bug fixes
+
+- **skills:** verify reference TOC depth in rendered pages ([d1a6f1d](https://github.com/kirchdev/duxt/commit/d1a6f1dae65a3ee599e919921d8a5f8634366f71))
+
 # 0.26.0 (2026-12-19)
 
 ## Breaking changes
