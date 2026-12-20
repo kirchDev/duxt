@@ -96,6 +96,7 @@ async function close(key: string) {
       <div
         v-for="entry in rows"
         :key="entry.key"
+        :data-duxt-announcement="entry.key"
         class="first:rounded-t-[inherit] last:rounded-b-[inherit]"
         :class="
           entry.surface ?? [

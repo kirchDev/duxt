@@ -19,3 +19,10 @@
 [data-slot='dropdown-menu-content'] > .grid > [role='group'] {
   overflow-wrap: anywhere;
 }
+
+/* Hide the demo notice inside the live docs preview, and its strip when the notice is its only row. */
+[data-demo-preview] [data-duxt-announcement='demo-notice'],
+[data-demo-preview]
+  [role='status']:has(> [data-duxt-announcement='demo-notice']:only-child) {
+  display: none;
+}
