@@ -480,7 +480,11 @@ jobs:
   site:
     name: CI / ${{ matrix.name }}
     needs: [plan, build]
-    if: needs.plan.outputs.draft-run == '' && github.event_name == 'pull_request' && (github.base_ref == 'dev' || github.event.pull_request.draft == false)
+    # !cancelled(): a skipped supersede-draft (every PR into main) must not skip this job.
+    if: >-
+      ${{ !cancelled() && needs.plan.result == 'success' && needs.build.result == 'success'
+      && needs.plan.outputs.draft-run == '' && github.event_name == 'pull_request'
+      && (github.base_ref == 'dev' || github.event.pull_request.draft == false) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
