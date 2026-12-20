@@ -826,7 +826,7 @@ async function wikiNavigation(browser: Browser) {
 
 async function navigation(browser: Browser) {
   // Start without the locale cookie set by the German wiki demo.
-  const page = await browser.newPage();
+  const page = await browser.newPage({ locale: 'en-GB' });
   // #222: on a 2,560 px window the landing page stops at 90rem = 1440px
   // although the docs span the window — header, bands and the preview frame
   // alike — and goes to the window's edges only with `duxt.landing.wide`,
@@ -1356,22 +1356,8 @@ async function navigation(browser: Browser) {
   console.log(
     'Sidebar (#239): sections fold as an accordion, one folder open per level below them, the current page lights its segment on the line, and the version sits at the foot.'
   );
-  await page.goto(`${demoOrigin}/`);
-  await hydrated(page);
+  await checkDemoNavigation(page);
   const header = page.locator('header').first();
-  for (const area of [
-    '/docs',
-    '/openapi',
-    '/bruno',
-    '/wiki',
-    '/changelog',
-    '/terraform',
-    '/showcase'
-  ]) {
-    await header.locator(`a[href="${area}"]`).first().waitFor();
-  }
-  await header.getByRole('button', { name: 'Menu', exact: true }).click();
-  await page.getByText('Nested menu', { exact: true }).first().waitFor();
   for (const area of ['/openapi', '/bruno']) {
     await page.goto(demoOrigin + area);
     await hydrated(page);
@@ -2531,5 +2517,219 @@ async function checkSectionRedirects(page: Page, origin: string) {
     documentRequests,
     0,
     'The section link keeps the current document'
+  );
+}
+
+async function checkDemoNavigation(page: Page) {
+  const layouts = [
+    { columns: 4, maxWidth: 960 },
+    { columns: 3, maxWidth: 720 },
+    { columns: 6, maxWidth: 1408 },
+    { columns: 4, maxWidth: 1408 }
+  ];
+  const locales = [
+    ['/', ['Mega columns', 'Mega grid', 'Mega panel', 'Mega images']],
+    ['/de-DE', ['Mega-Spalten', 'Mega-Raster', 'Mega-Panel', 'Mega-Bilder']],
+    [
+      '/es-ES',
+      ['Mega columnas', 'Mega rejilla', 'Mega panel', 'Mega imágenes']
+    ],
+    ['/fr-FR', ['Méga colonnes', 'Méga grille', 'Méga panneau', 'Méga images']],
+    ['/pt-PT', ['Mega colunas', 'Mega grelha', 'Mega painel', 'Mega imagens']]
+  ] as const;
+  const header = page.locator('header').first();
+  const navbar = header.locator('nav');
+  const menu = page.getByRole('menu');
+  const go = async (path: string) => {
+    await page.context().clearCookies();
+    await page.goto(demoOrigin + path, { waitUntil: 'domcontentloaded' });
+    await hydrated(page);
+    await page.evaluate(() => document.fonts.ready);
+  };
+  const checkPanels = async (
+    labels: readonly string[],
+    input: 'pointer' | 'keyboard'
+  ) => {
+    for (const [index, label] of labels.entries()) {
+      const trigger = navbar.getByRole('button', {
+        name: label,
+        exact: true,
+        includeHidden: true
+      });
+      assert.equal(
+        await trigger.count(),
+        1,
+        `${page.url()}: ${label} has a direct header trigger`
+      );
+      if (input === 'keyboard') {
+        await trigger.press('Enter');
+      } else {
+        await trigger.click();
+      }
+
+      assert.equal(await trigger.getAttribute('aria-expanded'), 'true', label);
+      const group = menu.getByRole('group').first();
+      await group.waitFor();
+      const geometry = await group.evaluate(async (element) => {
+        const grid = element.parentElement!;
+        const panel = grid.closest<HTMLElement>('[role="menu"]')!;
+        await Promise.all(
+          panel.getAnimations().map((animation) => animation.finished)
+        );
+        const { left, right, width } = panel.getBoundingClientRect();
+        return {
+          centre: (left + right) / 2,
+          width,
+          viewport: document.documentElement.clientWidth,
+          pageWidth: document.documentElement.scrollWidth,
+          panelOverflow: panel.scrollWidth - panel.clientWidth,
+          columns: getComputedStyle(grid).gridTemplateColumns.split(' ').length
+        };
+      });
+      const { columns, maxWidth } = layouts[index]!;
+      assert.equal(
+        geometry.columns,
+        columns,
+        `${label} renders a ${columns}-column grid`
+      );
+      assert.ok(
+        Math.abs(geometry.width - Math.min(geometry.viewport - 32, maxWidth)) <=
+          1,
+        `${label} panel width (${geometry.width}px)`
+      );
+      assert.ok(
+        Math.abs(geometry.centre - geometry.viewport / 2) <= 1,
+        `${label} panel is centred`
+      );
+      assert.ok(
+        geometry.pageWidth <= geometry.viewport,
+        `${label} does not overflow the page`
+      );
+      assert.equal(geometry.panelOverflow, 0, `${label} fits inside its panel`);
+
+      await page.keyboard.press('Escape');
+      await menu.waitFor({ state: 'hidden' });
+      if (input === 'keyboard') {
+        assert.ok(
+          await trigger.evaluate(
+            (element) => document.activeElement === element
+          ),
+          `${label} restores focus`
+        );
+      }
+    }
+  };
+
+  for (const width of [1024, 1056]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const [path, labels] of locales) {
+      await go(path);
+      const controls = await header
+        .locator('a[href], button')
+        .evaluateAll((elements) =>
+          elements
+            .filter((element) => element.checkVisibility())
+            .map((element) => {
+              const { left, right, top, bottom } =
+                element.getBoundingClientRect();
+              return {
+                name: (
+                  element.getAttribute('aria-label') ??
+                  element.textContent ??
+                  ''
+                ).trim(),
+                left,
+                right,
+                top,
+                bottom
+              };
+            })
+        );
+      for (const [index, control] of controls.entries()) {
+        assert.ok(
+          control.left >= 0 && control.right <= width,
+          `${path} at ${width}px: ${control.name} fits in the header (${control.left}–${control.right})`
+        );
+        for (const other of controls.slice(index + 1)) {
+          assert.ok(
+            control.right <= other.left ||
+              other.right <= control.left ||
+              control.bottom <= other.top ||
+              other.bottom <= control.top,
+            `${path} at ${width}px: ${control.name} (${control.left}–${control.right}) and ${other.name} (${other.left}–${other.right}) do not overlap`
+          );
+        }
+      }
+      await checkPanels(labels, 'pointer');
+    }
+  }
+
+  await page.setViewportSize({ width: 1600, height: 900 });
+  for (const [path, labels] of locales.slice(0, 2)) {
+    await go(path);
+    await checkPanels(labels, 'pointer');
+    await checkPanels(labels, 'keyboard');
+  }
+
+  await go('/');
+  const dropdown = navbar.getByRole('button', { name: 'Menu', exact: true });
+  await dropdown.click();
+  for (const area of [
+    '/docs',
+    '/openapi',
+    '/bruno',
+    '/wiki',
+    '/changelog',
+    '/terraform',
+    '/showcase',
+    '/docs/images',
+    '/docs/diagrams'
+  ]) {
+    await menu.locator(`a[href="${area}"][role="menuitem"]`).waitFor();
+  }
+  for (const name of ['Nested menu', 'API', 'Examples']) {
+    await page.getByRole('menuitem', { name, exact: true }).press('ArrowRight');
+  }
+  await page
+    .getByRole('menuitem', { name: 'Echo consignment', exact: true })
+    .click();
+  await page.waitForURL(`${demoOrigin}/openapi/demo/echoconsignment`);
+
+  await go('/');
+  await dropdown.click();
+  await menu.getByRole('menuitem', { name: 'Images', exact: true }).click();
+  await page.waitForURL(`${demoOrigin}/docs/images`);
+
+  await page.setViewportSize({ width: 412, height: 900 });
+  await go('/');
+  await header
+    .getByRole('button', { name: 'Open navigation', exact: true })
+    .click();
+  const sheet = page.getByRole('dialog');
+  const back = sheet.getByRole('button', { name: 'Back', exact: true });
+  for (const [index, label] of locales[0][1].entries()) {
+    const trigger = sheet.getByRole('button', {
+      name: label,
+      exact: true,
+      includeHidden: true
+    });
+    await trigger.click();
+    await sheet.locator('a[href="/openapi"]').first().waitFor();
+    if (index !== 1) {
+      await sheet.getByText('API', { exact: true }).waitFor();
+    }
+    await back.click();
+    await back.waitFor({ state: 'hidden' });
+    assert.ok(
+      await trigger.evaluate((element) => document.activeElement === element),
+      `${label} restores focus in the mobile sheet`
+    );
+  }
+  await page.keyboard.press('Escape');
+  await sheet.waitFor({ state: 'hidden' });
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  console.log(
+    'Demo navigation (#567): all four mega menus open from the header and mobile sheet; desktop panels fit in five locales, and Menu keeps its links and nested submenu.'
   );
 }
