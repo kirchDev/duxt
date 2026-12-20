@@ -111,7 +111,7 @@ it('cancels only draft verification for the same merge revision before fresh che
     group: 'ci-${{ github.event.pull_request.number }}-draft-${{ github.sha }}',
     'cancel-in-progress': true
   });
-  for (const job of [jobs.independent, jobs.build]) {
+  for (const job of [jobs.independent, jobs.build, jobs.starter]) {
     expect(job.needs).toContain('supersede-draft');
     expect(job.if).toContain("needs.supersede-draft.result == 'success'");
   }
@@ -136,17 +136,19 @@ it('requires current verification or a proven draft run at the gate', () => {
           GITHUB_STEP_SUMMARY: summary,
           PLAN_RESULT: 'success',
           SECURITY_RESULT: 'success',
-          FRESH_RESULTS: 'success success success',
+          FRESH_RESULTS: 'success success success success',
           DRAFT_RUN: '',
           ...env
         },
         encoding: 'utf8'
       });
     expect(gate({}).status).toBe(0);
-    expect(gate({ FRESH_RESULTS: 'success skipped success' }).status).toBe(1);
+    expect(
+      gate({ FRESH_RESULTS: 'success success success skipped' }).status
+    ).toBe(1);
     const reuse = {
       DRAFT_RUN: '123',
-      FRESH_RESULTS: 'skipped skipped skipped'
+      FRESH_RESULTS: 'skipped skipped skipped skipped'
     };
     expect(gate(reuse).status).toBe(0);
     expect(readFileSync(summary, 'utf8')).toContain('/actions/runs/123');
