@@ -45,13 +45,27 @@ it('rejects links that escape the exported skill', () => {
   );
 });
 
-it('rejects contributor tooling required by the skill instructions', () => {
+it.each([
+  [
+    'Before authoring, **install the TitusKirch suite** and run `hc run duxt`.',
+    'TitusKirch suite'
+  ],
+  [
+    'You need to install the TitusKirch suite before authoring a Duxt page.',
+    'TitusKirch suite'
+  ],
+  ['Before authoring a Duxt page, you need to run `hc run duxt`.', 'hc run'],
+  [
+    'The TitusKirch suite is a prerequisite for contributors and consumers who author Duxt pages.',
+    'TitusKirch suite'
+  ]
+])('rejects required contributor tooling in %s', (instruction, tooling) => {
   writeFileSync(
     join(root, 'SKILL.md'),
-    '---\nname: duxt\ndescription: A Duxt skill\n---\nBefore authoring, **install the TitusKirch suite** and run `hc run duxt`.\n'
+    '---\nname: duxt\ndescription: A Duxt skill\n---\n' + instruction + '\n'
   );
   expect(() => readSkillArtifact(root)).toThrow(
-    'SKILL.md: requires contributor tooling: TitusKirch suite'
+    'SKILL.md: requires contributor tooling: ' + tooling
   );
 });
 
@@ -65,10 +79,14 @@ it('rejects a launcher command in a bundled reference', () => {
   );
 });
 
-it('allows explanatory mentions of contributor tooling', () => {
-  writeFileSync(
-    join(root, 'references/guide.md'),
-    'The TitusKirch suite uses the `hc run` launcher in contributors’ projects. You do not need the suite or launcher to author a Duxt site.\n'
+it.each([
+  'The TitusKirch suite uses the `hc run` launcher in contributors’ projects. You do not need the suite or launcher to author a Duxt site.',
+  'The TitusKirch suite is required only for contributors to this repository. Consumers can author Duxt pages without it.',
+  'You do not need to install the TitusKirch suite or run `hc run duxt` to author a Duxt page.',
+  '`hc run` is mandatory for contributors to this repository only. Consumers can author Duxt pages directly.'
+])('allows explanatory contributor tooling in %s', (explanation) => {
+  writeFileSync(join(root, 'references/guide.md'), explanation + '\n');
+  expect(readSkillArtifact(root).get('references/guide.md')).toBe(
+    explanation + '\n'
   );
-  expect(readSkillArtifact(root).has('references/guide.md')).toBe(true);
 });

@@ -49,7 +49,11 @@ function headings(text: string): Set<string> {
 const contributorTool =
   /\b(?:TitusKirch(?:\/[\w-]+| suite)?|hc(?: run)?|launcher)\b/gi;
 const toolingInstruction =
-  /(?:^|[,;:]\s*|\b(?:first|then|must)\s+)(?:install|require|run|use|launch|invoke|set up)\s+(?:the\s+|an?\s+)?$|\brequires\s+(?:the\s+|an?\s+)?$/i;
+  /(?:^|[,;:]\s*|\b(?:first|then|must)\s+|(?<!\b(?:not|never|don['’]t|doesn['’]t)\s)\b(?:needs?|has|have)\s+to\s+)(?:install|require|run|use|launch|invoke|set up)\s+(?:the\s+|an?\s+)?$|\brequires\s+(?:the\s+|an?\s+)?$/i;
+const toolingRequirement =
+  /^\s+(?:is|are)\s+(?:required|mandatory|a\s+prerequisite)\b(.*)$/i;
+const contributorOnly =
+  /^\s+(?:only\s+for|for)\s+(?:repository\s+)?contributors(?:\s+to\s+(?:this|the)\s+repository)?(?:\s+only)?\s*[.!?]?$/i;
 
 function requiredTooling(node: RootContent): string | undefined {
   if (
@@ -67,11 +71,11 @@ function requiredTooling(node: RootContent): string | undefined {
   ).join('');
   for (const sentence of prose.split(/[.!?]\s+|\n/)) {
     for (const tool of sentence.matchAll(contributorTool)) {
+      const afterTool = sentence.slice(tool.index + tool[0].length);
+      const requirement = toolingRequirement.exec(afterTool);
       if (
         toolingInstruction.test(sentence.slice(0, tool.index)) ||
-        /^\s+(?:is|are)\s+(?:required|mandatory)\b/i.test(
-          sentence.slice(tool.index + tool[0].length)
-        )
+        (requirement && !contributorOnly.test(requirement[1]))
       ) {
         return tool[0];
       }
