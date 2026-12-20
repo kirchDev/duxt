@@ -273,6 +273,8 @@ A site or companion layer can register its own landing components.
 
 <!-- END GENERATED DUXT REFERENCE -->
 
+A showcase demo with `type: 'operation'` requires the API Reference companion layer’s `DuxtOperationDemo` renderer or an `operation` slot supplied by the site.
+
 ## Edit the active home page
 
 Resolve the host, app and locale for the requested home page. Keep the existing division of routes. If Vue owns the route, read the override and edit the template or the inputs it uses. If Markdown owns it, preserve its metadata and edit the component supplying the visible element. If the configured home supplies it, edit its app config.
