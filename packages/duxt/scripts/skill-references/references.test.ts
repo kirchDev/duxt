@@ -242,6 +242,39 @@ test('freshness detects changes to page controls and redirect rules', async (t) 
   ]);
 });
 
+test('freshness rejects a page outline binding that caps headings at h3', async (t) => {
+  const { root, reference, editSource } = fixture((fn) => t.after(fn));
+  await writeReferences(root);
+  const pages = reference('pages');
+  assert.match(pages, /Accepted `toc\.maxDepth` values: .* `6`\./);
+
+  editSource(
+    'app/components/DuxtDocsPage.vue',
+    'authoredToc(page.value?.body, controls.value.tocMaxDepth)',
+    'authoredToc(page.value?.body, Math.min(3, controls.value.tocMaxDepth))'
+  );
+  await assert.rejects(
+    () => checkReferences(root),
+    /DuxtDocsPage\.vue:.*changed outline rule/
+  );
+  assert.equal(reference('pages'), pages);
+});
+
+test('freshness rejects a cap inside the authored outline builder', async (t) => {
+  const { root, editSource } = fixture((fn) => t.after(fn));
+  await writeReferences(root);
+
+  editSource(
+    'app/utils/generated-toc.ts',
+    'return duxtTocLinks(headings, maximumDepth);',
+    'return duxtTocLinks(headings, Math.min(3, maximumDepth));'
+  );
+  await assert.rejects(
+    () => checkReferences(root),
+    /generated-toc\.ts:.*toc\.maxDepth 4/
+  );
+});
+
 test('freshness reports every affected file and preserves maintained guidance', async (t) => {
   const { root, output, reference } = fixture((fn) => t.after(fn));
   await writeReferences(root);

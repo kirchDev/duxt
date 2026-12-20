@@ -1,5 +1,7 @@
 import { join } from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 import { createJiti } from 'jiti';
+import type { DuxtGeneratedTocLink } from '../../app/utils/generated-toc.ts';
 import {
   code,
   declarations,
@@ -144,6 +146,33 @@ async function pageControlExample(
         maxDepth
     )
   );
+  const outlineFile = join(layer, 'app/utils/generated-toc.ts');
+  const { authoredToc } = await loader.import<{
+    authoredToc(body: unknown, maximumDepth: number): DuxtGeneratedTocLink[];
+  }>(outlineFile);
+  const headings = [2, 3, 4, 5, 6].map((depth) => ({
+    id: 'h' + depth,
+    text: 'Heading ' + depth,
+    depth
+  }));
+  // Model the stored h3 TOC so higher limits exercise recovery from the AST.
+  const body = {
+    toc: { depth: 2, searchDepth: 2, links: headings.slice(0, 2) },
+    value: headings.map(({ id, text }) => [id, { id }, text])
+  };
+  const ids = (links: DuxtGeneratedTocLink[]): string[] =>
+    links.flatMap(({ id, children }) => [id, ...ids(children ?? [])]);
+  for (const maximumDepth of headingLevels) {
+    const actual = ids(authoredToc(body, maximumDepth));
+    const expected = headings
+      .filter(({ depth }) => depth <= maximumDepth)
+      .map(({ id }) => id);
+    if (!isDeepStrictEqual(actual, expected)) {
+      throw new Error(
+        `${outlineFile}: toc.maxDepth ${maximumDepth} produces [${actual}] instead of [${expected}]`
+      );
+    }
+  }
   return [
     `The default TOC is ${defaults.toc ? 'visible' : 'hidden'} through ${code('h' + defaults.tocMaxDepth)}. With ${code('duxt.toc.enabled: false')} and ${code('duxt.breadcrumb: false')}, omitting both fields gives ${code('toc: ' + inherited.toc)} and ${code('breadcrumb: ' + inherited.breadcrumb)}. Setting both fields to ${code('true')} gives ${code('toc: ' + enabled.toc)} and ${code('breadcrumb: ' + enabled.breadcrumb)}.`,
     `Accepted ${code('toc.maxDepth')} values: ${headingLevels.map((level) => code(String(level))).join(', ') || 'none'}. In the same example, ${code('toc: { maxDepth: 6 }')} gives ${code('toc: ' + deeper.toc)} and a depth of ${code('h' + deeper.tocMaxDepth)}. ${code('search: false')} on ${code('/install')} ${searchable ? 'includes the page in' : 'excludes the page from'} Duxt discovery.`

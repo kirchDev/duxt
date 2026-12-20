@@ -399,8 +399,9 @@ function requireInitializer(
 export function verifyPageControlBindings(layer: string) {
   const file = join(layer, 'app/components/DuxtDocsPage.vue');
   const script = parse(readFileSync(file, 'utf8')).descriptor.scriptSetup;
+  const module = source(file, script?.content);
   requireInitializer(
-    source(file, script?.content),
+    module,
     'controls',
     `computed(() =>
       duxtPageControls(page.value, {
@@ -414,6 +415,13 @@ export function verifyPageControlBindings(layer: string) {
         tocMaxDepth: duxt.toc?.depth
       })
     )`
+  );
+  requireInitializer(
+    module,
+    'outline',
+    `computed(() => controls.value.toc
+      ? authoredToc(page.value?.body, controls.value.tocMaxDepth)
+      : [])`
   );
 }
 
