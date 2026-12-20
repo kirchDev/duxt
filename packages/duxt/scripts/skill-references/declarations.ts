@@ -150,7 +150,7 @@ interface Component {
   props: Field[];
   slots: string[];
   relatedTypes: string[];
-  terminal?: { stepType: string; notes: string[] };
+  terminal?: { inputTypes: string[]; notes: string[] };
 }
 
 // These files provide the renderer for ordinary Markdown or for Duxt's own
@@ -190,7 +190,7 @@ function terminalInput(
   if (!ts.isTypeReferenceNode(step) || !ts.isIdentifier(step.typeName)) {
     throw new Error(module.fileName + ': unsupported terminal step type');
   }
-  steps.type = step.typeName.text + '[]';
+  steps.type = printed(input);
 
   const notes = (propType?.members ?? []).flatMap((prop) =>
     ts
@@ -202,7 +202,10 @@ function terminalInput(
           : []
       )
   );
-  return { stepType: step.typeName.text, notes };
+  return {
+    inputTypes: [input.elementType.typeName.getText(), step.typeName.text],
+    notes
+  };
 }
 
 function inspectComponent(

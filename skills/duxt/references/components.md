@@ -32,7 +32,7 @@ These core MDC names can be used in Markdown. Use a block such as `::callout` fo
 | `steps` | — | `default` |
 | `tab` | `label` `string`, `icon` `string` | `default` |
 | `tab-group` | `sync` `string` | `default` |
-| `terminal` | `title` `string`, `steps` `DuxtTerminalStep[]`, `cast` `string`, `speed` `number \| string`, `maxPause` `number \| string`, `loop` `boolean` = `false`, `height` `string` | — |
+| `terminal` | `title` `string`, `steps` `DuxtResolved<DuxtTerminalStep>[]`, `cast` `string`, `speed` `number \| string`, `maxPause` `number \| string`, `loop` `boolean` = `false`, `height` `string` | — |
 | `unknown` | — | `default` |
 | `vimeo` | `id` (required) `string \| number`, `title` `string` = `'Vimeo'`, `start` `string \| number` = `undefined`, `poster` `string` = `undefined`, `hash` `string` = `undefined` | — |
 | `yes` | — | `default` |
@@ -42,11 +42,23 @@ These core MDC names can be used in Markdown. Use a block such as `::callout` fo
 
 ### Terminal input
 
+Use literal strings for text in Markdown terminal steps.
+
 `title` — Required with `cast`: the recording's name for a screen reader.
 
 `height` — Any CSS length. Defaults to the session's own height; `24rem` for a recording.
 
 ```ts
+type DuxtResolved<T> = unknown extends T ? T : [
+    NonNullable<T>,
+    DuxtText
+] extends [
+    DuxtText,
+    NonNullable<T>
+] ? undefined extends T ? string | undefined : string : T extends (...args: never[]) => unknown ? T : T extends object ? {
+    readonly [K in keyof T]: DuxtResolved<T[K]>;
+} : T;
+
 type DuxtTerminalStep = {
     delay?: number;
 } & ({

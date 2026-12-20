@@ -157,7 +157,15 @@ test('terminal and showcase references include the inputs needed to author them'
   const { root, reference, editSource } = fixture((fn) => t.after(fn));
   await writeReferences(root);
   const component = reference('components');
-  assert.match(component, /\x60steps\x60 \x60DuxtTerminalStep\[\]\x60/);
+  assert.match(
+    component,
+    /\x60steps\x60 \x60DuxtResolved<DuxtTerminalStep>\[\]\x60/
+  );
+  assert.match(component, /type DuxtResolved<T> =/);
+  assert.match(
+    component,
+    /Use literal strings for text in Markdown terminal steps/
+  );
   assert.match(component, /\x60title\x60 — Required with \x60cast\x60/);
   assert.match(component, /type DuxtTerminalStep =.*?multiselect:/s);
   const landing = reference('landing');

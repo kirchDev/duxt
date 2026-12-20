@@ -329,8 +329,9 @@ export async function renderReferences(root: string) {
       ...(terminal
         ? [
             '### Terminal input',
+            'Use literal strings for text in Markdown terminal steps.',
             ...terminal.notes,
-            shapes(source, [terminal.stepType], true)
+            shapes(source, terminal.inputTypes, true)
           ]
         : []),
       'Use an ordered list inside `steps`, fenced code blocks inside `code-group`, `tab` children inside `tab-group` and `accordion-item` children inside `accordion`. Use a `mermaid` fence or put the diagram in the `mermaid` component. Use `:partial{name="install"}` to include an `install.md` partial, with locale fallback.',
