@@ -109,6 +109,7 @@ try {
       async () => {
         await Promise.all([
           checkDemoPayloads(),
+          checkDemoNotice(activeBrowser),
           checkPostHog(activeBrowser, origin),
           checkConsent(activeBrowser, origin),
           checkShortcutOverlay(activeBrowser, origin),
@@ -207,6 +208,58 @@ async function checkLandingShowcase(browser: Browser) {
     );
   } finally {
     await page.close();
+  }
+}
+
+async function checkDemoNotice(browser: Browser) {
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 }
+  });
+  try {
+    const page = await context.newPage();
+    const noticeText = 'Das ist die duxt-Demo mit erfundenen Inhalten.';
+    const expectNotice = async (target: Page) => {
+      const notice = target.getByRole('status').filter({ hasText: noticeText });
+      await notice.waitFor();
+      assert.equal(await notice.count(), 1);
+      assert.equal(
+        await notice
+          .getByRole('link', { name: 'duxt.app besuchen' })
+          .getAttribute('href'),
+        'https://duxt.app'
+      );
+      assert.equal(await notice.getByRole('button').count(), 0);
+    };
+
+    await page.goto(`${demoOrigin}/de-DE`);
+    await hydrated(page);
+    await expectNotice(page);
+    const preview = page.locator(
+      '[aria-labelledby="duxt-demo"] [data-duxt-window]'
+    );
+    await preview.scrollIntoViewIfNeeded();
+    const frame = await (
+      await preview.locator('iframe').elementHandle()
+    ).contentFrame();
+    assert.ok(frame, 'The demo docs iframe loads');
+    await frame.waitForURL(
+      (url) =>
+        url.origin === demoOrigin && /^\/de-DE\/docs(?:\/|$)/.test(url.pathname)
+    );
+    await hydrated(frame);
+    await frame.locator('main h1').waitFor();
+    assert.equal(
+      await frame.getByRole('status').filter({ hasText: noticeText }).count(),
+      0,
+      'The hydrated demo preview does not show the demo notice'
+    );
+
+    const standalone = await context.newPage();
+    await standalone.goto(frame.url());
+    await hydrated(standalone);
+    await expectNotice(standalone);
+  } finally {
+    await context.close();
   }
 }
 
