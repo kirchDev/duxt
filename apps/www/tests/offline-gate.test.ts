@@ -45,13 +45,6 @@ it('skips unrelated tasks with reasons for a policy-only change', () => {
   );
 });
 
-it('checks a changed shipped skill without building the documentation site offline', () => {
-  const paths = ['skills/duxt/examples/new-page.md'];
-  expect(offlineGatePlan(paths).run).toEqual(['check:skill']);
-  expect(ciGatePlan(paths)['check:skill']).toBe(true);
-  expect(ciGatePlan(paths)['build:app']).toBe(false);
-});
-
 it('selects only the affected tasks for a change to an unrelated workflow', () => {
   const plan = ciGatePlan(['.github/workflows/release.yml']);
   expect(Object.keys(plan).toSorted()).toEqual(chained.toSorted());
@@ -179,11 +172,18 @@ it.each([
   expect(offlineGatePlan([path]).run).toEqual(['format']);
 });
 
-it('skips formatting for Duxt skill Markdown containing MDC', () => {
-  expect(offlineGatePlan(['skills/duxt/references/components.md']).run).toEqual(
-    []
-  );
-});
+it.each([
+  'skills/duxt/examples/new-page.md',
+  'skills/duxt/references/components.md'
+])(
+  'checks shipped skill Markdown without formatting or building the site (%s)',
+  (path) => {
+    const paths = [path];
+    expect(offlineGatePlan(paths).run).toEqual(['check:skill']);
+    expect(ciGatePlan(paths)['check:skill']).toBe(true);
+    expect(ciGatePlan(paths)['build:app']).toBe(false);
+  }
+);
 
 function gitFixture(root: string) {
   const env = {
