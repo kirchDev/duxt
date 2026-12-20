@@ -1,0 +1,153 @@
+import { expect, it } from 'vitest';
+import { findDraftVerification } from '../../../scripts/ci-draft.ts';
+
+const candidate = {
+  repository: 91,
+  pull: 23,
+  head: 'head',
+  base: 'base',
+  merge: 'merge',
+  fingerprint: 'inputs'
+};
+const plan = { lint: true, 'check:security': true, 'build:app': false };
+const pull = {
+  number: 23,
+  base: { ref: 'dev', sha: 'base', repo: { id: 91 } },
+  head: { sha: 'head', repo: { id: 91 } },
+  state: 'open',
+  draft: false,
+  merge_commit_sha: 'merge'
+};
+const run = {
+  id: 123,
+  display_title: 'Dev draft CI #23 at merge',
+  event: 'pull_request',
+  path: '.github/workflows/ci.yml',
+  head_sha: 'head',
+  repository: { id: 91 },
+  head_repository: { id: 91 },
+  pull_requests: [pull],
+  run_attempt: 1,
+  status: 'completed',
+  conclusion: 'success'
+};
+const jobs = ['CI / Plan', 'CI / Static', 'CI / Security', 'CI / Gate'].map(
+  (name) => ({
+    name,
+    status: 'completed',
+    conclusion: 'success',
+    steps: [{ name: 'Draft verification inputs inputs', conclusion: 'success' }]
+  })
+);
+
+function check({
+  prior = run,
+  current = pull,
+  priorJobs = jobs,
+  selected = plan,
+  waits = 0,
+  readable = true
+} = {}) {
+  let ticks = 0;
+  const paths: string[] = [];
+  const result = findDraftVerification(
+    candidate,
+    selected,
+    async (path) => {
+      paths.push(path);
+      if (!readable) throw new Error('API unavailable');
+      if (path === 'pulls/23') return current;
+      if (path.startsWith('actions/workflows/ci.yml/runs?')) {
+        return {
+          workflow_runs: prior.id
+            ? [waits ? { ...prior, status: 'in_progress' } : prior]
+            : []
+        };
+      }
+      if (path === 'actions/runs/123') {
+        return ticks < waits ? { ...prior, status: 'in_progress' } : prior;
+      }
+      if (path === 'actions/runs/123/attempts/1/jobs?per_page=100') {
+        return { total_count: priorJobs.length, jobs: priorJobs };
+      }
+      throw new Error(`Unexpected API request ${path}`);
+    },
+    async () => ++ticks <= 2
+  );
+  return { result, paths, ticks: () => ticks };
+}
+
+it('reuses completed verification from the same merge revision and selected plan', async () => {
+  await expect(check().result).resolves.toBe(123);
+});
+
+it('waits for matching draft verification to finish within the wait budget', async () => {
+  const pending = check({ waits: 2 });
+  await expect(pending.result).resolves.toBe(123);
+  expect(pending.ticks()).toBe(2);
+  const expired = check({ waits: 4 });
+  await expect(expired.result).resolves.toBeUndefined();
+  expect(expired.paths).not.toContain(
+    'actions/runs/123/attempts/1/jobs?per_page=100'
+  );
+});
+
+it.each([
+  ['first ready run', { prior: { ...run, id: 0 } }],
+  ['another repository', { prior: { ...run, repository: { id: 92 } } }],
+  [
+    'another PR',
+    { prior: { ...run, pull_requests: [{ ...pull, number: 24 }] } }
+  ],
+  ['another run attempt', { prior: { ...run, run_attempt: 2 } }],
+  ['new head', { prior: { ...run, head_sha: 'new-head' } }],
+  [
+    'changed base',
+    { current: { ...pull, base: { ...pull.base, sha: 'new-base' } } }
+  ],
+  [
+    'changed merge revision',
+    { current: { ...pull, merge_commit_sha: 'new-merge' } }
+  ],
+  [
+    'main or promotion PR',
+    { current: { ...pull, base: { ...pull.base, ref: 'main' } } }
+  ],
+  ['direct push', { prior: { ...run, event: 'push' } }],
+  [
+    'readied PR prior run',
+    { prior: { ...run, display_title: 'CI | Ordinary PR' } }
+  ],
+  ['failed draft run', { prior: { ...run, conclusion: 'failure' } }],
+  ['cancelled draft run', { prior: { ...run, conclusion: 'cancelled' } }],
+  [
+    'skipped Gate',
+    {
+      priorJobs: jobs.map((job) =>
+        job.name === 'CI / Gate' ? { ...job, conclusion: 'skipped' } : job
+      )
+    }
+  ],
+  [
+    'missing Security job',
+    { priorJobs: jobs.filter(({ name }) => name !== 'CI / Security') }
+  ],
+  [
+    'different plan, workflow or tree fingerprint',
+    {
+      priorJobs: jobs.map((job) => ({
+        ...job,
+        steps: [
+          { name: 'Draft verification inputs other', conclusion: 'success' }
+        ]
+      }))
+    }
+  ],
+  ['unreadable evidence', { readable: false }],
+  [
+    'selected check with mutable sources',
+    { selected: { ...plan, 'build:app': true } }
+  ]
+] as const)('uses fresh verification for %s', async (_label, options) => {
+  await expect(check(options).result).resolves.toBeUndefined();
+});

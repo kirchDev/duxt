@@ -9,6 +9,11 @@
 # one is missing, doubled or unknown. That test runs here, so a check added to
 # package.json alone turns the pull request red instead of being skipped.
 name: CI
+run-name: >-
+  ${{ github.event_name == 'pull_request' && github.base_ref == 'dev' && github.event.pull_request.draft
+      && format('Dev draft CI #{0} at {1}', github.event.pull_request.number, github.sha)
+      || (github.base_ref == 'dev' && format('CI | {0}', github.event.pull_request.title))
+      || github.event.pull_request.title || github.event.head_commit.message }}
 
 on:
   push:
@@ -26,7 +31,11 @@ on:
 # run on every pull request, including a README-only one.
 
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
+  # Readiness may need the draft run to finish before it can verify its results.
+  group: >-
+    ci-${{ github.event.pull_request.number || github.ref }}${{
+      github.base_ref == 'dev' && github.event.action == 'ready_for_review'
+      && vars.DUXT_REUSE_DRAFT_CI != 'false' && '-ready' || '' }}
   cancel-in-progress: true
 
 permissions:
@@ -47,8 +56,13 @@ jobs:
     if: github.event_name == 'pull_request' && (github.base_ref == 'dev' || github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
     outputs:
       selected: ${{ steps.plan.outputs.selected }}
+      draft-run: ${{ steps.reuse.outputs.run }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -66,18 +80,62 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: |
           node packages/duxt/scripts/check-deploy-release.ts "$BASE_SHA" "$HEAD_SHA"
           plan=$(node scripts/ci-plan.ts "$BASE_REF" "$BASE_SHA" "$HEAD_SHA")
           plan=$(jq -ce 'select(type == "object" and all(.[]; type == "boolean") and .["check:security"])' <<< "$plan")
           echo "Selected checks: $(jq -r '[to_entries[] | select(.value).key] | join(", ")' <<< "$plan")"
           echo "selected=$plan" >> "$GITHUB_OUTPUT"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          fingerprint=$(printf '%s\n' "$GITHUB_SHA" "$WORKFLOW_SHA" "$(git rev-parse 'HEAD^{tree}')" "$plan" | sha256sum)
+          echo "fingerprint=${fingerprint%% *}" >> "$GITHUB_OUTPUT"
+
+      # GitHub records this step name for the exact run attempt.
+      - name: Draft verification inputs ${{ steps.plan.outputs.fingerprint }}
+        if: github.base_ref == 'dev' && github.event.pull_request.draft
+        run: 'true'
+
+      - name: Look for completed draft verification
+        id: reuse
+        if: github.base_ref == 'dev' && github.event.action == 'ready_for_review' && vars.DUXT_REUSE_DRAFT_CI != 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAN: ${{ steps.plan.outputs.selected }}
+          FINGERPRINT: ${{ steps.plan.outputs.fingerprint }}
+        run: node scripts/ci-draft.ts
+
+  security:
+    name: CI / Security
+    needs: plan
+    if: github.event_name == 'pull_request' && (github.base_ref == 'dev' || github.event.pull_request.draft == false)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      tasks: check:security
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run the registry audit
+        run: bash scripts/ci-tasks.sh "$tasks"
 
   # What needs no built site.
   independent:
     name: CI / ${{ matrix.name }}
     needs: plan
-    if: github.event_name == 'pull_request' && (github.base_ref == 'dev' || github.event.pull_request.draft == false)
+    if: needs.plan.outputs.draft-run == '' && github.event_name == 'pull_request' && (github.base_ref == 'dev' || github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -88,8 +146,6 @@ jobs:
             tasks: lint format typecheck check:policy check:previews
           - name: App types
             tasks: typecheck:app
-          - name: Security
-            tasks: check:security
           - name: Test (workspace)
             tasks: test
             part: workspace
@@ -261,7 +317,7 @@ jobs:
            fromJSON(needs.plan.outputs.selected)['check:infobox']) &&
           '["www","demo","pack"]' || '["www","demo"]') }}
     needs: plan
-    if: ${{ !cancelled() && (github.event_name == 'push' || needs.plan.result == 'success') }}
+    if: ${{ !cancelled() && (github.event_name == 'push' || (needs.plan.result == 'success' && needs.plan.outputs.draft-run == '')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -392,7 +448,7 @@ jobs:
   site:
     name: CI / ${{ matrix.name }}
     needs: [plan, build]
-    if: github.event_name == 'pull_request' && (github.base_ref == 'dev' || github.event.pull_request.draft == false)
+    if: needs.plan.outputs.draft-run == '' && github.event_name == 'pull_request' && (github.base_ref == 'dev' || github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -520,30 +576,41 @@ jobs:
   # ruleset. Dev drafts run CI so review can read results on the draft head.
   gate:
     name: CI / Gate
-    needs: [plan, independent, build, site]
+    needs: [plan, security, independent, build, site]
     if: ${{ !cancelled() && github.event_name == 'pull_request' && (github.base_ref == 'dev' || github.event.pull_request.draft == false) }}
     runs-on: ubuntu-latest
     permissions: {}
     steps:
-      - name: Every job must have succeeded
+      - name: Require successful verification
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          PLAN_RESULT: ${{ needs.plan.result }}
+          SECURITY_RESULT: ${{ needs.security.result }}
+          FRESH_RESULTS: ${{ needs.independent.result }} ${{ needs.build.result }} ${{ needs.site.result }}
+          DRAFT_RUN: ${{ needs.plan.outputs.draft-run }}
         run: |
-          echo "Job results: $RESULTS"
-          [ "$RESULTS" = 'success success success success' ] || {
-            echo '::error::A check failed or did not run.'
+          test "$PLAN_RESULT $SECURITY_RESULT" = 'success success' || {
+            echo '::error::Planning or the registry audit did not succeed.'
             exit 1
           }
+          if [[ -z "$DRAFT_RUN" ]]; then
+            test "$FRESH_RESULTS" = 'success success success' || {
+              echo '::error::A check failed or did not run.'
+              exit 1
+            }
+          else
+            [[ "$DRAFT_RUN" =~ ^[1-9][0-9]*$ ]]
+            echo "Reused [successful draft verification]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$DRAFT_RUN) for this merge revision." >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: fromJSON(needs.plan.outputs.selected)['check:deploy-determinism'] || fromJSON(needs.plan.outputs.selected)['check:consumer']
+        if: fromJSON(needs.plan.outputs.selected || '{}')['check:deploy-determinism'] || fromJSON(needs.plan.outputs.selected || '{}')['check:consumer']
         with:
           pattern: ci-compare-*
           merge-multiple: true
           path: ${{ runner.temp }}/compare
 
       - name: Compare both complete Workers builds
-        if: fromJSON(needs.plan.outputs.selected)['check:deploy-determinism']
+        if: fromJSON(needs.plan.outputs.selected || '{}')['check:deploy-determinism']
         working-directory: ${{ runner.temp }}/compare
         run: |
           test -s first.txt
@@ -551,7 +618,7 @@ jobs:
           wc -l first.txt
 
       - name: Compare ordinary Nuxt with one and two prerender shards
-        if: fromJSON(needs.plan.outputs.selected)['check:consumer']
+        if: fromJSON(needs.plan.outputs.selected || '{}')['check:consumer']
         working-directory: ${{ runner.temp }}/compare
         run: |
           test -s seeded.txt

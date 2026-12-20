@@ -93,14 +93,45 @@ it('requires non-empty matching outputs from every comparison job', () => {
   expect(gate).toContain('diff -u seeded.txt double.txt');
 });
 
-it('makes the gate wait for every other CI job', () => {
+it('requires current verification or a proven draft run at the gate', () => {
   const { jobs } = parse(read('.github/workflows/ci.yml')) as {
     jobs: { gate: { needs: string[]; steps: { run: string }[] } };
   };
   const { needs, steps } = jobs.gate;
   expect([...needs, 'gate'].toSorted()).toEqual(Object.keys(jobs).toSorted());
-  // The gate compares against one `success` per job it waits for.
-  expect(steps[0]?.run).toContain(`'${needs.map(() => 'success').join(' ')}'`);
+
+  const root = mkdtempSync(join(tmpdir(), 'duxt-ci-gate-'));
+  try {
+    const summary = join(root, 'summary');
+    const gate = (env: Record<string, string>) =>
+      spawnSync('bash', ['-e', '-o', 'pipefail', '-c', steps[0]!.run], {
+        env: {
+          ...process.env,
+          GITHUB_SERVER_URL: 'https://github.com',
+          GITHUB_REPOSITORY: 'kirchDev/duxt',
+          GITHUB_STEP_SUMMARY: summary,
+          PLAN_RESULT: 'success',
+          SECURITY_RESULT: 'success',
+          FRESH_RESULTS: 'success success success',
+          DRAFT_RUN: '',
+          ...env
+        },
+        encoding: 'utf8'
+      });
+    expect(gate({}).status).toBe(0);
+    expect(gate({ FRESH_RESULTS: 'success skipped success' }).status).toBe(1);
+    const reuse = {
+      DRAFT_RUN: '123',
+      FRESH_RESULTS: 'skipped skipped skipped'
+    };
+    expect(gate(reuse).status).toBe(0);
+    expect(readFileSync(summary, 'utf8')).toContain('/actions/runs/123');
+    expect(gate({ ...reuse, SECURITY_RESULT: 'skipped' }).status).toBe(1);
+    expect(gate({ ...reuse, PLAN_RESULT: 'failure' }).status).toBe(1);
+    expect(gate({ ...reuse, DRAFT_RUN: 'garbage' }).status).toBe(1);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 it('passes only selected tasks from an independent matrix row and rejects a missing task flag', () => {
