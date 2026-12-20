@@ -159,7 +159,7 @@ const siteChecks = {
   ],
   'check:keyboard': [siteScript('check-keyboard'), browser, wikiFixture],
   'check:overflow': [
-    siteScript('check-overflow', 'math-fixture'),
+    siteScript('check-overflow', 'demo-sidebar', 'math-fixture'),
     browser,
     wikiFixture,
     infoboxFixture,

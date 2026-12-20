@@ -40,6 +40,19 @@ const column = computed(
 );
 provide(duxtSidebarHeadKey, column);
 
+const duxt = useDuxtConfig();
+const { sources, switchable } = useDuxtVersion();
+const showVersion = computed(
+  () => Boolean(source.value?.version) && switchable.value
+);
+const reserveVersion = computed(() =>
+  sources.value.some(
+    (entry) =>
+      (entry.version || duxt.versions?.length) &&
+      versionChoices(sources.value, entry, duxt.versions).length > 1
+  )
+);
+
 // A collapsed category group omits its links from the HTML Nitro crawls.
 if (
   import.meta.prerender &&
@@ -55,7 +68,6 @@ if (
 
 // The footer reads this to leave the layer's version to the column's foot
 // (#239). Reactive, because the site can switch the column at runtime.
-const duxt = useDuxtConfig();
 provide(
   duxtSidebarFootKey,
   computed(() => column.value && sidebarShowsVersion(duxt))
@@ -106,25 +118,38 @@ const { headerOffset } = useDuxtSectionRow();
         data-duxt-sidebar-column
         class="hidden w-64 shrink-0 lg:-ms-4 lg:block"
       >
-        <!-- A flex column, as in the docs layout: the tree scrolls and the
-             layer's version stays at its foot (#239). The column is the
-             landmark, foot included, as `DuxtSidebar`'s is: a link pinned
-             outside the labelled navigation is lost to a reader moving by
-             landmarks (review of #239, round 2). The tree inside it is then a
-             plain list, not a second landmark. -->
-        <nav
-          data-wiki-sidebar-nav
-          :aria-label="$t('duxt.nav.docs')"
-          class="sticky top-[var(--duxt-header-offset)] flex h-[calc(100vh-var(--duxt-header-offset))] flex-col pt-8"
+        <div
+          class="sticky top-[var(--duxt-header-offset)] flex h-[calc(100vh-var(--duxt-header-offset))] flex-col pt-4"
         >
-          <div data-duxt-sidebar-head class="shrink-0 pe-2 pb-3">
-            <DuxtSearch />
-          </div>
-          <div class="min-h-0 flex-1 overflow-y-auto pe-2">
-            <DuxtNavigation :items="items" />
-          </div>
-          <DuxtSidebarFoot />
-        </nav>
+          <nav
+            data-duxt-sidebar
+            data-wiki-sidebar-nav
+            :aria-label="$t('duxt.nav.docs')"
+            class="flex h-full min-h-0 flex-col"
+          >
+            <div
+              data-duxt-sidebar-head
+              class="flex shrink-0 flex-col gap-2 pe-2 pb-3"
+            >
+              <DuxtSearch />
+              <div
+                v-if="showVersion || reserveVersion"
+                data-duxt-sidebar-version
+                :aria-hidden="!showVersion || undefined"
+                :class="{ 'h-8': !showVersion }"
+              >
+                <DuxtVersion v-if="showVersion" variant="block" />
+              </div>
+            </div>
+            <div
+              data-duxt-sidebar-tree
+              class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto border-t pe-2 pt-3"
+            >
+              <DuxtNavigation :items="items" />
+            </div>
+            <DuxtSidebarFoot />
+          </nav>
+        </div>
       </div>
 
       <div

@@ -784,6 +784,15 @@ main:has([data-duxt-landing]) + footer {
   }
 }
 
+/* Keep the shared controls aligned when a desktop sidebar has no outline. */
+@media (64rem <= width < 80rem) {
+  :root:has([data-duxt-sidebar-column]):not(:has([data-duxt-outline]))
+    [data-duxt-outline-trigger] {
+    display: inline-flex;
+    visibility: hidden;
+  }
+}
+
 /* The sidebar column reaches a step further out than the page's padding
    (`layouts/docs.vue`); the brand above it follows, so the logo and the search
    under it start on one line. Read from the page rather than passed to the

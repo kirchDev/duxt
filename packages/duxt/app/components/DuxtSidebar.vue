@@ -11,12 +11,16 @@ const { items, groups, picker, current, collapsible, controls } =
 // The editions this page is in (#194), above the version: an edition has
 // versions of its own.
 const { options: editions } = useDuxtEdition();
-// The version picker only where choosing one changes what is read (#220). An
-// unversioned section — the releases, a changelog, a reference with a single
-// version — showed the site's version with nothing to pick, and a picker on
-// the list of releases reads as "which version of the releases". The mobile
-// sheet already asks the same question.
-const { switchable } = useDuxtVersion();
+const duxt = useDuxtConfig();
+const { sources, switchable } = useDuxtVersion();
+// Keep the head's version row on sections without choices on a versioned site.
+const reserveVersion = computed(() =>
+  sources.value.some(
+    (source) =>
+      (source.version || duxt.versions?.length) &&
+      versionChoices(sources.value, source, duxt.versions).length > 1
+  )
+);
 </script>
 
 <template>
@@ -40,8 +44,13 @@ const { switchable } = useDuxtVersion();
       <template v-if="controls">
         <DuxtSearch />
 
-        <div v-if="switchable" data-duxt-sidebar-version>
-          <DuxtVersion variant="block" />
+        <div
+          v-if="switchable || reserveVersion"
+          data-duxt-sidebar-version
+          :aria-hidden="!switchable || undefined"
+          :class="{ 'h-8': !switchable }"
+        >
+          <DuxtVersion v-if="switchable" variant="block" />
         </div>
       </template>
     </div>
