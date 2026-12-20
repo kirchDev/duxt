@@ -1243,6 +1243,11 @@ async function navigation(browser: Browser) {
     'https://duxt.app',
     'The demo docs show the notice with a link to duxt.app'
   );
+  assert.equal(
+    await notice.getByRole('button').count(),
+    0,
+    'The demo notice cannot be dismissed'
+  );
   // #219: the footer sits beside the sidebar so it cannot push the column up.
   // The notice scrolls away, so measure the gap from the sticky header.
   const sidebarGap = () =>
@@ -1287,6 +1292,18 @@ async function navigation(browser: Browser) {
       columns.footer >= columns.sidebar,
     `The footer sits beside the sidebar, not under it: ${JSON.stringify(columns)}`
   );
+  // Simulate a reader who closed the original English notice.
+  await page.evaluate(() =>
+    localStorage.setItem('duxt:announcements', JSON.stringify(['7ok7xj']))
+  );
+  await page.goto(`${demoOrigin}/de-DE/changelog`);
+  await hydrated(page);
+  await page
+    .getByRole('status')
+    .filter({ hasText: 'Das ist die duxt-Demo mit erfundenen Inhalten.' })
+    .getByRole('link', { name: 'duxt.app besuchen' })
+    .waitFor();
+
   // The other two shapes, in requests of their own: duxt.app itself uses
   // groups, and the fixture layer renders a request in another mode.
   await page.goto(

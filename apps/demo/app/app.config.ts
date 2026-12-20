@@ -19,6 +19,8 @@ export default defineAppConfig({
     title: 'duxt demo',
     announcements: [
       {
+        // Use a new identity so a dismissal of the old notice cannot hide this one.
+        id: 'demo-notice',
         placement: 'above-header',
         variant: 'brand',
         text: {
