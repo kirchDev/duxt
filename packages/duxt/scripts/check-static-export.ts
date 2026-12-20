@@ -72,6 +72,7 @@ const MARKDOWN = [
   // The older version, which no index lists.
   '/en-GB/v1.md',
   '/en-GB/v1/guide/install.md',
+  '/en-GB/wiki.md',
   '/de-DE.md',
   '/de-DE/guide.md',
   '/de-DE/guide/install.md',
@@ -83,7 +84,8 @@ const MARKDOWN = [
   '/de-DE/news/second.md',
   '/de-DE/news/sonder.md',
   '/de-DE/v1.md',
-  '/de-DE/v1/guide/install.md'
+  '/de-DE/v1/guide/install.md',
+  '/de-DE/wiki.md'
 ];
 
 const ENGLISH_FEED = {
@@ -591,13 +593,44 @@ useHead({ meta: [{ key: 'custom-generator', name: 'generator', content: 'Consume
       );
   }
   if (!part || part === 'compare') {
-    config();
+    const wikiLayer = fileURLToPath(
+      new URL('../../duxt-wiki', import.meta.url)
+    );
+    config(
+      String.raw`, nitro: { prerender: { routes: ['/en-GB/wiki', '/de-DE/wiki'], ignore: [/\/wanted\/?$/] } }`,
+      'prefix',
+      [wikiLayer]
+    );
+    writeFileSync(
+      join(site, 'app/app.config.ts'),
+      `import fixture from './fixture-config';
+export default { duxt: { ...fixture.duxt, sources: [
+  ...fixture.duxt.sources, { path: 'wiki', slug: 'wiki', pageType: 'article', history: false }
+] } };
+`
+    );
     const generated = nuxt(['generate']);
     assert.ok(
       generated.ok,
       `${CHECK}: \`nuxt generate\` failed (exit ${generated.status}).\n${generated.outputTail}`
     );
     renameSync(join(site, '.output/public'), exported);
+
+    for (const locale of ['en-GB', 'de-DE']) {
+      const wiki = `/${locale}/wiki`;
+      const category = `${wiki}/category/fieldwork`;
+      assert.ok(isFile(`${wiki}/index.html`), `${wiki} was exported`);
+      assert.ok(isFile(`${category}/index.html`), `${category} was exported`);
+      const html = readFileSync(join(exported, category, 'index.html'), 'utf8');
+      const doc = JSDOM.fragment(html);
+      assert.equal(doc.querySelector('h1')?.textContent?.trim(), 'Fieldwork');
+      assert.ok(
+        doc.querySelector(
+          `[data-wiki-category] a:is([href="${wiki}"], [href="${wiki}/"])`
+        ),
+        `${category} links back to its member in the reader’s locale`
+      );
+    }
 
     for (const [from, to] of SECTION_REDIRECTS) {
       const html = readFileSync(join(exported, from, 'index.html'), 'utf8');

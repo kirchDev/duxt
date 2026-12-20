@@ -9,18 +9,19 @@ const { pages, ready, source } = useWikiPages();
 await Promise.all([navigation, ready]);
 
 const { items: authored } = useDuxtSection(navigation.data);
-const items = computed(() => {
-  if (source.value?.pageType !== 'article') return authored.value;
+const categoryGroup = computed(() => {
+  if (source.value?.pageType !== 'article') return;
   const path = `${source.value.prefix}/category`;
-  const generated = generatedWikiCategories(pages.value ?? [], path);
-  if (!generated.length) return authored.value;
+  const children = generatedWikiCategories(pages.value ?? [], path);
+  if (children.length) return { path, children };
+});
+const items = computed(() => {
+  if (!categoryGroup.value) return authored.value;
+  const { path, children } = categoryGroup.value;
 
   const group = authored.value.find((item) => item.path === path);
   if (!group)
-    return [
-      ...authored.value,
-      { path, title: t('categories'), children: generated }
-    ];
+    return [...authored.value, { path, title: t('categories'), children }];
 
   return authored.value.map((item) =>
     item === group
@@ -28,7 +29,7 @@ const items = computed(() => {
           ...group,
           children: [
             ...(group.children?.length ? group.children : [group]),
-            ...generated
+            ...children
           ]
         }
       : item
@@ -37,6 +38,19 @@ const items = computed(() => {
 const column = computed(
   () => appConfig.wiki?.sidebar !== false && items.value.length > 0
 );
+
+// A collapsed category group omits its links from the HTML Nitro crawls.
+if (
+  import.meta.prerender &&
+  column.value &&
+  useRoute().meta.prerenderNavigation !== false &&
+  categoryGroup.value
+) {
+  const localeLink = useDuxtLink();
+  prerenderRoutes(
+    categoryGroup.value.children.map(({ path }) => localeLink(path)!)
+  );
+}
 
 // The footer reads this to leave the layer's version to the column's foot
 // (#239). Reactive, because the site can switch the column at runtime.
