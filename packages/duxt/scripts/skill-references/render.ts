@@ -1,7 +1,6 @@
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { createJiti } from 'jiti';
-import type { DuxtGeneratedTocLink } from '../../app/utils/generated-toc.ts';
 import {
   code,
   declarations,
@@ -120,6 +119,11 @@ function componentTable(components: ReturnType<typeof mdcComponents>): string {
   ].join('\n\n');
 }
 
+interface OutlineLink {
+  id: string;
+  children?: OutlineLink[];
+}
+
 async function pageControlExample(
   layer: string,
   loader: ReturnType<typeof createJiti>
@@ -148,7 +152,7 @@ async function pageControlExample(
   );
   const outlineFile = join(layer, 'app/utils/generated-toc.ts');
   const { authoredToc } = await loader.import<{
-    authoredToc(body: unknown, maximumDepth: number): DuxtGeneratedTocLink[];
+    authoredToc(body: unknown, maximumDepth: number): OutlineLink[];
   }>(outlineFile);
   const headings = [2, 3, 4, 5, 6].map((depth) => ({
     id: 'h' + depth,
@@ -160,7 +164,7 @@ async function pageControlExample(
     toc: { depth: 2, searchDepth: 2, links: headings.slice(0, 2) },
     value: headings.map(({ id, text }) => [id, { id }, text])
   };
-  const ids = (links: DuxtGeneratedTocLink[]): string[] =>
+  const ids = (links: OutlineLink[]): string[] =>
     links.flatMap(({ id, children }) => [id, ...ids(children ?? [])]);
   for (const maximumDepth of headingLevels) {
     const actual = ids(authoredToc(body, maximumDepth));
