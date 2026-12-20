@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import type { Page } from 'playwright-core';
+
+export const WIKI_READING_ROUTE = '/de-DE/wiki';
 
 export const WIKI_DEMO_ROUTES = [
   '/wiki/lumen-harbour',
@@ -9,9 +12,79 @@ export const WIKI_DEMO_SHOWCASE_ROUTES = [
   ...WIKI_DEMO_ROUTES,
   '/wiki/beacon-register',
   '/wiki/crown',
-  '/de-DE/wiki',
+  '/wiki/wanted',
+  WIKI_READING_ROUTE,
   '/de-DE/wiki/lumen-harbour'
 ];
+
+export async function assertWikiReadingLayout(page: Page, centred: boolean) {
+  const layout = page.locator('[data-wiki-layout]');
+  const sidebar = layout.locator('[data-wiki-sidebar]');
+  const article = layout.locator('article');
+  const outline = layout.locator('nav:has(a[href="#am-hafen-beginnen"])');
+  const action = layout.locator(
+    'a[href*="/edit/main/apps/demo/content/wiki-de/index.md"]:visible'
+  );
+
+  assert.ok(await sidebar.isVisible(), 'wiki navigation is visible by default');
+  assert.ok(
+    await sidebar.locator('a[href="/de-DE/wiki/lumen-harbour"]').isVisible(),
+    'wiki navigation lists the fallback article in the reader’s locale'
+  );
+  const category = sidebar.locator('a[href="/de-DE/wiki/category/beacons"]');
+  if (!(await category.isVisible())) {
+    await sidebar.getByRole('button', { name: 'Category', exact: true }).click({
+      timeout: 2_000
+    });
+  }
+  assert.ok(await category.isVisible(), 'wiki navigation lists the category');
+  assert.ok(
+    await sidebar
+      .locator('a[href="/de-DE/wiki/category/lumen-guide"]')
+      .isVisible(),
+    'wiki navigation lists the generated category in the reader’s locale'
+  );
+  assert.ok(await outline.isVisible(), 'the German heading outline is visible');
+  assert.ok(await action.isVisible(), 'the German edit action is visible');
+  const [shell, left, prose, right, edit] = await Promise.all(
+    [layout, sidebar, article, outline, action].map((element) =>
+      element.boundingBox()
+    )
+  );
+  assert.ok(
+    shell && left && prose && right && edit,
+    'all columns have geometry'
+  );
+  const available = await page.evaluate(() => document.body.clientWidth);
+  const expected = centred ? 1440 : available;
+  assert.ok(
+    Math.abs(shell.width - expected) < 1,
+    `shell width ${shell.width}px, expected ${expected}px`
+  );
+  assert.ok(
+    Math.abs(shell.x - (available - expected) / 2) < 1,
+    'shell is centred'
+  );
+  assert.ok(
+    left.x >= shell.x && left.x + left.width < prose.x,
+    'navigation is to the left of the article'
+  );
+  assert.ok(
+    prose.x + prose.width < right.x &&
+      right.x + right.width <= shell.x + shell.width,
+    'outline is to the right of the article and inside the shell'
+  );
+  assert.ok(
+    Math.abs(prose.width - 768) < 1,
+    `article has the docs reading width (measured ${prose.width}px)`
+  );
+  assert.ok(
+    edit.x >= right.x &&
+      edit.x + edit.width <= right.x + right.width &&
+      edit.y >= right.y + right.height,
+    'edit action sits below the outline in the right column'
+  );
+}
 
 /** Check the reader-facing demo through rendered output, alongside axe. */
 export function assertWikiDemo(document: Document, route: string) {
@@ -32,16 +105,12 @@ export function assertWikiDemo(document: Document, route: string) {
 
   if (route === '/wiki/lumen-harbour') {
     const article = document.querySelector('main article')!;
-    const contents = article.querySelector('[data-wiki-toc]');
+    const contents = document.querySelector('main nav:has(a[href="#arrival"])');
     const heading = article.querySelector('#arrival');
-    assert.ok(contents, 'harbour inline contents');
+    assert.ok(contents, 'harbour contents link');
     assert.ok(
-      contents.querySelector('a[href="#arrival"]'),
-      'harbour inline contents link'
-    );
-    assert.ok(
-      heading && contents.compareDocumentPosition(heading) & 4,
-      'contents precede the article sections'
+      heading && !article.contains(contents),
+      'contents sit outside the prose and link to a rendered heading'
     );
     assert.ok(
       article.querySelector('[data-infobox] img[src="/favicon.svg"]'),
@@ -97,6 +166,13 @@ export function assertWikiDemo(document: Document, route: string) {
     assert.ok(
       document.querySelector('[data-wiki-disambiguation]'),
       'Crown renders as disambiguation'
+    );
+
+  if (route === '/wiki/wanted')
+    assert.ok(
+      document.querySelector('[data-wiki-sidebar]') &&
+        document.querySelector('[data-wiki-wanted]'),
+      'wanted pages render with wiki navigation'
     );
 
   if (route === '/de-DE/wiki') {

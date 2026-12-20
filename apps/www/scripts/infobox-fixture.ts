@@ -232,6 +232,11 @@ export async function checkInfoboxLayout(browser: Browser, origin: string) {
           'wide box floats on the logical end'
         );
         assert.ok(
+          Math.abs(geometry.box.width - 304) < 1 &&
+            Math.abs(geometry.box.right - geometry.body.right) < 1,
+          'wide box keeps its 19rem width at the end of the article'
+        );
+        assert.ok(
           geometry.lead.top < geometry.box.bottom,
           'wide prose flows beside the box'
         );
