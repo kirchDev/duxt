@@ -120,6 +120,12 @@ jobs:
             part-of: check:consumer
             part: double
             compare: true
+          - name: Skill (minimal site)
+            tasks: check:skill
+            part: minimal
+          - name: Skill (separate source)
+            part-of: check:skill
+            part: separate
           - name: Static export (node)
             tasks: check:static-export
             part: node
@@ -170,6 +176,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: ${{ steps.select.outputs.tasks == 'check:deploy-determinism' && '0' || '1' }}
+          ref: ${{ steps.select.outputs.tasks == 'check:skill' && github.event.pull_request.head.sha || '' }}
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         if: steps.select.outputs.tasks != ''

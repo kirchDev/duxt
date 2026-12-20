@@ -43,6 +43,7 @@ it('assigns every test, fixture and browser part exactly once', () => {
     ...['consumer', 'ordinary', 'undeclared', 'seeded', 'single', 'double'].map(
       (part) => ['check:consumer', part]
     ),
+    ...['minimal', 'separate'].map((part) => ['check:skill', part]),
     ...[
       'node',
       'no_prefix',

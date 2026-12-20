@@ -7,6 +7,12 @@ const toolchain =
 const code = /\.(?:[cm]?[jt]sx?|vue|astro|svelte)$/;
 const workspaceSource = /^(?:apps\/|packages\/|scripts\/|docs\/|examples\/)/;
 
+const skillArtifact = [
+  toolchain,
+  /^skills\/duxt\//,
+  /^packages\/duxt\/(?:package\.json|scripts\/(?:check-skill|skill-artifact)\.ts)$/
+];
+
 const inputs = {
   lint: [toolchain, code, /(?:^|\/)\.oxlintrc\.jsonc?$/],
   format: [
@@ -44,7 +50,8 @@ const inputs = {
     /^scripts\/check-policy-parity\.ts$/,
     /^package\.json$/
   ],
-  'check:previews': [toolchain, /^packages\/duxt\//]
+  'check:previews': [toolchain, /^packages\/duxt\//],
+  'check:skill': skillArtifact
 } satisfies Record<string, RegExp[]>;
 
 export const OFFLINE_STEPS = Object.keys(inputs) as (keyof typeof inputs)[];
@@ -229,6 +236,11 @@ export function ciGatePlan(
     ...Object.fromEntries(
       OFFLINE_STEPS.map((task) => [task, affected(inputs[task])])
     ),
+    'check:skill': affected([
+      ...skillArtifact,
+      ...consumerPack,
+      /^packages\/duxt\/scripts\/skill-fixture\//
+    ]),
     ...Object.fromEntries(
       Object.entries(consumerChecks).map(([task, patterns]) => [
         task,

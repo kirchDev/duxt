@@ -55,5 +55,5 @@ Prüfe die [Voraussetzungen für die Einrichtung](/guides/first-run#voraussetzun
 ## Verify at the target
 
 1. Check the `duxt@v0.26.0` release's page and language guidance against the site's source and locale settings. The files have the same logical `/guides/first-run` path in their separate collections. The locale belongs to the rendered URL and is left out of `redirectFrom`.
-2. Build and use the site's serving or preview command. Open `/guides/first-run` and `/de-DE/guides/first-run`. Switch languages and confirm both versions stay on the new page. Check that the sidebar retains the localized labels and rank and that the troubleshooting links reach the correct heading in each locale.
+2. Build and use the site's serving or preview command. Open `/guides/first-run` and `/de-DE/guides/first-run`. Switch languages and confirm both versions stay on the new page. Check that the ranked entry still comes before unranked siblings. The English sidebar uses the navigation label `Setup`. The German sidebar uses the translated page title `Dienst einrichten`. Check that the troubleshooting links reach the correct heading in each locale.
 3. Request `/guides/setup` and `/guides/quick-setup`, then the same paths under `/de-DE`. Expect each old path to redirect to the new route in the same locale. Confirm that the built site serves each destination.
