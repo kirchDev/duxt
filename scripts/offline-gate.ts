@@ -45,7 +45,13 @@ const inputs = {
     /^scripts\/check-policy-parity\.ts$/,
     /^package\.json$/
   ],
-  'check:previews': [toolchain, /^packages\/duxt\//]
+  'check:previews': [toolchain, /^packages\/duxt\//],
+  'check:skill-references': [
+    toolchain,
+    /^packages\/duxt\//,
+    /^skills\/duxt\/references\//,
+    /^bumpthis\.toml$/
+  ]
 } satisfies Record<string, RegExp[]>;
 
 export const OFFLINE_STEPS = Object.keys(inputs) as (keyof typeof inputs)[];

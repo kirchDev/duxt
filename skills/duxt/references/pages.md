@@ -1,25 +1,71 @@
 # Pages and frontmatter
 
-This reference describes `duxt@v0.26.0`. Confirm the target and its overrides before applying version-dependent details.
+<!-- BEGIN GENERATED DUXT REFERENCE -->
 
-## Locate the page in its source
+Source version `duxt@v0.26.0`. <!-- duxt-release -->
 
-Find the source's configured `path`, ref and locale tree. The stock local source reads `docs/`, and imported sources can use a different directory or exclude different paths. Follow neighboring pages for filenames, editorial style and sidebar placement. For a route change, use [Navigation, links and translations](navigation.md).
+The matching Duxt release tag identifies the published reference set. Copies from development commits are unpublished snapshots.
 
-An ordinary page is a `.md` file. Give a new page a `title` and `description` in YAML frontmatter. Duxt uses the title for the page's H1 and metadata, and the description for summaries. Begin the body with prose or `##`. A body-level `#` adds a second H1 on the ordinary docs layout. Missing title or description produces a build warning. Use [the worked example](../examples/new-page.md) for a complete page.
+## Frontmatter in the core page collection
 
-## Keep the existing schema and visibility
+Write YAML frontmatter on a Markdown page. The table shows the merged page schema and its defaults. The parser can populate required storage fields. Write a title and description explicitly so Duxt has the labels and summaries it needs.
 
-Nuxt Content stores declared collection fields. Verify new fields and their types in the actual collection schema (`pageSchema` in the core release plus site and integration additions). Preserve custom and unfamiliar fields when editing a page. Generated fields such as `lastUpdated`, `contributors` and `rawbody` come from the build.
+Set `navigation: false` to hide the sidebar entry. Content’s stored navigation schema lists three required object keys. Its navigation renderer merges individual overrides, so an author can supply just the key to change, for example `navigation: { title: Setup }`.
 
-- `navigation: false` hides the page from navigation. An object can supply navigation-specific `title`, `description` or `icon`.
-- `search: false` limits discovery through Duxt search, MCP search and its `llms.txt` outputs. The page remains published at its URL.
-- The default draft convention is `.draft.md`. Duxt includes such pages in development and excludes them from builds. Check `sources[].exclude.drafts` for a source override.
-- The default `_partials/` directory holds reusable blocks excluded from the page collection. A source may override the exclusion. In core, `:partial{name="install"}` reads a shared `install.md` partial with locale fallback.
-- `toc`, `breadcrumb`, `prevNext`, `feedback`, `pageInfo`, `copyPage` and `fullWidth` control individual parts of the docs layout. Leave a field unset to inherit its site default. `toc: { maxDepth: 4 }` sets the deepest level listed while keeping the site's on/off choice. Preserve existing page controls unless changing them is part of the task.
+| Field | Type | Stored row | Default |
+| --- | --- | --- | --- |
+| `title` | `string` | Required | — |
+| `description` | `string` | Required | — |
+| `seo` | `{ title?: string; description?: string } & { [key: string]: unknown }` | Optional | `{}` |
+| `navigation` | `boolean \| { title: string; description: string; icon: string }` | Optional | `true` |
+| `type` | `string` | Optional | — |
+| `icon` | `string` | Optional | — |
+| `navigationRank` | `number` | Optional | — |
+| `navigationGroup` | `string` | Optional | — |
+| `layout` | `string` | Optional | — |
+| `since` | `string` | Optional | — |
+| `toc` | `boolean \| { maxDepth?: number }` | Optional | — |
+| `breadcrumb` | `boolean \| null` | Optional | — |
+| `prevNext` | `boolean \| null` | Optional | — |
+| `feedback` | `boolean \| null` | Optional | — |
+| `pageInfo` | `boolean \| null` | Optional | — |
+| `copyPage` | `boolean \| null` | Optional | — |
+| `fullWidth` | `boolean \| null` | Optional | — |
+| `search` | `boolean` | Optional | `true` |
+| `redirectFrom` | `Array<string>` | Optional | — |
+| `editions` | `{ [key: string]: string }` | Optional | — |
+| `date` | `string` | Optional | — |
+| `sitemap` | `{ loc?: string; lastmod?: string (format date); changefreq?: "always" \| "hourly" \| "daily" \| "weekly" \| "monthly" \| "yearly" \| "never"; priority?: number; images?: Array<{ loc: string; caption?: string; geo_location?: string; title?: string; license?: string }>; videos?: Array<{ content_loc: string; player_loc?: string; duration?: string; expiration_date?: string (format date); rating?: number; view_count?: number; publication_date?: string (format date); family_friendly?: boolean; tag?: string; category?: string; restriction?: { relationship?: "allow"; value?: string }; gallery_loc?: string; price?: string; requires_subscription?: boolean; uploader?: string }> }` | Optional | — |
 
-Descriptions, icons beyond site requirements, section choices and the use of optional components are editorial decisions. Preserve the site's established choices and add them when they serve the requested page.
+Development includes drafts matching `**/*.draft.md`. Production excludes them. The default partial exclusion is `**/_partials/**`. Both globs can be overridden on a source.
 
-## Verify
+The default TOC is visible through `h3`. With `duxt.toc.enabled: false` and `duxt.breadcrumb: false`, omitting both fields gives `toc: false` and `breadcrumb: false`. Setting both fields to `true` gives `toc: true` and `breadcrumb: true`. Accepted `toc.maxDepth` values: `2`, `3`, `4`, `5`, `6`. In the same example, `toc: { maxDepth: 6 }` gives `toc: false` and a depth of `h6`. `search: false` on `/install` excludes the page from Duxt discovery.
 
-Use the existing site's preview or build. Check the URL, one H1 in the docs layout, the description, headings and any enabled navigation entry. For a draft or deliberately hidden page, check the intended visibility in the applicable environment. A docs-only checkout can verify source structure and links locally, while the consuming site verifies the rendered route and build warnings.
+### Build-populated and generated page data
+
+| Field | Type | Stored row | Default |
+| --- | --- | --- | --- |
+| `id` | `string` | Required | — |
+| `stem` | `string` | Required | — |
+| `extension` | `"md" \| "yaml" \| "yml" \| "json" \| "csv" \| "xml"` | Required | — |
+| `meta` | `{ [key: string]: unknown }` | Required | — |
+| `path` | `string` | Required | — |
+| `body` | `{ type: string; children?: unknown; toc?: unknown }` | Required | — |
+| `release` | `string` | Optional | — |
+| `rawbody` | `string` | Optional | — |
+| `releaseDateLabel` | `string` | Optional | — |
+| `compare` | `string` | Optional | — |
+| `lastUpdated` | `string` | Optional | — |
+| `contributors` | `Array<{ name: string; commits: number; username?: string }>` | Optional | — |
+
+Site collections and integrations may add fields. Verify those fields in the target schema.
+
+<!-- END GENERATED DUXT REFERENCE -->
+
+## Write and verify a page
+
+Find the source's configured path, ref and locale tree. Follow neighboring pages for filenames, editorial style and sidebar placement. For a route change, use [Navigation, links and translations](navigation.md).
+
+For an ordinary docs page, give the frontmatter a title and description. Start the body with prose or a level-two heading so the rendered page uses the title as its single H1. Use [the worked example](../examples/new-page.md) for a complete page. Preserve custom fields and the owner's visibility choices when editing.
+
+Use the site's preview or build to check the URL, H1, description, headings and any enabled navigation entry. For a draft or deliberately hidden page, check the intended visibility in the applicable environment.
