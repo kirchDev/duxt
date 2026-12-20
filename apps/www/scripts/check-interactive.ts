@@ -1062,7 +1062,7 @@ async function navigation(browser: Browser) {
   // documentation has several.
   const versionPicker = () =>
     page
-      .locator('[data-duxt-sidebar-head] [data-duxt-sidebar-version]')
+      .locator('[data-duxt-sidebar-head] [data-duxt-version-trigger]')
       .count();
   assert.equal(await versionPicker(), 0, 'No version picker on /releases');
   for (const [path, expected] of [
@@ -1124,10 +1124,9 @@ async function navigation(browser: Browser) {
   }
   console.log('Legal links: labelled by the layer in the reader language.');
   await page.goto(`${demoOrigin}/changelog`);
-  assert.equal(
-    await page.getByRole('main').locator('[data-duxt-version-trigger]').count(),
-    0
-  );
+  await hydrated(page);
+  await page.locator('[data-duxt-sidebar-head]').waitFor();
+  assert.equal(await versionPicker(), 0, 'No version picker on /changelog');
   for (const [from, to, status] of [
     ['/demo/v2.x/changelog', '/changelog', 301],
     ['/de-DE/demo/v1.x/changelog/v0.5.0', '/de-DE/changelog/v0.5.0', 301],
