@@ -36,6 +36,7 @@ const inputs = {
   test: [
     toolchain,
     workspaceSource,
+    /^skills\/(?:duxt|upgrade-duxt)\/SKILL\.md$/,
     /^(?:\.github\/(?:workflows|actions)\/|\.tituskirch-skills\.json$|tsconfig\.json$|CHANGELOG\.md$|\.git(?:ignore|attributes)$)/
   ],
   'check:policy': [

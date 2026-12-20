@@ -448,3 +448,11 @@ it.skipIf(process.platform === 'win32')(
     }
   }
 );
+
+it.each(['skills/duxt/SKILL.md', 'skills/upgrade-duxt/SKILL.md'])(
+  'runs the joint skill contract when %s changes',
+  (path) => {
+    expect(offlineGatePlan([path]).run).toContain('test');
+    expect(ciGatePlan([path]).test).toBe(true);
+  }
+);
