@@ -176,7 +176,7 @@ it('checks skill reference freshness while skipping MDC formatting', () => {
   expect(offlineGatePlan(['skills/duxt/references/components.md']).run).toEqual(
     ['check:skill-references']
   );
-  expect(offlineGatePlan(['skills/duxt/SKILL.md']).run).toEqual([]);
+  expect(offlineGatePlan(['skills/duxt/SKILL.md']).run).toEqual(['test']);
 });
 
 function gitFixture(root: string) {
@@ -447,5 +447,13 @@ it.skipIf(process.platform === 'win32')(
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  }
+);
+
+it.each(['skills/duxt/SKILL.md', 'skills/upgrade-duxt/SKILL.md'])(
+  'runs the joint skill contract when %s changes',
+  (path) => {
+    expect(offlineGatePlan([path]).run).toContain('test');
+    expect(ciGatePlan([path]).test).toBe(true);
   }
 );

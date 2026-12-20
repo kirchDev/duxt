@@ -3,7 +3,11 @@ import { TERMINAL_LANDING, TERMINAL_ROUTE } from './terminal-fixture.ts';
 import { COMPARISON_ROUTE } from './comparison-fixture.ts';
 import { checkWikiFixtures, WIKI_ROUTES } from './wiki-fixture.ts';
 import { checkInfoboxFixtures, INFOBOX_ROUTES } from './infobox-fixture.ts';
-import { WIKI_DEMO_ROUTES } from './wiki-demo.ts';
+import {
+  assertWikiReadingLayout,
+  WIKI_DEMO_ROUTES,
+  WIKI_READING_ROUTE
+} from './wiki-demo.ts';
 import {
   checkMathAssetsAndExports,
   checkMathFixture,
@@ -136,7 +140,7 @@ const ROUTES: { path: string; why: string; demo?: boolean }[] = [
     path,
     why: 'infobox facts and scoped query tables, including translated filters'
   })),
-  ...WIKI_DEMO_ROUTES.map((path) => ({
+  ...[...WIKI_DEMO_ROUTES, WIKI_READING_ROUTE, '/wiki/wanted'].map((path) => ({
     path,
     demo: true,
     why: 'the published wiki guide’s article facts and category members'
@@ -413,6 +417,15 @@ async function pass(
         status,
         ...(await page.evaluate(measure))
       };
+
+      if (route.path === WIKI_READING_ROUTE && width >= 1920) {
+        await assertWikiReadingLayout(page, container.name === 'centred').catch(
+          (error) =>
+            failures.push(
+              `  ${route.path} at ${width}px (${container.name}): ${String(error)}`
+            )
+        );
+      }
 
       widest = Math.max(widest, measured.overflow);
       failures.push(

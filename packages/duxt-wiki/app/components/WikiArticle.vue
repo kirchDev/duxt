@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { splitWikiBody } from '../../article';
 import type { DuxtPageTemplateProps } from '@duxt/utils/page-types';
 import { wikiPageKey } from '../../wiki-maintenance';
 // The keys are spelled out rather than `defineProps<DuxtPageTemplateProps>()`:
@@ -36,7 +35,9 @@ const outline = computed(() =>
     : []
 );
 
-const parts = computed(() => splitWikiBody(wiki.body.value));
+const column = computed(
+  () => outline.value.length > 0 || (duxt.aside?.links?.length ?? 0) > 0
+);
 const backlinks = computed(() => {
   const delivered =
     wiki.allPages.value.find(
@@ -54,9 +55,17 @@ const backlinks = computed(() => {
   <div
     v-if="page"
     data-duxt-page-columns
+    :data-duxt-page-aside="column ? '' : undefined"
     class="flex min-w-0 flex-1 justify-center gap-10"
+    :class="column && 'xl:grid xl:grid-cols-[minmax(0,1fr)_14rem]'"
   >
-    <article data-wiki-article class="min-w-0 flex-1 py-8">
+    <article
+      data-wiki-article
+      class="min-w-0 flex-1 py-8 xl:mx-auto xl:w-full"
+      :class="!controls.fullWidth && 'max-w-3xl'"
+    >
+      <DuxtPageOutline :links="outline" />
+
       <DuxtAnnouncements placement="above-content" />
 
       <DuxtVersionBanner />
@@ -96,15 +105,17 @@ const backlinks = computed(() => {
       </header>
 
       <div class="typeset typeset-docs">
-        <ContentRenderer :value="{ ...page, body: parts.lead }" />
-        <WikiToc v-if="outline.length" :links="outline" />
-        <ContentRenderer :value="{ ...page, body: parts.rest }" />
+        <ContentRenderer :value="{ ...page, body: wiki.body.value }" />
         <slot />
       </div>
 
       <WikiBacklinks :pages="backlinks" />
 
-      <div v-if="controls.pageInfo" data-wiki-page-info>
+      <div
+        v-if="controls.pageInfo"
+        data-wiki-page-info
+        :class="column && 'xl:hidden'"
+      >
         <DuxtPageInfo :page="page" row />
       </div>
 
@@ -118,5 +129,14 @@ const backlinks = computed(() => {
 
       <DuxtPageFeedback v-if="controls.feedback" />
     </article>
+
+    <div v-if="column" class="hidden w-56 shrink-0 xl:block">
+      <div
+        class="sticky top-[var(--duxt-header-offset)] max-h-[calc(100vh-var(--duxt-header-offset)-1.5rem)] overflow-y-auto py-8"
+      >
+        <DuxtToc :links="outline" />
+        <DuxtPageInfo v-if="controls.pageInfo" :page="page" />
+      </div>
+    </div>
   </div>
 </template>

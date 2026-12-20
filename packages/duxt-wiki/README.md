@@ -1,6 +1,7 @@
 # @kirchdev/duxt-wiki
 
-Shared wiki metadata for duxt. Extend the core first, then this layer:
+Shared wiki metadata for duxt. This layer requires `@kirchdev/duxt` 0.21.0 or
+later within the 0.x series. Extend the core first, then this layer:
 
 ```ts
 export default defineNuxtConfig({

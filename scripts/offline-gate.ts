@@ -36,6 +36,7 @@ const inputs = {
   test: [
     toolchain,
     workspaceSource,
+    /^skills\/(?:duxt|upgrade-duxt)\/SKILL\.md$/,
     /^(?:\.github\/(?:workflows|actions)\/|\.tituskirch-skills\.json$|tsconfig\.json$|CHANGELOG\.md$|\.git(?:ignore|attributes)$)/
   ],
   'check:policy': [
@@ -215,6 +216,7 @@ const consumerChecks = {
   ],
   'check:static-export': [
     ...consumerPack,
+    /^packages\/duxt-wiki\/(?!tests\/|vitest\.config\.ts$)/,
     /^packages\/duxt\/scripts\/(?:check-static-export\.ts$|static-export-fixture\/)/
   ]
 };
