@@ -58,7 +58,10 @@ const documents = skills.map((skill) => {
 
 // The fixture recognizes only its explicit request vocabulary. Resolve a
 // migration before applying authoring guidance for the installed version.
-const intents = [/\b(?:upgrade|migrate|migration)\b/i, /\bmarkdown pages\b/i];
+const intents = [
+  /\b(?:upgrade|migrate|migration)\b/i,
+  /\b(?:markdown pages?|translations?)\b/i
+];
 
 function route(request: string, available: typeof documents): Skill[] {
   return intents
@@ -77,13 +80,13 @@ it.each(scenarios)(
   }
 );
 
-it('detects competing descriptions on a page-only request', () => {
+it.each([
+  'Also edit Markdown pages.',
+  'Also edit documentation translations, including the German Getting Started translation.'
+])('detects a competing page-only claim: %s', (claim) => {
   const competing = documents.map((document) =>
     document.name === 'upgrade-duxt'
-      ? {
-          ...document,
-          description: document.description + ' Also edit Markdown pages.'
-        }
+      ? { ...document, description: `${document.description} ${claim}` }
       : document
   );
 
