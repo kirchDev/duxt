@@ -150,7 +150,7 @@ test('the installed references reflect both sides of changes in the source relea
   for (const name of names) {
     assert.match(reference(name), /duxt@v0\.0\.0/);
   }
-  assert.deepEqual(await checkReferences(root), []);
+  assert.deepEqual((await checkReferences(root)).stale, []);
 });
 
 test('terminal and showcase references include the inputs needed to author them', async (t) => {
@@ -187,7 +187,7 @@ test('terminal and showcase references include the inputs needed to author them'
     '{ command: string }',
     '{ command: string; timeout?: number }'
   );
-  assert.deepEqual(await checkReferences(root), [
+  assert.deepEqual((await checkReferences(root)).stale, [
     'components.md differs from its sources',
     'landing.md differs from its sources'
   ]);
@@ -236,43 +236,25 @@ test('freshness detects changes to page controls and redirect rules', async (t) 
     "for (const locale of ['', ...locales])",
     "for (const locale of [''])"
   );
-  assert.deepEqual(await checkReferences(root), [
+  assert.deepEqual((await checkReferences(root)).stale, [
     'pages.md differs from its sources',
     'navigation.md differs from its sources'
   ]);
 });
 
-test('freshness rejects a page outline binding that caps headings at h3', async (t) => {
-  const { root, reference, editSource } = fixture((fn) => t.after(fn));
-  await writeReferences(root);
-  const pages = reference('pages');
-  assert.match(pages, /Accepted `toc\.maxDepth` values: .* `6`\./);
-
-  editSource(
-    'app/components/DuxtDocsPage.vue',
-    'authoredToc(page.value?.body, controls.value.tocMaxDepth)',
-    'authoredToc(page.value?.body, Math.min(3, controls.value.tocMaxDepth))'
-  );
-  await assert.rejects(
-    () => checkReferences(root),
-    /DuxtDocsPage\.vue:.*changed outline rule/
-  );
-  assert.equal(reference('pages'), pages);
-});
-
-test('freshness rejects a cap inside the authored outline builder', async (t) => {
+test('source freshness accepts an equivalent page outline initializer', async (t) => {
   const { root, editSource } = fixture((fn) => t.after(fn));
   await writeReferences(root);
-
   editSource(
-    'app/utils/generated-toc.ts',
-    'return duxtTocLinks(headings, maximumDepth);',
-    'return duxtTocLinks(headings, Math.min(3, maximumDepth));'
+    'app/components/DuxtDocsPage.vue',
+    /const outline = computed\([\s\S]*?\n\);/,
+    'const outline = computed(() => {\n' +
+      '  const { toc, tocMaxDepth } = controls.value;\n' +
+      '  if (!toc) return [];\n' +
+      '  return authoredToc(page.value?.body, tocMaxDepth);\n' +
+      '});'
   );
-  await assert.rejects(
-    () => checkReferences(root),
-    /generated-toc\.ts:.*toc\.maxDepth 4/
-  );
+  assert.deepEqual((await checkReferences(root)).stale, []);
 });
 
 test('freshness reports every affected file and preserves maintained guidance', async (t) => {
@@ -283,12 +265,12 @@ test('freshness reports every affected file and preserves maintained guidance', 
   const pages = reference('pages');
   const pagesPath = join(output, 'pages.md');
   writeFileSync(pagesPath, pages + addedGuidance);
-  assert.deepEqual(await checkReferences(root), []);
+  assert.deepEqual((await checkReferences(root)).stale, []);
   const stale = pages.replace('Stored row', 'Outdated row') + addedGuidance;
   writeFileSync(pagesPath, stale);
   rmSync(join(output, 'landing.md'));
   writeFileSync(join(output, 'obsolete.md'), pages);
-  assert.deepEqual(await checkReferences(root), [
+  assert.deepEqual((await checkReferences(root)).stale, [
     'pages.md differs from its sources',
     'landing.md is missing',
     'obsolete.md is obsolete'
@@ -300,7 +282,7 @@ test('freshness reports every affected file and preserves maintained guidance', 
   );
   await writeReferences(root);
   assert.equal(reference('pages'), pages + addedGuidance);
-  assert.deepEqual(await checkReferences(root), []);
+  assert.deepEqual((await checkReferences(root)).stale, []);
 });
 
 test('failed regeneration leaves the full prior reference set in place', async (t) => {

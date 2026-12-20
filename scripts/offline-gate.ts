@@ -50,6 +50,8 @@ const inputs = {
     toolchain,
     /^packages\/duxt\//,
     /^skills\/duxt\/references\//,
+    /^apps\/www\/scripts\/browser\.ts$/,
+    /^scripts\/ci-manifest\.ts$/,
     /^bumpthis\.toml$/
   ]
 } satisfies Record<string, RegExp[]>;

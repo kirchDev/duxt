@@ -45,11 +45,11 @@ const env: NodeJS.ProcessEnv = {
 
 const needsTests = run.includes('test');
 const needsAppTypes = run.includes('typecheck:app');
-if (needsTests) {
+if (needsTests || run.includes('check:skill-references')) {
   const browser = browserPath();
   if (!browser)
     unavailable(
-      'the content-bundle browser test needs Chromium on PATH or in DUXT_BROWSER.'
+      'the selected browser checks need Chromium on PATH or in DUXT_BROWSER.'
     );
   const executablePath = resolve(browser);
   try {

@@ -396,35 +396,6 @@ function requireInitializer(
   }
 }
 
-export function verifyPageControlBindings(layer: string) {
-  const file = join(layer, 'app/components/DuxtDocsPage.vue');
-  const script = parse(readFileSync(file, 'utf8')).descriptor.scriptSetup;
-  const module = source(file, script?.content);
-  requireInitializer(
-    module,
-    'controls',
-    `computed(() =>
-      duxtPageControls(page.value, {
-        breadcrumb: duxt.breadcrumb,
-        prevNext: duxt.prevNext,
-        feedback: duxt.feedback,
-        pageInfo: duxt.pageInfo,
-        copyPage: duxt.copyPage,
-        fullWidth: duxt.fullWidth,
-        toc: duxt.toc?.enabled,
-        tocMaxDepth: duxt.toc?.depth
-      })
-    )`
-  );
-  requireInitializer(
-    module,
-    'outline',
-    `computed(() => controls.value.toc
-      ? authoredToc(page.value?.body, controls.value.tocMaxDepth)
-      : [])`
-  );
-}
-
 export function landingRuntime(layer: string) {
   const pageFile = join(layer, 'app/pages/index.vue');
   const index = readFileSync(pageFile, 'utf8');
