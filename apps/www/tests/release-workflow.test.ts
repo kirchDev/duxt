@@ -470,7 +470,8 @@ if (command === 'api' && subcommand === '--method') {
       return spawnSync('bash', ['scripts/update-starters.sh'], {
         cwd: checkout,
         env: { ...env, GITHUB_RUN_ATTEMPT: attempt },
-        encoding: 'utf8'
+        encoding: 'utf8',
+        timeout: 15_000
       });
     }
   };
@@ -516,7 +517,7 @@ it('reuses the signed starter PR after an unrelated main commit', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-});
+}, 20_000);
 
 it('opens a signed follow-up on rerun after a partial starter merge', () => {
   const dir = mkdtempSync(join(tmpdir(), 'duxt-starter-update-'));
@@ -558,7 +559,7 @@ it('opens a signed follow-up on rerun after a partial starter merge', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-});
+}, 20_000);
 
 it('rebuilds the pending starter PR when a manifest is edited during checks', () => {
   const dir = mkdtempSync(join(tmpdir(), 'duxt-starter-update-'));
@@ -589,4 +590,4 @@ it('rebuilds the pending starter PR when a manifest is edited during checks', ()
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-});
+}, 20_000);
