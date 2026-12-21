@@ -140,11 +140,11 @@ it.each([
         (step) => step.name === 'Wait for npm to serve the stable version'
       )!.run!;
       const clock = join(dir, 'clock');
-      const shellEnv = join(dir, 'env.sh');
       writeFileSync(clock, '0\n');
       writeFileSync(
-        shellEnv,
-        'sleep() { echo "$(($(cat "$POLL_CLOCK") + $1))" > "$POLL_CLOCK"; }\n'
+        join(dir, 'sleep'),
+        '#!/bin/sh\necho "$(($(cat "$POLL_CLOCK") + $1))" > "$POLL_CLOCK"\n',
+        { mode: 0o755 }
       );
       writeFileSync(
         join(dir, 'npm'),
@@ -164,7 +164,6 @@ fi
         env: {
           ...process.env,
           PATH: `${dir}:${process.env.PATH}`,
-          BASH_ENV: shellEnv,
           DUXT_VERSION: '0.28.0',
           POLL_CLOCK: clock
         },
