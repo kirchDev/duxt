@@ -1,5 +1,11 @@
 # Changelog
 
+# 0.28.0 (2026-12-21)
+
+## Features
+
+- **duxt:** move the starter into the monorepo ([8aa08b2](https://github.com/kirchdev/duxt/commit/8aa08b287d8631d3b72fa1725029101d0550547d))
+
 # 0.27.1 (2026-12-20)
 
 ## Bug fixes
