@@ -9,7 +9,7 @@ fail() {
 repo="repos/$GITHUB_REPOSITORY"
 branch_prefix="release/starters-duxt-$DUXT_VERSION"
 title="chore(starters): use duxt $DUXT_VERSION"
-range=">=$DUXT_VERSION"
+range="^$DUXT_VERSION"
 
 [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]] || fail "Invalid release revision: $RELEASE_SHA"
 

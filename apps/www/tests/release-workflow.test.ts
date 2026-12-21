@@ -106,7 +106,14 @@ it('runs the starter update after the stable duxt job only', () => {
   });
 });
 
-it('uses a stable lower-bound range that bumpthis can retain in every starter', () => {
+it('keeps every starter on a caret range that bumpthis excludes', () => {
+  const config = readFileSync(
+    new URL('../../../bumpthis.toml', import.meta.url),
+    'utf8'
+  );
+  expect(config).toMatch(
+    /^\[dependency-updates\]\nexclude = \["starters\/\*\/package\.json"\]$/mu
+  );
   const starters = readdirSync(startersDir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name);
@@ -115,7 +122,7 @@ it('uses a stable lower-bound range that bumpthis can retain in every starter', 
     const path = new URL(`${name}/package.json`, startersDir);
     const manifest = JSON.parse(readFileSync(path, 'utf8'));
     expect(manifest.dependencies['@kirchdev/duxt'], name).toMatch(
-      /^>=\d+\.\d+\.\d+$/u
+      /^\^\d+\.\d+\.\d+$/u
     );
   }
 });
@@ -289,7 +296,7 @@ esac
     expect(rerun.duxt).toMatchObject([{ sha: current, available: true }]);
 
     // The release merge failed to publish. The later push publishes its tag,
-    // then the starter update fails, leaving a legacy caret range in that push.
+    // then the starter update fails, leaving the old range in that push.
     const laterPush = plan('', false, later);
     expect(laterPush.stable).toContainEqual(
       expect.objectContaining({ name: '@kirchdev/duxt', sha: current })
@@ -302,11 +309,6 @@ esac
     expect(fullRerun.duxt).toMatchObject([{ sha: current, available: true }]);
 
     setStarterRange('^1.0.0');
-    expect(plan('', true, later).duxt).toMatchObject([
-      { sha: current, available: true }
-    ]);
-
-    setStarterRange('>=1.0.0');
     const unrelatedPush = plan('', true, later);
     expect(unrelatedPush.duxt).toEqual([]);
     expect(unrelatedPush.prerelease).toContainEqual(
@@ -369,7 +371,7 @@ function starterFixture(dir: string) {
   };
   const setStarter = (
     name: string,
-    range = '>=0.27.1',
+    range = '^0.27.1',
     description?: string
   ) => {
     const path = join(dir, 'starters', name);
@@ -597,7 +599,7 @@ it('reuses the signed starter PR after an unrelated main commit', () => {
   const dir = mkdtempSync(join(tmpdir(), 'duxt-starter-update-'));
   try {
     const fixture = starterFixture(dir);
-    fixture.setStarter('default', '>=0.28.0');
+    fixture.setStarter('default', '^0.28.0');
     fixture.setStarter('added');
     const base = fixture.commit('Add a stale starter after the release tag');
     expect(fixture.plan()).toMatchObject([
@@ -622,7 +624,7 @@ it('reuses the signed starter PR after an unrelated main commit', () => {
     ]);
     expect(
       JSON.parse(fixture.git('show', 'main:starters/added/package.json'))
-    ).toMatchObject({ dependencies: { '@kirchdev/duxt': '>=0.28.0' } });
+    ).toMatchObject({ dependencies: { '@kirchdev/duxt': '^0.28.0' } });
 
     const done = fixture.runUpdater('3');
     expect(done.status, done.stdout + done.stderr).toBe(0);
@@ -699,7 +701,7 @@ it('opens a signed follow-up on rerun after a partial starter merge', () => {
     ]);
     expect(
       JSON.parse(fixture.git('show', 'main:starters/added/package.json'))
-    ).toMatchObject({ dependencies: { '@kirchdev/duxt': '>=0.28.0' } });
+    ).toMatchObject({ dependencies: { '@kirchdev/duxt': '^0.28.0' } });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -710,7 +712,7 @@ it('rebuilds the pending starter PR when a manifest is edited during checks', ()
   try {
     const fixture = starterFixture(dir);
     fixture.git('checkout', '-qb', 'late');
-    fixture.setStarter('default', '>=0.27.1', 'Keep this description');
+    fixture.setStarter('default', '^0.27.1', 'Keep this description');
     const late = fixture.commit('Edit the stale manifest');
     fixture.git('checkout', '-q', 'main');
     fixture.writeState({
@@ -736,7 +738,7 @@ it('rebuilds the pending starter PR when a manifest is edited during checks', ()
     ).toEqual({
       name: 'default',
       description: 'Keep this description',
-      dependencies: { '@kirchdev/duxt': '>=0.28.0' }
+      dependencies: { '@kirchdev/duxt': '^0.28.0' }
     });
   } finally {
     rmSync(dir, { recursive: true, force: true });

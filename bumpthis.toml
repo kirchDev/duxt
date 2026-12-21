@@ -3,9 +3,6 @@
 # Publishing to npm stays in `.github/workflows/release.yml` (#428).
 changelog-commit-links = true
 changelog-issue-references = true
-# bumpthis scans all tracked package.json files for internal dependencies.
-# Use >=VERSION in starters so bumpthis validates the range without rewriting
-# it. The update-starters job raises the minimum after npm serves the version.
 version-files = [
   # Regenerate the version projection of the checked reference set in the same
   # signed release commit as packages/duxt/package.json. The PR freshness check
@@ -18,6 +15,12 @@ version-files = [
 ]
 # Readers install the layer. The companion layers extend it.
 latest-release = "duxt"
+
+# Starters keep their duxt range through the release commit. The
+# update-starters job in .github/workflows/release.yml raises it once npm
+# serves the stable version.
+[dependency-updates]
+exclude = ["starters/*/package.json"]
 
 # One version line for the layer and its companion layers: a release takes the
 # family's highest version plus the bump, and only changed packages release.

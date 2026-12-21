@@ -16,7 +16,7 @@ const manifests = git(
 
 const stale = manifests.filter((path) => {
   const manifest = JSON.parse(git('show', `${revision}:${path}`));
-  return manifest.dependencies?.['@kirchdev/duxt'] !== `>=${version}`;
+  return manifest.dependencies?.['@kirchdev/duxt'] !== `^${version}`;
 });
 
 console.log(JSON.stringify(stale));
