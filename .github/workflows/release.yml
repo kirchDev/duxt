@@ -526,7 +526,7 @@ jobs:
     name: Update starters for stable duxt
     needs: [plan, publish-duxt]
     runs-on: ubuntu-latest
-    timeout-minutes: 45 # Allow two 20-minute check waits plus setup.
+    timeout-minutes: 65 # Allow npm polling, two 20-minute check waits, and setup.
     permissions:
       contents: read
     env:
@@ -545,13 +545,14 @@ jobs:
             echo "::error::Invalid stable duxt version: $DUXT_VERSION"
             exit 1
           fi
-          for delay in 5 10 20 30 30 0; do
+          # Check immediately, then every 30 seconds for at least 15 minutes.
+          for attempt in {1..31}; do
             if version=$(npm view "@kirchdev/duxt@$DUXT_VERSION" version \
                 --registry=https://registry.npmjs.org --prefer-online --fetch-retries=0 --fetch-timeout=5000) &&
                 [[ "$version" == "$DUXT_VERSION" ]]; then
               exit 0
             fi
-            sleep "$delay"
+            (( attempt == 31 )) || sleep 30
           done
           echo "::error::npm did not serve @kirchdev/duxt@$DUXT_VERSION within the poll budget. Rerun this job."
           exit 1

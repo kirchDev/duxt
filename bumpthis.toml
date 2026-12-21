@@ -3,8 +3,10 @@
 # Publishing to npm stays in `.github/workflows/release.yml` (#428).
 changelog-commit-links = true
 changelog-issue-references = true
+# bumpthis scans all tracked package.json files for internal dependencies.
+# Use >=VERSION in starters so bumpthis validates the range without rewriting
+# it. The update-starters job raises the minimum after npm serves the version.
 version-files = [
-  # The update-starters job in .github/workflows/release.yml bumps starter ranges after npm publish.
   # Regenerate the version projection of the checked reference set in the same
   # signed release commit as packages/duxt/package.json. The PR freshness check
   # renders the complete set from that commit.

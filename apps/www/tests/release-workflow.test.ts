@@ -4,6 +4,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   writeFileSync
 } from 'node:fs';
@@ -15,6 +16,7 @@ import { parse } from 'yaml';
 interface Job {
   steps: {
     id?: string;
+    name?: string;
     run?: string;
     uses?: string;
     if?: string;
@@ -31,6 +33,7 @@ interface Job {
   'timeout-minutes'?: number;
 }
 
+const startersDir = new URL('../../../starters/', import.meta.url);
 const scripts = new URL('../../../scripts/', import.meta.url);
 
 const { jobs } = parse(
@@ -87,7 +90,7 @@ it('runs the starter update after the stable duxt job only', () => {
   expect(duxt.steps.some((step) => step.wait !== undefined)).toBe(false);
   expect(starters.needs).toEqual(['plan', 'publish-duxt']);
   expect(starters.if).toBeUndefined();
-  expect(starters['timeout-minutes']).toBe(45);
+  expect(starters['timeout-minutes']).toBe(65);
   expect(starters.permissions).toEqual({ contents: 'read' });
   const token = starters.steps.find((step) => step.id === 'app')!;
   expect(
@@ -102,6 +105,73 @@ it('runs the starter update after the stable duxt job only', () => {
     'permission-checks': 'read'
   });
 });
+
+it('uses a stable lower-bound range that bumpthis can retain in every starter', () => {
+  const starters = readdirSync(startersDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
+  expect(starters).toContain('default');
+  for (const name of starters) {
+    const path = new URL(`${name}/package.json`, startersDir);
+    const manifest = JSON.parse(readFileSync(path, 'utf8'));
+    expect(manifest.dependencies['@kirchdev/duxt'], name).toMatch(
+      /^>=\d+\.\d+\.\d+$/u
+    );
+  }
+});
+
+it.each([
+  { availableAt: 0, elapsed: 0, status: 0 },
+  { availableAt: 720, elapsed: 720, status: 0 },
+  { availableAt: 901, elapsed: 900, status: 1 }
+])(
+  'polls npm until availability or the budget expires ($availableAt seconds)',
+  ({ availableAt, elapsed, status }) => {
+    const dir = mkdtempSync(join(tmpdir(), 'duxt-starter-npm-'));
+    try {
+      const poll = jobs['update-starters']!.steps.find(
+        (step) => step.name === 'Wait for npm to serve the stable version'
+      )!.run!;
+      const clock = join(dir, 'clock');
+      const shellEnv = join(dir, 'env.sh');
+      writeFileSync(clock, '0\n');
+      writeFileSync(
+        shellEnv,
+        'sleep() { echo "$(($(cat "$POLL_CLOCK") + $1))" > "$POLL_CLOCK"; }\n'
+      );
+      writeFileSync(
+        join(dir, 'npm'),
+        `#!/bin/bash
+[[ "$*" == "view @kirchdev/duxt@0.28.0 version --registry=https://registry.npmjs.org --prefer-online --fetch-retries=0 --fetch-timeout=5000" ]] || exit 2
+if (( $(cat "$POLL_CLOCK") < ${availableAt} )); then
+  echo 0.27.1
+else
+  echo 0.28.0
+fi
+`,
+        { mode: 0o755 }
+      );
+
+      const result = spawnSync('bash', ['-ec', poll], {
+        cwd: dir,
+        env: {
+          ...process.env,
+          PATH: `${dir}:${process.env.PATH}`,
+          BASH_ENV: shellEnv,
+          DUXT_VERSION: '0.28.0',
+          POLL_CLOCK: clock
+        },
+        encoding: 'utf8',
+        timeout: 5000
+      });
+      expect(result.status, result.stdout + result.stderr).toBe(status);
+      expect(Number(readFileSync(clock, 'utf8'))).toBe(elapsed);
+      if (status === 1) expect(result.stdout).toContain('Rerun this job.');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+);
 
 it('deduplicates peeled tags, keeps older retries and recovers unfinished starter updates', () => {
   const dir = mkdtempSync(join(tmpdir(), 'duxt-release-'));
@@ -219,7 +289,7 @@ esac
     expect(rerun.duxt).toMatchObject([{ sha: current, available: true }]);
 
     // The release merge failed to publish. The later push publishes its tag,
-    // then the starter update fails, leaving the old range in that push.
+    // then the starter update fails, leaving a legacy caret range in that push.
     const laterPush = plan('', false, later);
     expect(laterPush.stable).toContainEqual(
       expect.objectContaining({ name: '@kirchdev/duxt', sha: current })
@@ -232,6 +302,11 @@ esac
     expect(fullRerun.duxt).toMatchObject([{ sha: current, available: true }]);
 
     setStarterRange('^1.0.0');
+    expect(plan('', true, later).duxt).toMatchObject([
+      { sha: current, available: true }
+    ]);
+
+    setStarterRange('>=1.0.0');
     const unrelatedPush = plan('', true, later);
     expect(unrelatedPush.duxt).toEqual([]);
     expect(unrelatedPush.prerelease).toContainEqual(
@@ -294,7 +369,7 @@ function starterFixture(dir: string) {
   };
   const setStarter = (
     name: string,
-    range = '^0.27.1',
+    range = '>=0.27.1',
     description?: string
   ) => {
     const path = join(dir, 'starters', name);
@@ -420,15 +495,15 @@ if (command === 'api' && subcommand === '--method') {
   const firstPoll = !state.checkedHeads.includes(sha);
   state.checkedHeads.push(sha);
   const run = (name, conclusion) => ({ name, status: 'completed', conclusion, app: { id: 15368 } });
-  if (state.delayChecks && firstPoll && state.rulesUnavailable) {
-    reply([{ check_runs: [] }]);
+  if (state.rulesUnavailable && firstPoll) {
+    // One finished check is visible while the other required check registers.
+    reply([{ check_runs: [run('CI / Gate', 'success')] }]);
   } else {
     const firstPage = [run('CI / Gate', 'success')];
     if (!state.rulesUnavailable) firstPage.push(run('Optional job', 'failure'));
-    const gate = state.delayChecks && firstPoll
-      ? { name: 'CodeQL / Gate', status: 'in_progress', conclusion: null }
-      : run('CodeQL / Gate', state.check);
-    reply([{ check_runs: firstPage }, { check_runs: [gate] }]);
+    const secondPage = state.delayChecks && firstPoll
+      ? [] : [run('CodeQL / Gate', state.check)];
+    reply([{ check_runs: firstPage }, { check_runs: secondPage }]);
   }
 } else if (command === 'api' && subcommand.includes('/git/matching-refs/')) {
   const prefix = subcommand.split('/git/matching-refs/')[1];
@@ -522,7 +597,7 @@ it('reuses the signed starter PR after an unrelated main commit', () => {
   const dir = mkdtempSync(join(tmpdir(), 'duxt-starter-update-'));
   try {
     const fixture = starterFixture(dir);
-    fixture.setStarter('default', '^0.28.0');
+    fixture.setStarter('default', '>=0.28.0');
     fixture.setStarter('added');
     const base = fixture.commit('Add a stale starter after the release tag');
     expect(fixture.plan()).toMatchObject([
@@ -547,7 +622,7 @@ it('reuses the signed starter PR after an unrelated main commit', () => {
     ]);
     expect(
       JSON.parse(fixture.git('show', 'main:starters/added/package.json'))
-    ).toMatchObject({ dependencies: { '@kirchdev/duxt': '^0.28.0' } });
+    ).toMatchObject({ dependencies: { '@kirchdev/duxt': '>=0.28.0' } });
 
     const done = fixture.runUpdater('3');
     expect(done.status, done.stdout + done.stderr).toBe(0);
@@ -555,6 +630,27 @@ it('reuses the signed starter PR after an unrelated main commit', () => {
       'No starter ranges to update for duxt 0.28.0.'
     );
     expect(fixture.readState()).toEqual(merged);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 20_000);
+
+it('fails before relying on a partial set of checks when main rules are unreadable', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'duxt-starter-update-'));
+  try {
+    const fixture = starterFixture(dir);
+    fixture.writeState({ ...fixture.readState(), rulesUnavailable: true });
+
+    const result = fixture.runUpdater();
+    expect(result.status, result.stdout + result.stderr).toBe(1);
+    expect(result.stderr).toContain(
+      "Could not read main's required checks for https://example.test/1"
+    );
+    expect(result.stderr).toContain('Rerun this job.');
+    const state = fixture.readState();
+    expect(state.checkedHeads).toEqual([]);
+    expect(state.pulls).toMatchObject([{ number: 1, state: 'open' }]);
+    expect(fixture.git('rev-parse', 'main')).toBe(fixture.release);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -571,14 +667,13 @@ it('opens a signed follow-up on rerun after a partial starter merge', () => {
     fixture.writeState({
       ...fixture.readState(),
       advanceOnMerge: late,
-      delayChecks: true,
-      rulesUnavailable: true
+      delayChecks: true
     });
 
     const first = fixture.runUpdater();
     expect(first.status, first.stdout + first.stderr).toBe(1);
     expect(first.stderr).toContain(
-      'Starter ranges are still stale on main for duxt 0.28.0: ["starters/added/package.json"]'
+      'Starter ranges are still stale on main for duxt 0.28.0: ["starters/added/package.json"]. Rerun this job.'
     );
     const partial = fixture.readState();
     expect(partial.pulls).toMatchObject([
@@ -604,7 +699,7 @@ it('opens a signed follow-up on rerun after a partial starter merge', () => {
     ]);
     expect(
       JSON.parse(fixture.git('show', 'main:starters/added/package.json'))
-    ).toMatchObject({ dependencies: { '@kirchdev/duxt': '^0.28.0' } });
+    ).toMatchObject({ dependencies: { '@kirchdev/duxt': '>=0.28.0' } });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -615,7 +710,7 @@ it('rebuilds the pending starter PR when a manifest is edited during checks', ()
   try {
     const fixture = starterFixture(dir);
     fixture.git('checkout', '-qb', 'late');
-    fixture.setStarter('default', '^0.27.1', 'Keep this description');
+    fixture.setStarter('default', '>=0.27.1', 'Keep this description');
     const late = fixture.commit('Edit the stale manifest');
     fixture.git('checkout', '-q', 'main');
     fixture.writeState({
@@ -641,7 +736,7 @@ it('rebuilds the pending starter PR when a manifest is edited during checks', ()
     ).toEqual({
       name: 'default',
       description: 'Keep this description',
-      dependencies: { '@kirchdev/duxt': '^0.28.0' }
+      dependencies: { '@kirchdev/duxt': '>=0.28.0' }
     });
   } finally {
     rmSync(dir, { recursive: true, force: true });
