@@ -9,6 +9,7 @@ updates:
     # The root pnpm workspace covers apps/www and all packages, including
     # duxt-typesense, duxt-meilisearch, duxt-posthog and duxt-consent; separate directory jobs would duplicate workspace PRs.
     directory: '/'
+    exclude-paths: ['starters/**']
     target-branch: 'dev'
     schedule:
       interval: 'weekly'
@@ -34,6 +35,24 @@ updates:
         update-types:
           - 'minor'
           - 'patch'
+
+  # Starter manifests are installed independently of the pnpm workspace.
+  - package-ecosystem: 'npm'
+    directories: ['/starters/*']
+    target-branch: 'dev'
+    schedule:
+      interval: 'weekly'
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: 'fix(deps)'
+      prefix-development: 'chore(deps-dev)'
+    labels:
+      - 'dependencies'
+      - 'stack: javascript'
+    ignore:
+      # The stable release workflow updates the layer range after npm publish.
+      - dependency-name: '@kirchdev/duxt'
 
   - package-ecosystem: 'github-actions'
     commit-message:
@@ -70,7 +89,7 @@ updates:
   # ---------------------------------------------------------------------------
 
   - package-ecosystem: 'npm'
-    directory: '/'
+    directories: ['/', '/starters/*']
     schedule:
       interval: 'weekly'
     open-pull-requests-limit: 0
