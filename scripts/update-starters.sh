@@ -7,11 +7,15 @@ fail() {
 }
 
 repo="repos/$GITHUB_REPOSITORY"
-branch="release/starters-duxt-$DUXT_VERSION"
+branch_prefix="release/starters-duxt-$DUXT_VERSION"
 title="chore(starters): use duxt $DUXT_VERSION"
 range="^$DUXT_VERSION"
 
 [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]] || fail "Invalid release revision: $RELEASE_SHA"
+
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+
 refresh_main() {
   git fetch --no-tags origin main
   main=$(git rev-parse FETCH_HEAD)
@@ -25,61 +29,72 @@ finish() {
     fail "Starter ranges are still stale on main for duxt $main_version: $stale_paths"
 }
 
-refresh_main
-if [[ "$stale_paths" == '[]' ]]; then
-  echo "No starter ranges to update for duxt $main_version."
-  exit 0
-fi
-[[ "$main_version" == "$DUXT_VERSION" ]] ||
-  fail "main carries duxt $main_version instead of $DUXT_VERSION. Stale starter manifests: $stale_paths"
-git merge-base --is-ancestor "$RELEASE_SHA" "$main" ||
-  fail "main does not descend from $RELEASE_SHA. Stale starter manifests: $stale_paths"
+prepare_update() {
+  refresh_main
+  if [[ "$stale_paths" == '[]' ]]; then
+    echo "No starter ranges to update for duxt $main_version."
+    exit 0
+  fi
+  [[ "$main_version" == "$DUXT_VERSION" ]] ||
+    fail "main carries duxt $main_version instead of $DUXT_VERSION. Stale starter manifests: $stale_paths"
+  git merge-base --is-ancestor "$RELEASE_SHA" "$main" ||
+    fail "main does not descend from $RELEASE_SHA. Stale starter manifests: $stale_paths"
 
-# Use the release commit while its manifests still match live main. If they
-# changed, build the update from the verified main commit to preserve edits.
-base="$RELEASE_SHA"
-manifest_changes=$(git diff --name-only "$RELEASE_SHA" "$main" -- ':(glob)starters/*/package.json')
-if [[ -n "$manifest_changes" ]]; then
-  base="$main"
-fi
+  # A separate index gives us the exact mode and blob changes, without
+  # touching the release checkout or relying on a truncated API diff.
+  local -x GIT_INDEX_FILE="$scratch/index"
+  local path contents blob mode
+  git read-tree "$main"
+  additions=()
+  while IFS= read -r -d '' path; do
+    contents=$(git show "$main:$path" |
+      jq --arg range "$range" '.dependencies["@kirchdev/duxt"] = $range' | base64 -w0)
+    blob=$(base64 --decode <<< "$contents" | git hash-object -w --stdin)
+    mode=$(git --literal-pathspecs ls-tree --format='%(objectmode)' "$main" -- "$path")
+    git update-index --cacheinfo "$mode,$blob,$path"
+    additions+=("$(jq -cn --arg path "$path" --arg contents "$contents" '{path: $path, contents: $contents}')")
+  done < <(jq -jr '.[] | ., "\u0000"' <<< "$stale_paths")
+  desired_diff=$(git diff --cached --raw --no-abbrev --no-renames "$main" --)
+}
 
-additions=()
-while IFS= read -r -d '' path; do
-  contents=$(git show "$base:$path" |
-    jq --arg range "$range" '.dependencies["@kirchdev/duxt"] = $range' | base64 -w0)
-  additions+=("$(jq -cn --arg path "$path" --arg contents "$contents" '{path: $path, contents: $contents}')")
-done < <(jq -jr '.[] | ., "\u0000"' <<< "$stale_paths")
+read_head_diff() {
+  git fetch --no-tags origin "$head" || fail "Could not fetch starter commit $head."
+  head_diff=$(git diff-tree --no-commit-id --raw --no-abbrev --no-renames -r "$parent" "$head" --) ||
+    fail "Could not read the diff for starter commit $head."
+}
 
-pull=$(gh api --method GET "$repo/pulls" --paginate --slurp   -f head="${GITHUB_REPOSITORY%%/*}:$branch" -f base=main -f state=all |
-  jq -c 'add | (map(select(.state == "open" or .merged_at))[0] // .[0] // {})')
-number=$(jq -r '.number // empty' <<< "$pull")
-url=$(jq -r '.html_url // empty' <<< "$pull")
-if [[ -n "$url" ]]; then
-  echo "Found starter pull request: $url"
-fi
-if jq -e '.merged_at' <<< "$pull" >/dev/null; then
-  echo "$url already merged."
-  finish
-  exit 0
-fi
-if [[ -n "$number" ]] && jq -e '.state == "closed"' <<< "$pull" >/dev/null; then
-  fail "$url is closed. Reopen it to complete the starter update. Stale starter manifests: $stale_paths"
-fi
+reuse_pull() {
+  head=$(jq -er .head.sha <<< "$1") || return 1
+  [[ "$head" =~ ^[0-9a-f]{40}$ ]] || return 1
+  local commit
+  commit=$(gh api "$repo/commits/$head") || fail "Could not verify starter commit $head."
+  parent=$(jq -er --arg title "$title" '
+    select(.commit.message == $title and .commit.verification.verified and
+      .author.login == "kirchdev-release[bot]" and (.parents | length == 1)) |
+    .parents[0].sha' <<< "$commit") || return 1
+  git merge-base --is-ancestor "$parent" "$main" || return 1
+  read_head_diff
+  [[ "$head_diff" == "$desired_diff" ]]
+}
 
-head=$(gh api "$repo/git/matching-refs/heads/$branch" |
-  jq -r --arg ref "refs/heads/$branch" '.[] | select(.ref == $ref) | .object.sha')
-if [[ -z "$head" ]]; then
-  head=$(gh api --method POST "$repo/git/refs" -f ref="refs/heads/$branch" -f sha="$base" --jq .object.sha)
-fi
+open_pull() {
+  local branch="$branch_prefix" refs query
+  refs=$(gh api "$repo/git/matching-refs/heads/$branch")
+  if jq -e --arg ref "refs/heads/$branch" 'any(.[]; .ref == $ref)' <<< "$refs" >/dev/null; then
+    # Keep occupied refs intact. A replacement or follow-up gets its own ref.
+    branch="$branch_prefix-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$generation"
+  fi
+  gh api --method POST "$repo/git/refs" -f ref="refs/heads/$branch" -f sha="$main" --silent
+  parent="$main"
 
-if [[ "$head" == "$base" ]]; then
   # GitHub signs createCommitOnBranch and only advances the expected ref.
   # shellcheck disable=SC2016 # GraphQL variables are expanded by GitHub.
   query='mutation($input: CreateCommitOnBranchInput!) {
     createCommitOnBranch(input: $input) { commit { oid signature { isValid } } }
   }'
   head=$(printf '%s\n' "${additions[@]}" |
-    jq -s --arg query "$query" --arg repo "$GITHUB_REPOSITORY" --arg branch "$branch"       --arg sha "$base" --arg title "$title" '{
+    jq -s --arg query "$query" --arg repo "$GITHUB_REPOSITORY" --arg branch "$branch" \
+      --arg sha "$parent" --arg title "$title" '{
         query: $query,
         variables: {input: {
           branch: {repositoryNameWithOwner: $repo, refName: $branch},
@@ -91,68 +106,97 @@ if [[ "$head" == "$base" ]]; then
     gh api graphql --input - |
     jq -er '.data.createCommitOnBranch.commit | select(.signature.isValid) | .oid') ||
     fail "Could not create a verified starter commit on $branch."
-else
-  # A previous attempt can stop after committing and before creating the pull request.
-  gh api "$repo/commits/$head" |
-    jq -e --arg sha "$base" --arg title "$title" '
-      [.parents[].sha] == [$sha] and .commit.message == $title and
-      .commit.verification.verified and .author.login == "kirchdev-release[bot]"' >/dev/null ||
-    fail "Unexpected commit $head on $branch ${url:+($url)}. Stale starter manifests: $stale_paths"
-fi
 
-if [[ -z "$number" ]]; then
-  pull=$(gh api --method POST "$repo/pulls" -f head="$branch" -f base=main -f title="$title"     -f body="Update the starter manifests to use the published @kirchdev/duxt@$DUXT_VERSION.")
+  pull=$(gh api --method POST "$repo/pulls" -f head="$branch" -f base=main -f title="$title" \
+    -f body="Update the starter manifests to use the published @kirchdev/duxt@$DUXT_VERSION.")
+  [[ "$(jq -er .head.sha <<< "$pull")" == "$head" ]] ||
+    fail "Starter branch $branch changed before the pull request opened at $head."
+  echo "Opened starter pull request: $(jq -er .html_url <<< "$pull")"
+}
+
+wait_for_checks() {
+  echo "Waiting for required checks on $url at $head."
+  # Code scanning is a separate ruleset rule from required status checks.
+  local required status state checks
+  required=$(gh api "$repo/rules/branches/main" |
+    jq -c '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context] +
+      ["CodeQL / Gate"] | unique') || fail "Could not read the required checks for $url."
+
+  while (( SECONDS < deadline )); do
+    status=$(gh pr view "$number" --repo "$GITHUB_REPOSITORY" --json headRefOid,state,statusCheckRollup) ||
+      fail "Could not read checks for $url."
+    [[ "$(jq -er .headRefOid <<< "$status")" == "$head" ]] ||
+      fail "$url changed head while waiting for checks on $head. Rerun the job."
+    state=$(jq -er .state <<< "$status")
+    case "$state" in
+      MERGED)
+        echo "$url already merged."
+        finish
+        exit 0
+        ;;
+      OPEN) ;;
+      *) fail "$url is $state. Rerun the job." ;;
+    esac
+
+    checks=$(jq -c --argjson required "$required" '
+      (.statusCheckRollup // [] | map({name: (.name // .context),
+        state: ((.conclusion | select(. != "")) // .state // .status)})) as $checks |
+      [$required[] as $name | {name: $name, states: [$checks[] | select(.name == $name) | .state]}]
+    ' <<< "$status")
+    if jq -e 'any(.[].states[]; IN("FAILURE", "ERROR", "CANCELLED", "TIMED_OUT",
+        "ACTION_REQUIRED", "STARTUP_FAILURE", "STALE"))' <<< "$checks" >/dev/null; then
+      echo "$checks"
+      fail "A required check failed for $url at $head. Resolve the checks and merge it manually."
+    fi
+    if jq -e 'all(.[]; (.states | length > 0) and all(.states[]; IN("SUCCESS", "NEUTRAL", "SKIPPED")))' \
+        <<< "$checks" >/dev/null; then
+      return
+    fi
+    sleep 15
+  done
+
+  fail "Timed out waiting for required checks on $url at $head. Review the checks and merge it manually."
+}
+
+prepare_update
+deadline=$((SECONDS + 1200))
+for ((generation = 1; ; generation++)); do
+  open_pulls=$(gh api --method GET "$repo/pulls" --paginate --slurp \
+    -f base=main -f state=open -f sort=created -f direction=desc |
+    jq -c --arg branch "$branch_prefix" --arg repo "$GITHUB_REPOSITORY" '
+      add | map(select(.user.login == "kirchdev-release[bot]" and
+        ((.head.repo.full_name // "") | ascii_downcase) == ($repo | ascii_downcase) and
+        (.head.ref == $branch or (.head.ref | startswith($branch + "-")))))')
+  pull=''
+  while IFS= read -r candidate; do
+    if reuse_pull "$candidate"; then
+      pull="$candidate"
+      break
+    fi
+  done < <(jq -c '.[]' <<< "$open_pulls")
+  if [[ -z "$pull" ]]; then
+    open_pull
+    read_head_diff
+    [[ "$head_diff" == "$desired_diff" ]] || fail "Unexpected diff for the signed starter commit $head."
+  else
+    echo "Reusing starter pull request: $(jq -er .html_url <<< "$pull")"
+  fi
   url=$(jq -er .html_url <<< "$pull")
-  echo "Opened starter pull request: $url"
   number=$(jq -er .number <<< "$pull")
-fi
 
-echo "Waiting for required checks on $url at $head."
-# Code scanning is a separate ruleset rule from required status checks.
-required=$(gh api "$repo/rules/branches/main" |
-  jq -c '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context] +
-    ["CodeQL / Gate"] | unique') || fail "Could not read the required checks for $url."
+  for obsolete in $(jq -r --argjson number "$number" '.[] | select(.number != $number) | .number' <<< "$open_pulls"); do
+    gh api --method PATCH "$repo/pulls/$obsolete" -f state=closed --silent
+  done
 
-for ((attempt = 0; attempt < 80; attempt++)); do
-  pull=$(gh pr view "$number" --repo "$GITHUB_REPOSITORY" --json headRefOid,state,statusCheckRollup) ||
-    fail "Could not read checks for $url."
-  [[ "$(jq -er .headRefOid <<< "$pull")" == "$head" ]] ||
-    fail "$url changed head while waiting for checks on $head. Review and merge it manually."
-  state=$(jq -er .state <<< "$pull")
-  case "$state" in
-    MERGED)
-      echo "$url already merged."
-      finish
-      exit 0
-      ;;
-    OPEN) ;;
-    *) fail "$url is $state. Review and merge it manually." ;;
-  esac
-
-  checks=$(jq -c --argjson required "$required" '
-    (.statusCheckRollup // [] | map({name: (.name // .context),
-      state: ((.conclusion | select(. != "")) // .state // .status)})) as $checks |
-    [$required[] as $name | {name: $name, states: [$checks[] | select(.name == $name) | .state]}]
-  ' <<< "$pull")
-  if jq -e 'any(.[].states[]; IN("FAILURE", "ERROR", "CANCELLED", "TIMED_OUT",
-      "ACTION_REQUIRED", "STARTUP_FAILURE", "STALE"))' <<< "$checks" >/dev/null; then
-    echo "$checks"
-    fail "A required check failed for $url at $head. Resolve the checks and merge it manually."
+  wait_for_checks
+  prepare_update
+  if [[ "$desired_diff" != "$head_diff" ]] || ! git merge-base --is-ancestor "$parent" "$main"; then
+    echo "main changed the starter update for $url. Rebuilding from $main."
+    continue
   fi
-  if jq -e 'all(.[]; (.states | length > 0) and all(.states[]; IN("SUCCESS", "NEUTRAL", "SKIPPED")))'       <<< "$checks" >/dev/null; then
-    refresh_main
-    if [[ "$stale_paths" == '[]' ]]; then
-      exit 0
-    fi
-    [[ "$main_version" == "$DUXT_VERSION" ]] ||
-      fail "main now carries duxt $main_version. Stale starter manifests: $stale_paths"
-    if gh pr merge "$number" --repo "$GITHUB_REPOSITORY" --merge --match-head-commit "$head"; then
-      finish
-      exit 0
-    fi
+
+  gh pr merge "$number" --repo "$GITHUB_REPOSITORY" --merge --match-head-commit "$head" ||
     fail "GitHub refused to merge $url at $head. Resolve any required approvals or rules and merge it manually."
-  fi
-  sleep 15
+  finish
+  exit 0
 done
-
-fail "Timed out waiting for required checks on $url at $head. Review the checks and merge it manually."

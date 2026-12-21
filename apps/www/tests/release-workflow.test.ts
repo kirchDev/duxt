@@ -228,157 +228,364 @@ esac
   }
 });
 
-it('reconciles a stale starter added on main after the release tag', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'duxt-starter-update-'));
+interface StarterPull {
+  number: number;
+  state: 'open' | 'closed';
+  base: { ref: 'main' };
+  user: { login: string };
+  head: { ref: string; sha: string; repo: { full_name: string } };
+  merged_at?: string;
+}
+
+interface StarterCommit {
+  branch: { refName: string };
+  expectedHeadOid: string;
+  fileChanges: { additions: { path: string; contents: string }[] };
+}
+
+interface GitHubState {
+  pulls: StarterPull[];
+  commits: StarterCommit[];
+  check: 'SUCCESS' | 'FAILURE';
+  advanceOnView?: string;
+  advanceOnMerge?: string;
+}
+
+function starterFixture(dir: string) {
   const checkout = join(dir, 'checkout');
-  try {
-    const git = (...args: string[]) =>
-      execFileSync(
-        'git',
-        [
-          '-c',
-          'user.name=Release fixture',
-          '-c',
-          'user.email=fixture@example.com',
-          '-c',
-          'commit.gpgsign=false',
-          '-c',
-          'tag.gpgSign=false',
-          ...args
-        ],
-        { cwd: dir, encoding: 'utf8' }
-      ).trim();
-    const commit = (message: string) => {
-      git('add', 'packages', 'starters');
-      git('commit', '-qm', message);
-      return git('rev-parse', 'HEAD');
-    };
-    git('init', '-q', '-b', 'main');
-    mkdirSync(join(dir, 'packages/duxt'), { recursive: true });
+  const statePath = join(dir, 'github.json');
+  const git = (...args: string[]) =>
+    execFileSync(
+      'git',
+      [
+        '-c',
+        'user.name=Release fixture',
+        '-c',
+        'user.email=fixture@example.com',
+        '-c',
+        'commit.gpgsign=false',
+        '-c',
+        'tag.gpgSign=false',
+        ...args
+      ],
+      { cwd: dir, encoding: 'utf8' }
+    ).trim();
+  const commit = (message: string) => {
+    git('add', 'packages', 'starters');
+    git('commit', '--allow-empty', '-qm', message);
+    return git('rev-parse', 'HEAD');
+  };
+  const setStarter = (
+    name: string,
+    range = '^0.27.1',
+    description?: string
+  ) => {
+    const path = join(dir, 'starters', name);
+    mkdirSync(path, { recursive: true });
     writeFileSync(
-      join(dir, 'packages/duxt/package.json'),
-      JSON.stringify({ name: '@kirchdev/duxt', version: '0.28.0' })
+      join(path, 'package.json'),
+      JSON.stringify({
+        name,
+        description,
+        dependencies: { '@kirchdev/duxt': range }
+      })
     );
-    const setStarter = (name: string, range: string) => {
-      const path = join(dir, 'starters', name);
-      mkdirSync(path, { recursive: true });
-      writeFileSync(
-        join(path, 'package.json'),
-        JSON.stringify({ name, dependencies: { '@kirchdev/duxt': range } })
-      );
+  };
+  git('init', '-q', '-b', 'main');
+  mkdirSync(join(dir, 'packages/duxt'), { recursive: true });
+  writeFileSync(
+    join(dir, 'packages/duxt/package.json'),
+    JSON.stringify({ name: '@kirchdev/duxt', version: '0.28.0' })
+  );
+  setStarter('default');
+  const release = commit('Release duxt');
+  git('tag', 'duxt@v0.28.0');
+  git('clone', '-q', dir, checkout);
+  mkdirSync(join(checkout, 'scripts'));
+  for (const script of ['stale-starters.mjs', 'update-starters.sh']) {
+    copyFileSync(new URL(script, scripts), join(checkout, 'scripts', script));
+  }
+
+  writeFileSync(join(dir, 'npm'), '#!/bin/sh\necho 0.28.0\n', {
+    mode: 0o755
+  });
+  const readState = () =>
+    JSON.parse(readFileSync(statePath, 'utf8')) as GitHubState;
+  const writeState = (state: GitHubState) =>
+    writeFileSync(statePath, JSON.stringify(state));
+  writeState({ pulls: [], commits: [], check: 'SUCCESS' });
+
+  writeFileSync(
+    join(dir, 'gh'),
+    String.raw`#!/usr/bin/env node
+const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+const { readFileSync, writeFileSync } = require('node:fs');
+const { join } = require('node:path');
+const dir = process.env.FIXTURE_REPO;
+const statePath = join(dir, 'github.json');
+const state = JSON.parse(readFileSync(statePath, 'utf8'));
+const git = (args, options = {}) => execFileSync('git', [
+  '-c', 'user.name=Release fixture', '-c', 'user.email=fixture@example.com',
+  '-c', 'commit.gpgsign=false', ...args
+], { cwd: dir, encoding: 'utf8', ...options }).trim();
+const reply = (result) => {
+  writeFileSync(statePath, JSON.stringify(state));
+  console.log(JSON.stringify(result));
+};
+const bot = 'kirchdev-release[bot]';
+const [command, subcommand, ...args] = process.argv.slice(2);
+const field = (name) => {
+  const value = args.find((arg) => arg.startsWith(name + '='));
+  assert.ok(value, name);
+  return value.slice(name.length + 1);
+};
+const findPull = (number) => {
+  const pull = state.pulls.find((pull) => pull.number === Number(number));
+  assert.ok(pull, number);
+  return pull;
+};
+const advanceMain = (event) => {
+  if (state[event]) {
+    git(['merge', '-q', '--ff-only', state[event]]);
+    delete state[event];
+  }
+};
+if (command === 'api' && subcommand === '--method') {
+  const [method, endpoint] = args;
+  if (method === 'GET' && endpoint.endsWith('/pulls')) {
+    const refs = args.find((arg) => arg.startsWith('head='));
+    reply([state.pulls.filter((pull) =>
+      (!refs || refs === 'head=kirchDev:' + pull.head.ref) &&
+      (field('state') === 'all' || pull.state === field('state'))
+    ).reverse()]);
+  } else if (method === 'POST' && endpoint.endsWith('/git/refs')) {
+    const sha = field('sha');
+    git(['update-ref', field('ref'), sha, '0'.repeat(40)]);
+  } else if (method === 'POST' && endpoint.endsWith('/pulls')) {
+    const ref = field('head');
+    assert.equal(field('base'), 'main');
+    const number = state.pulls.length + 1;
+    const pull = {
+      number, state: 'open', base: { ref: 'main' },
+      html_url: 'https://example.test/' + number, user: { login: bot },
+      head: { ref, sha: git(['rev-parse', 'refs/heads/' + ref]), repo: { full_name: 'kirchDev/duxt' } }
     };
-    setStarter('default', '^0.27.1');
-    const release = commit('Release duxt');
-    git('tag', 'duxt@v0.28.0');
-    setStarter('default', '^0.28.0');
-    commit('Update the default starter');
-    setStarter('added', '^0.27.1');
-    const main = commit('Add a second starter');
-    git('clone', '-q', dir, checkout);
-    mkdirSync(join(checkout, 'scripts'));
-    for (const script of ['stale-starters.mjs', 'update-starters.sh']) {
-      copyFileSync(new URL(script, scripts), join(checkout, 'scripts', script));
-    }
-    writeFileSync(join(dir, 'npm'), '#!/bin/sh\necho 0.28.0\n', {
-      mode: 0o755
-    });
+    state.pulls.push(pull);
+    reply(pull);
+  } else if (method === 'PATCH' && /\/pulls\/\d+$/.test(endpoint)) {
+    const pull = findPull(endpoint.split('/').pop());
+    assert.equal(field('state'), 'closed');
+    pull.state = 'closed';
+    reply(pull);
+  } else throw new Error('Unexpected endpoint: ' + endpoint);
+} else if (command === 'api' && subcommand.endsWith('/rules/branches/main')) {
+  reply([]);
+} else if (command === 'api' && subcommand.includes('/git/matching-refs/')) {
+  const prefix = subcommand.split('/git/matching-refs/')[1];
+  reply(git(['for-each-ref', '--format=%(refname) %(objectname)', 'refs/heads'])
+    .split('\n').filter((line) => line.startsWith('refs/' + prefix)).map((line) => {
+      const [ref, sha] = line.split(' ');
+      return { ref, object: { sha } };
+    }));
+} else if (command === 'api' && subcommand.includes('/commits/')) {
+  const sha = subcommand.split('/').pop();
+  reply({
+    parents: git(['show', '-s', '--format=%P', sha]).split(' ').map((sha) => ({ sha })),
+    author: { login: bot },
+    commit: { message: git(['show', '-s', '--format=%B', sha]), verification: { verified: true } }
+  });
+} else if (command === 'api' && subcommand === 'graphql') {
+  const input = JSON.parse(readFileSync(0, 'utf8')).variables.input;
+  const { branch, expectedHeadOid, fileChanges, message } = input;
+  const ref = 'refs/heads/' + branch.refName;
+  assert.equal(git(['rev-parse', ref]), expectedHeadOid);
+  const withIndex = (args) => git(args, {
+    env: { ...process.env, GIT_INDEX_FILE: join(dir, 'bot-index') }
+  });
+  withIndex(['read-tree', expectedHeadOid]);
+  for (const { path, contents } of fileChanges.additions) {
+    const blob = git(['hash-object', '-w', '--stdin'], { input: Buffer.from(contents, 'base64') });
+    withIndex(['update-index', '--add', '--cacheinfo', ['100644', blob, path].join(',')]);
+  }
+  const oid = git(['commit-tree', withIndex(['write-tree']), '-p', expectedHeadOid, '-m', message.headline]);
+  git(['update-ref', ref, oid, expectedHeadOid]);
+  state.commits.push(input);
+  reply({ data: { createCommitOnBranch: { commit: { oid, signature: { isValid: true } } } } });
+} else if (command === 'pr' && subcommand === 'view') {
+  advanceMain('advanceOnView');
+  const pull = findPull(args[0]);
+  reply({
+    headRefOid: pull.head.sha,
+    state: pull.merged_at ? 'MERGED' : pull.state.toUpperCase(),
+    statusCheckRollup: [{ name: 'CodeQL / Gate', conclusion: state.check }]
+  });
+} else if (command === 'pr' && subcommand === 'merge') {
+  const pull = findPull(args[0]);
+  assert.equal(pull.state, 'open');
+  assert.ok(args.includes('--merge'));
+  assert.equal(args[args.indexOf('--match-head-commit') + 1], pull.head.sha);
+  advanceMain('advanceOnMerge');
+  git(['merge', '-q', '--no-ff', pull.head.sha]);
+  pull.state = 'closed';
+  pull.merged_at = '2026-01-01';
+  reply({});
+} else throw new Error('Unexpected command: ' + process.argv.slice(2).join(' '));
+`,
+    { mode: 0o755 }
+  );
 
-    const ref = join(dir, 'ref');
-    const request = join(dir, 'request');
-    const output = join(dir, 'output');
-    const env = {
-      ...process.env,
-      PATH: `${dir}:${process.env.PATH}`,
-      GITHUB_REPOSITORY: 'kirchDev/duxt',
-      GITHUB_OUTPUT: output,
-      DUXT_VERSION: '0.28.0',
-      RELEASE_SHA: release,
-      FIXTURE_REF: ref,
-      FIXTURE_REQUEST: request
-    };
+  const env = {
+    ...process.env,
+    PATH: `${dir}:${process.env.PATH}`,
+    GITHUB_REPOSITORY: 'kirchDev/duxt',
+    GITHUB_RUN_ID: '123',
+    GITHUB_RUN_ATTEMPT: '1',
+    DUXT_VERSION: '0.28.0',
+    RELEASE_SHA: release,
+    FIXTURE_REPO: dir
+  };
 
-    const planner = jobs.plan!.steps.find((step) => step.id === 'plan')!.run!;
-    execFileSync('bash', ['-ec', planner], {
-      cwd: checkout,
-      env: { ...env, BEFORE: release, RELEASE_PR: '' }
-    });
-    const planned = readFileSync(output, 'utf8')
-      .split('\n')
-      .find((line) => line.startsWith('duxt='));
-    expect(JSON.parse(planned!.slice('duxt='.length))).toMatchObject([
-      { version: '0.28.0', sha: release, available: true }
-    ]);
-
-    const runUpdater = () =>
-      spawnSync('bash', ['scripts/update-starters.sh'], {
+  return {
+    git,
+    commit,
+    release,
+    setStarter,
+    readState,
+    writeState,
+    plan() {
+      execFileSync('git', ['pull', '--ff-only', '-q'], { cwd: checkout });
+      const output = join(dir, 'output');
+      const planner = jobs.plan!.steps.find((step) => step.id === 'plan')!.run!;
+      execFileSync('bash', ['-ec', planner], {
         cwd: checkout,
-        env,
+        env: { ...env, BEFORE: release, RELEASE_PR: '', GITHUB_OUTPUT: output }
+      });
+      const planned = readFileSync(output, 'utf8')
+        .split('\n')
+        .find((line) => line.startsWith('duxt='));
+      return JSON.parse(planned!.slice('duxt='.length));
+    },
+    runUpdater(attempt = '1') {
+      return spawnSync('bash', ['scripts/update-starters.sh'], {
+        cwd: checkout,
+        env: { ...env, GITHUB_RUN_ATTEMPT: attempt },
         encoding: 'utf8'
       });
-    const gh = join(dir, 'gh');
-    writeFileSync(
-      gh,
-      `#!/bin/sh
-case "$*" in
-  "api --method GET "*) echo '[[]]';;
-  "api "*"/matching-refs/"*) echo '[]';;
-  "api --method POST "*"/git/refs "*)
-    printf '%s\\n' "${'$'}{8#sha=}" > "$FIXTURE_REF"
-    cat "$FIXTURE_REF"
-    ;;
-  "api graphql --input -")
-    cat > "$FIXTURE_REQUEST"
-    echo '{"data":{"createCommitOnBranch":{"commit":{"oid":"fixture-head","signature":{"isValid":true}}}}}'
-    ;;
-  "api --method POST "*"/pulls "*) echo '{"number":42,"html_url":"https://example.test/42"}';;
-  "api "*"/rules/branches/main") echo '[]';;
-  "pr view "*) echo '{"headRefOid":"fixture-head","state":"OPEN","statusCheckRollup":[{"name":"CodeQL / Gate","conclusion":"SUCCESS"}]}';;
-  "pr merge "*) exit 0;;
-  *) exit 1;;
-esac
-`,
-      { mode: 0o755 }
-    );
+    }
+  };
+}
 
-    // Even when GitHub reports a successful merge, main must contain the update.
-    const result = runUpdater();
-    expect(result.status, result.stdout + result.stderr).toBe(1);
-    expect(result.stderr).toContain(
-      'Starter ranges are still stale on main for duxt 0.28.0: ["starters/added/package.json"]'
-    );
-    expect(readFileSync(ref, 'utf8').trim()).toBe(main);
-    const input = JSON.parse(readFileSync(request, 'utf8')).variables.input;
-    expect(input.expectedHeadOid).toBe(main);
-    expect(input.fileChanges.additions).toEqual([
-      { path: 'starters/added/package.json', contents: expect.any(String) }
+it('reuses the signed starter PR after an unrelated main commit', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'duxt-starter-update-'));
+  try {
+    const fixture = starterFixture(dir);
+    fixture.setStarter('default', '^0.28.0');
+    fixture.setStarter('added');
+    const base = fixture.commit('Add a stale starter after the release tag');
+    expect(fixture.plan()).toMatchObject([
+      { version: '0.28.0', sha: fixture.release, available: true }
     ]);
-    const [{ contents }] = input.fileChanges.additions;
+
+    fixture.writeState({ ...fixture.readState(), check: 'FAILURE' });
+    const first = fixture.runUpdater();
+    expect(first.stderr).toContain('A required check failed');
+    const pending = fixture.readState();
+    expect(pending.commits[0]?.expectedHeadOid).toBe(base);
+    expect(pending.pulls[0]?.state).toBe('open');
+
+    fixture.commit('Unrelated empty commit');
+    fixture.writeState({ ...pending, check: 'SUCCESS' });
+    const resumed = fixture.runUpdater('2');
+    expect(resumed.status, resumed.stdout + resumed.stderr).toBe(0);
+    const merged = fixture.readState();
+    expect(merged.commits).toEqual(pending.commits);
+    expect(merged.pulls).toMatchObject([
+      { number: 1, merged_at: '2026-01-01' }
+    ]);
     expect(
-      JSON.parse(Buffer.from(contents, 'base64').toString('utf8'))
-    ).toEqual({
-      name: 'added',
-      dependencies: { '@kirchdev/duxt': '^0.28.0' }
-    });
+      JSON.parse(fixture.git('show', 'main:starters/added/package.json'))
+    ).toMatchObject({ dependencies: { '@kirchdev/duxt': '^0.28.0' } });
 
-    // A rerun can find the old PR already merged while main still needs work.
-    writeFileSync(
-      gh,
-      `#!/bin/sh
-test "$1 $2 $3" = "api --method GET" || exit 1
-echo '[[{"number":42,"state":"closed","merged_at":"2026-01-01","html_url":"https://example.test/42"}]]'
-`
-    );
-    const merged = runUpdater();
-    expect(merged.status, merged.stdout + merged.stderr).toBe(1);
-    expect(merged.stderr).toContain('["starters/added/package.json"]');
-
-    setStarter('added', '^0.28.0');
-    commit('Finish the starter update');
-    const done = runUpdater();
+    const done = fixture.runUpdater('3');
     expect(done.status, done.stdout + done.stderr).toBe(0);
     expect(done.stdout).toContain(
       'No starter ranges to update for duxt 0.28.0.'
     );
+    expect(fixture.readState()).toEqual(merged);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+it('opens a signed follow-up on rerun after a partial starter merge', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'duxt-starter-update-'));
+  try {
+    const fixture = starterFixture(dir);
+    fixture.git('checkout', '-qb', 'late');
+    fixture.setStarter('added');
+    const late = fixture.commit('Add another stale starter');
+    fixture.git('checkout', '-q', 'main');
+    fixture.writeState({ ...fixture.readState(), advanceOnMerge: late });
+
+    const first = fixture.runUpdater();
+    expect(first.status, first.stdout + first.stderr).toBe(1);
+    expect(first.stderr).toContain(
+      'Starter ranges are still stale on main for duxt 0.28.0: ["starters/added/package.json"]'
+    );
+    const partial = fixture.readState();
+    expect(partial.pulls).toMatchObject([
+      { number: 1, merged_at: '2026-01-01' }
+    ]);
+    const main = fixture.git('rev-parse', 'main');
+
+    const resumed = fixture.runUpdater('2');
+    expect(resumed.status, resumed.stdout + resumed.stderr).toBe(0);
+    const complete = fixture.readState();
+    expect(complete.pulls).toMatchObject([
+      { number: 1, merged_at: '2026-01-01' },
+      { number: 2, merged_at: '2026-01-01' }
+    ]);
+    const update = complete.commits[1]!;
+    expect(update.expectedHeadOid).toBe(main);
+    expect(update.branch.refName).not.toBe(partial.commits[0]?.branch.refName);
+    expect(update.fileChanges.additions).toEqual([
+      { path: 'starters/added/package.json', contents: expect.any(String) }
+    ]);
+    expect(
+      JSON.parse(fixture.git('show', 'main:starters/added/package.json'))
+    ).toMatchObject({ dependencies: { '@kirchdev/duxt': '^0.28.0' } });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+it('rebuilds the pending starter PR when a manifest is edited during checks', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'duxt-starter-update-'));
+  try {
+    const fixture = starterFixture(dir);
+    fixture.git('checkout', '-qb', 'late');
+    fixture.setStarter('default', '^0.27.1', 'Keep this description');
+    const late = fixture.commit('Edit the stale manifest');
+    fixture.git('checkout', '-q', 'main');
+    fixture.writeState({ ...fixture.readState(), advanceOnView: late });
+
+    const result = fixture.runUpdater();
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+    const complete = fixture.readState();
+    expect(complete.pulls).toMatchObject([
+      { number: 1, state: 'closed' },
+      { number: 2, merged_at: '2026-01-01' }
+    ]);
+    expect(complete.pulls[0]?.merged_at).toBeUndefined();
+    expect(complete.commits[1]?.expectedHeadOid).toBe(late);
+    expect(
+      JSON.parse(fixture.git('show', 'main:starters/default/package.json'))
+    ).toEqual({
+      name: 'default',
+      description: 'Keep this description',
+      dependencies: { '@kirchdev/duxt': '^0.28.0' }
+    });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
