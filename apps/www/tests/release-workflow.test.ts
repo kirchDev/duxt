@@ -12,7 +12,15 @@ import { expect, it } from 'vitest';
 import { parse } from 'yaml';
 
 interface Job {
-  steps: { id?: string; run?: string; with?: { ref?: string } }[];
+  steps: {
+    id?: string;
+    run?: string;
+    uses?: string;
+    if?: string;
+    background?: boolean;
+    wait?: string;
+    with?: { ref?: string };
+  }[];
   strategy: { matrix: { revision: unknown; app: string[] } };
   if?: string;
   needs: string[];
@@ -67,17 +75,24 @@ it('runs the starter update after the stable duxt job only', () => {
   expect(duxt.if).toContain(`needs.verify-release.result == 'success'`);
   expect(duxt.environment).toBe('npm');
   expect(duxt.steps).toEqual(jobs['publish-release']!.steps);
+  const download = duxt.steps.find((step) =>
+    step.uses?.startsWith('actions/download-artifact@')
+  );
+  expect(download?.if).toBe('${{ !matrix.package.available }}');
+  expect(download?.background).toBeUndefined();
+  expect(duxt.steps.some((step) => step.wait !== undefined)).toBe(false);
   expect(starters.needs).toEqual(['plan', 'publish-duxt']);
   expect(starters.if).toBeUndefined();
   expect(starters.permissions).toEqual({ contents: 'read' });
 });
 
-it('deduplicates peeled tags, keeps older retries and resumes starter updates on release reruns', () => {
+it('deduplicates peeled tags, keeps older retries and recovers unfinished starter updates', () => {
   const dir = mkdtempSync(join(tmpdir(), 'duxt-release-'));
   try {
     const current = 'a'.repeat(40);
     const older = 'b'.repeat(40);
     const tag = 'c'.repeat(40);
+    const later = 'd'.repeat(40);
     for (const name of ['duxt', 'peer', 'retry', 'done', 'next']) {
       const root = join(dir, 'packages', name);
       mkdirSync(root, { recursive: true });
@@ -108,7 +123,20 @@ it('deduplicates peeled tags, keeps older retries and resumes starter updates on
     );
     const output = join(dir, 'output');
     const script = jobs.plan!.steps.find((step) => step.id === 'plan')!.run!;
-    const plan = (releasePr: string, coreAvailable: boolean) => {
+    const starter = join(dir, 'starters', 'default');
+    mkdirSync(starter, { recursive: true });
+    const setStarterRange = (range: string) => {
+      writeFileSync(
+        join(starter, 'package.json'),
+        JSON.stringify({ dependencies: { '@kirchdev/duxt': range } })
+      );
+    };
+    setStarterRange('^0.9.0');
+    const plan = (
+      releasePr: string,
+      coreAvailable: boolean,
+      head = current
+    ) => {
       writeFileSync(output, '');
       execFileSync('bash', ['-ec', script], {
         cwd: dir,
@@ -117,7 +145,7 @@ it('deduplicates peeled tags, keeps older retries and resumes starter updates on
           PATH: `${dir}:${process.env.PATH}`,
           RELEASE_PR: releasePr,
           BEFORE: '',
-          GITHUB_SHA: current,
+          GITHUB_SHA: head,
           CORE_AVAILABLE: String(coreAvailable),
           GITHUB_OUTPUT: output
         }
@@ -157,7 +185,22 @@ it('deduplicates peeled tags, keeps older retries and resumes starter updates on
     const rerun = plan('123', true);
     expect(rerun.stable.map((pkg) => pkg.name)).not.toContain('@kirchdev/duxt');
     expect(rerun.duxt).toMatchObject([{ sha: current, available: true }]);
-    const unrelatedPush = plan('', true);
+
+    // The release merge failed to publish. The later push publishes its tag,
+    // then the starter update fails, leaving the old range in that push.
+    const laterPush = plan('', false, later);
+    expect(laterPush.stable).toContainEqual(
+      expect.objectContaining({ name: '@kirchdev/duxt', sha: current })
+    );
+    expect(laterPush.duxt).toMatchObject([{ sha: current, available: false }]);
+    const fullRerun = plan('', true, later);
+    expect(fullRerun.stable.map((pkg) => pkg.name)).not.toContain(
+      '@kirchdev/duxt'
+    );
+    expect(fullRerun.duxt).toMatchObject([{ sha: current, available: true }]);
+
+    setStarterRange('^1.0.0');
+    const unrelatedPush = plan('', true, later);
     expect(unrelatedPush.duxt).toEqual([]);
     expect(unrelatedPush.prerelease).toContainEqual(
       expect.objectContaining({ name: '@kirchdev/duxt' })

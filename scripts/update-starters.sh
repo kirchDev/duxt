@@ -46,6 +46,9 @@ pull=$(gh api --method GET "$repo/pulls" --paginate --slurp   -f head="${GITHUB_
   jq -c 'add | (map(select(.state == "open" or .merged_at))[0] // .[0] // {})')
 number=$(jq -r '.number // empty' <<< "$pull")
 url=$(jq -r '.html_url // empty' <<< "$pull")
+if [[ -n "$url" ]]; then
+  echo "Found starter pull request: $url"
+fi
 if jq -e '.merged_at' <<< "$pull" >/dev/null; then
   echo "$url already merged."
   exit 0
@@ -90,8 +93,9 @@ fi
 
 if [[ -z "$number" ]]; then
   pull=$(gh api --method POST "$repo/pulls" -f head="$branch" -f base=main -f title="$title"     -f body="Update the starter manifests to use the published @kirchdev/duxt@$DUXT_VERSION.")
-  number=$(jq -er .number <<< "$pull")
   url=$(jq -er .html_url <<< "$pull")
+  echo "Opened starter pull request: $url"
+  number=$(jq -er .number <<< "$pull")
 fi
 
 echo "Waiting for required checks on $url at $head."
