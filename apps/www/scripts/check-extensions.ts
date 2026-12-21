@@ -132,12 +132,11 @@ try {
   // and always the target edition's default version.
   const switcher = async (path: string) => {
     const html = await (await fetch(`${origin}${path}`)).text();
-    const nav = /<nav[^>]*data-duxt-edition-switch[^>]*>([\s\S]*?)<\/nav>/.exec(
-      html
-    );
+    const { document } = new JSDOM(html).window;
+    const nav = document.querySelector('nav[data-duxt-edition-switch]');
     assert.ok(nav, `${path} draws the edition switcher`);
-    return [...nav[1]!.matchAll(/href="([^"]+)"/g)].map((match) =>
-      match[1]!.replaceAll('&amp;', '&')
+    return Array.from(nav.querySelectorAll('a[href]'), (link) =>
+      link.getAttribute('href')
     );
   };
   const from = (path: string) => `#edition-from=${encodeURIComponent(path)}`;
