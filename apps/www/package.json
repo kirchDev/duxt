@@ -43,7 +43,7 @@
     "@kirchdev/duxt-tfplugindocs": "workspace:*",
     "@kirchdev/duxt-typesense": "workspace:*",
     "@kirchdev/duxt-wiki": "workspace:*",
-    "agents": "^0.35.1",
+    "agents": "^0.37.1",
     "nuxt": "^4.6.4"
   },
   "devDependencies": {
