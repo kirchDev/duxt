@@ -109,11 +109,11 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
 
-      - uses: kirchDev/bumpthis@cafc688f4cbcf7c846bf9f1d3618b50c8e55f558 # v0.8.0
+      - uses: kirchDev/bumpthis@8ccddaa1217d5bcabc3ea0f646f322a0aca396f6 # v0.9.0
         env:
           GITHUB_TOKEN: ${{ steps.app.outputs.token }}
         with:
-          version: bumpthis-v0.8.0
+          version: bumpthis-v0.9.0
           command: release-pr --github-app-signing 287319172+kirchdev-release --project ${{ github.repository }} --target main --write
 
   # The merge of the release pull request tags the releases and writes the
@@ -150,11 +150,11 @@ jobs:
           permission-contents: write
           permission-pull-requests: read
 
-      - uses: kirchDev/bumpthis@cafc688f4cbcf7c846bf9f1d3618b50c8e55f558 # v0.8.0
+      - uses: kirchDev/bumpthis@8ccddaa1217d5bcabc3ea0f646f322a0aca396f6 # v0.9.0
         env:
           GITHUB_TOKEN: ${{ steps.app.outputs.token }}
         with:
-          version: bumpthis-v0.8.0
+          version: bumpthis-v0.9.0
           command: release --github-app-signing 287319172+kirchdev-release --project ${{ github.repository }} --target main --pr ${{ needs.identify.outputs.pr }} --write
 
   plan:
@@ -526,7 +526,7 @@ jobs:
     name: Update starters for stable duxt
     needs: [plan, publish-duxt]
     runs-on: ubuntu-latest
-    timeout-minutes: 45 # Allow two 20-minute check waits plus setup.
+    timeout-minutes: 65 # Allow npm polling, two 20-minute check waits, and setup.
     permissions:
       contents: read
     env:
@@ -545,13 +545,14 @@ jobs:
             echo "::error::Invalid stable duxt version: $DUXT_VERSION"
             exit 1
           fi
-          for delay in 5 10 20 30 30 0; do
+          # Check immediately, then every 30 seconds for at least 15 minutes.
+          for attempt in {1..31}; do
             if version=$(npm view "@kirchdev/duxt@$DUXT_VERSION" version \
                 --registry=https://registry.npmjs.org --prefer-online --fetch-retries=0 --fetch-timeout=5000) &&
                 [[ "$version" == "$DUXT_VERSION" ]]; then
               exit 0
             fi
-            sleep "$delay"
+            (( attempt == 31 )) || sleep 30
           done
           echo "::error::npm did not serve @kirchdev/duxt@$DUXT_VERSION within the poll budget. Rerun this job."
           exit 1
