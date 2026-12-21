@@ -641,10 +641,40 @@ jobs:
           node-version-file: ${{ matrix.path }}/.nvmrc
           package-manager-cache: false
 
+      - name: Validate the starter content path
+        id: smoke-route
+        shell: bash
+        env:
+          STARTER: ${{ matrix.path }}
+        run: |
+          node --input-type=module <<'JS'
+          import { appendFileSync, readFileSync } from 'node:fs';
+
+          const { STARTER, GITHUB_OUTPUT } = process.env;
+          const route = JSON.parse(readFileSync(`${STARTER}/package.json`, 'utf8')).config?.smokeRoute;
+          const origin = 'https://starter.invalid';
+          const url = typeof route === 'string' ? URL.parse(route, origin) : null;
+          let decoded;
+          try {
+            decoded = url && decodeURIComponent(url.pathname);
+          } catch {
+            // Invalid percent encoding.
+          }
+          if (url?.origin !== origin || url.pathname !== route ||
+              !/^\/[^/]+(?:\/[^/]+)*$/u.test(route) || !decoded ||
+              /%(?:2f|5c)/iu.test(route) || /[\s\\\p{Cc}]/u.test(decoded) ||
+              /\/index$/iu.test(decoded)) {
+            console.error(`${STARTER} config.smokeRoute must be a canonical non-root content path`);
+            process.exit(1);
+          }
+          appendFileSync(GITHUB_OUTPUT, `route=${route}\n`);
+          JS
+
       - name: Build and smoke-test the exported starter against this revision
         shell: bash
         env:
           STARTER: ${{ matrix.path }}
+          SMOKE_ROUTE: ${{ steps.smoke-route.outputs.route }}
         run: |
           temp=$(mktemp -d "$RUNNER_TEMP/duxt-starter.XXXXXX")
           mkdir "$temp/site" "$temp/pack"
@@ -660,10 +690,6 @@ jobs:
           pnpm install
           pnpm build
 
-          if ! route=$(jq -er '.config.smokeRoute | strings | select(test("^/[^/?#[:space:]][^?#[:space:]]*$"))' package.json); then
-            echo "$STARTER must set config.smokeRoute to a non-root content path" >&2
-            exit 1
-          fi
           host=127.0.0.1
           port=4173
           origin="http://$host:$port"
@@ -675,7 +701,7 @@ jobs:
             cat "$temp/server.log" >&2
             exit 1
           fi
-          for path in / "$route"; do
+          for path in / "$SMOKE_ROUTE"; do
             status=$(curl --globoff --silent --show-error --max-time 10 --output /dev/null --write-out '%{http_code}' "$origin$path")
             if [[ "$status" != 200 ]]; then
               echo "$STARTER $path returned HTTP $status, expected 200" >&2

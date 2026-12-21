@@ -17,6 +17,7 @@ interface Job {
   if?: string;
   needs: string[];
   environment?: string;
+  env?: Record<string, string>;
   permissions: Record<string, string>;
 }
 
@@ -42,7 +43,7 @@ it.each(['release', 'prerelease'])(
     );
     expect(verify.steps[0]?.with?.ref).toBe('${{ matrix.revision }}');
     if (kind === 'release') {
-      for (const job of [pack, publish])
+      for (const job of [pack, publish, jobs['publish-duxt']!])
         expect(job.steps[0]?.with?.ref).toBe('${{ matrix.package.sha }}');
     }
     for (const job of [pack, verify]) {
@@ -50,28 +51,46 @@ it.each(['release', 'prerelease'])(
       expect(job.environment).toBeUndefined();
     }
     expect(publish.needs).toEqual(['plan', `pack-${kind}`, `verify-${kind}`]);
-    expect(publish.if).toBeUndefined();
+    expect(publish.if).toBe(
+      kind === 'release' ? "needs.plan.outputs.companions != '[]'" : undefined
+    );
     expect(publish.environment).toBe('npm');
     expect(publish.permissions['id-token']).toBe('write');
   }
 );
 
-it('deduplicates peeled tags, keeps older retries and excludes published and untagged packages', () => {
+it('runs the starter update after the stable duxt job only', () => {
+  const duxt = jobs['publish-duxt']!;
+  const starters = jobs['update-starters']!;
+  expect(duxt.needs).toEqual(['plan', 'pack-release', 'verify-release']);
+  expect(duxt.if).toContain(`needs.pack-release.result == 'success'`);
+  expect(duxt.if).toContain(`needs.verify-release.result == 'success'`);
+  expect(duxt.environment).toBe('npm');
+  expect(duxt.steps).toEqual(jobs['publish-release']!.steps);
+  expect(starters.needs).toEqual(['plan', 'publish-duxt']);
+  expect(starters.if).toBeUndefined();
+  expect(starters.permissions).toEqual({ contents: 'read' });
+});
+
+it('deduplicates peeled tags, keeps older retries and resumes starter updates on release reruns', () => {
   const dir = mkdtempSync(join(tmpdir(), 'duxt-release-'));
   try {
     const current = 'a'.repeat(40);
     const older = 'b'.repeat(40);
     const tag = 'c'.repeat(40);
-    for (const name of ['core', 'peer', 'retry', 'done', 'next']) {
+    for (const name of ['duxt', 'peer', 'retry', 'done', 'next']) {
       const root = join(dir, 'packages', name);
       mkdirSync(root, { recursive: true });
       writeFileSync(
         join(root, 'package.json'),
-        JSON.stringify({ name: '@test/' + name, version: '1.0.0' })
+        JSON.stringify({
+          name: name === 'duxt' ? '@kirchdev/duxt' : '@test/' + name,
+          version: '1.0.0'
+        })
       );
     }
     const refs = [
-      [current, 'core'],
+      [current, 'duxt'],
       [tag, 'peer'],
       [older, 'retry'],
       [current, 'done']
@@ -84,43 +103,65 @@ it('deduplicates peeled tags, keeps older retries and excludes published and unt
     );
     writeFileSync(
       join(dir, 'npm'),
-      '#!/bin/sh\ntest "$2" = @test/done@1.0.0 && echo 1.0.0\n',
+      '#!/bin/sh\ncase "$2" in @test/done@1.0.0) echo 1.0.0;; @kirchdev/duxt@1.0.0) test "$CORE_AVAILABLE" = true && echo 1.0.0;; esac\n',
       { mode: 0o755 }
     );
     const output = join(dir, 'output');
     const script = jobs.plan!.steps.find((step) => step.id === 'plan')!.run!;
-    execFileSync('bash', ['-ec', script], {
-      cwd: dir,
-      env: {
-        ...process.env,
-        PATH: `${dir}:${process.env.PATH}`,
-        RELEASE_PR: '123',
-        BEFORE: '',
-        GITHUB_OUTPUT: output
-      }
-    });
-    const data = Object.fromEntries(
-      readFileSync(output, 'utf8')
-        .trim()
-        .split('\n')
-        .map((line) => [
-          line.slice(0, line.indexOf('=')),
-          JSON.parse(line.slice(line.indexOf('=') + 1))
-        ])
-    ) as {
-      revisions: string[];
-      stable: { sha: string; name: string }[];
-      prerelease: unknown[];
+    const plan = (releasePr: string, coreAvailable: boolean) => {
+      writeFileSync(output, '');
+      execFileSync('bash', ['-ec', script], {
+        cwd: dir,
+        env: {
+          ...process.env,
+          PATH: `${dir}:${process.env.PATH}`,
+          RELEASE_PR: releasePr,
+          BEFORE: '',
+          GITHUB_SHA: current,
+          CORE_AVAILABLE: String(coreAvailable),
+          GITHUB_OUTPUT: output
+        }
+      });
+      return Object.fromEntries(
+        readFileSync(output, 'utf8')
+          .trim()
+          .split('\n')
+          .map((line) => [
+            line.slice(0, line.indexOf('=')),
+            JSON.parse(line.slice(line.indexOf('=') + 1))
+          ])
+      ) as {
+        revisions: string[];
+        stable: { sha: string; name: string }[];
+        companions: { name: string }[];
+        duxt: { sha: string; available: boolean }[];
+        prerelease: unknown[];
+      };
     };
+    const data = plan('123', false);
     expect(data.revisions.sort()).toEqual([current, older]);
     expect(
       Object.fromEntries(data.stable.map((pkg) => [pkg.name, pkg.sha]))
     ).toEqual({
-      '@test/core': current,
+      '@kirchdev/duxt': current,
       '@test/peer': current,
       '@test/retry': older
     });
+    expect(data.companions.map((pkg) => pkg.name)).toEqual([
+      '@test/peer',
+      '@test/retry'
+    ]);
+    expect(data.duxt).toMatchObject([{ sha: current, available: false }]);
     expect(data.prerelease).toEqual([]);
+
+    const rerun = plan('123', true);
+    expect(rerun.stable.map((pkg) => pkg.name)).not.toContain('@kirchdev/duxt');
+    expect(rerun.duxt).toMatchObject([{ sha: current, available: true }]);
+    const unrelatedPush = plan('', true);
+    expect(unrelatedPush.duxt).toEqual([]);
+    expect(unrelatedPush.prerelease).toContainEqual(
+      expect.objectContaining({ name: '@kirchdev/duxt' })
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

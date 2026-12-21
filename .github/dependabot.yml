@@ -51,7 +51,7 @@ updates:
       - 'dependencies'
       - 'stack: javascript'
     ignore:
-      # bumpthis updates the layer range in the same commit as the release.
+      # The stable release workflow updates the layer range after npm publish.
       - dependency-name: '@kirchdev/duxt'
 
   - package-ecosystem: 'github-actions'

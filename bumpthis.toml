@@ -4,10 +4,7 @@
 changelog-commit-links = true
 changelog-issue-references = true
 version-files = [
-  # Advance the minimum version in every starter. The lead range allows the
-  # next release during bumpthis validation. The published fallback is also
-  # the marker and keeps main installable before npm publish.
-  { path = ":(glob)starters/*/package.json", updater = "marker", key = ' || 0.27.1"', component = "duxt" },
+  # The update-starters job in .github/workflows/release.yml bumps starter ranges after npm publish.
   # Regenerate the version projection of the checked reference set in the same
   # signed release commit as packages/duxt/package.json. The PR freshness check
   # renders the complete set from that commit.

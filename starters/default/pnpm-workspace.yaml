@@ -1,6 +1,6 @@
 # Resolve published dependencies with the same three-day cooldown as the monorepo.
 minimumReleaseAge: 4320
-# A release updates this starter before its new duxt version has aged for three days.
+# The post-publish starter update can use duxt as soon as npm serves it.
 minimumReleaseAgeExclude:
   - '@kirchdev/duxt'
 
