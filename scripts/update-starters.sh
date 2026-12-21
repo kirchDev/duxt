@@ -12,35 +12,43 @@ title="chore(starters): use duxt $DUXT_VERSION"
 range="^$DUXT_VERSION"
 
 [[ "$RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]] || fail "Invalid release revision: $RELEASE_SHA"
-git fetch --no-tags --depth=1 origin "$RELEASE_SHA"
-git fetch --no-tags --depth=1 origin main
-main=$(git rev-parse FETCH_HEAD)
-if [[ $(git show "$main:packages/duxt/package.json" | jq -er .version) != "$DUXT_VERSION" ]]; then
-  echo "main has advanced beyond duxt $DUXT_VERSION."
+refresh_main() {
+  git fetch --no-tags origin main
+  main=$(git rev-parse FETCH_HEAD)
+  main_version=$(git show "$main:packages/duxt/package.json" | jq -er .version)
+  stale_paths=$(node scripts/stale-starters.mjs "$main" "$main_version")
+}
+
+finish() {
+  refresh_main
+  [[ "$stale_paths" == '[]' ]] ||
+    fail "Starter ranges are still stale on main for duxt $main_version: $stale_paths"
+}
+
+refresh_main
+if [[ "$stale_paths" == '[]' ]]; then
+  echo "No starter ranges to update for duxt $main_version."
   exit 0
 fi
+[[ "$main_version" == "$DUXT_VERSION" ]] ||
+  fail "main carries duxt $main_version instead of $DUXT_VERSION. Stale starter manifests: $stale_paths"
+git merge-base --is-ancestor "$RELEASE_SHA" "$main" ||
+  fail "main does not descend from $RELEASE_SHA. Stale starter manifests: $stale_paths"
 
-paths=$(git ls-tree -r --name-only -z "$RELEASE_SHA" -- starters/ |
-  jq -Rsc 'split("\u0000") | map(select(test("^starters/[^/]+/package\\.json$")))')
-already_bumped=true
+# Use the release commit while its manifests still match live main. If they
+# changed, build the update from the verified main commit to preserve edits.
+base="$RELEASE_SHA"
+manifest_changes=$(git diff --name-only "$RELEASE_SHA" "$main" -- ':(glob)starters/*/package.json')
+if [[ -n "$manifest_changes" ]]; then
+  base="$main"
+fi
+
 additions=()
 while IFS= read -r -d '' path; do
-  if ! git show "$main:$path" 2>/dev/null |
-      jq -e --arg range "$range" '.dependencies["@kirchdev/duxt"] == $range' >/dev/null; then
-    already_bumped=false
-  fi
-  manifest=$(git show "$RELEASE_SHA:$path")
-  if jq -e --arg range "$range" '.dependencies["@kirchdev/duxt"] == $range' <<< "$manifest" >/dev/null; then
-    continue
-  fi
-  contents=$(jq --arg range "$range" '.dependencies["@kirchdev/duxt"] = $range' <<< "$manifest" | base64 -w0)
+  contents=$(git show "$base:$path" |
+    jq --arg range "$range" '.dependencies["@kirchdev/duxt"] = $range' | base64 -w0)
   additions+=("$(jq -cn --arg path "$path" --arg contents "$contents" '{path: $path, contents: $contents}')")
-done < <(jq -jr '.[] | ., "\u0000"' <<< "$paths")
-
-if [[ "$already_bumped" == true || "${#additions[@]}" == 0 ]]; then
-  echo "No starter ranges to update for duxt $DUXT_VERSION."
-  exit 0
-fi
+done < <(jq -jr '.[] | ., "\u0000"' <<< "$stale_paths")
 
 pull=$(gh api --method GET "$repo/pulls" --paginate --slurp   -f head="${GITHUB_REPOSITORY%%/*}:$branch" -f base=main -f state=all |
   jq -c 'add | (map(select(.state == "open" or .merged_at))[0] // .[0] // {})')
@@ -51,26 +59,27 @@ if [[ -n "$url" ]]; then
 fi
 if jq -e '.merged_at' <<< "$pull" >/dev/null; then
   echo "$url already merged."
+  finish
   exit 0
 fi
 if [[ -n "$number" ]] && jq -e '.state == "closed"' <<< "$pull" >/dev/null; then
-  fail "$url is closed. Reopen it to complete the starter update."
+  fail "$url is closed. Reopen it to complete the starter update. Stale starter manifests: $stale_paths"
 fi
 
 head=$(gh api "$repo/git/matching-refs/heads/$branch" |
   jq -r --arg ref "refs/heads/$branch" '.[] | select(.ref == $ref) | .object.sha')
 if [[ -z "$head" ]]; then
-  head=$(gh api --method POST "$repo/git/refs" -f ref="refs/heads/$branch" -f sha="$RELEASE_SHA" --jq .object.sha)
+  head=$(gh api --method POST "$repo/git/refs" -f ref="refs/heads/$branch" -f sha="$base" --jq .object.sha)
 fi
 
-if [[ "$head" == "$RELEASE_SHA" ]]; then
+if [[ "$head" == "$base" ]]; then
   # GitHub signs createCommitOnBranch and only advances the expected ref.
   # shellcheck disable=SC2016 # GraphQL variables are expanded by GitHub.
   query='mutation($input: CreateCommitOnBranchInput!) {
     createCommitOnBranch(input: $input) { commit { oid signature { isValid } } }
   }'
   head=$(printf '%s\n' "${additions[@]}" |
-    jq -s --arg query "$query" --arg repo "$GITHUB_REPOSITORY" --arg branch "$branch"       --arg sha "$RELEASE_SHA" --arg title "$title" '{
+    jq -s --arg query "$query" --arg repo "$GITHUB_REPOSITORY" --arg branch "$branch"       --arg sha "$base" --arg title "$title" '{
         query: $query,
         variables: {input: {
           branch: {repositoryNameWithOwner: $repo, refName: $branch},
@@ -85,10 +94,10 @@ if [[ "$head" == "$RELEASE_SHA" ]]; then
 else
   # A previous attempt can stop after committing and before creating the pull request.
   gh api "$repo/commits/$head" |
-    jq -e --arg sha "$RELEASE_SHA" --arg title "$title" '
+    jq -e --arg sha "$base" --arg title "$title" '
       [.parents[].sha] == [$sha] and .commit.message == $title and
       .commit.verification.verified and .author.login == "kirchdev-release[bot]"' >/dev/null ||
-    fail "Unexpected commit $head on $branch ${url:+($url)}."
+    fail "Unexpected commit $head on $branch ${url:+($url)}. Stale starter manifests: $stale_paths"
 fi
 
 if [[ -z "$number" ]]; then
@@ -113,6 +122,7 @@ for ((attempt = 0; attempt < 80; attempt++)); do
   case "$state" in
     MERGED)
       echo "$url already merged."
+      finish
       exit 0
       ;;
     OPEN) ;;
@@ -130,7 +140,14 @@ for ((attempt = 0; attempt < 80; attempt++)); do
     fail "A required check failed for $url at $head. Resolve the checks and merge it manually."
   fi
   if jq -e 'all(.[]; (.states | length > 0) and all(.states[]; IN("SUCCESS", "NEUTRAL", "SKIPPED")))'       <<< "$checks" >/dev/null; then
+    refresh_main
+    if [[ "$stale_paths" == '[]' ]]; then
+      exit 0
+    fi
+    [[ "$main_version" == "$DUXT_VERSION" ]] ||
+      fail "main now carries duxt $main_version. Stale starter manifests: $stale_paths"
     if gh pr merge "$number" --repo "$GITHUB_REPOSITORY" --merge --match-head-commit "$head"; then
+      finish
       exit 0
     fi
     fail "GitHub refused to merge $url at $head. Resolve any required approvals or rules and merge it manually."

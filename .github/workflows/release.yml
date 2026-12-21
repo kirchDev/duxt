@@ -235,19 +235,11 @@ jobs:
             // merge of the bumpthis release pull request, as `identify` found it.
             const releaseCommit = (process.env.RELEASE_PR ?? "") !== "";
             const isDuxt = (pkg) => pkg.name === "@kirchdev/duxt";
-            // The checkout is the main revision being planned. The updater
-            // checks live main again before opening a pull request.
-            const startersNeedUpdate = (pkg) => existsSync("starters") &&
-              readdirSync("starters", { withFileTypes: true }).some(entry => {
-                const path = `starters/${entry.name}/package.json`;
-                if (!entry.isDirectory() || !existsSync(path)) return false;
-                const manifest = JSON.parse(readFileSync(path, "utf8"));
-                return manifest.dependencies?.[pkg.name] !== `^${pkg.version}`;
-              });
             const duxt = candidates.flatMap((pkg, index) => {
               if (!isDuxt(pkg)) return [];
               const available = published[index];
-              return !available || startersNeedUpdate(pkg) ? [{ ...pkg, available }] : [];
+              const stale = JSON.parse(run(process.execPath, ["scripts/stale-starters.mjs", "HEAD", pkg.version]));
+              return !available || stale.length > 0 ? [{ ...pkg, available }] : [];
             });
             const before = process.env.BEFORE ?? "";
             const known = /^[0-9a-f]{40}$/.test(before) && !/^0+$/.test(before) &&
@@ -543,6 +535,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0 # Verify that live main descends from the tagged release.
           persist-credentials: false
 
       - name: Wait for npm to serve the stable version
