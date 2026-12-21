@@ -13,7 +13,7 @@
     "typecheck": "nuxt typecheck"
   },
   "dependencies": {
-    "@iconify-json/vscode-icons": "^1.2.105",
+    "@iconify-json/vscode-icons": "^1.2.108",
     "@kirchdev/duxt": "workspace:*",
     "@kirchdev/duxt-api-reference": "workspace:*",
     "@kirchdev/duxt-consent": "workspace:*",
@@ -21,12 +21,12 @@
     "@kirchdev/duxt-posthog": "workspace:*",
     "@kirchdev/duxt-tfplugindocs": "workspace:*",
     "@kirchdev/duxt-wiki": "workspace:*",
-    "agents": "^0.35.0",
+    "agents": "^0.35.1",
     "nuxt": "^4.6.4"
   },
   "devDependencies": {
     "typescript": "^6.0.3",
-    "vue-tsc": "^3.4.1",
+    "vue-tsc": "^3.4.3",
     "wrangler": "^4.171.1"
   }
 }
