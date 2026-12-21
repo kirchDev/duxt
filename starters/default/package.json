@@ -21,8 +21,11 @@
     "check": "pnpm build"
   },
   "dependencies": {
-    "@kirchdev/duxt": "^0.27.1",
+    "@kirchdev/duxt": ">=0.27.1 || 0.27.1",
     "nuxt": "^4.7.1"
+  },
+  "config": {
+    "smokeRoute": "/getting-started"
   },
   "engines": {
     "node": ">=24.15.0"
