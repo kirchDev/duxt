@@ -1,5 +1,11 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -111,9 +117,61 @@ it('cancels only draft verification for the same merge revision before fresh che
     group: 'ci-${{ github.event.pull_request.number }}-draft-${{ github.sha }}',
     'cancel-in-progress': true
   });
-  for (const job of [jobs.independent, jobs.build]) {
+  for (const job of [jobs.independent, jobs.build, jobs.starter]) {
     expect(job.needs).toContain('supersede-draft');
     expect(job.if).toContain("needs.supersede-draft.result == 'success'");
+  }
+});
+
+it('rejects starter smoke paths that can resolve to the home page', () => {
+  const { jobs } = parse(read('.github/workflows/ci.yml')) as {
+    jobs: { starter: { steps: { id?: string; run?: string }[] } };
+  };
+  const validation = jobs.starter.steps.find(({ id }) => id === 'smoke-route')!;
+  const root = mkdtempSync(join(tmpdir(), 'duxt-starter-route-'));
+  try {
+    const starter = join(root, 'starters', 'fixture');
+    const output = join(root, 'output');
+    mkdirSync(starter, { recursive: true });
+    const check = (smokeRoute: string) => {
+      writeFileSync(
+        join(starter, 'package.json'),
+        JSON.stringify({ config: { smokeRoute } })
+      );
+      return spawnSync(
+        'bash',
+        ['-e', '-o', 'pipefail', '-c', validation.run!],
+        {
+          encoding: 'utf8',
+          env: { ...process.env, STARTER: starter, GITHUB_OUTPUT: output }
+        }
+      );
+    };
+
+    for (const route of [
+      '/',
+      '/.',
+      '//',
+      '/./',
+      '/index',
+      '/index/',
+      '/%69ndex',
+      '/%2e',
+      '/docs/..',
+      '/docs//start',
+      '/docs?x'
+    ]) {
+      const result = check(route);
+      expect(result.status, route).toBe(1);
+      expect(result.stderr, route).toContain(
+        'config.smokeRoute must be a canonical non-root content path'
+      );
+    }
+    const result = check('/getting-started');
+    expect(result.status, result.stderr).toBe(0);
+    expect(readFileSync(output, 'utf8')).toBe('route=/getting-started\n');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });
 
@@ -136,17 +194,19 @@ it('requires current verification or a proven draft run at the gate', () => {
           GITHUB_STEP_SUMMARY: summary,
           PLAN_RESULT: 'success',
           SECURITY_RESULT: 'success',
-          FRESH_RESULTS: 'success success success',
+          FRESH_RESULTS: 'success success success success',
           DRAFT_RUN: '',
           ...env
         },
         encoding: 'utf8'
       });
     expect(gate({}).status).toBe(0);
-    expect(gate({ FRESH_RESULTS: 'success skipped success' }).status).toBe(1);
+    expect(
+      gate({ FRESH_RESULTS: 'success success success skipped' }).status
+    ).toBe(1);
     const reuse = {
       DRAFT_RUN: '123',
-      FRESH_RESULTS: 'skipped skipped skipped'
+      FRESH_RESULTS: 'skipped skipped skipped skipped'
     };
     expect(gate(reuse).status).toBe(0);
     expect(readFileSync(summary, 'utf8')).toContain('/actions/runs/123');

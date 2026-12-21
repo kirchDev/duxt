@@ -133,7 +133,7 @@ export default defineAppConfig({
               'fr-FR': 'Modèle de départ',
               'pt-PT': 'Modelo inicial'
             },
-            to: 'https://github.com/kirchDev/duxt-starter',
+            to: 'https://github.com/kirchDev/duxt/tree/main/starters/default',
             icon: 'lucide:rocket',
             description: {
               'en-GB': 'A ready-to-run documentation site',
@@ -534,30 +534,29 @@ export default defineAppConfig({
         'Adiciona o duxt ao teu projeto Nuxt e os ficheiros Markdown em docs/ tornam-se um site com tema, pesquisa e llms.txt. Integra outros repositórios e publica várias versões em paralelo.'
       ),
 
-      // How a reader installs the layer. The layer ships none — it does not
-      // know what a consumer's project is called — so duxt's own site is where
-      // duxt's own command belongs.
-      //
-      // `pm` is the name the docs' install blocks remember their manager under,
-      // so the pick holds there too.
+      // Share the package manager selection with the install blocks in the docs.
       command: {
         sync: 'pm',
         choices: [
           {
             label: 'pnpm',
-            command: 'pnpm dlx nuxi@latest init -t github:kirchDev/duxt-starter'
+            command:
+              'pnpm create nuxt@latest my-docs -t gh:kirchDev/duxt/starters/default'
           },
           {
             label: 'npm',
-            command: 'npx nuxi@latest init -t github:kirchDev/duxt-starter'
+            command:
+              'npm create nuxt@latest my-docs -- -t gh:kirchDev/duxt/starters/default'
           },
           {
             label: 'yarn',
-            command: 'yarn dlx nuxi@latest init -t github:kirchDev/duxt-starter'
+            command:
+              'yarn create nuxt@latest my-docs -t gh:kirchDev/duxt/starters/default'
           },
           {
             label: 'bun',
-            command: 'bunx nuxi@latest init -t github:kirchDev/duxt-starter'
+            command:
+              'bun create nuxt@latest my-docs -t gh:kirchDev/duxt/starters/default'
           }
         ]
       },

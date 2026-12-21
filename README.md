@@ -31,6 +31,14 @@ That's it. Put your Markdown in `docs/` and you have a themed documentation site
 
 ## 📦 Install & run
 
+Create a documentation site from the [starter](starters/default) with Nuxt:
+
+```bash
+npm create nuxt@latest my-docs -- -t gh:kirchDev/duxt/starters/default
+```
+
+For an existing Nuxt project, install the layer:
+
 ```bash
 pnpm add -D @kirchdev/duxt
 ```

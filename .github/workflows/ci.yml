@@ -63,6 +63,7 @@ jobs:
     outputs:
       selected: ${{ steps.plan.outputs.selected }}
       draft-run: ${{ steps.reuse.outputs.run }}
+      starters: ${{ steps.starters.outputs.paths }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -90,6 +91,14 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           fingerprint=$(printf '%s\n' "$GITHUB_SHA" "$WORKFLOW_SHA" "$(git rev-parse 'HEAD^{tree}')" "$plan" | sha256sum)
           echo "fingerprint=${fingerprint%% *}" >> "$GITHUB_OUTPUT"
+
+      - name: Discover standalone starters
+        id: starters
+        shell: bash
+        run: |
+          paths=$(git ls-files -z ':(glob)starters/*/package.json' | jq -Rsc 'split("\u0000") | map(select(length > 0) | rtrimstr("/package.json")) | select(length > 0)')
+          test -n "$paths"
+          echo "paths=$paths" >> "$GITHUB_OUTPUT"
 
       # GitHub records this step name for the exact run attempt.
       - name: Draft verification inputs ${{ steps.plan.outputs.fingerprint }}
@@ -608,11 +617,105 @@ jobs:
           read -r -a tasks <<< "$TASKS"
           bash scripts/ci-tasks.sh "${tasks[@]}"
 
+  starter:
+    name: CI / Starter (${{ matrix.path }})
+    needs: [plan, supersede-draft]
+    if: >-
+      ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.draft-run == ''
+      && (needs.supersede-draft.result == 'success' || needs.supersede-draft.result == 'skipped') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        path: ${{ fromJSON(needs.plan.outputs.starters) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: ${{ matrix.path }}/.nvmrc
+          package-manager-cache: false
+
+      - name: Validate the starter content path
+        id: smoke-route
+        shell: bash
+        env:
+          STARTER: ${{ matrix.path }}
+        run: |
+          node --input-type=module <<'JS'
+          import { appendFileSync, readFileSync } from 'node:fs';
+
+          const { STARTER, GITHUB_OUTPUT } = process.env;
+          const route = JSON.parse(readFileSync(`${STARTER}/package.json`, 'utf8')).config?.smokeRoute;
+          const origin = 'https://starter.invalid';
+          const url = typeof route === 'string' ? URL.parse(route, origin) : null;
+          let decoded;
+          try {
+            decoded = url && decodeURIComponent(url.pathname);
+          } catch {
+            // Invalid percent encoding.
+          }
+          if (url?.origin !== origin || url.pathname !== route ||
+              !/^\/[^/]+(?:\/[^/]+)*$/u.test(route) || !decoded ||
+              /%(?:2f|5c)/iu.test(route) || /[\s\\\p{Cc}]/u.test(decoded) ||
+              /\/index$/iu.test(decoded)) {
+            console.error(`${STARTER} config.smokeRoute must be a canonical non-root content path`);
+            process.exit(1);
+          }
+          appendFileSync(GITHUB_OUTPUT, `route=${route}\n`);
+          JS
+
+      - name: Build and smoke-test the exported starter against this revision
+        shell: bash
+        env:
+          STARTER: ${{ matrix.path }}
+          SMOKE_ROUTE: ${{ steps.smoke-route.outputs.route }}
+        run: |
+          temp=$(mktemp -d "$RUNNER_TEMP/duxt-starter.XXXXXX")
+          mkdir "$temp/site" "$temp/pack"
+          git archive "HEAD:$STARTER" | tar -x -C "$temp/site"
+          pnpm --dir packages/duxt pack --pack-destination "$temp/pack"
+          tarballs=("$temp/pack/"*.tgz)
+          test "${#tarballs[@]}" = 1
+          test -f "${tarballs[0]}"
+          cd "$temp/site"
+          # Change only the copy, so published ranges remain valid for giget.
+          jq --arg tarball "file:${tarballs[0]}" '.dependencies["@kirchdev/duxt"] = $tarball' package.json > package.tmp.json
+          mv package.tmp.json package.json
+          pnpm install
+          pnpm build
+
+          host=127.0.0.1
+          port=4173
+          origin="http://$host:$port"
+          NITRO_HOST="$host" NITRO_PORT="$port" node .output/server/index.mjs > "$temp/server.log" 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+
+          if ! curl --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 --max-time 5 --output /dev/null "$origin/"; then
+            cat "$temp/server.log" >&2
+            exit 1
+          fi
+          for path in / "$SMOKE_ROUTE"; do
+            status=$(curl --globoff --silent --show-error --max-time 10 --output /dev/null --write-out '%{http_code}' "$origin$path")
+            if [[ "$status" != 200 ]]; then
+              echo "$STARTER $path returned HTTP $status, expected 200" >&2
+              cat "$temp/server.log" >&2
+              exit 1
+            fi
+            echo "$STARTER $path returned HTTP $status"
+          done
+
   # THE ONE CHECK BRANCH PROTECTION NAMES, so a job added above never touches a
   # ruleset. Dev drafts run CI so review can read results on the draft head.
   gate:
     name: CI / Gate
-    needs: [plan, supersede-draft, security, independent, build, site]
+    needs: [plan, supersede-draft, security, independent, build, site, starter]
     if: ${{ !cancelled() && github.event_name == 'pull_request' && (github.base_ref == 'dev' || github.event.pull_request.draft == false) }}
     runs-on: ubuntu-latest
     permissions: {}
@@ -621,7 +724,7 @@ jobs:
         env:
           PLAN_RESULT: ${{ needs.plan.result }}
           SECURITY_RESULT: ${{ needs.security.result }}
-          FRESH_RESULTS: ${{ needs.independent.result }} ${{ needs.build.result }} ${{ needs.site.result }}
+          FRESH_RESULTS: ${{ needs.independent.result }} ${{ needs.build.result }} ${{ needs.site.result }} ${{ needs.starter.result }}
           DRAFT_RUN: ${{ needs.plan.outputs.draft-run }}
         run: |
           test "$PLAN_RESULT $SECURITY_RESULT" = 'success success' || {
@@ -629,7 +732,7 @@ jobs:
             exit 1
           }
           if [[ -z "$DRAFT_RUN" ]]; then
-            test "$FRESH_RESULTS" = 'success success success' || {
+            test "$FRESH_RESULTS" = 'success success success success' || {
               echo '::error::A check failed or did not run.'
               exit 1
             }

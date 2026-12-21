@@ -12,6 +12,8 @@
     "README.md",
     "AGENTS.md",
     "docs/**/*.md",
+    "starters/*/docs/**/*.md",
+    "starters/*/README.md",
     "skills/duxt/**/*.md",
     "apps/www/fixtures/build-extension/page-types/terminal.md",
     "packages/duxt/public/devtools/*.html"
