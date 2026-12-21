@@ -20,7 +20,7 @@ interface Job {
     if?: string;
     background?: boolean;
     wait?: string;
-    with?: { ref?: string };
+    with?: Record<string, string | boolean>;
   }[];
   strategy: { matrix: { revision: unknown; app: string[] } };
   if?: string;
@@ -28,6 +28,7 @@ interface Job {
   environment?: string;
   env?: Record<string, string>;
   permissions: Record<string, string>;
+  'timeout-minutes'?: number;
 }
 
 const scripts = new URL('../../../scripts/', import.meta.url);
@@ -86,7 +87,20 @@ it('runs the starter update after the stable duxt job only', () => {
   expect(duxt.steps.some((step) => step.wait !== undefined)).toBe(false);
   expect(starters.needs).toEqual(['plan', 'publish-duxt']);
   expect(starters.if).toBeUndefined();
+  expect(starters['timeout-minutes']).toBe(45);
   expect(starters.permissions).toEqual({ contents: 'read' });
+  const token = starters.steps.find((step) => step.id === 'app')!;
+  expect(
+    Object.fromEntries(
+      Object.entries(token.with!).filter(([name]) =>
+        name.startsWith('permission-')
+      )
+    )
+  ).toEqual({
+    'permission-contents': 'write',
+    'permission-pull-requests': 'write',
+    'permission-checks': 'read'
+  });
 });
 
 it('deduplicates peeled tags, keeps older retries and recovers unfinished starter updates', () => {
@@ -246,7 +260,10 @@ interface StarterCommit {
 interface GitHubState {
   pulls: StarterPull[];
   commits: StarterCommit[];
-  check: 'SUCCESS' | 'FAILURE';
+  check: 'success' | 'failure';
+  checkedHeads: string[];
+  delayChecks?: boolean;
+  rulesUnavailable?: boolean;
   advanceOnView?: string;
   advanceOnMerge?: string;
 }
@@ -313,7 +330,11 @@ function starterFixture(dir: string) {
     JSON.parse(readFileSync(statePath, 'utf8')) as GitHubState;
   const writeState = (state: GitHubState) =>
     writeFileSync(statePath, JSON.stringify(state));
-  writeState({ pulls: [], commits: [], check: 'SUCCESS' });
+  writeState({ pulls: [], commits: [], check: 'success', checkedHeads: [] });
+
+  const clock = join(dir, 'clock.sh');
+  // Two polling sleeps would exhaust a shared 20-minute deadline.
+  writeFileSync(clock, 'sleep() { SECONDS=$((SECONDS + 900)); }\n');
 
   writeFileSync(
     join(dir, 'gh'),
@@ -380,7 +401,35 @@ if (command === 'api' && subcommand === '--method') {
     reply(pull);
   } else throw new Error('Unexpected endpoint: ' + endpoint);
 } else if (command === 'api' && subcommand.endsWith('/rules/branches/main')) {
-  reply([]);
+  if (state.rulesUnavailable) {
+    console.error('gh: Resource not accessible by integration (HTTP 403)');
+    process.exit(1);
+  }
+  reply([
+    { type: 'required_status_checks', parameters: { required_status_checks: [{ context: 'CI / Gate' }] } },
+    { type: 'code_scanning', parameters: { code_scanning_tools: [{ tool: 'CodeQL' }] } }
+  ]);
+} else if (command === 'api' && /\/pulls\/\d+$/.test(subcommand)) {
+  advanceMain('advanceOnView');
+  const pull = findPull(subcommand.split('/').pop());
+  reply({ ...pull, merged: Boolean(pull.merged_at) });
+} else if (command === 'api' && subcommand.endsWith('/check-runs?per_page=100')) {
+  const sha = subcommand.split('/').at(-2);
+  assert.equal(sha, state.pulls.find((pull) => pull.state === 'open').head.sha);
+  assert.deepEqual(args, ['--paginate', '--slurp']);
+  const firstPoll = !state.checkedHeads.includes(sha);
+  state.checkedHeads.push(sha);
+  const run = (name, conclusion) => ({ name, status: 'completed', conclusion, app: { id: 15368 } });
+  if (state.delayChecks && firstPoll && state.rulesUnavailable) {
+    reply([{ check_runs: [] }]);
+  } else {
+    const firstPage = [run('CI / Gate', 'success')];
+    if (!state.rulesUnavailable) firstPage.push(run('Optional job', 'failure'));
+    const gate = state.delayChecks && firstPoll
+      ? { name: 'CodeQL / Gate', status: 'in_progress', conclusion: null }
+      : run('CodeQL / Gate', state.check);
+    reply([{ check_runs: firstPage }, { check_runs: [gate] }]);
+  }
 } else if (command === 'api' && subcommand.includes('/git/matching-refs/')) {
   const prefix = subcommand.split('/git/matching-refs/')[1];
   reply(git(['for-each-ref', '--format=%(refname) %(objectname)', 'refs/heads'])
@@ -412,14 +461,6 @@ if (command === 'api' && subcommand === '--method') {
   git(['update-ref', ref, oid, expectedHeadOid]);
   state.commits.push(input);
   reply({ data: { createCommitOnBranch: { commit: { oid, signature: { isValid: true } } } } });
-} else if (command === 'pr' && subcommand === 'view') {
-  advanceMain('advanceOnView');
-  const pull = findPull(args[0]);
-  reply({
-    headRefOid: pull.head.sha,
-    state: pull.merged_at ? 'MERGED' : pull.state.toUpperCase(),
-    statusCheckRollup: [{ name: 'CodeQL / Gate', conclusion: state.check }]
-  });
 } else if (command === 'pr' && subcommand === 'merge') {
   const pull = findPull(args[0]);
   assert.equal(pull.state, 'open');
@@ -469,7 +510,7 @@ if (command === 'api' && subcommand === '--method') {
     runUpdater(attempt = '1') {
       return spawnSync('bash', ['scripts/update-starters.sh'], {
         cwd: checkout,
-        env: { ...env, GITHUB_RUN_ATTEMPT: attempt },
+        env: { ...env, GITHUB_RUN_ATTEMPT: attempt, BASH_ENV: clock },
         encoding: 'utf8',
         timeout: 15_000
       });
@@ -488,7 +529,7 @@ it('reuses the signed starter PR after an unrelated main commit', () => {
       { version: '0.28.0', sha: fixture.release, available: true }
     ]);
 
-    fixture.writeState({ ...fixture.readState(), check: 'FAILURE' });
+    fixture.writeState({ ...fixture.readState(), check: 'failure' });
     const first = fixture.runUpdater();
     expect(first.stderr).toContain('A required check failed');
     const pending = fixture.readState();
@@ -496,7 +537,7 @@ it('reuses the signed starter PR after an unrelated main commit', () => {
     expect(pending.pulls[0]?.state).toBe('open');
 
     fixture.commit('Unrelated empty commit');
-    fixture.writeState({ ...pending, check: 'SUCCESS' });
+    fixture.writeState({ ...pending, check: 'success' });
     const resumed = fixture.runUpdater('2');
     expect(resumed.status, resumed.stdout + resumed.stderr).toBe(0);
     const merged = fixture.readState();
@@ -527,7 +568,12 @@ it('opens a signed follow-up on rerun after a partial starter merge', () => {
     fixture.setStarter('added');
     const late = fixture.commit('Add another stale starter');
     fixture.git('checkout', '-q', 'main');
-    fixture.writeState({ ...fixture.readState(), advanceOnMerge: late });
+    fixture.writeState({
+      ...fixture.readState(),
+      advanceOnMerge: late,
+      delayChecks: true,
+      rulesUnavailable: true
+    });
 
     const first = fixture.runUpdater();
     expect(first.status, first.stdout + first.stderr).toBe(1);
@@ -538,6 +584,9 @@ it('opens a signed follow-up on rerun after a partial starter merge', () => {
     expect(partial.pulls).toMatchObject([
       { number: 1, merged_at: '2026-01-01' }
     ]);
+    expect(partial.checkedHeads).toEqual(
+      Array(2).fill(partial.pulls[0]!.head.sha)
+    );
     const main = fixture.git('rev-parse', 'main');
 
     const resumed = fixture.runUpdater('2');
@@ -569,7 +618,11 @@ it('rebuilds the pending starter PR when a manifest is edited during checks', ()
     fixture.setStarter('default', '^0.27.1', 'Keep this description');
     const late = fixture.commit('Edit the stale manifest');
     fixture.git('checkout', '-q', 'main');
-    fixture.writeState({ ...fixture.readState(), advanceOnView: late });
+    fixture.writeState({
+      ...fixture.readState(),
+      advanceOnView: late,
+      delayChecks: true
+    });
 
     const result = fixture.runUpdater();
     expect(result.status, result.stdout + result.stderr).toBe(0);
@@ -579,6 +632,9 @@ it('rebuilds the pending starter PR when a manifest is edited during checks', ()
       { number: 2, merged_at: '2026-01-01' }
     ]);
     expect(complete.pulls[0]?.merged_at).toBeUndefined();
+    expect(complete.checkedHeads).toEqual(
+      complete.pulls.flatMap(({ head }) => [head.sha, head.sha])
+    );
     expect(complete.commits[1]?.expectedHeadOid).toBe(late);
     expect(
       JSON.parse(fixture.git('show', 'main:starters/default/package.json'))

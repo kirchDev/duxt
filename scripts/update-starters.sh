@@ -116,39 +116,52 @@ open_pull() {
 
 wait_for_checks() {
   echo "Waiting for required checks on $url at $head."
-  # Code scanning is a separate ruleset rule from required status checks.
+  local deadline=$((SECONDS + 1200))
   local required status state checks
-  required=$(gh api "$repo/rules/branches/main" |
-    jq -c '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context] +
-      ["CodeQL / Gate"] | unique') || fail "Could not read the required checks for $url."
+  # Branch rules only need Metadata read. CodeQL has a separate ruleset rule.
+  if ! required=$(gh api "$repo/rules/branches/main" |
+    jq -c '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[]] +
+      [.[] | select(.type == "code_scanning") | .parameters.code_scanning_tools[] |
+        select(.tool == "CodeQL") | {context: "CodeQL / Gate"}] | unique'); then
+    echo "::warning::Could not read main's rules. Waiting for all check runs on $head."
+    required='[]'
+  fi
 
   while (( SECONDS < deadline )); do
-    status=$(gh pr view "$number" --repo "$GITHUB_REPOSITORY" --json headRefOid,state,statusCheckRollup) ||
-      fail "Could not read checks for $url."
-    [[ "$(jq -er .headRefOid <<< "$status")" == "$head" ]] ||
+    status=$(gh api "$repo/pulls/$number") || fail "Could not read $url."
+    [[ "$(jq -er .head.sha <<< "$status")" == "$head" ]] ||
       fail "$url changed head while waiting for checks on $head. Rerun the job."
-    state=$(jq -er .state <<< "$status")
+    state=$(jq -er 'if .merged then "merged" else .state end' <<< "$status")
     case "$state" in
-      MERGED)
+      merged)
         echo "$url already merged."
         finish
         exit 0
         ;;
-      OPEN) ;;
+      open) ;;
       *) fail "$url is $state. Rerun the job." ;;
     esac
 
-    checks=$(jq -c --argjson required "$required" '
-      (.statusCheckRollup // [] | map({name: (.name // .context),
-        state: ((.conclusion | select(. != "")) // .state // .status)})) as $checks |
-      [$required[] as $name | {name: $name, states: [$checks[] | select(.name == $name) | .state]}]
-    ' <<< "$status")
-    if jq -e 'any(.[].states[]; IN("FAILURE", "ERROR", "CANCELLED", "TIMED_OUT",
-        "ACTION_REQUIRED", "STARTUP_FAILURE", "STALE"))' <<< "$checks" >/dev/null; then
+    # Main's required contexts are check runs. This endpoint only needs Checks read.
+    checks=$(gh api "$repo/commits/$head/check-runs?per_page=100" --paginate --slurp |
+      jq -c --argjson required "$required" '
+        [.[] | .check_runs[] | {name, app: .app.id,
+          state: (if .status == "completed" then .conclusion else .status end)}] as $runs |
+        if ($required | length) == 0 then
+          [$runs[] | {name, states: [.state]}]
+        else
+          [$required[] as $rule | {name: $rule.context, states: [$runs[] |
+            select(.name == $rule.context and
+              ($rule.integration_id == null or .app == $rule.integration_id)) | .state]}]
+        end
+      ') || fail "Could not read check runs for $url at $head."
+    if jq -e 'any(.[].states[]; IN("failure", "cancelled", "timed_out",
+        "action_required", "startup_failure", "stale"))' <<< "$checks" >/dev/null; then
       echo "$checks"
       fail "A required check failed for $url at $head. Resolve the checks and merge it manually."
     fi
-    if jq -e 'all(.[]; (.states | length > 0) and all(.states[]; IN("SUCCESS", "NEUTRAL", "SKIPPED")))' \
+    if jq -e 'length > 0 and all(.[]; (.states | length > 0) and
+        all(.states[]; IN("success", "neutral", "skipped")))' \
         <<< "$checks" >/dev/null; then
       return
     fi
@@ -159,7 +172,6 @@ wait_for_checks() {
 }
 
 prepare_update
-deadline=$((SECONDS + 1200))
 for ((generation = 1; ; generation++)); do
   open_pulls=$(gh api --method GET "$repo/pulls" --paginate --slurp \
     -f base=main -f state=open -f sort=created -f direction=desc |

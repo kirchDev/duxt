@@ -526,7 +526,7 @@ jobs:
     name: Update starters for stable duxt
     needs: [plan, publish-duxt]
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45 # Allow two 20-minute check waits plus setup.
     permissions:
       contents: read
     env:
