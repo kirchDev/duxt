@@ -102,7 +102,7 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
 
-      - uses: kirchDev/bumpthis@3b1af2c628e6a3e866888f04c92463b825495399 # bumpthis-v0.10.0
+      - uses: kirchDev/bumpthis@3b1af2c628e6a3e866888f04c92463b825495399 # v0.10.0
         env:
           GITHUB_TOKEN: ${{ steps.app.outputs.token }}
         with:
@@ -137,7 +137,7 @@ jobs:
           permission-contents: write
           permission-pull-requests: read
 
-      - uses: kirchDev/bumpthis@3b1af2c628e6a3e866888f04c92463b825495399 # bumpthis-v0.10.0
+      - uses: kirchDev/bumpthis@3b1af2c628e6a3e866888f04c92463b825495399 # v0.10.0
         env:
           GITHUB_TOKEN: ${{ steps.app.outputs.token }}
         with:
