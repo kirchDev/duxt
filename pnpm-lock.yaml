@@ -174,6 +174,7 @@ settings:
 overrides:
   typescript: ^6.0.3
   fontless>esbuild: 0.28.2
+  hast-util-raw>parse5: 8.1.1
   satori>fflate: 0.8.3
   '@shuding/opentype.js>fflate': 0.8.3
   mermaid>katex: 0.19.0
@@ -196,6 +197,7 @@ patchedDependencies:
   '@nuxt/vite-builder@4.6.4': 7cbbb169b24f636d09f8f1d3b0b388dde7167a30cc4a25ef409613549f8885c3
   '@nuxtjs/sitemap@9.3.0': 5b3c928ac361c87661ed6b20a8f7abfda0e3960362ab66f7f75f138781b9559f
   '@rollup/plugin-inject@5.0.5': 7ae493250c82c6bea3036e8b1966c363ec397186a45a1024a7e0caf2868a2f2b
+  hast-util-raw@9.1.0: 6c769c66895c0b7a93903837b0ea28ccd85b5e098ac9e7520011ea278579ec20
   nitropack@2.13.6: 78d8a0bd510cd1eb155f21cab417078e04461f86ead7d1f6e8d683a434c9bf14
   nuxt-link-checker@6.0.1: 288ef5f5dcdd9d44ac6e0ffd97c961d7714531deb93cff1a815ffe717e157284
   nuxt-og-image@7.3.1: d7a44772178c8dcd9af4e091f5e66fb031cb0c4df72da43766efe8a81382425f
@@ -6267,10 +6269,6 @@ packages:
     resolution: {integrity: sha512-9vhedylFonb2YGogzUKX6+Ja72gOJbN1QHAqdrvqLwhdl/QWbKopzoUC9EbQNVsAns/bx/4uyqalrQAoy1IByw==}
     engines: {node: '>=10.13.0'}
 
-  entities@6.0.1:
-    resolution: {integrity: sha512-aN97NXWF6AWBTahfVOIrB/NShkzi5H7F9r1s9mD3cDj4Ko5f2qhhVoYMibXF7GlLveb/D2ioWay8lxI97Ven3g==}
-    engines: {node: '>=0.12'}
-
   entities@7.0.1:
     resolution: {integrity: sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA==}
     engines: {node: '>=0.12'}
@@ -8112,9 +8110,6 @@ packages:
 
   parse5-parser-stream@8.1.1:
     resolution: {integrity: sha512-hMcVbbUJcQmP8rURWUdYrT1flRiBiBVjq/RYGguJpDUgIXSqdYKlE0CxthmdMWoSlBAuL5bUBa73g0pttSy7Hw==}
-
-  parse5@7.3.0:
-    resolution: {integrity: sha512-IInvU7fabl34qmi9gY8XOVxhYyMyuH2xUNpb2q8/Y+7552KlejkRvqvD19nMoUW/uQGGbqNpA6Tufu5FL5BZgw==}
 
   parse5@8.1.1:
     resolution: {integrity: sha512-EcR/6WDcU7b2N3vQSxKALCk9lXGtUMQxXio008OEMBE0kavu/7JLfBEeFPzi43nMqVDSbEn3QCK+BMCc9zO//w==}
@@ -18283,8 +18278,6 @@ snapshots:
       graceful-fs: 4.2.11
       tapable: 2.3.3
 
-  entities@6.0.1: {}
-
   entities@7.0.1: {}
 
   entities@9.0.0: {}
@@ -18912,7 +18905,7 @@ snapshots:
       hast-util-is-body-ok-link: 3.0.1
       hast-util-is-element: 3.0.0
 
-  hast-util-raw@9.1.0:
+  hast-util-raw@9.1.0(patch_hash=6c769c66895c0b7a93903837b0ea28ccd85b5e098ac9e7520011ea278579ec20):
     dependencies:
       '@types/hast': 3.0.5
       '@types/unist': 3.0.3
@@ -18921,7 +18914,7 @@ snapshots:
       hast-util-to-parse5: 8.0.1
       html-void-elements: 3.0.0
       mdast-util-to-hast: 13.2.2
-      parse5: 7.3.0
+      parse5: 8.1.1
       unist-util-position: 5.0.0
       unist-util-visit: 5.2.0
       vfile: 6.0.3
@@ -22659,10 +22652,6 @@ snapshots:
     dependencies:
       parse5: 8.1.1
 
-  parse5@7.3.0:
-    dependencies:
-      entities: 6.0.1
-
   parse5@8.1.1:
     dependencies:
       entities: 9.0.0
@@ -23021,7 +23010,7 @@ snapshots:
   rehype-raw@7.0.0:
     dependencies:
       '@types/hast': 3.0.5
-      hast-util-raw: 9.1.0
+      hast-util-raw: 9.1.0(patch_hash=6c769c66895c0b7a93903837b0ea28ccd85b5e098ac9e7520011ea278579ec20)
       vfile: 6.0.3
 
   rehype-remark@10.0.1:

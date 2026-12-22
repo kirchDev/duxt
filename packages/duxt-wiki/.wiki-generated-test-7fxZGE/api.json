@@ -1,0 +1,13 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "API", "version": "1" },
+  "paths": {
+    "/shipments": {
+      "get": {
+        "operationId": "listShipments",
+        "summary": "List shipments",
+        "responses": { "200": { "description": "OK" } }
+      }
+    }
+  }
+}
