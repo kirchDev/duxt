@@ -80,6 +80,10 @@ jobs:
     needs: identify
     if: needs.identify.outputs.pr == ''
     concurrency: bumpthis-prepare-main
+    # Holds the Release App key and admits only `main`.
+    environment:
+      name: release
+      deployment: false
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -89,31 +93,20 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Fetch the Release App key
-        id: key
-        uses: bitwarden/sm-action@1238aae8fc64b212641190a9227c8a734ab1a793 # v3.0.1
-        with:
-          access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
-          cloud_region: eu
-          # Keep the key out of the environment of the following steps.
-          set_env: false
-          secrets: |
-            3a3459f0-c986-4ff3-a36b-b4550012d41e > RELEASE_APP_PEM
-
       - name: Mint a Release App token for this repository
         id: app
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: Iv23li3hNqtsZ8fDlwqH
-          private-key: ${{ steps.key.outputs.RELEASE_APP_PEM }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
 
-      - uses: kirchDev/bumpthis@8ccddaa1217d5bcabc3ea0f646f322a0aca396f6 # v0.9.0
+      - uses: kirchDev/bumpthis@3b1af2c628e6a3e866888f04c92463b825495399 # v0.10.0
         env:
           GITHUB_TOKEN: ${{ steps.app.outputs.token }}
         with:
-          version: bumpthis-v0.9.0
+          version: bumpthis-v0.10.0
           command: release-pr --github-app-signing 287319172+kirchdev-release --project ${{ github.repository }} --target main --write
 
   # The merge of the release pull request tags the releases and writes the
@@ -122,6 +115,10 @@ jobs:
     name: Tag and release
     needs: identify
     if: needs.identify.outputs.pr != ''
+    # Holds the Release App key and admits only `main`.
+    environment:
+      name: release
+      deployment: false
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -131,30 +128,20 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Fetch the Release App key
-        id: key
-        uses: bitwarden/sm-action@1238aae8fc64b212641190a9227c8a734ab1a793 # v3.0.1
-        with:
-          access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
-          cloud_region: eu
-          set_env: false
-          secrets: |
-            3a3459f0-c986-4ff3-a36b-b4550012d41e > RELEASE_APP_PEM
-
       - name: Mint a Release App token for this repository
         id: app
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: Iv23li3hNqtsZ8fDlwqH
-          private-key: ${{ steps.key.outputs.RELEASE_APP_PEM }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: read
 
-      - uses: kirchDev/bumpthis@8ccddaa1217d5bcabc3ea0f646f322a0aca396f6 # v0.9.0
+      - uses: kirchDev/bumpthis@3b1af2c628e6a3e866888f04c92463b825495399 # v0.10.0
         env:
           GITHUB_TOKEN: ${{ steps.app.outputs.token }}
         with:
-          version: bumpthis-v0.9.0
+          version: bumpthis-v0.10.0
           command: release --github-app-signing 287319172+kirchdev-release --project ${{ github.repository }} --target main --pr ${{ needs.identify.outputs.pr }} --write
 
   plan:
@@ -525,6 +512,10 @@ jobs:
   update-starters:
     name: Update starters for stable duxt
     needs: [plan, publish-duxt]
+    # Holds the Release App key and admits only `main`.
+    environment:
+      name: release
+      deployment: false
     runs-on: ubuntu-latest
     timeout-minutes: 65 # Allow npm polling, two 20-minute check waits, and setup.
     permissions:
@@ -557,22 +548,12 @@ jobs:
           echo "::error::npm did not serve @kirchdev/duxt@$DUXT_VERSION within the poll budget. Rerun this job."
           exit 1
 
-      - name: Fetch the Release App key
-        id: key
-        uses: bitwarden/sm-action@1238aae8fc64b212641190a9227c8a734ab1a793 # v3.0.1
-        with:
-          access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
-          cloud_region: eu
-          set_env: false
-          secrets: |
-            3a3459f0-c986-4ff3-a36b-b4550012d41e > RELEASE_APP_PEM
-
       - name: Mint a Release App token for this repository
         id: app
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: Iv23li3hNqtsZ8fDlwqH
-          private-key: ${{ steps.key.outputs.RELEASE_APP_PEM }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
           permission-checks: read
