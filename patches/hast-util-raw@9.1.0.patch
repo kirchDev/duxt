@@ -1,0 +1,41 @@
+diff --git a/lib/index.js b/lib/index.js
+index 6d3c9f042dd44c1f351a00bed02193eb13458bc5..10dbedbb16efdb6f220765bf74ace5ac55fe2ddd 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -307,6 +307,13 @@ function comment(node, state) {
+  *   Nothing.
+  */
+ function handleRaw(node, state) {
++  // parse5 8 keeps pending text as a range of the input. Take it over before that
++  // input is dropped, when raw nodes follow each other.
++  const tokenizer = state.parser.tokenizer
++  if (tokenizer.currentToken || tokenizer.currentCharacterToken) {
++    tokenizer._flushRun('')
++  }
++
+   // Reset preprocessor:
+   // See: <https://github.com/inikulin/parse5/blob/6f7ca60/packages/parse5/lib/tokenizer/preprocessor.ts#L18-L31>.
+   state.parser.tokenizer.preprocessor.html = ''
+@@ -325,6 +332,8 @@ function handleRaw(node, state) {
+   // @ts-expect-error: private.
+   // type-coverage:ignore-next-line
+   state.parser.tokenizer.preprocessor.isEol = false
++  state.parser.tokenizer.runStart = 0
++  state.parser.tokenizer.runEnd = 0
+ 
+   // Now pass `node.value`.
+   setPoint(state, pointStart(node))
+@@ -408,6 +417,13 @@ function resetTokenizer(state, point) {
+   setPoint(state, point)
+ 
+   // Process final characters if they’re still there after hibernating.
++  // parse5 8 keeps the last of them as a range of the input until it is flushed.
++  if (
++    state.parser.tokenizer.currentCharacterToken &&
++    !state.parser.tokenizer.currentToken
++  ) {
++    state.parser.tokenizer._flushRun('')
++  }
+   /** @type {Token.CharacterToken} */
+   // @ts-expect-error: private.
+   const token = state.parser.tokenizer.currentCharacterToken

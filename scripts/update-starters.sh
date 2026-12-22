@@ -26,7 +26,7 @@ refresh_main() {
 finish() {
   refresh_main
   [[ "$stale_paths" == '[]' ]] ||
-    fail "Starter ranges are still stale on main for duxt $main_version: $stale_paths"
+    fail "Starter ranges are still stale on main for duxt $main_version: $stale_paths. Rerun this job."
 }
 
 prepare_update() {
@@ -123,9 +123,10 @@ wait_for_checks() {
     jq -c '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[]] +
       [.[] | select(.type == "code_scanning") | .parameters.code_scanning_tools[] |
         select(.tool == "CodeQL") | {context: "CodeQL / Gate"}] | unique'); then
-    echo "::warning::Could not read main's rules. Waiting for all check runs on $head."
-    required='[]'
+    fail "Could not read main's required checks for $url at $head. Rerun this job."
   fi
+  [[ "$required" != '[]' ]] ||
+    fail "main's rules listed no required checks for $url at $head. Review the rules and rerun this job."
 
   while (( SECONDS < deadline )); do
     status=$(gh api "$repo/pulls/$number") || fail "Could not read $url."
@@ -147,13 +148,9 @@ wait_for_checks() {
       jq -c --argjson required "$required" '
         [.[] | .check_runs[] | {name, app: .app.id,
           state: (if .status == "completed" then .conclusion else .status end)}] as $runs |
-        if ($required | length) == 0 then
-          [$runs[] | {name, states: [.state]}]
-        else
-          [$required[] as $rule | {name: $rule.context, states: [$runs[] |
-            select(.name == $rule.context and
-              ($rule.integration_id == null or .app == $rule.integration_id)) | .state]}]
-        end
+        [$required[] as $rule | {name: $rule.context, states: [$runs[] |
+          select(.name == $rule.context and
+            ($rule.integration_id == null or .app == $rule.integration_id)) | .state]}]
       ') || fail "Could not read check runs for $url at $head."
     if jq -e 'any(.[].states[]; IN("failure", "cancelled", "timed_out",
         "action_required", "startup_failure", "stale"))' <<< "$checks" >/dev/null; then
@@ -208,7 +205,7 @@ for ((generation = 1; ; generation++)); do
   fi
 
   gh pr merge "$number" --repo "$GITHUB_REPOSITORY" --merge --match-head-commit "$head" ||
-    fail "GitHub refused to merge $url at $head. Resolve any required approvals or rules and merge it manually."
+    fail "GitHub refused to merge $url at $head. Rerun this job if a starter manifest changed concurrently. Resolve any required approvals or rules before merging manually."
   finish
   exit 0
 done
