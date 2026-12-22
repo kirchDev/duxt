@@ -109,6 +109,9 @@ overrides:
   # narrow and remove each override once its parent accepts a patched release.
   # These root-only settings are not inherited by published-layer consumers.
   'fontless>esbuild': 0.28.2
+  # hast-util-raw declares parse5 ^7.0.0, which has no fix for
+  # GHSA-wp8c-jm64-5g84. It needs the patch below to work with 8.
+  'hast-util-raw>parse5': 8.1.1
   'satori>fflate': 0.8.3
   '@shuding/opentype.js>fflate': 0.8.3
   'mermaid>katex': 0.19.0
@@ -216,3 +219,6 @@ patchedDependencies:
   # Resolve an upload hash to the first path in one pass over the manifest.
   # Drop once Wrangler indexes the manifest itself.
   'wrangler@4.171.1': patches/wrangler@4.171.1.patch
+  # Work with parse5 8, which keeps pending text as a range of the input. Without
+  # this, text between raw HTML nodes is lost. Drop it with the override above.
+  'hast-util-raw@9.1.0': patches/hast-util-raw@9.1.0.patch
