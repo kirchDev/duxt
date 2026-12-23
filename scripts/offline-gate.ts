@@ -174,6 +174,7 @@ const siteChecks = {
       'consent',
       'copy-page',
       'decision-log',
+      'demo-header',
       'docs-page-info',
       'docs-structure',
       'header-version',

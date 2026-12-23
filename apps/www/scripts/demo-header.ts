@@ -1,0 +1,284 @@
+import assert from 'node:assert/strict';
+import type { Browser, Locator } from 'playwright-core';
+import { hydrated, type Page } from './browser.ts';
+
+const LOCALES = [
+  { root: '/', search: 'Search' },
+  { root: '/en-US', search: 'Search' },
+  { root: '/de-DE', search: 'Suchen' },
+  { root: '/es-ES', search: 'Buscar' },
+  { root: '/fr-FR', search: 'Rechercher' },
+  { root: '/pt-PT', search: 'Pesquisar' },
+  { root: '/pt-BR', search: 'Buscar' }
+];
+const PHONES = [320, 360, 412];
+
+const under = (root: string, path: string) =>
+  `${root === '/' ? '' : root}${path}`;
+
+async function visit(page: Page, url: string) {
+  const response = await page.goto(url);
+  assert.equal(response?.status(), 200, url);
+  await hydrated(page);
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+}
+
+/** The four phone targets; `outline` only where the page has one. */
+function phoneControls(page: Page, search: string) {
+  const header = page.locator('header').first();
+  const brand = header.locator('[data-duxt-header-brand]');
+  return {
+    menu: brand.locator('xpath=..').getByRole('button'),
+    brand,
+    search: header.getByRole('button', { name: search, exact: true }),
+    outline: header.locator('[data-duxt-outline-trigger]')
+  };
+}
+
+/** The box a control takes, the box its text takes, and what a tap hits. */
+function measure(control: Locator) {
+  return control.evaluate((element) => {
+    const box = ({ left, right, top, bottom }: DOMRect) => ({
+      left,
+      right,
+      top,
+      bottom
+    });
+    const text = document.createRange();
+    text.selectNodeContents(element);
+    const bounds = element.getBoundingClientRect();
+    const hit = document.elementFromPoint(
+      bounds.left + bounds.width / 2,
+      bounds.top + bounds.height / 2
+    );
+    return {
+      box: box(bounds),
+      text: box(text.getBoundingClientRect()),
+      hit: element.contains(hit)
+    };
+  });
+}
+
+/** Every control inside the header, its text inside it, and none on another. */
+async function assertRow(
+  page: Page,
+  controls: Record<string, Locator>,
+  where: string
+) {
+  // The header's own edge: `clientWidth` counts the scrollbar's gutter here.
+  const header = await page.evaluate(() => ({
+    right: document.querySelector('header')!.getBoundingClientRect().right,
+    scroll: document.documentElement.scrollWidth
+  }));
+  assert.ok(header.scroll <= header.right, `${where}: scrolls sideways`);
+
+  const measured = await Promise.all(
+    Object.entries(controls).map(
+      async ([name, control]) => [name, await measure(control)] as const
+    )
+  );
+  for (const [index, [name, { box, text, hit }]] of measured.entries()) {
+    const report = `${where}: ${name} ${JSON.stringify({ box, text })}`;
+    assert.ok(
+      box.left >= 0 && box.right <= header.right,
+      `${report} leaves the header (${header.right}px)`
+    );
+    assert.ok(
+      text.left >= box.left - 0.5 &&
+        text.right <= box.right + 0.5 &&
+        text.top >= box.top - 0.5 &&
+        text.bottom <= box.bottom + 0.5,
+      `${report}: its content leaves its box`
+    );
+    assert.ok(hit, `${report} is covered by something else`);
+    for (const [other, { box: next }] of measured.slice(index + 1)) {
+      assert.ok(
+        box.right <= next.left ||
+          next.right <= box.left ||
+          box.bottom <= next.top ||
+          next.bottom <= box.top,
+        `${report} overlaps ${other} ${JSON.stringify(next)}`
+      );
+    }
+  }
+}
+
+async function assertPhone(
+  page: Page,
+  origin: string,
+  { root, search }: (typeof LOCALES)[number]
+) {
+  const docs = origin + under(root, '/docs');
+  const controls = phoneControls(page, search);
+  const dialog = page.getByRole('dialog');
+
+  await page.setViewportSize({ width: PHONES[0]!, height: 800 });
+  await visit(page, docs);
+  await controls.outline.waitFor();
+  for (const width of PHONES) {
+    await page.setViewportSize({ width, height: 800 });
+    await assertRow(page, controls, `${docs} at ${width}px`);
+  }
+
+  for (const width of [320, 412]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const input of ['pointer', 'keyboard'] as const) {
+      const where = `${docs} at ${width}px by ${input}`;
+      if (input === 'keyboard') {
+        await controls.menu.focus();
+        for (const name of ['brand', 'search', 'outline'] as const) {
+          await page.keyboard.press('Tab');
+          assert.ok(
+            await controls[name].evaluate(
+              (element) => element === document.activeElement
+            ),
+            `${where}: Tab reaches ${name}`
+          );
+        }
+      }
+      const activate = async (control: Locator) => {
+        if (input === 'pointer') return control.click();
+        await control.focus();
+        await page.keyboard.press('Enter');
+      };
+
+      for (const [name, content] of [
+        ['menu', dialog.locator('a[href]').first()],
+        ['search', dialog.locator('input')],
+        ['outline', dialog.locator('nav a[href*="#"]').first()]
+      ] as const) {
+        await activate(controls[name]);
+        await content.waitFor();
+        await page.keyboard.press('Escape');
+        await dialog.waitFor({ state: 'detached' });
+        await page.waitForFunction(
+          (element) => element === document.activeElement,
+          await controls[name].elementHandle(),
+          { timeout: 5000 }
+        );
+      }
+
+      await activate(controls.brand);
+      await page.waitForURL(origin + root);
+      await hydrated(page);
+      // The landing page has no outline, and the other three keep their room.
+      await controls.outline.waitFor({ state: 'hidden' });
+      const { menu, brand, search: trigger } = controls;
+      await assertRow(
+        page,
+        { menu, brand, search: trigger },
+        `${origin + root} at ${width}px`
+      );
+      await visit(page, docs);
+    }
+  }
+}
+
+/** The brand and the sidebar's search start on one line at every width. */
+async function assertDesktop(page: Page, url: string) {
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await visit(page, url);
+  const header = page.locator('header').first();
+  const brand = header.locator('[data-duxt-header-brand]');
+  const search = page.locator('[data-duxt-sidebar-head] button:has(kbd)');
+  await search.waitFor();
+
+  for (const width of [1024, 1279, 1280, 1279, 1024]) {
+    await page.setViewportSize({ width, height: 900 });
+    const where = `${url} at ${width}px`;
+    const [brandBox, searchBox] = await Promise.all([
+      measure(brand),
+      measure(search)
+    ]);
+    assert.ok(
+      searchBox.box.left >= 16 &&
+        Math.abs(brandBox.box.left - searchBox.box.left) <= 1,
+      `${where}: brand starts at ${brandBox.box.left}px, search at ${searchBox.box.left}px`
+    );
+    const row = await header
+      .locator('a[href], button')
+      .filter({ visible: true })
+      .all();
+    await assertRow(
+      page,
+      Object.fromEntries(
+        row.map((control, index) => [`${index + 1}`, control])
+      ),
+      where
+    );
+  }
+}
+
+/** Without a sidebar the brand keeps the header's own padding. */
+async function assertNoSidebar(page: Page, url: string) {
+  await visit(page, url);
+  for (const width of [1024, 1279, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    const brand = page.locator('[data-duxt-header-brand]');
+    const inset = await brand.evaluate((element) => {
+      const row = element.closest('header')!.firstElementChild!;
+      return (
+        element.getBoundingClientRect().left -
+        row.getBoundingClientRect().left -
+        parseFloat(getComputedStyle(row).paddingInlineStart)
+      );
+    });
+    assert.ok(
+      Math.abs(inset) <= 1,
+      `${url} at ${width}px: brand is ${inset}px off the header's padding`
+    );
+  }
+}
+
+/** One search at a time: the sidebar's from `lg` up, the header's below. */
+async function assertSearchHandoff(page: Page, url: string) {
+  await visit(page, url);
+  const triggers = page
+    .getByRole('button', { name: /^Search(?:$|\s)/ })
+    .filter({ visible: true });
+  const dialog = page.getByRole('dialog', { name: 'Search', exact: true });
+  for (const [width, place] of [
+    [1024, '[data-duxt-sidebar-head]'],
+    [1023, 'header'],
+    [320, 'header'],
+    [1024, '[data-duxt-sidebar-head]']
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    const where = `${url} at ${width}px`;
+    await page
+      .locator(place)
+      .getByRole('button', { name: /^Search(?:$|\s)/ })
+      .filter({ visible: true })
+      .waitFor();
+    assert.equal(await triggers.count(), 1, `${where}: one search`);
+    await triggers.click();
+    await dialog.waitFor();
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
+  }
+}
+
+/** The demo's header at the widths where its row is tightest (#603). */
+export async function checkDemoHeader(browser: Browser, origin: string) {
+  const run = async (check: (page: Page) => Promise<void>) => {
+    const context = await browser.newContext({ locale: 'en-GB' });
+    try {
+      await check(await context.newPage());
+    } finally {
+      await context.close();
+    }
+  };
+  await Promise.all([
+    ...LOCALES.map((locale) =>
+      run((page) => assertPhone(page, origin, locale))
+    ),
+    ...['/wiki', '/docs', '/fr-FR/changelog'].map((path) =>
+      run((page) => assertDesktop(page, origin + path))
+    ),
+    run((page) => assertNoSidebar(page, `${origin}/showcase`)),
+    run((page) => assertSearchHandoff(page, `${origin}/wiki`))
+  ]);
+  console.log(
+    'Demo header: brand and sidebar search share an edge from 1024px; menu, brand, search and outline fit and work from 320px in seven locales.'
+  );
+}
