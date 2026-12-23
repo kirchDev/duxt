@@ -266,7 +266,7 @@ onMounted(() =>
 
 <template>
   <header
-    class="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur-md"
+    class="sticky top-(--duxt-announcement-height) z-50 w-full border-b bg-background/95 backdrop-blur-md"
     :data-duxt-settling="settling || undefined"
   >
     <!-- One row: identity and site-wide controls. The sections and the version

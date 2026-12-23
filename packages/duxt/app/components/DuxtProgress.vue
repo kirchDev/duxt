@@ -36,7 +36,7 @@ useDuxtViewportMeasure(() => {
     :class="
       inline
         ? 'pointer-events-none absolute inset-x-0 -bottom-px h-0.5'
-        : 'pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 max-xl:[:root:has([data-duxt-context-bar])_&]:hidden'
+        : 'pointer-events-none fixed inset-x-0 top-[calc(3.5rem+1px+var(--duxt-announcement-height))] z-50 h-0.5 max-xl:[:root:has([data-duxt-context-bar])_&]:hidden'
     "
   >
     <div
