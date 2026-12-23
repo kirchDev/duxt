@@ -2767,6 +2767,98 @@ async function checkDemoNavigation(page: Page) {
     await checkPanels(labels, 'keyboard');
   }
 
+  // Later columns repeat these destinations, so the previews are looked up in
+  // the first group only.
+  const highlights = menu.getByRole('group').first();
+  const openHighlights = async () => {
+    await go('/docs');
+    await navbar
+      .getByRole('button', { name: 'Mega columns', exact: true })
+      .click();
+    await highlights.waitFor();
+  };
+  const previews = [
+    ['/openapi', 'OpenAPI', 'A reference built from a spec'],
+    ['/wiki', 'Wiki', 'Pages that link each other']
+  ] as const;
+  for (const width of [1024, 1440, 2560]) {
+    await page.setViewportSize({ width, height: 900 });
+    await openHighlights();
+    const sources = new Set<string>();
+    for (const [path, title, description] of previews) {
+      const name = `${title} preview at ${width}px`;
+      const link = highlights.locator(`a[href="${path}"]`);
+      const image = link.locator('img');
+      await image.scrollIntoViewIfNeeded();
+      const source = await image.evaluate(
+        (element: HTMLImageElement) => element.src
+      );
+      const response = await page.request.get(source);
+      assert.equal(response.status(), 200, `${name}: ${source} loads`);
+      sources.add(source);
+      const drawn = await image.evaluate(async (element: HTMLImageElement) => {
+        const decoded = await element.decode().then(
+          () => true,
+          () => false
+        );
+        const { naturalWidth, naturalHeight, clientWidth, clientHeight } =
+          element;
+        const style = getComputedStyle(element);
+        const width =
+          clientWidth -
+          parseFloat(style.paddingLeft) -
+          parseFloat(style.paddingRight);
+        const height =
+          clientHeight -
+          parseFloat(style.paddingTop) -
+          parseFloat(style.paddingBottom);
+        const scale = Math.min(width / naturalWidth, height / naturalHeight);
+        return {
+          decoded,
+          naturalWidth,
+          naturalHeight,
+          filled: Math.min(
+            (naturalWidth * scale) / width,
+            (naturalHeight * scale) / height
+          )
+        };
+      });
+      assert.ok(
+        drawn.decoded && drawn.naturalWidth > 0 && drawn.naturalHeight > 0,
+        `${name} decodes: ${JSON.stringify(drawn)}`
+      );
+      // `object-contain` shrinks a wide image to a sliver of the square tile.
+      assert.ok(
+        drawn.filled >= 0.9,
+        `${name} fills its tile: ${JSON.stringify(drawn)}`
+      );
+      const linkBox = await link.boundingBox();
+      const imageBox = await image.boundingBox();
+      assert.ok(linkBox && imageBox, `${name} is visible`);
+      for (const text of [title, description]) {
+        const box = await link.getByText(text, { exact: true }).boundingBox();
+        assert.ok(
+          box &&
+            box.width > 0 &&
+            box.x >= imageBox.x + imageBox.width &&
+            box.x + box.width <= linkBox.x + linkBox.width + 1 &&
+            box.y + box.height <= linkBox.y + linkBox.height + 1,
+          `${name}: "${text}" is readable beside the image`
+        );
+      }
+    }
+    assert.equal(
+      sources.size,
+      previews.length,
+      `The previews differ at ${width}px`
+    );
+  }
+  for (const [path] of previews) {
+    await openHighlights();
+    await highlights.locator(`a[href="${path}"]`).click();
+    await page.waitForURL(demoOrigin + path);
+  }
+
   await go('/');
   const dropdown = navbar.getByRole('button', { name: 'Menu', exact: true });
   await dropdown.click();
@@ -2826,6 +2918,6 @@ async function checkDemoNavigation(page: Page) {
   await page.setViewportSize({ width: 1280, height: 800 });
 
   console.log(
-    'Demo navigation (#567): all four mega menus open from the header and mobile sheet; desktop panels fit in five locales, and Menu keeps its links and nested submenu.'
+    'Demo navigation (#567): all four mega menus open from the header and mobile sheet; desktop panels fit in five locales, the Mega columns previews load and fill their tiles, and Menu keeps its links and nested submenu.'
   );
 }

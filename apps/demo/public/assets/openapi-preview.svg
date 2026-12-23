@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" width="80" height="80">
+  <!-- An image cannot see the site's theme switch, so every colour holds 3:1 on both tile surfaces. -->
+  <g fill="none" stroke="#737373" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M18 7c-7 0-9 3-9 9v14c0 6-2 9-6 10 4 1 6 4 6 10v14c0 6 2 9 9 9" />
+    <path d="M62 7c7 0 9 3 9 9v14c0 6 2 9 6 10-4 1-6 4-6 10v14c0 6-2 9-9 9" />
+  </g>
+  <g stroke-width="10" stroke-linecap="round">
+    <path stroke="#16a34a" d="M26 22h28" />
+    <path stroke="#3b82f6" d="M26 40h18" />
+    <path stroke="#ea580c" d="M26 58h24" />
+  </g>
+</svg>
