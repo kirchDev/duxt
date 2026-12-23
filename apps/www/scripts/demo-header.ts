@@ -2,14 +2,15 @@ import assert from 'node:assert/strict';
 import type { Browser, Locator } from 'playwright-core';
 import { hydrated, type Page } from './browser.ts';
 
+// `title` is the layer's default, on a site that sets none of its own.
 const LOCALES = [
-  { root: '/', search: 'Search' },
-  { root: '/en-US', search: 'Search' },
-  { root: '/de-DE', search: 'Suchen' },
-  { root: '/es-ES', search: 'Buscar' },
-  { root: '/fr-FR', search: 'Rechercher' },
-  { root: '/pt-PT', search: 'Pesquisar' },
-  { root: '/pt-BR', search: 'Buscar' }
+  { root: '/', search: 'Search', title: 'Documentation' },
+  { root: '/en-US', search: 'Search', title: 'Documentation' },
+  { root: '/de-DE', search: 'Suchen', title: 'Dokumentation' },
+  { root: '/es-ES', search: 'Buscar', title: 'Documentación' },
+  { root: '/fr-FR', search: 'Rechercher', title: 'Documentation' },
+  { root: '/pt-PT', search: 'Pesquisar', title: 'Documentação' },
+  { root: '/pt-BR', search: 'Buscar', title: 'Documentação' }
 ];
 const PHONES = [320, 360, 412];
 
@@ -174,6 +175,63 @@ async function assertPhone(
   }
 }
 
+/** Other sites' titles: they give way before any control leaves the row. */
+async function assertTitles(
+  page: Page,
+  origin: string,
+  { root, search, title }: (typeof LOCALES)[number]
+) {
+  const docs = origin + under(root, '/docs');
+  await page.setViewportSize({ width: 320, height: 800 });
+  await visit(page, docs);
+  const controls = phoneControls(page, search);
+  await controls.outline.waitFor();
+
+  for (const [name, whole] of [
+    [title, true],
+    [`My ${title.toLowerCase()}`, true],
+    // Wider than the row has room for, so it can only break.
+    ['Donaudampfschifffahrt', false]
+  ] as const) {
+    await controls.brand.evaluate((element, text) => {
+      const node = [...element.childNodes].find(
+        (child) => child.nodeType === Node.TEXT_NODE && child.nodeValue?.trim()
+      );
+      if (!node) throw new Error('The brand draws no title');
+      node.nodeValue = text;
+    }, name);
+    for (const width of [320, 360, 375, 384, 412]) {
+      await page.setViewportSize({ width, height: 800 });
+      const where = `${docs} titled "${name}" at ${width}px`;
+      await assertRow(page, controls, where);
+      const { lines, inside } = await controls.brand.evaluate((element) => {
+        const words = [...element.childNodes].filter(
+          (child) => child.nodeType === Node.TEXT_NODE
+        );
+        const header = element.closest('header')!.getBoundingClientRect();
+        const box = element.getBoundingClientRect();
+        return {
+          inside: box.top >= header.top && box.bottom <= header.bottom,
+          lines: words.flatMap((node) =>
+            [...node.nodeValue!.matchAll(/\S+/g)].map((word) => {
+              const range = document.createRange();
+              range.setStart(node, word.index);
+              range.setEnd(node, word.index + word[0].length);
+              return range.getClientRects().length;
+            })
+          )
+        };
+      });
+      assert.ok(inside, `${where}: the title leaves the header`);
+      if (whole)
+        assert.ok(
+          lines.every((count) => count === 1),
+          `${where}: a word of the title is broken`
+        );
+    }
+  }
+}
+
 /** The brand and the sidebar's search start on one line at every width. */
 async function assertDesktop(page: Page, url: string) {
   await page.setViewportSize({ width: 1024, height: 900 });
@@ -272,6 +330,9 @@ export async function checkDemoHeader(browser: Browser, origin: string) {
     ...LOCALES.map((locale) =>
       run((page) => assertPhone(page, origin, locale))
     ),
+    ...LOCALES.map((locale) =>
+      run((page) => assertTitles(page, origin, locale))
+    ),
     ...['/wiki', '/docs', '/fr-FR/changelog'].map((path) =>
       run((page) => assertDesktop(page, origin + path))
     ),
@@ -279,6 +340,6 @@ export async function checkDemoHeader(browser: Browser, origin: string) {
     run((page) => assertSearchHandoff(page, `${origin}/wiki`))
   ]);
   console.log(
-    'Demo header: brand and sidebar search share an edge from 1024px; menu, brand, search and outline fit and work from 320px in seven locales.'
+    'Demo header: brand and sidebar search share an edge from 1024px; menu, brand, search and outline fit and work from 320px in seven locales, with the default title too.'
   );
 }

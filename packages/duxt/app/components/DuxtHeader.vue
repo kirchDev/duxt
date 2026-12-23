@@ -505,7 +505,7 @@ onMounted(() =>
           :to="localeLink('/')"
           :aria-label="duxt.logo?.alt || duxt.title"
           data-duxt-header-brand
-          class="flex items-center gap-2 text-[15px] font-semibold tracking-tight"
+          class="flex items-center gap-2 text-[15px] font-semibold tracking-tight max-lg:wrap-anywhere max-[22.5rem]:text-sm max-[22.5rem]:[&>svg]:hidden"
         >
           <DuxtBrand />
         </NuxtLink>
@@ -515,7 +515,9 @@ onMounted(() =>
            burger arrives at, so the sheet is never a second copy of a row that
            is still on screen; the search takes the space they leave, because on
            a narrow screen it is the navigation. Below `lg` the column never
-           gets narrower than the search's label; a long title wraps instead. -->
+           gets narrower than the search's label. The search's icon gives way
+           first, then the brand's, then a long title wraps, inside a word if it
+           has to. -->
       <div class="flex items-center justify-center lg:min-w-0">
         <nav
           class="hidden items-center gap-0.5 text-sm lg:flex"
@@ -564,7 +566,7 @@ onMounted(() =>
         </nav>
 
         <div class="w-full max-w-md lg:hidden">
-          <DuxtSearch class="max-[22.5rem]:[&>svg]:hidden" />
+          <DuxtSearch class="max-[24rem]:[&>svg]:hidden" />
         </div>
       </div>
 
