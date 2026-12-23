@@ -33,7 +33,7 @@
     "check:infobox": "DUXT_DOCS_CHECKOUT=1 node scripts/check-infobox.ts"
   },
   "dependencies": {
-    "@iconify-json/vscode-icons": "^1.2.108",
+    "@iconify-json/vscode-icons": "^1.2.109",
     "@kirchdev/duxt": "workspace:*",
     "@kirchdev/duxt-api-reference": "workspace:*",
     "@kirchdev/duxt-consent": "workspace:*",
