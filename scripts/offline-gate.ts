@@ -152,7 +152,7 @@ const siteChecks = {
   ],
   'check:seo': [siteScript('check-seo', 'static-seo'), wikiFixture],
   'check:images': [
-    siteScript('check-images'),
+    siteScript('check-images', 'media-viewer'),
     browser,
     wikiFixture,
     infoboxFixture
@@ -180,6 +180,7 @@ const siteChecks = {
       'release-pages',
       'since-badges',
       'posthog',
+      'media-viewer',
       'mermaid-widths'
     ),
     browser,
