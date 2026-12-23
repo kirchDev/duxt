@@ -66,7 +66,8 @@ function assertPinned(boxes: Boxes, where: string, notice = true) {
     assert.equal(boxes.notice, undefined, `${where}: no notice is drawn`);
     near(header.top, 0, `${where}: the header starts the page`);
   }
-  if (sidebar) {
+  // A notice taller than the window leaves no room to hold bounds in.
+  if (sidebar && header.bottom < height) {
     assert.ok(head && foot, `${where}: the sidebar has a head and a foot`);
     assert.ok(
       head.top >= header.bottom && head.top <= header.bottom + 24,
@@ -244,7 +245,65 @@ async function checkHeights(page: Page, origin: string) {
   await writeNotice(page, LONG.repeat(12));
   const tall = await measure(page);
   assert.ok(tall.notice!.bottom > tall.height, 'The notice is not capped');
-  near(tall.header!.top, tall.notice!.bottom, 'The header follows it');
+  await assertThroughout(page, 'A notice taller than the window');
+  const end = await measure(page);
+  assert.ok(end.scroll > 0, 'The page scrolls under the tall notice');
+  near(
+    end.notice!.bottom,
+    tall.notice!.bottom,
+    'The tall notice keeps its height at the end of the page'
+  );
+}
+
+/** Measuring the strip fails while the page hydrates, as often as `failures`. */
+async function checkFailedReading(
+  page: Page,
+  origin: string,
+  failures: number
+) {
+  const where = `After ${failures} failed readings`;
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await page.addInitScript(
+    ({ selector, count }) => {
+      const read = Element.prototype.getBoundingClientRect;
+      const readings = { left: count, failed: 0 };
+      Object.assign(window, { readings });
+      Element.prototype.getBoundingClientRect = function () {
+        if (readings.left > 0 && this.matches(selector)) {
+          readings.left--;
+          readings.failed++;
+          throw new Error('The notice cannot be measured');
+        }
+        return read.call(this);
+      };
+    },
+    { selector: NOTICE, count: failures }
+  );
+  await open(page, `${origin}/docs/nesting/harbour/arrival`);
+  const failed = await page.evaluate(() => {
+    const { readings } = window as unknown as {
+      readings: { left: number; failed: number };
+    };
+    readings.left = 0;
+    return readings.failed;
+  });
+  assert.ok(failed > 0, `${where}: a reading failed`);
+  assert.equal(
+    await page.locator('main h1').first().innerText(),
+    'Arrival',
+    `${where}: the page stays`
+  );
+  // The browser reports a new strip once by itself. Where that reading failed
+  // too, a new size brings the next one.
+  if (failed > 1) await writeNotice(page, LONG);
+  await assertThroughout(page, where);
+
+  await page
+    .locator(`${NOTICE} button`)
+    .evaluate((button: HTMLButtonElement) => button.click());
+  await page.locator(NOTICE).waitFor({ state: 'detached' });
+  await drawn(page);
+  await assertThroughout(page, `${where}, the notice closed`, false);
 }
 
 async function checkJumps(page: Page, origin: string) {
@@ -353,6 +412,8 @@ export async function checkPinnedNotice(browser: Browser, origin: string) {
       checkLayouts(page, origin, ['/openapi/demo/echoconsignment', '/']),
     (page) => checkSwitching(page, origin),
     (page) => checkHeights(page, origin),
+    (page) => checkFailedReading(page, origin, 1),
+    (page) => checkFailedReading(page, origin, 1000),
     (page) => checkJumps(page, origin),
     (page) => checkOpenedAtHeading(page, origin),
     (page) => checkClosed(page, origin)

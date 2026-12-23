@@ -103,3 +103,29 @@ it('returns to the strip that is left when the newest one goes', () => {
   expect(published()).toBe('41px');
   stopKept();
 });
+
+it('keeps following a strip whose reading failed', () => {
+  const notice = strip(41);
+  const read = notice.element.getBoundingClientRect;
+  const fail = () => {
+    throw new Error('no box');
+  };
+  notice.element.getBoundingClientRect = fail;
+  const stop = trackAnnouncementHeight(notice.element);
+  expect(published()).toBeUndefined();
+
+  notice.element.getBoundingClientRect = read;
+  notice.resize(41);
+  expect(published()).toBe('41px');
+
+  // The last reading stands until one succeeds.
+  notice.element.getBoundingClientRect = fail;
+  expect(() => notice.resize(82)).not.toThrow();
+  expect(published()).toBe('41px');
+  expect(duxtAnnouncementHeight.value).toBe(41);
+
+  stop();
+  expect(published()).toBeUndefined();
+  expect(duxtAnnouncementHeight.value).toBe(0);
+  expect(observers.size).toBe(0);
+});

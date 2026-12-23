@@ -127,7 +127,10 @@ async function close(key: string) {
         edge ? 'w-full divide-y border-b' : 'mb-6 divide-y rounded-md border',
         // The header's own layer: unmeasured, it covers the strip rather than
         // disappearing under it.
-        placement === 'above-header' && 'sticky top-0 z-50 bg-background'
+        // The margin lets it hang past the end of the page, where a strip
+        // taller than the window would otherwise be pushed up.
+        placement === 'above-header' &&
+          'sticky top-0 z-50 -mb-(--duxt-announcement-height) bg-background'
       ]"
     >
       <div
@@ -193,5 +196,11 @@ async function close(key: string) {
         </div>
       </div>
     </div>
+    <!-- The room that margin takes from the page. -->
+    <div
+      v-if="visible.length && placement === 'above-header'"
+      aria-hidden="true"
+      class="h-(--duxt-announcement-height) shrink-0"
+    />
   </ClientOnly>
 </template>

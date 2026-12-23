@@ -18,7 +18,14 @@ export const duxtAnnouncementHeight = shallowRef(0);
 function publish() {
   const root = document.documentElement;
   const strip = strips.at(-1);
-  const height = strip?.getBoundingClientRect().height ?? 0;
+  let height = 0;
+  try {
+    if (strip) height = strip.getBoundingClientRect().height;
+  } catch {
+    // Thrown on, a failed reading would replace the page with the error page.
+    // The last height stands until the strip is read again.
+    return;
+  }
 
   if (strip) root.style.setProperty(PROPERTY, `${height}px`);
   else root.style.removeProperty(PROPERTY);
