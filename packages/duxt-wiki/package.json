@@ -31,6 +31,7 @@
     "wanted-routes.ts",
     "wiki-viewer.ts",
     "app",
+    "i18n",
     "article.ts",
     "server",
     "CHANGELOG.md",

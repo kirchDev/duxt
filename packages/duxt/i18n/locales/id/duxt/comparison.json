@@ -1,0 +1,14 @@
+{
+  "duxt": {
+    "page": {
+      "comparison": {
+        "label": "Tabel perbandingan",
+        "yes": "Ya",
+        "no": "Tidak",
+        "partly": "Sebagian",
+        "unknown": "Tidak diketahui",
+        "explain": "Jelaskan “{answer}”"
+      }
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "duxt": {
+    "consent": {
+      "banner": "經您同意後，本網站會將選用服務用於：{purposes}。這些服務可能會在您的瀏覽器中儲存資料，並接收有關您造訪情況的資料。您可以隨時透過頁面底部的「{settings}」變更選擇。",
+      "dialog": "選擇允許載入哪些服務。您的選擇只會保存在此瀏覽器中。",
+      "acceptAll": "全部接受",
+      "onlyNecessary": "全部拒絕",
+      "choose": "設定",
+      "save": "儲存選擇",
+      "close": "關閉",
+      "purpose": {
+        "analytics": "統計",
+        "media": "外部媒體"
+      },
+      "provider": "提供者",
+      "cookies": "儲存在您的瀏覽器中",
+      "cookie": "Cookie",
+      "storage": "瀏覽器儲存空間",
+      "lifetime": {
+        "session": "直到您關閉瀏覽器",
+        "unlimited": "直到您將其刪除",
+        "upTo": "最長 {duration}"
+      },
+      "youtube": "在頁面上播放 YouTube 影片。影片一載入，YouTube 就會收到您的 IP 位址和本網站的網址。",
+      "vimeo": "在頁面上播放 Vimeo 影片。影片一載入，Vimeo 就會收到您的 IP 位址和本網站的網址。",
+      "necessary": {
+        "title": "絕對必要",
+        "active": "一律啟用",
+        "details": "本網站會在此瀏覽器中記住您的同意選擇、色彩模式、語言、側邊欄狀態、程式碼範例分頁、最近造訪的頁面和已讀公告。您的同意選擇預設有效期為一年。部分偏好設定使用第一方 Cookie，讓網站能在載入頁面時套用。這些資料僅供本網站使用。"
+      },
+      "retention": "{kind} ({duration})",
+      "noStorage": "未聲明"
+    }
+  }
+}

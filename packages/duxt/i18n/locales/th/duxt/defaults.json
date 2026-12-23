@@ -1,0 +1,22 @@
+{
+  "duxt": {
+    "defaults": {
+      "title": "เอกสาร",
+      "navigation": {
+        "docs": "เอกสาร"
+      },
+      "landing": {
+        "actions": {
+          "docs": "อ่านเอกสาร"
+        },
+        "preview": "ตัวอย่างเอกสารแบบสด",
+        "previewOpen": "เปิด",
+        "featuresTitle": "คุณสมบัติ",
+        "demoTitle": "เดโมสด"
+      },
+      "aside": {
+        "title": "ชุมชน"
+      }
+    }
+  }
+}

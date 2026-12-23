@@ -16,6 +16,8 @@ import { stripLocalePrefix } from '../app/utils/locale-path';
 import { docsOrigin, docsSearchPath } from '../app/utils/deployment-links';
 import { setupMermaid } from '../build/mermaid/setup';
 import { runtimeGrammars } from '../build/content/runtime-grammars';
+import { serveLocales } from '../build/config/serve-locales';
+import { setupCardFonts } from '../build/og-image/card-fonts';
 import { withSourceAreas } from '../app/utils/section-scope';
 import {
   duxtManifest,
@@ -44,9 +46,10 @@ import {
  * LOCALES. i18n's own `locales` array MERGES across layers instead of
  * replacing, so a consumer declaring `['de-DE']` adds nothing and removes
  * nothing — the other six stay routed, indexed and announced in hreflang.
- * Measured, not assumed. Removing is the one thing i18n cannot say, so it is
- * the only thing duxt adds; `defaultLocale` merges as you would expect and
- * stays i18n's own key.
+ * Measured, not assumed. `duxt.locales` says both things i18n cannot: which of
+ * the default languages to drop and which of the opt-in ones to add. See
+ * `serveLocales`; `defaultLocale` merges as you would expect and stays i18n's
+ * own key.
  */
 export default async function duxtConfig(_options: unknown, nuxt: Nuxt) {
   // FIRST, and before anything else touches the file: this is the earliest of
@@ -196,7 +199,8 @@ export default async function duxtConfig(_options: unknown, nuxt: Nuxt) {
   writeShowcaseComponents(nuxt);
   writeGrammars(nuxt, config);
   checkSourceLocales(nuxt, config, resolvedSources);
-  restrictLocales(nuxt, config?.locales);
+  serveLocales(nuxt, config?.locales);
+  setupCardFonts(nuxt);
   nuxt.hook('modules:done', () => {
     // Nitro needs the build-time i18n strategy to reproduce the app's public paths.
     const runtime = nuxt.options.runtimeConfig as {
@@ -608,95 +612,4 @@ function excludeOldVersionsFromSitemap(
   }
 
   options.sitemap = { ...options.sitemap, exclude: [...new Set(exclude)] };
-}
-
-function restrictLocales(nuxt: Nuxt, wanted: string[] | undefined) {
-  if (!wanted?.length) return;
-
-  const configs = nuxt.options._layers
-    .map((entry) => (entry.config as { i18n?: { locales?: unknown[] } }).i18n)
-    .filter((config): config is { locales?: unknown[] } =>
-      Boolean(config?.locales)
-    );
-
-  const codeOf = (locale: unknown) =>
-    typeof locale === 'string' ? locale : (locale as { code: string }).code;
-
-  const available = [
-    ...new Set(configs.flatMap((config) => config.locales!.map(codeOf)))
-  ];
-
-  const unknown = wanted.filter((code) => !available.includes(code));
-  if (unknown.length) {
-    // Rejected rather than silently dropped: a typo in a locale code would
-    // otherwise present as a language simply missing from the site, with
-    // nothing in the build connecting the two.
-    throw new Error(
-      `duxt: unknown locale${unknown.length > 1 ? 's' : ''} in app.config ` +
-        `duxt.locales: ${unknown.join(', ')}. Available: ${available.join(', ')}. ` +
-        'Declare it in i18n.locales to add a locale the layer does not ship.'
-    );
-  }
-
-  /**
-   * Filtered PER LAYER, not on the merged config: i18n collects `i18n.locales`
-   * from every layer itself, so rewriting `nuxt.options.i18n` changes a copy
-   * nothing reads. Found the hard way — the merged list said two locales and
-   * the built site still served seven.
-   */
-  for (const config of configs) {
-    config.locales = config.locales!.filter((locale) =>
-      wanted.includes(codeOf(locale))
-    );
-  }
-
-  const defaultLocale = nuxt.options.i18n?.defaultLocale;
-  if (defaultLocale && !wanted.includes(defaultLocale)) {
-    throw new Error(
-      `duxt: i18n.defaultLocale is "${defaultLocale}", which app.config ` +
-        `duxt.locales does not list (${wanted.join(', ')}). ` +
-        'Set i18n.defaultLocale to one of them.'
-    );
-  }
-
-  /**
-   * The same question, asked of the OTHER fallback — the one that decides where
-   * a visitor landing on `/` is sent.
-   *
-   * `detectBrowserLanguage.fallbackLocale` is nested, and defu merges nested
-   * objects key by key: a consumer setting `i18n: { defaultLocale: 'de-DE' }`
-   * does NOT displace the layer's `en-GB` here. Narrow `duxt.locales` to
-   * exclude it and the site stops serving that language while still redirecting
-   * root visitors to it — nothing throws, and the page is empty. Exactly the
-   * class of silent failure the check above exists to stop, one key over.
-   */
-  const browserFallback = (
-    nuxt.options.i18n as { detectBrowserLanguage?: { fallbackLocale?: string } }
-  )?.detectBrowserLanguage?.fallbackLocale;
-
-  if (browserFallback && !wanted.includes(browserFallback)) {
-    throw new Error(
-      `duxt: i18n.detectBrowserLanguage.fallbackLocale is "${browserFallback}", ` +
-        `which app.config duxt.locales does not list (${wanted.join(', ')}). ` +
-        'Set it to one of them, or widen duxt.locales.'
-    );
-  }
-
-  // The flags were derived from the full list at config time. Prune them too,
-  // so a site serving two languages does not inline seven it never draws.
-  const keep = new Set(
-    wanted.map((code) => `flag:${code.split('-')[1]?.toLowerCase()}-4x3`)
-  );
-
-  for (const entry of nuxt.options._layers) {
-    const icon = (
-      entry.config as { icon?: { clientBundle?: { icons?: string[] } } }
-    ).icon;
-
-    if (icon?.clientBundle?.icons) {
-      icon.clientBundle.icons = icon.clientBundle.icons.filter(
-        (name) => !name.startsWith('flag:') || keep.has(name)
-      );
-    }
-  }
 }

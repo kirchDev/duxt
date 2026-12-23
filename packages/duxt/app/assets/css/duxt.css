@@ -15,6 +15,31 @@
    sets it with classSuffix: '' so the two agree. */
 @custom-variant dark (&:is(.dark *));
 
+/* By the direction an element HAS, not by an ancestor that once set one.
+   Tailwind's own `rtl:` matches everything below a `dir="rtl"`, so an English
+   page inside an Arabic layout would mirror its arrows as well. A browser
+   without `:dir()` keeps Tailwind's rule. */
+@custom-variant rtl {
+  &:where(:dir(rtl)) {
+    @slot;
+  }
+  @supports not selector(:dir(rtl)) {
+    &:where([dir='rtl'], [dir='rtl'] *) {
+      @slot;
+    }
+  }
+}
+@custom-variant ltr {
+  &:where(:dir(ltr)) {
+    @slot;
+  }
+  @supports not selector(:dir(ltr)) {
+    &:where([dir='ltr'], [dir='ltr'] *) {
+      @slot;
+    }
+  }
+}
+
 /*
  * TECHNICAL CONTENT IS LEFT-TO-RIGHT, whichever way the interface runs.
  *
@@ -45,6 +70,30 @@
 :where(code, pre, kbd, samp):where(:not([dir])) {
   direction: ltr;
   unicode-bidi: isolate;
+}
+
+/*
+ * The same content outside those elements: a version, a path under a search
+ * result, a type. `font-mono` is how this theme marks it.
+ *
+ * `plaintext` reads each line by its own first letter and leaves the BOX to the
+ * layout, so `2.0.0-rc.1` keeps its order and stays where the interface puts
+ * it. Only in a right-to-left layout; a left-to-right page is untouched.
+ */
+@layer base {
+  .font-mono:where(:dir(rtl)):where(:not([dir], code, pre, kbd, samp)) {
+    unicode-bidi: plaintext;
+    text-align: -webkit-match-parent;
+    text-align: match-parent;
+  }
+
+  /* Cut at its end like in every other language, not at its start. */
+  .font-mono.truncate:where(:dir(rtl)),
+  .font-mono:where(:dir(rtl)) .truncate {
+    direction: ltr;
+    text-align: -webkit-match-parent;
+    text-align: match-parent;
+  }
 }
 
 /*

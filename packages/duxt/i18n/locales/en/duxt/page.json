@@ -27,14 +27,6 @@
         "zoomNamed": "Enlarge image: {alt}",
         "zoomOut": "Zoom out"
       },
-      "comparison": {
-        "label": "Comparison table",
-        "yes": "Yes",
-        "no": "No",
-        "partly": "Partly",
-        "unknown": "Unknown",
-        "explain": "Explain “{answer}”"
-      },
       "tabs": "Options",
       "new": "New",
       "since": "New in {version}",

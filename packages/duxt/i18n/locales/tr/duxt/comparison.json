@@ -1,0 +1,14 @@
+{
+  "duxt": {
+    "page": {
+      "comparison": {
+        "label": "Karşılaştırma tablosu",
+        "yes": "Evet",
+        "no": "Hayır",
+        "partly": "Kısmen",
+        "unknown": "Bilinmiyor",
+        "explain": "“{answer}” yanıtını açıkla"
+      }
+    }
+  }
+}

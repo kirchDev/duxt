@@ -1,0 +1,7 @@
+{
+  "duxt": {
+    "consent": {
+      "banner": "Avec votre accord, ce site utilise des services facultatifs aux fins suivantes : {purposes}. Ces services peuvent enregistrer des données dans votre navigateur et recevoir des données sur votre visite. Vous pouvez modifier votre choix à tout moment sous « {settings} », en bas de la page."
+    }
+  }
+}

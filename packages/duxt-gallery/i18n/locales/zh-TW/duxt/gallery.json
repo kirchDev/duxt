@@ -1,0 +1,30 @@
+{
+  "duxt": {
+    "gallery": {
+      "title": "案例展示",
+      "hero": "個項目",
+      "singularHero": "個項目",
+      "search": "搜尋項目",
+      "sort": "排序項目",
+      "ascending": "遞增",
+      "descending": "遞減",
+      "official": "官方",
+      "community": "社群",
+      "filters": "篩選項目",
+      "multi": "按住 Ctrl 或 ⌘ 可選取多個篩選條件。",
+      "clear": "全部清除",
+      "empty": "沒有符合這些篩選條件的項目。",
+      "noEntries": "目前還沒有任何項目。",
+      "submit": "提交項目",
+      "ask": "少了某個項目嗎？",
+      "bandHint": "為目錄推薦一個項目。",
+      "bandAction": "提交項目",
+      "none": "找不到項目",
+      "guide": "為目錄推薦一個項目。",
+      "add": "提交項目",
+      "sortAdded": "加入日期",
+      "sortName": "名稱",
+      "website": "網站"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "duxt": {
+    "openapi": {
+      "circular": "Se référence lui-même; déplié plus haut.",
+      "in": {
+        "cookie": "Témoin"
+      },
+      "client": {
+        "cookie": "Votre navigateur n’autorise pas une page à définir un témoin; cela ne peut donc pas être envoyé d’ici."
+      }
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "duxt": {
+    "edition": {
+      "label": "Painos",
+      "fallback": "Ei vastinetta täällä – avaa lähimmän sivun",
+      "fallbackSummary": "Tämä sivu puuttuu: {editions}. Sen sijaan avautuu lähin sivu.",
+      "missing": "Sivua {page} ei ole painoksessa {edition}. Tämä on lähin sivu.",
+      "back": "Takaisin: {page} ({edition})"
+    }
+  }
+}

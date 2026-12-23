@@ -14,6 +14,7 @@
  * files, and the browser refuses to follow either out of app code. This half is
  * a list in, a manifest out, which is what `app.config.ts` and the tests read.
  */
+import { languageCodes } from '../../app/utils/locale-script';
 import type {
   DuxtRef,
   DuxtResolvedSource,
@@ -834,7 +835,9 @@ function artefactFor(
 
   // The language alone answers for a region, exactly as the locale FILES do:
   // one `pt` artefact serves `pt-PT` and `pt-BR`.
-  return locales[entry.locale] ?? locales[entry.locale.split('-')[0]!];
+  return [entry.locale, ...languageCodes(entry.locale)]
+    .map((code) => locales[code])
+    .find((path) => path !== undefined);
 }
 
 /**

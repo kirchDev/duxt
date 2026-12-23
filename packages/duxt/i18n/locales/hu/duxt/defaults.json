@@ -1,0 +1,22 @@
+{
+  "duxt": {
+    "defaults": {
+      "title": "Dokumentáció",
+      "navigation": {
+        "docs": "Dokumentáció"
+      },
+      "landing": {
+        "actions": {
+          "docs": "Dokumentáció olvasása"
+        },
+        "preview": "A dokumentáció élő előnézete",
+        "previewOpen": "Megnyitás",
+        "featuresTitle": "Funkciók",
+        "demoTitle": "Élő bemutató"
+      },
+      "aside": {
+        "title": "Közösség"
+      }
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "duxt": {
+    "changelog": {
+      "releases": "Julkaisut",
+      "filter": "Suodata muutoksen lajin mukaan",
+      "latest": "Uusin",
+      "changes": "Muutokset",
+      "contributors": "Tekijät",
+      "last": "Viimeisin julkaisu",
+      "more": "ja vielä {count}",
+      "none": "Ei käyttäjille näkyviä muutoksia",
+      "kind": "Muutoksen laji",
+      "reset": "Palauta",
+      "history": "Julkaisuhistoria",
+      "selected": "Valitut muutosten lajit"
+    }
+  }
+}

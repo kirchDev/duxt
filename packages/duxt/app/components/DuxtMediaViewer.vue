@@ -362,7 +362,7 @@ const media = computed(() => ({
                 : 'sr-only'
             "
           >
-            {{ props.title }}
+            <DuxtBidi :text="props.title" />
           </component>
         </div>
       </div>

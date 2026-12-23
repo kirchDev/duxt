@@ -1,0 +1,10 @@
+{
+  "duxt": {
+    "bruno": {
+      "hasCode": "Esta solicitud también incluye scripts o pruebas. Aquí no se muestran ni se ejecutan; están en la descarga.",
+      "headers": "Encabezados",
+      "requests": "Solicitudes",
+      "shared": "Común a todas las solicitudes"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "duxt": {
+    "changelog": {
+      "releases": "发行版",
+      "filter": "按更改类型筛选",
+      "latest": "最新",
+      "changes": "更改",
+      "contributors": "贡献者",
+      "last": "上一个发行版",
+      "more": "以及另外 {count} 个",
+      "none": "没有面向用户的更改",
+      "kind": "更改类型",
+      "reset": "重置",
+      "history": "发行历史",
+      "selected": "已选的更改类型"
+    }
+  }
+}

@@ -15,6 +15,7 @@
     "starters/*/docs/**/*.md",
     "starters/*/README.md",
     "skills/duxt/**/*.md",
+    "apps/fixtures/interface-locales/content/**/*.md",
     "apps/www/fixtures/build-extension/page-types/terminal.md",
     "packages/duxt/public/devtools/*.html"
   ]

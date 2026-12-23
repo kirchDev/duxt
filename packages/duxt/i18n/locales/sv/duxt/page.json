@@ -1,0 +1,56 @@
+{
+  "duxt": {
+    "page": {
+      "edit": "Redigera den här sidan",
+      "compare": "Jämför ändringar",
+      "lastUpdated": "Senast uppdaterad {date}",
+      "released": "Släppt {date}",
+      "contributors": "Skriven av",
+      "copyFailed": "Det gick inte att kopiera sidan.",
+      "helpful": {
+        "question": "Var den här sidan till hjälp?",
+        "yes": "Ja",
+        "no": "Nej",
+        "thanks": "Tack."
+      },
+      "diagram": {
+        "error": "Diagrammet kunde inte visas. Visa källkod",
+        "source": "Diagrammets källkod",
+        "zoom": "Förstora diagrammet"
+      },
+      "image": {
+        "close": "Stäng bildvisaren",
+        "original": "Öppna originalet i en ny flik",
+        "resetZoom": "Återställ zoomen",
+        "zoom": "Förstora bilden",
+        "zoomIn": "Zooma in",
+        "zoomNamed": "Förstora bilden: {alt}",
+        "zoomOut": "Zooma ut"
+      },
+      "tabs": "Alternativ",
+      "new": "Nytt",
+      "since": "Nytt i {version}",
+      "copy": {
+        "label": "Kopiera sidan",
+        "more": "Fler sätt att kopiera den här sidan",
+        "view": "Visa som Markdown",
+        "assistants": "Fråga AI om den här sidan",
+        "chatgpt": "Öppna i ChatGPT",
+        "claude": "Öppna i Claude",
+        "perplexity": "Öppna i Perplexity",
+        "prompt": "Läs {url} så att jag kan ställa frågor om det."
+      },
+      "view": "Visa källkod",
+      "untranslated": {
+        "title": "Den här sidan finns inte på ditt språk ännu",
+        "description": "Språk som visas: {language}."
+      },
+      "anchor": "Länk till det här avsnittet",
+      "video": {
+        "notice": "{provider} får uppgifter om dig, till exempel din IP-adress, så snart videon laddas.",
+        "load": "Ladda den här videon",
+        "allow": "Tillåt alltid {provider}"
+      }
+    }
+  }
+}

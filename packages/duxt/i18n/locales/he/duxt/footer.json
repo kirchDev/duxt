@@ -1,0 +1,13 @@
+{
+  "duxt": {
+    "footer": {
+      "poweredBy": "מופעל באמצעות",
+      "legal": {
+        "imprint": "הודעה משפטית",
+        "privacyPolicy": "מדיניות פרטיות",
+        "terms": "תנאים"
+      },
+      "consent": "הגדרות Cookie"
+    }
+  }
+}

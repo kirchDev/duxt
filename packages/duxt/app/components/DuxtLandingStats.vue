@@ -12,7 +12,7 @@ defineProps<{ stats: readonly DuxtResolved<DuxtStat>[] }>();
       :key="stat.value"
       class="text-center sm:min-w-28"
     >
-      <dt class="sr-only">{{ stat.label }}</dt>
+      <dt class="sr-only"><DuxtBidi :text="stat.label" /></dt>
       <dd>
         <span class="block text-2xl font-semibold tracking-tight sm:text-3xl">
           {{ stat.value }}
@@ -22,7 +22,7 @@ defineProps<{ stats: readonly DuxtResolved<DuxtStat>[] }>();
           class="mt-1 flex items-center justify-center gap-1.5 text-xs text-muted-foreground"
         >
           <Icon v-if="stat.icon" :name="stat.icon" class="size-3.5" />
-          {{ stat.label }}
+          <DuxtBidi :text="stat.label" />
         </span>
       </dd>
     </div>

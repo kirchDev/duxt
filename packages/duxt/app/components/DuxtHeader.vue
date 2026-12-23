@@ -396,7 +396,9 @@ onMounted(() =>
                       @click="openLevel(link, $event)"
                     >
                       <Icon v-if="link.icon" :name="link.icon" class="size-4" />
-                      <span class="truncate">{{ link.label }}</span>
+                      <span class="truncate"
+                        ><DuxtBidi :text="link.label"
+                      /></span>
                       <Icon
                         name="lucide:chevron-right"
                         class="ms-auto size-3.5 rtl:rotate-180"
@@ -416,11 +418,11 @@ onMounted(() =>
                       "
                     >
                       <Icon v-if="link.icon" :name="link.icon" class="size-4" />
-                      {{ link.label }}
+                      <DuxtBidi :text="link.label" />
                       <Icon
                         v-if="link.external"
                         name="lucide:arrow-up-right"
-                        class="size-3 opacity-50"
+                        class="size-3 opacity-50 rtl:-scale-x-100"
                       />
                     </NuxtLink>
                   </li>
@@ -435,10 +437,10 @@ onMounted(() =>
                       class="flex items-center gap-2 rounded-md px-2 py-1.5 transition-colors text-muted-foreground hover:bg-accent hover:text-foreground"
                     >
                       <Icon v-if="link.icon" :name="link.icon" class="size-4" />
-                      {{ link.label }}
+                      <DuxtBidi :text="link.label" />
                       <Icon
                         name="lucide:arrow-up-right"
-                        class="size-3 opacity-50"
+                        class="size-3 opacity-50 rtl:-scale-x-100"
                       />
                     </a>
                   </li>
@@ -532,7 +534,7 @@ onMounted(() =>
                     : 'text-muted-foreground'
                 "
               >
-                {{ link.label }}
+                <DuxtBidi :text="link.label" />
                 <Icon name="lucide:chevron-down" class="size-3.5 opacity-60" />
               </UiButton>
             </DuxtNavigationMenu>
@@ -551,11 +553,11 @@ onMounted(() =>
                 :to="linkTarget(link)"
                 :target="link.external ? '_blank' : undefined"
               >
-                {{ link.label }}
+                <DuxtBidi :text="link.label" />
                 <Icon
                   v-if="link.external"
                   name="lucide:arrow-up-right"
-                  class="size-3 opacity-50"
+                  class="size-3 opacity-50 rtl:-scale-x-100"
                 />
               </NuxtLink>
             </UiButton>
@@ -602,7 +604,7 @@ onMounted(() =>
           </UiTooltipTrigger>
 
           <UiTooltipContent side="bottom">
-            {{ link.label }}
+            <DuxtBidi :text="link.label" />
           </UiTooltipContent>
         </UiTooltip>
 

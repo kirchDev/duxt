@@ -1,0 +1,10 @@
+{
+  "duxt": {
+    "error": {
+      "title": "Noget gik galt",
+      "elsewhere": "Den findes i:",
+      "back": "Tilbage til dokumentationen",
+      "nearest": "Mente du en af disse?"
+    }
+  }
+}

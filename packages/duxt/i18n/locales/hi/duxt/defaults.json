@@ -1,0 +1,22 @@
+{
+  "duxt": {
+    "defaults": {
+      "title": "दस्तावेज़",
+      "navigation": {
+        "docs": "दस्तावेज़"
+      },
+      "landing": {
+        "actions": {
+          "docs": "दस्तावेज़ पढ़ें"
+        },
+        "preview": "दस्तावेज़ का लाइव पूर्वावलोकन",
+        "previewOpen": "खोलें",
+        "featuresTitle": "सुविधाएँ",
+        "demoTitle": "लाइव डेमो"
+      },
+      "aside": {
+        "title": "समुदाय"
+      }
+    }
+  }
+}

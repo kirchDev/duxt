@@ -1,0 +1,10 @@
+{
+  "duxt": {
+    "error": {
+      "title": "Ceva nu a mers bine",
+      "elsewhere": "Există în:",
+      "back": "Înapoi la documentație",
+      "nearest": "Te refereai la una dintre acestea?"
+    }
+  }
+}

@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { Nuxt } from '@nuxt/schema';
 import { readDuxtBuildConfig } from '../build/config/duxt-app-config';
+import { servedLocaleCodes } from '../build/config/serve-locales';
 import {
   duxtManifest,
   duxtSectionTypes
@@ -14,7 +15,8 @@ import {
   type SectionRouting
 } from '../build/content/section-routing';
 import { isNavigationMeta } from '../build/content/navigation-meta';
-import { localeCodesOf, splitLocalePath } from '../app/utils/locale-path';
+import type { DuxtFallbackLocale } from '../app/utils/locale-script';
+import { splitLocalePath } from '../app/utils/locale-path';
 import {
   editionRedirectRules,
   recordEditions,
@@ -240,30 +242,17 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
       | {
           strategy?: string;
           defaultLocale?: string;
-          fallbackLocale?: string | string[];
+          fallbackLocale?: DuxtFallbackLocale;
         }
       | undefined;
     const sectionLocales =
       i18n?.strategy === 'no_prefix'
         ? []
-        : [
-            ...new Set(
-              nuxt.options._layers.flatMap(({ config }) =>
-                localeCodesOf(
-                  (
-                    config as {
-                      i18n?: { locales?: (string | { code: string })[] };
-                    }
-                  ).i18n?.locales
-                )
-              )
-            )
-          ].filter(
+        : servedLocaleCodes(nuxt).filter(
             (code) =>
-              (!config?.locales || config.locales.includes(code)) &&
-              (code !== i18n?.defaultLocale ||
-                i18n?.strategy === 'prefix' ||
-                i18n?.strategy === 'prefix_and_default')
+              code !== i18n?.defaultLocale ||
+              i18n?.strategy === 'prefix' ||
+              i18n?.strategy === 'prefix_and_default'
           );
     tables.sectionLocales = sectionLocales;
     tables.sectionDefaultLocale = i18n?.defaultLocale;

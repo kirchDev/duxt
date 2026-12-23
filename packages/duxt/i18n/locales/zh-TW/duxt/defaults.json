@@ -1,0 +1,22 @@
+{
+  "duxt": {
+    "defaults": {
+      "title": "文件",
+      "navigation": {
+        "docs": "文件"
+      },
+      "landing": {
+        "actions": {
+          "docs": "閱讀文件"
+        },
+        "preview": "文件即時預覽",
+        "previewOpen": "開啟",
+        "featuresTitle": "功能",
+        "demoTitle": "線上示範"
+      },
+      "aside": {
+        "title": "社群"
+      }
+    }
+  }
+}

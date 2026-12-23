@@ -159,7 +159,11 @@ function component(
     relativeSiteLink,
     isAbsoluteHttpLink,
     useSiteConfig: () => ({ url: siteUrl }),
-    useActiveHeading: () => vue.ref(undefined)
+    useActiveHeading: () => vue.ref(undefined),
+    useOpenApiDirection: () => ({
+      content: vue.ref(undefined),
+      layout: vue.ref(undefined)
+    })
   };
   // The header's mobile sheets wait for mount, so their imports need no markup here.
   const mobileSheetStub = { default: { render: () => null } };

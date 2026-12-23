@@ -74,6 +74,8 @@ export const OFFLINE_EXCLUSIONS: Record<string, string> = {
     'Needs two independent Workers builds and their public source repositories.',
   'check:split-redirects':
     'Needs split inventory, render and assembly on the Workers preset.',
+  'check:locales':
+    'Builds a site with every companion layer and reads it in a browser.',
   'check:static-export':
     'Generating and serving the packed consumer fixture exceeds the loop budget.',
   'build:app':
@@ -130,6 +132,15 @@ const splitRedirects = [
   /^apps\/fixtures\/unreleased-pages\//,
   /^apps\/www\/(?:modules\/unreleased-pages\.ts|package\.json)$/,
   siteScript('check-split-redirects')
+];
+const interfaceLocales = [
+  ...ciToolchain,
+  ...packedLayer,
+  /^apps\/fixtures\/interface-locales\//,
+  /^apps\/demo\/(?:content\/(?:wiki\/|collection\/|v3\.yaml$|CHANGELOG\.md$)|fixtures\/offline-terraform\/|showcase\/)/,
+  /^apps\/www\/package\.json$/,
+  /^packages\/duxt-(?:api-reference|consent|gallery|posthog|tfplugindocs|wiki)\/(?!tests\/|vitest\.config\.ts$)/,
+  siteScript('browser', 'check-locales')
 ];
 const builtServer = siteScript('built-server');
 const browser = siteScript('browser');
@@ -261,6 +272,7 @@ export function ciGatePlan(
     'build:app': site.some(([, run]) => run),
     'check:deploy-determinism': affected(workerDeterminism),
     'check:split-redirects': affected(splitRedirects),
+    'check:locales': affected(interfaceLocales),
     'check:security': true
   };
 }

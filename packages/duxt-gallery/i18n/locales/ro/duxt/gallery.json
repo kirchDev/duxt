@@ -1,0 +1,30 @@
+{
+  "duxt": {
+    "gallery": {
+      "title": "Galerie",
+      "hero": "intrări",
+      "singularHero": "intrare",
+      "search": "Caută intrări",
+      "sort": "Sortează intrările",
+      "ascending": "Crescător",
+      "descending": "Descrescător",
+      "official": "Oficial",
+      "community": "Comunitate",
+      "filters": "Filtrează intrările",
+      "multi": "Ține apăsat Ctrl sau ⌘ pentru a selecta mai multe filtre.",
+      "clear": "Șterge tot",
+      "empty": "Nicio intrare nu corespunde acestor filtre.",
+      "noEntries": "Nu există încă nicio intrare.",
+      "submit": "Trimite o intrare",
+      "ask": "Lipsește o intrare?",
+      "bandHint": "Sugerează o intrare pentru catalog.",
+      "bandAction": "Trimite o intrare",
+      "none": "Nu s-au găsit intrări",
+      "guide": "Sugerează o intrare pentru catalog.",
+      "add": "Trimite o intrare",
+      "sortAdded": "Data adăugării",
+      "sortName": "Nume",
+      "website": "Site web"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "duxt": {
+    "bruno": {
+      "auth": "Godkendelse",
+      "body": "Indhold",
+      "download": "Hent samlingen",
+      "downloadHint": "Samlingen præcis som denne version og dette sprog beskriver den.",
+      "environments": "Miljøer",
+      "fetch": "Åbn i Bruno",
+      "fetchHint": "Kloner repositoriet i Bruno. Det følger standardgrenen og er ikke låst til denne version.",
+      "folders": "Mapper",
+      "format": "Format",
+      "getIt": "Få samlingen",
+      "hasCode": "Denne anmodning indeholder også scripts eller test. De hverken vises eller køres her; de er med i den hentede fil.",
+      "headers": "Headere",
+      "name": "Navn",
+      "notPublished": "Miljøer, loginoplysninger, scripts og test offentliggøres aldrig på dette websted og køres aldrig i din browser.",
+      "parameters": "Parametre",
+      "requests": "Anmodninger",
+      "shared": "Fælles for alle anmodninger",
+      "value": "Værdi",
+      "withheld": "skjult"
+    }
+  }
+}

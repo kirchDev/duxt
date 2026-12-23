@@ -1,0 +1,35 @@
+{
+  "duxt": {
+    "consent": {
+      "banner": "经您同意，本站会将可选服务用于：{purposes}。这些服务可能会在您的浏览器中存储数据，并接收有关您访问情况的数据。您可以随时通过页面底部的“{settings}”更改选择。",
+      "dialog": "选择允许加载哪些服务。您的选择仅保存在此浏览器中。",
+      "acceptAll": "全部接受",
+      "onlyNecessary": "全部拒绝",
+      "choose": "设置",
+      "save": "保存选择",
+      "close": "关闭",
+      "purpose": {
+        "analytics": "统计",
+        "media": "外部媒体"
+      },
+      "provider": "提供方",
+      "cookies": "存储在您的浏览器中",
+      "cookie": "Cookie",
+      "storage": "浏览器存储",
+      "lifetime": {
+        "session": "直到您关闭浏览器",
+        "unlimited": "直到您将其删除",
+        "upTo": "最长 {duration}"
+      },
+      "youtube": "在页面上播放 YouTube 视频。视频一加载，YouTube 就会收到您的 IP 地址和本站的地址。",
+      "vimeo": "在页面上播放 Vimeo 视频。视频一加载，Vimeo 就会收到您的 IP 地址和本站的地址。",
+      "necessary": {
+        "title": "绝对必要",
+        "active": "始终启用",
+        "details": "本站会在此浏览器中记住您的同意选择、颜色模式、语言、侧边栏状态、代码示例标签页、最近访问的页面和已读公告。您的同意选择默认有效期为一年。部分偏好设置使用第一方 Cookie，以便本站在加载页面时应用。这些数据仅供本站使用。"
+      },
+      "retention": "{kind} ({duration})",
+      "noStorage": "未声明"
+    }
+  }
+}

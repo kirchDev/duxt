@@ -1,0 +1,30 @@
+{
+  "duxt": {
+    "gallery": {
+      "title": "Showcase",
+      "hero": "entries",
+      "singularHero": "entry",
+      "search": "Search entries",
+      "sort": "Sort entries",
+      "ascending": "Ascending",
+      "descending": "Descending",
+      "official": "Official",
+      "community": "Community",
+      "filters": "Filter entries",
+      "multi": "Hold Ctrl or ⌘ to select multiple filters.",
+      "clear": "Clear all",
+      "empty": "No entries match these filters.",
+      "noEntries": "There are no entries yet.",
+      "submit": "Submit an entry",
+      "ask": "Is an entry missing?",
+      "bandHint": "Suggest an entry for the directory.",
+      "bandAction": "Submit an entry",
+      "none": "No entries found",
+      "guide": "Suggest an entry for the directory.",
+      "add": "Submit an entry",
+      "sortAdded": "Date added",
+      "sortName": "Name",
+      "website": "Website"
+    }
+  }
+}

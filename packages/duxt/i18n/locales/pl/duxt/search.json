@@ -1,0 +1,15 @@
+{
+  "duxt": {
+    "search": {
+      "label": "Szukaj",
+      "placeholder": "Szukaj w dokumentacji…",
+      "recent": "Ostatnio oglądane",
+      "sections": "Sekcje",
+      "empty": "Nic nie znaleziono dla „{query}”.",
+      "approximate": "Brak dokładnego dopasowania dla „{query}” – oto najbliższe wyniki.",
+      "allEditions": "Wszystkie edycje",
+      "elsewhere": "Wyniki są też w innych edycjach: {editions}.",
+      "showAll": "Szukaj we wszystkich edycjach"
+    }
+  }
+}

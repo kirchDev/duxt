@@ -1,0 +1,13 @@
+{
+  "duxt": {
+    "footer": {
+      "poweredBy": "技术支持：",
+      "legal": {
+        "imprint": "法律声明",
+        "privacyPolicy": "隐私政策",
+        "terms": "条款"
+      },
+      "consent": "Cookie 设置"
+    }
+  }
+}

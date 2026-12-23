@@ -1,0 +1,35 @@
+{
+  "duxt": {
+    "consent": {
+      "banner": "Hozzájárulásoddal ez a webhely választható szolgáltatásokat használ a következő célokra: {purposes}. Ezek a szolgáltatások adatokat tárolhatnak a böngésződben, és adatokat kaphatnak a látogatásodról. A döntésedet bármikor módosíthatod az oldal alján, a „{settings}” menüpontban.",
+      "dialog": "Válaszd ki, mely szolgáltatások tölthetők be. A döntésedet csak ez a böngésző őrzi meg.",
+      "acceptAll": "Összes elfogadása",
+      "onlyNecessary": "Összes elutasítása",
+      "choose": "Beállítások",
+      "save": "Kijelölés mentése",
+      "close": "Bezárás",
+      "purpose": {
+        "analytics": "Statisztika",
+        "media": "Külső média"
+      },
+      "provider": "Szolgáltató",
+      "cookies": "A böngésződben tárolva",
+      "cookie": "süti",
+      "storage": "böngészőtárhely",
+      "lifetime": {
+        "session": "amíg be nem zárod a böngészőt",
+        "unlimited": "amíg nem törlöd",
+        "upTo": "legfeljebb {duration}"
+      },
+      "youtube": "YouTube-videókat játszik le az oldalon. A YouTube megkapja az IP-címedet és ennek a webhelynek a címét, amint egy videó betöltődik.",
+      "vimeo": "Vimeo-videókat játszik le az oldalon. A Vimeo megkapja az IP-címedet és ennek a webhelynek a címét, amint egy videó betöltődik.",
+      "necessary": {
+        "title": "Feltétlenül szükséges",
+        "active": "Mindig aktív",
+        "details": "Ez a webhely ebben a böngészőben megjegyzi a hozzájárulási döntésedet, a színmódot, a nyelvet, az oldalsáv állapotát, a kódpéldák lapjait, a nemrég meglátogatott oldalakat és az elolvasott közleményeket. A hozzájárulási döntésed alapértelmezés szerint egy évig érvényes. Egyes beállítások belső sütiket használnak, hogy a webhely már az oldal betöltésekor alkalmazhassa őket. Ezeket az adatokat csak ez a webhely használja."
+      },
+      "retention": "{kind} ({duration})",
+      "noStorage": "Nincs megadva"
+    }
+  }
+}

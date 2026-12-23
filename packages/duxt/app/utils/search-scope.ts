@@ -1,3 +1,4 @@
+import type { DuxtFallbackLocale } from './locale-script';
 import {
   isInsidePrefix,
   sourcesForRoute,
@@ -9,7 +10,7 @@ export function searchSources(
   sources: DuxtResolvedSource[],
   current: DuxtResolvedSource | undefined,
   locale?: string,
-  fallbackLocale?: string | string[]
+  fallbackLocale?: DuxtFallbackLocale
 ): DuxtResolvedSource[] {
   // In the edition being read, a per-version artefact follows the version
   // being read (#198): reading Go v1 docs searches Go's v1 API, not its

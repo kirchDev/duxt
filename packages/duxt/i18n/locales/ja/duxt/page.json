@@ -1,0 +1,56 @@
+{
+  "duxt": {
+    "page": {
+      "edit": "このページを編集",
+      "compare": "変更を比較",
+      "lastUpdated": "最終更新：{date}",
+      "released": "公開日：{date}",
+      "contributors": "執筆者",
+      "copyFailed": "ページをコピーできませんでした。",
+      "helpful": {
+        "question": "このページは役に立ちましたか？",
+        "yes": "はい",
+        "no": "いいえ",
+        "thanks": "ありがとうございます。"
+      },
+      "diagram": {
+        "error": "図を表示できませんでした。ソースを表示",
+        "source": "図のソース",
+        "zoom": "図を拡大"
+      },
+      "image": {
+        "close": "画像ビューアーを閉じる",
+        "original": "元の画像を新しいタブで開く",
+        "resetZoom": "ズームをリセット",
+        "zoom": "画像を拡大",
+        "zoomIn": "拡大",
+        "zoomNamed": "画像を拡大：{alt}",
+        "zoomOut": "縮小"
+      },
+      "tabs": "オプション",
+      "new": "新着",
+      "since": "{version}の新機能",
+      "copy": {
+        "label": "ページをコピー",
+        "more": "このページをコピーするその他の方法",
+        "view": "Markdownで表示",
+        "assistants": "このページについてAIに質問",
+        "chatgpt": "ChatGPTで開く",
+        "claude": "Claudeで開く",
+        "perplexity": "Perplexityで開く",
+        "prompt": "{url} を読んでください。その内容について質問します。"
+      },
+      "view": "ソースを表示",
+      "untranslated": {
+        "title": "このページはまだお使いの言語で提供されていません",
+        "description": "表示中の言語：{language}。"
+      },
+      "anchor": "このセクションへのリンク",
+      "video": {
+        "notice": "動画が読み込まれるとすぐに、{provider}はIPアドレスなど、あなたに関するデータを受け取ります。",
+        "load": "この動画を読み込む",
+        "allow": "{provider}を常に許可"
+      }
+    }
+  }
+}

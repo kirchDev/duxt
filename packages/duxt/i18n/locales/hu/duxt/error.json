@@ -1,0 +1,10 @@
+{
+  "duxt": {
+    "error": {
+      "title": "Valami hiba történt",
+      "elsewhere": "Itt létezik:",
+      "back": "Vissza a dokumentációhoz",
+      "nearest": "Ezek egyikére gondoltál?"
+    }
+  }
+}

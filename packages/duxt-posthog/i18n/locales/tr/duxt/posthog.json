@@ -1,0 +1,14 @@
+{
+  "duxt": {
+    "posthog": {
+      "provider": {
+        "self": "Bu sitenin işletmecisi"
+      },
+      "description": {
+        "eu": "Sayfa görüntülemelerini ve belgelerin nasıl kullanıldığını (örneğin aramalar ve kopyalanan kod) sayar ve bir sonraki ziyaretinizde sizi tanır. Veriler AB’de saklanır.",
+        "us": "Sayfa görüntülemelerini ve belgelerin nasıl kullanıldığını (örneğin aramalar ve kopyalanan kod) sayar ve bir sonraki ziyaretinizde sizi tanır. Veriler ABD’de saklanır.",
+        "self": "Sayfa görüntülemelerini ve belgelerin nasıl kullanıldığını (örneğin aramalar ve kopyalanan kod) sayar ve bir sonraki ziyaretinizde sizi tanır. Veriler bu sitenin kendi sunucusunda kalır."
+      }
+    }
+  }
+}

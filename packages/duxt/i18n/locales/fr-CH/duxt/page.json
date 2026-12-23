@@ -1,0 +1,12 @@
+{
+  "duxt": {
+    "page": {
+      "helpful": {
+        "question": "Cette page vous a-t-elle été utile ?"
+      },
+      "image": {
+        "zoomNamed": "Agrandir l'image : {alt}"
+      }
+    }
+  }
+}

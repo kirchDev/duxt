@@ -14,13 +14,10 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import type { Nuxt, NuxtHooks } from '@nuxt/schema';
-import {
-  duxtMarkdownPath,
-  localeCodesOf,
-  splitLocalePath
-} from '../../app/utils/locale-path';
+import { duxtMarkdownPath, splitLocalePath } from '../../app/utils/locale-path';
 import { duxtRedirectTables } from '../../modules/redirects';
 import { planningBuild } from '../../modules/search-records';
+import { servedLocaleCodes } from '../config/serve-locales';
 import { readContentCache, snapshotParseCache } from '../content/content-cache';
 import { routeMatches } from '../sources/editions';
 import {
@@ -100,13 +97,7 @@ function prepareRoutes(
     throw new Error('Split prerender needs the resolved duxt sources.');
 
   const i18n = nuxt.options.i18n;
-  const codes = [
-    ...new Set(
-      nuxt.options._layers.flatMap(({ config }) =>
-        localeCodesOf((config as { i18n?: typeof i18n }).i18n?.locales)
-      )
-    )
-  ];
+  const codes = servedLocaleCodes(nuxt);
   const strategy = i18n?.strategy ?? 'no_prefix';
   const defaultLocale = i18n?.defaultLocale || codes[0];
   const locales =

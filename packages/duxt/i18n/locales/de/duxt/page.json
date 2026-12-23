@@ -27,14 +27,6 @@
         "zoomNamed": "Bild vergrößern: {alt}",
         "zoomOut": "Verkleinern"
       },
-      "comparison": {
-        "label": "Vergleichstabelle",
-        "yes": "Ja",
-        "no": "Nein",
-        "partly": "Teilweise",
-        "unknown": "Unbekannt",
-        "explain": "„{answer}“ erklären"
-      },
       "tabs": "Varianten",
       "new": "Neu",
       "since": "Neu in {version}",

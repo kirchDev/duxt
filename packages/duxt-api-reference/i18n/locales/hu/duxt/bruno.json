@@ -1,0 +1,25 @@
+{
+  "duxt": {
+    "bruno": {
+      "auth": "Hitelesítés",
+      "body": "Törzs",
+      "download": "Gyűjtemény letöltése",
+      "downloadHint": "A gyűjtemény pontosan úgy, ahogyan ez a verzió és nyelv leírja.",
+      "environments": "Környezetek",
+      "fetch": "Megnyitás a Brunóban",
+      "fetchHint": "Klónozza a tárolót a Brunóban. Az alapértelmezett ágat követi, és nincs ehhez a verzióhoz rögzítve.",
+      "folders": "Mappák",
+      "format": "Formátum",
+      "getIt": "A gyűjtemény beszerzése",
+      "hasCode": "Ez a kérés szkripteket vagy teszteket is tartalmaz. Itt nem jelennek meg és nem futnak le; a letöltésben benne vannak.",
+      "headers": "Fejlécek",
+      "name": "Név",
+      "notPublished": "A környezetek, hitelesítő adatok, szkriptek és tesztek soha nem jelennek meg ezen a webhelyen, és soha nem futnak a böngésződben.",
+      "parameters": "Paraméterek",
+      "requests": "Kérések",
+      "shared": "Minden kérésben közös",
+      "value": "Érték",
+      "withheld": "rejtett"
+    }
+  }
+}

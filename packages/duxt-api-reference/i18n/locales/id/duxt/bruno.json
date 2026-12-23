@@ -1,0 +1,25 @@
+{
+  "duxt": {
+    "bruno": {
+      "auth": "Autentikasi",
+      "body": "Isi",
+      "download": "Unduh koleksi",
+      "downloadHint": "Koleksi persis seperti yang dijelaskan oleh versi dan bahasa ini.",
+      "environments": "Lingkungan",
+      "fetch": "Buka di Bruno",
+      "fetchHint": "Mengkloning repositori di Bruno. Repositori mengikuti cabang default dan tidak dikunci ke versi ini.",
+      "folders": "Folder",
+      "format": "Format",
+      "getIt": "Dapatkan koleksi",
+      "hasCode": "Permintaan ini juga memuat skrip atau pengujian. Keduanya tidak ditampilkan maupun dijalankan di sini; keduanya ada dalam unduhan.",
+      "headers": "Header",
+      "name": "Nama",
+      "notPublished": "Lingkungan, kredensial, skrip, dan pengujian tidak pernah dipublikasikan di situs ini dan tidak pernah dijalankan di peramban Anda.",
+      "parameters": "Parameter",
+      "requests": "Permintaan",
+      "shared": "Berlaku untuk semua permintaan",
+      "value": "Nilai",
+      "withheld": "disembunyikan"
+    }
+  }
+}

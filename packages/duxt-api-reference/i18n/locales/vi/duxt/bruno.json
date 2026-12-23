@@ -1,0 +1,25 @@
+{
+  "duxt": {
+    "bruno": {
+      "auth": "Xác thực",
+      "body": "Nội dung",
+      "download": "Tải bộ sưu tập xuống",
+      "downloadHint": "Bộ sưu tập đúng như phiên bản và ngôn ngữ này mô tả.",
+      "environments": "Môi trường",
+      "fetch": "Mở trong Bruno",
+      "fetchHint": "Sao chép kho mã vào Bruno. Kho này theo nhánh mặc định và không cố định ở phiên bản này.",
+      "folders": "Thư mục",
+      "format": "Định dạng",
+      "getIt": "Lấy bộ sưu tập",
+      "hasCode": "Yêu cầu này còn có tập lệnh hoặc bài kiểm thử. Chúng không được hiển thị hay chạy ở đây; bản tải xuống có chứa chúng.",
+      "headers": "Tiêu đề",
+      "name": "Tên",
+      "notPublished": "Môi trường, thông tin đăng nhập, tập lệnh và bài kiểm thử không bao giờ được công bố trên trang web này và không bao giờ chạy trong trình duyệt của bạn.",
+      "parameters": "Tham số",
+      "requests": "Yêu cầu",
+      "shared": "Dùng chung cho mọi yêu cầu",
+      "value": "Giá trị",
+      "withheld": "đã ẩn"
+    }
+  }
+}

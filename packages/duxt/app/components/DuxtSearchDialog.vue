@@ -332,7 +332,7 @@ const searchHint = computed(() => hint('search'));
     <span class="text-sm">{{ $t('duxt.search.label') }}</span>
     <kbd
       v-if="searchHint"
-      class="ms-auto hidden rounded border bg-muted px-1.5 font-mono text-[10px] sm:inline-block"
+      class="ltr:ml-auto rtl:mr-auto hidden rounded border bg-muted px-1.5 font-mono text-[10px] sm:inline-block"
     >
       {{ searchHint }}
     </kbd>
@@ -415,12 +415,12 @@ const searchHint = computed(() => hint('search'));
                   class="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
                 />
                 <span class="flex min-w-0 flex-col">
-                  <span class="truncate">{{ page.title }}</span>
+                  <span class="truncate"><DuxtBidi :text="page.title" /></span>
                   <span
                     v-if="page.context"
                     class="truncate text-xs text-muted-foreground"
                   >
-                    {{ page.context }}
+                    <DuxtBidi :text="page.context" />
                   </span>
                 </span>
               </UiCommandItem>
@@ -438,7 +438,7 @@ const searchHint = computed(() => hint('search'));
                   :name="section.icon ?? 'lucide:book-open'"
                   class="size-3.5 shrink-0 text-muted-foreground"
                 />
-                <span class="truncate">{{ section.label }}</span>
+                <span class="truncate"><DuxtBidi :text="section.label" /></span>
               </UiCommandItem>
             </UiCommandGroup>
           </template>
@@ -524,12 +524,14 @@ const searchHint = computed(() => hint('search'));
                      its content and pushes the dialog into a horizontal scroll on a
                      320px screen instead. -->
                 <span class="flex min-w-0 flex-col">
-                  <span class="truncate">{{ row.hit.title }}</span>
+                  <span class="truncate"
+                    ><DuxtBidi :text="row.hit.title"
+                  /></span>
                   <span
                     v-if="row.hit.context"
                     class="truncate text-xs text-muted-foreground"
                   >
-                    {{ row.hit.context }}
+                    <DuxtBidi :text="row.hit.context" />
                   </span>
                   <!-- Interpolated, never `v-html`: this is a document's own text,
                        and a page that writes about `<script>` must read as prose

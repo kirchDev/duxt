@@ -1,5 +1,11 @@
 // Type-only, and therefore erased: the section resolver imports the functions
 // below, so a value import here would be a cycle between the two files.
+import {
+  configuredFallbacks,
+  languageCodes,
+  sameLanguage,
+  type DuxtFallbackLocale
+} from '../../app/utils/locale-script';
 import type {
   DuxtGeneratedMeta,
   DuxtGeneratedSection
@@ -884,13 +890,18 @@ export function resolveSources(
  *     so the interface and the pages agree on where they fall back to;
  *  5. the default locale, which is the untranslated original.
  *
+ * CHINESE IS TWO LANGUAGES HERE. Simplified and Traditional share the `zh` and
+ * not the script, so steps 1 to 4 never cross from one to the other — see
+ * `app/utils/locale-script.ts`. Only the original may, because the alternative
+ * to a page in the other script is no page at all.
+ *
  * `undefined` closes every chain: it is the collection of a site that declares
  * no locales at all, and the one a translation ultimately falls back to.
  */
 export function localeChain(
   locale: string | undefined,
   available: (string | undefined)[],
-  fallbackLocale?: string | string[]
+  fallbackLocale?: DuxtFallbackLocale
 ): (string | undefined)[] {
   const has = (code: string | undefined) => available.includes(code);
   const chain: (string | undefined)[] = [];
@@ -902,17 +913,16 @@ export function localeChain(
   if (locale) {
     add(locale);
 
-    const base = locale.split('-')[0]!;
-    add(base);
+    for (const code of languageCodes(locale)) add(code);
 
     // A sibling region of the same language, in the order the site declares
     // them: `pt-BR` takes `pt-PT` over English, every time.
     for (const code of available) {
-      if (code && code !== locale && code.split('-')[0] === base) add(code);
+      if (code && sameLanguage(code, locale)) add(code);
     }
   }
 
-  for (const code of [fallbackLocale ?? []].flat()) add(code);
+  for (const code of configuredFallbacks(locale, fallbackLocale)) add(code);
 
   // The original. Always last, and always reachable — a page that exists in no
   // translation still has to render.
@@ -1192,7 +1202,7 @@ export function sourcesForRoute<
   path: string,
   locale: string | undefined,
   sources: readonly T[],
-  fallbackLocale?: string | string[]
+  fallbackLocale?: DuxtFallbackLocale
 ): T[] {
   if (!sources.length) return [];
 

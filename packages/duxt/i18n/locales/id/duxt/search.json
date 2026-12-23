@@ -1,0 +1,15 @@
+{
+  "duxt": {
+    "search": {
+      "label": "Cari",
+      "placeholder": "Cari di dokumentasi…",
+      "recent": "Baru dilihat",
+      "sections": "Bagian",
+      "empty": "Tidak ada hasil untuk “{query}”.",
+      "approximate": "Tidak ada yang sama persis dengan “{query}” – menampilkan yang terdekat.",
+      "allEditions": "Semua edisi",
+      "elsewhere": "Edisi lain juga cocok: {editions}.",
+      "showAll": "Cari di semua edisi"
+    }
+  }
+}

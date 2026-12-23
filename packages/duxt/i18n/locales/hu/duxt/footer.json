@@ -1,0 +1,13 @@
+{
+  "duxt": {
+    "footer": {
+      "poweredBy": "Működteti:",
+      "legal": {
+        "imprint": "Jogi nyilatkozat",
+        "privacyPolicy": "Adatvédelmi irányelvek",
+        "terms": "Feltételek"
+      },
+      "consent": "Sütibeállítások"
+    }
+  }
+}

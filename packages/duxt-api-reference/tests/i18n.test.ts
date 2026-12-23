@@ -52,11 +52,8 @@ describe('the API reference’s own strings', () => {
     )
   );
 
-  it.each(readdirSync(localesDir).filter((lang) => lang !== 'en'))(
-    '%s has exactly the English keys',
-    (lang) => expect(messages(lang)).toEqual(english)
-  );
-
+  // The translations are compared in `packages/duxt/tests/i18n-parity.test.ts`,
+  // for every package at once.
   it('ships no key nothing reads', () => {
     const unread = english.filter(
       (key) =>

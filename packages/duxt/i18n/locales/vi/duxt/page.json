@@ -1,0 +1,56 @@
+{
+  "duxt": {
+    "page": {
+      "edit": "Chỉnh sửa trang này",
+      "compare": "So sánh thay đổi",
+      "lastUpdated": "Cập nhật lần cuối: {date}",
+      "released": "Phát hành ngày {date}",
+      "contributors": "Tác giả",
+      "copyFailed": "Không thể sao chép trang.",
+      "helpful": {
+        "question": "Trang này có hữu ích không?",
+        "yes": "Có",
+        "no": "Không",
+        "thanks": "Cảm ơn bạn."
+      },
+      "diagram": {
+        "error": "Không thể hiển thị sơ đồ. Xem mã nguồn",
+        "source": "Mã nguồn sơ đồ",
+        "zoom": "Phóng to sơ đồ"
+      },
+      "image": {
+        "close": "Đóng trình xem ảnh",
+        "original": "Mở ảnh gốc trong thẻ mới",
+        "resetZoom": "Đặt lại mức thu phóng",
+        "zoom": "Phóng to hình ảnh",
+        "zoomIn": "Phóng to",
+        "zoomNamed": "Phóng to hình ảnh: {alt}",
+        "zoomOut": "Thu nhỏ"
+      },
+      "tabs": "Tùy chọn",
+      "new": "Mới",
+      "since": "Mới trong {version}",
+      "copy": {
+        "label": "Sao chép trang",
+        "more": "Các cách khác để sao chép trang này",
+        "view": "Xem dưới dạng Markdown",
+        "assistants": "Hỏi AI về trang này",
+        "chatgpt": "Mở trong ChatGPT",
+        "claude": "Mở trong Claude",
+        "perplexity": "Mở trong Perplexity",
+        "prompt": "Hãy đọc {url} để tôi có thể đặt câu hỏi về nội dung đó."
+      },
+      "view": "Xem mã nguồn",
+      "untranslated": {
+        "title": "Trang này chưa có bằng ngôn ngữ của bạn",
+        "description": "Ngôn ngữ đang hiển thị: {language}."
+      },
+      "anchor": "Liên kết đến phần này",
+      "video": {
+        "notice": "{provider} nhận dữ liệu về bạn, chẳng hạn như địa chỉ IP, ngay khi video được tải.",
+        "load": "Tải video này",
+        "allow": "Luôn cho phép {provider}"
+      }
+    }
+  }
+}

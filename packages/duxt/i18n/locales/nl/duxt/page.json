@@ -1,0 +1,56 @@
+{
+  "duxt": {
+    "page": {
+      "edit": "Deze pagina bewerken",
+      "compare": "Wijzigingen vergelijken",
+      "lastUpdated": "Laatst bijgewerkt op {date}",
+      "released": "Uitgebracht op {date}",
+      "contributors": "Geschreven door",
+      "copyFailed": "De pagina kon niet worden gekopieerd.",
+      "helpful": {
+        "question": "Was deze pagina nuttig?",
+        "yes": "Ja",
+        "no": "Nee",
+        "thanks": "Bedankt."
+      },
+      "diagram": {
+        "error": "Het diagram kon niet worden weergegeven. Bron bekijken",
+        "source": "Bron van het diagram",
+        "zoom": "Diagram vergroten"
+      },
+      "image": {
+        "close": "Afbeeldingsweergave sluiten",
+        "original": "Origineel in een nieuw tabblad openen",
+        "resetZoom": "Zoom herstellen",
+        "zoom": "Afbeelding vergroten",
+        "zoomIn": "Inzoomen",
+        "zoomNamed": "Afbeelding vergroten: {alt}",
+        "zoomOut": "Uitzoomen"
+      },
+      "tabs": "Opties",
+      "new": "Nieuw",
+      "since": "Nieuw in {version}",
+      "copy": {
+        "label": "Pagina kopiëren",
+        "more": "Meer manieren om deze pagina te kopiëren",
+        "view": "Als Markdown bekijken",
+        "assistants": "AI vragen stellen over deze pagina",
+        "chatgpt": "Openen in ChatGPT",
+        "claude": "Openen in Claude",
+        "perplexity": "Openen in Perplexity",
+        "prompt": "Lees {url}, zodat ik je er vragen over kan stellen."
+      },
+      "view": "Bron bekijken",
+      "untranslated": {
+        "title": "Deze pagina is nog niet beschikbaar in je taal",
+        "description": "Weergegeven taal: {language}."
+      },
+      "anchor": "Link naar deze sectie",
+      "video": {
+        "notice": "{provider} ontvangt gegevens over jou, zoals je IP-adres, zodra de video laadt.",
+        "load": "Deze video laden",
+        "allow": "{provider} altijd toestaan"
+      }
+    }
+  }
+}

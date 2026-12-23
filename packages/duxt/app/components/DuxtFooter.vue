@@ -118,7 +118,7 @@ const legal = computed(() =>
           :rel="link.external ? 'noopener' : undefined"
           class="transition-colors hover:text-foreground"
         >
-          {{ link.label }}
+          <DuxtBidi :text="link.label" />
         </NuxtLink>
         <button
           v-if="consent.connected.value"

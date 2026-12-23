@@ -1,0 +1,13 @@
+{
+  "duxt": {
+    "footer": {
+      "poweredBy": "Didukung oleh",
+      "legal": {
+        "imprint": "Pemberitahuan hukum",
+        "privacyPolicy": "Kebijakan privasi",
+        "terms": "Ketentuan"
+      },
+      "consent": "Pengaturan cookie"
+    }
+  }
+}

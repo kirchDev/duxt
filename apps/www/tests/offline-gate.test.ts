@@ -110,6 +110,11 @@ it.each([
     ['check:split-redirects']
   ],
   [
+    'interface locales check',
+    ['apps/www/scripts/check-locales.ts'],
+    ['check:locales']
+  ],
+  [
     'Worker output comparison change',
     ['apps/www/scripts/compare-deploy-output.ts'],
     ['check:deploy-determinism']

@@ -1,0 +1,56 @@
+{
+  "duxt": {
+    "page": {
+      "edit": "Redigér denne side",
+      "compare": "Sammenlign ændringer",
+      "lastUpdated": "Senest opdateret {date}",
+      "released": "Udgivet {date}",
+      "contributors": "Skrevet af",
+      "copyFailed": "Siden kunne ikke kopieres.",
+      "helpful": {
+        "question": "Var denne side nyttig?",
+        "yes": "Ja",
+        "no": "Nej",
+        "thanks": "Tak."
+      },
+      "diagram": {
+        "error": "Diagrammet kunne ikke vises. Vis kilde",
+        "source": "Diagrammets kilde",
+        "zoom": "Forstør diagrammet"
+      },
+      "image": {
+        "close": "Luk billedfremviseren",
+        "original": "Åbn originalen i en ny fane",
+        "resetZoom": "Nulstil zoom",
+        "zoom": "Forstør billedet",
+        "zoomIn": "Zoom ind",
+        "zoomNamed": "Forstør billedet: {alt}",
+        "zoomOut": "Zoom ud"
+      },
+      "tabs": "Valgmuligheder",
+      "new": "Nyt",
+      "since": "Nyt i {version}",
+      "copy": {
+        "label": "Kopiér side",
+        "more": "Flere måder at kopiere denne side på",
+        "view": "Vis som Markdown",
+        "assistants": "Spørg AI om denne side",
+        "chatgpt": "Åbn i ChatGPT",
+        "claude": "Åbn i Claude",
+        "perplexity": "Åbn i Perplexity",
+        "prompt": "Læs {url}, så jeg kan stille dig spørgsmål om den."
+      },
+      "view": "Vis kilde",
+      "untranslated": {
+        "title": "Denne side findes endnu ikke på dit sprog",
+        "description": "Vist sprog: {language}."
+      },
+      "anchor": "Link til dette afsnit",
+      "video": {
+        "notice": "{provider} modtager data om dig, for eksempel din IP-adresse, så snart videoen indlæses.",
+        "load": "Indlæs denne video",
+        "allow": "Tillad altid {provider}"
+      }
+    }
+  }
+}

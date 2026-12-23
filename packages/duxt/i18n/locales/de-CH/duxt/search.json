@@ -1,0 +1,8 @@
+{
+  "duxt": {
+    "search": {
+      "empty": "Nichts gefunden für «{query}».",
+      "approximate": "Keine genaue Übereinstimmung für «{query}» — die nächstliegenden Treffer."
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "duxt": {
+    "posthog": {
+      "provider": {
+        "self": "Đơn vị vận hành trang web này"
+      },
+      "description": {
+        "eu": "Đếm số lượt xem trang và cách tài liệu được sử dụng, chẳng hạn như tìm kiếm và mã được sao chép, đồng thời nhận ra bạn trong lần truy cập sau. Dữ liệu được lưu tại EU.",
+        "us": "Đếm số lượt xem trang và cách tài liệu được sử dụng, chẳng hạn như tìm kiếm và mã được sao chép, đồng thời nhận ra bạn trong lần truy cập sau. Dữ liệu được lưu tại Hoa Kỳ.",
+        "self": "Đếm số lượt xem trang và cách tài liệu được sử dụng, chẳng hạn như tìm kiếm và mã được sao chép, đồng thời nhận ra bạn trong lần truy cập sau. Dữ liệu được giữ trên máy chủ riêng của trang web này."
+      }
+    }
+  }
+}

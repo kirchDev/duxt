@@ -170,9 +170,9 @@ function pathIn(version: { to?: string }) {
              lifecycle words below it use. -->
         <span
           data-duxt-version-label
-          class="me-auto max-w-[60%] shrink-0 truncate font-mono text-sm font-medium"
+          class="max-w-[60%] ltr:mr-auto rtl:ml-auto shrink-0 truncate font-mono text-sm font-medium"
         >
-          {{ label }}
+          <DuxtBidi :text="label" />
         </span>
         <UiBadge
           v-if="current && caption(current)"
@@ -197,7 +197,7 @@ function pathIn(version: { to?: string }) {
           variant="secondary"
           class="gap-1 font-mono text-[10px] hover:bg-accent"
         >
-          {{ label }}
+          <DuxtBidi :text="label" />
           <Icon name="lucide:chevron-down" class="size-3 opacity-60" />
         </UiBadge>
       </button>
@@ -227,7 +227,9 @@ function pathIn(version: { to?: string }) {
           class="size-3.5"
           :class="version.label === current?.label ? '' : 'opacity-0'"
         />
-        <span class="font-mono text-xs">{{ version.label }}</span>
+        <span class="font-mono text-xs"
+          ><DuxtBidi :text="version.label"
+        /></span>
         <!-- The same badge the trigger draws, so the entry being read and its
              line in the list say their lifecycle the same way. -->
         <UiBadge
@@ -250,6 +252,6 @@ function pathIn(version: { to?: string }) {
     variant="secondary"
     class="font-mono text-[10px]"
   >
-    {{ label }}
+    <DuxtBidi :text="label" />
   </UiBadge>
 </template>

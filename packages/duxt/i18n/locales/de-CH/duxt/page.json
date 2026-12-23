@@ -1,0 +1,15 @@
+{
+  "duxt": {
+    "page": {
+      "diagram": {
+        "zoom": "Diagramm vergrössern"
+      },
+      "image": {
+        "close": "Bildansicht schliessen",
+        "zoom": "Bild vergrössern",
+        "zoomIn": "Vergrössern",
+        "zoomNamed": "Bild vergrössern: {alt}"
+      }
+    }
+  }
+}

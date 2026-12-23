@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import { duxtOgSummary, duxtOgText, duxtOgWidth } from '@duxt/utils/og-image';
+import { foreignDirection } from '@duxt/utils/text-direction';
+
 /**
  * The layer's Open Graph image.
  *
@@ -12,6 +15,11 @@
  * brand colour behind the top corner and an edge in it down the side. satori
  * cannot read the theme's CSS variables, so the colour comes in as `accent`
  * (`ogImage.accent` in app.config); without one, grid and glow stay grey.
+ *
+ * A RIGHT-TO-LEFT card (`dir`) is the same picture mirrored: the edge and the
+ * glow on the right, the grid fading to the left. The title and the description
+ * keep the direction of their own language, which on an untranslated page is not
+ * the card's. satori knows no logical property, so each side is chosen here.
  *
  * The `.satori` in the file name is not decoration: nuxt-og-image reads the
  * renderer out of it and ignores a template that does not name one.
@@ -33,6 +41,8 @@ const props = withDefaults(
     /** The brand colour as `#rrggbb`. */
     accent?: string;
     theme?: 'dark' | 'light';
+    /** The direction of the interface the card belongs to. */
+    dir?: 'ltr' | 'rtl';
   }>(),
   {
     title: 'Documentation',
@@ -42,7 +52,8 @@ const props = withDefaults(
     section: '',
     logo: '',
     accent: '',
-    theme: 'dark'
+    theme: 'dark',
+    dir: 'ltr'
   }
 );
 
@@ -63,18 +74,46 @@ const mix = (rgb: string, towards: number, share: number) =>
     .map((part) => Math.round(Number(part) + (towards - Number(part)) * share))
     .join(', ');
 
-// The description ends on a whole word: cut at 140 characters, it used to stop
-// in the middle of one.
-const summary = computed(() => {
-  const text = props.description.trim();
-  if (text.length <= 140) return text;
-  const cut = text.slice(0, 140);
-  return `${cut.slice(0, cut.lastIndexOf(' ')).replace(/[\s,.;:]+$/, '')}…`;
-});
+const summary = computed(() => duxtOgSummary(duxtOgText(props.description)));
 
 // A long title, the landing page's headline above all, steps down a size so it
 // keeps to three lines beside the description.
-const titleSize = computed(() => (props.title.length > 40 ? '64px' : '76px'));
+const titleSize = computed(() =>
+  duxtOgWidth(props.title) > 40 ? '64px' : '76px'
+);
+
+const heading = computed(() => duxtOgText(props.title));
+const crumb = computed(() => duxtOgText(props.section));
+
+const rtl = computed(() => props.dir === 'rtl');
+const start = computed<'left' | 'right'>(() => (rtl.value ? 'right' : 'left'));
+
+/**
+ * How a run of the site's own text is set: in its own direction, on the side
+ * the card starts at. Nothing for a Latin text on a left-to-right card.
+ *
+ * Arabic, Hebrew, Thai and the Indic scripts put marks above and below the
+ * line, and Arabic letters join, so a heading in one of them gets the room and
+ * loses the negative tracking.
+ */
+const TALL = /[\u0590-\u0fff]/;
+const run = (text: string, large = false) => {
+  const foreign = foreignDirection(text, props.dir);
+
+  return {
+    ...(foreign || rtl.value
+      ? {
+          direction: foreign ?? props.dir,
+          textAlign: start.value,
+          // The text is a flex item, so its own direction moves it as well.
+          justifyContent: foreign ? 'flex-end' : 'flex-start'
+        }
+      : {}),
+    ...(large && TALL.test(text)
+      ? { lineHeight: 1.3, letterSpacing: '0px' }
+      : {})
+  };
+};
 
 const look = computed(() => {
   const dark = props.theme !== 'light';
@@ -89,7 +128,7 @@ const look = computed(() => {
     text: dark ? '#fafafa' : '#0a0a0a',
     muted: dark ? '#a1a1aa' : '#52525b',
     grid: dark ? 'rgba(255, 255, 255, 0.13)' : 'rgba(0, 0, 0, 0.08)',
-    fade: `linear-gradient(to right, rgb(${ground}) 25%, rgba(${ground}, 0.55) 65%, rgba(${ground}, 0.15))`,
+    fade: `linear-gradient(to ${rtl.value ? 'left' : 'right'}, rgb(${ground}) 25%, rgba(${ground}, 0.55) 65%, rgba(${ground}, 0.15))`,
     glow: `radial-gradient(circle, rgba(${accent}, ${dark ? 0.38 : 0.2}) 0%, rgba(${accent}, 0) 70%)`,
     edge: `rgb(${accent})`,
     pillBorder: `rgba(${accent}, 0.45)`,
@@ -115,7 +154,8 @@ const look = computed(() => {
       overflow: 'hidden',
       background: look.ground,
       color: look.text,
-      fontFamily: 'sans-serif'
+      fontFamily: 'sans-serif',
+      ...(rtl ? { direction: 'rtl' } : {})
     }"
   >
     <div
@@ -142,7 +182,7 @@ const look = computed(() => {
     <div
       :style="{
         position: 'absolute',
-        left: '-200px',
+        [start]: '-200px',
         top: '-260px',
         width: '640px',
         height: '640px',
@@ -153,7 +193,7 @@ const look = computed(() => {
     <div
       :style="{
         position: 'absolute',
-        left: 0,
+        [start]: 0,
         top: 0,
         width: '10px',
         height: '100%',
@@ -180,7 +220,8 @@ const look = computed(() => {
           v-if="version"
           :style="{
             display: 'flex',
-            marginLeft: '20px',
+            [rtl ? 'marginRight' : 'marginLeft']: '20px',
+            direction: 'ltr',
             padding: '6px 18px',
             borderRadius: '9999px',
             border: `2px solid ${look.pillBorder}`,
@@ -197,21 +238,27 @@ const look = computed(() => {
       <div style="display: flex; flex-direction: column">
         <span
           v-if="section"
-          :style="{ display: 'flex', fontSize: '26px', color: look.muted }"
+          :style="{
+            display: 'flex',
+            fontSize: '26px',
+            color: look.muted,
+            ...run(crumb)
+          }"
         >
-          {{ section }}
+          {{ crumb }}
         </span>
         <div
-          :style="{ fontSize: titleSize }"
-          style="
-            display: flex;
-            margin-top: 10px;
-            font-weight: 700;
-            line-height: 1.05;
-            letter-spacing: -1.5px;
-          "
+          :style="{
+            display: 'flex',
+            marginTop: '10px',
+            fontSize: titleSize,
+            fontWeight: 700,
+            lineHeight: 1.05,
+            letterSpacing: '-1.5px',
+            ...run(heading, true)
+          }"
         >
-          {{ title }}
+          {{ heading }}
         </div>
         <div
           v-if="summary"
@@ -221,7 +268,8 @@ const look = computed(() => {
             maxWidth: '900px',
             fontSize: '29px',
             lineHeight: 1.45,
-            color: look.muted
+            color: look.muted,
+            ...run(summary)
           }"
         >
           {{ summary }}

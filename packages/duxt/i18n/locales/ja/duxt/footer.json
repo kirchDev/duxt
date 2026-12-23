@@ -1,0 +1,13 @@
+{
+  "duxt": {
+    "footer": {
+      "poweredBy": "Powered by",
+      "legal": {
+        "imprint": "法的情報",
+        "privacyPolicy": "プライバシーポリシー",
+        "terms": "利用規約"
+      },
+      "consent": "Cookieの設定"
+    }
+  }
+}

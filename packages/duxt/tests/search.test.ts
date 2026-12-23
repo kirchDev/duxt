@@ -202,6 +202,49 @@ it('labels hits with the source display name, its artefact and its version', asy
   expect(sources.map((entry) => entry?.artefact)).toContain('Releases');
 });
 
+it('looks a term up as written where the index cannot split words', async () => {
+  const manifest = duxtManifest([{ path: 'docs' }]);
+  vi.stubGlobal('useDuxtConfig', () => ({
+    title: 'Handbook',
+    resolvedSources: manifest
+  }));
+  vi.stubGlobal('ref', ref);
+  vi.stubGlobal('computed', computed);
+  vi.stubGlobal('useDuxtPath', () => path);
+  vi.stubGlobal('useDuxtCollection', () => ({ source: ref(manifest[0]) }));
+  vi.stubGlobal('useI18n', () => ({
+    locale: ref('ja-JP'),
+    fallbackLocale: ref('en-GB')
+  }));
+  const index = vi.fn(async () => [hit('/indexed')]);
+  const literal = vi.fn(async (term: string) =>
+    term === '図書館' ? [hit('/literal')] : []
+  );
+  vi.stubGlobal('useSearchCollection', () => ({
+    status: ref('idle'),
+    init: () => {},
+    search: index
+  }));
+  vi.stubGlobal('useFuzzySearch', () => ({ search: async () => [], literal }));
+  vi.stubGlobal('queryCollection', () => ({
+    select: () => ({ all: async () => [] })
+  }));
+  const search = useDuxtSearch();
+  const ids = async (term: string) => {
+    const found = await search.search(term);
+    expect(found.approximate).toBe(false);
+    return found.hits.map((entry) => entry.id);
+  };
+
+  expect(await ids('図書館')).toEqual(['/literal']);
+  expect(index).not.toHaveBeenCalled();
+  // Nothing contains it: the index may still know better.
+  expect(await ids('東京')).toEqual(['/indexed']);
+  literal.mockClear();
+  expect(await ids('library')).toEqual(['/indexed']);
+  expect(literal).not.toHaveBeenCalled();
+});
+
 /**
  * `search: false` has to survive BOTH passes.
  *

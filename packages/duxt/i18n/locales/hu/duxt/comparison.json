@@ -1,0 +1,14 @@
+{
+  "duxt": {
+    "page": {
+      "comparison": {
+        "label": "Összehasonlító táblázat",
+        "yes": "Igen",
+        "no": "Nem",
+        "partly": "Részben",
+        "unknown": "Ismeretlen",
+        "explain": "„{answer}” magyarázata"
+      }
+    }
+  }
+}

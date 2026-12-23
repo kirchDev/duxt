@@ -1,3 +1,4 @@
+import type { DuxtFallbackLocale } from '../utils/locale-script';
 import sectionTargets from '#build/duxt-section-targets.mjs';
 import { ref } from 'vue';
 import type { DuxtResolvedSource } from '../../build/sources/sources-resolve';
@@ -9,6 +10,7 @@ import {
 // Imported rather than auto-imported, the same as `searchSources` above: this
 // composable is covered by a plain node test, which has no Nuxt globals.
 import { asText } from '../utils/duxt-text';
+import { searchesLiterally } from '../utils/literal-search';
 import { duxtPageSearchable } from '../utils/page-controls';
 import { sourceDisplayNames } from '../utils/search-display';
 import type { DuxtSearchProvenance } from '../utils/search-display';
@@ -107,11 +109,30 @@ export function useDuxtSearch() {
    */
   const approximate = searchable.map((entry) => ({
     entry,
-    search: useFuzzySearch(entry.collection as DuxtCollectionName, {
+    ...useFuzzySearch(entry.collection as DuxtCollectionName, {
       ignoredTags: ['table'],
       ...duxt.search?.fuzzy
-    }).search
+    })
   }));
+
+  /**
+   * The exact pass over one collection: the full-text index, except for a term
+   * in a script it cannot split into words. That one is looked up as written
+   * first, and the index answers only where the text does not contain it.
+   */
+  async function exact(
+    entry: (typeof searches)[number],
+    term: string,
+    limit: number
+  ): Promise<DuxtSearchSection[]> {
+    if (searchesLiterally(term)) {
+      const hits = await approximate
+        .find((other) => other.entry === entry.entry)!
+        .literal(term, limit);
+      if (hits.length) return hits;
+    }
+    return (await entry.search(term, { limit })) as DuxtSearchSection[];
+  }
 
   /**
    * EDITIONS (#198): on a site that groups alternative sources as editions, a
@@ -136,7 +157,7 @@ export function useDuxtSearch() {
       pool,
       current,
       locale.value,
-      fallbackLocale.value as string | string[] | undefined
+      fallbackLocale.value as DuxtFallbackLocale | undefined
     );
 
   /** Selected editions, ordered by artefact and then preferred language. */
@@ -378,9 +399,7 @@ export function useDuxtSearch() {
         .map(async (entry, index) => {
           let requested = limit;
           while (true) {
-            const hits = (await entry.search(term, {
-              limit: requested
-            })) as DuxtSearchSection[];
+            const hits = await exact(entry, term, requested);
             const shown = hits.filter(
               (hit) => !hidden[index]!.has(hit.id.split('#')[0]!)
             );
@@ -427,10 +446,7 @@ export function useDuxtSearch() {
         .map((source) => searches.find((entry) => entry.entry === source)!)
         .map(async (entry, index) => {
           const hits = await visible(
-            async (requested) =>
-              (await entry.search(term, {
-                limit: requested
-              })) as DuxtSearchSection[],
+            (requested) => exact(entry, term, requested),
             index
           );
 

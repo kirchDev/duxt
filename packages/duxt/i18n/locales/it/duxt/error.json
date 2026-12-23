@@ -1,0 +1,10 @@
+{
+  "duxt": {
+    "error": {
+      "title": "Qualcosa è andato storto",
+      "elsewhere": "Esiste in:",
+      "back": "Torna alla documentazione",
+      "nearest": "Cercavi una di queste pagine?"
+    }
+  }
+}

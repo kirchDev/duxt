@@ -1,0 +1,10 @@
+{
+  "duxt": {
+    "error": {
+      "title": "Bir şeyler ters gitti",
+      "elsewhere": "Şuralarda var:",
+      "back": "Belgelere dön",
+      "nearest": "Bunlardan birini mi demek istediniz?"
+    }
+  }
+}

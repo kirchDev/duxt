@@ -65,7 +65,12 @@ const empty = computed(
       :rel="action.external ? 'noopener' : undefined"
       class="flex items-center gap-1.5 transition-colors hover:text-foreground"
     >
-      <Icon v-if="action.icon" :name="action.icon" class="size-3.5 shrink-0" />
+      <Icon
+        v-if="action.icon"
+        :name="action.icon"
+        :class="mirroredIcon(action.icon)"
+        class="size-3.5 shrink-0"
+      />
       {{ action.label }}
     </a>
 

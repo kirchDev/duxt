@@ -25,7 +25,7 @@ defineProps<{ link: DuxtReadonlyLink }>();
       </span>
     </span>
     <span v-if="link.description" class="block text-xs text-muted-foreground">
-      {{ link.description }}
+      <DuxtBidi :text="link.description" />
     </span>
   </span>
 </template>

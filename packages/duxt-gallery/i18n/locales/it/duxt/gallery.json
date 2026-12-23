@@ -1,0 +1,30 @@
+{
+  "duxt": {
+    "gallery": {
+      "title": "Vetrina",
+      "hero": "voci",
+      "singularHero": "voce",
+      "search": "Cerca tra le voci",
+      "sort": "Ordina le voci",
+      "ascending": "Crescente",
+      "descending": "Decrescente",
+      "official": "Ufficiale",
+      "community": "Community",
+      "filters": "Filtra le voci",
+      "multi": "Tieni premuto Ctrl o ⌘ per selezionare più filtri.",
+      "clear": "Cancella tutto",
+      "empty": "Nessuna voce corrisponde a questi filtri.",
+      "noEntries": "Non ci sono ancora voci.",
+      "submit": "Proponi una voce",
+      "ask": "Manca una voce?",
+      "bandHint": "Suggerisci una voce per l’elenco.",
+      "bandAction": "Proponi una voce",
+      "none": "Nessuna voce trovata",
+      "guide": "Suggerisci una voce per l’elenco.",
+      "add": "Proponi una voce",
+      "sortAdded": "Data di aggiunta",
+      "sortName": "Nome",
+      "website": "Sito web"
+    }
+  }
+}

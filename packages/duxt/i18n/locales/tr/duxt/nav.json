@@ -1,0 +1,19 @@
+{
+  "duxt": {
+    "nav": {
+      "open": "Gezinmeyi aç",
+      "back": "Geri",
+      "sections": "Bölümler",
+      "previous": "Önceki",
+      "next": "Sonraki",
+      "skip": "İçeriğe geç",
+      "main": "Ana gezinme",
+      "docs": "Belgeler",
+      "pagination": "Sayfalar arası gezinme",
+      "breadcrumb": "Gezinme yolu",
+      "menu": "Gezinme",
+      "pages": "Sayfalar",
+      "overview": "Genel bakış"
+    }
+  }
+}

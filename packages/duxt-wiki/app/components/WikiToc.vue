@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import type { DuxtTocLink } from '@duxt/utils/page-controls';
 defineProps<{ links: DuxtTocLink[] }>();
+const { layout } = useWikiDirection();
 </script>
 <template>
   <details
+    v-bind="layout"
     open
     data-wiki-toc
     data-not-typeset

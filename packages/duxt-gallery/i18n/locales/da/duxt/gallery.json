@@ -1,0 +1,30 @@
+{
+  "duxt": {
+    "gallery": {
+      "title": "Udstillingsvindue",
+      "hero": "poster",
+      "singularHero": "post",
+      "search": "Søg i poster",
+      "sort": "Sortér poster",
+      "ascending": "Stigende",
+      "descending": "Faldende",
+      "official": "Officiel",
+      "community": "Fællesskab",
+      "filters": "Filtrér poster",
+      "multi": "Hold Ctrl eller ⌘ nede for at vælge flere filtre.",
+      "clear": "Ryd alt",
+      "empty": "Ingen poster matcher disse filtre.",
+      "noEntries": "Der er endnu ingen poster.",
+      "submit": "Indsend en post",
+      "ask": "Mangler der en post?",
+      "bandHint": "Foreslå en post til oversigten.",
+      "bandAction": "Indsend en post",
+      "none": "Ingen poster fundet",
+      "guide": "Foreslå en post til oversigten.",
+      "add": "Indsend en post",
+      "sortAdded": "Dato tilføjet",
+      "sortName": "Navn",
+      "website": "Websted"
+    }
+  }
+}

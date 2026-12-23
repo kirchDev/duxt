@@ -1,0 +1,21 @@
+{
+  "duxt": {
+    "wiki": {
+      "categories": "Kategori",
+      "backlinks": "Tautan ke halaman ini",
+      "backlinksMore": "{count} lagi",
+      "back": "Kembali ke wiki",
+      "wantedTitle": "Halaman yang dibutuhkan",
+      "wantedIntro": "Halaman yang sudah ditautkan, tetapi belum ada.",
+      "missing": "Halaman ini belum ada.",
+      "exists": "Halaman ini sudah ada.",
+      "open": "Buka halaman",
+      "create": "Buat halaman ini di {forge}",
+      "linkingHere": "Halaman yang menautkan ke sini",
+      "allWanted": "Semua halaman yang dibutuhkan",
+      "noWanted": "Tidak ada halaman yang kurang.",
+      "linkers": "Ditautkan dari {count}",
+      "noMatches": "Tidak ada halaman yang cocok."
+    }
+  }
+}

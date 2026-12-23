@@ -1,0 +1,11 @@
+{
+  "duxt": {
+    "edition": {
+      "label": "Udgave",
+      "fallback": "Findes ikke her – åbner den nærmeste side",
+      "fallbackSummary": "Denne side mangler i {editions}. I stedet åbnes den nærmeste side.",
+      "missing": "{page} findes ikke i udgaven {edition}. Dette er den nærmeste side.",
+      "back": "Tilbage til {page} i {edition}"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "duxt": {
+    "code": {
+      "copy": "Kopírovat kód",
+      "copyCommand": "Kopírovat příkaz",
+      "installWith": "Instalovat pomocí",
+      "copied": "Zkopírováno",
+      "preview": "Náhled",
+      "source": "Kód",
+      "previewTabs": "Ukázka a zdrojový kód",
+      "copiedToast": "Zkopírováno do schránky",
+      "copyFailed": "Do schránky se nepodařilo zkopírovat."
+    }
+  }
+}

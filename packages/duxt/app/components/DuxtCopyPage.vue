@@ -54,6 +54,8 @@ function open(base: string) {
     'noopener,noreferrer'
   );
 }
+
+const interfaceLanguage = useDuxtInterfaceLanguage();
 </script>
 
 <template>
@@ -64,61 +66,69 @@ function open(base: string) {
        string. `shrink-0` is deliberate — this holds a dropdown trigger and a
        link, and a squeezed control is worse than a wrapped one — so the row
        that carries it is the thing that has to give (see `[...slug].vue`). -->
-  <div
-    v-if="rawbody"
-    :data-duxt-copy-page="markdownPath"
-    class="flex shrink-0 items-stretch"
-  >
-    <UiButton
-      variant="outline"
-      size="sm"
-      class="gap-1.5 rounded-e-none border-e-0"
-      :disabled="copying"
-      @click="copy"
-    >
-      <Icon :name="copied ? 'lucide:check' : 'lucide:copy'" class="size-3.5" />
-      {{ copied ? $t('duxt.code.copied') : $t('duxt.page.copy.label') }}
-    </UiButton>
+  <div v-if="rawbody" :data-duxt-copy-page="markdownPath" class="shrink-0">
+    <!-- A box of its own for the interface's direction: on the root it would
+         turn round the margin the page gives the control. -->
+    <div class="flex items-stretch" v-bind="interfaceLanguage">
+      <UiButton
+        variant="outline"
+        size="sm"
+        class="gap-1.5 rounded-e-none border-e-0"
+        :disabled="copying"
+        @click="copy"
+      >
+        <Icon
+          :name="copied ? 'lucide:check' : 'lucide:copy'"
+          class="size-3.5"
+        />
+        {{ copied ? $t('duxt.code.copied') : $t('duxt.page.copy.label') }}
+      </UiButton>
 
-    <UiDropdownMenu>
-      <UiDropdownMenuTrigger as-child>
-        <UiButton
-          variant="outline"
-          size="sm"
-          class="rounded-s-none px-1.5"
-          :aria-label="$t('duxt.page.copy.more')"
-        >
-          <Icon name="lucide:chevron-down" class="size-3.5 opacity-60" />
-        </UiButton>
-      </UiDropdownMenuTrigger>
+      <UiDropdownMenu>
+        <UiDropdownMenuTrigger as-child>
+          <UiButton
+            variant="outline"
+            size="sm"
+            class="rounded-s-none px-1.5"
+            :aria-label="$t('duxt.page.copy.more')"
+          >
+            <Icon name="lucide:chevron-down" class="size-3.5 opacity-60" />
+          </UiButton>
+        </UiDropdownMenuTrigger>
 
-      <UiDropdownMenuContent align="end" class="w-56">
-        <UiDropdownMenuItem as-child>
-          <a :href="markdownPath" target="_blank" rel="noopener" class="gap-2">
-            <Icon name="lucide:file-code-2" class="size-4" />
-            {{ $t('duxt.page.copy.view') }}
-          </a>
-        </UiDropdownMenuItem>
-
-        <template v-if="models.length">
-          <UiDropdownMenuSeparator />
-          <UiDropdownMenuGroup>
-            <UiDropdownMenuLabel>
-              {{ $t('duxt.page.copy.assistants') }}
-            </UiDropdownMenuLabel>
-
-            <UiDropdownMenuItem
-              v-for="model in models"
-              :key="model.url"
+        <UiDropdownMenuContent align="end" class="w-56">
+          <UiDropdownMenuItem as-child>
+            <a
+              :href="markdownPath"
+              target="_blank"
+              rel="noopener"
               class="gap-2"
-              @select="open(model.url)"
             >
-              <Icon :name="model.icon" class="size-4" />
-              {{ model.label }}
-            </UiDropdownMenuItem>
-          </UiDropdownMenuGroup>
-        </template>
-      </UiDropdownMenuContent>
-    </UiDropdownMenu>
+              <Icon name="lucide:file-code-2" class="size-4" />
+              {{ $t('duxt.page.copy.view') }}
+            </a>
+          </UiDropdownMenuItem>
+
+          <template v-if="models.length">
+            <UiDropdownMenuSeparator />
+            <UiDropdownMenuGroup>
+              <UiDropdownMenuLabel>
+                {{ $t('duxt.page.copy.assistants') }}
+              </UiDropdownMenuLabel>
+
+              <UiDropdownMenuItem
+                v-for="model in models"
+                :key="model.url"
+                class="gap-2"
+                @select="open(model.url)"
+              >
+                <Icon :name="model.icon" class="size-4" />
+                {{ model.label }}
+              </UiDropdownMenuItem>
+            </UiDropdownMenuGroup>
+          </template>
+        </UiDropdownMenuContent>
+      </UiDropdownMenu>
+    </div>
   </div>
 </template>

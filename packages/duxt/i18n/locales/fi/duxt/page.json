@@ -1,0 +1,56 @@
+{
+  "duxt": {
+    "page": {
+      "edit": "Muokkaa tätä sivua",
+      "compare": "Vertaa muutoksia",
+      "lastUpdated": "Päivitetty viimeksi {date}",
+      "released": "Julkaistu {date}",
+      "contributors": "Kirjoittajat",
+      "copyFailed": "Sivun kopiointi epäonnistui.",
+      "helpful": {
+        "question": "Oliko tästä sivusta apua?",
+        "yes": "Kyllä",
+        "no": "Ei",
+        "thanks": "Kiitos."
+      },
+      "diagram": {
+        "error": "Kaaviota ei voitu piirtää. Näytä lähdekoodi",
+        "source": "Kaavion lähdekoodi",
+        "zoom": "Suurenna kaavio"
+      },
+      "image": {
+        "close": "Sulje kuvien katselu",
+        "original": "Avaa alkuperäinen uuteen välilehteen",
+        "resetZoom": "Palauta zoomaus",
+        "zoom": "Suurenna kuva",
+        "zoomIn": "Lähennä",
+        "zoomNamed": "Suurenna kuva: {alt}",
+        "zoomOut": "Loitonna"
+      },
+      "tabs": "Vaihtoehdot",
+      "new": "Uutta",
+      "since": "Uutta versiossa {version}",
+      "copy": {
+        "label": "Kopioi sivu",
+        "more": "Lisää tapoja kopioida tämä sivu",
+        "view": "Näytä Markdownina",
+        "assistants": "Kysy tekoälyltä tästä sivusta",
+        "chatgpt": "Avaa ChatGPT:ssä",
+        "claude": "Avaa Claudessa",
+        "perplexity": "Avaa Perplexityssä",
+        "prompt": "Lue {url}, jotta voin kysyä sinulta siitä."
+      },
+      "view": "Näytä lähdekoodi",
+      "untranslated": {
+        "title": "Tämä sivu ei ole vielä saatavilla kielelläsi",
+        "description": "Näytettävä kieli: {language}."
+      },
+      "anchor": "Linkki tähän osioon",
+      "video": {
+        "notice": "{provider} saa tietoja sinusta, esimerkiksi IP-osoitteesi, heti kun video latautuu.",
+        "load": "Lataa tämä video",
+        "allow": "Salli aina: {provider}"
+      }
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "duxt": {
+    "version": {
+      "old": "Egy régi verzió dokumentációját olvasod. Érdemes a projektedet erre frissíteni: {preferred}.",
+      "upcoming": "Egy készülő verzió dokumentációját olvasod. A dokumentáció és a funkciók még változhatnak.",
+      "deprecated": "A(z) {version} dokumentációját olvasod, amely elavult, és már nem frissül. Érdemes erre frissíteni: {preferred}.",
+      "eol": "A(z) {version} dokumentációját olvasod, amely elérte életciklusa végét, és nem kap több módosítást.",
+      "goToCurrent": "Ugrás ide: {preferred}",
+      "status": {
+        "upcoming": "készülő",
+        "current": "aktuális",
+        "maintained": "karbantartott",
+        "deprecated": "elavult",
+        "eol": "megszűnt"
+      },
+      "titles": {
+        "upcoming": "Készülő verzió",
+        "old": "Régi verzió",
+        "deprecated": "Elavult verzió",
+        "eol": "Megszűnt verzió"
+      },
+      "label": "Verzió"
+    }
+  }
+}

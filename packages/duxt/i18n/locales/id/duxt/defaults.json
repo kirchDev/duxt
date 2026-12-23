@@ -1,0 +1,22 @@
+{
+  "duxt": {
+    "defaults": {
+      "title": "Dokumentasi",
+      "navigation": {
+        "docs": "Dokumentasi"
+      },
+      "landing": {
+        "actions": {
+          "docs": "Baca dokumentasi"
+        },
+        "preview": "Pratinjau langsung dokumentasi",
+        "previewOpen": "Buka",
+        "featuresTitle": "Fitur",
+        "demoTitle": "Demo langsung"
+      },
+      "aside": {
+        "title": "Komunitas"
+      }
+    }
+  }
+}

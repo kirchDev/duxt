@@ -15,6 +15,20 @@ export type DuxtLocaleEntry =
   | { code: string; dir?: 'ltr' | 'rtl' | 'auto' };
 
 /**
+ * The class that turns a sideways icon round in a right-to-left layout.
+ *
+ * For an icon a SITE names, where the component cannot know whether it is an
+ * arrow. One the layer names carries the class in its own markup.
+ */
+export function mirroredIcon(name: string | undefined): string | undefined {
+  return /(?:arrow|chevrons?|caret|move)-(?:up-|down-)?(?:left|right)(?!-(?:left|right)|[a-z])/.test(
+    name ?? ''
+  )
+    ? 'rtl:-scale-x-100'
+    : undefined;
+}
+
+/**
  * The direction the active locale declares, or left-to-right.
  *
  * THE DECLARATION IS THE ONLY SOURCE. The layer does not keep a list of

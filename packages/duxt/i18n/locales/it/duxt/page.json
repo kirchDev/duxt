@@ -1,0 +1,56 @@
+{
+  "duxt": {
+    "page": {
+      "edit": "Modifica questa pagina",
+      "compare": "Confronta le modifiche",
+      "lastUpdated": "Ultimo aggiornamento: {date}",
+      "released": "Pubblicata il {date}",
+      "contributors": "Scritto da",
+      "copyFailed": "Impossibile copiare la pagina.",
+      "helpful": {
+        "question": "Questa pagina ti è stata utile?",
+        "yes": "Sì",
+        "no": "No",
+        "thanks": "Grazie."
+      },
+      "diagram": {
+        "error": "Impossibile visualizzare il diagramma. Mostra il sorgente",
+        "source": "Sorgente del diagramma",
+        "zoom": "Ingrandisci il diagramma"
+      },
+      "image": {
+        "close": "Chiudi il visualizzatore di immagini",
+        "original": "Apri l’originale in una nuova scheda",
+        "resetZoom": "Reimposta lo zoom",
+        "zoom": "Ingrandisci l’immagine",
+        "zoomIn": "Aumenta lo zoom",
+        "zoomNamed": "Ingrandisci l’immagine: {alt}",
+        "zoomOut": "Riduci lo zoom"
+      },
+      "tabs": "Opzioni",
+      "new": "Nuovo",
+      "since": "Novità della {version}",
+      "copy": {
+        "label": "Copia la pagina",
+        "more": "Altri modi per copiare questa pagina",
+        "view": "Visualizza come Markdown",
+        "assistants": "Chiedi all’IA informazioni su questa pagina",
+        "chatgpt": "Apri in ChatGPT",
+        "claude": "Apri in Claude",
+        "perplexity": "Apri in Perplexity",
+        "prompt": "Leggi {url} così posso farti domande su questa pagina."
+      },
+      "view": "Mostra il sorgente",
+      "untranslated": {
+        "title": "Questa pagina non è ancora disponibile nella tua lingua",
+        "description": "Lingua visualizzata: {language}."
+      },
+      "anchor": "Link a questa sezione",
+      "video": {
+        "notice": "{provider} riceve dati su di te, per esempio il tuo indirizzo IP, appena il video viene caricato.",
+        "load": "Carica questo video",
+        "allow": "Consenti sempre {provider}"
+      }
+    }
+  }
+}

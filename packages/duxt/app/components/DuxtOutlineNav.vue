@@ -46,7 +46,9 @@ const under = (link: DuxtTocLink): DuxtTocLink[] =>
             class="flex rounded-md px-3 py-1.5 font-medium transition-colors hover:bg-accent"
             :class="holds(link) ? 'text-primary' : 'text-foreground'"
           >
-            <span class="truncate" :title="link.text">{{ link.text }}</span>
+            <span class="truncate" :title="link.text"
+              ><DuxtBidi :text="link.text"
+            /></span>
           </a>
           <ul
             v-if="link.children?.length"

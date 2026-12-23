@@ -5,14 +5,13 @@ import {
   selectInfoboxPages,
   infoboxCell
 } from '../../../query-infobox';
-import { infoboxMessages } from '../../utils/infobox-messages';
 const props = withDefaults(
   defineProps<{ type?: string; where?: string; columns?: string }>(),
   { type: '', where: '', columns: 'title' }
 );
 const { source, fallbacks, collection } = useDuxtCollection();
 const app = useNuxtApp();
-const { locale, t } = useI18n({ useScope: 'local', messages: infoboxMessages });
+const { locale, t } = useI18n();
 const collections = computed(() => {
   const chain = [source.value, ...fallbacks.value]
     .filter(Boolean)
@@ -85,7 +84,7 @@ const link = useDuxtLink();
                 v-if="column === 'title'"
                 :to="link(row.path)"
                 class="underline underline-offset-4"
-                >{{ row.title }}</NuxtLink
+                ><WikiText :text="row.title" /></NuxtLink
               ><template v-else>{{ infoboxCell(row, column) }}</template>
             </td>
           </tr>
@@ -93,7 +92,7 @@ const link = useDuxtLink();
       </table>
     </div>
     <p v-else data-infobox-empty class="text-sm text-muted-foreground">
-      {{ t('empty') }}
+      {{ t('duxt.wiki.noMatches') }}
     </p>
   </div>
 </template>

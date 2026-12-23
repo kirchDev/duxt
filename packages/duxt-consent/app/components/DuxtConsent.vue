@@ -44,6 +44,18 @@ const text = (value: DuxtText) =>
     te(key) ? t(key) : undefined
   ) as string;
 
+/**
+ * The direction most of a service's text has. A site may describe a service in
+ * one language only, and the dialog may run the other way.
+ */
+const textDirection = (value: string) => {
+  const letters = value.match(/\p{L}/gu)?.length ?? 0;
+  if (!letters) return undefined;
+
+  const rtl = value.match(/[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/g);
+  return (rtl?.length ?? 0) * 2 >= letters ? 'rtl' : 'ltr';
+};
+
 const answerAll = (services: readonly DuxtConsentService[], allowed: boolean) =>
   save(duxtConsentSelection(services, () => allowed));
 
@@ -231,7 +243,9 @@ onScopeDispose(() => {
                       :id="`duxt-consent-service-${index}`"
                       class="block font-semibold"
                     >
-                      {{ service.name }}
+                      <bdi :dir="textDirection(service.name)">{{
+                        service.name
+                      }}</bdi>
                     </span>
                     <span
                       :id="`duxt-consent-purpose-${index}`"
@@ -253,13 +267,21 @@ onScopeDispose(() => {
               <UiCollapsibleContent
                 class="duxt-consent-details text-sm text-muted-foreground"
               >
-                <p>{{ text(service.description) }}</p>
+                <p>
+                  <bdi :dir="textDirection(text(service.description))">{{
+                    text(service.description)
+                  }}</bdi>
+                </p>
                 <dl class="duxt-consent-metadata grid gap-2">
                   <div>
                     <dt class="font-medium text-foreground">
                       {{ $t('duxt.consent.provider') }}
                     </dt>
-                    <dd>{{ text(service.provider) }}</dd>
+                    <dd>
+                      <bdi :dir="textDirection(text(service.provider))">{{
+                        text(service.provider)
+                      }}</bdi>
+                    </dd>
                   </div>
                   <div>
                     <dt class="font-medium text-foreground">
@@ -414,7 +436,7 @@ onScopeDispose(() => {
 
   .duxt-consent-banner {
     max-width: 32rem;
-    margin-right: 0;
+    margin-inline-end: 0;
   }
 
   .duxt-consent-dialog {

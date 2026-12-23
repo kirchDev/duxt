@@ -1,0 +1,15 @@
+{
+  "duxt": {
+    "code": {
+      "copy": "コードをコピー",
+      "copyCommand": "コマンドをコピー",
+      "installWith": "インストール方法",
+      "copied": "コピーしました",
+      "preview": "プレビュー",
+      "source": "コード",
+      "previewTabs": "例とソース",
+      "copiedToast": "クリップボードにコピーしました",
+      "copyFailed": "クリップボードにコピーできませんでした。"
+    }
+  }
+}

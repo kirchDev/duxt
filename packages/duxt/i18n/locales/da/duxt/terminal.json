@@ -1,0 +1,11 @@
+{
+  "duxt": {
+    "terminal": {
+      "title": "Terminal",
+      "play": "Afspil",
+      "pause": "Pause",
+      "replay": "Afspil igen",
+      "recording": "Åbn optagelsen: {title}"
+    }
+  }
+}

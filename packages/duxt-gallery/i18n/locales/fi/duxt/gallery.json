@@ -1,0 +1,30 @@
+{
+  "duxt": {
+    "gallery": {
+      "title": "Esittely",
+      "hero": "kohdetta",
+      "singularHero": "kohde",
+      "search": "Hae kohteita",
+      "sort": "Järjestä kohteet",
+      "ascending": "Nouseva",
+      "descending": "Laskeva",
+      "official": "Virallinen",
+      "community": "Yhteisö",
+      "filters": "Suodata kohteita",
+      "multi": "Valitse useita suodattimia pitämällä Ctrl- tai ⌘-näppäintä painettuna.",
+      "clear": "Tyhjennä kaikki",
+      "empty": "Mikään kohde ei vastaa näitä suodattimia.",
+      "noEntries": "Kohteita ei ole vielä.",
+      "submit": "Lähetä kohde",
+      "ask": "Puuttuuko jokin kohde?",
+      "bandHint": "Ehdota kohdetta hakemistoon.",
+      "bandAction": "Lähetä kohde",
+      "none": "Kohteita ei löytynyt",
+      "guide": "Ehdota kohdetta hakemistoon.",
+      "add": "Lähetä kohde",
+      "sortAdded": "Lisäyspäivä",
+      "sortName": "Nimi",
+      "website": "Verkkosivusto"
+    }
+  }
+}

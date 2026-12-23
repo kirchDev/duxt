@@ -1366,6 +1366,7 @@ function gridColumns(element: HTMLElement): number {
                     {{ $t('duxt.openapi.headers') }}
                   </summary>
                   <dl
+                    dir="ltr"
                     class="mt-2 space-y-1 font-mono text-xs text-muted-foreground"
                   >
                     <div

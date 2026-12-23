@@ -1,0 +1,18 @@
+{
+  "duxt": {
+    "changelog": {
+      "releases": "Releases",
+      "filter": "Filteren op soort wijziging",
+      "latest": "Nieuwste",
+      "changes": "Wijzigingen",
+      "contributors": "Bijdragers",
+      "last": "Laatste release",
+      "more": "en nog {count}",
+      "none": "Geen wijzigingen die gebruikers merken",
+      "kind": "Soort wijziging",
+      "reset": "Opnieuw instellen",
+      "history": "Releasegeschiedenis",
+      "selected": "Geselecteerde soorten wijzigingen"
+    }
+  }
+}

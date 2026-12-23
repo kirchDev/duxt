@@ -1,0 +1,10 @@
+{
+  "duxt": {
+    "error": {
+      "title": "Terjadi kesalahan",
+      "elsewhere": "Tersedia di:",
+      "back": "Kembali ke dokumentasi",
+      "nearest": "Apakah maksud Anda salah satu dari ini?"
+    }
+  }
+}

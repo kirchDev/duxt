@@ -1,0 +1,56 @@
+{
+  "duxt": {
+    "page": {
+      "edit": "Editează această pagină",
+      "compare": "Compară modificările",
+      "lastUpdated": "Ultima actualizare: {date}",
+      "released": "Publicat la {date}",
+      "contributors": "Scris de",
+      "copyFailed": "Pagina nu a putut fi copiată.",
+      "helpful": {
+        "question": "Ți-a fost utilă această pagină?",
+        "yes": "Da",
+        "no": "Nu",
+        "thanks": "Mulțumim."
+      },
+      "diagram": {
+        "error": "Diagrama nu a putut fi afișată. Vezi sursa",
+        "source": "Sursa diagramei",
+        "zoom": "Mărește diagrama"
+      },
+      "image": {
+        "close": "Închide vizualizatorul de imagini",
+        "original": "Deschide originalul într-o filă nouă",
+        "resetZoom": "Resetează zoomul",
+        "zoom": "Mărește imaginea",
+        "zoomIn": "Mărește",
+        "zoomNamed": "Mărește imaginea: {alt}",
+        "zoomOut": "Micșorează"
+      },
+      "tabs": "Opțiuni",
+      "new": "Nou",
+      "since": "Nou în {version}",
+      "copy": {
+        "label": "Copiază pagina",
+        "more": "Mai multe moduri de a copia această pagină",
+        "view": "Vezi ca Markdown",
+        "assistants": "Întreabă AI despre această pagină",
+        "chatgpt": "Deschide în ChatGPT",
+        "claude": "Deschide în Claude",
+        "perplexity": "Deschide în Perplexity",
+        "prompt": "Citește {url} ca să îți pot pune întrebări despre conținut."
+      },
+      "view": "Vezi sursa",
+      "untranslated": {
+        "title": "Această pagină nu este încă disponibilă în limba ta",
+        "description": "Limba afișată: {language}."
+      },
+      "anchor": "Link către această secțiune",
+      "video": {
+        "notice": "{provider} primește date despre tine, de exemplu adresa ta IP, imediat ce se încarcă videoclipul.",
+        "load": "Încarcă acest videoclip",
+        "allow": "Permite întotdeauna {provider}"
+      }
+    }
+  }
+}

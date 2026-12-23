@@ -40,6 +40,10 @@ const expanded = computed(() => {
   walk(items.value);
   return keys;
 });
+
+// Reka writes the interface's direction on this root. The block belongs to the
+// page's text, which may run the other way.
+const contentLanguage = useDuxtContentLanguage();
 </script>
 
 <template>
@@ -53,6 +57,7 @@ const expanded = computed(() => {
     </div>
 
     <TreeRoot
+      :dir="contentLanguage.dir"
       v-slot="{ flattenItems }"
       :items="items"
       :get-key="key"
@@ -72,7 +77,7 @@ const expanded = computed(() => {
           <Icon
             name="lucide:chevron-right"
             class="size-3 shrink-0 text-muted-foreground transition-transform"
-            :class="{ 'rotate-90': isExpanded }"
+            :class="isExpanded ? 'rotate-90' : 'rtl:rotate-180'"
           />
           <Icon
             :name="isExpanded ? 'lucide:folder-open' : 'lucide:folder'"

@@ -1,0 +1,21 @@
+{
+  "duxt": {
+    "wiki": {
+      "categories": "Kategóriák",
+      "backlinks": "Erre az oldalra mutató hivatkozások",
+      "backlinksMore": "még {count}",
+      "back": "Vissza a wikihez",
+      "wantedTitle": "Hiányzó oldalak",
+      "wantedIntro": "Olyan oldalak, amelyekre hivatkozás mutat, de még nem léteznek.",
+      "missing": "Ez az oldal még nem létezik.",
+      "exists": "Ez az oldal már létezik.",
+      "open": "Oldal megnyitása",
+      "create": "Oldal létrehozása itt: {forge}",
+      "linkingHere": "Ide hivatkozó oldalak",
+      "allWanted": "Összes hiányzó oldal",
+      "noWanted": "Egyetlen oldal sem hiányzik.",
+      "linkers": "Hivatkozások száma: {count}",
+      "noMatches": "Nincs megfelelő oldal."
+    }
+  }
+}

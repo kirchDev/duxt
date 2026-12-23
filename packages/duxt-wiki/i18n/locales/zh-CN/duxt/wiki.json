@@ -1,0 +1,21 @@
+{
+  "duxt": {
+    "wiki": {
+      "categories": "分类",
+      "backlinks": "链接到本页的页面",
+      "backlinksMore": "还有 {count} 个",
+      "back": "返回 Wiki",
+      "wantedTitle": "待创建的页面",
+      "wantedIntro": "已有链接指向但尚不存在的页面。",
+      "missing": "此页面尚不存在。",
+      "exists": "此页面现已存在。",
+      "open": "打开页面",
+      "create": "在 {forge} 上创建此页面",
+      "linkingHere": "链接到此处的页面",
+      "allWanted": "所有待创建的页面",
+      "noWanted": "没有缺失的页面。",
+      "linkers": "{count} 个页面链接至此",
+      "noMatches": "没有匹配的页面。"
+    }
+  }
+}

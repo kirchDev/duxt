@@ -1,0 +1,13 @@
+{
+  "duxt": {
+    "footer": {
+      "poweredBy": "Работает на",
+      "legal": {
+        "imprint": "Правовая информация",
+        "privacyPolicy": "Политика конфиденциальности",
+        "terms": "Условия"
+      },
+      "consent": "Настройки cookie"
+    }
+  }
+}

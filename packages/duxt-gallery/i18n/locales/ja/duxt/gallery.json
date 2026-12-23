@@ -1,0 +1,30 @@
+{
+  "duxt": {
+    "gallery": {
+      "title": "ショーケース",
+      "hero": "件",
+      "singularHero": "件",
+      "search": "項目を検索",
+      "sort": "項目を並べ替え",
+      "ascending": "昇順",
+      "descending": "降順",
+      "official": "公式",
+      "community": "コミュニティ",
+      "filters": "項目を絞り込む",
+      "multi": "複数のフィルターを選ぶには、Ctrlまたは⌘を押したままにします。",
+      "clear": "すべてクリア",
+      "empty": "このフィルターに一致する項目はありません。",
+      "noEntries": "項目はまだありません。",
+      "submit": "項目を投稿",
+      "ask": "載っていない項目がありますか？",
+      "bandHint": "一覧に載せたい項目を提案してください。",
+      "bandAction": "項目を投稿",
+      "none": "項目が見つかりません",
+      "guide": "一覧に載せたい項目を提案してください。",
+      "add": "項目を投稿",
+      "sortAdded": "追加日",
+      "sortName": "名前",
+      "website": "ウェブサイト"
+    }
+  }
+}

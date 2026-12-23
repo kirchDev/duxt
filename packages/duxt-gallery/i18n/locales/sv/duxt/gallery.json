@@ -1,0 +1,30 @@
+{
+  "duxt": {
+    "gallery": {
+      "title": "Exempelgalleri",
+      "hero": "poster",
+      "singularHero": "post",
+      "search": "Sök poster",
+      "sort": "Sortera poster",
+      "ascending": "Stigande",
+      "descending": "Fallande",
+      "official": "Officiell",
+      "community": "Community",
+      "filters": "Filtrera poster",
+      "multi": "Håll ned Ctrl eller ⌘ för att välja flera filter.",
+      "clear": "Rensa allt",
+      "empty": "Inga poster matchar de här filtren.",
+      "noEntries": "Det finns inga poster ännu.",
+      "submit": "Skicka in en post",
+      "ask": "Saknas en post?",
+      "bandHint": "Föreslå en post till katalogen.",
+      "bandAction": "Skicka in en post",
+      "none": "Inga poster hittades",
+      "guide": "Föreslå en post till katalogen.",
+      "add": "Skicka in en post",
+      "sortAdded": "Tillagd",
+      "sortName": "Namn",
+      "website": "Webbplats"
+    }
+  }
+}

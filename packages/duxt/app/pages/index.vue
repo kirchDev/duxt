@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { DuxtFallbackLocale } from '@duxt/utils/locale-script';
 import type { PageCollectionItemBase } from '@nuxt/content';
 import { sourcesForRoute } from '../../build/sources/sources-resolve';
 
@@ -21,7 +22,7 @@ if (route.meta.duxtMarkdownLanding === true) {
         '/',
         locale.value,
         sources,
-        fallbackLocale.value as string | string[] | undefined
+        fallbackLocale.value as DuxtFallbackLocale | undefined
       );
 
       for (const { collection } of chain) {

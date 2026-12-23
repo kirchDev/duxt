@@ -1,0 +1,56 @@
+{
+  "duxt": {
+    "page": {
+      "edit": "Oldal szerkesztése",
+      "compare": "Változások összehasonlítása",
+      "lastUpdated": "Utoljára frissítve: {date}",
+      "released": "Megjelent: {date}",
+      "contributors": "Írta:",
+      "copyFailed": "Nem sikerült másolni az oldalt.",
+      "helpful": {
+        "question": "Hasznos volt ez az oldal?",
+        "yes": "Igen",
+        "no": "Nem",
+        "thanks": "Köszönjük."
+      },
+      "diagram": {
+        "error": "A diagramot nem sikerült megjeleníteni. Forrás megtekintése",
+        "source": "Diagram forrása",
+        "zoom": "Diagram nagyítása"
+      },
+      "image": {
+        "close": "Képnézegető bezárása",
+        "original": "Eredeti megnyitása új lapon",
+        "resetZoom": "Nagyítás visszaállítása",
+        "zoom": "Kép nagyítása",
+        "zoomIn": "Nagyítás",
+        "zoomNamed": "Kép nagyítása: {alt}",
+        "zoomOut": "Kicsinyítés"
+      },
+      "tabs": "Lehetőségek",
+      "new": "Új",
+      "since": "Új ebben a verzióban: {version}",
+      "copy": {
+        "label": "Oldal másolása",
+        "more": "Az oldal másolásának további módjai",
+        "view": "Megtekintés Markdownként",
+        "assistants": "Kérdezd az MI-t erről az oldalról",
+        "chatgpt": "Megnyitás a ChatGPT-ben",
+        "claude": "Megnyitás a Claude-ban",
+        "perplexity": "Megnyitás a Perplexityben",
+        "prompt": "Olvasd el ezt: {url}, hogy kérdéseket tehessek fel róla."
+      },
+      "view": "Forrás megtekintése",
+      "untranslated": {
+        "title": "Ez az oldal még nem érhető el a nyelveden",
+        "description": "Megjelenített nyelv: {language}."
+      },
+      "anchor": "Hivatkozás erre a szakaszra",
+      "video": {
+        "notice": "A(z) {provider} adatokat kap rólad, például az IP-címedet, amint a videó betöltődik.",
+        "load": "Videó betöltése",
+        "allow": "Mindig engedélyezett: {provider}"
+      }
+    }
+  }
+}

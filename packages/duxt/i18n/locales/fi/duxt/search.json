@@ -1,0 +1,15 @@
+{
+  "duxt": {
+    "search": {
+      "label": "Haku",
+      "placeholder": "Hae dokumentaatiosta…",
+      "recent": "Viimeksi katsotut",
+      "sections": "Osiot",
+      "empty": "Haulla ”{query}” ei löytynyt mitään.",
+      "approximate": "Haulle ”{query}” ei ole täsmällistä osumaa – näytetään lähimmät.",
+      "allEditions": "Kaikki painokset",
+      "elsewhere": "Osumia on myös muissa painoksissa: {editions}.",
+      "showAll": "Hae kaikista painoksista"
+    }
+  }
+}

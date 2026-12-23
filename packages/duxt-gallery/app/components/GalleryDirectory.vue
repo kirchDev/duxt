@@ -8,13 +8,15 @@ import {
   type GalleryChip
 } from '../utils/gallery-filter';
 import {
+  galleryKindLabel,
   galleryLabel,
   galleryMessages,
   galleryPackageLabel,
   websiteKind
 } from '../utils/gallery-messages';
 
-const { locale } = useI18n();
+const i18n = useI18n();
+const { locale } = i18n;
 const config = useAppConfig().gallery;
 
 defineSlots<{
@@ -23,7 +25,9 @@ defineSlots<{
     placement: 'dialog' | 'card';
   }) => unknown;
 }>();
-const text = computed(() => galleryMessages(locale.value, config.messages));
+const text = computed(() =>
+  galleryMessages(i18n, locale.value, config.messages)
+);
 const title = computed(() => text.value.title);
 useSeoMeta({ title, description: () => text.value.intro });
 
@@ -47,7 +51,7 @@ function categoryLabel(id: string) {
   return galleryLabel(categoryById.get(id)?.label, locale.value, id);
 }
 function kindLabel(id: string) {
-  return galleryLabel(kindById.get(id)?.label, locale.value, id);
+  return galleryKindLabel(i18n, kindById.get(id), locale.value, id);
 }
 const chips = computed<(GalleryChip & { label: string; icon: string })[]>(
   () => [
@@ -282,8 +286,11 @@ const shellStyle = computed(() =>
       class="showcase-hero relative isolate overflow-hidden"
       :aria-label="title"
     >
+      <!-- Decoration that drifts to the left in every layout: a right-to-left
+           row would start at the other end and drift out of view. -->
       <div
         aria-hidden="true"
+        dir="ltr"
         class="showcase-mosaic pointer-events-none absolute inset-x-0 top-0 -z-10 flex flex-col gap-3 py-3"
       >
         <div
@@ -331,7 +338,7 @@ const shellStyle = computed(() =>
             />
             <kbd
               aria-hidden="true"
-              class="pointer-events-none absolute end-3 top-2 rounded border border-border px-1 text-sm text-muted-foreground"
+              class="pointer-events-none absolute top-2 ltr:right-3 rtl:left-3 rounded border border-border px-1 text-sm text-muted-foreground"
               >/</kbd
             >
           </label>

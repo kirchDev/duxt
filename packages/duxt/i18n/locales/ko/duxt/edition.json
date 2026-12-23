@@ -1,0 +1,11 @@
+{
+  "duxt": {
+    "edition": {
+      "label": "에디션",
+      "fallback": "여기에 해당하는 페이지가 없어 가장 가까운 페이지를 엽니다",
+      "fallbackSummary": "이 페이지는 다음 에디션에 없습니다: {editions}. 대신 가장 가까운 페이지가 열립니다.",
+      "missing": "{edition} 에디션에는 {page} 페이지가 없습니다. 이 페이지가 가장 가까운 페이지입니다.",
+      "back": "{edition}의 {page} 페이지로 돌아가기"
+    }
+  }
+}

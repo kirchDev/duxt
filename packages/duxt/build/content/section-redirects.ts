@@ -2,6 +2,7 @@ import type { ContentNavigationItem } from '@nuxt/content';
 import { orderedNavigation } from '../../app/utils/navigation-order';
 import { flattenedNavigationPages } from '../../app/utils/navigation-tree';
 import { editionRedirectRules } from '../sources/editions';
+import type { DuxtFallbackLocale } from '../../app/utils/locale-script';
 import { localeChain } from '../sources/sources-resolve';
 import type { CachedPage } from './content-cache';
 import { stripFrontmatter } from './frontmatter';
@@ -149,7 +150,7 @@ export function sectionRedirects(
   editions: readonly string[],
   locales: string[],
   defaultLocale?: string,
-  fallbackLocale?: string | string[]
+  fallbackLocale?: DuxtFallbackLocale
 ): Destinations {
   const targets: Destinations = {};
   const editionPaths = [];

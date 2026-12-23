@@ -1,0 +1,35 @@
+{
+  "duxt": {
+    "consent": {
+      "banner": "Cu acordul tău, acest site folosește servicii opționale pentru: {purposes}. Aceste servicii pot stoca date în browserul tău și pot primi date despre vizita ta. Îți poți schimba alegerea oricând din „{settings}”, în partea de jos a paginii.",
+      "dialog": "Alege ce servicii se pot încărca. Alegerea ta este păstrată doar în acest browser.",
+      "acceptAll": "Acceptă tot",
+      "onlyNecessary": "Respinge tot",
+      "choose": "Setări",
+      "save": "Salvează selecția",
+      "close": "Închide",
+      "purpose": {
+        "analytics": "Statistici",
+        "media": "Conținut media extern"
+      },
+      "provider": "Furnizor",
+      "cookies": "Stocat în browserul tău",
+      "cookie": "cookie",
+      "storage": "spațiul de stocare al browserului",
+      "lifetime": {
+        "session": "până închizi browserul",
+        "unlimited": "până îl ștergi",
+        "upTo": "până la {duration}"
+      },
+      "youtube": "Redă videoclipuri YouTube pe pagină. YouTube primește adresa ta IP și adresa acestui site imediat ce se încarcă un videoclip.",
+      "vimeo": "Redă videoclipuri Vimeo pe pagină. Vimeo primește adresa ta IP și adresa acestui site imediat ce se încarcă un videoclip.",
+      "necessary": {
+        "title": "Strict necesare",
+        "active": "Mereu active",
+        "details": "Acest site reține în acest browser alegerea ta privind consimțământul, modul de culoare, limba, starea barei laterale, filele exemplelor de cod, paginile vizitate recent și anunțurile citite. În mod implicit, alegerea privind consimțământul este valabilă un an. Unele preferințe folosesc cookie-uri proprii, astfel încât site-ul să le poată aplica la încărcarea unei pagini. Aceste date sunt folosite doar de acest site."
+      },
+      "retention": "{kind} ({duration})",
+      "noStorage": "Nimic declarat"
+    }
+  }
+}

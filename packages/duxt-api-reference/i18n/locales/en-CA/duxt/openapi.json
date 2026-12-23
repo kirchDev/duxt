@@ -1,0 +1,7 @@
+{
+  "duxt": {
+    "openapi": {
+      "security": "Authorization"
+    }
+  }
+}

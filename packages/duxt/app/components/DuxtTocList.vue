@@ -23,8 +23,8 @@ withDefaults(
             ? 'border-primary text-foreground'
             : 'border-transparent text-muted-foreground hover:border-primary/60 hover:text-foreground'
         "
-        >{{ link.text }}</a
-      >
+        ><DuxtBidi :text="link.text"
+      /></a>
       <DuxtTocList
         v-if="link.children?.length"
         :links="link.children"

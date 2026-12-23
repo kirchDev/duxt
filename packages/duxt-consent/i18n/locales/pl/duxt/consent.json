@@ -1,0 +1,35 @@
+{
+  "duxt": {
+    "consent": {
+      "banner": "Za Twoją zgodą ta witryna korzysta z opcjonalnych usług w celach: {purposes}. Usługi te mogą zapisywać dane w Twojej przeglądarce i otrzymywać dane o Twojej wizycie. Swój wybór możesz zmienić w każdej chwili w sekcji „{settings}” na dole strony.",
+      "dialog": "Wybierz, które usługi mogą się ładować. Twój wybór jest przechowywany tylko w tej przeglądarce.",
+      "acceptAll": "Zaakceptuj wszystko",
+      "onlyNecessary": "Odrzuć wszystko",
+      "choose": "Ustawienia",
+      "save": "Zapisz wybór",
+      "close": "Zamknij",
+      "purpose": {
+        "analytics": "Statystyka",
+        "media": "Media zewnętrzne"
+      },
+      "provider": "Dostawca",
+      "cookies": "Zapisywane w Twojej przeglądarce",
+      "cookie": "plik cookie",
+      "storage": "pamięć przeglądarki",
+      "lifetime": {
+        "session": "do zamknięcia przeglądarki",
+        "unlimited": "do usunięcia przez Ciebie",
+        "upTo": "do {duration}"
+      },
+      "youtube": "Odtwarza na stronie filmy z YouTube. YouTube otrzymuje Twój adres IP i adres tej witryny, gdy tylko film zacznie się ładować.",
+      "vimeo": "Odtwarza na stronie filmy z Vimeo. Vimeo otrzymuje Twój adres IP i adres tej witryny, gdy tylko film zacznie się ładować.",
+      "necessary": {
+        "title": "Ściśle niezbędne",
+        "active": "Zawsze aktywne",
+        "details": "Ta witryna zapamiętuje w tej przeglądarce Twój wybór dotyczący zgody, tryb kolorów, język, stan panelu bocznego, karty przykładów kodu, ostatnio odwiedzone strony i przeczytane ogłoszenia. Domyślnie wybór dotyczący zgody jest ważny przez rok. Niektóre preferencje korzystają z własnych plików cookie witryny, aby można je było zastosować podczas ładowania strony. Danych tych używa wyłącznie ta witryna."
+      },
+      "retention": "{kind} ({duration})",
+      "noStorage": "Nie zadeklarowano"
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "duxt": {
+    "gallery": {
+      "title": "Bemutató",
+      "hero": "bejegyzés",
+      "singularHero": "bejegyzés",
+      "search": "Bejegyzések keresése",
+      "sort": "Bejegyzések rendezése",
+      "ascending": "Növekvő",
+      "descending": "Csökkenő",
+      "official": "Hivatalos",
+      "community": "Közösség",
+      "filters": "Bejegyzések szűrése",
+      "multi": "Több szűrő kiválasztásához tartsd lenyomva a Ctrl vagy a ⌘ billentyűt.",
+      "clear": "Összes törlése",
+      "empty": "Egyetlen bejegyzés sem felel meg ezeknek a szűrőknek.",
+      "noEntries": "Még nincsenek bejegyzések.",
+      "submit": "Bejegyzés beküldése",
+      "ask": "Hiányzik egy bejegyzés?",
+      "bandHint": "Javasolj egy bejegyzést a gyűjteménybe.",
+      "bandAction": "Bejegyzés beküldése",
+      "none": "Nem található bejegyzés",
+      "guide": "Javasolj egy bejegyzést a gyűjteménybe.",
+      "add": "Bejegyzés beküldése",
+      "sortAdded": "Hozzáadás dátuma",
+      "sortName": "Név",
+      "website": "Webhely"
+    }
+  }
+}

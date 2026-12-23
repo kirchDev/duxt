@@ -1,0 +1,10 @@
+{
+  "duxt": {
+    "error": {
+      "title": "Er is iets misgegaan",
+      "elsewhere": "Bestaat wel in:",
+      "back": "Terug naar de documentatie",
+      "nearest": "Bedoelde je een van deze pagina’s?"
+    }
+  }
+}

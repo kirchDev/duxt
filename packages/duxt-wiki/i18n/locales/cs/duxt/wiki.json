@@ -1,0 +1,21 @@
+{
+  "duxt": {
+    "wiki": {
+      "categories": "Kategorie",
+      "backlinks": "Odkazy na tuto stránku",
+      "backlinksMore": "další: {count}",
+      "back": "Zpět na wiki",
+      "wantedTitle": "Chybějící stránky",
+      "wantedIntro": "Stránky, na které vedou odkazy, ale které zatím neexistují.",
+      "missing": "Tato stránka zatím neexistuje.",
+      "exists": "Tato stránka už existuje.",
+      "open": "Otevřít stránku",
+      "create": "Vytvořit tuto stránku na {forge}",
+      "linkingHere": "Stránky, které sem odkazují",
+      "allWanted": "Všechny chybějící stránky",
+      "noWanted": "Žádná stránka nechybí.",
+      "linkers": "Počet odkazů: {count}",
+      "noMatches": "Žádné odpovídající stránky."
+    }
+  }
+}

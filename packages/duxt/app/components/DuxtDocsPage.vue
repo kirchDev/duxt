@@ -19,6 +19,7 @@ const since = computed(() => {
 const path = useDuxtPath();
 const duxt = useDuxtConfig();
 const heading = useDuxtPageFocus();
+const contentLanguage = useDuxtContentLanguage();
 const controls = computed(() =>
   duxtPageControls(page.value, {
     breadcrumb: duxt.breadcrumb,
@@ -98,6 +99,7 @@ const measure = computed(() =>
              what a reader does with the page BEFORE reading it, and a control
              for that at the bottom is a control nobody finds. -->
         <div
+          v-bind="contentLanguage"
           class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 sm:flex-nowrap"
         >
           <!-- The `since` badge sits in the heading, as `:since` puts it in
@@ -126,13 +128,14 @@ const measure = computed(() =>
         </div>
         <p
           v-if="page?.description"
+          v-bind="contentLanguage"
           class="mt-3 text-lg text-muted-foreground text-pretty"
         >
           {{ page.description }}
         </p>
       </header>
 
-      <div class="typeset typeset-docs">
+      <div class="typeset typeset-docs" v-bind="contentLanguage">
         <ContentRenderer
           :value="page"
           :class="

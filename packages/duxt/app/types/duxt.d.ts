@@ -1271,7 +1271,11 @@ declare global {
       theme?: 'dark' | 'light';
     };
     /**
-     * Which of the layer's locales this site serves. Omitted means all of them.
+     * Which of the layer's 40 locales this site serves, and no others.
+     *
+     * Omitted or empty, the site serves the seven it always did (`en-GB`,
+     * `en-US`, `de-DE`, `es-ES`, `fr-FR`, `pt-PT`, `pt-BR`) and whatever it
+     * declares in `i18n.locales` itself. The rest is opt-in.
      *
      * Read at BUILD time — locales decide routes and hreflang, not just what a
      * component draws — so a change here needs a rebuild, unlike the rest of

@@ -1,0 +1,14 @@
+{
+  "duxt": {
+    "posthog": {
+      "provider": {
+        "self": "Operator tej witryny"
+      },
+      "description": {
+        "eu": "Zlicza odsłony stron oraz sposób korzystania z dokumentacji, na przykład wyszukiwania i skopiowany kod, i rozpoznaje Cię przy następnej wizycie. Dane są przechowywane w UE.",
+        "us": "Zlicza odsłony stron oraz sposób korzystania z dokumentacji, na przykład wyszukiwania i skopiowany kod, i rozpoznaje Cię przy następnej wizycie. Dane są przechowywane w USA.",
+        "self": "Zlicza odsłony stron oraz sposób korzystania z dokumentacji, na przykład wyszukiwania i skopiowany kod, i rozpoznaje Cię przy następnej wizycie. Dane pozostają na własnym serwerze tej witryny."
+      }
+    }
+  }
+}

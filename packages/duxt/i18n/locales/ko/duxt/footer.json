@@ -1,0 +1,13 @@
+{
+  "duxt": {
+    "footer": {
+      "poweredBy": "제공:",
+      "legal": {
+        "imprint": "법적 고지",
+        "privacyPolicy": "개인정보 처리방침",
+        "terms": "약관"
+      },
+      "consent": "쿠키 설정"
+    }
+  }
+}

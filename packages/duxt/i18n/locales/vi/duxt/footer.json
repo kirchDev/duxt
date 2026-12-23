@@ -1,0 +1,13 @@
+{
+  "duxt": {
+    "footer": {
+      "poweredBy": "Vận hành bởi",
+      "legal": {
+        "imprint": "Thông báo pháp lý",
+        "privacyPolicy": "Chính sách quyền riêng tư",
+        "terms": "Điều khoản"
+      },
+      "consent": "Cài đặt cookie"
+    }
+  }
+}

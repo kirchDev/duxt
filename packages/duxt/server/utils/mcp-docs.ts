@@ -1,6 +1,10 @@
 import { queryCollection } from '@nuxt/content/nitro';
 import type { H3Event } from 'h3';
 import { localeCodesOf, splitLocalePath } from '../../app/utils/locale-path';
+import {
+  languageCodes,
+  type DuxtFallbackLocale
+} from '../../app/utils/locale-script';
 import { isInside } from '../../app/utils/version-paths';
 import {
   localeChain,
@@ -88,7 +92,7 @@ export interface DuxtLocaleSetup {
   /** `@nuxtjs/i18n`'s routing strategy. */
   strategy: string;
   /** What a missing translation falls back to before the original. */
-  fallbackLocale?: string | string[];
+  fallbackLocale?: DuxtFallbackLocale;
 }
 
 /**
@@ -115,8 +119,7 @@ export function duxtLocaleSetup(event: H3Event): DuxtLocaleSetup {
     defaultLocale: i18n?.defaultLocale ?? codes[0],
     strategy: config.duxt?.i18nStrategy ?? 'prefix_except_default',
     fallbackLocale: event.context.nuxtI18n?.vueI18nOptions?.fallbackLocale as
-      | string
-      | string[]
+      | DuxtFallbackLocale
       | undefined
   };
 }
@@ -184,11 +187,11 @@ export interface DuxtDocVersion {
 function translatedInto(
   code: string,
   available: (string | undefined)[],
-  fallbackLocale: string | string[] | undefined
+  fallbackLocale: DuxtFallbackLocale | undefined
 ): boolean {
   const head = localeChain(code, available, fallbackLocale)[0];
 
-  return head === code || head === code.split('-')[0];
+  return Boolean(head && (head === code || languageCodes(code).includes(head)));
 }
 
 /**

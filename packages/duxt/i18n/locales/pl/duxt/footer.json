@@ -1,0 +1,13 @@
+{
+  "duxt": {
+    "footer": {
+      "poweredBy": "Oparte na",
+      "legal": {
+        "imprint": "Nota prawna",
+        "privacyPolicy": "Polityka prywatności",
+        "terms": "Warunki"
+      },
+      "consent": "Ustawienia plików cookie"
+    }
+  }
+}

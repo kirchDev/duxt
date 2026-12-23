@@ -1,0 +1,13 @@
+{
+  "duxt": {
+    "footer": {
+      "poweredBy": "Drevet av",
+      "legal": {
+        "imprint": "Juridisk informasjon",
+        "privacyPolicy": "Personvernerklæring",
+        "terms": "Vilkår"
+      },
+      "consent": "Innstillinger for informasjonskapsler"
+    }
+  }
+}

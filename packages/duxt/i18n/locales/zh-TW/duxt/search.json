@@ -1,0 +1,15 @@
+{
+  "duxt": {
+    "search": {
+      "label": "搜尋",
+      "placeholder": "搜尋文件…",
+      "recent": "最近檢視",
+      "sections": "章節",
+      "empty": "找不到與「{query}」相關的內容。",
+      "approximate": "沒有與「{query}」完全相符的結果，以下是最接近的內容。",
+      "allEditions": "所有版本系列",
+      "elsewhere": "其他版本系列中也有相符結果：{editions}。",
+      "showAll": "搜尋所有版本系列"
+    }
+  }
+}

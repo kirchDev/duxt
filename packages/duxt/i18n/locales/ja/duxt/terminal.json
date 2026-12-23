@@ -1,0 +1,11 @@
+{
+  "duxt": {
+    "terminal": {
+      "title": "ターミナル",
+      "play": "再生",
+      "pause": "一時停止",
+      "replay": "もう一度再生",
+      "recording": "録画を開く：{title}"
+    }
+  }
+}

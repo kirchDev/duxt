@@ -1,0 +1,21 @@
+{
+  "duxt": {
+    "wiki": {
+      "categories": "Kategoriler",
+      "backlinks": "Bu sayfaya bağlantılar",
+      "backlinksMore": "{count} tane daha",
+      "back": "Vikiye dön",
+      "wantedTitle": "İstenen sayfalar",
+      "wantedIntro": "Bağlantı verilen ama henüz var olmayan sayfalar.",
+      "missing": "Bu sayfa henüz yok.",
+      "exists": "Bu sayfa artık var.",
+      "open": "Sayfayı aç",
+      "create": "Bu sayfayı oluştur: {forge}",
+      "linkingHere": "Buraya bağlantı veren sayfalar",
+      "allWanted": "Tüm istenen sayfalar",
+      "noWanted": "Eksik sayfa yok.",
+      "linkers": "{count} sayfadan bağlantı var",
+      "noMatches": "Eşleşen sayfa yok."
+    }
+  }
+}

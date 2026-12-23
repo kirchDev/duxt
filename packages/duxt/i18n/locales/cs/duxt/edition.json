@@ -1,0 +1,11 @@
+{
+  "duxt": {
+    "edition": {
+      "label": "Edice",
+      "fallback": "Zde není protějšek – otevře nejbližší stránku",
+      "fallbackSummary": "Tato stránka chybí v: {editions}. Místo ní se otevře nejbližší stránka.",
+      "missing": "Stránka {page} v edici {edition} neexistuje. Toto je nejbližší stránka.",
+      "back": "Zpět na {page} v {edition}"
+    }
+  }
+}

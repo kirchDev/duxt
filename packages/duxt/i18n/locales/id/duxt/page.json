@@ -1,0 +1,56 @@
+{
+  "duxt": {
+    "page": {
+      "edit": "Sunting halaman ini",
+      "compare": "Bandingkan perubahan",
+      "lastUpdated": "Terakhir diperbarui pada {date}",
+      "released": "Dirilis pada {date}",
+      "contributors": "Ditulis oleh",
+      "copyFailed": "Tidak dapat menyalin halaman.",
+      "helpful": {
+        "question": "Apakah halaman ini membantu?",
+        "yes": "Ya",
+        "no": "Tidak",
+        "thanks": "Terima kasih."
+      },
+      "diagram": {
+        "error": "Diagram tidak dapat ditampilkan. Lihat sumber",
+        "source": "Sumber diagram",
+        "zoom": "Perbesar diagram"
+      },
+      "image": {
+        "close": "Tutup penampil gambar",
+        "original": "Buka gambar asli di tab baru",
+        "resetZoom": "Atur ulang zoom",
+        "zoom": "Perbesar gambar",
+        "zoomIn": "Perbesar",
+        "zoomNamed": "Perbesar gambar: {alt}",
+        "zoomOut": "Perkecil"
+      },
+      "tabs": "Opsi",
+      "new": "Baru",
+      "since": "Baru di {version}",
+      "copy": {
+        "label": "Salin halaman",
+        "more": "Cara lain menyalin halaman ini",
+        "view": "Lihat sebagai Markdown",
+        "assistants": "Tanyakan halaman ini kepada AI",
+        "chatgpt": "Buka di ChatGPT",
+        "claude": "Buka di Claude",
+        "perplexity": "Buka di Perplexity",
+        "prompt": "Baca {url} agar saya bisa bertanya tentang isinya."
+      },
+      "view": "Lihat sumber",
+      "untranslated": {
+        "title": "Halaman ini belum tersedia dalam bahasa Anda",
+        "description": "Bahasa yang ditampilkan: {language}."
+      },
+      "anchor": "Tautan ke bagian ini",
+      "video": {
+        "notice": "{provider} menerima data tentang Anda, seperti alamat IP Anda, begitu video dimuat.",
+        "load": "Muat video ini",
+        "allow": "Selalu izinkan {provider}"
+      }
+    }
+  }
+}

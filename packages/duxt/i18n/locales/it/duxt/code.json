@@ -1,0 +1,15 @@
+{
+  "duxt": {
+    "code": {
+      "copy": "Copia il codice",
+      "copyCommand": "Copia il comando",
+      "installWith": "Installa con",
+      "copied": "Copiato",
+      "preview": "Anteprima",
+      "source": "Codice",
+      "previewTabs": "Esempio e codice sorgente",
+      "copiedToast": "Copiato negli appunti",
+      "copyFailed": "Impossibile copiare negli appunti."
+    }
+  }
+}

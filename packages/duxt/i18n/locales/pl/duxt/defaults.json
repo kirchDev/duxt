@@ -1,0 +1,22 @@
+{
+  "duxt": {
+    "defaults": {
+      "title": "Dokumentacja",
+      "navigation": {
+        "docs": "Dokumentacja"
+      },
+      "landing": {
+        "actions": {
+          "docs": "Czytaj dokumentację"
+        },
+        "preview": "Podgląd dokumentacji na żywo",
+        "previewOpen": "Otwórz",
+        "featuresTitle": "Funkcje",
+        "demoTitle": "Demo na żywo"
+      },
+      "aside": {
+        "title": "Społeczność"
+      }
+    }
+  }
+}
