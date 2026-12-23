@@ -31,7 +31,10 @@ function phoneControls(page: Page, search: string) {
   return {
     menu: brand.locator('xpath=..').getByRole('button'),
     brand,
-    search: header.getByRole('button', { name: search, exact: true }),
+    // From 640px up its shortcut is part of the name.
+    search: header.getByRole('button', {
+      name: new RegExp(`^${search}(?:$|\\s)`)
+    }),
     outline: header.locator('[data-duxt-outline-trigger]')
   };
 }
@@ -45,8 +48,15 @@ function measure(control: Locator) {
       top,
       bottom
     });
-    const text = document.createRange();
-    text.selectNodeContents(element);
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    const text = box(range.getBoundingClientRect());
+    // The lines after a clamp still have boxes, though nothing draws them.
+    const clamp = [...element.children].find(
+      (child) => getComputedStyle(child).webkitLineClamp !== 'none'
+    );
+    if (clamp)
+      text.bottom = Math.min(text.bottom, clamp.getBoundingClientRect().bottom);
     const bounds = element.getBoundingClientRect();
     const hit = document.elementFromPoint(
       bounds.left + bounds.width / 2,
@@ -54,7 +64,7 @@ function measure(control: Locator) {
     );
     return {
       box: box(bounds),
-      text: box(text.getBoundingClientRect()),
+      text,
       hit: element.contains(hit)
     };
   });
@@ -67,10 +77,12 @@ async function assertRow(
   where: string
 ) {
   // The header's own edge: `clientWidth` counts the scrollbar's gutter here.
-  const header = await page.evaluate(() => ({
-    right: document.querySelector('header')!.getBoundingClientRect().right,
-    scroll: document.documentElement.scrollWidth
-  }));
+  const header = await page.evaluate(() => {
+    const { right, top, bottom } = document
+      .querySelector('header')!
+      .getBoundingClientRect();
+    return { right, top, bottom, scroll: document.documentElement.scrollWidth };
+  });
   assert.ok(header.scroll <= header.right, `${where}: scrolls sideways`);
 
   const measured = await Promise.all(
@@ -81,8 +93,11 @@ async function assertRow(
   for (const [index, [name, { box, text, hit }]] of measured.entries()) {
     const report = `${where}: ${name} ${JSON.stringify({ box, text })}`;
     assert.ok(
-      box.left >= 0 && box.right <= header.right,
-      `${report} leaves the header (${header.right}px)`
+      box.left >= 0 &&
+        box.right <= header.right &&
+        box.top >= header.top &&
+        box.bottom <= header.bottom,
+      `${report} leaves the header ${JSON.stringify(header)}`
     );
     assert.ok(
       text.left >= box.left - 0.5 &&
@@ -190,44 +205,50 @@ async function assertTitles(
   for (const [name, whole] of [
     [title, true],
     [`My ${title.toLowerCase()}`, true],
+    // As many lines as the row is tall enough for.
+    ['Centre de documentation Acme', true],
     // Wider than the row has room for, so it can only break.
-    ['Donaudampfschifffahrt', false]
+    ['Donaudampfschifffahrt', false],
+    // More than the row can hold, as words and as one word.
+    ['Acme platform documentation '.repeat(8).trim(), false],
+    ['Donaudampfschifffahrt'.repeat(8), false]
   ] as const) {
     await controls.brand.evaluate((element, text) => {
-      const node = [...element.childNodes].find(
-        (child) => child.nodeType === Node.TEXT_NODE && child.nodeValue?.trim()
-      );
-      if (!node) throw new Error('The brand draws no title');
-      node.nodeValue = text;
+      const nodes = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      while (nodes.nextNode())
+        if (nodes.currentNode.nodeValue?.trim()) {
+          nodes.currentNode.nodeValue = text;
+          return;
+        }
+      throw new Error('The brand draws no title');
     }, name);
-    for (const width of [320, 360, 375, 384, 412]) {
+    for (const width of [320, 360, 375, 384, 412, 640, 1023]) {
       await page.setViewportSize({ width, height: 800 });
       const where = `${docs} titled "${name}" at ${width}px`;
       await assertRow(page, controls, where);
-      const { lines, inside } = await controls.brand.evaluate((element) => {
-        const words = [...element.childNodes].filter(
-          (child) => child.nodeType === Node.TEXT_NODE
-        );
-        const header = element.closest('header')!.getBoundingClientRect();
-        const box = element.getBoundingClientRect();
+      if (!whole) continue;
+      const { lines, clipped } = await controls.brand.evaluate((element) => {
+        const lines: number[] = [];
+        const nodes = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+        while (nodes.nextNode())
+          for (const word of nodes.currentNode.nodeValue!.matchAll(/\S+/g)) {
+            const range = document.createRange();
+            range.setStart(nodes.currentNode, word.index);
+            range.setEnd(nodes.currentNode, word.index + word[0].length);
+            lines.push(range.getClientRects().length);
+          }
         return {
-          inside: box.top >= header.top && box.bottom <= header.bottom,
-          lines: words.flatMap((node) =>
-            [...node.nodeValue!.matchAll(/\S+/g)].map((word) => {
-              const range = document.createRange();
-              range.setStart(node, word.index);
-              range.setEnd(node, word.index + word[0].length);
-              return range.getClientRects().length;
-            })
+          lines,
+          clipped: [...element.children].some(
+            (child) => child.scrollHeight > child.clientHeight + 1
           )
         };
       });
-      assert.ok(inside, `${where}: the title leaves the header`);
-      if (whole)
-        assert.ok(
-          lines.every((count) => count === 1),
-          `${where}: a word of the title is broken`
-        );
+      assert.ok(
+        lines.every((count) => count === 1),
+        `${where}: a word of the title is broken`
+      );
+      assert.ok(!clipped, `${where}: the title is cut off`);
     }
   }
 }

@@ -505,7 +505,7 @@ onMounted(() =>
           :to="localeLink('/')"
           :aria-label="duxt.logo?.alt || duxt.title"
           data-duxt-header-brand
-          class="flex items-center gap-2 text-[15px] font-semibold tracking-tight max-lg:wrap-anywhere max-[22.5rem]:text-sm max-[22.5rem]:[&>svg]:hidden"
+          class="flex min-h-6 items-center gap-2 text-[15px] font-semibold tracking-tight max-lg:wrap-anywhere max-[22.5rem]:text-sm max-[22.5rem]:[&>svg]:hidden [&>span]:line-clamp-3 [&>span]:leading-[1.2]"
         >
           <DuxtBrand />
         </NuxtLink>
@@ -517,7 +517,8 @@ onMounted(() =>
            a narrow screen it is the navigation. Below `lg` the column never
            gets narrower than the search's label. The search's icon gives way
            first, then the brand's, then a long title wraps, inside a word if it
-           has to. -->
+           has to. Three lines are what the row is tall enough for; a fourth
+           would put the home link over the page. -->
       <div class="flex items-center justify-center lg:min-w-0">
         <nav
           class="hidden items-center gap-0.5 text-sm lg:flex"
