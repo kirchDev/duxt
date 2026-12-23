@@ -1,6 +1,5 @@
 {
   "$schema": "https://raw.githubusercontent.com/TitusKirch/skills/main/tituskirch-skills.schema.json",
-  "forge": "github",
   "language": "en",
   "verify": "pnpm check:offline",
   "verifyRefs": [
@@ -41,23 +40,14 @@
     }
   },
   "docs": {
-    "preset": "package",
-    "render": "duxt",
     "locales": ["de", "es", "fr", "pt"],
     "url": "https://duxt.app"
   },
   "work": {
     "tracker": "github",
-    "parallel": true,
     "labels": {
       "repo": false
     },
-    "priorityLabels": [
-      "priority: urgent",
-      "priority: high",
-      "priority: medium",
-      "priority: low"
-    ],
     "refine": {
       "append": true
     }
