@@ -16,6 +16,7 @@ import { checkDocsStructure } from './docs-structure.ts';
 import { checkHeaderVersion } from './header-version.ts';
 import { checkReleasePages } from './release-pages.ts';
 import { checkSinceBadges } from './since-badges.ts';
+import { checkPinnedNotice } from './pinned-notice.ts';
 import { checkPostHog } from './posthog.ts';
 import { checkMermaidViewer, checkMermaidWidths } from './mermaid-widths.ts';
 
@@ -110,6 +111,7 @@ try {
         await Promise.all([
           checkDemoPayloads(),
           checkDemoNotice(activeBrowser),
+          checkPinnedNotice(activeBrowser, demoOrigin),
           checkPostHog(activeBrowser, origin),
           checkConsent(activeBrowser, origin),
           checkShortcutOverlay(activeBrowser, origin),
@@ -252,6 +254,14 @@ async function checkDemoNotice(browser: Browser) {
       await frame.getByRole('status').filter({ hasText: noticeText }).count(),
       0,
       'The hydrated demo preview does not show the demo notice'
+    );
+    assert.equal(
+      await frame
+        .locator('header')
+        .first()
+        .evaluate((element) => element.getBoundingClientRect().top),
+      0,
+      'The hidden notice leaves no gap above the header of the preview'
     );
 
     const standalone = await context.newPage();
@@ -1453,7 +1463,6 @@ async function navigation(browser: Browser) {
     'Sidebar (#239): sections fold as an accordion, one folder open per level below them, the current page lights its segment on the line, and the version sits at the foot.'
   );
   await checkDemoNavigation(page);
-  const header = page.locator('header').first();
   for (const area of ['/openapi', '/bruno']) {
     await page.goto(demoOrigin + area);
     await hydrated(page);
@@ -1480,37 +1489,7 @@ async function navigation(browser: Browser) {
     'The demo notice cannot be dismissed'
   );
   // #219: the footer sits beside the sidebar so it cannot push the column up.
-  // The notice scrolls away, so measure the gap from the sticky header.
-  const sidebarGap = () =>
-    page.locator('[data-duxt-sidebar]').evaluate((nav) => {
-      const header = document.querySelector('header');
-      if (!header) throw new Error('The demo header is missing');
-      return Math.round(
-        nav.getBoundingClientRect().top - header.getBoundingClientRect().bottom
-      );
-    });
-  const stickyScrollY = await header.evaluate((element) => {
-    const top = element.getBoundingClientRect().top + window.scrollY;
-    window.scrollTo({ top: Math.ceil(top) + 1, behavior: 'instant' });
-    return window.scrollY;
-  });
-  const stickyGap = await sidebarGap();
-  assert.ok(stickyGap >= 0, 'The demo sidebar starts below the sticky header');
-  await page.evaluate(() =>
-    window.scrollTo(0, document.documentElement.scrollHeight)
-  );
-  await page.waitForFunction(
-    (previousScrollY) =>
-      window.scrollY > previousScrollY &&
-      Math.ceil(window.scrollY + window.innerHeight) >=
-        document.documentElement.scrollHeight - 1,
-    stickyScrollY
-  );
-  assert.equal(
-    await sidebarGap(),
-    stickyGap,
-    'The demo sidebar keeps its gap below the sticky header at the end of the page'
-  );
+  // `checkPinnedNotice` holds the bounds of the column itself.
   const columns = await page.evaluate(() => ({
     sidebar: document
       .querySelector('[data-duxt-sidebar-column]')
