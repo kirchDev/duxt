@@ -224,8 +224,8 @@ importers:
         specifier: ^9.1.7
         version: 9.1.7
       lint-staged:
-        specifier: ^17.7.0
-        version: 17.7.0
+        specifier: ^17.7.1
+        version: 17.7.1
       oxfmt:
         specifier: 0.82.0
         version: 0.82.0
@@ -251,8 +251,8 @@ importers:
         specifier: ^5.3.2
         version: 5.3.2
       '@iconify-json/vscode-icons':
-        specifier: ^1.2.108
-        version: 1.2.108
+        specifier: ^1.2.109
+        version: 1.2.109
       '@kirchdev/duxt':
         specifier: workspace:*
         version: link:../../packages/duxt
@@ -300,8 +300,8 @@ importers:
         specifier: ^5.3.2
         version: 5.3.2
       '@iconify-json/vscode-icons':
-        specifier: ^1.2.108
-        version: 1.2.108
+        specifier: ^1.2.109
+        version: 1.2.109
       '@kirchdev/duxt':
         specifier: workspace:*
         version: link:../../packages/duxt
@@ -688,13 +688,13 @@ importers:
     dependencies:
       '@nuxt/scripts':
         specifier: ^1.4.1
-        version: 1.4.1(e067500571216a4bda6a91e0de1b09be)
+        version: 1.4.1(0092150f8575f55cc6483b794355f7f1)
       nuxt:
         specifier: ^4.0.0
         version: 4.6.4(patch_hash=7d56414def71238974c6fc3ba1a2517761485eed4df0da7cd88332e7ea284599)(@babel/plugin-proposal-decorators@8.0.2(@babel/core@8.0.7))(@babel/plugin-syntax-jsx@7.29.7(@babel/core@7.29.7(supports-color@10.2.2)))(@babel/plugin-syntax-typescript@7.29.7(@babel/core@7.29.7(supports-color@10.2.2)))(@libsql/client@0.18.0)(@oxc-project/types@0.159.0)(@types/node@26.6.12)(@vue/compiler-sfc@3.5.46)(acorn@8.19.0)(confbox@0.3.2)(db0@0.4.2)(dotenv@17.4.2)(esbuild@0.28.2)(eslint@10.12.0(jiti@2.7.0)(supports-color@10.2.2))(giget@3.3.1)(ioredis@5.11.1(supports-color@10.2.2))(lightningcss@1.33.0)(mlly@1.8.2)(optionator@0.9.4)(oxc-parser@0.163.0)(oxlint@1.97.0)(rolldown@1.2.16)(rollup-plugin-visualizer@7.1.1(rolldown@1.2.16)(rollup@4.68.1))(rollup@4.68.1)(srvx@1.0.5)(supports-color@10.2.2)(terser@5.51.4)(typescript@6.0.3)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(yaml@2.9.1)
       posthog-js:
-        specifier: ^1.467.1
-        version: 1.467.1
+        specifier: ^1.467.2
+        version: 1.467.2
       vue:
         specifier: ^3.5.0
         version: 3.5.48(typescript@6.0.3)
@@ -1515,8 +1515,8 @@ packages:
   '@iconify-json/simple-icons@1.2.107':
     resolution: {integrity: sha512-rSewGYyWwItIp+wn9sUC6V4ILwwkOxYaVVrw3Tn/oL3R1OuQUEvgyY7Tu9B9sJCBwq2b2yogbyJ7xaxa7EFXFA==}
 
-  '@iconify-json/vscode-icons@1.2.108':
-    resolution: {integrity: sha512-sAQcWq+a2LTFHKqvFaXKPJmMjR1ngcopqSe/0YgkmHBPvVt/7NRMpQOBvL3bRjt6Lz73xXf/N66KmmZVGaztGw==}
+  '@iconify-json/vscode-icons@1.2.109':
+    resolution: {integrity: sha512-RWcUh+iimSRtpC1/HURFNq2kVNpAGRlCSOVFnB6F5bJPcfPciA7p07KqBOAJJfSCuwGgwHl+ee2ZrXHSi+8aGA==}
 
   '@iconify/collections@1.0.773':
     resolution: {integrity: sha512-KrYjcLZ5xYNjk1Y4KYExhOVE2zSRiu0Z4Bo3h53SQ4rOXlD0DJP3paT0wIg8UADG8HOD6TF29meKJPq1saDF0Q==}
@@ -3670,8 +3670,8 @@ packages:
   '@poppinss/exception@1.2.3':
     resolution: {integrity: sha512-dCED+QRChTVatE9ibtoaxc+WkdzOSjYTKi/+uacHWIsfodVfpsueo3+DKpgU5Px8qXjgmXkSvhXvSCz3fnP9lw==}
 
-  '@posthog/browser-common@0.16.14':
-    resolution: {integrity: sha512-KbeWgQ8TZ8WoLuLFR4hC65T9amcW/YnvlNhm3RQpbs9jbrXIbnmemUBGRhQOrCAhyKlBJluTk+c+rCDnlhnlbA==}
+  '@posthog/browser-common@0.16.15':
+    resolution: {integrity: sha512-9YrdLom/iJe2Ly/HUYnHUwXp9PX2hISZym31PoscXAqrqDWgyTJi7tqH1Ghisq9E0oH3j3/STtx934JLhiLy6A==}
 
   '@posthog/core@1.74.0':
     resolution: {integrity: sha512-QQpSwEfm7rV/ZLx+/u73T42FBfzGsbqH6A5KixApnWm6qFvfssSSTHq9kCM87s5FsYUw0R02NllrWsCrSqPLcQ==}
@@ -7350,8 +7350,8 @@ packages:
   linkifyjs@4.3.3:
     resolution: {integrity: sha512-P8aEP5U/D1/IlTY2OeYsErdwh9bGuLE30NcXtKEjgdHcahveQoQwM2yZNsioQHsWFz0P7KKudisbrzCgR0sDHg==}
 
-  lint-staged@17.7.0:
-    resolution: {integrity: sha512-Sd6NxkMgy7tSRicpCTSUWxnE6gIdAdaZvHGqo/AVlhkosx5YbN+TGAY5Vz8qMn/4KKTceXRQidrkYd6paMybRw==}
+  lint-staged@17.7.1:
+    resolution: {integrity: sha512-JdwpDBcnWeHQY1XLVQVErxcpt5ty2s0u4gAEQ36n8GuJIa32R6w9FDg6uRJlPHt9jPigKHpM/TQkpWqkTvxj5Q==}
     engines: {node: '>=22.22.1'}
     hasBin: true
 
@@ -8319,8 +8319,8 @@ packages:
     resolution: {integrity: sha512-9ZhXKM/rw350N1ovuWHbGxnGh/SNJ4cnxHiM0rxE4VN41wsg8P8zWn9hv/buK00RP4WvlOyr/RBDiptyxVbkZQ==}
     engines: {node: '>=0.10.0'}
 
-  posthog-js@1.467.1:
-    resolution: {integrity: sha512-TBHSbotUKJq+ZOb+32G2Wc7zbMNjRC12nE5UX9R610KrvDaWuU3nMK9HdxUFHWY9hjVQNIsh0uYuE0UJLDyqrA==}
+  posthog-js@1.467.2:
+    resolution: {integrity: sha512-Tj+dR9aSLTrCDpSsyIUCRz7u1F3N2BudjrfmVepWhaooyjbwLfjoVNFUkOdEUNWyPNP98X99/fKpC3hOFn5W5g==}
     peerDependencies:
       '@types/react': '>=16.8.0'
       react: '>=16.8.0'
@@ -10910,7 +10910,7 @@ snapshots:
     dependencies:
       '@iconify/types': 2.0.0
 
-  '@iconify-json/vscode-icons@1.2.108':
+  '@iconify-json/vscode-icons@1.2.109':
     dependencies:
       '@iconify/types': 2.0.0
 
@@ -13987,7 +13987,7 @@ snapshots:
       pkg-types: 2.4.0
       std-env: 4.3.0
 
-  '@nuxt/scripts@1.4.1(e067500571216a4bda6a91e0de1b09be)':
+  '@nuxt/scripts@1.4.1(0092150f8575f55cc6483b794355f7f1)':
     dependencies:
       '@nuxt/devtools-kit': 3.4.4(@nuxt/schema@4.6.4)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.163.0)(rolldown@1.2.16)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.2.16)(rollup@4.68.1)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
       '@nuxt/kit': 4.7.1(@nuxt/schema@4.6.4)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.5)(mlly@1.8.2)(oxc-parser@0.163.0)(rolldown@1.2.16)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.2.16)(rollup@4.68.1)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
@@ -14015,7 +14015,7 @@ snapshots:
       valibot: 1.6.0(typescript@6.0.3)
     optionalDependencies:
       '@unhead/vue': 3.5.5(@oxc-project/types@0.159.0)(esbuild@0.28.2)(lightningcss@1.33.0)(oxc-parser@0.163.0)(rolldown@1.2.16)(rollup@4.68.1)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(vue@3.5.48(typescript@6.0.3))
-      posthog-js: 1.467.1
+      posthog-js: 1.467.2
     transitivePeerDependencies:
       - '@azure/app-configuration'
       - '@azure/cosmos'
@@ -15787,7 +15787,7 @@ snapshots:
 
   '@poppinss/exception@1.2.3': {}
 
-  '@posthog/browser-common@0.16.14':
+  '@posthog/browser-common@0.16.15':
     dependencies:
       '@posthog/core': 1.74.0
       '@posthog/types': 1.430.2
@@ -19503,7 +19503,7 @@ snapshots:
 
   linkifyjs@4.3.3: {}
 
-  lint-staged@17.7.0:
+  lint-staged@17.7.1:
     dependencies:
       picomatch: 4.0.7
       string-argv: 0.4.0
@@ -22843,9 +22843,9 @@ snapshots:
     dependencies:
       xtend: 4.0.2
 
-  posthog-js@1.467.1:
+  posthog-js@1.467.2:
     dependencies:
-      '@posthog/browser-common': 0.16.14
+      '@posthog/browser-common': 0.16.15
       '@posthog/core': 1.74.0
       '@posthog/types': 1.430.2
       core-js: 3.51.0
