@@ -5,7 +5,8 @@ import {
 } from '../app/utils/announcement-height';
 
 const style = new Map<string, string>();
-const observers = new Set<{ report: () => void; element?: unknown }>();
+type Report = (entries: { borderBoxSize: { blockSize: number }[] }[]) => void;
+const observers = new Set<{ report: Report; element?: unknown }>();
 
 /** A strip whose height the test decides, and a report of its new size. */
 function strip(height: number) {
@@ -18,7 +19,8 @@ function strip(height: number) {
     resize(next: number) {
       element.height = next;
       for (const observer of observers)
-        if (observer.element === element) observer.report();
+        if (observer.element === element)
+          observer.report([{ borderBoxSize: [{ blockSize: next }] }]);
     }
   };
 }
@@ -37,8 +39,8 @@ beforeEach(() => {
   vi.stubGlobal(
     'ResizeObserver',
     class {
-      entry: { report: () => void; element?: unknown };
-      constructor(report: () => void) {
+      entry: { report: Report; element?: unknown };
+      constructor(report: Report) {
         this.entry = { report };
       }
       observe(element: unknown) {
@@ -104,25 +106,29 @@ it('returns to the strip that is left when the newest one goes', () => {
   stopKept();
 });
 
-it('keeps following a strip whose reading failed', () => {
+it('takes the reported size where the strip cannot be read', () => {
   const notice = strip(41);
-  const read = notice.element.getBoundingClientRect;
-  const fail = () => {
+  notice.element.getBoundingClientRect = () => {
     throw new Error('no box');
   };
-  notice.element.getBoundingClientRect = fail;
   const stop = trackAnnouncementHeight(notice.element);
   expect(published()).toBeUndefined();
 
-  notice.element.getBoundingClientRect = read;
   notice.resize(41);
   expect(published()).toBe('41px');
+  notice.resize(82);
+  expect(published()).toBe('82px');
+  expect(duxtAnnouncementHeight.value).toBe(82);
 
-  // The last reading stands until one succeeds.
-  notice.element.getBoundingClientRect = fail;
-  expect(() => notice.resize(82)).not.toThrow();
-  expect(published()).toBe('41px');
-  expect(duxtAnnouncementHeight.value).toBe(41);
+  // A strip that arrives unread leaves the height alone until it reports.
+  const arriving = strip(60);
+  arriving.element.getBoundingClientRect = notice.element.getBoundingClientRect;
+  const stopArriving = trackAnnouncementHeight(arriving.element);
+  expect(published()).toBe('82px');
+  arriving.resize(60);
+  expect(published()).toBe('60px');
+  stopArriving();
+  expect(published()).toBe('82px');
 
   stop();
   expect(published()).toBeUndefined();

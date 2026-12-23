@@ -255,55 +255,88 @@ async function checkHeights(page: Page, origin: string) {
   );
 }
 
-/** Measuring the strip fails while the page hydrates, as often as `failures`. */
-async function checkFailedReading(
-  page: Page,
-  origin: string,
-  failures: number
-) {
-  const where = `After ${failures} failed readings`;
-  await page.setViewportSize({ width: 1440, height: 700 });
-  await page.addInitScript(
-    ({ selector, count }) => {
-      const read = Element.prototype.getBoundingClientRect;
-      const readings = { left: count, failed: 0 };
-      Object.assign(window, { readings });
-      Element.prototype.getBoundingClientRect = function () {
-        if (readings.left > 0 && this.matches(selector)) {
-          readings.left--;
-          readings.failed++;
-          throw new Error('The notice cannot be measured');
-        }
-        return read.call(this);
-      };
-    },
-    { selector: NOTICE, count: failures }
-  );
-  await open(page, `${origin}/docs/nesting/harbour/arrival`);
-  const failed = await page.evaluate(() => {
+/** Runs in the page: reading the strip's box throws until `failing` is unset. */
+function failReadings(selector: string) {
+  const read = Element.prototype.getBoundingClientRect;
+  const readings = { failing: true, failed: 0 };
+  Object.assign(window, { readings });
+  Element.prototype.getBoundingClientRect = function () {
+    if (readings.failing && this.matches(selector)) {
+      readings.failed++;
+      throw new Error('The notice cannot be measured');
+    }
+    return read.call(this);
+  };
+}
+
+/** Let the check itself read the strip again, and say how often it failed. */
+function allowReadings(page: Page) {
+  return page.evaluate(() => {
     const { readings } = window as unknown as {
-      readings: { left: number; failed: number };
+      readings: { failing: boolean; failed: number };
     };
-    readings.left = 0;
+    readings.failing = false;
     return readings.failed;
   });
-  assert.ok(failed > 0, `${where}: a reading failed`);
-  assert.equal(
-    await page.locator('main h1').first().innerText(),
-    'Arrival',
-    `${where}: the page stays`
-  );
-  // The browser reports a new strip once by itself. Where that reading failed
-  // too, a new size brings the next one.
-  if (failed > 1) await writeNotice(page, LONG);
-  await assertThroughout(page, where);
+}
 
+/** Closed from the page, because the demo hides the button from its readers. */
+async function closeNotice(page: Page, where: string) {
   await page
     .locator(`${NOTICE} button`)
     .evaluate((button: HTMLButtonElement) => button.click());
   await page.locator(NOTICE).waitFor({ state: 'detached' });
   await drawn(page);
   await assertThroughout(page, `${where}, the notice closed`, false);
+}
+
+/** The strip cannot be read while the page hydrates. */
+async function checkFailedReading(page: Page, origin: string) {
+  const where = 'After a failed first reading';
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await page.addInitScript(failReadings, NOTICE);
+  await open(page, `${origin}/docs/nesting/harbour/arrival`);
+  assert.ok((await allowReadings(page)) > 0, `${where}: a reading failed`);
+  assert.equal(
+    await page.locator('main h1').first().innerText(),
+    'Arrival',
+    `${where}: the page stays`
+  );
+  await assertThroughout(page, where);
+  await closeNotice(page, where);
+}
+
+/** The strip cannot be read while a narrower window wraps it. */
+async function checkFailedResize(page: Page, origin: string) {
+  const where = 'Resized while the notice cannot be read';
+  await page.setViewportSize({ width: 1100, height: 620 });
+  await open(page, `${origin}/docs/nesting/harbour/arrival`);
+  const single = (await measure(page)).notice!.bottom;
+  await page.evaluate(() => window.scrollTo({ top: 90, behavior: 'instant' }));
+  await page.evaluate(failReadings, NOTICE);
+  await page.setViewportSize({ width: 330, height: 700 });
+  await drawn(page);
+
+  // Before anything can change the size again.
+  const covered = await page
+    .locator(`${NOTICE} a`)
+    .evaluate((link) =>
+      [...link.getClientRects()].flatMap(({ left, right, top, bottom }) =>
+        [left + 1, (left + right) / 2, right - 1].flatMap((x) =>
+          [top + 1, (top + bottom) / 2, bottom - 1]
+            .filter((y) => !link.contains(document.elementFromPoint(x, y)))
+            .map((y) => ({ x, y }))
+        )
+      )
+    );
+  assert.deepEqual(covered, [], `${where}: nothing covers its link`);
+
+  await allowReadings(page);
+  const boxes = await measure(page);
+  assert.ok(boxes.scroll > 0, `${where}: the page is scrolled`);
+  assert.ok(boxes.notice!.bottom > single + 10, `${where}: the notice wraps`);
+  assertPinned(boxes, where);
+  await closeNotice(page, where);
 }
 
 async function checkJumps(page: Page, origin: string) {
@@ -389,12 +422,7 @@ async function checkOpenedAtHeading(page: Page, origin: string) {
 async function checkClosed(page: Page, origin: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, `${origin}/docs`);
-  await page
-    .locator(`${NOTICE} button`)
-    .evaluate((button: HTMLButtonElement) => button.click());
-  await page.locator(NOTICE).waitFor({ state: 'detached' });
-  await drawn(page);
-  await assertThroughout(page, 'A closed notice', false);
+  await closeNotice(page, 'On the docs');
   await page.goto(`${origin}/docs`);
   await hydrated(page);
   await assertThroughout(page, 'A page without a notice', false);
@@ -412,8 +440,8 @@ export async function checkPinnedNotice(browser: Browser, origin: string) {
       checkLayouts(page, origin, ['/openapi/demo/echoconsignment', '/']),
     (page) => checkSwitching(page, origin),
     (page) => checkHeights(page, origin),
-    (page) => checkFailedReading(page, origin, 1),
-    (page) => checkFailedReading(page, origin, 1000),
+    (page) => checkFailedReading(page, origin),
+    (page) => checkFailedResize(page, origin),
     (page) => checkJumps(page, origin),
     (page) => checkOpenedAtHeading(page, origin),
     (page) => checkClosed(page, origin)
