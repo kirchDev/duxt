@@ -168,6 +168,7 @@ const follow = (scroller: HTMLElement) => {
 };
 useEventListener('scroll', schedule, { passive: true });
 useEventListener('resize', schedule, { passive: true });
+watch(duxtAnnouncementHeight, schedule);
 onMounted(() => {
   root.value
     ?.querySelectorAll<HTMLElement>('[data-duxt-comparison-group] [role=group]')
