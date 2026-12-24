@@ -87,6 +87,16 @@ const companion = () =>
 const site = (locales?: (Entry | string)[]) =>
   layer('site', locales ? { i18n: { locales } } : {}, 'site');
 
+/** A site that keeps i18n itself to a list. */
+const limited = (
+  onlyLocales: string | string[],
+  locales: (Entry | string)[] = []
+) => {
+  const own = site(locales);
+  Object.assign(own.config.i18n!, { bundle: { onlyLocales } });
+  return own;
+};
+
 function build(
   layers: Layer[],
   i18n: {
@@ -153,15 +163,21 @@ async function merged(nuxt: Nuxt, code: string) {
 
 /** The codes i18n routes: what it collects, through the first `onlyLocales`. */
 async function routed(nuxt: Nuxt): Promise<string[]> {
+  type Bundle = { bundle?: { onlyLocales?: string | string[] } };
   const only = nuxt.options._layers
-    .map(
-      ({ config }) =>
-        (config as { i18n?: { bundle?: { onlyLocales?: string[] } } }).i18n
-          ?.bundle?.onlyLocales
-    )
-    .find(Boolean);
+    .flatMap(({ config }) => {
+      const { i18n, modules } = config as {
+        i18n?: Bundle;
+        modules?: unknown[];
+      };
+      const inline = modules?.find((entry) => Array.isArray(entry));
+      return [i18n, (inline as [string, Bundle] | undefined)?.[1]];
+    })
+    .map((holder) => holder?.bundle?.onlyLocales)
+    .find((codes) => codes != null);
+  const kept = [only ?? []].flat();
   const codes = new Set((await collected(nuxt)).map(({ code }) => code));
-  return [...codes].filter((code) => !only?.length || only.includes(code));
+  return [...codes].filter((code) => !kept.length || kept.includes(code));
 }
 
 /** A module that hands its locales to i18n in its own setup, after duxt's. */
@@ -311,6 +327,86 @@ describe('without duxt.locales', () => {
   });
 });
 
+describe('with onlyLocales and no duxt.locales', () => {
+  it('serves what i18n keeps, in every list', async () => {
+    const { nuxt, options, call } = build([
+      limited(['en-GB', 'ja-JP'], [{ code: 'ja-JP', files: ['mine.json'] }]),
+      core(),
+      companion()
+    ]);
+
+    serveLocales(nuxt, undefined);
+    register(nuxt, { code: 'eo', files: ['/module/eo.json'] });
+    await call('modules:done');
+
+    expect(await routed(nuxt)).toEqual(['ja-JP', 'en-GB']);
+    expect(servedLocaleCodes(nuxt)).toEqual(['ja-JP', 'en-GB']);
+    expect([
+      ...new Set(options.i18n.locales.map((entry) => (entry as Entry).code))
+    ]).toEqual(['ja-JP', 'en-GB']);
+    expect(options.icon.clientBundle.icons).toEqual([
+      'flag:gb-4x3',
+      'flag:jp-4x3'
+    ]);
+  });
+
+  it('switches no language on that nobody declares', async () => {
+    const { nuxt, call } = build([limited(['en-GB', 'it-IT']), core()]);
+    serveLocales(nuxt, undefined);
+    await call('modules:done');
+    expect(await routed(nuxt)).toEqual(['en-GB']);
+    expect(servedLocaleCodes(nuxt)).toEqual(['en-GB']);
+  });
+
+  it.each([
+    ['defaultLocale', { defaultLocale: 'de-DE' }],
+    ['fallbackLocale', { detectBrowserLanguage: { fallbackLocale: 'de-DE' } }]
+  ])('fails on a %s it takes away', async (key, i18n) => {
+    const { nuxt, call } = build([limited(['en-GB']), core()], i18n);
+    serveLocales(nuxt, undefined);
+    await expect(call('modules:done')).rejects.toThrow(
+      new RegExp(`${key} is "de-DE".*\\(en-GB\\).*onlyLocales`)
+    );
+  });
+
+  it('reads the list of the strongest layer, wherever it stands', async () => {
+    const inline = layer('site', {
+      modules: [['@nuxtjs/i18n', { bundle: { onlyLocales: ['de-DE'] } }]]
+    });
+    const weaker = core();
+    Object.assign(weaker.config.i18n!, { bundle: { onlyLocales: ['en-GB'] } });
+    const { nuxt, call } = build([inline, weaker], {
+      defaultLocale: 'de-DE',
+      detectBrowserLanguage: false
+    });
+    serveLocales(nuxt, undefined);
+    await call('modules:done');
+    expect(servedLocaleCodes(nuxt)).toEqual(['de-DE']);
+  });
+});
+
+/** i18n lays the runtime config over its options, so a site's value there wins. */
+describe('a default the runtime config names', () => {
+  it.each([undefined, ['en-GB', 'it-IT']])(
+    'has to be served with the list %j',
+    async (wanted) => {
+      for (const i18n of [
+        { defaultLocale: 'ja-JP' },
+        { detectBrowserLanguage: { fallbackLocale: 'ja-JP' } }
+      ]) {
+        const { nuxt, options, call } = build([site(), core()]);
+        Object.assign(options, { runtimeConfig: { public: { i18n } } });
+        await expect(
+          (async () => {
+            serveLocales(nuxt, wanted);
+            await call('modules:done');
+          })()
+        ).rejects.toThrow(/is "ja-JP"/);
+      }
+    }
+  );
+});
+
 describe('with duxt.locales', () => {
   it('serves exactly the named locales, in every list', async () => {
     const { nuxt, options, call } = build([site(), core(), companion()]);
@@ -448,15 +544,33 @@ describe('with duxt.locales', () => {
     });
   });
 
-  it('keeps the narrower list a site gave i18n itself', async () => {
-    const narrow = site([]);
-    Object.assign(narrow.config.i18n!, { bundle: { onlyLocales: ['en-GB'] } });
-    const { nuxt, call } = build([narrow, core()]);
+  it.each([
+    [
+      ['ja-JP', 'it-IT', 'en-GB', 'de-DE'],
+      ['en-GB', 'it-IT']
+    ],
+    ['en-GB', ['en-GB']],
+    [[], ['en-GB', 'it-IT']]
+  ])('serves exactly its codes beside onlyLocales %j', async (only, wanted) => {
+    const { nuxt, options, call } = build([limited(only), core()]);
 
-    serveLocales(nuxt, ['en-GB', 'it-IT']);
+    serveLocales(nuxt, wanted);
     await call('modules:done');
 
-    expect(await routed(nuxt)).toEqual(['en-GB']);
+    expect((await routed(nuxt)).sort()).toEqual([...wanted].sort());
+    expect(servedLocaleCodes(nuxt).sort()).toEqual([...wanted].sort());
+    expect(
+      options.i18n.locales.map((entry) => (entry as Entry).code).sort()
+    ).toEqual([...wanted].sort());
+  });
+
+  it('fails where onlyLocales leaves out a language the list names', () => {
+    const { nuxt } = build([limited(['en-GB']), core()], {
+      detectBrowserLanguage: { fallbackLocale: 'it-IT' }
+    });
+    expect(() => serveLocales(nuxt, ['en-GB', 'it-IT'])).toThrow(
+      /onlyLocales leaves out it-IT/
+    );
   });
 
   it('fails on a code nobody ships or declares', async () => {

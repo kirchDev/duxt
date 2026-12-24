@@ -20,22 +20,21 @@ type LocaleEntry =
 
 interface LocaleHolder {
   locales?: LocaleEntry[];
+  bundle?: { onlyLocales?: string | string[] };
 }
 
 const codeOf = (entry: LocaleEntry) =>
   typeof entry === 'string' ? entry : entry.code;
 
 /**
- * Every place a layer declares i18n locales, strongest first.
+ * Every place a layer configures i18n, strongest first.
  *
  * PER LAYER, not the merged config: @nuxtjs/i18n collects `i18n.locales` from
  * every layer itself, and accepts them as inline module options too. Rewriting
  * `nuxt.options.i18n` alone changes a copy it never reads.
  */
-function localeHolders(
-  nuxt: Nuxt
-): { layer: { cwd?: string }; holder: LocaleHolder }[] {
-  return nuxt.options._layers.flatMap((layer) => {
+function i18nHolders(nuxt: Nuxt): LocaleHolder[][] {
+  return nuxt.options._layers.map((layer) => {
     const config = layer.config as {
       i18n?: LocaleHolder;
       modules?: unknown[];
@@ -45,17 +44,44 @@ function localeHolders(
         Array.isArray(entry) && entry[0] === '@nuxtjs/i18n'
     )?.[1];
 
-    return [config.i18n, inline]
-      .filter((holder): holder is LocaleHolder => Boolean(holder?.locales))
-      .map((holder) => ({ layer, holder }));
+    return [config.i18n, inline].filter((holder): holder is LocaleHolder =>
+      Boolean(holder)
+    );
   });
+}
+
+/** The holders that declare locales. */
+const localeHolders = (nuxt: Nuxt) =>
+  i18nHolders(nuxt)
+    .flat()
+    .filter((holder) => Boolean(holder.locales));
+
+/**
+ * The codes `i18n.bundle.onlyLocales` keeps, or nothing where it keeps all.
+ *
+ * As i18n reads it: the strongest layer that sets it decides alone, a layer's
+ * config and its inline options are one list, and an empty list is no list.
+ */
+function onlyLocales(nuxt: Nuxt): string[] | undefined {
+  const set = i18nHolders(nuxt)
+    .map((holders) => {
+      const [first, second] = holders
+        .map(({ bundle }) => bundle?.onlyLocales)
+        .filter((codes) => codes != null);
+      return Array.isArray(first) && Array.isArray(second)
+        ? [...first, ...second]
+        : first;
+    })
+    .find((codes) => codes != null);
+  const codes = [set ?? []].flat();
+  return codes.length ? codes : undefined;
 }
 
 /** The codes the site serves, as `@nuxtjs/i18n` will collect them. */
 export function servedLocaleCodes(nuxt: Nuxt): string[] {
   return [
     ...new Set(
-      localeHolders(nuxt).flatMap(({ holder }) => holder.locales!.map(codeOf))
+      localeHolders(nuxt).flatMap(({ locales }) => locales!.map(codeOf))
     )
   ];
 }
@@ -118,8 +144,9 @@ async function registeredLocales(
  * Settle which languages the site serves, before @nuxtjs/i18n reads them.
  *
  * WITHOUT `duxt.locales` nothing is added: the site serves the layer's seven
- * and whatever it, a module, or a layer that is not duxt's, declares itself. A
- * non-empty list serves exactly what it names.
+ * and whatever it, a module, or a layer that is not duxt's, declares itself,
+ * less what `i18n.bundle.onlyLocales` leaves out. A non-empty list serves
+ * exactly what it names, and an `onlyLocales` that contradicts it fails.
  *
  * The strings of an opt-in locale come from this function alone. A companion
  * layer declares the seven like it always did, so installing a new companion
@@ -140,6 +167,12 @@ export function serveLocales(nuxt: Nuxt, wanted: string[] | undefined): void {
   if (!holders.length) return;
 
   const chosen = wanted?.length ? wanted : undefined;
+  const only = onlyLocales(nuxt);
+  checkOnly(chosen, only);
+  // Every later module reads the declarations, and none of them knows the
+  // option: what i18n would drop at the end is dropped here at the start.
+  const kept = chosen ?? only;
+  const serves = (code: string) => !kept || kept.includes(code);
   const packages = nuxt.options._layers
     .filter((layer) => isDuxtPackage(packageName(layer.cwd)))
     .map((layer) => join(layer.cwd, 'i18n/locales'));
@@ -151,7 +184,7 @@ export function serveLocales(nuxt: Nuxt, wanted: string[] | undefined): void {
   const write = (metadata: Exclude<LocaleEntry, string>) => {
     // i18n refuses an entry without files. Its files are registered below.
     const entry = { ...metadata, files: [] };
-    const last = holders.at(-1)!.holder;
+    const last = holders.at(-1)!;
     const entries = [entry];
     last.locales!.push(entry);
     if (merged?.locales && merged !== last) {
@@ -168,7 +201,7 @@ export function serveLocales(nuxt: Nuxt, wanted: string[] | undefined): void {
       if (chosen) {
         // i18n keeps the FIRST declaration's `language` even when it has none.
         const first = holders
-          .flatMap(({ holder }) => holder.locales!)
+          .flatMap(({ locales }) => locales!)
           .find((entry) => codeOf(entry) === locale.code);
         if (typeof first === 'object') first.language ??= locale.language;
       }
@@ -184,18 +217,25 @@ export function serveLocales(nuxt: Nuxt, wanted: string[] | undefined): void {
     return active.map(({ code }) => code);
   };
 
-  const active = activate(chosen ?? declared);
+  const active = activate(chosen ?? declared.filter(serves));
 
-  if (chosen) {
-    const keep = (entry: LocaleEntry) => chosen.includes(codeOf(entry));
-    for (const { holder } of holders)
-      holder.locales = holder.locales!.filter(keep);
+  if (kept) {
+    const keep = (entry: LocaleEntry) => serves(codeOf(entry));
+    for (const holder of holders) holder.locales = holder.locales!.filter(keep);
     // Redirects, the sitemap and the devtools read the merged copy.
     if (merged?.locales) merged.locales = merged.locales.filter(keep);
-    onlyServe(nuxt, chosen);
-    checkFallbacks(nuxt, chosen, chosen);
   }
-  serveFlags(nuxt, active, chosen);
+  const check = (served: string[]) =>
+    checkFallbacks(
+      nuxt,
+      served,
+      chosen ? 'chosen' : only ? 'only' : 'declared'
+    );
+  if (chosen) {
+    onlyServe(nuxt, chosen);
+    check(chosen);
+  }
+  serveFlags(nuxt, active, kept);
 
   nuxt.hook('modules:done', async () => {
     const registered = await registeredLocales(nuxt);
@@ -203,15 +243,17 @@ export function serveLocales(nuxt: Nuxt, wanted: string[] | undefined): void {
     if (chosen) checkKnown(chosen, [...declared, ...codes]);
 
     const late = activate(
-      chosen ? [] : codes.filter((code) => !declared.includes(code))
+      chosen
+        ? []
+        : codes.filter((code) => serves(code) && !declared.includes(code))
     );
     for (const [code, metadata] of registered) {
-      if (chosen && !chosen.includes(code)) continue;
+      if (!serves(code)) continue;
       const entries = own.get(code);
       if (entries) for (const entry of entries) Object.assign(entry, metadata);
       else if (!declared.includes(code)) write(metadata);
     }
-    if (!chosen) checkFallbacks(nuxt, undefined, servedLocaleCodes(nuxt));
+    check(servedLocaleCodes(nuxt));
 
     // @nuxt/icon has read its list by now. This hook is its late way in.
     const flags = late
@@ -241,34 +283,27 @@ export function serveLocales(nuxt: Nuxt, wanted: string[] | undefined): void {
  * Keep i18n itself to the list.
  *
  * Filtering the declarations cannot reach a module: it hands its locales to
- * i18n directly. `bundle.onlyLocales` is applied after they are merged. A site
- * that set it already keeps its narrower choice.
+ * i18n directly. `bundle.onlyLocales` is applied after they are merged. Set in
+ * every place it can stand, because i18n reads the first one it finds.
  */
 function onlyServe(nuxt: Nuxt, chosen: string[]): void {
-  type Holder = { bundle?: { onlyLocales?: string | string[] } };
-  const holders = nuxt.options._layers.flatMap((layer) => {
-    const { i18n, modules } = layer.config as {
-      i18n?: Holder;
-      modules?: unknown[];
-    };
-    const inline = modules?.find(
-      (entry): entry is [string, Holder] =>
-        Array.isArray(entry) && entry[0] === '@nuxtjs/i18n'
-    )?.[1];
-    return [i18n, inline].filter((holder) => Boolean(holder)) as Holder[];
-  });
-  const set = holders
-    .map(({ bundle }) => bundle?.onlyLocales)
-    .find((codes) => codes != null);
-  const kept = [set ?? []].flat().filter((code) => chosen.includes(code));
+  for (const holder of i18nHolders(nuxt).flat())
+    holder.bundle = { ...holder.bundle, onlyLocales: chosen };
+}
 
-  // In every place it can stand: i18n reads the first one it finds, and takes
-  // an empty list for no list.
-  for (const holder of holders)
-    holder.bundle = {
-      ...holder.bundle,
-      onlyLocales: kept.length ? kept : chosen
-    };
+/** A language one list names and the other leaves out has no right answer. */
+function checkOnly(
+  chosen: string[] | undefined,
+  only: string[] | undefined
+): void {
+  const missing = only && chosen?.filter((code) => !only.includes(code));
+  if (!missing?.length) return;
+
+  throw new Error(
+    `duxt: i18n.bundle.onlyLocales leaves out ${missing.join(', ')}, which ` +
+      'app.config duxt.locales names. Remove onlyLocales, or name the same ' +
+      'locales in both.'
+  );
 }
 
 /** Every named code is one duxt ships, or one the site or a module declares. */
@@ -298,7 +333,7 @@ function checkKnown(chosen: string[], declared: string[]): void {
 function serveFlags(
   nuxt: Nuxt,
   added: string[],
-  chosen: string[] | undefined
+  kept: string[] | undefined
 ): void {
   type Icons = { clientBundle?: { icons?: string[] } } | undefined;
   const lists = new Set(
@@ -309,7 +344,7 @@ function serveFlags(
       (nuxt.options as { icon?: Icons }).icon
     ].filter((icon) => Boolean(icon?.clientBundle?.icons))
   );
-  const keep = new Set(chosen?.map(flagIcon));
+  const keep = new Set(kept?.map(flagIcon));
   const flags = added
     .map(flagIcon)
     .filter((icon): icon is string => Boolean(icon));
@@ -319,7 +354,7 @@ function serveFlags(
     bundle.icons = [
       ...new Set([
         ...bundle.icons!.filter(
-          (name) => !chosen || !name.startsWith('flag:') || keep.has(name)
+          (name) => !kept || !name.startsWith('flag:') || keep.has(name)
         ),
         ...flags
       ])
@@ -336,39 +371,57 @@ function serveFlags(
  * `en-GB` there. Narrow `duxt.locales` to exclude it and the site stops serving
  * that language while still redirecting root visitors to it — nothing throws,
  * and the page is empty.
+ *
+ * `runtimeConfig.public.i18n` can name both as well, and i18n lays it OVER its
+ * options. The routes are still built from the option, so an overridden default
+ * has to be served too.
  */
 function checkFallbacks(
   nuxt: Nuxt,
-  chosen: string[] | undefined,
-  served: string[]
+  served: string[],
+  by: 'chosen' | 'only' | 'declared'
 ): void {
-  const i18n = nuxt.options.i18n as
-    | {
-        defaultLocale?: string;
-        detectBrowserLanguage?: false | { fallbackLocale?: string };
-      }
-    | undefined;
-  const list = chosen
-    ? `app.config duxt.locales does not list (${served.join(', ')})`
-    : `the site does not serve (${served.join(', ')})`;
-  const widen = chosen
-    ? 'or widen duxt.locales'
-    : 'or add it to duxt.locales or i18n.locales';
+  type Fallbacks = {
+    defaultLocale?: string;
+    detectBrowserLanguage?: false | { fallbackLocale?: string | null };
+  };
+  const i18n = nuxt.options.i18n as Fallbacks | undefined;
+  const runtime = (
+    nuxt.options.runtimeConfig as { public?: { i18n?: Fallbacks } } | undefined
+  )?.public?.i18n;
+  const list =
+    by === 'chosen'
+      ? `app.config duxt.locales does not list (${served.join(', ')})`
+      : `the site does not serve (${served.join(', ')})`;
+  const widen = {
+    chosen: 'or widen duxt.locales',
+    only: 'or add it to i18n.bundle.onlyLocales',
+    declared: 'or add it to duxt.locales or i18n.locales'
+  }[by];
 
-  const defaultLocale = i18n?.defaultLocale;
-  if (defaultLocale && !served.includes(defaultLocale)) {
-    throw new Error(
-      `duxt: i18n.defaultLocale is "${defaultLocale}", which ${list}. ` +
-        `Set i18n.defaultLocale to one of them, ${widen}.`
-    );
-  }
+  for (const [key, defaultLocale] of [
+    ['i18n.defaultLocale', i18n?.defaultLocale],
+    ['runtimeConfig.public.i18n.defaultLocale', runtime?.defaultLocale]
+  ] as const)
+    if (defaultLocale && !served.includes(defaultLocale))
+      throw new Error(
+        `duxt: ${key} is "${defaultLocale}", which ${list}. ` +
+          `Set it to one of them, ${widen}.`
+      );
 
-  const detect = i18n?.detectBrowserLanguage;
-  const browserFallback = detect ? detect.fallbackLocale : undefined;
-  if (browserFallback && !served.includes(browserFallback)) {
+  const detect = runtime?.detectBrowserLanguage ?? i18n?.detectBrowserLanguage;
+  if (!detect) return;
+  const overridden = runtime?.detectBrowserLanguage
+    ? runtime.detectBrowserLanguage.fallbackLocale
+    : undefined;
+  const browserFallback =
+    overridden ??
+    (i18n?.detectBrowserLanguage
+      ? i18n.detectBrowserLanguage.fallbackLocale
+      : undefined);
+  if (browserFallback && !served.includes(browserFallback))
     throw new Error(
-      `duxt: i18n.detectBrowserLanguage.fallbackLocale is "${browserFallback}", ` +
-        `which ${list}. Set it to one of them, ${widen}.`
+      `duxt: ${overridden == null ? '' : 'runtimeConfig.public.'}i18n.detectBrowserLanguage.fallbackLocale ` +
+        `is "${browserFallback}", which ${list}. Set it to one of them, ${widen}.`
     );
-  }
 }
