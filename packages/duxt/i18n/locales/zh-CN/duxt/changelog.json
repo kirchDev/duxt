@@ -6,7 +6,7 @@
       "latest": "最新",
       "changes": "更改",
       "contributors": "贡献者",
-      "last": "上一个发行版",
+      "last": "最近发布",
       "more": "以及另外 {count} 个",
       "none": "没有面向用户的更改",
       "kind": "更改类型",

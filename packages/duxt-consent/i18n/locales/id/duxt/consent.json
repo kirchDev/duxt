@@ -26,7 +26,7 @@
       "necessary": {
         "title": "Mutlak diperlukan",
         "active": "Selalu aktif",
-        "details": "Situs ini mengingat pilihan persetujuan, mode warna, bahasa, keadaan bilah sisi, tab contoh kode, halaman yang baru dikunjungi, dan pengumuman yang sudah dibaca di peramban ini. Secara default, pilihan persetujuan Anda berlaku selama satu tahun. Beberapa preferensi menggunakan cookie pihak pertama agar situs dapat menerapkannya saat memuat halaman. Data ini hanya digunakan oleh situs ini."
+        "details": "Situs ini mengingat pilihan persetujuan, mode warna, bahasa, keadaan bilah samping, tab contoh kode, halaman yang baru dikunjungi, dan pengumuman yang sudah dibaca di peramban ini. Secara default, pilihan persetujuan Anda berlaku selama satu tahun. Beberapa preferensi menggunakan cookie pihak pertama agar situs dapat menerapkannya saat memuat halaman. Data ini hanya digunakan oleh situs ini."
       },
       "retention": "{kind} ({duration})",
       "noStorage": "Tidak ada yang dinyatakan"

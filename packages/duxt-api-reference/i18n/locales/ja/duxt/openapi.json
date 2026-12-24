@@ -45,9 +45,9 @@
       "constraints": {
         "minimum": "最小",
         "maximum": "最大",
-        "exclusiveMinimum": "より大きい",
-        "exclusiveMaximum": "より小さい",
-        "multipleOf": "の倍数",
+        "exclusiveMinimum": "次の値より大きい",
+        "exclusiveMaximum": "次の値より小さい",
+        "multipleOf": "次の値の倍数",
         "minLength": "最小文字数",
         "maxLength": "最大文字数",
         "pattern": "パターン",

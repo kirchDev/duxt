@@ -2,7 +2,7 @@
   "duxt": {
     "openapi": {
       "required": "Påkrævet",
-      "deprecated": "Forældet",
+      "deprecated": "Udfaset",
       "readOnly": "Skrivebeskyttet",
       "writeOnly": "Kun skrivning",
       "externalRef": "Defineret i en anden fil, som dette build ikke læser:",

@@ -278,6 +278,111 @@ describe('no English is left in a catalogue', () => {
   });
 });
 
+/** What a locale shows of one package: its base, with its own words on top. */
+function shownIn(pkg: string, code: string): Map<string, string> {
+  const { tags } = interfaceLocales.find((locale) => locale.code === code)!;
+  return new Map(
+    tags.flatMap((tag) =>
+      files(pkg, tag).flatMap((file) => [...keys(pkg, tag, file)])
+    )
+  );
+}
+
+describe('Swiss German', () => {
+  /*
+   * Read as shown, not as written in `de-CH`: the string that is wrong is the
+   * one nobody put there, a new `ß` in `de` that the variant inherits.
+   */
+  it.each(packages)('%s shows no ß and no German quotation marks', (pkg) => {
+    const shown = shownIn(pkg, 'de-CH');
+    expect(shown.size).toBeGreaterThanOrEqual(shownIn(pkg, 'de-DE').size);
+    expect([...shown].filter(([, value]) => /[ßẞ„“]/.test(value))).toEqual([]);
+  });
+});
+
+/**
+ * Every message with a number in it, which no language may have to inflect: a
+ * message has one form, and Russian wants three. A new one costs a line here
+ * and a look at what it says for 1, 2, 5 and 21 in each language.
+ */
+const COUNTED = [
+  'duxt.changelog.more',
+  'duxt.openapi.fields',
+  'duxt.wiki.backlinksMore',
+  'duxt.wiki.linkers'
+];
+
+describe('a count reads right for every number', () => {
+  it('knows the messages that carry one', () => {
+    const counted = packages.flatMap((pkg) =>
+      [...shownIn(pkg, 'en-GB')]
+        .filter(([, value]) => value.includes('{count}'))
+        .map(([key]) => key)
+    );
+    expect(counted.sort()).toEqual(COUNTED);
+  });
+
+  it('puts no word behind it that would have to agree', () => {
+    const bent = whole.flatMap((lang) => {
+      const forms = new Intl.PluralRules(lang).resolvedOptions();
+      const inflected = forms.pluralCategories.includes('few')
+        ? /\{count\}[^\p{L}]*\p{L}/u
+        : // Hindi's plural before a postposition, wrong after 1.
+          lang === 'hi'
+          ? /\{count\}\s+\S*ों/u
+          : undefined;
+      return packages.flatMap((pkg) =>
+        files(pkg, lang).flatMap((file) =>
+          [...keys(pkg, lang, file)]
+            .filter(([, value]) => inflected?.test(value))
+            .map(([key, value]) => `${lang} ${key}: ${value}`)
+        )
+      );
+    });
+    // "Others" in the feminine singular, as Arabic counts things.
+    expect(bent.sort()).toEqual([
+      'ar duxt.changelog.more: و{count} أخرى',
+      'ar duxt.wiki.backlinksMore: {count} أخرى'
+    ]);
+  });
+
+  it('is never chosen from a singular and a plural alone', () => {
+    const singular = packages.flatMap((pkg) => {
+      const known = shownIn(pkg, 'en-GB');
+      return [...known.keys()].filter(
+        (key) =>
+          /\.singular[A-Z]\w*$/.test(key) &&
+          !known.has(key.replace(/singular(?=[A-Z]\w*$)/, 'few'))
+      );
+    });
+    expect(singular).toEqual([]);
+
+    const either = /\b1\s*\?\s*(?:text\b|\$?t\(|['"`]duxt\.)/;
+    expect(either.test('count === 1 ? text.singularHero : text.hero')).toBe(
+      true
+    );
+    expect(
+      [...sources('.vue'), ...sources('.ts')].filter((path) =>
+        either.test(readFileSync(`${packagesDir}/${path}`, 'utf8'))
+      )
+    ).toEqual([]);
+  });
+});
+
+describe('Japanese', () => {
+  // The schema prints the label and then the value, "最小 5". A comparison ends
+  // in its particle, so the label has to point at what follows it.
+  it('starts no constraint with a particle that belongs to its value', () => {
+    const labels = [...shownIn('duxt-api-reference', 'ja-JP')].filter(([key]) =>
+      key.startsWith('duxt.openapi.constraints.')
+    );
+    expect(labels).not.toEqual([]);
+    expect(
+      labels.filter(([, value]) => /^(?:より|の|以|未満)/.test(value))
+    ).toEqual([]);
+  });
+});
+
 /** Every file below a package's `app/`, as a path from `packages/`. */
 function sources(extension: string): string[] {
   return readdirSync(packagesDir)

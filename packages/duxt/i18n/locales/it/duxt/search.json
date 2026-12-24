@@ -3,7 +3,7 @@
     "search": {
       "label": "Cerca",
       "placeholder": "Cerca nella documentazione…",
-      "recent": "Visti di recente",
+      "recent": "Viste di recente",
       "sections": "Sezioni",
       "empty": "Nessun risultato per «{query}».",
       "approximate": "Nessuna corrispondenza esatta per «{query}»: ecco i risultati più vicini.",

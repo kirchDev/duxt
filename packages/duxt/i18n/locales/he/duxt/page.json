@@ -38,7 +38,7 @@
         "chatgpt": "פתיחה ב-ChatGPT",
         "claude": "פתיחה ב-Claude",
         "perplexity": "פתיחה ב-Perplexity",
-        "prompt": "לקרוא את {url} כדי שאפשר יהיה לשאול שאלות על התוכן."
+        "prompt": "קרא את {url} כדי שאוכל לשאול אותך שאלות על התוכן."
       },
       "view": "הצגת המקור",
       "untranslated": {
