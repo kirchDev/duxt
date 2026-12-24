@@ -10,6 +10,10 @@ import { ELSEWHERE, SURFACES } from '../scripts/locale-surfaces.ts';
  * each time in one no check had asked. A new reader therefore has to be entered
  * in `SURFACES`, which `check:locales` requests on a build, or in `ELSEWHERE`
  * with the check that covers it.
+ *
+ * It finds direct calls by name. A query under another name, or a new caller of
+ * a composable that reads for it (`useDuxtNavigation`, `useWikiPages`), gets
+ * past it.
  */
 const packages = fileURLToPath(new URL('../../../packages', import.meta.url));
 const READS =
@@ -45,7 +49,7 @@ it('finds the readers it is looking for', () => {
   expect(readers).toContain('duxt/app/components/DuxtContentPage.vue');
 });
 
-it('has every file that reads content in the table', () => {
+it('has every file that calls a reader by name in the table', () => {
   expect(readers.filter((file) => !listed.has(file))).toEqual([]);
 });
 

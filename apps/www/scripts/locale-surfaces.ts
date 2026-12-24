@@ -4,7 +4,10 @@
  * The rule is one: a surface shows the version of a page its reader gets when
  * they open it. It was broken in one surface after another, so this file holds
  * all of them in one table, and `apps/www/tests/locale-surfaces.test.ts` fails
- * for a file that reads content and is in no row.
+ * for a file that reads content by name and is in no row.
+ *
+ * What is compared is the text about a page. The order of a list, and where an
+ * entry of the sidebar or of a search leads, are not.
  *
  * `check-locales.ts` runs `checkSurfaces` against each built copy of
  * `apps/fixtures/chinese-translated`. Every version of a page there says in its
@@ -158,7 +161,7 @@ export const SURFACES = {
     parts: ['title', 'body'],
     shows: { ...DOCUMENT, redirected: 'redirect' }
   },
-  'sidebar and page order': {
+  sidebar: {
     files: ['duxt/app/composables/useDuxtNavigation.ts'],
     parts: ['title'],
     otherScriptOnly: true,
@@ -314,7 +317,8 @@ export interface SurfaceSite {
   reader: string;
   /** The fallback `i18n/i18n.config.ts` configures. */
   fallback: 'en-GB' | 'de-DE';
-  open: (width: number) => Promise<Page>;
+  /** A page, in the browser of somebody who reads `locale` where that is given. */
+  open: (width: number, locale?: string) => Promise<Page>;
   fail: (message: string) => void;
 }
 
@@ -334,6 +338,9 @@ function readers(site: SurfaceSite): Record<string, Version[]> {
       : ['german', 'original']
   };
 }
+
+const titleOf = ({ name }: PageCase, version: Version) =>
+  name === 'alone' ? 'Only written once' : `${WORDS[version]} ${name}`;
 
 /** The text of a page or a list, as one surface gives it to one reader. */
 interface Answer {
@@ -412,8 +419,6 @@ export async function checkSurfaces(site: SurfaceSite): Promise<number> {
       const lead = locale === site.original ? '' : `/${locale}`;
       const prefix = lead || '/';
       const own = (word: string) => new RegExp(`\\b${word}\\b`);
-      const titleOf = ({ name }: PageCase, version: Version) =>
-        name === 'alone' ? 'Only written once' : `${WORDS[version]} ${name}`;
       const titles = (page: PageCase) =>
         (Object.keys(WORDS) as Version[]).map((version) =>
           titleOf(page, version)
@@ -503,7 +508,7 @@ export async function checkSurfaces(site: SurfaceSite): Promise<number> {
             const text = await page.locator('main').first().innerText();
             return /^\s*404\b/.test(text) ? {} : { text };
           },
-          'sidebar and page order': (entry) => rowFor(sidebar, entry),
+          sidebar: (entry) => rowFor(sidebar, entry),
           'search dialog': (entry) => rowFor(exact, entry),
           'search dialog, approximate': (entry) => rowFor(approximate, entry),
           'Markdown address': async (_, route) => {
@@ -660,6 +665,152 @@ export async function checkSurfaces(site: SurfaceSite): Promise<number> {
       } catch (error) {
         fail(
           `The surfaces for ${locale} (${site.fallback}) did not answer: ${String(error).split('\n').slice(0, 2).join(' ')}`
+        );
+      } finally {
+        await page.close();
+      }
+    })
+  );
+  return checked;
+}
+
+/**
+ * The Markdown a page hands out: what Copy Page puts on the clipboard, and the
+ * addresses of "View as Markdown", of the assistants and of the alternate in
+ * the head. Each has to answer with the version on the screen.
+ *
+ * With `no_prefix` the address of a page is the same for every reader, so the
+ * browser's language decides what is on the screen and only the address of the
+ * Markdown can say who asked. `files` is a static export, which has no server
+ * to ask the MCP tools of.
+ */
+export async function checkHandouts(
+  site: SurfaceSite,
+  strategy: 'prefix_except_default' | 'no_prefix',
+  files = false
+): Promise<number> {
+  const { origin, fail } = site;
+  const cases = (Object.values(CASES) as PageCase[]).filter(
+    // An overview has no text of its own to hand out.
+    ({ overview }) => !overview
+  );
+  let checked = 0;
+
+  await Promise.all(
+    Object.entries(readers(site)).map(async ([locale, order]) => {
+      const lead = locale === site.original ? '' : `/${locale}`;
+      const about = `(${strategy}${files ? ', static' : ''}; written in ${site.original}, read in ${locale})`;
+      const page = await site.open(1280, locale);
+      try {
+        await page.addInitScript(() => {
+          const seen = window as { duxtCopied?: string; duxtOpened?: string };
+          Object.defineProperty(navigator, 'clipboard', {
+            value: {
+              writeText: async (text: string) => void (seen.duxtCopied = text)
+            }
+          });
+          window.open = (url) => {
+            seen.duxtOpened = String(url);
+            return null;
+          };
+        });
+        for (const entry of cases) {
+          const version = order.find((candidate) =>
+            entry.has.includes(candidate)
+          );
+          // An export has no page where the site's own language has none.
+          if (!version || (files && !entry.has.includes('original'))) continue;
+          const route = (strategy === 'no_prefix' ? '' : lead) + entry.path;
+          const where = `${route} ${about}`;
+          const words = `${WORDS[version]} body`;
+          const expected = `${lead}${entry.path}.md`;
+          await page.goto(origin + route);
+          await hydrated(page);
+          // Nobody could tell the build who reads its files; the switcher does.
+          if (files)
+            await page.evaluate(async (to) => {
+              const { useNuxtApp } = window as unknown as {
+                useNuxtApp: () => {
+                  $i18n: { setLocale: (to: string) => Promise<void> };
+                };
+              };
+              await useNuxtApp().$i18n.setLocale(to);
+            }, locale);
+          await page
+            .locator('article', { hasText: words })
+            .first()
+            .waitFor({ timeout: 10_000 });
+
+          const control = page.locator('[data-duxt-copy-page]').first();
+          await control.locator('button:not([aria-haspopup])').click();
+          const copied = await page.waitForFunction(
+            () => (window as { duxtCopied?: string }).duxtCopied,
+            undefined,
+            { timeout: 10_000 }
+          );
+          await control.locator('button[aria-haspopup]').click();
+          const menu = page.getByRole('menu');
+          const view = await menu.locator('a').first().getAttribute('href');
+          await menu.getByRole('group').getByRole('menuitem').first().click();
+          const opened = await page.evaluate(
+            () => (window as { duxtOpened?: string }).duxtOpened ?? ''
+          );
+          const alternate = await page
+            .locator('head link[rel="alternate"][type="text/markdown"]')
+            .getAttribute('href');
+
+          checked += 4;
+          const text = String(await copied.jsonValue());
+          if (!text.includes(words))
+            fail(`Copy Page on ${where} copies "${text.slice(0, 80)}"`);
+          if (!decodeURIComponent(opened).includes(`${origin}${expected}`))
+            fail(`An assistant opened on ${where} is sent ${opened}`);
+          for (const [name, href] of [
+            ['View as Markdown', view],
+            ['The alternate', alternate]
+          ]) {
+            if (href !== expected)
+              fail(`${name} on ${where} leads to ${href}, not ${expected}`);
+            const answer = await (await fetch(origin + href)).text();
+            if (!answer.includes(words))
+              fail(`${name} on ${where} answers "${answer.slice(0, 80)}"`);
+          }
+        }
+
+        if (files) return;
+        // What a listing calls a page is what reading its address returns.
+        const call = await mcp(origin);
+        const versions = (await call('list_versions', {})).text;
+        const prefix =
+          new RegExp(`${locale} → ([^,\\s]+)`).exec(versions)?.[1] ?? lead;
+        for (const [tool, args] of [
+          ['list_pages', { prefix, limit: 100 }],
+          ['search_docs', { prefix, query: 'body', limit: 100 }]
+        ] as const) {
+          const { text } = await call(tool, args);
+          const listed = [...text.matchAll(/^- (\S+) — ([^:\n]+)/gm)];
+          for (const entry of cases) {
+            const version = order.find((candidate) =>
+              entry.has.includes(candidate)
+            );
+            if (!version || (tool === 'search_docs' && entry.hidden)) continue;
+            const title = titleOf(entry, version);
+            if (!listed.some((line) => line[2] === title))
+              fail(`${tool} at ${prefix} does not list "${title}" ${about}`);
+          }
+          for (const [, path, title] of listed) {
+            checked++;
+            const answer = (await call('read_page', { path })).text;
+            for (const line of [`title: "${title}"`, `path: "${path}"`])
+              if (!answer.includes(line))
+                fail(
+                  `${tool} at ${prefix} lists "${title}" as ${path}, which read_page answers without ${line} ${about}`
+                );
+          }
+        }
+      } catch (error) {
+        fail(
+          `The Markdown handed out ${about} could not be read: ${String(error).split('\n').slice(0, 2).join(' ')}`
         );
       } finally {
         await page.close();
