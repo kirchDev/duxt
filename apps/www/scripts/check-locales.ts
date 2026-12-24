@@ -39,13 +39,12 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
-  statSync,
   symlinkSync,
   writeFileSync
 } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { availableParallelism, tmpdir } from 'node:os';
-import { dirname, join, relative } from 'node:path';
+import { dirname, join, posix, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   browserPath,
@@ -57,6 +56,7 @@ import {
 import {
   checkHandouts,
   checkSurfaces,
+  withoutData,
   type SurfaceSite
 } from './locale-surfaces.ts';
 
@@ -222,14 +222,26 @@ async function serve(site: string): Promise<ChildProcess> {
   return child;
 }
 
-/** The files of a static export, as a host without a server answers them. */
+/**
+ * The files of a static export, as a host without a server answers them.
+ *
+ * An address is looked up among the files the build wrote and never becomes a
+ * path itself.
+ */
 async function serveFiles(site: string): Promise<Server> {
   const root = join(site, '.output/public');
-  const isFile = (path: string) =>
-    statSync(path, { throwIfNoEntry: false })?.isFile();
+  const written = new Map(
+    readdirSync(root, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => {
+        const file = join(entry.parentPath, entry.name);
+        return [`/${relative(root, file).replaceAll('\\', '/')}`, file];
+      })
+  );
   const files = createServer((request, response) => {
-    const path = join(root, decodeURIComponent(request.url!.split('?')[0]!));
-    const file = [path, join(path, 'index.html')].find(isFile);
+    const address = decodeURIComponent(request.url!.split('?')[0]!);
+    const file =
+      written.get(address) ?? written.get(posix.join(address, 'index.html'));
     const type = {
       html: 'text/html; charset=utf-8',
       js: 'text/javascript',
@@ -323,8 +335,7 @@ async function checkRouting() {
 }
 
 /** The text of a page as delivered, without its data. */
-const shown = (body: string) =>
-  body.replace(/<(script|style)\b[\s\S]*?<\/\1>/g, '');
+const shown = (body: string) => withoutData(body).documentElement.outerHTML;
 
 /** A module's own words win over duxt's, and duxt fills what it left out. */
 async function checkModuleLocales(open: (width: number) => Promise<Page>) {
@@ -701,11 +712,9 @@ async function checkErrors() {
       const response = await fetch(origin + locale + path, {
         headers: { accept: 'text/html' }
       });
-      const body = shown(await response.text());
-      const title = /<h1[^>]*>([\s\S]*?)<\/h1>/
-        .exec(body)?.[1]
-        ?.replace(/<[^>]*>/g, '')
-        .trim();
+      const title = withoutData(await response.text())
+        .querySelector('h1')
+        ?.textContent.trim();
       if (response.status !== 404)
         fail(`${locale}${path} answered ${response.status}, not 404`);
       if (title !== heading)

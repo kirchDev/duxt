@@ -13,6 +13,7 @@
  * `apps/fixtures/chinese-translated`. Every version of a page there says in its
  * title, its description and its body which one it is.
  */
+import { JSDOM } from 'jsdom';
 import { hydrated, type Page } from './browser.ts';
 
 const WORDS = {
@@ -350,11 +351,21 @@ interface Answer {
   target?: string;
 }
 
-const plain = (html: string) =>
-  html
-    .replace(/<(script|style)\b[\s\S]*?<\/\1>/g, '')
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/\s+/g, ' ');
+/** A page as delivered, without its data. */
+export function withoutData(html: string): Document {
+  const { document } = new JSDOM(html).window;
+  for (const data of document.querySelectorAll('script, style')) data.remove();
+  return document;
+}
+
+/** The text of a page, each piece set apart from the next. */
+function plain(html: string): string {
+  const document = withoutData(html);
+  const texts = document.createTreeWalker(document, 4 /* SHOW_TEXT */);
+  const pieces: string[] = [];
+  while (texts.nextNode()) pieces.push(texts.currentNode.nodeValue ?? '');
+  return pieces.join(' ').replace(/\s+/g, ' ');
+}
 
 async function mcp(origin: string) {
   const headers: Record<string, string> = {
