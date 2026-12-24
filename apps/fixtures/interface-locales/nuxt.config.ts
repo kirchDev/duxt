@@ -39,6 +39,14 @@ export default defineNuxtConfig({
   // Its `node_modules` is a link to the website's, and Nuxt would otherwise
   // write the build into that directory's cache.
   buildDir: '.nuxt',
+  // One language's cards at build time: the prerenderer reaches fonts by another
+  // way than the server, which draws the other languages' on request.
+  nitro: {
+    prerender: {
+      crawlLinks: false,
+      routes: ['/ar/docs/card-one', '/ar/docs/card-two']
+    }
+  },
   compatibilityDate: '2026-09-02',
   site: { url: origin },
   i18n: { baseUrl: origin },

@@ -8,6 +8,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Nuxt } from '@nuxt/schema';
+import type { NitroConfig } from 'nitropack/types';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   duxtOgDirection,
@@ -94,21 +95,32 @@ describe('setupCardFonts', () => {
     roots.push(rootDir);
     const assets: { dir: string }[] = [];
     const css: string[] = [];
+    const prerender: NitroConfig = {};
+    const nitro = {
+      publicAssets: assets,
+      hooks: {
+        hook: (_name: string, run: (config: NitroConfig) => void) =>
+          run(prerender)
+      }
+    };
     setupCardFonts({
       options: {
         rootDir,
         css,
         i18n: { locales: locales.map((code) => ({ code })) }
       },
-      hook: (_name: string, run: (nitro: unknown) => void) =>
-        run({ publicAssets: assets })
+      hook: (_name: string, run: (nitro: unknown) => void) => run(nitro)
     } as unknown as Nuxt);
 
-    return { assets, css };
+    return { assets, css, prerender };
   }
 
   it('adds nothing to a site without such a locale', () => {
-    expect(run(['en-GB', 'de-DE'])).toEqual({ assets: [], css: [] });
+    expect(run(['en-GB', 'de-DE'])).toEqual({
+      assets: [],
+      css: [],
+      prerender: {}
+    });
   });
 
   /** A face whose URL serves nothing is a card full of empty boxes. */
@@ -124,5 +136,15 @@ describe('setupCardFonts', () => {
     for (const url of urls)
       expect(existsSync(join(assets[0]!.dir, url)), url).toBe(true);
     expect(readdirSync(join(assets[0]!.dir, '_duxt/fonts'))).toHaveLength(4);
+  });
+
+  /** It serves no public assets, so a prerendered card had empty boxes. */
+  it('gives the prerenderer a route to the same files', () => {
+    const { prerender } = run(['en-GB', 'ar']);
+
+    expect(prerender.handlers).toHaveLength(1);
+    expect(prerender.handlers![0]!.route).toBe('/_duxt/fonts/:file');
+    expect(existsSync(prerender.handlers![0]!.handler as string)).toBe(true);
+    expect(readdirSync(prerender.serverAssets![0]!.dir!)).toHaveLength(2);
   });
 });

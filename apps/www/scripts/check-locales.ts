@@ -20,6 +20,7 @@ import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
@@ -103,6 +104,9 @@ async function build(site: string) {
       env: {
         ...process.env,
         DUXT_LOCALES_FIXTURE_REPO: repo,
+        // The prerenderer loads the renderer's binary from the site, whose
+        // `node_modules` is the website's and does not hold it.
+        NODE_PATH: join(repo, 'packages/duxt/node_modules'),
         NUXT_TELEMETRY_DISABLED: '1'
       },
       stdio: ['ignore', 'pipe', 'pipe']
@@ -233,9 +237,15 @@ const card = async (route: string) => {
   return Buffer.from(await response.arrayBuffer()).toString('base64');
 };
 
-async function checkCards() {
+async function checkCards(site: string) {
   // Two titles of the same length: a font without their letters draws the same
-  // empty boxes for both.
+  // empty boxes for both. The Arabic pair is prerendered, the others are drawn
+  // on request.
+  for (const n of ['one', 'two'])
+    assert.ok(
+      existsSync(join(site, `.output/public/ar/docs/card-${n}/index.html`)),
+      `The fixture did not prerender the Arabic card-${n}`
+    );
   const pair = (locale: string) =>
     Promise.all(['one', 'two'].map((n) => card(`/${locale}/docs/card-${n}`)));
   const [arabic, hebrew, japanese] = await Promise.all(
@@ -411,7 +421,7 @@ try {
     const open = async (width: number) =>
       browser.newPage({ viewport: { width, height: 900 } });
     await checkRouting();
-    await checkCards();
+    await checkCards(site);
     await checkPages(open);
     await checkSearch(open);
   } finally {

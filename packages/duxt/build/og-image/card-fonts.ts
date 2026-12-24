@@ -48,7 +48,10 @@ export function cardFonts(codes: readonly string[]): CardFont[] {
  * other letter as an empty box. It takes further faces from the site's
  * stylesheets, so a site that serves one of these scripts gets a stylesheet
  * naming them and the files behind it as public assets, which is where the
- * renderer finds them in development, in a prerender and on Workers alike.
+ * renderer finds them in development and on a deployed site.
+ *
+ * The prerenderer is a Nitro of its own that serves no public assets, and the
+ * renderer falls back to asking it for the file. It gets a route for that.
  *
  * A site without such a locale gets neither. Other scripts are the site's to
  * bring, in the same way: `docs/03.sources/3.languages.md`.
@@ -81,5 +84,22 @@ export function setupCardFonts(nuxt: Nuxt) {
 
   nuxt.hook('nitro:config', (nitro) => {
     (nitro.publicAssets ??= []).push({ dir: directory, maxAge: 0 });
+  });
+  nuxt.hook('nitro:init', (nitro) => {
+    nitro.hooks.hook('prerender:config', (config) => {
+      config.serverAssets = [
+        ...(config.serverAssets ?? []),
+        { baseName: 'duxt-card-fonts', dir: target }
+      ];
+      config.handlers = [
+        ...(config.handlers ?? []),
+        {
+          route: '/_duxt/fonts/:file',
+          handler: fileURLToPath(
+            new URL('../../server/og-image/card-font.ts', import.meta.url)
+          )
+        }
+      ];
+    });
   });
 }
