@@ -226,6 +226,10 @@ describe('colours', () => {
     'oklch(calc(0.5) 0.2 265)',
     'oklch(from red l c h)',
     'oklch(0.55 1e999 265)',
+    'oklch(0.55 0.2 265 / 1e999)',
+    // Finite as written, but not as sRGB: NaN in one, an infinity in the other.
+    'oklch(.5 1e150 100)',
+    'oklch(0.5 1e103 265)',
     'red'
   ])('refuses %j', (value) => {
     expect(parseThemeColor(value)).toBeUndefined();

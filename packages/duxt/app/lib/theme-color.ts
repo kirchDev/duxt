@@ -45,7 +45,7 @@ function parseOklch(value: string) {
   };
   const alpha = parts.length === 5 ? read(4, ALPHA) : 1;
   const lch = [read(0, LIGHTNESS), read(1, CHROMA), read(2, HUE)] as const;
-  if (!(alpha >= 1) || !lch.every(Number.isFinite)) return;
+  if (!(alpha >= 1) || ![alpha, ...lch].every(Number.isFinite)) return;
   return [clamp(lch[0]), Math.max(0, lch[1]), lch[2]] as const;
 }
 
@@ -72,11 +72,14 @@ export function parseThemeColor(value: unknown): LinearRgb | undefined {
   const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;
   const m = (lightness - 0.1055613458 * a - 0.0638541728 * b) ** 3;
   const s = (lightness - 0.0894841775 * a - 1.291485548 * b) ** 3;
-  return [
-    clamp(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
-    clamp(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
-    clamp(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s)
+  const channels = [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s
   ];
+  // A chroma can be finite and still too large to convert.
+  if (!channels.every(Number.isFinite)) return;
+  return channels.map(clamp) as LinearRgb;
 }
 
 const luminance = ([r, g, b]: LinearRgb) =>
