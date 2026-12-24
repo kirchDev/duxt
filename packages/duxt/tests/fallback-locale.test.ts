@@ -30,6 +30,16 @@ function write(file: string, content: string) {
   if (/\.[mc]?[jt]s$/.test(file)) files.push(path);
 }
 
+/** A config file whose values stand beside it as data, never in its code. */
+function writeConfig(file: string, code: string, values: unknown) {
+  write(join(file, '../values.json'), JSON.stringify(values));
+  write(file, code);
+}
+const NUXT_CONFIG = `import values from './values.json';
+export default structuredClone(values);`;
+const I18N_CONFIG = `import values from './values.json';
+export default defineI18nConfig(() => structuredClone(values));`;
+
 beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), 'duxt-fallback-'));
   symlinkSync(join(packageDir, 'node_modules'), join(root, 'node_modules'));
@@ -43,11 +53,14 @@ afterAll(() => {
 let sites = 0;
 const chinese = ['zh-CN', 'zh-TW', 'en-GB', 'de-DE'];
 
+/** The code of an `i18n.config`, or what the usual one returns. */
+type I18nConfig = string | { fallbackLocale: unknown };
+
 interface Site {
   /** The core layer's file, if it has one. */
-  core?: string;
+  core?: I18nConfig;
   /** The site's own files, by path. */
-  own?: Record<string, string>;
+  own?: Record<string, I18nConfig>;
   i18n?: Record<string, unknown> | false;
   locales?: string[];
 }
@@ -60,24 +73,22 @@ async function fallbacks({
 }: Site) {
   const id = ++sites;
   files = [];
-  write(
-    `core-${id}/nuxt.config.ts`,
-    `export default ${JSON.stringify({
-      modules: ['@nuxtjs/i18n'],
-      i18n: { defaultLocale: locales[0], locales }
-    })};`
-  );
-  if (core) write(`core-${id}/i18n/i18n.config.ts`, core);
-  write(
-    `site-${id}/nuxt.config.ts`,
-    `export default ${JSON.stringify({
-      extends: [`../core-${id}`],
-      telemetry: false,
-      ...(i18n ? { i18n } : {})
-    })};`
-  );
+  const writeI18n = (file: string, content: I18nConfig) =>
+    typeof content === 'string'
+      ? write(file, content)
+      : writeConfig(file, I18N_CONFIG, content);
+  writeConfig(`core-${id}/nuxt.config.ts`, NUXT_CONFIG, {
+    modules: ['@nuxtjs/i18n'],
+    i18n: { defaultLocale: locales[0], locales }
+  });
+  if (core) writeI18n(`core-${id}/i18n/i18n.config.ts`, core);
+  writeConfig(`site-${id}/nuxt.config.ts`, NUXT_CONFIG, {
+    extends: [`../core-${id}`],
+    telemetry: false,
+    ...(i18n ? { i18n } : {})
+  });
   for (const [file, content] of Object.entries(own))
-    write(`site-${id}/${file}`, content);
+    writeI18n(`site-${id}/${file}`, content);
 
   const nuxt = await loadNuxt({
     cwd: join(root, `site-${id}`),
@@ -133,8 +144,7 @@ async function rendered(nuxt: Awaited<ReturnType<typeof loadNuxt>>) {
   return (await loadVueI18nOptions(imports)).fallbackLocale;
 }
 
-const config = (fallbackLocale: unknown) =>
-  `export default defineI18nConfig(() => (${JSON.stringify({ fallbackLocale })}));`;
+const config = (fallbackLocale: unknown) => ({ fallbackLocale });
 const own = 'i18n/i18n.config.ts';
 
 describe('the fallback a site that serves Chinese renders with', () => {

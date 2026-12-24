@@ -29,10 +29,24 @@ function write(file: string, content: string) {
   writeFileSync(path, content);
 }
 
+/**
+ * The values stand beside the config as data, never in its code. Every site gets
+ * its own copy, since the modules change what they are given.
+ */
+function writeNuxtConfig(dir: string, values: Record<string, unknown>) {
+  write(`${dir}/values.json`, JSON.stringify(values));
+  write(
+    `${dir}/nuxt.config.ts`,
+    `import values from './values.json';
+export default structuredClone(values);`
+  );
+}
+
 beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), 'duxt-locales-'));
   // Nuxt looks for i18n from the site.
   symlinkSync(join(packageDir, 'node_modules'), join(root, 'node_modules'));
+  symlinkSync(join(packageDir, 'build'), join(root, 'build'));
 
   // A layer shaped like duxt: its seven locales, its module before i18n's.
   for (const code of [...seven, 'eo'])
@@ -41,28 +55,30 @@ beforeAll(() => {
   write('core/i18n/locales/it/duxt/nav.json', '{}');
   write(
     'core/duxt.ts',
-    `import { serveLocales } from ${JSON.stringify(join(packageDir, 'build/config/serve-locales'))};
+    `import { serveLocales } from '../build/config/serve-locales';
 export default (_options, nuxt) => serveLocales(nuxt, nuxt.options.appConfig.wanted);`
   );
   write(
     'core/module.ts',
     `export default (_options, nuxt) => nuxt.hook('i18n:registerModule', (register) =>
-  register({ langDir: ${JSON.stringify(join(root, 'core/i18n/locales'))}, locales: [{ code: 'eo', language: 'eo', file: 'eo.json' }] }));`
+  register({ langDir: import.meta.dirname + '/i18n/locales', locales: [{ code: 'eo', language: 'eo', file: 'eo.json' }] }));`
   );
-  write(
-    'core/nuxt.config.ts',
-    `export default { modules: ['./duxt.ts', './module.ts', '@nuxtjs/i18n'].map((name) =>
-  name.startsWith('.') ? ${JSON.stringify(join(root, 'core'))} + name.slice(1) : name),
-  i18n: ${JSON.stringify({
-    defaultLocale: 'en-GB',
-    detectBrowserLanguage: { fallbackLocale: 'en-GB' },
-    locales: defaultInterfaceLocales.map(({ code, language }) => ({
-      code,
-      language,
-      file: `${code}.json`
-    }))
-  })} };`
-  );
+  writeNuxtConfig('core', {
+    modules: [
+      join(root, 'core/duxt.ts'),
+      join(root, 'core/module.ts'),
+      '@nuxtjs/i18n'
+    ],
+    i18n: {
+      defaultLocale: 'en-GB',
+      detectBrowserLanguage: { fallbackLocale: 'en-GB' },
+      locales: defaultInterfaceLocales.map(({ code, language }) => ({
+        code,
+        language,
+        file: `${code}.json`
+      }))
+    }
+  });
 });
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
@@ -74,15 +90,12 @@ async function serve(
   wanted?: string[]
 ): Promise<{ routed: string[]; read: string[]; named: string[] }> {
   const dir = `site-${++sites}`;
-  write(
-    `${dir}/nuxt.config.ts`,
-    `export default ${JSON.stringify({
-      extends: ['../core'],
-      appConfig: { wanted },
-      telemetry: false,
-      ...config
-    })};`
-  );
+  writeNuxtConfig(dir, {
+    extends: ['../core'],
+    appConfig: { wanted },
+    telemetry: false,
+    ...config
+  });
   const nuxt = await loadNuxt({
     cwd: join(root, dir),
     overrides: { logLevel: 'silent' }
