@@ -37,7 +37,7 @@
   },
   "dependencies": {
     "@nuxt/scripts": "^1.4.1",
-    "posthog-js": "^1.467.1"
+    "posthog-js": "^1.467.3"
   },
   "devDependencies": {
     "@kirchdev/duxt": "workspace:*",
