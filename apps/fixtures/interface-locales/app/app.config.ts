@@ -15,6 +15,11 @@ export default defineAppConfig({
   duxt: {
     title: 'Locale fixture',
     version: 'v1.2.3',
+    // A chosen font must reach neither the cards nor the scripts it cannot write.
+    theme: {
+      font: { body: 'inter', heading: 'geist' },
+      code: 'github-default'
+    },
     locales: [
       'en-GB',
       'ar',

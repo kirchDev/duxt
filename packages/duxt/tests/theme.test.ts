@@ -494,6 +494,35 @@ describe('setupTheme', () => {
     }
   });
 
+  /** A face that claims such a letter would replace the reader's font for it. */
+  it.each(Object.entries(themeFonts))(
+    '%s leaves scripts it cannot write to the system font',
+    (_, font) => {
+      expect(font.stack.endsWith(themeFonts.system.stack)).toBe(true);
+      const require_ = createRequire(join(layerDir, 'package.json'));
+      for (const file of font.files) {
+        const text = readFileSync(require_.resolve(file), 'utf8');
+        const ranges = [...text.matchAll(/unicode-range: ([^;]+);/g)];
+        // A face without a range claims every letter.
+        expect(ranges).toHaveLength(text.split('@font-face').length - 1);
+        const claimed = (letter: string) =>
+          ranges
+            .flatMap(([, list]) => list!.split(','))
+            .some((range) => {
+              const [from, to = from] = range
+                .trim()
+                .replace('U+', '')
+                .split('-')
+                .map((point) => parseInt(point, 16));
+              const point = letter.codePointAt(0)!;
+              return point >= from! && point <= to!;
+            });
+        expect(claimed('a')).toBe(true);
+        expect([...'اשあア漢한कก'].filter(claimed)).toEqual([]);
+      }
+    }
+  );
+
   it('gives fences and runtime code the same pair', async () => {
     const { highlight, template } = await run({ code: 'github-default' });
     expect(highlight).toEqual({
