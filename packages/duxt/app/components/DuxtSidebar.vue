@@ -11,16 +11,7 @@ const { items, groups, picker, current, collapsible, controls } =
 // The editions this page is in (#194), above the version: an edition has
 // versions of its own.
 const { options: editions } = useDuxtEdition();
-const duxt = useDuxtConfig();
-const { sources, switchable } = useDuxtVersion();
-// Keep the head's version row on sections without choices on a versioned site.
-const reserveVersion = computed(() =>
-  sources.value.some(
-    (source) =>
-      (source.version || duxt.versions?.length) &&
-      versionChoices(sources.value, source, duxt.versions).length > 1
-  )
-);
+const { switchable } = useDuxtVersion();
 </script>
 
 <template>
@@ -44,13 +35,8 @@ const reserveVersion = computed(() =>
       <template v-if="controls">
         <DuxtSearch />
 
-        <div
-          v-if="switchable || reserveVersion"
-          data-duxt-sidebar-version
-          :aria-hidden="!switchable || undefined"
-          :class="{ 'h-8': !switchable }"
-        >
-          <DuxtVersion v-if="switchable" variant="block" />
+        <div v-if="switchable" data-duxt-sidebar-version>
+          <DuxtVersion variant="block" />
         </div>
       </template>
     </div>
