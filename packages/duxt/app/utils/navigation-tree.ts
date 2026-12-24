@@ -301,10 +301,18 @@ export function navigationCardItems(
  * and each node takes the translated title and description where one exists.
  * The sidebar is then always navigable and says, entry by entry, how far the
  * translation has got.
+ *
+ * `replace` is for an original the reader cannot read, in the other Chinese
+ * script: a page with a translation then keeps none of the original's words,
+ * its description and the name of its group included.
  */
 export function overlayTranslations(
   tree: ContentNavigationItem[],
-  translated: Map<string, { title?: string; description?: string }>
+  translated: Map<
+    string,
+    { title?: string; description?: string; navigationGroup?: string }
+  >,
+  replace = false
 ): ContentNavigationItem[] {
   return tree.map((item) => {
     const match = item.path ? translated.get(item.path) : undefined;
@@ -313,11 +321,27 @@ export function overlayTranslations(
       ...item,
       ...(match?.title ? { title: match.title } : {}),
       ...(match?.description ? { description: match.description } : {}),
+      ...(match && replace
+        ? {
+            description: match.description || undefined,
+            navigationGroup: match.navigationGroup || undefined
+          }
+        : {}),
       ...(item.children?.length
-        ? { children: overlayTranslations(item.children, translated) }
+        ? { children: overlayTranslations(item.children, translated, replace) }
         : {})
     };
   });
+}
+
+/** The pages of several languages by path. The first list that has one wins. */
+export function translationsByPath<T extends { path: string }>(
+  languages: readonly (readonly T[])[]
+): Map<string, T> {
+  const pages = new Map<string, T>();
+  for (const page of languages.flat())
+    if (!pages.has(page.path)) pages.set(page.path, page);
+  return pages;
 }
 
 /**

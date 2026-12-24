@@ -3,6 +3,7 @@
 import {
   configuredFallbacks,
   languageCodes,
+  readableSources,
   sameLanguage,
   type DuxtFallbackLocale
 } from '../../app/utils/locale-script';
@@ -1231,9 +1232,11 @@ export function sourcesForRoute<
   ];
 
   if (ordered.length) return ordered;
-  if (candidates.length) return candidates.slice(0, 1);
 
-  return sources.slice(0, 1);
+  // No original to end at. Still the reader's own script before the other one.
+  const last = candidates.length ? candidates : sources;
+  const readable = locale ? readableSources(last, locale) : last;
+  return (readable.length ? readable : last).slice(0, 1);
 }
 
 /**

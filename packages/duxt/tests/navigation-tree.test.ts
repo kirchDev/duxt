@@ -6,6 +6,7 @@ import {
   navigationCardItems,
   navigationPagePaths,
   overlayTranslations,
+  translationsByPath,
   sectionItems,
   sidebarGroups,
   trailBelowPrefix,
@@ -413,6 +414,32 @@ describe('overlayTranslations', () => {
 
     expect(out[1]!.title).toBe('Concepts');
     expect(out[1]!.description).toBe('Nur die Beschreibung');
+  });
+
+  it('leaves nothing of an original the reader cannot read beside a translation', () => {
+    const original: ContentNavigationItem[] = [
+      {
+        title: '指南',
+        path: '/guide',
+        description: '简体说明',
+        navigationGroup: '简体分组'
+      },
+      { title: '原文', path: '/original', description: '简体说明' }
+    ];
+    const translations = translationsByPath([
+      [{ path: '/guide', title: 'Guide', navigationGroup: 'English group' }],
+      [{ path: '/guide', title: 'Later in the chain' }]
+    ]);
+
+    expect(overlayTranslations(original, translations, true)).toEqual([
+      {
+        title: 'Guide',
+        path: '/guide',
+        description: undefined,
+        navigationGroup: 'English group'
+      },
+      original[1]
+    ]);
   });
 });
 

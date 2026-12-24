@@ -6,12 +6,14 @@ import {
   chineseScript,
   configuredFallbacks,
   duxtLastLocale,
+  includableSources,
   isUntranslated,
   languageCodes,
   otherChineseScript,
   readableSources,
   sameLanguage,
   scriptSafeFallbacker,
+  titleSources,
   type DuxtFallbackLocale,
   type DuxtLocaleFallbacker
 } from '../app/utils/locale-script';
@@ -217,6 +219,21 @@ describe('a page in another language than the reader asked for', () => {
   });
 });
 
+/** Several versions of a section, none of them marked as its original. */
+it.each([
+  ['zh-TW', 'zh-CN'],
+  ['zh-CN', 'zh-TW']
+])('a route without an original gives %s no page in %s', (reader, other) => {
+  const sources = [other, 'en-GB'].map((locale) => ({ prefix: '', locale }));
+  expect(sourcesForRoute('/guide', reader, sources)).toEqual([
+    { prefix: '', locale: 'en-GB' }
+  ]);
+  // Nothing else is there, so it is served with its notice.
+  expect(sourcesForRoute('/guide', reader, sources.slice(0, 1))).toEqual([
+    { prefix: '', locale: other }
+  ]);
+});
+
 /** A partial stands inside a page without a notice of its own. */
 describe('the sources a partial is read from', () => {
   const zh = { prefix: '', locale: 'zh' };
@@ -239,6 +256,58 @@ describe('the sources a partial is read from', () => {
 
   it('leaves every other language its chain', () => {
     expect(readableSources([zh, tw, en], 'de-DE')).toEqual([zh, tw, en]);
+  });
+
+  // The page fell back to English, and only the original has the block.
+  it.each([
+    ['zh-TW', zh],
+    ['zh-CN', tw]
+  ])('leaves it out for %s on a page in a third language', (reader, other) => {
+    const chain = [en, { ...other, isDefaultLocale: true }];
+    expect(includableSources(chain, reader, 'en-GB')).toEqual([en]);
+    expect(includableSources(chain, reader, undefined)).toEqual([en]);
+  });
+
+  it.each([
+    ['zh-TW', zh],
+    ['zh-CN', tw]
+  ])('gives %s the blocks of an original in the other script', (to, other) => {
+    expect(includableSources([en, other], to, other.locale)).toEqual([
+      en,
+      other
+    ]);
+  });
+
+  it('keeps one script on a page for a reader of neither', () => {
+    expect(includableSources([zh, tw, en], 'pl-PL', 'zh')).toEqual([zh, en]);
+  });
+});
+
+/** A sidebar is built from the original and wears the titles of these. */
+describe('the sources a title is read from', () => {
+  const zh = { locale: 'zh-CN', isDefaultLocale: true };
+  const tw = { locale: 'zh-TW' };
+  const en = { locale: 'en-GB' };
+
+  it('asks every readable language before an original in the other script', () => {
+    expect(titleSources([tw, en, zh], 'zh-TW')).toEqual([tw, en]);
+    expect(titleSources([en, zh], 'zh-TW')).toEqual([en]);
+    expect(
+      titleSources([en, { locale: 'zh-Hant', isDefaultLocale: true }], 'zh-CN')
+    ).toEqual([en]);
+  });
+
+  it('has the original alone where nothing else is there', () => {
+    expect(titleSources([zh], 'zh-TW')).toEqual([zh]);
+  });
+
+  it('is the best source for everybody else', () => {
+    expect(titleSources([en, zh], 'pl-PL')).toEqual([en]);
+    expect(titleSources([zh], 'zh-CN')).toEqual([zh]);
+    expect(titleSources([en, { isDefaultLocale: true }], 'zh-TW')).toEqual([
+      en
+    ]);
+    expect(titleSources([], 'zh-TW')).toEqual([]);
   });
 });
 

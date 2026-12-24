@@ -1,5 +1,6 @@
 import type { ContentNavigationItem } from '@nuxt/content';
 import sectionTargets from '#build/duxt-section-targets.mjs';
+import { otherChineseScript, titleSources } from '../utils/locale-script';
 import { orderedNavigation } from '../utils/navigation-order';
 import {
   isNavigationMeta,
@@ -29,7 +30,10 @@ import {
 const useNavigationSource = () =>
   useState('duxt-navigation-source', () => ({
     base: 'docs' as DuxtCollectionName,
-    translation: 'docs' as DuxtCollectionName,
+    /** Whose titles the tree wears, best first. */
+    translations: ['docs'] as DuxtCollectionName[],
+    /** The original is in the Chinese script the reader does not read. */
+    otherScript: false,
     prefix: '',
     localePrefix: '',
     decisionLog: undefined as DuxtDecisionLog | false | undefined
@@ -43,6 +47,10 @@ const useNavigationSource = () =>
  * perfectly well, so hiding them from the sidebar leaves the reader with no way
  * to them at all. Structure from the original, wording from the translation;
  * see `overlayTranslations`.
+ *
+ * One translation is enough for every reader but one: where the original is in
+ * the other Chinese script, a page without a translation is served in the next
+ * language of the chain, and its title has to come from there too.
  */
 /** `.navigation.yml` rows by the folder they describe. */
 function folderMeta(
@@ -70,8 +78,14 @@ const handler = async (): Promise<ContentNavigationItem[]> => {
   // composable: `useDuxtConfig()` sat under it once, threw E1001 on every
   // request, and the handler's error left every page without a sidebar.
   // `tests/async-data-context.test.ts` holds that line.
-  const { base, translation, prefix, localePrefix, decisionLog } =
-    useNavigationSource().value;
+  const {
+    base,
+    translations: languages,
+    otherScript,
+    prefix,
+    localePrefix,
+    decisionLog
+  } = useNavigationSource().value;
   const app = import.meta.server ? useNuxtApp() : undefined;
 
   const read = async (): Promise<ContentNavigationItem[]> => {
@@ -104,22 +118,34 @@ const handler = async (): Promise<ContentNavigationItem[]> => {
     const folded = (items: ContentNavigationItem[]) =>
       foldDecisionLogs(items, decisionLog, prefix);
 
-    if (translation === base) return folded(navigable(named));
+    if (languages[0] === base) return folded(navigable(named));
 
-    const translated = (await queryCollection(translation as DuxtCollectionArg)
-      .select('path', 'title', 'description', 'icon', 'navigation')
-      .all()) as {
+    const translated = (await Promise.all(
+      languages.map((translation) =>
+        queryCollection(translation as DuxtCollectionArg)
+          .select(
+            'path',
+            'title',
+            'description',
+            'icon',
+            'navigation',
+            ...((otherScript ? ['navigationGroup'] : []) as never[])
+          )
+          .all()
+      )
+    )) as {
       path: string;
       title?: string;
       description?: string;
       icon?: string;
       navigation?: unknown;
-    }[];
+      navigationGroup?: string;
+    }[][];
 
-    const translations = new Map(
-      translated
-        .filter((page) => !isNavigationMeta(page.path))
-        .map((page) => [page.path, page])
+    const translations = translationsByPath(
+      translated.map((pages) =>
+        pages.filter((page) => !isNavigationMeta(page.path))
+      )
     );
     const treeWithIndexes = withTranslatedSectionIndexes(
       named,
@@ -127,15 +153,21 @@ const handler = async (): Promise<ContentNavigationItem[]> => {
       sectionTargets,
       localePrefix
     );
+    // Groups are named and sorted by what the reader sees, so an original they
+    // cannot read is translated before it is ordered.
+    const overlaid = otherScript
+      ? navigable(overlayTranslations(treeWithIndexes, translations, true))
+      : overlayTranslations(navigable(treeWithIndexes), translations);
+    const originalFolders = otherScript
+      ? new Map(
+          [...baseFolders].filter(([path]) => !translations.get(path)?.title)
+        )
+      : baseFolders;
     return folded(
-      applyFolderMeta(
-        applyFolderMeta(
-          titleFoldersFromIndex(
-            overlayTranslations(navigable(treeWithIndexes), translations)
-          ),
-          baseFolders
-        ),
-        folderMeta(translated.filter((page) => isNavigationMeta(page.path)))
+      // Best language last: each one overwrites what the ones before it named.
+      translated.reduceRight(
+        (items, pages) => applyFolderMeta(items, folderMeta(pages)),
+        applyFolderMeta(titleFoldersFromIndex(overlaid), originalFolders)
       )
     );
   };
@@ -143,7 +175,11 @@ const handler = async (): Promise<ContentNavigationItem[]> => {
   // The layout, the header, the sidebar, the breadcrumb and the page navigation
   // each ask for this tree, and on the server each of them would read it again.
   return app
-    ? oncePerRequest(app, `${base}-${translation}-${localePrefix}`, read)
+    ? oncePerRequest(
+        app,
+        `${base}-${languages.join('+')}-${localePrefix}${otherScript ? '-script' : ''}`,
+        read
+      )
     : read();
 };
 
@@ -151,20 +187,44 @@ const handler = async (): Promise<ContentNavigationItem[]> => {
  * The navigation tree for the collection serving this route.
  *
  * The key tracks both collections: two sources are two trees and must not share
- * one cache entry, and neither may two languages of one.
+ * one cache entry, and neither may two languages of one. Without a prefix in the
+ * URL an English and a Chinese reader can ask for the same two, and get
+ * different trees.
  */
 export function useDuxtNavigation() {
   const duxt = useDuxtConfig();
-  const { collection, baseCollection, source: served } = useDuxtCollection();
+  const {
+    collection,
+    baseCollection,
+    source: served,
+    fallbacks
+  } = useDuxtCollection();
+  const { locale } = useI18n();
   const source = useNavigationSource();
   const localePath = useLocalePath();
   const localePrefix = computed(() => localePath('/').replace(/\/$/, ''));
+
+  const translations = computed(() => {
+    const names = titleSources(
+      [served.value, ...fallbacks.value].filter((entry) => entry != null),
+      locale.value
+    ).map((entry) => entry.collection as DuxtCollectionName);
+    // The manifest can be absent for a tick after a hot reload.
+    return names.length ? names : [collection.value];
+  });
+  const otherScript = computed(() => {
+    const original = [served.value, ...fallbacks.value].find(
+      (entry) => entry?.isDefaultLocale
+    )?.locale;
+    return !!original && otherChineseScript(original, locale.value);
+  });
 
   // Kept in step before every fetch, including the ones `watch` triggers.
   watchEffect(() => {
     source.value = {
       base: baseCollection.value,
-      translation: collection.value,
+      translations: translations.value,
+      otherScript: otherScript.value,
       prefix: served.value?.prefix ?? '',
       localePrefix: localePrefix.value,
       decisionLog: duxt.decisionLog
@@ -173,7 +233,7 @@ export function useDuxtNavigation() {
 
   return useAsyncData<ContentNavigationItem[]>(
     () =>
-      `duxt-navigation-${baseCollection.value}-${collection.value}-${localePrefix.value}`,
+      `duxt-navigation-${baseCollection.value}-${translations.value.join('+')}-${localePrefix.value}${otherScript.value ? '-script' : ''}`,
     handler,
     {
       watch: [collection, baseCollection],

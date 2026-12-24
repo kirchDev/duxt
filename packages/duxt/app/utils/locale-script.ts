@@ -94,6 +94,47 @@ export function readableSources<T extends { locale?: string }>(
   );
 }
 
+/**
+ * The sources a block on a page is read from.
+ *
+ * `delivered` is the locale the page itself came from, absent before one did.
+ * The READER decides, not only the page: English reads beside either script, so
+ * a page that fell back to it says nothing about who is looking at it. A block
+ * in the other Chinese script is for the one page whose notice covers it, an
+ * original in that script.
+ */
+export function includableSources<T extends { locale?: string }>(
+  sources: readonly T[],
+  reader: string,
+  delivered: string | undefined
+): T[] {
+  const beside = readableSources(sources, delivered ?? reader);
+
+  return delivered && otherChineseScript(delivered, reader)
+    ? beside
+    : readableSources(beside, reader);
+}
+
+/**
+ * The sources whose titles a tree built from the original wears, best first.
+ *
+ * The best one alone, except where the original is in the other Chinese script.
+ * An untranslated entry keeps the original's title, which is the wrong script
+ * for every page the reader gets in a language between the two, so each of
+ * those languages is asked first.
+ */
+export function titleSources<
+  T extends { locale?: string; isDefaultLocale?: boolean }
+>(chain: readonly T[], reader: string): T[] {
+  const original = chain.find((source) => source.isDefaultLocale);
+  const between =
+    original?.locale && otherChineseScript(original.locale, reader)
+      ? chain.filter((source) => source !== original)
+      : [];
+
+  return between.length ? between : chain.slice(0, 1);
+}
+
 /** `fallbackLocale` in every form vue-i18n takes it. */
 export type DuxtFallbackLocale =
   | string
