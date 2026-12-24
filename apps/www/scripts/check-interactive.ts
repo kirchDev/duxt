@@ -12,6 +12,7 @@ import { checkComparisonLayout } from './comparison-layout.ts';
 import { checkCopyPage } from './copy-page.ts';
 import { checkDecisionLog } from './decision-log.ts';
 import { checkDemoHeader } from './demo-header.ts';
+import { checkDemoMegaImages } from './demo-mega-images.ts';
 import { checkDemoTree } from './demo-tree.ts';
 import { checkDocsPageInfo } from './docs-page-info.ts';
 import { checkDocsStructure } from './docs-structure.ts';
@@ -119,6 +120,7 @@ try {
           checkShortcutOverlay(activeBrowser, origin),
           checkComparisonLayout(activeBrowser, origin),
           checkDemoHeader(activeBrowser, demoOrigin),
+          checkDemoMegaImages(activeBrowser, demoOrigin),
           checkDemoTree(activeBrowser, demoOrigin),
           checkLanding(activeBrowser),
           checkDemoLanding(activeBrowser),
@@ -2604,7 +2606,7 @@ async function checkDemoNavigation(page: Page) {
     { columns: 4, maxWidth: 960 },
     { columns: 3, maxWidth: 720 },
     { columns: 6, maxWidth: 1408 },
-    { columns: 4, maxWidth: 1408 }
+    { columns: 4, maxWidth: 960 }
   ];
   const locales = [
     ['/', ['Mega columns', 'Mega grid', 'Mega panel', 'Mega images']],

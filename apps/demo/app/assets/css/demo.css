@@ -25,6 +25,15 @@
   overflow-wrap: anywhere;
 }
 
+/* Only Mega images leads a second column with a picture: its tiles take the screenshots' shape. */
+[data-slot='dropdown-menu-content']
+  > .grid:has(> [role='group'] + [role='group'] > img)
+  > [role='group']
+  > img {
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
 /* Hide the demo notice inside the live docs preview, and its strip when the notice is its only row. */
 [data-demo-preview] [data-duxt-announcement='demo-notice'],
 [data-demo-preview]
