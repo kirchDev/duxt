@@ -16,6 +16,7 @@ import { checkDecisionLog } from './decision-log.ts';
 import { checkDemoHeader } from './demo-header.ts';
 import { checkDemoMegaImages } from './demo-mega-images.ts';
 import { checkDemoMenu } from './demo-menu.ts';
+import { checkDemoTheme } from './demo-theme.ts';
 import { checkDemoTree } from './demo-tree.ts';
 import { checkDocsPageInfo } from './docs-page-info.ts';
 import { checkDocsStructure } from './docs-structure.ts';
@@ -156,6 +157,7 @@ async function interfaceChecks(browser: Browser) {
     checkDemoHeader(browser, demoOrigin),
     checkDemoMegaImages(browser, demoOrigin),
     checkDemoMenu(browser, demoOrigin),
+    checkDemoTheme(browser, demoOrigin),
     checkDemoTree(browser, demoOrigin),
     checkLanding(browser),
     checkDemoLanding(browser),

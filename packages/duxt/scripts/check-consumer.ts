@@ -8,9 +8,20 @@ import {
   writeFileSync
 } from 'node:fs';
 import { join } from 'node:path';
-import { stageConsumerSite } from './consumer-site.ts';
+import { browserPath, launchBrowser } from '../build/browser.ts';
+import { served, stageConsumerSite } from './consumer-site.ts';
 import { checkConsumerDev } from './consumer-dev.ts';
 import { checkConsumerPrerender } from './consumer-prerender.ts';
+import {
+  checkConsumerTheme,
+  checkPlainBuild,
+  checkThemedBuild,
+  checkThemeErrors,
+  CONSUMER_CSS,
+  CONSUMER_HIGHLIGHT,
+  CONSUMER_THEME,
+  writeConsumerTheme
+} from './consumer-theme.ts';
 
 /**
  * Does a site build against the layer AS PUBLISHED (#179)?
@@ -49,7 +60,7 @@ async function checkConsumer() {
     writeFileSync(
       join(site, 'app/app.config.ts'),
       `export default defineAppConfig({
-    duxt: { landing: { showcase: [
+    duxt: { theme: ${CONSUMER_THEME}, landing: { showcase: [
       { title: 'First showcase', demo: { type: 'component', name: 'FixtureShowcaseDemo', props: { label: 'First demo' } } },
       { title: 'Second showcase', demo: { type: 'component', name: 'FixtureShowcaseDemo', props: { label: 'Second demo' } } },
       { title: 'Reversed showcase', reverse: true, demo: { type: 'component', name: 'FixtureShowcaseDemo' } },
@@ -59,6 +70,7 @@ async function checkConsumer() {
   });\n`
     );
 
+    writeConsumerTheme(site);
     await checkConsumerDev(consumer);
 
     mkdirSync(join(site, 'app/pages'), { recursive: true });
@@ -78,6 +90,8 @@ async function checkConsumer() {
       join(site, 'nuxt.config.ts'),
       `export default defineNuxtConfig({
         extends: [${JSON.stringify(manifest.name)}],
+        css: ['${CONSUMER_CSS}'],
+        ${CONSUMER_HIGHLIGHT},
         nitro: { prerender: { routes: ['/'], failOnError: true } }
       });\n`
     );
@@ -99,6 +113,16 @@ async function checkConsumer() {
       /<h1[^>]*>Harbour Docs<\/h1>/.test(root),
       'The Vue index owns the root even when the Markdown index opts in'
     );
+    checkThemedBuild(site);
+    // The development server above has already found this browser.
+    const browser = await launchBrowser(browserPath()!);
+    try {
+      await served(site, (origin) =>
+        checkConsumerTheme(browser, origin, { highlight: true })
+      );
+    } finally {
+      await browser.close();
+    }
 
     rmSync(join(site, 'app/pages/index.vue'));
     mkdirSync(join(site, 'landing'));
@@ -125,6 +149,7 @@ async function checkConsumer() {
       NUXT_PUBLIC_DUXT_DOCS_ORIGIN: undefined
     });
     assert.equal(split.status, 0, split.output);
+    checkPlainBuild(site);
     const landing = readFileSync(
       join(site, '.output/public/index.html'),
       'utf8'
@@ -184,9 +209,13 @@ async function checkConsumer() {
         );
     }
 
+    writeFileSync(join(site, 'nuxt.config.ts'), nuxtConfig());
+    checkThemeErrors(consumer);
+
     console.log(
       `check:consumer: a site extending the packed ${manifest.name} (${tarball}) builds, ` +
-        'and fails naming the API reference when it configures one without it.'
+        'draws its theme presets and one code pair in both modes, and fails naming the API reference ' +
+        'when it configures one without it.'
     );
   } finally {
     consumer.remove();

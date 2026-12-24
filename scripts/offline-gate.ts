@@ -190,6 +190,7 @@ const siteChecks = {
       'demo-header',
       'demo-mega-images',
       'demo-menu',
+      'demo-theme',
       'demo-tree',
       'docs-page-info',
       'docs-structure',
@@ -240,7 +241,7 @@ const consumerChecks = {
   'check:consumer': [
     ...consumerPack,
     /^apps\/demo\/fixtures\/landing\//,
-    /^packages\/duxt\/scripts\/(?:check-consumer\.ts|consumer-prerender\.ts|consumer-dev\.ts|consumer-showcase\.vue)$/
+    /^packages\/duxt\/scripts\/(?:check-consumer\.ts|consumer-prerender\.ts|consumer-dev\.ts|consumer-theme\.ts|consumer-showcase\.vue)$/
   ],
   'check:static-export': [
     ...consumerPack,

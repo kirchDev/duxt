@@ -19,6 +19,7 @@ import type {
   DuxtSource,
   DuxtSourcesOptions
 } from '../sources/sources-resolve';
+import type { DuxtTheme } from '../../app/lib/theme-presets';
 import type { MermaidOptions } from '../../app/utils/mermaid-svg';
 import type { DuxtSectionTypes } from '../sections/sections-resolve';
 import type { DuxtEditions } from '../sources/editions';
@@ -28,6 +29,7 @@ export interface DuxtBuildConfig extends DuxtBuildContribution {
   deployment?: 'docs' | 'landing';
   math?: boolean;
   mermaid?: MermaidOptions;
+  theme?: DuxtTheme;
   health?: string | false;
   generator?: false | { packages?: boolean };
   /** Documentation sources — one folder, or many, in this repo or others. */
@@ -151,6 +153,17 @@ export function readDuxtBuildConfig(
   return result;
 }
 
+/**
+ * Merged one level deep. A `theme` choice is replaced whole, so half of a
+ * layer's custom accent never survives beside half of the site's.
+ */
+const shallowKeys = new Set([
+  'pageTypes',
+  'sectionTypes',
+  'sourceFlavors',
+  'theme'
+]);
+
 /** Arrays replace; objects merge by key; parser functions remain executable. */
 function mergeConfig<T extends object>(base: T, override: Partial<T>): T {
   const result = { ...base } as Record<string, unknown>;
@@ -161,10 +174,9 @@ function mergeConfig<T extends object>(base: T, override: Partial<T>): T {
         previous && typeof previous === 'object' && !Array.isArray(previous)
           ? previous
           : {};
-      result[key] =
-        key === 'sectionTypes' || key === 'sourceFlavors' || key === 'pageTypes'
-          ? { ...object, ...value }
-          : mergeConfig(object, value);
+      result[key] = shallowKeys.has(key)
+        ? { ...object, ...value }
+        : mergeConfig(object, value);
     } else result[key] = value;
   }
   return result as T;

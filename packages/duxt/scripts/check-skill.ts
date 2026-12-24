@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
-import { once } from 'node:events';
+import { execFileSync } from 'node:child_process';
 import {
   mkdirSync,
   mkdtempSync,
@@ -14,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
 import { fromMarkdown } from 'mdast-util-from-markdown';
 import { browserPath, launchBrowser } from '../build/browser.ts';
-import { stageConsumerSite } from './consumer-site.ts';
+import { served, stageConsumerSite } from './consumer-site.ts';
 import { checkSkillComponents, readSkillArtifact } from './skill-artifact.ts';
 
 const workspace = fileURLToPath(new URL('../../../', import.meta.url));
@@ -56,47 +55,6 @@ const env = {
   NUXT_SITE_URL: 'https://skill-consumer.example',
   NUXT_PUBLIC_I18N_BASE_URL: 'https://skill-consumer.example'
 };
-
-async function served(site: string, verify: (origin: string) => Promise<void>) {
-  const child = spawn(process.execPath, ['.output/server/index.mjs'], {
-    cwd: site,
-    env: {
-      ...process.env,
-      ...env,
-      NODE_ENV: 'production',
-      NITRO_HOST: '127.0.0.1',
-      NITRO_PORT: '0',
-      NITRO_UNIX_SOCKET: ''
-    },
-    stdio: ['ignore', 'pipe', 'pipe']
-  });
-  const closed = once(child, 'close');
-  let log = '';
-  let stdout = '';
-  const origin = new Promise<string>((resolve) => {
-    child.stdout.on('data', (chunk: Buffer) => {
-      stdout += chunk;
-      const match = /^Listening on (http:\/\/127\.0\.0\.1:\d+)$/m.exec(stdout);
-      if (match) resolve(match[1]);
-    });
-  });
-  child.stderr.on('data', (chunk: Buffer) => (log += chunk));
-  const timeout = setTimeout(() => child.kill('SIGKILL'), 30_000);
-  const stopped = closed.then(([code, signal]) => {
-    throw new Error(
-      `consumer server stopped (${code ?? signal})\n${stdout}\n${log}`
-    );
-  });
-  try {
-    const url = await Promise.race([origin, stopped]);
-    clearTimeout(timeout);
-    await Promise.race([verify(url), stopped]);
-  } finally {
-    clearTimeout(timeout);
-    if (child.exitCode === null && child.signalCode === null) child.kill();
-    await closed;
-  }
-}
 
 async function page(
   origin: string,
@@ -365,7 +323,7 @@ async function verifyConsumer(
 
     const built = consumer.nuxt(['build', '--preset', 'node-server'], env);
     assert.equal(built.status, 0, `Nuxt build failed\n${built.output}`);
-    await served(consumer.site, separate ? verifySeparate : verifyMinimal);
+    await served(consumer.site, separate ? verifySeparate : verifyMinimal, env);
     console.log(`${check}: served examples passed`);
   } catch (error) {
     throw new Error(

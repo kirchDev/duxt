@@ -13,6 +13,7 @@ Set these options under `duxt` in the consuming site’s `app/app.config.ts`. Th
 | Setting | Type | Input | Default |
 | --- | --- | --- | --- |
 | `title` | `DuxtText` | Optional | `"duxt.defaults.title"` |
+| `theme` | `DuxtTheme` | Optional | — |
 | `deployment` | `'docs' \| 'landing'` | Optional | — |
 | `health` | `string \| false` | Optional | — |
 | `logo` | `{ src?: string; srcDark?: string; alt?: DuxtText; }` | Optional | — |
