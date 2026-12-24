@@ -1,4 +1,5 @@
 import { showcaseLabels } from '../showcase/messages.ts';
+import { createLabels } from './create/labels.ts';
 
 // Theme and navigation belong to the consuming site. Source declarations live
 // in the content layer selected by nuxt.config.ts, so Content's build loader
@@ -113,6 +114,7 @@ export default defineAppConfig({
     navigation: [
       { label: 'Docs', icon: 'lucide:book-open-text' },
       { label: showcaseLabels, icon: 'lucide:layout-grid', to: '/showcase' },
+      { label: createLabels, icon: 'lucide:paintbrush', to: '/create' },
       {
         label: {
           'en-GB': 'Resources',

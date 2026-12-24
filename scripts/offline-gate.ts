@@ -186,6 +186,7 @@ const siteChecks = {
       'consent',
       'context-limit',
       'copy-page',
+      'create-page',
       'decision-log',
       'demo-header',
       'demo-mega-images',

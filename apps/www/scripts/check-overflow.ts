@@ -119,6 +119,14 @@ const ROUTES: { path: string; why: string; demo?: boolean }[] = [
     why: "#91's own page: a written page whose title is one unbreakable word"
   },
   {
+    path: '/create',
+    why: 'the theme controls, a scaled frame and a command wider than a phone'
+  },
+  {
+    path: '/de-DE/create',
+    why: 'the same page with longer words'
+  },
+  {
     path: '/checkout/sources/sources',
     why: 'a written page carrying code fences far wider than the column'
   },

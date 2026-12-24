@@ -47,6 +47,15 @@ export interface DuxtTheme {
   code?: ThemeCode;
 }
 
+/** What a missing choice stands for. No accent is a choice of its own. */
+export const themeDefaults = {
+  base: 'neutral',
+  accent: undefined,
+  radius: 'md',
+  font: 'system',
+  code: 'github'
+} as const satisfies DuxtTheme;
+
 const LIGHT_BORDER = 'oklch(1 0 0 / 10%)';
 const LIGHT_INPUT = 'oklch(1 0 0 / 15%)';
 
@@ -305,9 +314,9 @@ export const themeCodes: Record<
   }
 };
 
-/** The fonts of text and headings, each `system` unless chosen. */
+/** The fonts of text and headings, each the default unless chosen. */
 export function themeFontPair(font: DuxtTheme['font']) {
-  const { body = 'system', heading = 'system' } =
+  const { body = themeDefaults.font, heading = themeDefaults.font } =
     typeof font === 'object' ? font : { body: font, heading: font };
   return { body, heading };
 }
@@ -327,10 +336,10 @@ function fontTokens(font: DuxtTheme['font']): ThemeTokens {
 
 /** Every token a selection sets, by mode. Expects a valid selection. */
 export function themeTokens(theme: DuxtTheme): ThemeModes<ThemeTokens> {
-  const { accent } = theme;
+  const { accent = themeDefaults.accent } = theme;
   const colors = typeof accent === 'string' ? themeAccents[accent] : accent;
   const mode = (name: 'light' | 'dark'): ThemeTokens => ({
-    ...themeBases[theme.base ?? 'neutral'][name],
+    ...themeBases[theme.base ?? themeDefaults.base][name],
     ...(colors
       ? {
           primary: colors[name],
@@ -341,9 +350,9 @@ export function themeTokens(theme: DuxtTheme): ThemeModes<ThemeTokens> {
           ...(name === 'dark' ? { 'duxt-comparison-fill': '20%' } : {})
         }
       : {}),
-    ...themeRadii[theme.radius ?? 'md'],
+    ...themeRadii[theme.radius ?? themeDefaults.radius],
     ...fontTokens(theme.font),
-    ...themeCodes[theme.code ?? 'github'].editor[name]
+    ...themeCodes[theme.code ?? themeDefaults.code].editor[name]
   });
   return { light: mode('light'), dark: mode('dark') };
 }

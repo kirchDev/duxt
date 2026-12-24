@@ -23,6 +23,8 @@ import {
   themeAccents,
   themeBases,
   themeCodes,
+  themeDefaults,
+  themeFontPair,
   themeFonts,
   themeRadii,
   themeTokens
@@ -45,6 +47,16 @@ afterEach(() => {
 });
 
 describe('the catalogue', () => {
+  it('falls back to the defaults it names', () => {
+    expect(themeTokens({})).toEqual(themeTokens(themeDefaults));
+    expect(themeFontPair(undefined)).toEqual({
+      body: themeDefaults.font,
+      heading: themeDefaults.font
+    });
+    // `duxt.css` holds their look, so a site without a theme gets no file.
+    expect(themeCss(themeDefaults)).toBeUndefined();
+  });
+
   it('offers the approved names', () => {
     expect(Object.keys(themeBases)).toEqual([
       'neutral',

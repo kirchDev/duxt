@@ -14,32 +14,21 @@ import {
   themeAccents,
   themeBases,
   themeCodes,
+  themeDefaults,
   themeFontPair,
   themeFonts,
   themeRadii,
   themeTokens
 } from '../../app/lib/theme-presets';
-import { parseThemeColor, themeContrast } from '../../app/lib/theme-color';
+import { parseThemeColor } from '../../app/lib/theme-color';
+import {
+  accentContrastFailures,
+  THEME_CONTRAST
+} from '../../app/lib/theme-contrast';
 
 const require_ = createRequire(import.meta.url);
 
 const MODES = ['light', 'dark'] as const;
-
-/** WCAG AA for body text. */
-const AA = 4.5;
-
-/** Where the accent is text, or has text on it. */
-const ACCENT_PAIRS = [
-  ['primary', 'background'],
-  ['primary', 'card'],
-  ['primary-foreground', 'primary']
-] as const;
-
-/** `duxt.css` holds these, so `themeBases.neutral` does not repeat them. */
-const NEUTRAL_SURFACES: ThemeModes<ThemeTokens> = {
-  light: { background: 'oklch(1 0 0)', card: 'oklch(1 0 0)' },
-  dark: { background: 'oklch(0.145 0 0)', card: 'oklch(0.205 0 0)' }
-};
 
 /**
  * Tokens `duxt.css` does not declare, so nothing there can beat them. It reads
@@ -130,20 +119,11 @@ export function resolveTheme(input: unknown): DuxtTheme {
 /** One line per pair a custom accent leaves below AA. Named accents all pass. */
 export function accentWarnings(theme: DuxtTheme): string[] {
   if (typeof theme.accent !== 'object') return [];
-  const tokens = themeTokens(theme);
-  return MODES.flatMap((mode) => {
-    const values = { ...NEUTRAL_SURFACES[mode], ...tokens[mode] };
-    return ACCENT_PAIRS.flatMap(([front, back]) => {
-      const ratio = themeContrast(values[front]!, values[back]!);
-      if (ratio >= AA) return [];
-      // Rounded down, so that 4.499 never reads as the 4.5 it misses.
-      const shown = (Math.floor(ratio * 100) / 100).toFixed(2);
-      return [
-        `duxt.theme.accent.${mode}: --${front} on --${back} has a contrast ` +
-          `of ${shown}:1, below the ${AA}:1 of WCAG AA.`
-      ];
-    });
-  });
+  return accentContrastFailures(theme).map(
+    ({ mode, front, back, shown }) =>
+      `duxt.theme.accent.${mode}: --${front} on --${back} has a contrast ` +
+      `of ${shown}:1, below the ${THEME_CONTRAST}:1 of WCAG AA.`
+  );
 }
 
 /**
@@ -332,7 +312,7 @@ export async function setupTheme(nuxt: Nuxt, layerDir: string, input: unknown) {
 
   // Without `theme.code` a highlight theme colours the fences only, as it did
   // before there were presets.
-  const preset = themeCodes[theme.code ?? 'github'].shiki;
+  const preset = themeCodes[theme.code ?? themeDefaults.code].shiki;
   const pair = theme.code ? resolveCodePair(nuxt, layerDir, preset) : preset;
   const replaced = pair.light !== preset.light || pair.dark !== preset.dark;
 

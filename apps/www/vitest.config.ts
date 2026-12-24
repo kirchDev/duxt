@@ -15,6 +15,13 @@ import { refuseGitDirectory } from '../../scripts/git-dir-guard.ts';
 refuseGitDirectory(fileURLToPath(new URL('.', import.meta.url)), 'vitest');
 
 export default defineConfig({
+  resolve: {
+    alias: {
+      '@duxt': fileURLToPath(
+        new URL('../../packages/duxt/app', import.meta.url)
+      )
+    }
+  },
   test: {
     include: ['tests/**/*.test.ts'],
     environment: 'node'
