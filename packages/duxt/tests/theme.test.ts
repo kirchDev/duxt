@@ -1,6 +1,7 @@
 import {
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync
@@ -137,6 +138,99 @@ describe('colours', () => {
       expect(oklch[at]).toBeCloseTo(channel, 2);
   });
 
+  // One colour, #3665e4, in every way CSS Color 4 can write it out. Chromium
+  // draws each of them as that colour.
+  it.each([
+    'oklch(0.55 0.2 265)',
+    'oklch(55% 50% 265)',
+    'oklch(0.55 0.2 -95deg)',
+    'oklch(+0.55 +0.2 +265)',
+    'oklch(5.5e-1 2E-1 2.65e+2deg)',
+    'oklch(.55 .2 625)',
+    'oklch(0.55 0.2 294.4444grad)',
+    'oklch(0.55 0.2 4.6251rad)',
+    'oklch(0.55 0.2 -0.26389TURN)',
+    'oklch(55%50%265)',
+    'oklch(.55.2-95deg)',
+    'oklch(0.55 0.2 265 / 1)',
+    'oklch(0.55 0.2 265/100%)',
+    'OkLCH(\t0.55\n0.2\r\f265 )',
+    ' #3665e4\n',
+    '#3665E4',
+    '#3665e4ff'
+  ])('reads %j', (value) => {
+    const expected = parseThemeColor('#3665e4')!;
+    for (const [at, channel] of parseThemeColor(value)!.entries())
+      expect(channel).toBeCloseTo(expected[at]!, 2);
+    expect(themeContrast(value, '#fff')).toBeCloseTo(5.07, 1);
+    expect(readableOn(value)).toBe('oklch(1 0 0)');
+  });
+
+  it.each([
+    ['#abc', '#aabbcc'],
+    ['#abcf', '#aabbcc'],
+    ['oklch(none none none)', '#000'],
+    ['oklch(0.55 0 none)', 'oklch(0.55 -0.2 90)'],
+    ['oklch(0.55 0.2 none)', 'oklch(0.55 0.2 0)'],
+    // CSS keeps a lightness inside its range instead of refusing it.
+    ['oklch(120% 0 0)', '#fff'],
+    ['oklch(-0.2 0 0)', '#000']
+  ])('reads %s as %s', (one, other) => {
+    const expected = parseThemeColor(other)!;
+    for (const [at, channel] of parseThemeColor(one)!.entries())
+      expect(channel).toBeCloseTo(expected[at]!, 4);
+  });
+
+  it.each([
+    // Whitespace to JavaScript, but not to CSS.
+    'oklch(55%\u00A00.2 265)',
+    'oklch(55%\u000B0.2 265)',
+    'oklch(55%\u20090.2 265)',
+    '\u00A0#3665e4',
+    '#3665e4\uFEFF',
+    // Not in the grammar.
+    'oklch(0.55, 0.2, 265)',
+    'oklch (0.55 0.2 265)',
+    'oklch(0.55 0.2)',
+    'oklch(0.55 265)',
+    'oklch(0.550.2265)',
+    'oklch(0.55 0.2 265 1)',
+    'oklch(0.55 0.2 265 /)',
+    'oklch(0.55 / 0.2 265)',
+    'oklch(0.55 0.2 265%)',
+    'oklch(0.55 0.2 265px)',
+    'oklch(0.55deg 0.2 265)',
+    'oklch(0.55 0.2deg 265)',
+    'oklch(0.55 0.2 265constructor)',
+    'oklch(0.55 2. 265)',
+    'oklch(1e 0.2 265)',
+    'oklch(0.55 0.2 - 95deg)',
+    'oklch(0.55 0.2 --95)',
+    'oklch(0.55 0.2 nonedeg)',
+    'oklch()',
+    '#ab',
+    '#abcde',
+    '#abcdef0',
+    '#abcdef000',
+    '#abcdeg',
+    '3665e4',
+    // CSS closes it at the end of a file; in the stylesheet it would not end.
+    'oklch(0.55 0.2 265',
+    '#fff;',
+    // A colour the page would show through.
+    '#fffe',
+    '#ffffff80',
+    'oklch(0.55 0.2 265 / 99%)',
+    'oklch(0.55 0.2 265 / none)',
+    // Nothing to measure.
+    'oklch(calc(0.5) 0.2 265)',
+    'oklch(from red l c h)',
+    'oklch(0.55 1e999 265)',
+    'red'
+  ])('refuses %j', (value) => {
+    expect(parseThemeColor(value)).toBeUndefined();
+  });
+
   it('always finds a readable foreground', () => {
     for (let red = 0; red < 256; red += 15)
       for (let green = 0; green < 256; green += 15)
@@ -154,7 +248,8 @@ describe('resolveTheme', () => {
     { base: undefined, accent: undefined },
     { base: 'slate', accent: 'rose', radius: 'none', font: 'geist' },
     { font: { heading: 'inter' }, code: 'github-high-contrast' },
-    { accent: { light: '#ABC', dark: 'oklch(0.7 0.18 265)' } }
+    { accent: { light: '#ABC', dark: 'oklch(0.7 0.18 265)' } },
+    { accent: { light: 'oklch(55% 50% 265)', dark: 'oklch(0.7 0.1 -95deg)' } }
   ])('accepts %j', (theme) => {
     expect(resolveTheme(theme)).toEqual(theme ?? {});
   });
@@ -178,9 +273,9 @@ describe('resolveTheme', () => {
     [{ accent: 3 }, 'duxt.theme.accent', '3'],
     [{ accent: { light: '#fff' } }, 'duxt.theme.accent.dark', 'undefined'],
     [
-      { accent: { light: '#ffff', dark: '#fff' } },
+      { accent: { light: '#fffe', dark: '#fff' } },
       'duxt.theme.accent.light',
-      "'#ffff'"
+      "'#fffe'"
     ],
     [
       { accent: { light: '#fff', dark: 'red' } },
@@ -193,9 +288,9 @@ describe('resolveTheme', () => {
       "'oklch(0.7 0.1 20 / 50%)'"
     ],
     [
-      { accent: { light: '#fff', dark: 'oklch(70 0.1 20)' } },
-      'duxt.theme.accent.dark',
-      "'oklch(70 0.1 20)'"
+      { accent: { light: 'oklch(55%\u00A00.2 265)', dark: '#fff' } },
+      'duxt.theme.accent.light',
+      "'oklch(55%\u00A00.2 265)'"
     ],
     [
       { accent: { light: '#fff;}body{color:red', dark: '#fff' } },
@@ -319,7 +414,7 @@ describe('setupTheme', () => {
   });
   const github = { default: 'github-light', dark: 'github-dark' };
 
-  function run(
+  async function run(
     theme: unknown,
     { written, merged }: { written?: Highlight[]; merged?: Highlight } = {}
   ) {
@@ -341,16 +436,21 @@ describe('setupTheme', () => {
       },
       hook: vi.fn()
     };
-    setupTheme(nuxt as unknown as Nuxt, layerDir, theme);
+    await setupTheme(nuxt as unknown as Nuxt, layerDir, theme);
     const template = (name: string) =>
       nuxt.options.build.templates
         .find(({ filename }) => filename === name)
         ?.getContents();
-    return { css: nuxt.options.css, highlight, template };
+    const publish = (publicDir: string) => {
+      for (const [name, hook] of nuxt.hook.mock.calls)
+        if (name === 'nitro:build:public-assets')
+          hook({ options: { output: { publicDir } } });
+    };
+    return { css: nuxt.options.css, highlight, template, publish };
   }
 
-  it('leaves a site without a theme as it was', () => {
-    const { css: files, highlight, template } = run(undefined);
+  it('leaves a site without a theme as it was', async () => {
+    const { css: files, highlight, template } = await run(undefined);
     expect(files).toEqual(['site.css']);
     expect(highlight).toEqual({ theme: github });
     expect(template('duxt-theme.css')).toBeUndefined();
@@ -361,8 +461,8 @@ describe('setupTheme', () => {
     ['inter', ['inter']],
     [{ heading: 'geist' }, ['geist']],
     [{ body: 'geist', heading: 'inter' }, ['geist', 'inter']]
-  ])('bundles the files of %j only', (font, families) => {
-    const files = run({ font }).css.slice(1, -1);
+  ])('bundles the files of %j only', async (font, families) => {
+    const files = (await run({ font })).css.slice(1, -1);
     expect(files).toHaveLength(families.length * 2);
     for (const file of files) {
       const text = readFileSync(file, 'utf8');
@@ -370,6 +470,18 @@ describe('setupTheme', () => {
       expect(text).toContain('@font-face');
       expect(text).not.toMatch(/https?:/);
     }
+  });
+
+  it('publishes the licence of each bundled font', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'duxt-theme-public-'));
+    temporary.push(dir);
+    (await run({ font: 'system' })).publish(dir);
+    expect(readdirSync(dir)).toEqual([]);
+    (await run({ font: { body: 'geist' } })).publish(dir);
+    expect(readdirSync(join(dir, '_fonts'))).toEqual(['geist']);
+    const text = readFileSync(join(dir, '_fonts/geist/LICENSE.txt'), 'utf8');
+    expect(text).toContain('The Geist Project Authors');
+    expect(text).toContain('SIL OPEN FONT LICENSE Version 1.1');
   });
 
   it.each(Object.entries(themeFonts))('%s names its family', (_, font) => {
@@ -382,8 +494,8 @@ describe('setupTheme', () => {
     }
   });
 
-  it('gives fences and runtime code the same pair', () => {
-    const { highlight, template } = run({ code: 'github-default' });
+  it('gives fences and runtime code the same pair', async () => {
+    const { highlight, template } = await run({ code: 'github-default' });
     expect(highlight).toEqual({
       theme: { default: 'github-light-default', dark: 'github-dark-default' }
     });
@@ -400,37 +512,185 @@ describe('setupTheme', () => {
     );
   });
 
-  it('leaves a highlight theme from a nuxt.config.ts alone', () => {
+  /** The pair each of the three highlighters got, the editor's by its string colour. */
+  async function pair(...options: Parameters<typeof run>) {
+    const { highlight, template } = await run(...options);
+    const editor = template('duxt-theme.css') ?? '';
+    return {
+      fences: highlight && highlight.theme,
+      runtime: /names = (.*);/.exec(template('duxt-code-themes.mjs')!)![1],
+      files: template('duxt-code-themes.mjs')!.match(/(?<=themes\/)[\w-]+/g),
+      editor: [...editor.matchAll(/duxt-cm-string: (#\w+);/gi)].map(
+        ([, color]) => color!.toLowerCase()
+      )
+    };
+  }
+
+  it('gives all three a highlight theme from a nuxt.config.ts', async () => {
+    const contrast = {
+      default: 'github-light-high-contrast',
+      dark: 'github-dark-high-contrast'
+    };
     expect(
-      run(
+      await pair(
+        { code: 'github-default' },
+        { written: [{ theme: contrast }], merged: { theme: contrast } }
+      )
+    ).toEqual({
+      fences: contrast,
+      runtime: `{"light":"${contrast.default}","dark":"${contrast.dark}"}`,
+      files: [contrast.default, contrast.dark],
+      editor: ['#032563', '#addcff']
+    });
+
+    // Even one that repeats the default pair.
+    expect(
+      await pair({ code: 'github-default' }, { written: [{ theme: github }] })
+    ).toEqual({
+      fences: github,
+      runtime: '{"light":"github-light","dark":"github-dark"}',
+      files: ['github-light', 'github-dark'],
+      editor: ['#032f62', '#9ecbff']
+    });
+  });
+
+  it.each(['github-default', 'github-high-contrast'] as const)(
+    'reads the editor colours of %s off its Shiki themes',
+    async (code) => {
+      const { light, dark } = themeCodes[code].shiki;
+      const theme = { default: light, dark };
+      const { template } = await run(
+        { code: 'github' },
+        { written: [{ theme }], merged: { theme } }
+      );
+      const tokens = [
+        ...template('duxt-theme.css')!.matchAll(/(duxt-cm-\w+): (#\w+);/g)
+      ].map(([, name, color]) => [name, color!.toLowerCase()]);
+      expect(Object.fromEntries(tokens.slice(0, 5))).toEqual(
+        themeCodes[code].editor.light
+      );
+      expect(Object.fromEntries(tokens.slice(5))).toEqual(
+        themeCodes[code].editor.dark
+      );
+    }
+  );
+
+  it('draws one highlight theme in both modes', async () => {
+    expect(
+      await pair(
         { code: 'github-default' },
         { written: [{ theme: 'nord' }], merged: { theme: 'nord' } }
-      ).highlight
-    ).toEqual({ theme: 'nord' });
+      )
+    ).toEqual({
+      fences: 'nord',
+      runtime: '{"light":"nord","dark":"nord"}',
+      files: ['nord'],
+      editor: ['#a3be8c', '#a3be8c']
+    });
+  });
 
-    // Even one that repeats the default pair, or names one mode only.
+  it('fills the mode a highlight theme leaves out', async () => {
     expect(
-      run({ code: 'github-default' }, { written: [{ theme: github }] })
-        .highlight
-    ).toEqual({ theme: github });
-    expect(
-      run(
+      await pair(
         { code: 'github-default' },
         {
           written: [{ theme: { dark: 'nord' } }],
           merged: { theme: { ...github, dark: 'nord' } }
         }
-      ).highlight
-    ).toEqual({ theme: { default: 'github-light-default', dark: 'nord' } });
+      )
+    ).toEqual({
+      fences: { default: 'github-light-default', dark: 'nord' },
+      runtime: '{"light":"github-light-default","dark":"nord"}',
+      files: ['github-light-default', 'nord'],
+      editor: ['#0a3069', '#a3be8c']
+    });
+
+    // `light` is the class of a light page, so Content prefers it to `default`.
     expect(
-      run({ code: 'github-default' }, { written: [false], merged: false })
-        .highlight
-    ).toBe(false);
+      await pair(
+        { code: 'github' },
+        {
+          written: [{ theme: { light: 'nord' } }],
+          merged: { theme: { ...github, light: 'nord' } }
+        }
+      )
+    ).toEqual({
+      fences: { ...github, light: 'nord' },
+      runtime: '{"light":"nord","dark":"github-dark"}',
+      files: ['nord', 'github-dark'],
+      editor: ['#a3be8c', '#9ecbff']
+    });
   });
 
-  it('warns about a custom accent and still builds it', () => {
+  it('takes a highlight theme the site describes itself', async () => {
+    const dark = {
+      type: 'dark',
+      fg: '#eeeeee',
+      bg: '#111111',
+      settings: [
+        { settings: { foreground: '#eeeeee', background: '#111111' } },
+        { scope: ['string'], settings: { foreground: '#abcdef' } }
+      ]
+    };
+    const { runtime, files, editor } = await pair(
+      { code: 'github-default' },
+      { written: [{ theme: { dark } }], merged: { theme: { ...github, dark } } }
+    );
+    expect(runtime).toBe('{"light":"github-light-default","dark":"duxt-dark"}');
+    expect(files).toEqual(['github-light-default']);
+    expect(editor).toEqual(['#0a3069', '#abcdef']);
+  });
+
+  it('refuses a highlight theme Shiki does not have', async () => {
+    const theme = { ...github, dark: 'nordd' };
+    await expect(
+      run(
+        { code: 'github' },
+        { written: [{ theme: { dark: 'nordd' } }], merged: { theme } }
+      )
+    ).rejects.toThrow(/highlight\.theme has the invalid value 'nordd'/);
+  });
+
+  it('keeps the preset where nothing replaces it', async () => {
+    const preset = {
+      runtime: '{"light":"github-light-default","dark":"github-dark-default"}',
+      files: ['github-light-default', 'github-dark-default'],
+      editor: ['#0a3069', '#a5d6ff']
+    };
+    // A site without highlighted fences still has runtime code and an editor.
+    expect(
+      await pair(
+        { code: 'github-default' },
+        { written: [false], merged: false }
+      )
+    ).toEqual({ fences: false, ...preset });
+    expect(
+      await pair(
+        { code: 'github-default' },
+        { written: [{}], merged: { theme: github } }
+      )
+    ).toEqual({
+      fences: { default: 'github-light-default', dark: 'github-dark-default' },
+      ...preset
+    });
+  });
+
+  it('leaves the other two alone without a code preset', async () => {
+    expect(
+      await pair({ base: 'zinc' }, { written: [{}], merged: { theme: 'nord' } })
+    ).toEqual({
+      fences: 'nord',
+      runtime: '{"light":"github-light","dark":"github-dark"}',
+      files: ['github-light', 'github-dark'],
+      editor: []
+    });
+  });
+
+  it('warns about a custom accent and still builds it', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const { template } = run({ accent: { light: '#facc15', dark: '#a5b4fc' } });
+    const { template } = await run({
+      accent: { light: '#facc15', dark: '#a5b4fc' }
+    });
     expect(warn).toHaveBeenCalledTimes(2);
     expect(warn.mock.calls[0]![0]).toMatch(
       /^\[duxt\] duxt\.theme\.accent\.light: --primary on --background/

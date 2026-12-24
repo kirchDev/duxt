@@ -3,37 +3,70 @@
 /** Linear sRGB, each channel from 0 to 1. */
 type LinearRgb = [number, number, number];
 
-const HEX = /^#(?:[\da-f]{3}|[\da-f]{6})$/i;
-const NUMBER = String.raw`(\d+(?:\.\d+)?|\.\d+)`;
-const OKLCH = new RegExp(
-  String.raw`^oklch\(\s*${NUMBER}(%?)\s+${NUMBER}\s+${NUMBER}(?:deg)?\s*\)$`,
+// The site's stylesheet gets a value as it was written, so what is accepted
+// here has to be a colour to CSS too. Its whitespace is not JavaScript's `\s`.
+const SPACE = String.raw`[ \t\n\r\f]*`;
+const HEX = new RegExp(
+  `^${SPACE}#(?:([\\da-f]{3})f?|([\\da-f]{6})(?:ff)?)${SPACE}$`,
   'i'
 );
+const OKLCH = new RegExp(`^${SPACE}oklch\\(([^()]*)\\)${SPACE}$`, 'i');
+/**
+ * A number with its unit, `none` or a slash. Read one by one, because CSS
+ * needs no space where two cannot be mistaken for one, as in `55%50%`.
+ */
+const PARTS = new RegExp(
+  String.raw`${SPACE}(?:([+-]?(?:\d*\.)?\d+(?:e[+-]?\d+)?)(%|(?:--|-?[a-z_])[\w-]*)?|none(?![\w-])|(/))${SPACE}`,
+  'giy'
+);
+
+/** What one of each unit is worth. */
+const LIGHTNESS = { '': 1, '%': 0.01 };
+const CHROMA = { '': 1, '%': 0.004 };
+const HUE = { '': 1, deg: 1, grad: 0.9, rad: 180 / Math.PI, turn: 360 };
+const ALPHA = { '': 1, '%': 0.01 };
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
+
+/** Lightness, chroma and hue, or undefined for what CSS or a contrast cannot use. */
+function parseOklch(value: string) {
+  const inner = OKLCH.exec(value)?.[1];
+  if (inner === undefined) return;
+  const parts = [...inner.matchAll(PARTS)];
+  if (parts.map(([text]) => text).join('') !== inner) return;
+  if (parts.length !== 3 && parts.length !== 5) return;
+  if (parts.some(([, , , slash], at) => !!slash !== (at === 3))) return;
+
+  const read = (at: number, units: Record<string, number>) => {
+    const [, number, unit = ''] = parts[at]!;
+    if (number === undefined) return 0;
+    const name = unit.toLowerCase();
+    return Object.hasOwn(units, name) ? Number(number) * units[name]! : NaN;
+  };
+  const alpha = parts.length === 5 ? read(4, ALPHA) : 1;
+  const lch = [read(0, LIGHTNESS), read(1, CHROMA), read(2, HUE)] as const;
+  if (!(alpha >= 1) || !lch.every(Number.isFinite)) return;
+  return [clamp(lch[0]), Math.max(0, lch[1]), lch[2]] as const;
+}
 
 /** The colour as an sRGB screen shows it, or undefined for anything else. */
 export function parseThemeColor(value: unknown): LinearRgb | undefined {
   if (typeof value !== 'string') return;
-  if (HEX.test(value)) {
-    const digits = value.slice(1);
-    const size = digits.length / 3;
-    return [0, 1, 2].map((at) => {
-      const part = digits.slice(at * size, (at + 1) * size);
-      const channel =
-        Number.parseInt(size === 1 ? part + part : part, 16) / 255;
+  const hex = HEX.exec(value);
+  if (hex) {
+    const digits = hex[2] ?? hex[1]!.replaceAll(/./g, '$&$&');
+    return [0, 2, 4].map((at) => {
+      const channel = Number.parseInt(digits.slice(at, at + 2), 16) / 255;
       return channel <= 0.04045
         ? channel / 12.92
         : ((channel + 0.055) / 1.055) ** 2.4;
     }) as LinearRgb;
   }
 
-  const match = OKLCH.exec(value);
-  if (!match) return;
-  const lightness = Number(match[1]) / (match[2] ? 100 : 1);
-  if (lightness > 1) return;
-  const chroma = Number(match[3]);
-  const hue = (Number(match[4]) * Math.PI) / 180;
+  const lch = parseOklch(value);
+  if (!lch) return;
+  const [lightness, chroma, degrees] = lch;
+  const hue = (degrees * Math.PI) / 180;
   const a = chroma * Math.cos(hue);
   const b = chroma * Math.sin(hue);
   const l = (lightness + 0.3963377774 * a + 0.2158037573 * b) ** 3;

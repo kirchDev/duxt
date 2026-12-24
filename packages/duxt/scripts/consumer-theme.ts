@@ -8,11 +8,22 @@ import type { ConsumerSite } from './consumer-site.ts';
 /** A `duxt.theme` that sets every key, as a site writes it. */
 export const CONSUMER_THEME = `{
   base: 'slate',
-  accent: { light: '#4f46e5', dark: '#818cf8' },
+  accent: { light: '#4f46e5', dark: 'oklch(68% 40% -83deg)' },
   radius: 'lg',
   font: { body: 'inter' },
   code: 'github-default'
 }`;
+
+/**
+ * A highlight theme for one mode, as a site writes it in `nuxt.config.ts`. It
+ * is not one of the presets, and the other mode keeps the one in
+ * `CONSUMER_THEME`.
+ */
+export const CONSUMER_HIGHLIGHT =
+  "content: { build: { markdown: { highlight: { theme: { dark: 'nord' } } } } }";
+
+/** The string colour of `nord`. */
+const NORD_STRING = 'rgb(163, 190, 140)';
 
 /** The stylesheet the site adds, for `css` in its `nuxt.config.ts`. */
 export const CONSUMER_CSS = '~/assets/css/main.css';
@@ -31,7 +42,7 @@ const EXPECTED = {
     background: 'oklch(0.129 0.042 264.695)',
     foreground: 'oklch(0.984 0.003 247.858)',
     accent: 'oklch(0.279 0.041 260.031)',
-    primary: 'rgb(129, 140, 248)',
+    primary: 'oklch(0.68 0.16 277)',
     'primary-foreground': 'oklch(0 0 0)',
     'duxt-cm-string': 'rgb(165, 214, 255)'
   }
@@ -71,9 +82,25 @@ pnpm dlx fixture 'north'
   );
 }
 
-/** `duxt.theme` as a browser draws it, in both modes. */
-export async function checkConsumerTheme(browser: Browser, origin: string) {
+/**
+ * `duxt.theme` as a browser draws it, in both modes. `highlight` says that the
+ * site also has `CONSUMER_HIGHLIGHT`.
+ */
+export async function checkConsumerTheme(
+  browser: Browser,
+  origin: string,
+  { highlight = false } = {}
+) {
   for (const colorScheme of ['light', 'dark'] as const) {
+    const string =
+      highlight && colorScheme === 'dark'
+        ? NORD_STRING
+        : EXPECTED[colorScheme]['duxt-cm-string'];
+    const expected = {
+      ...EXPECTED[colorScheme],
+      'duxt-cm-string': string,
+      ...OWN
+    };
     const context = await browser.newContext({
       colorScheme,
       locale: 'en-GB',
@@ -98,7 +125,8 @@ export async function checkConsumerTheme(browser: Browser, origin: string) {
               [...document.querySelectorAll(`${root} span`)].find(
                 (span) =>
                   !span.children.length &&
-                  span.textContent!.trim() === "'north'"
+                  // A theme may colour the quotes on their own.
+                  /^'?north'?$/.test(span.textContent!.trim())
               )
             );
           const fence = string('pre.shiki');
@@ -134,17 +162,16 @@ export async function checkConsumerTheme(browser: Browser, origin: string) {
             ]
           };
         },
-        Object.keys({ ...EXPECTED[colorScheme], ...OWN }),
+        Object.keys(expected),
         { timeout: 60_000 }
       );
       const drawn = await handle.jsonValue();
       assert.ok(drawn);
       assert.deepEqual(
         drawn.tokens,
-        { ...EXPECTED[colorScheme], ...OWN },
+        expected,
         `${colorScheme}: the presets, under the tokens the site sets itself`
       );
-      const string = EXPECTED[colorScheme]['duxt-cm-string'];
       assert.equal(drawn.fence, string, `${colorScheme}: a Markdown fence`);
       assert.equal(drawn.runtime, string, `${colorScheme}: runtime code`);
       assert.equal(drawn.radius, '14px', `${colorScheme}: radius`);
@@ -170,6 +197,7 @@ function built(site: string) {
   const files = readdirSync(root, { recursive: true, encoding: 'utf8' });
   return {
     fonts: files.filter((file) => file.endsWith('.woff2')),
+    licenses: files.filter((file) => file.endsWith('LICENSE.txt')),
     css: files
       .filter((file) => file.endsWith('.css'))
       .map((file) => readFileSync(join(root, file), 'utf8'))
@@ -179,7 +207,7 @@ function built(site: string) {
 
 /** Only the chosen font ships. */
 export function checkThemedBuild(site: string) {
-  const { fonts, css } = built(site);
+  const { fonts, licenses, css } = built(site);
   assert.ok(
     fonts.some((file) => /inter/i.test(file)),
     'Inter is in the build'
@@ -189,6 +217,7 @@ export function checkThemedBuild(site: string) {
     [],
     'A font nobody chose stays out of the build'
   );
+  assert.deepEqual(licenses, ['_fonts/inter/LICENSE.txt']);
   assert.match(css, /--duxt-preset-background:/);
 }
 

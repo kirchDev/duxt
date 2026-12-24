@@ -18,6 +18,7 @@ import {
   checkThemedBuild,
   checkThemeErrors,
   CONSUMER_CSS,
+  CONSUMER_HIGHLIGHT,
   CONSUMER_THEME,
   writeConsumerTheme
 } from './consumer-theme.ts';
@@ -90,6 +91,7 @@ async function checkConsumer() {
       `export default defineNuxtConfig({
         extends: [${JSON.stringify(manifest.name)}],
         css: ['${CONSUMER_CSS}'],
+        ${CONSUMER_HIGHLIGHT},
         nitro: { prerender: { routes: ['/'], failOnError: true } }
       });\n`
     );
@@ -115,7 +117,9 @@ async function checkConsumer() {
     // The development server above has already found this browser.
     const browser = await launchBrowser(browserPath()!);
     try {
-      await served(site, (origin) => checkConsumerTheme(browser, origin));
+      await served(site, (origin) =>
+        checkConsumerTheme(browser, origin, { highlight: true })
+      );
     } finally {
       await browser.close();
     }
@@ -210,7 +214,7 @@ async function checkConsumer() {
 
     console.log(
       `check:consumer: a site extending the packed ${manifest.name} (${tarball}) builds, ` +
-        'draws its theme presets in both modes, and fails naming the API reference ' +
+        'draws its theme presets and one code pair in both modes, and fails naming the API reference ' +
         'when it configures one without it.'
     );
   } finally {

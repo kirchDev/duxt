@@ -69,7 +69,7 @@ export default async function duxtConfig(_options: unknown, nuxt: Nuxt) {
   rememberDuxtBuildDirectories(nuxt.options.rootDir, dirs);
   const config = readDuxtBuildConfig(dirs);
   writeGeneratorMeta(nuxt, config?.generator);
-  setupTheme(nuxt, layerDir, config?.theme);
+  await setupTheme(nuxt, layerDir, config?.theme);
   setupMermaid(nuxt, config?.mermaid);
   if (config?.math) {
     const { setupMarkdownMath } = await import('../build/math/setup-math');
