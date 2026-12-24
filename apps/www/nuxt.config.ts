@@ -14,6 +14,7 @@ import {
 import { readPlan } from '../../packages/duxt/build/prerender/plan';
 import { restoreClient } from '../../packages/duxt/build/prerender/inputs';
 import { setupPrerenderHighlight } from '../../packages/duxt/build/prerender/highlight';
+import { publishFontLicenses } from '../../packages/duxt/build/config/theme';
 import { enableWwwPageReuse } from './build/page-inputs';
 import { refuseGitDirectory } from '../../scripts/git-dir-guard.ts';
 import { claimNuxtProcess } from './scripts/nuxt-process-guard.ts';
@@ -463,6 +464,9 @@ export default defineNuxtConfig({
   // overrides need — same specificity, later wins.
   css: ['~/assets/css/brand.css'],
 
+  // The page `/create` frames imports both fonts itself.
+  modules: [(_, nuxt) => publishFontLicenses(nuxt, ['inter', 'geist'])],
+
   // The site favicon follows the browser colour scheme.
   app: {
     head: {
@@ -757,7 +761,10 @@ export default ${JSON.stringify({
               routes: [
                 '/',
                 '/sitemap.xml',
-                ...ROUTE_LOCALES.map((locale) => `${locale}/showcase`),
+                ...ROUTE_LOCALES.flatMap((locale) => [
+                  `${locale}/showcase`,
+                  `${locale}/create`
+                ]),
                 ...(determinismRoutes ?? [])
               ],
               // Nuxt queues the plain payload and also preloads it with `_b` in

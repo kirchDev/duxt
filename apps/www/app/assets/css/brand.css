@@ -2,14 +2,15 @@
  * The primary and ring colours match the light and dark accents in
  * `docs/_assets/brand/brand.json`.
  * These unlayered overrides take precedence over the palette layer in duxt.css.
+ * The page framed by /create goes without them: it shows a site of its own.
  */
-:root {
+:root:where(:not([data-create-framed])) {
   --primary: #4f46e5;
   --primary-foreground: oklch(1 0 0);
   --ring: var(--primary);
 }
 
-.dark {
+.dark:where(:not([data-create-framed])) {
   --primary: #7d7bf5;
   --primary-foreground: oklch(0.205 0 0);
   --ring: var(--primary);

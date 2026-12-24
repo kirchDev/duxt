@@ -1,13 +1,16 @@
 /**
  * `?fixture-posthog=<mode>` turns `@kirchdev/duxt-posthog` on for one page
  * load, against a path of this server the check answers itself. Without it the
- * layer has no key, which is how every other check sees it.
+ * layer has no key, which is how every other check sees it. The page `/create`
+ * frames has no query of its own and follows the one around it.
  */
 export default defineNuxtPlugin({
   name: 'fixture-posthog',
   order: -17,
   setup() {
-    const query = new URLSearchParams(window.location.search);
+    const framed = window.frameElement?.closest('[data-create-preview]');
+    const { location } = framed ? window.parent : window;
+    const query = new URLSearchParams(location.search);
     const mode = query.get('fixture-posthog');
     if (!mode) return;
 

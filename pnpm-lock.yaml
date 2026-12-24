@@ -293,6 +293,12 @@ importers:
 
   apps/www:
     dependencies:
+      '@fontsource-variable/geist':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource-variable/inter':
+        specifier: ^5.3.2
+        version: 5.3.2
       '@iconify-json/vscode-icons':
         specifier: ^1.2.108
         version: 1.2.108

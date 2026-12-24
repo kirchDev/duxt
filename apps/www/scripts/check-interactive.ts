@@ -12,6 +12,7 @@ import { checkConsent } from './consent.ts';
 import { limitContexts } from './context-limit.ts';
 import { checkComparisonLayout } from './comparison-layout.ts';
 import { checkCopyPage } from './copy-page.ts';
+import { checkCreatePage } from './create-page.ts';
 import { checkDecisionLog } from './decision-log.ts';
 import { checkDemoHeader } from './demo-header.ts';
 import { checkDemoMegaImages } from './demo-mega-images.ts';
@@ -153,6 +154,7 @@ async function interfaceChecks(browser: Browser) {
     checkConsent(browser, origin),
     checkAttributionTop(browser, origin),
     checkShortcutOverlay(browser, origin),
+    checkCreatePage(browser, origin),
     checkComparisonLayout(browser, origin),
     checkDemoHeader(browser, demoOrigin),
     checkDemoMegaImages(browser, demoOrigin),
