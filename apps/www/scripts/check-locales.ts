@@ -22,7 +22,8 @@
  * that reader and the original: in both directions, falling back to English and
  * to German. `locale-surfaces.ts` asks every surface of it for every kind of
  * page, and uses Copy Page as every reader. It does the latter once more where
- * all languages share one address, on a server and on a static export.
+ * all languages share one address, on a server and on a static export, and there
+ * also after the reader changes language on a page opened from the feed.
  *
  * `DUXT_LOCALES_SITE` names a directory that already holds a built copy of the
  * first, for working on the check itself. `DUXT_LOCALES_SITE=none` skips the

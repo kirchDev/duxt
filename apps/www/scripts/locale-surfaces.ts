@@ -681,8 +681,10 @@ export async function checkSurfaces(site: SurfaceSite): Promise<number> {
  *
  * With `no_prefix` the address of a page is the same for every reader, so the
  * browser's language decides what is on the screen and only the address of the
- * Markdown can say who asked. `files` is a static export, which has no server
- * to ask the MCP tools of.
+ * Markdown can say who asked. There a page is also opened from its link in the
+ * feed, which does name a language, and read on in every other one: the address
+ * in the browser stays, and the Markdown has to follow the reader. `files` is a
+ * static export, which has no server to ask the MCP tools of.
  */
 export async function checkHandouts(
   site: SurfaceSite,
@@ -694,11 +696,109 @@ export async function checkHandouts(
     // An overview has no text of its own to hand out.
     ({ overview }) => !overview
   );
+  const orders = readers(site);
+  const leadOf = (locale: string) =>
+    locale === site.original ? '' : `/${locale}`;
+  const versionFor = (entry: PageCase, locale: string) =>
+    orders[locale]?.find((candidate) => entry.has.includes(candidate));
   let checked = 0;
 
+  /** Read one language on the page as it stands, without opening it again. */
+  const switchTo = (page: Page, locale: string) =>
+    page.evaluate(async (to) => {
+      const { useNuxtApp } = window as unknown as {
+        useNuxtApp: () => {
+          $i18n: { setLocale: (to: string) => Promise<void> };
+        };
+      };
+      await useNuxtApp().$i18n.setLocale(to);
+    }, locale);
+
+  /** Use every control of the page on the screen, which `locale` reads. */
+  const use = async (
+    page: Page,
+    entry: PageCase,
+    locale: string,
+    where: string
+  ) => {
+    const version = versionFor(entry, locale)!;
+    const words = `${WORDS[version]} body`;
+    const expected = `${leadOf(locale)}${entry.path}.md`;
+    await page
+      .locator(`html[lang="${locale}"]`)
+      .waitFor({ state: 'attached', timeout: 10_000 });
+    await page
+      .locator('h1', { hasText: titleOf(entry, version) })
+      .waitFor({ timeout: 10_000 });
+    await page
+      .locator('article', { hasText: words })
+      .first()
+      .waitFor({ timeout: 10_000 });
+
+    await page.evaluate(() => {
+      const seen = window as { duxtCopied?: string; duxtOpened?: string };
+      seen.duxtCopied = seen.duxtOpened = undefined;
+    });
+    const control = page.locator('[data-duxt-copy-page]').first();
+    await control.locator('button:not([aria-haspopup])').click();
+    const copied = await page.waitForFunction(
+      () => (window as { duxtCopied?: string }).duxtCopied,
+      undefined,
+      { timeout: 10_000 }
+    );
+    await control.locator('button[aria-haspopup]').click();
+    const menu = page.getByRole('menu');
+    const view = await menu.locator('a').first().getAttribute('href');
+    await menu.getByRole('group').getByRole('menuitem').first().click();
+    const opened = await page.evaluate(
+      () => (window as { duxtOpened?: string }).duxtOpened ?? ''
+    );
+    const alternate = await page
+      .locator('head link[rel="alternate"][type="text/markdown"]')
+      .getAttribute('href');
+
+    checked += 4;
+    const text = String(await copied.jsonValue());
+    if (!text.includes(words))
+      fail(`Copy Page on ${where} copies "${text.slice(0, 80)}"`);
+    if (!decodeURIComponent(opened).includes(`${origin}${expected}`))
+      fail(`An assistant opened on ${where} is sent ${opened}`);
+    for (const [name, href] of [
+      ['View as Markdown', view],
+      ['The alternate', alternate]
+    ]) {
+      if (href !== expected)
+        fail(`${name} on ${where} leads to ${href}, not ${expected}`);
+      const answer = await (await fetch(origin + href)).text();
+      if (!answer.includes(words))
+        fail(`${name} on ${where} answers "${answer.slice(0, 80)}"`);
+    }
+  };
+
+  // The links of the feed itself: what it calls an article is part of the case.
+  const { path: article } = CASES.translated;
+  const permalinks =
+    strategy === 'no_prefix'
+      ? [
+          ...(await (await fetch(`${origin}/rss.xml`)).text()).matchAll(
+            /<link>([^<]+)<\/link>/g
+          )
+        ]
+          .map((match) => new URL(match[1]!).pathname)
+          .filter((path) => path.endsWith(article) && path !== article)
+      : [];
+  if (
+    strategy === 'no_prefix' &&
+    permalinks.sort().join() !==
+      [`/${site.reader}${article}`, '/en-GB' + article].sort().join()
+  )
+    fail(
+      `The feed links ${article} as ${permalinks.join(', ') || 'nothing'} (written in ${site.original})`
+    );
+
   await Promise.all(
-    Object.entries(readers(site)).map(async ([locale, order]) => {
-      const lead = locale === site.original ? '' : `/${locale}`;
+    Object.entries(orders).map(async ([locale, order]) => {
+      const lead = leadOf(locale);
       const about = `(${strategy}${files ? ', static' : ''}; written in ${site.original}, read in ${locale})`;
       const page = await site.open(1280, locale);
       try {
@@ -722,59 +822,63 @@ export async function checkHandouts(
           if (!version || (files && !entry.has.includes('original'))) continue;
           const route = (strategy === 'no_prefix' ? '' : lead) + entry.path;
           const where = `${route} ${about}`;
-          const words = `${WORDS[version]} body`;
-          const expected = `${lead}${entry.path}.md`;
           await page.goto(origin + route);
           await hydrated(page);
           // Nobody could tell the build who reads its files; the switcher does.
-          if (files)
-            await page.evaluate(async (to) => {
+          if (files) await switchTo(page, locale);
+          await use(page, entry, locale, where);
+        }
+
+        // One page, opened under each of its addresses and then read on.
+        for (const start of strategy === 'no_prefix'
+          ? [article, ...permalinks]
+          : []) {
+          const named = start.slice(1, -article.length);
+          const opened = named || (files ? site.original : locale);
+          await page.goto(origin + start);
+          await hydrated(page);
+          await use(page, CASES.translated, opened, `${start} ${about}`);
+          for (const to of [
+            ...Object.keys(orders).filter((code) => code !== opened),
+            opened
+          ]) {
+            await switchTo(page, to);
+            await use(
+              page,
+              CASES.translated,
+              to,
+              `${start}, switched to ${to} ${about}`
+            );
+          }
+
+          // Away and back without a request. Which language that ends in is the
+          // site's affair; the page and its Markdown have to agree on it.
+          await switchTo(page, site.original);
+          for (const entry of [
+            CASES['in the configured fallback'],
+            CASES.translated
+          ]) {
+            const to = entry === CASES.translated ? start : entry.path;
+            const reads = await page.evaluate(async (path) => {
               const { useNuxtApp } = window as unknown as {
                 useNuxtApp: () => {
-                  $i18n: { setLocale: (to: string) => Promise<void> };
+                  $i18n: { locale: { value: string } };
+                  $router: { push: (to: string) => Promise<unknown> };
                 };
               };
-              await useNuxtApp().$i18n.setLocale(to);
-            }, locale);
-          await page
-            .locator('article', { hasText: words })
-            .first()
-            .waitFor({ timeout: 10_000 });
-
-          const control = page.locator('[data-duxt-copy-page]').first();
-          await control.locator('button:not([aria-haspopup])').click();
-          const copied = await page.waitForFunction(
-            () => (window as { duxtCopied?: string }).duxtCopied,
-            undefined,
-            { timeout: 10_000 }
-          );
-          await control.locator('button[aria-haspopup]').click();
-          const menu = page.getByRole('menu');
-          const view = await menu.locator('a').first().getAttribute('href');
-          await menu.getByRole('group').getByRole('menuitem').first().click();
-          const opened = await page.evaluate(
-            () => (window as { duxtOpened?: string }).duxtOpened ?? ''
-          );
-          const alternate = await page
-            .locator('head link[rel="alternate"][type="text/markdown"]')
-            .getAttribute('href');
-
-          checked += 4;
-          const text = String(await copied.jsonValue());
-          if (!text.includes(words))
-            fail(`Copy Page on ${where} copies "${text.slice(0, 80)}"`);
-          if (!decodeURIComponent(opened).includes(`${origin}${expected}`))
-            fail(`An assistant opened on ${where} is sent ${opened}`);
-          for (const [name, href] of [
-            ['View as Markdown', view],
-            ['The alternate', alternate]
-          ]) {
-            if (href !== expected)
-              fail(`${name} on ${where} leads to ${href}, not ${expected}`);
-            const answer = await (await fetch(origin + href)).text();
-            if (!answer.includes(words))
-              fail(`${name} on ${where} answers "${answer.slice(0, 80)}"`);
+              const { $i18n, $router } = useNuxtApp();
+              await $router.push(path);
+              return $i18n.locale.value;
+            }, to);
+            await use(
+              page,
+              entry,
+              reads,
+              `${to}, reached from ${start} in ${reads} ${about}`
+            );
           }
+          // The switcher is remembered, and the next page is opened anew.
+          await switchTo(page, locale);
         }
 
         if (files) return;
