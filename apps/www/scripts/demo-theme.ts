@@ -181,10 +181,8 @@ async function checkMode(
 
 /** The demo's preview of `duxt.theme` switches every axis in both modes. */
 export async function checkDemoTheme(browser: Browser, origin: string) {
-  await Promise.all([
-    checkMode(browser, origin, 'light'),
-    checkMode(browser, origin, 'dark')
-  ]);
+  await checkMode(browser, origin, 'light');
+  await checkMode(browser, origin, 'dark');
   console.log(
     'Demo theme: every preset changes the preview alone, in both modes, and Reset restores it.'
   );
