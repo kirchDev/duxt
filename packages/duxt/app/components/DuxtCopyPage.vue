@@ -66,10 +66,14 @@ const interfaceLanguage = useDuxtInterfaceLanguage();
        string. `shrink-0` is deliberate — this holds a dropdown trigger and a
        link, and a squeezed control is worse than a wrapped one — so the row
        that carries it is the thing that has to give (see `[...slug].vue`). -->
-  <div v-if="rawbody" :data-duxt-copy-page="markdownPath" class="shrink-0">
+  <div v-if="rawbody" class="shrink-0">
     <!-- A box of its own for the interface's direction: on the root it would
          turn round the margin the page gives the control. -->
-    <div class="flex items-stretch" v-bind="interfaceLanguage">
+    <div
+      :data-duxt-copy-page="markdownPath"
+      class="flex items-stretch"
+      v-bind="interfaceLanguage"
+    >
       <UiButton
         variant="outline"
         size="sm"
