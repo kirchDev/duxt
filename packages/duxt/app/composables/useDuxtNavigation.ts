@@ -32,7 +32,7 @@ const useNavigationSource = () =>
     base: 'docs' as DuxtCollectionName,
     /** Whose titles the tree wears, best first. */
     translations: ['docs'] as DuxtCollectionName[],
-    /** The original is in the Chinese script the reader does not read. */
+    /** The tree is from an original in the script its reader does not read. */
     otherScript: false,
     prefix: '',
     localePrefix: '',
@@ -89,13 +89,20 @@ const handler = async (): Promise<ContentNavigationItem[]> => {
   const app = import.meta.server ? useNuxtApp() : undefined;
 
   const read = async (): Promise<ContentNavigationItem[]> => {
-    const tree = await queryCollectionNavigation(base as DuxtCollectionArg, [
+    const raw = await queryCollectionNavigation(base as DuxtCollectionArg, [
       'icon',
       'description',
       'navigationRank',
       'navigationGroup',
       'since'
     ]);
+
+    // A retired index first: it is no page any more, so it names no folder.
+    const tree = otherScript
+      ? withoutOriginalWords(
+          withoutSectionOverviews(raw, sectionTargets, localePrefix)
+        )
+      : raw;
 
     // Before the overlay: a folder's title can come from its index page, and a
     // translated index has to be able to carry that up with it — unless the
@@ -108,6 +115,7 @@ const handler = async (): Promise<ContentNavigationItem[]> => {
           .all()
       );
     const baseFolders = await folders(base);
+    if (otherScript) for (const meta of baseFolders.values()) delete meta.title;
     const named = applyFolderMeta(titleFoldersFromIndex(tree), baseFolders);
     const navigable = (items: ContentNavigationItem[]) =>
       orderedNavigation(
@@ -156,18 +164,13 @@ const handler = async (): Promise<ContentNavigationItem[]> => {
     // Groups are named and sorted by what the reader sees, so an original they
     // cannot read is translated before it is ordered.
     const overlaid = otherScript
-      ? navigable(overlayTranslations(treeWithIndexes, translations, true))
+      ? navigable(overlayTranslations(treeWithIndexes, translations))
       : overlayTranslations(navigable(treeWithIndexes), translations);
-    const originalFolders = otherScript
-      ? new Map(
-          [...baseFolders].filter(([path]) => !translations.get(path)?.title)
-        )
-      : baseFolders;
     return folded(
       // Best language last: each one overwrites what the ones before it named.
       translated.reduceRight(
         (items, pages) => applyFolderMeta(items, folderMeta(pages)),
-        applyFolderMeta(titleFoldersFromIndex(overlaid), originalFolders)
+        applyFolderMeta(titleFoldersFromIndex(overlaid), baseFolders)
       )
     );
   };
@@ -213,8 +216,9 @@ export function useDuxtNavigation() {
     return names.length ? names : [collection.value];
   });
   const otherScript = computed(() => {
+    // The source the tree is built from, which need not be marked the original.
     const original = [served.value, ...fallbacks.value].find(
-      (entry) => entry?.isDefaultLocale
+      (entry) => entry?.collection === baseCollection.value
     )?.locale;
     return !!original && otherChineseScript(original, locale.value);
   });

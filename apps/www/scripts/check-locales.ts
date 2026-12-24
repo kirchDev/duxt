@@ -752,19 +752,38 @@ async function checkHeader(open: (width: number) => Promise<Page>) {
 /** A site with one language, read in the other script. */
 async function checkOriginal(original: string, reader: string) {
   const notice = says(reader).untranslated;
-  for (const [route, foreign] of [
-    ['/guide', false],
-    [`/${reader}/guide`, true]
-  ] as const) {
+  // A folder and a group have no page whose notice would cover their names.
+  const pages: [path: string, written: string[], heading: string][] = [
+    [
+      '/guide',
+      [
+        'The page as it was written.',
+        'The block as it was written.',
+        'Original page'
+      ],
+      'Urtext folder'
+    ],
+    [
+      '/section/page',
+      ['The page as it was written.', 'Original page'],
+      'Urtext group'
+    ]
+  ];
+  for (const [path, written, heading, foreign] of pages.flatMap((page) => [
+    [...page, false] as const,
+    [...page, true] as const
+  ])) {
+    const route = foreign ? `/${reader}${path}` : path;
     const { status, body } = await html(route);
     const text = shown(body);
     const where = `${route} of a site in ${original}`;
     if (status !== 200) fail(`${where} answered ${status}`);
-    for (const written of [
-      'The page as it was written.',
-      'The block as it was written.'
-    ])
-      if (!text.includes(written)) fail(`${where} does not show "${written}"`);
+    for (const words of written)
+      if (!text.includes(words)) fail(`${where} does not show "${words}"`);
+    if (text.includes(heading) === foreign)
+      fail(`${where} ${foreign ? 'shows' : 'lacks'} "${heading}"`);
+    if (text.includes('Folder Name') !== foreign)
+      fail(`${where} ${foreign ? 'lacks' : 'shows'} "Folder Name"`);
     if (text.includes(notice) !== foreign)
       fail(`${where} ${foreign ? 'lacks' : 'carries'} the notice`);
     const hidden = /<meta[^>]*name="robots"[^>]*noindex/.test(body);
@@ -793,7 +812,18 @@ async function checkBetween(original: string, reader: string) {
     lacks: string[],
     foreign: boolean
   ][] = [
-    ['/guide', ['The guide, Urtext.', 'The block of the original'], [], false],
+    [
+      '/guide',
+      [
+        'The guide, Urtext.',
+        'The block of the original',
+        'Urtext topic',
+        'Urtext folder',
+        'Urtext retired'
+      ],
+      ['Folder Name', 'Retired Index'],
+      false
+    ],
     [
       `/${reader}/guide`,
       [
@@ -804,7 +834,12 @@ async function checkBetween(original: string, reader: string) {
         'English entry',
         'English description.',
         'Reader both',
-        'Only written once'
+        // Folders without a name in a language the reader reads.
+        'Folder Name',
+        'Retired Index',
+        // Pages only the original has go by their own title.
+        'Only written once',
+        'Second written once'
       ],
       ['The block of the original', 'Urtext', 'English both'],
       true
@@ -820,6 +855,12 @@ async function checkBetween(original: string, reader: string) {
       `/${reader}/alone`,
       ['The page as it was written.', 'The block of the original'],
       ['Urtext guide', 'Urtext both', 'Urtext entry', 'Urtext topic'],
+      true
+    ],
+    [
+      `/${reader}/topic/alone`,
+      ['The page as it was written.', 'Second written once', 'English entry'],
+      ['Urtext entry', 'Urtext topic', 'Urtext alone group'],
       true
     ],
     [

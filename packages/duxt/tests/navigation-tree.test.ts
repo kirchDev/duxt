@@ -10,7 +10,8 @@ import {
   sectionItems,
   sidebarGroups,
   trailBelowPrefix,
-  nameOverviews
+  nameOverviews,
+  withoutOriginalWords
 } from '../app/utils/navigation-tree';
 
 describe('flattenedNavigationPages', () => {
@@ -415,32 +416,6 @@ describe('overlayTranslations', () => {
     expect(out[1]!.title).toBe('Concepts');
     expect(out[1]!.description).toBe('Nur die Beschreibung');
   });
-
-  it('leaves nothing of an original the reader cannot read beside a translation', () => {
-    const original: ContentNavigationItem[] = [
-      {
-        title: '指南',
-        path: '/guide',
-        description: '简体说明',
-        navigationGroup: '简体分组'
-      },
-      { title: '原文', path: '/original', description: '简体说明' }
-    ];
-    const translations = translationsByPath([
-      [{ path: '/guide', title: 'Guide', navigationGroup: 'English group' }],
-      [{ path: '/guide', title: 'Later in the chain' }]
-    ]);
-
-    expect(overlayTranslations(original, translations, true)).toEqual([
-      {
-        title: 'Guide',
-        path: '/guide',
-        description: undefined,
-        navigationGroup: 'English group'
-      },
-      original[1]
-    ]);
-  });
 });
 
 describe('sidebarGroups', () => {
@@ -640,5 +615,88 @@ describe('nameOverviews', () => {
         .title
     ).toBe('Guide');
     expect(nameOverviews(tree, 'Overview')[0]!.title).toBe('Guide');
+  });
+});
+
+/**
+ * The tree is built from an original in the other Chinese script. The words
+ * stand in for text of that script, in either direction.
+ */
+describe('withoutOriginalWords', () => {
+  const original = [
+    {
+      title: 'Urtext folder',
+      path: '/no-page',
+      page: false,
+      description: 'Urtext description',
+      navigationGroup: 'Urtext group',
+      icon: 'lucide:book',
+      children: [
+        {
+          title: 'Urtext below',
+          path: '/no-page/below',
+          description: 'Urtext description'
+        }
+      ]
+    },
+    {
+      title: 'Urtext folder with a page',
+      path: '/page',
+      children: [
+        { title: 'Urtext page', path: '/page' },
+        {
+          title: 'Urtext deep folder',
+          path: '/page/deep_er',
+          page: false,
+          children: [{ title: 'Urtext deep', path: '/page/deep_er/deep' }]
+        }
+      ]
+    },
+    {
+      title: 'Urtext alone',
+      path: '/alone',
+      description: 'Urtext description',
+      navigationGroup: 'Urtext group',
+      navigationRank: 2
+    }
+  ] as ContentNavigationItem[];
+  const tree = withoutOriginalWords(original);
+
+  it('calls a folder after its path, and after its page where it has one', () => {
+    expect(tree[0]).toEqual({
+      title: 'No Page',
+      path: '/no-page',
+      page: false,
+      icon: 'lucide:book',
+      children: [{ title: 'Urtext below', path: '/no-page/below' }]
+    });
+    expect(tree[1]!.title).toBe('Urtext page');
+    expect(tree[1]!.children![1]!.title).toBe('Deep Er');
+  });
+
+  it('keeps every page, in its place and by its own title', () => {
+    expect(navigationPagePaths(tree)).toEqual(navigationPagePaths(original));
+    expect(tree[2]).toEqual({
+      title: 'Urtext alone',
+      path: '/alone',
+      navigationRank: 2
+    });
+  });
+
+  it('leaves a translation the only description and group there is', () => {
+    const [translated, , alone] = overlayTranslations(
+      tree,
+      translationsByPath([
+        [{ path: '/alone', title: 'Alone', navigationGroup: 'Group' }],
+        [{ path: '/alone', title: 'Later in the chain' }]
+      ])
+    );
+    expect(alone).toEqual({
+      title: 'Alone',
+      path: '/alone',
+      navigationRank: 2,
+      navigationGroup: 'Group'
+    });
+    expect(translated!.title).toBe('No Page');
   });
 });

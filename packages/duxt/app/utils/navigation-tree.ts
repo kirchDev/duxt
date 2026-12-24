@@ -301,18 +301,13 @@ export function navigationCardItems(
  * and each node takes the translated title and description where one exists.
  * The sidebar is then always navigable and says, entry by entry, how far the
  * translation has got.
- *
- * `replace` is for an original the reader cannot read, in the other Chinese
- * script: a page with a translation then keeps none of the original's words,
- * its description and the name of its group included.
  */
 export function overlayTranslations(
   tree: ContentNavigationItem[],
   translated: Map<
     string,
     { title?: string; description?: string; navigationGroup?: string }
-  >,
-  replace = false
+  >
 ): ContentNavigationItem[] {
   return tree.map((item) => {
     const match = item.path ? translated.get(item.path) : undefined;
@@ -321,17 +316,54 @@ export function overlayTranslations(
       ...item,
       ...(match?.title ? { title: match.title } : {}),
       ...(match?.description ? { description: match.description } : {}),
-      ...(match && replace
-        ? {
-            description: match.description || undefined,
-            navigationGroup: match.navigationGroup || undefined
-          }
+      ...(match?.navigationGroup
+        ? { navigationGroup: match.navigationGroup }
         : {}),
       ...(item.children?.length
-        ? { children: overlayTranslations(item.children, translated, replace) }
+        ? { children: overlayTranslations(item.children, translated) }
         : {})
     };
   });
+}
+
+/** What a folder is called after its place alone, as Content does it. */
+const folderTitle = (path: string) =>
+  path
+    .split('/')
+    .at(-1)!
+    .split(/[\s_-]+/)
+    .filter(Boolean)
+    .map((word) => word[0]!.toUpperCase() + word.slice(1))
+    .join(' ');
+
+/**
+ * The tree of an original in the Chinese script its reader does not read.
+ *
+ * A page keeps its title: where nothing translates it, that page is what the
+ * reader gets, with a notice. NOTHING ELSE of the original stays. The names of
+ * its folders and groups, and what it says about a page, would stand on every
+ * other page without one.
+ *
+ * Applied before anything else reads the tree, so a translation can only add
+ * to it. A folder is called after its own page where it has one, and after its
+ * path where it has none.
+ */
+export function withoutOriginalWords(
+  items: ContentNavigationItem[]
+): ContentNavigationItem[] {
+  return items.map((item) => ({
+    ...item,
+    description: undefined,
+    navigationGroup: undefined,
+    ...(item.children?.length
+      ? {
+          title:
+            item.children.find((child) => child.path === item.path)?.title ??
+            folderTitle(item.path),
+          children: withoutOriginalWords(item.children)
+        }
+      : {})
+  }));
 }
 
 /** The pages of several languages by path. The first list that has one wins. */
