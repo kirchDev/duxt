@@ -13,6 +13,7 @@ const LOCALES = [
   { root: '/pt-BR', search: 'Buscar', title: 'Documentação' }
 ];
 const PHONES = [320, 360, 412];
+const SETTLE_TIMEOUT = 10_000;
 
 const under = (root: string, path: string) =>
   `${root === '/' ? '' : root}${path}`;
@@ -22,6 +23,74 @@ async function visit(page: Page, url: string) {
   assert.equal(response?.status(), 200, url);
   await hydrated(page);
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await settled(page, url);
+}
+
+/** Every measurement of a new width goes through here. */
+async function resize(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height });
+  await settled(page, `${page.url()} at ${width}px`);
+}
+
+/**
+ * The header follows the notice's height a frame after a resize, and its
+ * buttons slide to their new margins. Until both are done, two readings can
+ * belong to two layouts.
+ */
+async function settled(page: Page, where: string) {
+  const { width } = page.viewportSize()!;
+  await page
+    .waitForFunction(
+      (width) => {
+        const parts = ['header', '[data-duxt-sidebar-head]'].flatMap(
+          (part) => document.querySelector(part) ?? []
+        );
+        const notice = document
+          .querySelector('[role="status"]:has(> [data-duxt-announcement])')
+          ?.getBoundingClientRect().bottom;
+        const header = parts[0]?.getBoundingClientRect().top;
+        const moving = parts.flatMap((part) =>
+          part
+            .getAnimations({ subtree: true })
+            .filter((animation) => animation instanceof CSSTransition)
+            .map((transition) => transition.transitionProperty)
+        );
+        const boxes = parts.flatMap((part) =>
+          [part, ...part.querySelectorAll('a, button')].map((element) => {
+            const { x, y, width, height } = element.getBoundingClientRect();
+            return [x, y, width, height];
+          })
+        );
+        const seen = window as { duxtLayout?: string };
+        const last = seen.duxtLayout;
+        seen.duxtLayout = JSON.stringify({
+          window: innerWidth,
+          notice,
+          header,
+          moving,
+          boxes
+        });
+        return (
+          innerWidth === width &&
+          notice !== undefined &&
+          header !== undefined &&
+          Math.abs(header - notice) <= 1 &&
+          !moving.length &&
+          seen.duxtLayout === last
+        );
+      },
+      width,
+      { timeout: SETTLE_TIMEOUT }
+    )
+    .catch(async (error: Error) => {
+      if (error.name !== 'TimeoutError') throw error;
+      const layout = await page.evaluate(
+        () => (window as { duxtLayout?: string }).duxtLayout
+      );
+      assert.fail(
+        `${where}: the header has not settled under the notice within ${SETTLE_TIMEOUT} ms: ${layout}`
+      );
+    });
 }
 
 /** The four phone targets; `outline` only where the page has one. */
@@ -132,12 +201,12 @@ async function assertPhone(
   await visit(page, docs);
   await controls.outline.waitFor();
   for (const width of PHONES) {
-    await page.setViewportSize({ width, height: 800 });
+    await resize(page, width, 800);
     await assertRow(page, controls, `${docs} at ${width}px`);
   }
 
   for (const width of [320, 412]) {
-    await page.setViewportSize({ width, height: 800 });
+    await resize(page, width, 800);
     for (const input of ['pointer', 'keyboard'] as const) {
       const where = `${docs} at ${width}px by ${input}`;
       if (input === 'keyboard') {
@@ -179,6 +248,7 @@ async function assertPhone(
       await hydrated(page);
       // The landing page has no outline, and the other three keep their room.
       await controls.outline.waitFor({ state: 'hidden' });
+      await settled(page, `${origin + root} at ${width}px`);
       const { menu, brand, search: trigger } = controls;
       await assertRow(
         page,
@@ -223,7 +293,7 @@ async function assertTitles(
       throw new Error('The brand draws no title');
     }, name);
     for (const width of [320, 360, 375, 384, 412, 640, 1023]) {
-      await page.setViewportSize({ width, height: 800 });
+      await resize(page, width, 800);
       const where = `${docs} titled "${name}" at ${width}px`;
       await assertRow(page, controls, where);
       if (!whole) continue;
@@ -263,7 +333,7 @@ async function assertDesktop(page: Page, url: string) {
   await search.waitFor();
 
   for (const width of [1024, 1279, 1280, 1279, 1024]) {
-    await page.setViewportSize({ width, height: 900 });
+    await resize(page, width, 900);
     const where = `${url} at ${width}px`;
     const [brandBox, searchBox] = await Promise.all([
       measure(brand),
@@ -292,7 +362,7 @@ async function assertDesktop(page: Page, url: string) {
 async function assertNoSidebar(page: Page, url: string) {
   await visit(page, url);
   for (const width of [1024, 1279, 1280]) {
-    await page.setViewportSize({ width, height: 900 });
+    await resize(page, width, 900);
     const brand = page.locator('[data-duxt-header-brand]');
     const inset = await brand.evaluate((element) => {
       const row = element.closest('header')!.firstElementChild!;
@@ -322,7 +392,7 @@ async function assertSearchHandoff(page: Page, url: string) {
     [320, 'header'],
     [1024, '[data-duxt-sidebar-head]']
   ] as const) {
-    await page.setViewportSize({ width, height: 900 });
+    await resize(page, width, 900);
     const where = `${url} at ${width}px`;
     await page
       .locator(place)
