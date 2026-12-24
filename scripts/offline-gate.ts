@@ -136,7 +136,7 @@ const splitRedirects = [
 const interfaceLocales = [
   ...ciToolchain,
   ...packedLayer,
-  /^apps\/fixtures\/(?:interface-locales|chinese-original)\//,
+  /^apps\/fixtures\/(?:interface-locales|chinese-original|chinese-translated)\//,
   /^apps\/demo\/(?:content\/(?:wiki\/|collection\/|v3\.yaml$|CHANGELOG\.md$)|fixtures\/offline-terraform\/|showcase\/)/,
   /^apps\/www\/package\.json$/,
   /^packages\/duxt-(?:api-reference|consent|gallery|posthog|tfplugindocs|wiki)\/(?!tests\/|vitest\.config\.ts$)/,

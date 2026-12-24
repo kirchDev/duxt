@@ -18,9 +18,12 @@
  *
  * It then builds `apps/fixtures/chinese-original` twice: a site written in one
  * Chinese script, whose reader of the other is told what they are looking at.
+ * And `apps/fixtures/chinese-translated` twice, where English stands between
+ * that reader and the original.
  *
  * `DUXT_LOCALES_SITE` names a directory that already holds a built copy of the
- * first, for working on the check itself. The second is skipped then.
+ * first, for working on the check itself. `DUXT_LOCALES_SITE=none` skips the
+ * first instead and runs the small ones.
  */
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
@@ -30,12 +33,13 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   symlinkSync,
   writeFileSync
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   browserPath,
@@ -775,32 +779,105 @@ async function checkOriginal(original: string, reader: string) {
     fail(`/${reader} falls back to a message in ${original}`);
 }
 
+/**
+ * A page that fell back to English, for a reader of the other script.
+ *
+ * English reads beside either script, so nothing on such a page says that a
+ * block, a title or a group came out of the original.
+ */
+async function checkBetween(original: string, reader: string) {
+  const notice = says(reader).untranslated;
+  const pages: [
+    route: string,
+    has: string[],
+    lacks: string[],
+    foreign: boolean
+  ][] = [
+    ['/guide', ['The guide, Urtext.', 'The block of the original'], [], false],
+    [
+      `/${reader}/guide`,
+      [
+        'The guide in English.',
+        'English guide',
+        'English group',
+        'English topic',
+        'English entry',
+        'English description.',
+        'Reader both',
+        'Only written once'
+      ],
+      ['The block of the original', 'Urtext', 'English both'],
+      true
+    ],
+    [
+      `/${reader}/both`,
+      ['For the reader.', 'Reader description.'],
+      ['Urtext'],
+      false
+    ],
+    // The one exception, page and block alike.
+    [
+      `/${reader}/alone`,
+      ['The page as it was written.', 'The block of the original'],
+      ['Urtext guide', 'Urtext both', 'Urtext entry', 'Urtext topic'],
+      true
+    ],
+    [
+      '/',
+      ['The landing as it was written.', 'The block of the original'],
+      [],
+      false
+    ],
+    [
+      `/${reader}`,
+      ['The landing as it was written.', 'The block of the original'],
+      [],
+      true
+    ]
+  ];
+  for (const [route, has, lacks, foreign] of pages) {
+    const { status, body } = await html(route);
+    const text = shown(body);
+    const where = `${route} of a site translated from ${original}`;
+    if (status !== 200) fail(`${where} answered ${status}`);
+    for (const words of has)
+      if (!text.includes(words)) fail(`${where} does not show "${words}"`);
+    for (const words of lacks)
+      if (text.includes(words)) fail(`${where} shows "${words}"`);
+    if (text.includes(notice) !== foreign)
+      fail(`${where} ${foreign ? 'lacks' : 'carries'} the notice`);
+    const hidden = /<meta[^>]*name="robots"[^>]*noindex/.test(body);
+    if (hidden !== foreign)
+      fail(`${where} is ${hidden ? '' : 'not '}kept out of search engines`);
+  }
+}
+
 const executable = browserPath();
 if (!executable) {
   console.error(missingBrowser('The interface languages check'));
   process.exit(1);
 }
 
-/** The one-language site; the other direction exchanges the two codes. */
-function prepareOriginal(site: string, reversed: boolean) {
-  cpSync(join(repo, 'apps/fixtures/chinese-original'), site, {
-    recursive: true
-  });
-  symlinkSync(join(repo, 'apps/www/node_modules'), join(site, 'node_modules'));
-  if (!reversed) return;
-  for (const file of [
-    'nuxt.config.ts',
-    'app/app.config.ts',
-    'i18n/i18n.config.ts'
-  ]) {
-    const path = join(site, file);
-    writeFileSync(
-      path,
-      readFileSync(path, 'utf8').replace(/zh-(?:CN|TW)/g, (code) =>
-        code === 'zh-CN' ? 'zh-TW' : 'zh-CN'
-      )
-    );
+/** A small Chinese site; the other direction exchanges the two codes. */
+function prepareChinese(fixture: string, site: string, reversed: boolean) {
+  const swap = (text: string) =>
+    reversed
+      ? text.replace(/zh-(?:CN|TW)/g, (code) =>
+          code === 'zh-CN' ? 'zh-TW' : 'zh-CN'
+        )
+      : text;
+  const source = join(repo, 'apps/fixtures', fixture);
+  for (const entry of readdirSync(source, {
+    recursive: true,
+    withFileTypes: true
+  })) {
+    if (!entry.isFile()) continue;
+    const from = join(entry.parentPath, entry.name);
+    const to = join(site, swap(relative(source, from)));
+    mkdirSync(dirname(to), { recursive: true });
+    writeFileSync(to, swap(readFileSync(from, 'utf8')));
   }
+  symlinkSync(join(repo, 'apps/www/node_modules'), join(site, 'node_modules'));
 }
 
 async function stop() {
@@ -813,7 +890,8 @@ async function stop() {
   await gone;
 }
 
-const existing = process.env.DUXT_LOCALES_SITE;
+const small = process.env.DUXT_LOCALES_SITE === 'none';
+const existing = small ? undefined : process.env.DUXT_LOCALES_SITE;
 const root = existing
   ? undefined
   : mkdtempSync(
@@ -824,43 +902,49 @@ const root = existing
     );
 let server: ChildProcess | undefined;
 try {
-  const site = existing ?? join(root!, 'site');
-  if (!existing) {
-    prepare(site);
-    await build(site);
+  if (!small) {
+    const site = existing ?? join(root!, 'site');
+    if (!existing) {
+      prepare(site);
+      await build(site);
+    }
+    server = await serve(site);
+    const browser = await launchBrowser(executable);
+    try {
+      const open = async (width: number) =>
+        browser.newPage({ viewport: { width, height: 900 } });
+      await checkRouting();
+      await checkModuleLocales(open);
+      await checkScripts();
+      await checkErrors();
+      await checkCards(site);
+      await checkPages(open);
+      await checkSearch(open);
+      await checkMisses(open);
+      await checkControls(open);
+      await checkHeader(open);
+    } finally {
+      await browser.close();
+    }
+    await stop();
   }
-  server = await serve(site);
-  const browser = await launchBrowser(executable);
-  try {
-    const open = async (width: number) =>
-      browser.newPage({ viewport: { width, height: 900 } });
-    await checkRouting();
-    await checkModuleLocales(open);
-    await checkScripts();
-    await checkErrors();
-    await checkCards(site);
-    await checkPages(open);
-    await checkSearch(open);
-    await checkMisses(open);
-    await checkControls(open);
-    await checkHeader(open);
-  } finally {
-    await browser.close();
-  }
-  await stop();
 
   if (!existing)
-    for (const [original, reader] of [
-      ['zh-CN', 'zh-TW'],
-      ['zh-TW', 'zh-CN']
-    ] as const) {
-      const small = join(root!, original);
-      prepareOriginal(small, original === 'zh-TW');
-      await build(small);
-      server = await serve(small);
-      await checkOriginal(original, reader);
-      await stop();
-    }
+    for (const [fixture, check] of [
+      ['chinese-original', checkOriginal],
+      ['chinese-translated', checkBetween]
+    ] as const)
+      for (const [original, reader] of [
+        ['zh-CN', 'zh-TW'],
+        ['zh-TW', 'zh-CN']
+      ] as const) {
+        const site = join(root!, `${fixture}-${original}`);
+        prepareChinese(fixture, site, original === 'zh-TW');
+        await build(site);
+        server = await serve(site);
+        await check(original, reader);
+        await stop();
+      }
 } finally {
   await stop();
   if (root) rmSync(root, { force: true, recursive: true });
@@ -874,5 +958,7 @@ if (failures.length) {
   process.exit(1);
 }
 console.log(
-  `Interface languages: ${RTL.length * WIDTHS.length * ROUTES.length} right-to-left pages, ${SEARCHES.length + MISSES.length} searches, the names of controls and the social cards are in order.`
+  small
+    ? 'Interface languages: the Chinese sites are in order. The large one was skipped.'
+    : `Interface languages: ${RTL.length * WIDTHS.length * ROUTES.length} right-to-left pages, ${SEARCHES.length + MISSES.length} searches, the names of controls and the social cards are in order.`
 );
