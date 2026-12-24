@@ -13,6 +13,7 @@ import {
   duxtLinkOnly,
   duxtLocaleSetup,
   duxtPublicPath,
+  duxtRetiredPath,
   type DuxtLocaleSetup
 } from './mcp-docs';
 
@@ -160,8 +161,12 @@ export async function duxtMarkdownPaths(
   event: H3Event,
   sources: DuxtResolvedSource[] = []
 ): Promise<string[]> {
+  const setup = duxtLocaleSetup(event);
   const pages = await duxtPublicPages(
-    duxtLocaleSetup(event),
+    // A page names its reader here where its own URL does not (`duxtReaderPath`).
+    setup.strategy === 'no_prefix' && servesChinese(setup.codes)
+      ? { ...setup, strategy: 'prefix_except_default' }
+      : setup,
     sources,
     sources,
     (name) =>
@@ -172,6 +177,11 @@ export async function duxtMarkdownPaths(
       )
   );
   return pages
-    .filter((page) => page.markdown && !isNavigationMeta(page.contentPath))
+    .filter(
+      (page) =>
+        page.markdown &&
+        !isNavigationMeta(page.contentPath) &&
+        !duxtRetiredPath(page.contentPath, page.duxtLocale, setup)
+    )
     .map((page) => duxtMarkdownPath(page.path));
 }

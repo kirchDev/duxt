@@ -1,6 +1,4 @@
 <script setup lang="ts">
-import { duxtMarkdownPath } from '@duxt/utils/locale-path';
-
 const props = defineProps<{
   path: string;
   title?: string;
@@ -8,7 +6,7 @@ const props = defineProps<{
 }>();
 
 const { t } = useI18n();
-const localeLink = useDuxtLink();
+const markdownLink = useDuxtMarkdownLink();
 const duxt = useDuxtConfig();
 const notify = useDuxtToast();
 const copying = ref(false);
@@ -19,9 +17,7 @@ const { copied, copy: copyText } = useDuxtCopy({
   failureKey: 'duxt.page.copyFailed'
 });
 
-const markdownPath = computed(() =>
-  duxtMarkdownPath(localeLink(props.path) ?? props.path)
-);
+const markdownPath = computed(() => markdownLink(props.path));
 const models = computed(() => duxt.copy?.models ?? []);
 
 /** Use the browser origin so previews and custom domains send their own URLs. */

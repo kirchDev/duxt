@@ -14,7 +14,12 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import type { Nuxt, NuxtHooks } from '@nuxt/schema';
-import { duxtMarkdownPath, splitLocalePath } from '../../app/utils/locale-path';
+import {
+  duxtMarkdownPath,
+  duxtReaderPath,
+  splitLocalePath
+} from '../../app/utils/locale-path';
+import { servesChinese } from '../../app/utils/locale-script';
 import { duxtRedirectTables } from '../../modules/redirects';
 import { planningBuild } from '../../modules/search-records';
 import { duxtFallbackLocale } from '../config/fallback-locale';
@@ -121,14 +126,23 @@ function prepareRoutes(
       collections.set(page.collection, Boolean(page.content.rawbody));
       byPath.set(page.path, collections);
     }
+    // Pages that have one address for all readers have Markdown for each.
+    const readers =
+      isStatic && strategy === 'no_prefix' && servesChinese(codes) ? codes : [];
     for (const [path, collections] of byPath) {
+      const served = (locale: string | undefined) =>
+        sourcesForRoute(path, locale, resolved, duxtFallbackLocale(nuxt)).find(
+          ({ collection }) => collections.has(collection)
+        );
+      for (const reader of readers) {
+        const row = served(reader);
+        if (row && collections.get(row.collection) && !sectionTargets[path])
+          seeds.add(
+            duxtMarkdownPath(duxtReaderPath(path, reader, defaultLocale, codes))
+          );
+      }
       for (const locale of locales) {
-        const row = sourcesForRoute(
-          path,
-          locale,
-          resolved,
-          duxtFallbackLocale(nuxt)
-        ).find(({ collection }) => collections.has(collection));
+        const row = served(locale);
         if (!row) continue;
         const prefixed =
           locale &&

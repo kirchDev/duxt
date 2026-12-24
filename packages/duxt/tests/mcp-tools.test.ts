@@ -221,7 +221,7 @@ beforeEach(() => {
   }));
   vi.stubGlobal('useRuntimeConfig', () => ({
     public: { i18n },
-    duxt: { fallbackLocale }
+    duxt: { fallbackLocale, i18nStrategy: i18n.strategy }
   }));
 
   const collection = (prefix: string, locale?: string) =>
@@ -741,6 +741,26 @@ describe.each([
     expect((await search(`Written in ${other}.`)).split('\n')).toEqual([link]);
     expect(await list()).toContain('Described in en-GB.');
     expect(await list()).not.toContain(`Described in ${other}.`);
+  });
+
+  /** The page's own URL names no reader, so the tools have to. */
+  it('gets back what a listing named, on a site without prefixes', async () => {
+    site({
+      'en-GB': ['guide', 'topic'],
+      [other]: ['guide'],
+      [own]: ['guide']
+    });
+    i18n = { ...i18n, strategy: 'no_prefix' };
+    redirects.sectionTargets = { '/topic': '/guide' };
+
+    expect(await text('list-versions')).toContain(`${reader} → /${reader}`);
+    for (const listing of [await list(), await search(`Written in ${own}`)]) {
+      expect(listing).toContain(`- /${reader}/guide — guide (${own})`);
+      expect(listing).not.toContain('/topic');
+    }
+    const page = await read('guide');
+    expect(page).toContain(`Written in ${own}.`);
+    expect(page).toContain(`path: "/${reader}/guide"`);
   });
 
   it('is not sent to an address that redirects', async () => {

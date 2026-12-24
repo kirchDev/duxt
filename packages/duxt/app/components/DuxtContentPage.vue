@@ -19,6 +19,7 @@ const path = useDuxtPath();
 const route = useRoute();
 const duxt = useDuxtConfig();
 const localeLink = useDuxtLink();
+const markdownLink = useDuxtMarkdownLink();
 const { absolute } = useDuxtSiteUrl();
 const { locale, locales, fallbackLocale } = useI18n();
 const docsRoot = duxt.deployment === 'docs' && path.value === '/';
@@ -290,7 +291,7 @@ useHead(() => ({
             // page, unlike an HTTP Link header configured only at runtime.
             rel: 'alternate' as const,
             type: 'text/markdown',
-            href: duxtMarkdownPath(localeLink(path.value) ?? path.value)
+            href: markdownLink(path.value)
           }
         ]
       : []),

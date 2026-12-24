@@ -1,7 +1,11 @@
 import redirectTables from '#duxt/redirects';
 import { queryCollection } from '@nuxt/content/nitro';
 import type { H3Event } from 'h3';
-import { localeCodesOf, splitLocalePath } from '../../app/utils/locale-path';
+import {
+  duxtReaderPath,
+  localeCodesOf,
+  splitLocalePath
+} from '../../app/utils/locale-path';
 import {
   languageCodes,
   otherChineseScript,
@@ -131,15 +135,20 @@ export function duxtLocaleSetup(event: H3Event): DuxtLocaleSetup {
 }
 
 /**
- * Whether a public path redirects to the first page below it, so that no page
- * is served there whatever its collection holds.
+ * Whether the address of a page redirects to the first page below it, so that
+ * no page is served there whatever its collection holds.
  *
  * Asked on a site that serves Chinese alone; the others keep answering with the
  * list of pages the address used to have.
  */
-export function duxtRetiredPath(path: string, setup: DuxtLocaleSetup): boolean {
+export function duxtRetiredPath(
+  path: string,
+  locale: string | undefined,
+  setup: DuxtLocaleSetup
+): boolean {
   return (
-    servesChinese(setup.codes) && Boolean(redirectTables.sectionTargets[path])
+    servesChinese(setup.codes) &&
+    Boolean(redirectTables.sectionTargets[duxtPublicPath(path, locale, setup)])
   );
 }
 
@@ -176,6 +185,23 @@ export function duxtPublicPath(
   if (!prefixed) return path || '/';
 
   return `/${locale}${path === '/' ? '' : path}`;
+}
+
+/**
+ * That path as a tool hands it out: the call that brings it back has no browser
+ * to say which language it is read in (`duxtReaderPath`).
+ */
+export function duxtToolPath(
+  path: string,
+  locale: string | undefined,
+  setup: DuxtLocaleSetup
+): string {
+  return duxtReaderPath(
+    duxtPublicPath(path, locale, setup),
+    locale,
+    setup.defaultLocale,
+    setup.codes
+  );
 }
 
 /** One language a version is published in, and the prefix that scopes it. */
@@ -268,7 +294,7 @@ export function duxtDocVersions(
           )
           .map((code) => ({
             code,
-            prefix: duxtPublicPath(prefix, code, setup)
+            prefix: duxtToolPath(prefix, code, setup)
           }))
       };
     })
@@ -375,7 +401,7 @@ export function duxtScope(
   const prefixes = [...new Set(selected.map((source) => source.prefix))].sort();
 
   return {
-    prefix: duxtPublicPath(wanted, locale, setup),
+    prefix: duxtToolPath(wanted, locale, setup),
     locale,
     groups: prefixes.map((group) => ({
       prefix: group,
@@ -464,13 +490,13 @@ export async function duxtScopedPage(
     .map(([documentPath, source]) => ({
       documentPath,
       source,
-      path: duxtPublicPath(documentPath, scope.locale, setup)
+      path: duxtToolPath(documentPath, scope.locale, setup)
     }))
     .sort((a, b) => a.path.localeCompare(b.path))
     .filter(
       (page) =>
         (!cursor || page.path.localeCompare(cursor) > 0) &&
-        !duxtRetiredPath(page.path, setup)
+        !duxtRetiredPath(page.documentPath, scope.locale, setup)
     );
   const size = Math.max(1, Math.min(DUXT_PAGE_MAX, limit));
   const matches: DuxtScopedPage[] = [];
@@ -508,7 +534,7 @@ export async function duxtScopedPage(
         rows.set(page.path, {
           ...page,
           documentPath: page.path,
-          path: duxtPublicPath(page.path, scope.locale, setup),
+          path: duxtToolPath(page.path, scope.locale, setup),
           source
         } as DuxtScopedPage);
       }
