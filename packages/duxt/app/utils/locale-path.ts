@@ -77,6 +77,9 @@ export function duxtMarkdownPath(path: string): string {
  * says which one is read. A request for the Markdown says nothing, so the
  * server answers in the default language, which on a site that serves Chinese
  * can be the script the reader does not read. There the language goes in front.
+ *
+ * It replaces another one: a feed permalink names the language it was opened
+ * in, and stays in the browser when its reader chooses a different one.
  */
 export function duxtReaderPath(
   path: string,
@@ -84,10 +87,13 @@ export function duxtReaderPath(
   defaultLocale: string | undefined,
   codes: readonly string[]
 ): string {
-  if (!reader || reader === defaultLocale || !servesChinese(codes)) return path;
-  if (splitLocalePath(path, codes).locale) return path;
+  if (!reader || !servesChinese(codes)) return path;
 
-  return `/${reader}${path === '/' ? '' : path}`;
+  const { locale, path: page } = splitLocalePath(path, codes);
+  if (locale === reader) return path;
+  if (reader === defaultLocale) return page;
+
+  return `/${reader}${page === '/' ? '' : page}`;
 }
 
 /**

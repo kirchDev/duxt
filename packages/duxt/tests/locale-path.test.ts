@@ -103,8 +103,27 @@ describe('duxtReaderPath', () => {
     );
   });
 
+  // A feed permalink stays in the browser when its reader changes language.
+  it.each([
+    ['zh-CN', 'zh-CN', '/zh-TW/guide', '/guide'],
+    ['zh-TW', 'zh-TW', '/zh-CN/guide', '/guide'],
+    ['zh-CN', 'zh-TW', '/en-GB/guide', '/zh-TW/guide'],
+    ['zh-CN', 'en-GB', '/zh-TW/guide', '/en-GB/guide'],
+    ['zh-CN', 'zh-CN', '/zh-TW', '/']
+  ])(
+    'on a site in %s names a %s reader of %s, not whom it was written for',
+    (defaultLocale, reader, path, expected) => {
+      expect(duxtReaderPath(path, reader, defaultLocale, chinese)).toBe(
+        expected
+      );
+    }
+  );
+
   it('changes nothing on a site without Chinese', () => {
     expect(duxtReaderPath('/guide', 'de-DE', 'en-GB', codes)).toBe('/guide');
+    expect(duxtReaderPath('/de-DE/guide', 'en-GB', 'en-GB', codes)).toBe(
+      '/de-DE/guide'
+    );
   });
 });
 
