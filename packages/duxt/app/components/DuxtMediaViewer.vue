@@ -65,8 +65,10 @@ const dragging = ref(false);
 const zoomed = computed(() => scale.value > 1);
 const stage = useTemplateRef<HTMLElement>('stage');
 
-/** What the reader opened the viewer from, and where it stood on the screen. */
-let opener: { control: HTMLElement; top: number } | undefined;
+/** What the reader opened the viewer from, and where it stood on which screen. */
+let opener: { control: HTMLElement; top: number; screen: string } | undefined;
+
+const screenSize = () => `${window.innerWidth}x${window.innerHeight}`;
 
 watch(open, (isOpen) => {
   resetZoom();
@@ -76,30 +78,50 @@ watch(open, (isOpen) => {
   if (isOpen) {
     opener =
       control instanceof HTMLElement && control !== document.body
-        ? { control, top: control.getBoundingClientRect().top }
+        ? {
+            control,
+            top: control.getBoundingClientRect().top,
+            screen: screenSize()
+          }
         : undefined;
   }
 });
 
 /**
+ * Where the page starts to show below the bars pinned over it, read off the
+ * room a jump to `#duxt-main` leaves for them. The document's own padding
+ * counts the notice and, on a phone, the context bar with the header above it.
+ */
+function barsEnd(): number {
+  const px = (value: string) => Number.parseFloat(value) || 0;
+  const main = document.getElementById('duxt-main');
+  return Math.max(
+    px(getComputedStyle(document.documentElement).scrollPaddingTop),
+    duxtAnnouncementHeight.value +
+      (main ? px(getComputedStyle(main).scrollMarginTop) : 0)
+  );
+}
+
+/**
  * Focus returns to the control without the scroll a plain `focus()` causes, and
  * the control to where it stood: turning the phone lays the page out again
- * behind the viewer. A control that place would leave off the turned screen is
- * brought to its middle.
+ * behind the viewer. A control that place would leave off the turned screen, or
+ * behind its pinned bars, is brought to the middle.
  */
 function returnToOpener(event: Event): void {
   if (!opener?.control.isConnected) return;
   event.preventDefault();
 
-  const { control, top } = opener;
+  const { control, top, screen } = opener;
   control.focus({ preventScroll: true });
   window.scrollBy({
     top: control.getBoundingClientRect().top - top,
     behavior: 'instant'
   });
 
+  if (screen === screenSize()) return;
   const box = control.getBoundingClientRect();
-  if (box.bottom <= 0 || box.top >= window.innerHeight)
+  if (box.bottom <= barsEnd() || box.top >= window.innerHeight)
     control.scrollIntoView({ block: 'center', behavior: 'instant' });
 }
 
