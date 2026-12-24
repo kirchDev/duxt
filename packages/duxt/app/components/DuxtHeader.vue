@@ -265,8 +265,11 @@ onMounted(() =>
 </script>
 
 <template>
+  <!-- The margin keeps the header under a notice taller than the window, past
+       the end of the page. The element after it gives the page that room back. -->
   <header
-    class="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur-md"
+    v-bind="$attrs"
+    class="sticky top-(--duxt-announcement-height) z-50 -mb-(--duxt-announcement-height) w-full border-b bg-background/95 backdrop-blur-md"
     :data-duxt-settling="settling || undefined"
   >
     <!-- One row: identity and site-wide controls. The sections and the version
@@ -666,4 +669,5 @@ onMounted(() =>
       </div>
     </div>
   </header>
+  <div aria-hidden="true" class="h-(--duxt-announcement-height) shrink-0"></div>
 </template>
