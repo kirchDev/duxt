@@ -1,9 +1,6 @@
 import { expect, it } from 'vitest';
-import {
-  createLabels,
-  createMessages,
-  fillMessage
-} from '../app/create/messages';
+import { createLabels } from '../app/create/labels';
+import { createMessages, fillMessage } from '../app/create/messages';
 
 const languages = ['en-GB', 'de-DE', 'es-ES', 'fr-FR', 'pt-PT'];
 

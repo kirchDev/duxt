@@ -15,6 +15,15 @@ import {
  * imports this file, so no other page grows and no highlighter is loaded.
  */
 export default function wwwCreateCode(_options: unknown, nuxt: Nuxt) {
+  // Nuxt has every page fetch in advance what its entry can import later. The
+  // framed page's own part is of use to that page alone.
+  nuxt.hook('build:manifest', (manifest) => {
+    for (const chunk of Object.values(manifest))
+      if (chunk.isEntry)
+        chunk.dynamicImports = chunk.dynamicImports?.filter(
+          (file) => file !== 'create/framed.ts'
+        );
+  });
   addTemplate({
     filename: 'create-code.ts',
     write: true,

@@ -254,14 +254,6 @@ const messages: Record<string, CreateMessages> = {
   }
 };
 
-export const createLabels = {
-  'en-GB': 'Create',
-  'de-DE': 'Gestalten',
-  'es-ES': 'Crear',
-  'fr-FR': 'Créer',
-  'pt-PT': 'Criar'
-};
-
 /** The texts in the reader's language, for either form of English or Portuguese. */
 export function createMessages(locale: string): CreateMessages {
   const [language] = locale.split('-');
