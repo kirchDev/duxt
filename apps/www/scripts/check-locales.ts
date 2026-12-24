@@ -4,7 +4,7 @@
  *
  *   node scripts/check-locales.ts
  *
- * It builds `apps/fixtures/interface-locales`, which names thirteen languages
+ * It builds `apps/fixtures/interface-locales`, which names fifteen languages
  * and extends every companion layer, and checks what a build alone cannot say:
  *
  *  - a page in Arabic or Hebrew runs right to left at phone and desktop width,
@@ -307,7 +307,9 @@ async function checkRouting() {
     'ru-RU',
     'vi-VN',
     'pl-PL',
-    'eo'
+    'eo',
+    'ru-KZ',
+    'uk-UA'
   ];
   const home = await html('/');
   const alternates = [
@@ -737,7 +739,11 @@ async function checkCount(open: (width: number) => Promise<Page>) {
       ['/pl-PL', '3 wpisy'],
       ['/ru-RU', '3 записи'],
       // No gallery strings of its own: English words, counted in English.
-      ['/eo', '3 entries']
+      ['/eo', '3 entries'],
+      // Its strings are the Russian ones, by `fallbackLocale`.
+      ['/ru-KZ', '3 записи'],
+      // The site wrote the plural alone, over a language duxt ships.
+      ['/uk-UA', '3 у каталозі']
     ],
     async ([locale, heading]) => {
       const route = `${locale}/showcase`;

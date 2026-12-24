@@ -5,6 +5,7 @@
       "hero": "kohdetta",
       "singularHero": "kohde",
       "fewHero": "kohdetta",
+      "heroForms": "kohdetta / kohde / kohdetta",
       "search": "Hae kohteita",
       "sort": "Järjestä kohteet",
       "ascending": "Nouseva",

@@ -5,6 +5,7 @@
       "hero": "poster",
       "singularHero": "post",
       "fewHero": "poster",
+      "heroForms": "poster / post / poster",
       "search": "Søg i poster",
       "sort": "Sortér poster",
       "ascending": "Stigende",

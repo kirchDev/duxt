@@ -65,12 +65,17 @@ function sibling<T>(
   )?.[1];
 }
 
-/**
- * A site's strings, whose `hero` also replaces the shipped `fewHero`: the
- * heading would otherwise change its subject between four entries and five.
- */
-function own(messages: Partial<GalleryMessages> | undefined) {
-  return messages?.hero ? { fewHero: messages.hero, ...messages } : messages;
+/** A site's strings a reader of `locale` is shown, the strongest first. */
+export function galleryOverrides(
+  { te }: GalleryTranslator,
+  locale: string,
+  overrides: GalleryConfig['messages']
+) {
+  return {
+    own: overrides?.[locale],
+    sibling: sibling(overrides, locale),
+    english: te('duxt.gallery.title', locale) ? undefined : overrides?.['en-GB']
+  };
 }
 
 /**
@@ -81,10 +86,16 @@ function own(messages: Partial<GalleryMessages> | undefined) {
  * it: the text they replace is then the English fallback.
  */
 export function galleryMessages(
-  { t, te }: GalleryTranslator,
+  translator: GalleryTranslator,
   locale: string,
   overrides: GalleryConfig['messages']
 ): GalleryMessages {
+  const { t } = translator;
+  const { own, sibling, english } = galleryOverrides(
+    translator,
+    locale,
+    overrides
+  );
   const shipped = Object.fromEntries(
     KEYS.map((key) => [key, t(`duxt.gallery.${key}`)])
   ) as Record<(typeof KEYS)[number], string>;
@@ -93,39 +104,10 @@ export function galleryMessages(
     ...shipped,
     intro: '',
     sortFields: [t('duxt.gallery.sortAdded'), t('duxt.gallery.sortName')],
-    ...(te('duxt.gallery.title', locale) ? {} : own(overrides?.['en-GB'])),
-    ...own(sibling(overrides, locale)),
-    ...own(overrides?.[locale])
+    ...english,
+    ...sibling,
+    ...own
   };
-}
-
-/**
- * The words behind the number in the heading.
- *
- * Counted by the language the words are in, which is English where neither the
- * package nor the site has any for the locale. English is also named as the
- * second choice: for a code it does not know, `Intl` would take the language of
- * the machine, and the server's is not the reader's.
- */
-export function galleryHero(
-  translator: GalleryTranslator,
-  locale: string,
-  overrides: GalleryConfig['messages'],
-  count: number
-): string {
-  const text = galleryMessages(translator, locale, overrides);
-  if (count === 1) return text.singularHero;
-
-  const translated =
-    translator.te('duxt.gallery.hero', locale) ||
-    sibling(overrides, locale)?.hero ||
-    overrides?.[locale]?.hero;
-  const form = new Intl.PluralRules([translated ? locale : 'en', 'en']).select(
-    count
-  );
-  if (form === 'few') return text.fewHero;
-  // French counts 0 like 1; the heading has always said "0 entrées".
-  return form === 'one' && count > 0 ? text.singularHero : text.hero;
 }
 
 export function galleryLabel(

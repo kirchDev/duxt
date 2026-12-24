@@ -29,7 +29,9 @@ export default defineAppConfig({
       'ru-RU',
       'vi-VN',
       'pl-PL',
-      'eo'
+      'eo',
+      'ru-KZ',
+      'uk-UA'
     ],
     announcements: [
       {

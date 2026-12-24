@@ -5,6 +5,7 @@
       "hero": "wpisów",
       "singularHero": "wpis",
       "fewHero": "wpisy",
+      "heroForms": "wpisów / wpis / wpisy",
       "search": "Szukaj wpisów",
       "sort": "Sortuj wpisy",
       "ascending": "Rosnąco",

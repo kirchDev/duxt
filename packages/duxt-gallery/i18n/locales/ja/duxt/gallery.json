@@ -5,6 +5,7 @@
       "hero": "件",
       "singularHero": "件",
       "fewHero": "件",
+      "heroForms": "件 / 件 / 件",
       "search": "項目を検索",
       "sort": "項目を並べ替え",
       "ascending": "昇順",

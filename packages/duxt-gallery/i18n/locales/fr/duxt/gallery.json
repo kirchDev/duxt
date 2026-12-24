@@ -5,6 +5,7 @@
       "hero": "entrées",
       "singularHero": "entrée",
       "fewHero": "entrées",
+      "heroForms": "entrées / entrée / entrées",
       "search": "Rechercher des entrées",
       "sort": "Trier les entrées",
       "ascending": "Croissant",

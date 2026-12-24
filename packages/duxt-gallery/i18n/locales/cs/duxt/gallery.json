@@ -5,6 +5,7 @@
       "hero": "položek",
       "singularHero": "položka",
       "fewHero": "položky",
+      "heroForms": "položek / položka / položky",
       "search": "Hledat položky",
       "sort": "Seřadit položky",
       "ascending": "Vzestupně",

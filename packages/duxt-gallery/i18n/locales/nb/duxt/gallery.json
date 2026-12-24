@@ -5,6 +5,7 @@
       "hero": "oppføringer",
       "singularHero": "oppføring",
       "fewHero": "oppføringer",
+      "heroForms": "oppføringer / oppføring / oppføringer",
       "search": "Søk i oppføringer",
       "sort": "Sorter oppføringer",
       "ascending": "Stigende",

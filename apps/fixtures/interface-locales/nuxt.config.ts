@@ -37,8 +37,9 @@ export default defineNuxtConfig({
       submission: { url: 'https://example.test/submit' }
     }
   },
-  // A module that brings languages of its own: Esperanto, which the site lists,
-  // Lithuanian, which it does not, and Greek, which duxt ships.
+  // A module that brings languages of its own: Esperanto and a Russian for
+  // Kazakhstan, which the site lists, Lithuanian, which it does not, and Greek
+  // and Ukrainian, which duxt ships.
   modules: [
     (_, nuxt) => {
       nuxt.hook('i18n:registerModule', (register) =>
@@ -52,7 +53,14 @@ export default defineNuxtConfig({
               name: 'Lietuvių',
               file: 'lt.json'
             },
-            { code: 'el-GR', name: 'Ελληνικά (module)', file: 'el.json' }
+            { code: 'el-GR', name: 'Ελληνικά (module)', file: 'el.json' },
+            {
+              code: 'ru-KZ',
+              language: 'ru-KZ',
+              name: 'Русский (Казахстан)',
+              file: 'kz.json'
+            },
+            { code: 'uk-UA', file: 'uk.json' }
           ]
         })
       );

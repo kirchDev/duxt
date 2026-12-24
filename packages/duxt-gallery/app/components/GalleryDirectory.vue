@@ -7,8 +7,8 @@ import {
   filterGallery,
   type GalleryChip
 } from '../utils/gallery-filter';
+import { galleryHero } from '../utils/gallery-hero';
 import {
-  galleryHero,
   galleryKindLabel,
   galleryLabel,
   galleryMessages,

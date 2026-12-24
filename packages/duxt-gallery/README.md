@@ -75,7 +75,7 @@ export default defineNuxtConfig({
 
 The layer ships strings for [every locale of duxt](https://duxt.app/sources/languages); any other locale falls back to `en-GB`. Override UI strings per locale in `messages`. Kind and category labels accept a string or a locale map.
 
-The heading counts the entries: `singularHero` stands behind 1 (in Russian also behind 21) and `hero` behind the other numbers. Languages such as Polish and Russian have a third form for numbers like 2, 3 and 4, which is `fewHero`. Without it, your `hero` is used there too.
+The heading counts the entries: `singularHero` stands behind 1 (in Russian also behind 21) and `hero` behind the other numbers. Languages such as Polish and Russian have a third form for numbers like 2, 3 and 4, which is `fewHero`. Without it, your `hero` is used there too. Write the forms of a language together: a `singularHero` or `fewHero` without a `hero` from the same place is used for no number but 1.
 
 ## Accept submissions
 
