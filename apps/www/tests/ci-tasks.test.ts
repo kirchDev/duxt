@@ -1,22 +1,129 @@
 import { spawnSync } from 'node:child_process';
 import {
+  cpSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 import { parse } from 'yaml';
+import {
+  applies,
+  evaluate,
+  render,
+  runJobs,
+  type Context,
+  type Job,
+  type Step
+} from './workflow-run';
 
 const read = (path: string) =>
   readFileSync(
     fileURLToPath(new URL(`../../../${path}`, import.meta.url)),
     'utf8'
   );
+
+interface Ci {
+  'run-name': string;
+  on: Record<string, { types?: string[]; branches?: string[] }>;
+  concurrency: { group: string; 'cancel-in-progress': boolean };
+  env: Record<string, string>;
+  jobs: Record<string, Job>;
+}
+const ci = () => parse(read('.github/workflows/ci.yml')) as Ci;
+const named = (job: Job, name: string) => {
+  const step = job.steps.find((step) => step.name === name);
+  if (!step) throw new Error(`ci.yml has no step "${name}"`);
+  return step;
+};
+const used = (job: Job, action: string) =>
+  job.steps.filter((step) => step.uses?.startsWith(`actions/${action}@`));
+
+const sha = (digit: string) => digit.repeat(40);
+const plan = JSON.stringify({ 'build:app': true, 'check:skill': true });
+const planned = { plan: { selected: plan, 'draft-run': '', starters: '[]' } };
+
+function pull(
+  options: {
+    base?: string;
+    trunk?: string;
+    draft?: boolean;
+    action?: string;
+  } = {}
+): Context {
+  const { base = 'dev', trunk, draft = false } = options;
+  return {
+    vars: {},
+    github: {
+      event_name: 'pull_request',
+      base_ref: base,
+      ref: 'refs/pull/7/merge',
+      sha: sha('d'),
+      run_id: 100,
+      event: {
+        action: options.action ?? 'synchronize',
+        pull_request: {
+          number: 7,
+          title: 'A change',
+          draft,
+          base: { ref: base, sha: sha('a') },
+          head: { sha: sha('b') },
+          ...(trunk && { stack: { base: { ref: trunk } } })
+        }
+      }
+    }
+  };
+}
+
+const push: Context = {
+  vars: {},
+  github: {
+    event_name: 'push',
+    base_ref: '',
+    ref: 'refs/heads/dev',
+    sha: sha('e'),
+    run_id: 101,
+    event: { head_commit: { message: 'feat: landed' } }
+  }
+};
+
+const queued = 'refs/heads/gh-readonly-queue/dev/pr-7-0000000';
+function group(run = 200, head = sha('c')): Context {
+  return {
+    vars: {},
+    github: {
+      event_name: 'merge_group',
+      base_ref: '',
+      ref: queued,
+      sha: head,
+      run_id: run,
+      event: {
+        action: 'checks_requested',
+        merge_group: {
+          base_ref: 'refs/heads/dev',
+          base_sha: sha('a'),
+          head_ref: queued,
+          head_sha: head
+        }
+      }
+    }
+  };
+}
+
+const ran = (jobs: Ci['jobs'], context: Context, draftRun = '') =>
+  Object.entries(
+    runJobs(jobs, context, {
+      plan: { ...planned.plan, 'draft-run': draftRun }
+    })
+  )
+    .filter(([, { result }]) => result !== 'skipped')
+    .map(([name]) => name);
 
 it('runs every task of `pnpm check` in exactly one CI job', () => {
   const check: string = JSON.parse(read('package.json')).scripts.check;
@@ -102,11 +209,14 @@ it('requires non-empty matching outputs from every comparison job', () => {
 
 it('cancels only draft verification for the same merge revision before fresh checks', () => {
   const { concurrency, jobs } = parse(read('.github/workflows/ci.yml'));
-  expect(concurrency.group.replace(/\s+/g, ' ')).toBe(
-    'ci-${{ github.event.pull_request.number || github.ref }}${{ ' +
-      "github.base_ref == 'dev' && github.event.pull_request.draft " +
-      "&& vars.DUXT_REUSE_DRAFT_CI != 'false' && format('-draft-{0}', github.sha) || '' }}"
-  );
+  const key = (context: Context) => render(concurrency.group, context).trim();
+  expect(key(pull())).toBe('ci-7');
+  expect(key(pull({ draft: true }))).toBe(`ci-7-draft-${sha('d')}`);
+  expect(
+    key({ ...pull({ draft: true }), vars: { DUXT_REUSE_DRAFT_CI: 'false' } })
+  ).toBe('ci-7');
+  expect(key(pull({ base: 'main', draft: true }))).toBe('ci-7');
+  expect(key(push)).toBe('ci-refs/heads/dev');
   expect(concurrency['cancel-in-progress']).toBe(true);
 
   const cancel = jobs['supersede-draft'];
@@ -339,4 +449,638 @@ it('waits for a successful build through Actions without polling the jobs API', 
   for (const step of jobs.site.steps) {
     expect(step.run ?? '').not.toMatch(/\bgh\s+api\b/);
   }
+});
+
+const freshJobs = [
+  'plan',
+  'security',
+  'independent',
+  'build',
+  'site',
+  'starter',
+  'gate'
+];
+
+it('reacts to requested merge group checks for dev only in CI and CodeQL', () => {
+  const directory = new URL('../../../.github/workflows/', import.meta.url);
+  const triggers = Object.fromEntries(
+    readdirSync(directory)
+      .filter((file) => file.endsWith('.yml'))
+      .map((file) => [file, parse(read(`.github/workflows/${file}`)).on])
+  );
+  const reacting = Object.keys(triggers).filter(
+    (file) => 'merge_group' in triggers[file]
+  );
+  expect(reacting.toSorted()).toEqual(['ci.yml', 'codeql.yml']);
+  for (const file of reacting) {
+    expect(triggers[file].merge_group).toEqual({
+      types: ['checks_requested'],
+      branches: ['dev']
+    });
+  }
+  // The queue pushes `gh-readonly-queue/*`, which no push trigger may match.
+  for (const [file, on] of Object.entries(triggers)) {
+    if (!on.push) continue;
+    expect(on.push.branches, file).toBeInstanceOf(Array);
+    for (const branch of on.push.branches)
+      expect(['main', 'dev', 'stage'], file).toContain(branch);
+  }
+});
+
+it('keeps the pinned CodeQL body and its permissions for merge groups', () => {
+  const { jobs } = parse(read('.github/workflows/codeql.yml'));
+  expect(Object.keys(jobs)).toEqual(['codeql']);
+  expect(jobs.codeql).toEqual({
+    name: 'CodeQL',
+    permissions: {
+      'security-events': 'write',
+      packages: 'read',
+      actions: 'read',
+      contents: 'read'
+    },
+    uses: 'kirchDev/workflows/.github/workflows/_codeql.yml@b163f8880766baad486dffdc3dd79f7f2f5b29e7'
+  });
+});
+
+it.each([
+  ['merge group', group(), freshJobs],
+  ['ready dev PR', pull(), ['supersede-draft', ...freshJobs]],
+  ['dev draft', pull({ draft: true }), freshJobs],
+  ['ready PR into main', pull({ base: 'main' }), freshJobs],
+  ['draft into main', pull({ base: 'main', draft: true }), []],
+  ['dev push', push, ['build']],
+  [
+    'inner layer of a dev stack',
+    pull({ base: 'layer-1', trunk: 'dev' }),
+    ['supersede-draft', ...freshJobs]
+  ],
+  [
+    'inner draft layer of a dev stack',
+    pull({ base: 'layer-1', trunk: 'dev', draft: true }),
+    freshJobs
+  ],
+  [
+    'inner draft layer of a main stack',
+    pull({ base: 'layer-1', trunk: 'main', draft: true }),
+    []
+  ]
+] as [string, Context, string[]][])(
+  'runs the expected jobs for a %s',
+  (_name, context, expected) => {
+    expect(ran(ci().jobs, context).toSorted()).toEqual(expected.toSorted());
+  }
+);
+
+it('reads the draft run in place of fresh jobs only on the PR path', () => {
+  const { jobs } = ci();
+  expect(ran(jobs, pull({ action: 'ready_for_review' }), '123')).toEqual([
+    'plan',
+    'security',
+    'gate'
+  ]);
+  const reuse = named(jobs.plan!, 'Look for completed draft verification');
+  const ready = { action: 'ready_for_review' };
+  expect(applies(reuse.if, pull(ready))).toBe(true);
+  expect(
+    applies(reuse.if, pull({ ...ready, base: 'layer-1', trunk: 'dev' }))
+  ).toBe(true);
+  expect(applies(reuse.if, pull({ ...ready, base: 'main' }))).toBe(false);
+  expect(applies(reuse.if, group())).toBe(false);
+});
+
+it('gives each merge group its own concurrency key, also for a malformed event', () => {
+  const { concurrency } = ci();
+  const key = (context: Context) => render(concurrency.group, context).trim();
+  const malformed: Context = {
+    vars: {},
+    github: { event_name: 'merge_group', ref: queued, run_id: 202, event: {} }
+  };
+  const keys = [
+    group(200),
+    group(201, sha('f')),
+    malformed,
+    pull(),
+    pull({ draft: true }),
+    push
+  ].map(key);
+  expect(new Set(keys).size).toBe(keys.length);
+  expect(key(group(200))).toBe('ci-merge-group-200');
+});
+
+it('selects the released editions from the branch a run lands on', () => {
+  const { env } = ci();
+  const releases = (context: Context) =>
+    render(env.DUXT_DOCS_RELEASES, context);
+  expect(releases(group())).toBe('few');
+  expect(releases(pull())).toBe('few');
+  expect(releases(push)).toBe('few');
+  expect(releases(pull({ base: 'layer-1', trunk: 'dev' }))).toBe('few');
+  expect(releases(pull({ base: 'layer-1', trunk: 'main' }))).toBe('all');
+  expect(releases(pull({ base: 'main' }))).toBe('all');
+  const { independent, build } = ci().jobs;
+  for (const step of [
+    named(independent!, "Resolve the Workers check's remote-source cache key"),
+    named(build!, 'Resolve the remote-source cache key')
+  ])
+    expect(step.env?.DUXT_DOCS_RELEASES).toBe('all');
+});
+
+it('plans the event revisions against the branch policy that applies', () => {
+  const { plan: job } = ci().jobs;
+  const { env } = named(job!, 'Plan checks for the event revisions');
+  const inputs = (context: Context) =>
+    ['TARGET', 'BASE_SHA', 'HEAD_SHA'].map((name) => {
+      expect(env, name).toHaveProperty(name);
+      return render(env![name], context);
+    });
+  expect(inputs(group())).toEqual(['dev', sha('a'), sha('c')]);
+  expect(inputs(pull())).toEqual(['dev', sha('a'), sha('b')]);
+  expect(inputs(pull({ base: 'main' }))).toEqual(['main', sha('a'), sha('b')]);
+  // The immediate base stays the diff base of an inner layer.
+  expect(inputs(pull({ base: 'layer-1', trunk: 'dev' }))).toEqual([
+    'dev',
+    sha('a'),
+    sha('b')
+  ]);
+});
+
+it('checks out the merge group head in every job', () => {
+  const { jobs } = ci();
+  const skill = { select: { outputs: { tasks: 'check:skill' } } };
+  let checkouts = 0;
+  for (const job of Object.values(jobs)) {
+    for (const step of used(job, 'checkout')) {
+      checkouts += 1;
+      // Without a ref the action checks out `github.sha`.
+      expect(['', sha('c')]).toContain(
+        render(step.with?.ref, { ...group(), steps: skill })
+      );
+    }
+  }
+  expect(checkouts).toBe(6);
+  const [checkout] = used(jobs.independent!, 'checkout');
+  expect(render(checkout!.with?.ref, { ...pull(), steps: skill })).toBe(
+    sha('b')
+  );
+});
+
+it('keys the content caches of a merge group by its head', () => {
+  const { independent, build } = ci().jobs;
+  const keys = (context: Context) =>
+    [...independent!.steps, ...build!.steps]
+      // `cache/restore` writes nothing.
+      .filter((step) => /^actions\/cache(?:\/save)?@/.test(step.uses ?? ''))
+      .map((step) =>
+        render(step.with?.key, {
+          ...context,
+          steps: {
+            'worker-parse': { outputs: { fingerprint: 'rows' } },
+            'worker-sources': { outputs: { key: 'sources' } },
+            'content-parse': { outputs: { fingerprint: 'rows' } }
+          }
+        })
+      );
+  const suffix = `-${sha('c')}`;
+  expect(keys(group())).toEqual([
+    `ci-workers-v2-rows${suffix}`,
+    `sources${suffix}`,
+    `ci-content-parse-v1-rows${suffix}`
+  ]);
+  expect(keys(pull())).toEqual([
+    'ci-workers-v2-rows',
+    'sources',
+    `ci-content-parse-v1-rows-${sha('d')}`
+  ]);
+  expect(keys(push)).toEqual([
+    'ci-workers-v2-rows',
+    'sources',
+    'ci-content-parse-v1-rows'
+  ]);
+});
+
+it('builds, packs and uploads the site for a merge group as for a PR', () => {
+  const { build } = ci().jobs;
+  const steps = [
+    named(build!, 'Build the site'),
+    named(build!, 'Pack the build'),
+    named(build!, 'Record what this build verified'),
+    ...used(build!, 'upload-artifact')
+  ];
+  expect(steps).toHaveLength(5);
+  const state = (context: Context) => ({
+    ...context,
+    matrix: { app: 'www' },
+    env: { RUN_BUILD: 'true' },
+    steps: {
+      'content-parse': { outputs: { fingerprint: 'rows' } },
+      'content-cache': { outputs: { 'cache-hit': 'true' } }
+    }
+  });
+  for (const step of steps) {
+    expect(applies(step.if, state(group())), step.name).toBe(true);
+    expect(applies(step.if, state(pull())), step.name).toBe(true);
+    // A dev push only warms the parse cache.
+    expect(applies(step.if, state(push)), step.name).toBe(false);
+  }
+});
+
+const bash = (script: string, cwd: string, env: Record<string, string>) =>
+  spawnSync('bash', ['-e', '-o', 'pipefail', '-c', script], {
+    cwd,
+    encoding: 'utf8',
+    env: { ...process.env, ...env }
+  });
+
+function withRepository(
+  use: (repository: {
+    root: string;
+    git: (...args: string[]) => string;
+    commit: (path: string) => string;
+  }) => void
+) {
+  const root = mkdtempSync(join(tmpdir(), 'duxt-ci-group-'));
+  const git = (...args: string[]) => {
+    const result = spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+    if (result.status !== 0) throw new Error(result.stderr);
+    return result.stdout.trim();
+  };
+  try {
+    git('init', '-q', '--initial-branch=dev');
+    git('config', 'user.name', 'Merge group fixture');
+    git('config', 'user.email', 'fixture@example.com');
+    git('config', 'commit.gpgsign', 'false');
+    use({
+      root,
+      git,
+      commit(path) {
+        mkdirSync(dirname(join(root, path)), { recursive: true });
+        writeFileSync(join(root, path), `${path}\n`);
+        git('add', path);
+        git('commit', '-qm', `Change ${path}`);
+        return git('rev-parse', 'HEAD');
+      }
+    });
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+it('plans only a consistent merge group for dev', () => {
+  const step = named(ci().jobs.plan!, 'Require the exact merge group');
+  expect(applies(step.if, group())).toBe(true);
+  expect(applies(step.if, pull())).toBe(false);
+
+  withRepository(({ root, git, commit }) => {
+    const base = commit('base.md');
+    const landed = commit('landed.md');
+    const candidate = commit('a.md');
+    const head = commit('b.md');
+    // `dev` moved on while the group waited.
+    git('switch', '-q', '--detach', landed);
+    const advanced = commit('later.md');
+
+    const event = {
+      action: 'checks_requested',
+      merge_group: {
+        base_ref: 'refs/heads/dev',
+        base_sha: landed,
+        head_ref: queued,
+        head_sha: head
+      }
+    };
+    const path = join(root, '.git', 'event.json');
+    const check = (
+      payload: unknown,
+      env: Record<string, string> = {},
+      checkout = head,
+      dev = advanced
+    ) => {
+      git('update-ref', 'refs/remotes/origin/dev', dev);
+      git('switch', '-q', '--detach', checkout);
+      writeFileSync(path, JSON.stringify(payload));
+      return bash(step.run!, root, {
+        GITHUB_EVENT_PATH: path,
+        GITHUB_SHA: head,
+        GITHUB_REF: queued,
+        ...env
+      });
+    };
+    const change = (fields: Record<string, unknown>) => ({
+      ...event,
+      merge_group: { ...event.merge_group, ...fields }
+    });
+
+    const valid = check(event);
+    expect(valid.status, valid.stderr + valid.stdout).toBe(0);
+    expect(check(change({ base_sha: base })).status).toBe(0);
+
+    // An input that names one check has to pass all the others.
+    const rejected: Record<string, ReturnType<typeof check>> = {
+      'empty event': check({}),
+      'other action': check({ ...event, action: 'destroyed' }),
+      'other target': check(change({ base_ref: 'refs/heads/main' })),
+      'missing base': check(change({ base_sha: undefined })),
+      'abbreviated base': check(change({ base_sha: landed.slice(0, 12) })),
+      'missing head': check(change({ head_sha: undefined })),
+      'mismatched head': check(change({ head_sha: candidate })),
+      'mismatched ref': check(change({ head_ref: 'refs/heads/other' })),
+      'mismatched run': check(event, { GITHUB_SHA: candidate }, candidate),
+      'other checkout': check(event, {}, candidate),
+      // What a prefix group would send if its base were the group before it.
+      'base outside dev': check(change({ base_sha: candidate })),
+      'base outside the head': check(change({ base_sha: advanced })),
+      'unknown base': check(change({ base_sha: sha('9') })),
+      'base equal to the head': check(
+        change({ base_sha: head }),
+        {},
+        head,
+        head
+      )
+    };
+    for (const [name, { status, stdout }] of Object.entries(rejected)) {
+      expect(status, name).toBe(1);
+      expect(stdout, name).toContain('::error::');
+    }
+  });
+});
+
+it('selects the union of its members’ checks for a merge group', () => {
+  const planner = fileURLToPath(
+    new URL('../../../scripts/ci-plan.ts', import.meta.url)
+  );
+  withRepository(({ root, git, commit }) => {
+    const selected = (from: string, to: string) => {
+      const { stdout, stderr, status } = spawnSync(
+        process.execPath,
+        [planner, 'dev', from, to],
+        { cwd: root, encoding: 'utf8' }
+      );
+      expect(status, stderr).toBe(0);
+      const plan = JSON.parse(stdout) as Record<string, boolean>;
+      return Object.keys(plan).filter((task) => plan[task]);
+    };
+    const base = commit('base.md');
+    const seo = commit('apps/www/scripts/check-seo.ts');
+    git('switch', '-qc', 'other', base);
+    const consumer = commit('packages/duxt/scripts/consumer-prerender.ts');
+    git('switch', '-qc', 'group', seo);
+    git('merge', '-qm', 'Combine both', consumer);
+
+    const [a, b] = [selected(base, seo), selected(base, consumer)];
+    expect(a).toContain('check:seo');
+    expect(a).not.toContain('check:consumer');
+    expect(b).toContain('check:consumer');
+    expect(b).not.toContain('check:seo');
+    expect(selected(base, git('rev-parse', 'HEAD')).toSorted()).toEqual(
+      [...new Set([...a, ...b])].toSorted()
+    );
+  });
+});
+
+it('fails the release guard for a workflow-only member a sibling would mask', () => {
+  const guard = fileURLToPath(
+    new URL(
+      '../../../packages/duxt/scripts/check-deploy-release.ts',
+      import.meta.url
+    )
+  );
+  const { plan: job } = ci().jobs;
+  expect(named(job!, 'Plan checks for the event revisions').run).toContain(
+    'check-deploy-release.ts "$BASE_SHA" "$HEAD_SHA"'
+  );
+  withRepository(({ root, commit }) => {
+    const check = (from: string, to: string) =>
+      spawnSync(process.execPath, [guard, from, to], { cwd: root }).status;
+    const base = commit('base.md');
+    const member = commit('.github/workflows/duxt-build.yml');
+    const sibling = commit('packages/duxt/app/sibling.ts');
+    expect(check(base, member)).toBe(1);
+    expect(check(base, sibling)).toBe(0);
+  });
+});
+
+it('reads only site artifacts this run built for the same revision and plan', () => {
+  const { build, site } = ci().jobs;
+  const record = named(build!, 'Record what this build verified');
+  const verify = named(site!, 'Require this run’s site artifacts');
+  const order = site!.steps.map((step) => step.name);
+  expect(order.indexOf(verify.name)).toBeLessThan(
+    order.indexOf('Unpack the build')
+  );
+  for (const step of used(site!, 'download-artifact'))
+    expect(step.with).not.toHaveProperty('run-id');
+
+  withRepository(({ root, git, commit }) => {
+    const base = commit('base.md');
+    const member = commit('a.md');
+    const head = commit('b.md');
+    const temp = join(root, '.git', 'runner');
+    const files = join(temp, 'site');
+
+    const context = (revision: string, matrix: Context) => {
+      const event = group(200, revision);
+      const { merge_group } = (
+        event.github as { event: { merge_group: Record<string, string> } }
+      ).event;
+      merge_group.base_sha = base;
+      return {
+        ...event,
+        matrix,
+        needs: { plan: { outputs: { fingerprint: `plan-${revision}` } } }
+      };
+    };
+    const variables = (
+      step: Step,
+      revision: string,
+      matrix: Context,
+      env: Record<string, string>
+    ) => ({
+      RUNNER_TEMP: temp,
+      GITHUB_RUN_ID: '200',
+      GITHUB_RUN_ATTEMPT: '1',
+      GITHUB_SHA: revision,
+      DUXT_DOCS_RELEASES: 'few',
+      ...Object.fromEntries(
+        Object.entries(step.env ?? {}).map(([name, value]) => [
+          name,
+          render(value, context(revision, matrix))
+        ])
+      ),
+      ...env
+    });
+    const produce = (
+      app: string,
+      revision = head,
+      env: Record<string, string> = {}
+    ) => {
+      git('switch', '-q', '--detach', revision);
+      const matrix = { app };
+      const result = bash(
+        render(record.run, context(revision, matrix)),
+        root,
+        variables(record, revision, matrix, env)
+      );
+      expect(result.status, result.stderr).toBe(0);
+      for (const artifact of app === 'www' ? ['www', 'data'] : [app]) {
+        writeFileSync(join(files, `${artifact}.tar.zst`), artifact);
+        cpSync(join(temp, `${artifact}.json`), join(files, `${artifact}.json`));
+      }
+    };
+    const consume = (
+      contentData: boolean,
+      env: Record<string, string> = {}
+    ) => {
+      const matrix = { 'content-data': contentData };
+      const selected = { ...context(head, matrix), env: { RUN_CHECK: 'true' } };
+      expect(applies(verify.if, selected)).toBe(true);
+      return bash(
+        render(verify.run, context(head, matrix)),
+        root,
+        variables(verify, head, matrix, env)
+      );
+    };
+    const reset = () => {
+      rmSync(temp, { recursive: true, force: true });
+      mkdirSync(files, { recursive: true });
+      for (const app of ['www', 'demo', 'pack']) produce(app);
+    };
+
+    reset();
+    expect(consume(false).status).toBe(0);
+    expect(consume(true).status).toBe(0);
+    // Rerunning only the failed site jobs keeps the build of the first attempt.
+    expect(consume(true, { GITHUB_RUN_ATTEMPT: '2' }).status).toBe(0);
+
+    const rejects = (name: string, change: () => void, contentData = false) => {
+      reset();
+      change();
+      const { status, stdout } = consume(contentData);
+      expect(status, name).toBe(1);
+      expect(stdout, name).toContain('::error::');
+    };
+    rejects('missing archive', () => rmSync(join(files, 'demo.tar.zst')));
+    rejects('missing record', () => rmSync(join(files, 'www.json')));
+    rejects('missing pack', () => rmSync(join(files, 'pack.tar.zst')), true);
+    rejects('missing data', () => rmSync(join(files, 'data.json')), true);
+    rejects('member alone', () =>
+      produce('www', member, { PLAN: `plan-${head}` })
+    );
+    rejects('superseded group', () =>
+      produce('www', head, { GITHUB_RUN_ID: '199' })
+    );
+    rejects('all releases', () =>
+      produce('demo', head, { DUXT_DOCS_RELEASES: 'all' })
+    );
+    rejects('other plan', () => produce('www', head, { PLAN: 'other' }));
+    rejects('other base', () => produce('www', head, { BASE_SHA: member }));
+    rejects('later attempt', () =>
+      produce('www', head, { GITHUB_RUN_ATTEMPT: '2' })
+    );
+    rejects('impossible attempt', () =>
+      produce('www', head, { GITHUB_RUN_ATTEMPT: '0' })
+    );
+    rejects('another artifact', () =>
+      cpSync(join(files, 'demo.json'), join(files, 'www.json'))
+    );
+  });
+});
+
+it('passes the merge group gate only on fresh success of every required job', () => {
+  const { jobs } = ci();
+  const step = named(jobs.gate!, 'Require successful verification');
+  const root = mkdtempSync(join(tmpdir(), 'duxt-ci-group-gate-'));
+  try {
+    const verdict = (
+      context: Context,
+      results: Record<string, string> = {},
+      draftRun = ''
+    ) => {
+      const needs = runJobs(
+        jobs,
+        context,
+        { plan: { ...planned.plan, 'draft-run': draftRun } },
+        results
+      );
+      if (needs.gate!.result === 'skipped') return 'skipped';
+      const env = Object.fromEntries(
+        Object.entries(step.env!).map(([name, value]) => [
+          name,
+          render(value, { ...context, needs })
+        ])
+      );
+      return bash(step.run!, root, {
+        GITHUB_SERVER_URL: 'https://github.com',
+        GITHUB_REPOSITORY: 'kirchDev/duxt',
+        GITHUB_STEP_SUMMARY: join(root, 'summary'),
+        ...env
+      }).status;
+    };
+    expect(verdict(group())).toBe(0);
+    const required = freshJobs.filter((name) => name !== 'gate');
+    for (const name of required) {
+      for (const result of ['failure', 'cancelled', 'skipped', ''])
+        expect(verdict(group(), { [name]: result }), `${name} ${result}`).toBe(
+          1
+        );
+    }
+    // Draft evidence belongs to a pull request, never to a group.
+    expect(verdict(group(), {}, '123')).toBe(1);
+    expect(verdict(pull(), {}, '123')).toBe(0);
+    for (const name of ['plan', 'site'])
+      expect(verdict(pull(), { [name]: 'skipped' }), name).toBe(1);
+    expect(verdict(pull({ base: 'main', draft: true }))).toBe('skipped');
+    expect(verdict(push)).toBe('skipped');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it('records a check the plan leaves out in the job that ran for it', () => {
+  const { independent, build, site } = ci().jobs;
+  const select = independent!.steps.find(({ id }) => id === 'select')!;
+  const root = mkdtempSync(join(tmpdir(), 'duxt-ci-unselected-'));
+  try {
+    const { status, stdout } = bash(select.run!, root, {
+      ASSIGNED: 'lint format',
+      PLAN: '{"lint":false,"format":true}',
+      GITHUB_OUTPUT: join(root, 'output')
+    });
+    expect(status).toBe(0);
+    expect(stdout).toBe('Not selected by the plan: lint\n');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  for (const [job, name] of [
+    [build!, 'RUN_BUILD'],
+    [site!, 'RUN_CHECK']
+  ] as const) {
+    const step = named(job, 'Record that the plan left this job out');
+    expect(applies(step.if, { env: { [name]: 'false' } })).toBe(true);
+    expect(applies(step.if, { env: { [name]: 'true' } })).toBe(false);
+  }
+});
+
+it('names a run after its pull request, merge group or commit', () => {
+  const name = (context: Context) => render(ci()['run-name'], context).trim();
+  expect(name(group())).toBe(`CI | Merge group ${sha('c')}`);
+  expect(name(pull())).toBe('CI | A change');
+  expect(name(pull({ base: 'main' }))).toBe('A change');
+  // `scripts/ci-draft.ts` finds the draft run by this title.
+  for (const draft of [
+    pull({ draft: true }),
+    pull({ base: 'layer-1', trunk: 'dev', draft: true })
+  ])
+    expect(name(draft)).toBe(`Dev draft CI #7 at ${sha('d')}`);
+  expect(name(push)).toBe('feat: landed');
+});
+
+it('evaluates workflow expressions as GitHub does', () => {
+  const context = { github: { base_ref: 'Dev', event: {} } };
+  expect(evaluate("github.base_ref == 'dev'", context)).toBe(true);
+  expect(evaluate("github.event.a.b == ''", context)).toBe(true);
+  expect(evaluate("github.event.a.b || 'x' && 'y'", context)).toBe('y');
+  expect(evaluate("!(github.event.a == 'b')", context)).toBe(true);
+  expect(evaluate("fromJSON('{\"a:b\":true}')['a:b'] != true", {})).toBe(false);
+  expect(applies("github.base_ref == 'dev'", context, false)).toBe(false);
+  expect(() => evaluate('gibhub.sha', context)).toThrow('Unknown context');
 });

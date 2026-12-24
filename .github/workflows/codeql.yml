@@ -16,6 +16,11 @@ on:
     # request opened as a draft analyses once, and without this type undrafting
     # starts nothing — leaving a required code-scanning result that never comes.
     types: [opened, synchronize, reopened, ready_for_review]
+  # GitHub exempts merge groups from the code scanning rule, so the queue needs
+  # `CodeQL / Gate` on the group itself.
+  merge_group:
+    types: [checks_requested]
+    branches: [dev]
   schedule:
     - cron: '34 23 * * 0'
   workflow_dispatch:

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -9,7 +10,7 @@ import {
   writeFileSync
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -32,38 +33,65 @@ test('merge group artifact and job evidence', async (t) => {
   git('commit', '-qm', 'Fixture dev base', '--allow-empty');
   const base = git('rev-parse', 'HEAD');
 
-  function createCandidate(branch, file, heading) {
+  // Each candidate also changes a check the other one leaves alone.
+  function createCandidate(branch, file, heading, check) {
     git('switch', '-qc', branch, base);
     mkdirSync(join(repo, 'docs'));
     writeFileSync(join(repo, 'docs', file), `# ${heading}\n`);
-    git('add', 'docs');
+    mkdirSync(join(repo, dirname(check)), { recursive: true });
+    writeFileSync(join(repo, check), `// ${heading}\n`);
+    git('add', '.');
     git('commit', '-qm', `Add ${file}`);
     return git('rev-parse', 'HEAD');
   }
 
-  const a = createCandidate('candidate-a', 'a.md', 'QUEUE-MARKER-A');
-  const b = createCandidate('candidate-b', 'b.md', 'QUEUE-MARKER-B');
+  const a = createCandidate(
+    'candidate-a',
+    'a.md',
+    'QUEUE-MARKER-A',
+    'packages/duxt/scripts/consumer-prerender.ts'
+  );
+  const b = createCandidate(
+    'candidate-b',
+    'b.md',
+    'QUEUE-MARKER-B',
+    'packages/duxt/scripts/static-export-fixture/b.ts'
+  );
   git('switch', '-qc', 'group', a);
   git('merge', '-qm', 'Combine A and B', b);
   const head = git('rev-parse', 'HEAD');
   git('merge-base', '--is-ancestor', base, head);
 
-  const plan = JSON.parse(
-    execFileSync(process.execPath, [planner, 'dev', base, head], {
-      cwd: repo,
-      encoding: 'utf8'
-    })
-  );
-  assert.equal(plan['build:app'], true, 'Docs must select the site build');
-  const selected = Object.keys(plan).filter((task) => plan[task]);
-  const revision = { base, head };
+  const select = (candidate) => {
+    const plan = JSON.parse(
+      execFileSync(process.execPath, [planner, 'dev', base, candidate], {
+        cwd: repo,
+        encoding: 'utf8'
+      })
+    );
+    return Object.keys(plan).filter((task) => plan[task]);
+  };
+  const selected = select(head);
+  assert(selected.includes('build:app'), 'Docs must select the site build');
+  await t.test('selects the union of both candidates’ checks', () => {
+    const [onlyA, onlyB] = [select(a), select(b)];
+    assert(!onlyA.includes('check:static-export'));
+    assert(!onlyB.includes('check:consumer'));
+    assert.deepEqual(
+      new Set(selected),
+      new Set([...onlyA, ...onlyB]),
+      'The group must select what either candidate selects'
+    );
+  });
+  // A superseded group and its replacement are different runs.
+  const revision = { base, head, run: 2 };
   const jobs = new Map(
     selected.map((task) => [task, { ...revision, conclusion: 'success' }])
   );
 
-  function produceArtifact() {
+  function produceArtifact(run = revision.run) {
     const checkoutHead = git('rev-parse', 'HEAD');
-    const artifact = join(scratch, checkoutHead);
+    const artifact = join(scratch, `${run}-${checkoutHead}`);
     mkdirSync(artifact);
     const docs = join(repo, 'docs');
     const pack = Object.fromEntries(
@@ -79,7 +107,7 @@ test('merge group artifact and job evidence', async (t) => {
     writeFileSync(join(artifact, 'pack.json'), JSON.stringify(pack));
     writeFileSync(
       join(artifact, 'revision.json'),
-      JSON.stringify({ base, head: checkoutHead })
+      JSON.stringify({ base, head: checkoutHead, run })
     );
     return artifact;
   }
@@ -92,6 +120,7 @@ test('merge group artifact and job evidence', async (t) => {
         `Missing or invalid job evidence for ${task}`
       );
     }
+    assert(existsSync(artifact), 'Missing artifact');
     assert.deepEqual(
       JSON.parse(readFileSync(join(artifact, 'revision.json'), 'utf8')),
       revision,
@@ -114,6 +143,31 @@ test('merge group artifact and job evidence', async (t) => {
     const incompleteJobs = new Map(jobs);
     incompleteJobs.delete('build:app');
     assert.throws(() => accept(groupArtifact, incompleteJobs), /build:app/);
+  });
+
+  for (const conclusion of ['failure', 'skipped', 'cancelled']) {
+    await t.test(`rejects a selected job that ended as ${conclusion}`, () => {
+      const failed = new Map(jobs);
+      failed.set('check:consumer', { ...revision, conclusion });
+      assert.throws(() => accept(groupArtifact, failed), /check:consumer/);
+    });
+  }
+
+  await t.test('rejects a missing artifact', () => {
+    assert.throws(
+      () => accept(join(scratch, 'absent'), jobs),
+      /Missing artifact/
+    );
+  });
+
+  await t.test('rejects the results of a superseded group', () => {
+    const superseded = { ...revision, run: 1, conclusion: 'success' };
+    const old = new Map(selected.map((task) => [task, superseded]));
+    assert.throws(() => accept(groupArtifact, old), /job evidence/);
+    assert.throws(
+      () => accept(produceArtifact(1), jobs),
+      /Artifact revision does not match the merge group/
+    );
   });
 
   git('switch', '-q', '--detach', b);
