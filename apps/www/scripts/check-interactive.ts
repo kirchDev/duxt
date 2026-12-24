@@ -9,6 +9,7 @@ import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
 import { checkAttributionTop } from './attribution-top.ts';
 import { checkConsent } from './consent.ts';
+import { limitContexts } from './context-limit.ts';
 import { checkComparisonLayout } from './comparison-layout.ts';
 import { checkCopyPage } from './copy-page.ts';
 import { checkDecisionLog } from './decision-log.ts';
@@ -45,6 +46,9 @@ const docsOrigin = devCi ? `http://127.0.0.1:${docsPort}` : origin;
 const docsServer = devCi
   ? startBuiltServer({ port: docsPort, origin: docsOrigin })
   : undefined;
+// Each context loads about 200 files of its own. On a runner with four CPUs more
+// contexts at once load no more pages per second, they only take longer each.
+const INTERFACE_CONTEXTS = 4;
 let browser: Browser | undefined;
 let mode: 'large' | 'stall' = 'large';
 let disconnected = 0;
@@ -112,26 +116,7 @@ try {
     ['components', () => components(activeBrowser, apiOrigin)],
     [
       'interface',
-      async () => {
-        await Promise.all([
-          checkDemoPayloads(),
-          checkDemoNotice(activeBrowser),
-          checkPinnedNotice(activeBrowser, demoOrigin),
-          checkPostHog(activeBrowser, origin),
-          checkConsent(activeBrowser, origin),
-          checkAttributionTop(activeBrowser, origin),
-          checkShortcutOverlay(activeBrowser, origin),
-          checkComparisonLayout(activeBrowser, origin),
-          checkDemoHeader(activeBrowser, demoOrigin),
-          checkDemoMegaImages(activeBrowser, demoOrigin),
-          checkDemoMenu(activeBrowser, demoOrigin),
-          checkDemoTree(activeBrowser, demoOrigin),
-          checkLanding(activeBrowser),
-          checkDemoLanding(activeBrowser),
-          checkLandingTabGroup(activeBrowser),
-          checkLandingShowcase(activeBrowser)
-        ]);
-      }
+      () => interfaceChecks(limitContexts(activeBrowser, INTERFACE_CONTEXTS))
     ]
   ]);
   const part = process.env.CI_CHECK_PART;
@@ -156,6 +141,27 @@ try {
     api.closeAllConnections();
     await new Promise<void>((resolve) => api.close(() => resolve()));
   }
+}
+
+async function interfaceChecks(browser: Browser) {
+  await Promise.all([
+    checkDemoPayloads(),
+    checkDemoNotice(browser),
+    checkPinnedNotice(browser, demoOrigin),
+    checkPostHog(browser, origin),
+    checkConsent(browser, origin),
+    checkAttributionTop(browser, origin),
+    checkShortcutOverlay(browser, origin),
+    checkComparisonLayout(browser, origin),
+    checkDemoHeader(browser, demoOrigin),
+    checkDemoMegaImages(browser, demoOrigin),
+    checkDemoMenu(browser, demoOrigin),
+    checkDemoTree(browser, demoOrigin),
+    checkLanding(browser),
+    checkDemoLanding(browser),
+    checkLandingTabGroup(browser),
+    checkLandingShowcase(browser)
+  ]);
 }
 
 async function checkLandingShowcase(browser: Browser) {

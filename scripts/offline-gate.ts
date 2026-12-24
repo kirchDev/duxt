@@ -184,6 +184,7 @@ const siteChecks = {
       'attribution-top',
       'comparison-layout',
       'consent',
+      'context-limit',
       'copy-page',
       'decision-log',
       'demo-header',
