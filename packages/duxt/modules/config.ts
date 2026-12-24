@@ -200,8 +200,9 @@ export default async function duxtConfig(_options: unknown, nuxt: Nuxt) {
   writeGrammars(nuxt, config);
   checkSourceLocales(nuxt, config, resolvedSources);
   serveLocales(nuxt, config?.locales);
-  setupCardFonts(nuxt);
   nuxt.hook('modules:done', () => {
+    // Only now are the locales known that modules registered.
+    setupCardFonts(nuxt);
     // Nitro needs the build-time i18n strategy to reproduce the app's public paths.
     const runtime = nuxt.options.runtimeConfig as {
       duxt?: Record<string, unknown>;
