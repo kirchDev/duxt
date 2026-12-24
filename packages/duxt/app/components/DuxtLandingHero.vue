@@ -20,7 +20,7 @@ const badge = computed(() =>
 
 <template>
   <section
-    class="relative isolate overflow-hidden lg:grid lg:min-h-[calc(66svh-3.5rem-1px-var(--duxt-landing-gap))] lg:items-end lg:[--duxt-hero-gap:clamp(1.25rem,calc(5svh-1.6rem),2.5rem)]"
+    class="relative isolate overflow-hidden lg:grid lg:min-h-[calc(66svh-3.5rem-1px-var(--duxt-announcement-height)-var(--duxt-landing-gap))] lg:items-end lg:[--duxt-hero-gap:clamp(1.25rem,calc(5svh-1.6rem),2.5rem)]"
   >
     <div aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10">
       <div

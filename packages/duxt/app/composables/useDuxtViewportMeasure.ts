@@ -28,6 +28,9 @@ export function useDuxtViewportMeasure(measure: () => void) {
   // all during server rendering.
   useEventListener(['scroll', 'resize'], schedule, { passive: true });
 
+  // The pinned notice moves the line a page is read from.
+  watch(duxtAnnouncementHeight, schedule);
+
   onMounted(measure);
   onBeforeUnmount(() => {
     if (frame) cancelAnimationFrame(frame);

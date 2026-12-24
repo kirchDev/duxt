@@ -60,6 +60,12 @@ const viewerRatio = computed(() => {
   return width / height;
 });
 
+function openViewer(event: MouseEvent) {
+  // Safari does not focus a clicked button, and the viewer returns focus to it.
+  (event.currentTarget as HTMLElement).focus({ preventScroll: true });
+  open.value = true;
+}
+
 let revision = 0;
 async function render() {
   const current = ++revision;
@@ -113,7 +119,7 @@ onBeforeUnmount(() => revision++);
         type="button"
         class="group ring-offset-background absolute inset-0 w-full cursor-zoom-in rounded-lg p-[inherit] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
         :aria-label="label"
-        @click="open = true"
+        @click="openViewer"
       >
         <template v-if="themes">
           <span class="art" data-mermaid-theme="light" v-html="themes.light" />

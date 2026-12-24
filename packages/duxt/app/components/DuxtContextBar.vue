@@ -40,7 +40,7 @@ const heading = computed(
   <div
     v-if="flat.length"
     data-duxt-context-bar
-    class="sticky top-[calc(3.5rem+1px)] z-40 -mx-4 -mt-8 mb-6 border-b bg-background/95 backdrop-blur-md lg:top-[calc(var(--duxt-header-offset)-0.25rem+1px)] lg:z-30 xl:hidden"
+    class="sticky top-[calc(3.5rem+1px+var(--duxt-announcement-height))] z-40 -mx-4 -mt-8 mb-6 border-b bg-background/95 backdrop-blur-md lg:top-[calc(var(--duxt-header-offset)-0.25rem+1px)] lg:z-30 xl:hidden"
   >
     <UiDropdownMenu>
       <UiDropdownMenuTrigger as-child>

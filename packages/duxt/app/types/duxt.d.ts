@@ -609,11 +609,11 @@ declare global {
    * Where an announcement is drawn.
    *
    * Three, because they answer three different questions about how loud a
-   * notice is. `above-header` sits at the browser edge over everything, which
-   * is what a release or an outage wants; `below-header` keeps the navbar at
-   * the top of the window and puts the notice over the sidebars and the page;
-   * `above-content` is quietest — it sits in the document column with the
-   * version and translation banners, and scrolls with the page.
+   * notice is. `above-header` stays pinned at the browser edge over
+   * everything, which is what a release or an outage wants; `below-header`
+   * scrolls away under the navbar and puts the notice over the sidebars and
+   * the page; `above-content` is quietest — it sits in the document column
+   * with the version and translation banners, and scrolls with the page.
    */
   type DuxtAnnouncementPlacement =
     | 'above-header'

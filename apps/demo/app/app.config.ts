@@ -333,7 +333,7 @@ export default defineAppConfig({
               {
                 label: 'OpenAPI',
                 to: '/openapi',
-                image: '/assets/pipeline.svg',
+                image: '/assets/openapi-preview.svg',
                 display: 'feature',
                 description: menuText(
                   'A reference built from a spec',
@@ -346,7 +346,7 @@ export default defineAppConfig({
               {
                 label: 'Wiki',
                 to: '/wiki',
-                image: '/favicon.svg',
+                image: '/assets/wiki-preview.svg',
                 display: 'feature',
                 description: menuText(
                   'Pages that link each other',

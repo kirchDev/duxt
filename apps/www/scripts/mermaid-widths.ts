@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import type { Locator, Page } from 'playwright-core';
+import { checkMediaViewer } from './media-viewer.ts';
 
 async function measureDiagram(svg: Locator) {
   await svg.waitFor();
@@ -59,7 +60,8 @@ export async function checkMermaidWidths(page: Page) {
 /**
  * A diagram opens into the same viewer as an image, larger than the column it
  * was fitted to, and Escape closes it. Measured against the diagram's own
- * in-page width, so a viewer that opened at column size fails.
+ * in-page width, so a viewer that opened at column size fails. The rest of the
+ * viewer, on a desktop and by touch, is checked on pages of its own.
  */
 export async function checkMermaidViewer(page: Page) {
   const svg = page
@@ -76,4 +78,8 @@ export async function checkMermaidViewer(page: Page) {
   );
   await page.keyboard.press('Escape');
   await viewed.waitFor({ state: 'detached' });
+  await checkMediaViewer(page.context().browser()!, {
+    url: page.url(),
+    trigger: 'Enlarge diagram'
+  });
 }

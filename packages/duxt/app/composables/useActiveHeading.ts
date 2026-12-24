@@ -58,10 +58,10 @@ export function useActiveHeading(ids: Ref<string[]>, scrollOffset = 96) {
     // configured offset remains the floor. The pixel absorbs sub-pixel scroll
     // positions.
     //
-    // The document's own `scroll-padding` adds to that margin: below `lg` it
-    // makes room for the context bar, and a jump then parks the heading
-    // under both. Left out, the bar named the heading BEFORE the one it had
-    // just been told to jump to.
+    // The document's own `scroll-padding` adds to that margin: it makes room
+    // for the notice above the header and, below `lg`, for the context bar,
+    // and a jump then parks the heading under them all. Left out, the bar
+    // named the heading BEFORE the one it had just been told to jump to.
     const px = (value: string) => {
       const parsed = Number.parseFloat(value);
       return Number.isNaN(parsed) ? 0 : parsed;

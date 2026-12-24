@@ -61,6 +61,40 @@ const rows = computed(() =>
 
 const strip = useTemplateRef<HTMLElement>('strip');
 
+// Everything pinned below this strip starts where it ends, however many rows
+// it has and however they wrap.
+if (props.placement === 'above-header') {
+  watch(
+    strip,
+    (element, _, onCleanup) => {
+      if (element) onCleanup(trackAnnouncementHeight(element));
+    },
+    { flush: 'post' }
+  );
+  watch(duxtAnnouncementHeight, () => {
+    // One frame for the browser to anchor the page around the new height.
+    requestAnimationFrame(() => requestAnimationFrame(uncoverTarget));
+  });
+}
+
+/**
+ * A page opened at an anchor scrolls there before the notice exists, and the
+ * notice then pins itself over the target. Only a target it reaches moves: a
+ * reader who has scrolled on stays where they are.
+ */
+function uncoverTarget() {
+  const target = document.querySelector(':target');
+  if (!target) return;
+
+  const { top } = target.getBoundingClientRect();
+  const px = (value: string) => Number.parseFloat(value) || 0;
+  const line =
+    px(getComputedStyle(target).scrollMarginTop) +
+    px(getComputedStyle(document.documentElement).scrollPaddingTop);
+  if (top >= 0 && top < line - 1)
+    target.scrollIntoView({ behavior: 'instant' });
+}
+
 /**
  * Dismiss, and then put focus somewhere a keyboard reader can carry on from.
  *
@@ -89,9 +123,15 @@ async function close(key: string) {
       role="status"
       tabindex="-1"
       class="outline-none"
-      :class="
-        edge ? 'w-full divide-y border-b' : 'mb-6 divide-y rounded-md border'
-      "
+      :class="[
+        edge ? 'w-full divide-y border-b' : 'mb-6 divide-y rounded-md border',
+        // The header's own layer: unmeasured, it covers the strip rather than
+        // disappearing under it.
+        // The margin lets it hang past the end of the page, where a strip
+        // taller than the window would otherwise be pushed up.
+        placement === 'above-header' &&
+          'sticky top-0 z-50 -mb-(--duxt-announcement-height) bg-background'
+      ]"
     >
       <div
         v-for="entry in rows"
@@ -156,5 +196,11 @@ async function close(key: string) {
         </div>
       </div>
     </div>
+    <!-- The room that margin takes from the page. -->
+    <div
+      v-if="visible.length && placement === 'above-header'"
+      aria-hidden="true"
+      class="h-(--duxt-announcement-height) shrink-0"
+    />
   </ClientOnly>
 </template>

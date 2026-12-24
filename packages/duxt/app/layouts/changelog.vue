@@ -40,7 +40,7 @@ provide(
 
 // The header the sticky sidebar and the context bar hang under. One row since
 // the sections moved into the sidebar.
-const headerOffset = '3.75rem';
+const headerOffset = 'calc(3.75rem + var(--duxt-announcement-height, 0px))';
 </script>
 
 <template>

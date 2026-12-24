@@ -122,6 +122,8 @@
 @layer {
   :root {
     --duxt-container-width: none;
+    /* The notice pinned above the header, as the browser measures it. */
+    --duxt-announcement-height: 0px;
     --radius: 0.625rem;
     --background: oklch(1 0 0);
     --foreground: oklch(0.145 0 0);
@@ -342,7 +344,8 @@
       & > :has(> [data-duxt-sidebar] > [data-duxt-sidebar-head]) {
         /* The sticky offset is taller than the header's row and border. */
         padding-block-start: calc(
-          --spacing(4) + --spacing(14) + 1px - var(--duxt-header-offset)
+          --spacing(4) + --spacing(14) + 1px + var(--duxt-announcement-height) -
+            var(--duxt-header-offset)
         );
       }
 
@@ -852,11 +855,24 @@ main:has([data-duxt-landing]) + footer {
   }
 }
 
+/* The notice pinned above the header, for every jump. It counts here alone:
+   a target's own scroll margin covers the header and nothing above it. */
+html {
+  scroll-padding-block-start: var(--duxt-announcement-height);
+}
+
+:where(#duxt-main) {
+  scroll-margin-block-start: calc(
+    var(--duxt-header-offset, 3.75rem + var(--duxt-announcement-height)) -
+      var(--duxt-announcement-height)
+  );
+}
+
 /* Below `lg` the context bar (#197) pins under the header: an anchor jump
    lands below both rather than under them. */
 @media (width < 64rem) {
   html:has([data-duxt-context-bar]) {
-    scroll-padding-block-start: 7rem;
+    scroll-padding-block-start: calc(7rem + var(--duxt-announcement-height));
   }
 }
 
