@@ -7,11 +7,15 @@ import { JSDOM } from 'jsdom';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
+import { checkAttributionTop } from './attribution-top.ts';
 import { checkConsent } from './consent.ts';
 import { checkComparisonLayout } from './comparison-layout.ts';
 import { checkCopyPage } from './copy-page.ts';
 import { checkDecisionLog } from './decision-log.ts';
 import { checkDemoHeader } from './demo-header.ts';
+import { checkDemoMegaImages } from './demo-mega-images.ts';
+import { checkDemoMenu } from './demo-menu.ts';
+import { checkDemoTree } from './demo-tree.ts';
 import { checkDocsPageInfo } from './docs-page-info.ts';
 import { checkDocsStructure } from './docs-structure.ts';
 import { checkHeaderVersion } from './header-version.ts';
@@ -115,9 +119,13 @@ try {
           checkPinnedNotice(activeBrowser, demoOrigin),
           checkPostHog(activeBrowser, origin),
           checkConsent(activeBrowser, origin),
+          checkAttributionTop(activeBrowser, origin),
           checkShortcutOverlay(activeBrowser, origin),
           checkComparisonLayout(activeBrowser, origin),
           checkDemoHeader(activeBrowser, demoOrigin),
+          checkDemoMegaImages(activeBrowser, demoOrigin),
+          checkDemoMenu(activeBrowser, demoOrigin),
+          checkDemoTree(activeBrowser, demoOrigin),
           checkLanding(activeBrowser),
           checkDemoLanding(activeBrowser),
           checkLandingTabGroup(activeBrowser),
@@ -2602,7 +2610,7 @@ async function checkDemoNavigation(page: Page) {
     { columns: 4, maxWidth: 960 },
     { columns: 3, maxWidth: 720 },
     { columns: 6, maxWidth: 1408 },
-    { columns: 4, maxWidth: 1408 }
+    { columns: 4, maxWidth: 960 }
   ];
   const locales = [
     ['/', ['Mega columns', 'Mega grid', 'Mega panel', 'Mega images']],

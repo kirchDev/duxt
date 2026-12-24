@@ -5,6 +5,7 @@ const candidate = {
   repository: 91,
   pull: 23,
   head: 'head',
+  baseRef: 'dev',
   base: 'base',
   merge: 'merge',
   fingerprint: 'inputs'
@@ -41,6 +42,7 @@ const jobs = ['CI / Plan', 'CI / Static', 'CI / Security', 'CI / Gate'].map(
 );
 
 function check({
+  subject = candidate,
   prior = run,
   current = pull,
   priorJobs = jobs,
@@ -51,7 +53,7 @@ function check({
   let ticks = 0;
   const paths: string[] = [];
   const result = findDraftVerification(
-    candidate,
+    subject,
     selected,
     async (path) => {
       paths.push(path);
@@ -99,6 +101,23 @@ it('waits for matching draft verification to finish within the wait budget', asy
   expect(expired.paths).not.toContain(
     'actions/runs/123/attempts/1/jobs?per_page=100'
   );
+});
+
+it('reuses the draft of an inner stack layer only while its trunk is dev', async () => {
+  const subject = { ...candidate, baseRef: 'layer-1' };
+  const layer = { ...pull, base: { ...pull.base, ref: 'layer-1' } };
+  // The pull requests of a run carry no stack.
+  const prior = { ...run, pull_requests: [layer] };
+  const onto = (ref: string) => ({ ...layer, stack: { base: { ref } } });
+  await expect(
+    check({ subject, prior, current: onto('dev') }).result
+  ).resolves.toBe(123);
+  await expect(
+    check({ subject, prior, current: onto('main') }).result
+  ).resolves.toBeUndefined();
+  await expect(
+    check({ subject, prior, current: layer }).result
+  ).resolves.toBeUndefined();
 });
 
 it('takes the fresh path without waiting for an ineligible active draft', async () => {

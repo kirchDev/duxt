@@ -246,7 +246,8 @@ export default defineAppConfig({
               'Images',
               'Imagens'
             ),
-            to: '/docs/images'
+            to: '/docs/images',
+            icon: 'lucide:image'
           },
           {
             label: menuText(
@@ -256,7 +257,8 @@ export default defineAppConfig({
               'Diagrammes',
               'Diagramas'
             ),
-            to: '/docs/diagrams'
+            to: '/docs/diagrams',
+            icon: 'lucide:workflow'
           },
           {
             label: {
@@ -675,12 +677,11 @@ export default defineAppConfig({
           'Mega imagens'
         ),
         menu: 'mega',
-        width: 'full',
         columns: 4,
         children: [
           {
             label: 'API',
-            image: '/assets/pipeline.svg',
+            image: '/assets/pipeline-preview.svg',
             children: [
               { label: 'OpenAPI', to: '/openapi' },
               { label: 'Bruno', to: '/bruno' }
@@ -753,6 +754,7 @@ export default defineAppConfig({
       }
     ],
     sections: [{ label: 'Docs', to: '/docs', icon: 'lucide:book-open-text' }],
+    sidebar: { pageIcons: false },
     legal: {
       imprint: 'https://kirch.dev/impressum',
       privacyPolicy: 'https://kirch.dev/datenschutz'

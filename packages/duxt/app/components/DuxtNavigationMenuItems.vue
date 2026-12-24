@@ -17,7 +17,10 @@ function current(to?: string) {
 <template>
   <template v-for="item in items" :key="item.to ?? asText(item.label)">
     <UiDropdownMenuSub v-if="item.children?.length">
+      <!-- The gap of `DuxtNavigationMenuEntry`, so every row's label starts on
+           one line. -->
       <UiDropdownMenuSubTrigger
+        class="gap-2.5"
         :class="
           menuOwns(item, path) ? 'font-medium text-foreground' : undefined
         "

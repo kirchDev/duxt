@@ -10,9 +10,10 @@
 # package.json alone turns the pull request red instead of being skipped.
 name: CI
 run-name: >-
-  ${{ github.event_name == 'pull_request' && github.base_ref == 'dev' && github.event.pull_request.draft
-      && format('Dev draft CI #{0} at {1}', github.event.pull_request.number, github.sha)
-      || (github.base_ref == 'dev' && format('CI | {0}', github.event.pull_request.title))
+  ${{ github.event_name == 'merge_group' && format('CI | Merge group {0}', github.sha)
+      || ((github.event.pull_request.stack.base.ref || github.base_ref) == 'dev' && github.event.pull_request.draft
+      && format('Dev draft CI #{0} at {1}', github.event.pull_request.number, github.sha))
+      || ((github.event.pull_request.stack.base.ref || github.base_ref) == 'dev' && format('CI | {0}', github.event.pull_request.title))
       || github.event.pull_request.title || github.event.head_commit.message }}
 
 on:
@@ -23,6 +24,15 @@ on:
       - main
       - dev
     types: [opened, synchronize, reopened, ready_for_review]
+  # The merge queue asks for these checks on the combined revision of its PRs.
+  merge_group:
+    types: [checks_requested]
+    branches: [dev]
+
+# THE TRUNK DECIDES THE POLICY. An inner layer of a native stack has the layer
+# below it as its base, and lands on `github.event.pull_request.stack.base.ref`.
+# Conditions on `dev` therefore read that field first. The diff still starts at
+# the immediate base.
 
 # NO `paths-ignore`, AND THAT IS THE POINT OF THE GATE. A change touching only
 # prose cannot break a lint — but a workflow that does not TRIGGER reports no
@@ -31,10 +41,12 @@ on:
 # run on every pull request, including a README-only one.
 
 concurrency:
-  # Keep the draft alive while readiness checks its evidence.
+  # Keep the draft alive while readiness checks its evidence. A merge group is
+  # keyed by its run, so it cancels nothing even when its event is malformed.
   group: >-
-    ci-${{ github.event.pull_request.number || github.ref }}${{
-      github.base_ref == 'dev' && github.event.pull_request.draft
+    ci-${{ github.event_name == 'merge_group' && format('merge-group-{0}', github.run_id)
+      || github.event.pull_request.number || github.ref }}${{
+      (github.event.pull_request.stack.base.ref || github.base_ref) == 'dev' && github.event.pull_request.draft
       && vars.DUXT_REUSE_DRAFT_CI != 'false' && format('-draft-{0}', github.sha) || '' }}
   cancel-in-progress: true
 
@@ -42,18 +54,25 @@ permissions:
   contents: read
 
 env:
-  # A PULL REQUEST INTO `dev` BUILDS A FEW RELEASED EDITIONS, one into `main`
+  # A RUN FOR `dev` BUILDS A FEW RELEASED EDITIONS, a pull request into `main`
   # builds all of them (`FEW_RELEASES` in `apps/www/app/site-sources.ts`). For
   # the whole workflow, because the checks that pack content resolve the same
   # sources again and have to match the build.
-  DUXT_DOCS_RELEASES: ${{ (github.base_ref == 'dev' || github.event_name == 'push') && 'few' || 'all' }}
+  DUXT_DOCS_RELEASES: >-
+    ${{ ((github.event.pull_request.stack.base.ref || github.base_ref) == 'dev'
+    || github.event_name == 'push' || github.event_name == 'merge_group') && 'few' || 'all' }}
   pnpm_config_verify_deps_before_run: 'false'
   TURBO_LOG_ORDER: stream
 
 jobs:
   plan:
     name: CI / Plan
-    if: github.event_name == 'pull_request' && (github.base_ref == 'dev' || github.event.pull_request.draft == false)
+    # Decides for the run: every other job but Build needs a successful Plan.
+    # Gate repeats this condition, so it turns red if Plan goes missing.
+    if: >-
+      github.event_name == 'merge_group' || (github.event_name == 'pull_request'
+      && ((github.event.pull_request.stack.base.ref || github.base_ref) == 'dev'
+      || github.event.pull_request.draft == false))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -64,6 +83,7 @@ jobs:
       selected: ${{ steps.plan.outputs.selected }}
       draft-run: ${{ steps.reuse.outputs.run }}
       starters: ${{ steps.starters.outputs.paths }}
+      fingerprint: ${{ steps.plan.outputs.fingerprint }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -75,16 +95,34 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
 
+      # The group is the only candidate: no other base or head stands in for a
+      # missing or inconsistent one.
+      - name: Require the exact merge group
+        if: github.event_name == 'merge_group'
+        run: |
+          fail() {
+            echo "::error::Cannot verify the merge group: $1."
+            exit 1
+          }
+          base=$(jq -er --arg head "$GITHUB_SHA" --arg ref "$GITHUB_REF" '
+            select(.action == "checks_requested") | .merge_group
+            | select(.base_ref == "refs/heads/dev" and .head_sha == $head and .head_ref == $ref)
+            | .base_sha | strings | select(test("^[0-9a-f]{40}$") and . != $head)
+          ' "$GITHUB_EVENT_PATH") || fail 'its event does not describe this run on dev'
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA" || fail 'the checkout is not its head'
+          git merge-base --is-ancestor "$base" "$GITHUB_SHA" || fail 'its head does not contain its base'
+          git merge-base --is-ancestor "$base" refs/remotes/origin/dev || fail 'its base is not on dev'
+
       - name: Plan checks for the event revisions
         id: plan
         env:
-          BASE_REF: ${{ github.base_ref }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          TARGET: ${{ github.event_name == 'merge_group' && 'dev' || github.event.pull_request.stack.base.ref || github.base_ref }}
+          BASE_SHA: ${{ github.event.merge_group.base_sha || github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.merge_group.head_sha || github.event.pull_request.head.sha }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
         run: |
           node packages/duxt/scripts/check-deploy-release.ts "$BASE_SHA" "$HEAD_SHA"
-          plan=$(node scripts/ci-plan.ts "$BASE_REF" "$BASE_SHA" "$HEAD_SHA")
+          plan=$(node scripts/ci-plan.ts "$TARGET" "$BASE_SHA" "$HEAD_SHA")
           plan=$(jq -ce 'select(type == "object" and all(.[]; type == "boolean") and .["check:security"])' <<< "$plan")
           echo "Selected checks: $(jq -r '[to_entries[] | select(.value).key] | join(", ")' <<< "$plan")"
           echo "selected=$plan" >> "$GITHUB_OUTPUT"
@@ -102,12 +140,12 @@ jobs:
 
       # GitHub records this step name for the exact run attempt.
       - name: Draft verification inputs ${{ steps.plan.outputs.fingerprint }}
-        if: github.base_ref == 'dev' && github.event.pull_request.draft
+        if: (github.event.pull_request.stack.base.ref || github.base_ref) == 'dev' && github.event.pull_request.draft
         run: 'true'
 
       - name: Look for completed draft verification
         id: reuse
-        if: github.base_ref == 'dev' && github.event.action == 'ready_for_review' && vars.DUXT_REUSE_DRAFT_CI != 'false'
+        if: (github.event.pull_request.stack.base.ref || github.base_ref) == 'dev' && github.event.action == 'ready_for_review' && vars.DUXT_REUSE_DRAFT_CI != 'false'
         env:
           GH_TOKEN: ${{ github.token }}
           PLAN: ${{ steps.plan.outputs.selected }}
@@ -118,7 +156,7 @@ jobs:
     name: CI / Supersede draft
     needs: plan
     if: >-
-      github.event_name == 'pull_request' && github.base_ref == 'dev'
+      github.event_name == 'pull_request' && (github.event.pull_request.stack.base.ref || github.base_ref) == 'dev'
       && !github.event.pull_request.draft && vars.DUXT_REUSE_DRAFT_CI != 'false'
       && needs.plan.outputs.draft-run == ''
     # Scope cancellation to the tested merge revision so a stale ready run
@@ -135,7 +173,6 @@ jobs:
   security:
     name: CI / Security
     needs: plan
-    if: github.event_name == 'pull_request' && (github.base_ref == 'dev' || github.event.pull_request.draft == false)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -165,8 +202,7 @@ jobs:
     if: >-
       ${{ !cancelled() && needs.plan.result == 'success'
       && (needs.supersede-draft.result == 'success' || needs.supersede-draft.result == 'skipped')
-      && needs.plan.outputs.draft-run == '' && github.event_name == 'pull_request'
-      && (github.base_ref == 'dev' || github.event.pull_request.draft == false) }}
+      && needs.plan.outputs.draft-run == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -259,6 +295,9 @@ jobs:
               elif $plan[$task] then $task else empty end] | join(" ")
           ')
           echo "tasks=$tasks" >> "$GITHUB_OUTPUT"
+          for task in $ASSIGNED; do
+            [[ " $tasks " == *" $task "* ]] || echo "Not selected by the plan: $task"
+          done
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.select.outputs.tasks != ''
@@ -308,7 +347,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/www/.data/content/contents.sqlite*
-          key: ci-workers-v2-${{ steps.worker-parse.outputs.fingerprint }}
+          key: ci-workers-v2-${{ steps.worker-parse.outputs.fingerprint }}${{ github.event_name == 'merge_group' && format('-{0}', github.sha) || '' }}
 
       # `apps/www/tsconfig.json` extends the one Nuxt generates, and vitest reads
       # it. In `pnpm check` the typecheck before the tests has written it.
@@ -333,7 +372,7 @@ jobs:
         if: matrix.part == 'first' && steps.worker-sources.outputs.cacheable == 'true' && steps.worker-downloads.outputs.cache-hit != 'true'
         with:
           path: ${{ steps.worker-sources.outputs.paths }}
-          key: ${{ steps.worker-sources.outputs.key }}
+          key: ${{ steps.worker-sources.outputs.key }}${{ github.event_name == 'merge_group' && format('-{0}', github.sha) || '' }}
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.select.outputs.tasks != '' && matrix.compare
@@ -371,6 +410,10 @@ jobs:
         run: |
           echo '::error::The CI plan is missing a valid build:app decision.'
           exit 1
+
+      - name: Record that the plan left this job out
+        if: env.RUN_BUILD == 'false'
+        run: 'echo "Not selected by the plan: build:app"'
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.RUN_BUILD == 'true'
@@ -425,7 +468,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/www/.data/content/contents.sqlite*
-          key: ci-content-parse-v1-${{ steps.content-parse.outputs.fingerprint }}${{ github.event_name == 'pull_request' && format('-{0}', github.sha) || '' }}
+          key: ci-content-parse-v1-${{ steps.content-parse.outputs.fingerprint }}${{ github.event_name != 'push' && format('-{0}', github.sha) || '' }}
           restore-keys: ci-content-parse-v1-${{ steps.content-parse.outputs.fingerprint }}
 
       # Nuxt's packer and the site builder use different parse inputs.
@@ -442,7 +485,7 @@ jobs:
           tar --zstd -cf "$RUNNER_TEMP/pack.tar.zst" .data/content/contents.sqlite*
 
       - name: Build the site
-        if: matrix.app != 'pack' && env.RUN_BUILD == 'true' && (github.event_name == 'pull_request' || (steps.content-parse.outputs.fingerprint != '' && steps.content-cache.outputs.cache-hit != 'true'))
+        if: matrix.app != 'pack' && env.RUN_BUILD == 'true' && (github.event_name != 'push' || (steps.content-parse.outputs.fingerprint != '' && steps.content-cache.outputs.cache-hit != 'true'))
         env:
           tasks: build:app
           CI_CHECK_PART: ${{ matrix.app }}
@@ -453,7 +496,7 @@ jobs:
       # Tar preserves symlinks and file modes. Only the content pack checks
       # need the parse cache, downloaded sources and build notes in `.data`.
       - name: Pack the build
-        if: matrix.app != 'pack' && env.RUN_BUILD == 'true' && github.event_name == 'pull_request'
+        if: matrix.app != 'pack' && env.RUN_BUILD == 'true' && github.event_name != 'push'
         run: |
           tar -I 'zstd -1' -cf "$RUNNER_TEMP/${{ matrix.app }}.tar.zst" apps/${{ matrix.app }}/.output &
           site=$!
@@ -465,23 +508,42 @@ jobs:
           if ((status)); then exit 1; fi
           ls -lh "$RUNNER_TEMP"/*.tar.zst
 
+      # Each archive carries the run and inputs it was built from. The site jobs
+      # refuse one from another run, revision, base, plan or release selection.
+      - name: Record what this build verified
+        if: env.RUN_BUILD == 'true' && github.event_name != 'push'
+        env:
+          BASE_SHA: ${{ github.event.merge_group.base_sha || github.event.pull_request.base.sha }}
+          PLAN: ${{ needs.plan.outputs.fingerprint }}
+        run: |
+          for artifact in ${{ matrix.app == 'www' && 'www data' || matrix.app }}; do
+            jq -n --arg artifact "$artifact" --arg head "$(git rev-parse HEAD)" '{
+              artifact: $artifact, run: env.GITHUB_RUN_ID, attempt: env.GITHUB_RUN_ATTEMPT,
+              base: env.BASE_SHA, head: $head, plan: env.PLAN, releases: env.DUXT_DOCS_RELEASES
+            }' > "$RUNNER_TEMP/$artifact.json"
+          done
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: env.RUN_BUILD == 'true' && github.event_name == 'pull_request'
+        if: env.RUN_BUILD == 'true' && github.event_name != 'push'
         with:
           # A failed-jobs rerun shares this run's artifact. A Build rerun replaces it.
           name: ci-site-${{ matrix.app }}
           overwrite: true
-          path: ${{ runner.temp }}/${{ matrix.app }}.tar.zst
+          path: |
+            ${{ runner.temp }}/${{ matrix.app }}.tar.zst
+            ${{ runner.temp }}/${{ matrix.app }}.json
           if-no-files-found: error
           compression-level: 0
           retention-days: 1
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: matrix.app == 'www' && env.RUN_BUILD == 'true' && github.event_name == 'pull_request'
+        if: matrix.app == 'www' && env.RUN_BUILD == 'true' && github.event_name != 'push'
         with:
           name: ci-site-data
           overwrite: true
-          path: ${{ runner.temp }}/data.tar.zst
+          path: |
+            ${{ runner.temp }}/data.tar.zst
+            ${{ runner.temp }}/data.json
           if-no-files-found: error
           compression-level: 0
           retention-days: 1
@@ -494,8 +556,7 @@ jobs:
     # !cancelled(): a skipped supersede-draft (every PR into main) must not skip this job.
     if: >-
       ${{ !cancelled() && needs.plan.result == 'success' && needs.build.result == 'success'
-      && needs.plan.outputs.draft-run == '' && github.event_name == 'pull_request'
-      && (github.base_ref == 'dev' || github.event.pull_request.draft == false) }}
+      && needs.plan.outputs.draft-run == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -552,6 +613,10 @@ jobs:
           echo '::error::The CI plan is missing a valid site check or build decision.'
           exit 1
 
+      - name: Record that the plan left this job out
+        if: env.RUN_CHECK == 'false'
+        run: 'echo "Not selected by the plan: ${{ matrix.tasks || matrix.part-of }}"'
+
       - name: Fetch this run’s site artifacts during setup
         id: site-files
         background: true
@@ -583,6 +648,25 @@ jobs:
 
       - name: Wait for the site artifacts
         wait: site-files
+
+      # A rerun of the failed jobs reads the build of an earlier attempt.
+      - name: Require this run’s site artifacts
+        if: env.RUN_CHECK == 'true'
+        env:
+          BASE_SHA: ${{ github.event.merge_group.base_sha || github.event.pull_request.base.sha }}
+          PLAN: ${{ needs.plan.outputs.fingerprint }}
+        run: |
+          for artifact in ${{ matrix.content-data && 'www data pack' || 'www demo' }}; do
+            if ! test -s "$RUNNER_TEMP/site/$artifact.tar.zst" || ! jq -e --arg artifact "$artifact" '
+              .artifact == $artifact and .run == env.GITHUB_RUN_ID
+              and .base == env.BASE_SHA and .head == env.GITHUB_SHA
+              and .plan == env.PLAN and .releases == env.DUXT_DOCS_RELEASES
+              and (.attempt | test("^[1-9][0-9]*$") and tonumber <= (env.GITHUB_RUN_ATTEMPT | tonumber))
+            ' "$RUNNER_TEMP/site/$artifact.json"; then
+              echo "::error::The $artifact artifact is missing or was not built by this run for this revision and plan."
+              exit 1
+            fi
+          done
 
       - name: Unpack the build
         if: env.RUN_CHECK == 'true'
@@ -715,10 +799,14 @@ jobs:
 
   # THE ONE CHECK BRANCH PROTECTION NAMES, so a job added above never touches a
   # ruleset. Dev drafts run CI so review can read results on the draft head.
+  # It repeats Plan's condition because a skipped required check passes.
   gate:
     name: CI / Gate
     needs: [plan, supersede-draft, security, independent, build, site, starter]
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && (github.base_ref == 'dev' || github.event.pull_request.draft == false) }}
+    if: >-
+      ${{ !cancelled() && (github.event_name == 'merge_group' || (github.event_name == 'pull_request'
+      && ((github.event.pull_request.stack.base.ref || github.base_ref) == 'dev'
+      || github.event.pull_request.draft == false))) }}
     runs-on: ubuntu-latest
     permissions: {}
     steps:
@@ -727,7 +815,7 @@ jobs:
           PLAN_RESULT: ${{ needs.plan.result }}
           SECURITY_RESULT: ${{ needs.security.result }}
           FRESH_RESULTS: ${{ needs.independent.result }} ${{ needs.build.result }} ${{ needs.site.result }} ${{ needs.starter.result }}
-          DRAFT_RUN: ${{ needs.plan.outputs.draft-run }}
+          DRAFT_RUN: ${{ github.event_name == 'pull_request' && needs.plan.outputs.draft-run || '' }}
         run: |
           test "$PLAN_RESULT $SECURITY_RESULT" = 'success success' || {
             echo '::error::Planning or the registry audit did not succeed.'

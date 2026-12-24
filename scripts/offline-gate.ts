@@ -181,11 +181,15 @@ const siteChecks = {
   'check:interactive': [
     siteScript(
       'check-interactive',
+      'attribution-top',
       'comparison-layout',
       'consent',
       'copy-page',
       'decision-log',
       'demo-header',
+      'demo-mega-images',
+      'demo-menu',
+      'demo-tree',
       'docs-page-info',
       'docs-structure',
       'header-version',

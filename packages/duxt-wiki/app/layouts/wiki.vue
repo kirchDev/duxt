@@ -43,16 +43,9 @@ const column = computed(
 provide(duxtSidebarHeadKey, column);
 
 const duxt = useDuxtConfig();
-const { sources, switchable } = useDuxtVersion();
+const { switchable } = useDuxtVersion();
 const showVersion = computed(
   () => Boolean(source.value?.version) && switchable.value
-);
-const reserveVersion = computed(() =>
-  sources.value.some(
-    (entry) =>
-      (entry.version || duxt.versions?.length) &&
-      versionChoices(sources.value, entry, duxt.versions).length > 1
-  )
 );
 
 // A collapsed category group omits its links from the HTML Nitro crawls.
@@ -134,13 +127,8 @@ const { headerOffset } = useDuxtSectionRow();
               class="flex shrink-0 flex-col gap-2 pe-2 pb-3"
             >
               <DuxtSearch />
-              <div
-                v-if="showVersion || reserveVersion"
-                data-duxt-sidebar-version
-                :aria-hidden="!showVersion || undefined"
-                :class="{ 'h-8': !showVersion }"
-              >
-                <DuxtVersion v-if="showVersion" variant="block" />
+              <div v-if="showVersion" data-duxt-sidebar-version>
+                <DuxtVersion variant="block" />
               </div>
             </div>
             <div
