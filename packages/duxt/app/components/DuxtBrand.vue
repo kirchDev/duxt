@@ -20,7 +20,8 @@ const duxt = useDuxtConfig();
 
 // A wordmark is wider than it is tall and every one has its own ratio, so the
 // height is fixed and the width follows. Matching the icon's box would squash
-// one logo and starve another.
+// one logo and starve another. A header too narrow for a wide mark scales it
+// down inside its box instead of squeezing it.
 const logoHeight = computed(() => (props.size === 'sm' ? 'h-4' : 'h-5'));
 const iconSize = computed(() => (props.size === 'sm' ? 'size-4' : 'size-5'));
 </script>
@@ -34,6 +35,7 @@ const iconSize = computed(() => (props.size === 'sm' ? 'size-4' : 'size-5'));
     <img
       :src="duxt.logo.src"
       :alt="duxt.logo.alt ?? duxt.title"
+      class="object-contain"
       :class="[logoHeight, duxt.logo.srcDark ? 'w-auto dark:hidden' : 'w-auto']"
       decoding="async"
     />
@@ -41,6 +43,7 @@ const iconSize = computed(() => (props.size === 'sm' ? 'size-4' : 'size-5'));
       v-if="duxt.logo.srcDark"
       :src="duxt.logo.srcDark"
       alt=""
+      class="object-contain"
       :class="[logoHeight, 'hidden w-auto dark:block']"
       decoding="async"
     />
@@ -48,6 +51,6 @@ const iconSize = computed(() => (props.size === 'sm' ? 'size-4' : 'size-5'));
 
   <template v-else>
     <Icon name="lucide:book-open-text" :class="[iconSize, 'text-primary']" />
-    {{ duxt.title }}
+    <span>{{ duxt.title }}</span>
   </template>
 </template>
