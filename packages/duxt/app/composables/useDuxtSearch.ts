@@ -1,14 +1,17 @@
+import type { DuxtFallbackLocale } from '../utils/locale-script';
 import sectionTargets from '#build/duxt-section-targets.mjs';
 import { ref } from 'vue';
 import type { DuxtResolvedSource } from '../../build/sources/sources-resolve';
 import {
   editionPool,
   readingEdition,
-  searchSources
+  searchSources,
+  type DuxtSearchSource
 } from '../utils/search-scope';
 // Imported rather than auto-imported, the same as `searchSources` above: this
 // composable is covered by a plain node test, which has no Nuxt globals.
 import { asText } from '../utils/duxt-text';
+import { searchesLiterally } from '../utils/literal-search';
 import { duxtPageSearchable } from '../utils/page-controls';
 import { sourceDisplayNames } from '../utils/search-display';
 import type { DuxtSearchProvenance } from '../utils/search-display';
@@ -107,11 +110,33 @@ export function useDuxtSearch() {
    */
   const approximate = searchable.map((entry) => ({
     entry,
-    search: useFuzzySearch(entry.collection as DuxtCollectionName, {
+    ...useFuzzySearch(entry.collection as DuxtCollectionName, {
       ignoredTags: ['table'],
       ...duxt.search?.fuzzy
-    }).search
+    })
   }));
+
+  const searchOf = ({ collection }: { collection: string }) =>
+    searches.find(({ entry }) => entry.collection === collection)!;
+  const approximateOf = ({ collection }: { collection: string }) =>
+    approximate.find(({ entry }) => entry.collection === collection)!;
+
+  /**
+   * The exact pass over one collection: the full-text index, except for a term
+   * in a script it cannot split into words. That one is looked up as written
+   * first, and the index answers only where the text does not contain it.
+   */
+  async function exact(
+    entry: (typeof searches)[number],
+    term: string,
+    limit: number
+  ): Promise<DuxtSearchSection[]> {
+    if (searchesLiterally(term)) {
+      const hits = await approximateOf(entry.entry).literal(term, limit);
+      if (hits.length) return hits;
+    }
+    return (await entry.search(term, { limit })) as DuxtSearchSection[];
+  }
 
   /**
    * EDITIONS (#198): on a site that groups alternative sources as editions, a
@@ -136,7 +161,7 @@ export function useDuxtSearch() {
       pool,
       current,
       locale.value,
-      fallbackLocale.value as string | string[] | undefined
+      fallbackLocale.value as DuxtFallbackLocale | undefined
     );
 
   /** Selected editions, ordered by artefact and then preferred language. */
@@ -162,7 +187,7 @@ export function useDuxtSearch() {
   );
 
   /**
-   * What a collection holds, and what it holds back.
+   * What a collection holds, with its titles, and what it holds back.
    *
    * `all` answers the translation question — which pages this edition has, so a
    * worse language is not offered for one a better language already answers.
@@ -174,16 +199,16 @@ export function useDuxtSearch() {
    */
   const pagePaths = new Map<
     string,
-    Promise<{ all: Set<string>; excluded: Set<string> }>
+    Promise<{ all: Map<string, string | undefined>; excluded: Set<string> }>
   >();
   function paths(collection: string) {
     let pending = pagePaths.get(collection);
     if (!pending) {
       pending = queryCollection(collection as DuxtCollectionArg)
-        .select('path', 'search')
+        .select('path', 'title', 'search')
         .all()
         .then((pages) => ({
-          all: new Set(pages.map((page) => page.path)),
+          all: new Map(pages.map((page) => [page.path, page.title])),
           excluded: new Set(
             pages.filter((page) => !duxtPageSearchable(page)).map((p) => p.path)
           )
@@ -203,7 +228,7 @@ export function useDuxtSearch() {
   // A page that opted out of search is hidden in its OWN edition too, which is
   // the difference between the two halves of this set: one suppresses a
   // duplicate, the other suppresses the page itself.
-  async function visiblePages(wanted: DuxtResolvedSource[]) {
+  async function hiddenPages(wanted: DuxtSearchSource[]) {
     const lead = localePath('/').replace(/\/$/, '');
     return Promise.all(
       wanted.map(async (entry, index) => {
@@ -216,9 +241,9 @@ export function useDuxtSearch() {
         ]);
 
         return new Set([
-          ...covered.flatMap((pages) => [...pages.all]),
+          ...covered.flatMap((pages) => [...pages.all.keys()]),
           ...own.excluded,
-          ...[...own.all].filter((path) => sectionTargets[lead + path])
+          ...[...own.all.keys()].filter((path) => sectionTargets[lead + path])
         ]);
       })
     );
@@ -267,7 +292,7 @@ export function useDuxtSearch() {
   async function init(wanted = active.value) {
     await Promise.all(
       wanted
-        .map((entry) => searches.find((search) => search.entry === entry)!)
+        .map((entry) => searchOf(entry))
         .map((search) => {
           const key = search.entry.collection;
           let pending = initialising.get(key);
@@ -367,78 +392,82 @@ export function useDuxtSearch() {
 
   /** The full-text pass over `wanted`, one list per collection. */
   async function fullText(
-    wanted: DuxtResolvedSource[],
+    wanted: DuxtSearchSource[],
     term: string,
     limit: number
   ) {
-    const hidden = await visiblePages(wanted);
+    const hidden = await hiddenPages(wanted);
     return Promise.all(
-      wanted
-        .map((source) => searches.find((entry) => entry.entry === source)!)
-        .map(async (entry, index) => {
-          let requested = limit;
-          while (true) {
-            const hits = (await entry.search(term, {
-              limit: requested
-            })) as DuxtSearchSection[];
-            const shown = hits.filter(
-              (hit) => !hidden[index]!.has(hit.id.split('#')[0]!)
-            );
-            if (
-              shown.length >= limit ||
-              hits.length < requested ||
-              !hidden[index]!.size
-            )
-              return shown.slice(0, limit);
-            requested *= 2;
-          }
-        })
+      wanted.map((source, index) =>
+        visible(
+          source,
+          hidden[index]!,
+          (requested) => exact(searchOf(source), term, requested),
+          limit
+        )
+      )
     );
   }
 
+  /** The first `limit` hits the reader may be shown out of one collection. */
+  async function visible(
+    source: DuxtSearchSource,
+    hidden: Set<string>,
+    query: (requested: number) => Promise<DuxtSearchSection[]>,
+    limit: number
+  ): Promise<DuxtSearchSection[]> {
+    const titles = source.linkOnly && (await paths(source.collection)).all;
+    let requested = limit;
+    while (true) {
+      const hits = await query(requested);
+      let shown = hits.filter((hit) => !hidden.has(hit.id.split('#')[0]!));
+      if (titles)
+        shown = [...new Set(shown.map((hit) => hit.id.split('#')[0]!))].map(
+          (id) => ({
+            id,
+            title: titles.get(id) || id,
+            titles: [],
+            level: 1,
+            content: ''
+          })
+        );
+      if (
+        shown.length >= limit ||
+        hits.length < requested ||
+        (!hidden.size && !titles)
+      )
+        return shown.slice(0, limit);
+      requested *= 2;
+    }
+  }
+
   async function searchIn(
-    wanted: DuxtResolvedSource[],
+    wanted: DuxtSearchSource[],
     term: string,
     limit: number
   ): Promise<{ hits: DuxtSearchHit[]; approximate: boolean }> {
-    const hidden = await visiblePages(wanted);
-    async function visible(
-      query: (requested: number) => Promise<DuxtSearchSection[]>,
-      index: number
-    ) {
-      let requested = limit;
-      while (true) {
-        const hits = await query(requested);
-        const shown = hits.filter(
-          (hit) => !hidden[index]!.has(hit.id.split('#')[0]!)
-        );
-        if (
-          shown.length >= limit ||
-          hits.length < requested ||
-          !hidden[index]!.size
-        )
-          return shown.slice(0, limit);
-        requested *= 2;
-      }
-    }
-
-    const lists = await Promise.all(
-      wanted
-        .map((source) => searches.find((entry) => entry.entry === source)!)
-        .map(async (entry, index) => {
+    const hidden = await hiddenPages(wanted);
+    const pass = (
+      query: (
+        source: DuxtSearchSource,
+        requested: number
+      ) => Promise<DuxtSearchSection[]>
+    ) =>
+      Promise.all(
+        wanted.map(async (source, index) => {
           const hits = await visible(
-            async (requested) =>
-              (await entry.search(term, {
-                limit: requested
-              })) as DuxtSearchSection[],
-            index
+            source,
+            hidden[index]!,
+            (requested) => query(source, requested),
+            limit
           );
-
-          return hits.map((hit) => ({
-            ...hit,
-            source: sourceOf(entry.entry)
-          }));
+          const from = sourceOf(searchOf(source).entry);
+          return hits.map((hit) => ({ ...hit, source: from }));
         })
+      );
+
+    const lists = await pass((source, requested) =>
+      exact(searchOf(source), term, requested)
     );
 
     const merged = interleave(lists, limit);
@@ -447,20 +476,8 @@ export function useDuxtSearch() {
     // FTS matches terms and prefixes, not near-misses, so one wrong letter
     // leaves the reader with an empty box. Fuse gets a second look, over the
     // same sources and merged the same way.
-    const fuzzy = await Promise.all(
-      wanted
-        .map((source) => approximate.find((entry) => entry.entry === source)!)
-        .map(async (entry, index) => {
-          const hits = await visible(
-            (requested) => entry.search(term, requested),
-            index
-          );
-
-          return hits.map((hit) => ({
-            ...hit,
-            source: sourceOf(entry.entry)
-          }));
-        })
+    const fuzzy = await pass((source, requested) =>
+      approximateOf(source).search(term, requested)
     );
 
     return { hits: interleave(fuzzy, limit), approximate: true };

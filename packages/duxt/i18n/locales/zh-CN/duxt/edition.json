@@ -1,0 +1,11 @@
+{
+  "duxt": {
+    "edition": {
+      "label": "版本系列",
+      "fallback": "此处没有对应页面，将打开最接近的页面",
+      "fallbackSummary": "{editions} 中没有此页面，将改为打开最接近的页面。",
+      "missing": "{edition} 中不存在 {page}。这是最接近的页面。",
+      "back": "返回 {edition} 中的 {page}"
+    }
+  }
+}

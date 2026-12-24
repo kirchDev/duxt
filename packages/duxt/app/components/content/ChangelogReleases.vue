@@ -46,6 +46,7 @@ const props = withDefaults(
 
 const { locale } = useI18n();
 const localeLink = useDuxtLink();
+const interfaceLanguage = useDuxtInterfaceLanguage();
 const duxt = useDuxtConfig();
 
 // `DuxtText` also permits a record of strings, so the resolved-config mapped
@@ -232,7 +233,7 @@ const rows = computed(() =>
 </script>
 
 <template>
-  <div class="not-typeset">
+  <div class="not-typeset" v-bind="interfaceLanguage">
     <!-- The list gets a heading of its own, and the control sits on the same
          line at the other end. Two things follow from that: the timeline stops
          being a slab of versions hanging off the preamble with no name, and the

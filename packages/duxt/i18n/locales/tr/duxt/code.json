@@ -1,0 +1,15 @@
+{
+  "duxt": {
+    "code": {
+      "copy": "Kodu kopyala",
+      "copyCommand": "Komutu kopyala",
+      "installWith": "Şununla kur:",
+      "copied": "Kopyalandı",
+      "preview": "Önizleme",
+      "source": "Kod",
+      "previewTabs": "Örnek ve kaynak kodu",
+      "copiedToast": "Panoya kopyalandı",
+      "copyFailed": "Panoya kopyalanamadı."
+    }
+  }
+}

@@ -93,7 +93,7 @@ defineExpose({ drill });
             :name="level.link.icon"
             class="size-4 shrink-0"
           />
-          {{ level.link.label }}
+          <DuxtBidi :text="level.link.label" />
         </p>
 
         <slot v-if="level.scope" name="scope" />

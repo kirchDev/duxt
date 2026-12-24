@@ -36,9 +36,9 @@ const heading = computed(() =>
         class="size-4 shrink-0 text-muted-foreground"
         aria-hidden="true"
       />
-      <NuxtLink :to="heading" class="min-w-0 wrap-anywhere hover:underline">{{
-        category
-      }}</NuxtLink>
+      <NuxtLink :to="heading" class="min-w-0 wrap-anywhere hover:underline"
+        ><WikiText :text="category"
+      /></NuxtLink>
     </p>
     <div class="divide-y">
       <div
@@ -52,8 +52,8 @@ const heading = computed(() =>
           v-if="group.title !== category"
           :to="categoryLink(group.title, group.path)"
           class="shrink-0 text-sm font-medium wrap-anywhere text-muted-foreground hover:text-foreground sm:w-40"
-          >{{ group.title }}</NuxtLink
-        >
+          ><WikiText :text="group.title"
+        /></NuxtLink>
         <ul class="flex min-w-0 flex-wrap gap-1.5">
           <li v-for="page in group.pages" :key="page.path" class="min-w-0">
             <NuxtLink
@@ -63,8 +63,8 @@ const heading = computed(() =>
               :class="
                 page.path === current ? 'bg-muted font-medium' : undefined
               "
-              >{{ page.title }}</NuxtLink
-            >
+              ><WikiText :text="page.title"
+            /></NuxtLink>
           </li>
         </ul>
       </div>

@@ -1,0 +1,19 @@
+{
+  "duxt": {
+    "nav": {
+      "open": "Apri la navigazione",
+      "back": "Indietro",
+      "sections": "Sezioni",
+      "previous": "Precedente",
+      "next": "Successiva",
+      "skip": "Vai al contenuto",
+      "main": "Navigazione principale",
+      "docs": "Documentazione",
+      "pagination": "Navigazione tra le pagine",
+      "breadcrumb": "Percorso di navigazione",
+      "menu": "Navigazione",
+      "pages": "Pagine",
+      "overview": "Panoramica"
+    }
+  }
+}

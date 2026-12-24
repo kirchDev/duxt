@@ -1,0 +1,57 @@
+{
+  "duxt": {
+    "page": {
+      "edit": "编辑此页",
+      "compare": "比较更改",
+      "lastUpdated": "最后更新于 {date}",
+      "released": "发布于 {date}",
+      "contributors": "作者",
+      "copyFailed": "无法复制此页。",
+      "helpful": {
+        "question": "此页对您有帮助吗？",
+        "yes": "是",
+        "no": "否",
+        "thanks": "谢谢。"
+      },
+      "diagram": {
+        "error": "无法渲染图表。查看源代码",
+        "source": "图表源代码",
+        "zoom": "放大图表"
+      },
+      "image": {
+        "close": "关闭图片查看器",
+        "original": "在新标签页中打开原图",
+        "resetZoom": "重置缩放",
+        "zoom": "放大图片",
+        "zoomIn": "放大",
+        "zoomNamed": "放大图片：{alt}",
+        "zoomOut": "缩小"
+      },
+      "tabs": "选项",
+      "new": "新增",
+      "since": "{version} 新增",
+      "copy": {
+        "label": "复制此页",
+        "more": "复制此页的更多方式",
+        "view": "以 Markdown 查看",
+        "assistants": "向 AI 询问此页内容",
+        "chatgpt": "在 ChatGPT 中打开",
+        "claude": "在 Claude 中打开",
+        "perplexity": "在 Perplexity 中打开",
+        "prompt": "请阅读 {url}，我要就其内容向你提问。"
+      },
+      "view": "查看源代码",
+      "untranslated": {
+        "title": "此页尚未提供您所用语言的版本",
+        "description": "当前显示语言：{language}。"
+      },
+      "anchor": "链接到此章节",
+      "required": "必填",
+      "video": {
+        "notice": "视频一加载，{provider} 就会收到有关您的数据，例如您的 IP 地址。",
+        "load": "加载此视频",
+        "allow": "始终允许 {provider}"
+      }
+    }
+  }
+}

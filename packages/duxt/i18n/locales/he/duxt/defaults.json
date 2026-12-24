@@ -1,0 +1,22 @@
+{
+  "duxt": {
+    "defaults": {
+      "title": "תיעוד",
+      "navigation": {
+        "docs": "תיעוד"
+      },
+      "landing": {
+        "actions": {
+          "docs": "לקריאת התיעוד"
+        },
+        "preview": "תצוגה מקדימה חיה של התיעוד",
+        "previewOpen": "פתיחה",
+        "featuresTitle": "תכונות",
+        "demoTitle": "הדגמה חיה"
+      },
+      "aside": {
+        "title": "קהילה"
+      }
+    }
+  }
+}

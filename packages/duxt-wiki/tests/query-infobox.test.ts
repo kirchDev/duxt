@@ -1,5 +1,10 @@
 import { expect, it } from 'vitest';
-import { loadInfoboxPages, selectInfoboxPages } from '../query-infobox';
+import {
+  infoboxCell,
+  loadInfoboxPages,
+  selectInfoboxPages,
+  unreadableCollections
+} from '../query-infobox';
 
 it('filters text after locale overlay, keeping translated keys stable and the first collection authoritative', async () => {
   const data: Record<string, unknown[]> = {
@@ -53,3 +58,38 @@ it('filters text after locale overlay, keeping translated keys stable and the fi
   expect(selectInfoboxPages(pages, 'mode', 'status=Missing')).toEqual([]);
   expect(selectInfoboxPages(pages, 'mode', 'not-a-comparison')).toEqual([]);
 });
+
+it.each([
+  ['zh-CN', 'zh-TW'],
+  ['zh', 'zh-HK'],
+  ['zh-TW', 'zh-CN']
+])(
+  'gives the facts of an original in %s to a reader of %s on that original alone',
+  (original, reader) => {
+    const sources = [
+      { collection: 'english', locale: 'en-GB' },
+      { collection: 'original', locale: original },
+      { collection: 'unnamed' }
+    ];
+    const cells = (delivered: string | undefined) => {
+      const unreadable = unreadableCollections(sources, reader, delivered);
+      return sources.map(({ collection }) => {
+        const row = {
+          collection,
+          path: '/tool',
+          title: 'Title',
+          infobox: { type: 'tool', values: { licence: 'Fact' } }
+        };
+        return [
+          infoboxCell(row, 'title', unreadable),
+          infoboxCell(row, 'licence', unreadable)
+        ];
+      });
+    };
+    const shown = ['Title', 'Fact'];
+
+    for (const page of ['en-GB', reader, undefined])
+      expect(cells(page)).toEqual([shown, ['Title', ''], shown]);
+    expect(cells(original)).toEqual([shown, shown, shown]);
+  }
+);

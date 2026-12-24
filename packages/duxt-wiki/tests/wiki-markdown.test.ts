@@ -35,6 +35,7 @@ const query = (_event: unknown, collection: string) => {
   };
   return builder;
 };
+vi.mock('#duxt/redirects', () => ({ default: { sectionTargets: {} } }));
 vi.mock('@nuxt/content/nitro', () => ({
   queryCollection: (...args: Parameters<typeof query>) => query(...args)
 }));

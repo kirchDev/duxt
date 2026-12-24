@@ -56,11 +56,13 @@ const total = computed(
     (props.requests?.length ?? 0) +
     (props.groups ?? []).reduce((all, group) => all + (group.requests ?? 0), 0)
 );
+
+const { content, layout } = useOpenApiDirection();
 </script>
 
 <template>
-  <div>
-    <slot />
+  <div v-bind="layout">
+    <div v-bind="content"><slot /></div>
 
     <div class="not-typeset">
       <dl
@@ -178,7 +180,9 @@ const total = computed(
             >
               <span class="min-w-0 flex-1">
                 <span class="flex flex-wrap items-baseline gap-x-3">
-                  <span class="font-medium">{{ group.name }}</span>
+                  <span class="font-medium"
+                    ><DuxtOpenApiText :text="group.name"
+                  /></span>
                   <span class="text-xs text-muted-foreground tabular-nums">
                     {{ group.requests }}
                   </span>
@@ -188,7 +192,7 @@ const total = computed(
                   v-if="group.description"
                   class="mt-1 line-clamp-2 block text-sm text-muted-foreground"
                 >
-                  {{ group.description }}
+                  <DuxtOpenApiText :text="group.description" />
                 </span>
               </span>
 
@@ -217,7 +221,9 @@ const total = computed(
             >
               <DuxtOpenApiMethod :method="entry.method" class="w-16" />
 
-              <span class="font-medium sm:me-auto">{{ entry.name }}</span>
+              <span class="font-medium sm:me-auto"
+                ><DuxtOpenApiText :text="entry.name"
+              /></span>
 
               <!-- The auto margin is on the NAME above, not here: this is a
                    `<code>`, which the stylesheet pins to left-to-right, and a

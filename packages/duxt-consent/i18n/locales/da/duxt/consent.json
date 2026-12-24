@@ -1,0 +1,35 @@
+{
+  "duxt": {
+    "consent": {
+      "banner": "Med dit samtykke bruger dette websted valgfrie tjenester til: {purposes}. Tjenesterne kan gemme data i din browser og modtage data om dit besøg. Du kan til enhver tid ændre dit valg under “{settings}” nederst på siden.",
+      "dialog": "Vælg, hvilke tjenester der må indlæses. Dit valg gemmes kun i denne browser.",
+      "acceptAll": "Acceptér alle",
+      "onlyNecessary": "Afvis alle",
+      "choose": "Indstillinger",
+      "save": "Gem valg",
+      "close": "Luk",
+      "purpose": {
+        "analytics": "Statistik",
+        "media": "Eksterne medier"
+      },
+      "provider": "Udbyder",
+      "cookies": "Gemmes i din browser",
+      "cookie": "cookie",
+      "storage": "browserens lager",
+      "lifetime": {
+        "session": "indtil du lukker browseren",
+        "unlimited": "indtil du sletter det",
+        "upTo": "op til {duration}"
+      },
+      "youtube": "Afspiller YouTube-videoer på siden. YouTube modtager din IP-adresse og adressen på dette websted, så snart en video indlæses.",
+      "vimeo": "Afspiller Vimeo-videoer på siden. Vimeo modtager din IP-adresse og adressen på dette websted, så snart en video indlæses.",
+      "necessary": {
+        "title": "Strengt nødvendige",
+        "active": "Altid aktive",
+        "details": "Dette websted husker dit samtykkevalg, farvetilstand, sprog, sidepanelets tilstand, faner i kodeeksempler, senest besøgte sider og læste meddelelser i denne browser. Dit samtykkevalg gælder som standard i et år. Nogle præferencer bruger førstepartscookies, så webstedet kan anvende dem, når en side indlæses. Oplysningerne bruges kun af dette websted."
+      },
+      "retention": "{kind} ({duration})",
+      "noStorage": "Intet angivet"
+    }
+  }
+}

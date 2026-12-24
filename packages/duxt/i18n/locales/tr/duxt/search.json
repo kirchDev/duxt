@@ -1,0 +1,15 @@
+{
+  "duxt": {
+    "search": {
+      "label": "Ara",
+      "placeholder": "Belgelerde ara…",
+      "recent": "Son görüntülenenler",
+      "sections": "Bölümler",
+      "empty": "“{query}” için sonuç bulunamadı.",
+      "approximate": "“{query}” için tam eşleşme yok; en yakın sonuçlar gösteriliyor.",
+      "allEditions": "Tüm baskılar",
+      "elsewhere": "Diğer baskılarda da eşleşme var: {editions}.",
+      "showAll": "Tüm baskılarda ara"
+    }
+  }
+}

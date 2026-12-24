@@ -1,0 +1,15 @@
+{
+  "duxt": {
+    "code": {
+      "copy": "Salin kode",
+      "copyCommand": "Salin perintah",
+      "installWith": "Pasang dengan",
+      "copied": "Disalin",
+      "preview": "Pratinjau",
+      "source": "Kode",
+      "previewTabs": "Contoh dan kode sumber",
+      "copiedToast": "Disalin ke papan klip",
+      "copyFailed": "Tidak dapat menyalin ke papan klip."
+    }
+  }
+}

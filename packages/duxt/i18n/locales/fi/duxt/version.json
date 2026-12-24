@@ -1,0 +1,25 @@
+{
+  "duxt": {
+    "version": {
+      "old": "Luet vanhan version dokumentaatiota. Harkitse projektisi päivittämistä versioon {preferred}.",
+      "upcoming": "Luet tulevan version dokumentaatiota. Dokumentaatio ja ominaisuudet voivat vielä muuttua.",
+      "deprecated": "Luet version {version} dokumentaatiota. Versio on vanhentunut, eikä sitä enää päivitetä. Harkitse päivittämistä versioon {preferred}.",
+      "eol": "Luet version {version} dokumentaatiota. Version elinkaari on päättynyt, eikä siihen enää tehdä muutoksia.",
+      "goToCurrent": "Siirry versioon {preferred}",
+      "status": {
+        "upcoming": "tuleva",
+        "current": "nykyinen",
+        "maintained": "ylläpidetty",
+        "deprecated": "vanhentunut",
+        "eol": "elinkaari päättynyt"
+      },
+      "titles": {
+        "upcoming": "Tuleva versio",
+        "old": "Vanha versio",
+        "deprecated": "Vanhentunut versio",
+        "eol": "Elinkaari päättynyt"
+      },
+      "label": "Versio"
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "duxt": {
+    "gallery": {
+      "title": "Etalase",
+      "hero": "entri",
+      "singularHero": "entri",
+      "fewHero": "entri",
+      "heroForms": "entri / entri / entri",
+      "search": "Cari entri",
+      "sort": "Urutkan entri",
+      "ascending": "Menaik",
+      "descending": "Menurun",
+      "official": "Resmi",
+      "community": "Komunitas",
+      "filters": "Saring entri",
+      "multi": "Tahan Ctrl atau ⌘ untuk memilih beberapa filter.",
+      "clear": "Hapus semua",
+      "empty": "Tidak ada entri yang cocok dengan filter ini.",
+      "noEntries": "Belum ada entri.",
+      "submit": "Kirim entri",
+      "ask": "Ada entri yang belum tercantum?",
+      "bandHint": "Sarankan entri untuk direktori ini.",
+      "bandAction": "Kirim entri",
+      "none": "Entri tidak ditemukan",
+      "guide": "Sarankan entri untuk direktori ini.",
+      "add": "Kirim entri",
+      "sortAdded": "Tanggal ditambahkan",
+      "sortName": "Nama",
+      "website": "Situs web"
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "duxt": {
+    "wiki": {
+      "categories": "カテゴリー",
+      "backlinks": "このページへのリンク",
+      "backlinksMore": "ほか{count}件",
+      "back": "Wikiに戻る",
+      "wantedTitle": "作成待ちのページ",
+      "wantedIntro": "リンクされているものの、まだ存在しないページです。",
+      "missing": "このページはまだありません。",
+      "exists": "このページは作成されました。",
+      "open": "ページを開く",
+      "create": "{forge}でこのページを作成",
+      "linkingHere": "ここにリンクしているページ",
+      "allWanted": "作成待ちのページ一覧",
+      "noWanted": "不足しているページはありません。",
+      "linkers": "{count}件のリンク元",
+      "noMatches": "一致するページはありません。"
+    }
+  }
+}

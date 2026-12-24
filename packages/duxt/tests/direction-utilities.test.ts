@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
@@ -13,9 +13,9 @@ import { describe, expect, it } from 'vitest';
  * be typed back the old way in a component nobody reviewed for it.
  *
  * NOTHING ELSE CAN SEE THIS. `pnpm check:a11y` runs axe over the built pages in
- * jsdom, which has no layout engine at all, and no RTL locale ships — so a
- * `pl-` added tomorrow renders identically in every check this repo runs and
- * breaks only the language nobody has added yet. Same argument
+ * jsdom, which has no layout engine at all, and `pnpm check:locales` looks for
+ * reordered text and overflow in a browser — so a `pl-` added tomorrow passes
+ * both and breaks only the Arabic and the Hebrew page. Same argument
  * `tests/contrast.test.ts` makes about computed colour, and the same answer:
  * check the source, here, rather than hope a gate in front of it notices.
  *
@@ -37,6 +37,7 @@ import { describe, expect, it } from 'vitest';
  */
 
 const appDir = fileURLToPath(new URL('../app', import.meta.url));
+const packagesDir = fileURLToPath(new URL('../..', import.meta.url));
 
 /**
  * Utilities that resolve to a fixed side of the screen.
@@ -182,7 +183,8 @@ function physicalRules(source: string): string[] {
 /**
  * Physical on purpose, with the purpose written down.
  *
- * Keyed by path relative to `app/`. An entry that stops matching the file is a
+ * Keyed by path relative to `app/`, with the package in front for a companion
+ * layer. An entry that stops matching the file is a
  * failure too — a stale reason reads exactly like a live one.
  */
 const PHYSICAL_ON_PURPOSE: Record<
@@ -344,10 +346,38 @@ const PHYSICAL_ON_PURPOSE: Record<
       tokens: ['-translate-x-3', 'translate-x-3'],
       reason: 'The offsets are part of the decorative language illustration.'
     }
+  ],
+
+  'duxt-gallery/app/components/GalleryDirectory.vue': [
+    {
+      tokens: ['left:'],
+      reason:
+        'A leaving tile is pinned where it was measured. `offsetLeft` counts from the left whichever way the page runs, so the offset written back has to as well.'
+    }
   ]
 };
 
-const files = walk(appDir).map((full) => [full.slice(appDir.length + 1), full]);
+const files = [
+  ...walk(appDir).map((full) => [full.slice(appDir.length + 1), full]),
+  ...readdirSync(packagesDir)
+    .filter((name) => name.startsWith('duxt-'))
+    .filter((name) => existsSync(`${packagesDir}/${name}/app`))
+    .flatMap((name) => walk(`${packagesDir}/${name}/app`))
+    .map((full) => [full.slice(packagesDir.length + 1), full])
+];
+
+/**
+ * An arrow is a direction too: "next" points left in a right-to-left page.
+ *
+ * Every icon whose name points left or right carries an `rtl:` class, or is
+ * named here. Symmetric ones (`arrow-left-right`) point both ways.
+ */
+const ICON = /<Icon\b(?:[^>"]|"[^"]*")*>/g;
+const POINTING = /lucide:[a-z-]*(?:left|right)\b/;
+const ICONS_ON_PURPOSE: Record<string, string> = {
+  'duxt-consent/app/components/DuxtConsent.vue':
+    'The component mirrors its chevron in its own stylesheet, without Tailwind.'
+};
 
 describe('direction-dependent rules', () => {
   it('are logical, or declared with a reason', () => {
@@ -380,6 +410,24 @@ describe('direction-dependent rules', () => {
     }
 
     expect(stale).toEqual([]);
+  });
+
+  it('turn a pointing icon round with the page', () => {
+    const still = files.flatMap(([rel, full]) =>
+      [...markupOnly(readFileSync(full!, 'utf8')).matchAll(ICON)]
+        .map(([tag]) => tag)
+        .filter((tag) => POINTING.test(tag) && !tag.includes('rtl:'))
+        .filter((tag) => !tag.includes('left-right'))
+        .map((tag) => `${rel}  ${tag.replace(/\s+/g, ' ')}`)
+    );
+    expect(
+      still.filter((line) => !ICONS_ON_PURPOSE[line.split('  ')[0]!])
+    ).toEqual([]);
+    expect(
+      Object.keys(ICONS_ON_PURPOSE).filter(
+        (rel) => !still.some((line) => line.startsWith(`${rel}  `))
+      )
+    ).toEqual([]);
   });
 
   it('names no file that does not exist', () => {

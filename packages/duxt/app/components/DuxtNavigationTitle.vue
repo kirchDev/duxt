@@ -25,6 +25,6 @@ const words = computed(() => {
         <DuxtSinceMarker :version="version" />
       </span>
     </template>
-    <template v-else>{{ text }}</template>
+    <template v-else><DuxtBidi :text="text" /></template>
   </span>
 </template>

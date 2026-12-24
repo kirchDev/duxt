@@ -1,0 +1,25 @@
+{
+  "duxt": {
+    "version": {
+      "old": "Eski bir sürümün belgelerine göz atıyorsunuz. Projenizi {preferred} sürümüne yükseltmeyi düşünün.",
+      "upcoming": "Yakında çıkacak bir sürümün belgelerine göz atıyorsunuz. Belgeler ve özellikler değişebilir.",
+      "deprecated": "Kullanımdan kaldırılan ve artık güncellenmeyen {version} sürümünün belgelerine göz atıyorsunuz. {preferred} sürümüne yükseltmeyi düşünün.",
+      "eol": "Kullanım ömrü sona eren ve artık değişiklik almayan {version} sürümünün belgelerine göz atıyorsunuz.",
+      "goToCurrent": "{preferred} sürümüne git",
+      "status": {
+        "upcoming": "yakında",
+        "current": "güncel",
+        "maintained": "destekleniyor",
+        "deprecated": "kullanımdan kaldırıldı",
+        "eol": "kullanım ömrü doldu"
+      },
+      "titles": {
+        "upcoming": "Yakında çıkacak sürüm",
+        "old": "Eski sürüm",
+        "deprecated": "Kullanımdan kaldırılmış sürüm",
+        "eol": "Kullanım ömrü doldu"
+      },
+      "label": "Sürüm"
+    }
+  }
+}

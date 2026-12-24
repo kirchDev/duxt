@@ -1,0 +1,22 @@
+{
+  "duxt": {
+    "defaults": {
+      "title": "Документація",
+      "navigation": {
+        "docs": "Документація"
+      },
+      "landing": {
+        "actions": {
+          "docs": "Читати документацію"
+        },
+        "preview": "Живий перегляд документації",
+        "previewOpen": "Відкрити",
+        "featuresTitle": "Можливості",
+        "demoTitle": "Жива демонстрація"
+      },
+      "aside": {
+        "title": "Спільнота"
+      }
+    }
+  }
+}

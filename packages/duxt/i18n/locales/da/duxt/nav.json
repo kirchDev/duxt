@@ -1,0 +1,19 @@
+{
+  "duxt": {
+    "nav": {
+      "open": "Åbn navigationen",
+      "back": "Tilbage",
+      "sections": "Afsnit",
+      "previous": "Forrige",
+      "next": "Næste",
+      "skip": "Gå til indhold",
+      "main": "Hovednavigation",
+      "docs": "Dokumentation",
+      "pagination": "Sidenavigation",
+      "breadcrumb": "Brødkrumme",
+      "menu": "Navigation",
+      "pages": "Sider",
+      "overview": "Oversigt"
+    }
+  }
+}

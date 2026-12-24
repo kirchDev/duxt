@@ -76,7 +76,7 @@ function setOpen(key: string, value: boolean) {
             :name="group.section.icon"
             class="size-4 text-muted-foreground"
           />
-          <span class="truncate">{{ group.section.label }}</span>
+          <span class="truncate"><DuxtBidi :text="group.section.label" /></span>
         </NuxtLink>
 
         <UiCollapsible
@@ -92,7 +92,9 @@ function setOpen(key: string, value: boolean) {
               :name="group.section.icon"
               class="size-4 text-muted-foreground"
             />
-            <span class="truncate">{{ group.section.label }}</span>
+            <span class="truncate"
+              ><DuxtBidi :text="group.section.label"
+            /></span>
             <Icon
               name="lucide:chevron-right"
               class="ms-auto size-3.5 text-muted-foreground transition-transform group-data-[state=open]:rotate-90 rtl:rotate-180 rtl:group-data-[state=open]:rotate-90"
@@ -117,7 +119,9 @@ function setOpen(key: string, value: boolean) {
               :name="group.section.icon"
               class="size-4 text-muted-foreground"
             />
-            <span class="truncate">{{ group.section.label }}</span>
+            <span class="truncate"
+              ><DuxtBidi :text="group.section.label"
+            /></span>
           </p>
           <DuxtNavigation class="mt-0.5" :items="group.items" nested />
         </template>

@@ -138,11 +138,16 @@ async function copy() {
     language: current.value?.language
   });
 }
+
+// Reka writes the interface's direction on this root. The block belongs to the
+// page's text, which may run the other way.
+const contentLanguage = useDuxtContentLanguage();
 </script>
 
 <template>
   <TabsRoot
     ref="root"
+    :dir="contentLanguage.dir"
     v-model="active"
     data-duxt-tabs
     :data-duxt-sync="sync || undefined"

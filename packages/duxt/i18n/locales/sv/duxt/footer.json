@@ -1,0 +1,13 @@
+{
+  "duxt": {
+    "footer": {
+      "poweredBy": "Drivs med",
+      "legal": {
+        "imprint": "Juridisk information",
+        "privacyPolicy": "Integritetspolicy",
+        "terms": "Villkor"
+      },
+      "consent": "Kakinställningar"
+    }
+  }
+}

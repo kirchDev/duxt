@@ -27,14 +27,6 @@
         "zoomNamed": "Ampliar imagem: {alt}",
         "zoomOut": "Diminuir o zoom"
       },
-      "comparison": {
-        "label": "Tabela comparativa",
-        "yes": "Sim",
-        "no": "Não",
-        "partly": "Em parte",
-        "unknown": "Desconhecido",
-        "explain": "Explicar «{answer}»"
-      },
       "tabs": "Opções",
       "new": "Novo",
       "since": "Novo em {version}",
@@ -54,6 +46,7 @@
         "description": "Está a lê-la em {language}."
       },
       "anchor": "Ligação para esta secção",
+      "required": "obrigatório",
       "video": {
         "notice": "{provider} recebe dados sobre si, como o seu endereço IP, assim que o vídeo é carregado.",
         "load": "Carregar este vídeo",

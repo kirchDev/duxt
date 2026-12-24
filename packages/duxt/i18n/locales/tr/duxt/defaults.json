@@ -1,0 +1,22 @@
+{
+  "duxt": {
+    "defaults": {
+      "title": "Belgeler",
+      "navigation": {
+        "docs": "Belgeler"
+      },
+      "landing": {
+        "actions": {
+          "docs": "Belgeleri oku"
+        },
+        "preview": "Belgelerin canlı önizlemesi",
+        "previewOpen": "Aç",
+        "featuresTitle": "Özellikler",
+        "demoTitle": "Canlı demo"
+      },
+      "aside": {
+        "title": "Topluluk"
+      }
+    }
+  }
+}

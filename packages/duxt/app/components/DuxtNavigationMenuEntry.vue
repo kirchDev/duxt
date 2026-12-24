@@ -20,7 +20,7 @@ const display = computed(() => menuDisplay(props.link));
     class="flex h-full w-full items-center justify-center gap-2 rounded-sm bg-primary/10 px-4 py-2 font-medium text-primary"
   >
     <Icon v-if="link.icon" :name="link.icon" class="size-4 shrink-0" />
-    {{ link.label }}
+    <DuxtBidi :text="link.label" />
     <Icon name="lucide:arrow-right" class="size-4 shrink-0 rtl:rotate-180" />
   </span>
 
@@ -28,7 +28,7 @@ const display = computed(() => menuDisplay(props.link));
     v-else-if="display === 'more'"
     class="flex items-center gap-1 font-medium"
   >
-    {{ link.label }}
+    <DuxtBidi :text="link.label" />
     <Icon name="lucide:arrow-right" class="size-3.5 shrink-0 rtl:rotate-180" />
   </span>
 

@@ -1,0 +1,15 @@
+{
+  "duxt": {
+    "code": {
+      "copy": "Copiază codul",
+      "copyCommand": "Copiază comanda",
+      "installWith": "Instalează cu",
+      "copied": "Copiat",
+      "preview": "Previzualizare",
+      "source": "Cod",
+      "previewTabs": "Exemplu și cod sursă",
+      "copiedToast": "Copiat în clipboard",
+      "copyFailed": "Nu s-a putut copia în clipboard."
+    }
+  }
+}

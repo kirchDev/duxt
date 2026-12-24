@@ -235,14 +235,14 @@ const open = computed(() => size.value < MANY);
       </span>
 
       <span v-if="schema?.title" class="mt-1 block text-sm font-medium">
-        {{ schema.title }}
+        <DuxtOpenApiText :text="schema.title" />
       </span>
 
       <span
         v-if="schema?.description"
         class="mt-1 block text-sm text-muted-foreground"
       >
-        {{ schema.description }}
+        <DuxtOpenApiText :text="schema.description" />
       </span>
 
       <!-- A reference this build could not follow. Said out loud rather than
@@ -350,7 +350,11 @@ const open = computed(() => size.value < MANY);
           target="_blank"
           class="text-primary underline underline-offset-4"
         >
-          {{ schema.externalDocs.description ?? $t('duxt.openapi.moreInfo') }}
+          <DuxtOpenApiText
+            :text="
+              schema.externalDocs.description ?? $t('duxt.openapi.moreInfo')
+            "
+          />
         </a>
       </p>
 

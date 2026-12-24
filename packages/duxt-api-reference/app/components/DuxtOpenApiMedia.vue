@@ -80,7 +80,7 @@ const examples = computed(() => {
 
     <div v-for="example in examples" :key="example.name" class="mt-3">
       <p v-if="example.summary" class="mb-1 text-xs text-muted-foreground">
-        {{ example.summary }}
+        <DuxtOpenApiText :text="example.summary" />
       </p>
 
       <!-- An external example is a URL the document points at; showing the URL

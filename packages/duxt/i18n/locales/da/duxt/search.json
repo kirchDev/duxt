@@ -1,0 +1,15 @@
+{
+  "duxt": {
+    "search": {
+      "label": "Søg",
+      "placeholder": "Søg i dokumentationen…",
+      "recent": "Senest vist",
+      "sections": "Afsnit",
+      "empty": "Intet fundet for “{query}”.",
+      "approximate": "Intet præcist match for “{query}” – viser de nærmeste.",
+      "allEditions": "Alle udgaver",
+      "elsewhere": "Der er også match i andre udgaver: {editions}.",
+      "showAll": "Søg i alle udgaver"
+    }
+  }
+}

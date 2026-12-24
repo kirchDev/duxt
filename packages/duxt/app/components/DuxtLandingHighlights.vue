@@ -21,7 +21,7 @@ const id = computed(() => props.headingId ?? generatedId);
         :id="id"
         class="text-center text-2xl font-semibold tracking-tight text-balance"
       >
-        {{ title }}
+        <DuxtBidi :text="title" />
       </h2>
 
       <div
@@ -34,7 +34,7 @@ const id = computed(() => props.headingId ?? generatedId);
             :is="title ? 'h3' : 'h2'"
             class="mb-6 text-base font-semibold tracking-tight"
           >
-            {{ group.title }}
+            <DuxtBidi :text="group.title" />
           </component>
           <ul class="grid gap-x-8 gap-y-6 sm:grid-cols-2 md:grid-cols-1">
             <li
@@ -53,13 +53,13 @@ const id = computed(() => props.headingId ?? generatedId);
                   :rel="item.external ? 'noopener' : undefined"
                   class="text-sm font-medium underline-offset-4 hover:underline"
                 >
-                  {{ item.title }}
+                  <DuxtBidi :text="item.title" />
                 </NuxtLink>
                 <p
                   v-if="item.description"
                   class="mt-1 text-sm text-muted-foreground text-pretty"
                 >
-                  {{ item.description }}
+                  <DuxtBidi :text="item.description" />
                 </p>
               </div>
             </li>
@@ -84,12 +84,12 @@ const id = computed(() => props.headingId ?? generatedId);
             class="mt-0.5 size-4.5 shrink-0 text-primary"
           />
           <div>
-            <p class="text-sm font-medium">{{ item.title }}</p>
+            <p class="text-sm font-medium"><DuxtBidi :text="item.title" /></p>
             <p
               v-if="item.description"
               class="mt-1 text-sm text-muted-foreground text-pretty"
             >
-              {{ item.description }}
+              <DuxtBidi :text="item.description" />
             </p>
           </div>
         </li>

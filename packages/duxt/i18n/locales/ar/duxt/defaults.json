@@ -1,0 +1,22 @@
+{
+  "duxt": {
+    "defaults": {
+      "title": "التوثيق",
+      "navigation": {
+        "docs": "التوثيق"
+      },
+      "landing": {
+        "actions": {
+          "docs": "قراءة التوثيق"
+        },
+        "preview": "معاينة حية للتوثيق",
+        "previewOpen": "فتح",
+        "featuresTitle": "الميزات",
+        "demoTitle": "عرض حي"
+      },
+      "aside": {
+        "title": "المجتمع"
+      }
+    }
+  }
+}

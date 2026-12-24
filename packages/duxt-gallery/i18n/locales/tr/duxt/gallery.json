@@ -1,0 +1,32 @@
+{
+  "duxt": {
+    "gallery": {
+      "title": "Vitrin",
+      "hero": "kayıt",
+      "singularHero": "kayıt",
+      "fewHero": "kayıt",
+      "heroForms": "kayıt / kayıt / kayıt",
+      "search": "Kayıtlarda ara",
+      "sort": "Kayıtları sırala",
+      "ascending": "Artan",
+      "descending": "Azalan",
+      "official": "Resmî",
+      "community": "Topluluk",
+      "filters": "Kayıtları filtrele",
+      "multi": "Birden çok filtre seçmek için Ctrl veya ⌘ tuşunu basılı tutun.",
+      "clear": "Tümünü temizle",
+      "empty": "Bu filtrelere uyan kayıt yok.",
+      "noEntries": "Henüz kayıt yok.",
+      "submit": "Kayıt gönder",
+      "ask": "Eksik bir kayıt mı var?",
+      "bandHint": "Dizin için bir kayıt önerin.",
+      "bandAction": "Kayıt gönder",
+      "none": "Kayıt bulunamadı",
+      "guide": "Dizin için bir kayıt önerin.",
+      "add": "Kayıt gönder",
+      "sortAdded": "Eklenme tarihi",
+      "sortName": "Ad",
+      "website": "Web sitesi"
+    }
+  }
+}

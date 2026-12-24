@@ -1,0 +1,57 @@
+{
+  "duxt": {
+    "page": {
+      "edit": "이 페이지 편집",
+      "compare": "변경 사항 비교",
+      "lastUpdated": "마지막 업데이트: {date}",
+      "released": "출시일: {date}",
+      "contributors": "작성자",
+      "copyFailed": "페이지를 복사할 수 없습니다.",
+      "helpful": {
+        "question": "이 페이지가 도움이 되었나요?",
+        "yes": "예",
+        "no": "아니요",
+        "thanks": "감사합니다."
+      },
+      "diagram": {
+        "error": "다이어그램을 표시할 수 없습니다. 소스 보기",
+        "source": "다이어그램 소스",
+        "zoom": "다이어그램 확대"
+      },
+      "image": {
+        "close": "이미지 뷰어 닫기",
+        "original": "새 탭에서 원본 열기",
+        "resetZoom": "확대/축소 초기화",
+        "zoom": "이미지 확대",
+        "zoomIn": "확대",
+        "zoomNamed": "이미지 확대: {alt}",
+        "zoomOut": "축소"
+      },
+      "tabs": "옵션",
+      "new": "신규",
+      "since": "{version}의 새로운 기능",
+      "copy": {
+        "label": "페이지 복사",
+        "more": "이 페이지를 복사하는 다른 방법",
+        "view": "Markdown으로 보기",
+        "assistants": "이 페이지에 대해 AI에게 묻기",
+        "chatgpt": "ChatGPT에서 열기",
+        "claude": "Claude에서 열기",
+        "perplexity": "Perplexity에서 열기",
+        "prompt": "{url} 페이지를 읽어 주세요. 내용에 대해 질문하겠습니다."
+      },
+      "view": "소스 보기",
+      "untranslated": {
+        "title": "이 페이지는 아직 사용자의 언어로 제공되지 않습니다",
+        "description": "표시 중인 언어: {language}."
+      },
+      "anchor": "이 섹션으로 연결되는 링크",
+      "required": "필수",
+      "video": {
+        "notice": "동영상이 로드되는 즉시 {provider}에서 IP 주소와 같은 사용자 데이터를 받습니다.",
+        "load": "이 동영상 불러오기",
+        "allow": "{provider} 항상 허용"
+      }
+    }
+  }
+}

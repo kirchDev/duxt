@@ -14,7 +14,7 @@ const props = defineProps<{
 }>();
 
 const parts = computed(() => {
-  const trimmed = props.label.trim();
+  const trimmed = (props.label ?? '').trim();
   const at = trimmed.lastIndexOf(' ');
 
   return at === -1
@@ -29,8 +29,8 @@ const parts = computed(() => {
     }}<span class="whitespace-nowrap"
       >{{ parts.tail }}&nbsp;<Icon
         name="lucide:arrow-up-right"
-        class="inline-block size-3 align-middle opacity-50"
+        class="inline-block size-3 align-middle opacity-50 rtl:-scale-x-100"
     /></span>
   </template>
-  <template v-else>{{ label }}</template>
+  <template v-else><DuxtBidi :text="label" /></template>
 </template>

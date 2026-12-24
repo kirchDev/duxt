@@ -1,0 +1,25 @@
+{
+  "duxt": {
+    "version": {
+      "old": "Consulți documentația unei versiuni vechi. Ia în considerare actualizarea proiectului la {preferred}.",
+      "upcoming": "Consulți documentația unei versiuni viitoare. Documentația și funcționalitățile se mai pot schimba.",
+      "deprecated": "Consulți documentația pentru {version}, care este învechită și nu mai este actualizată. Ia în considerare trecerea la {preferred}.",
+      "eol": "Consulți documentația pentru {version}, care a ajuns la sfârșitul ciclului de viață și nu mai primește modificări.",
+      "goToCurrent": "Mergi la {preferred}",
+      "status": {
+        "upcoming": "viitoare",
+        "current": "curentă",
+        "maintained": "întreținută",
+        "deprecated": "învechită",
+        "eol": "retrasă"
+      },
+      "titles": {
+        "upcoming": "Versiune viitoare",
+        "old": "Versiune veche",
+        "deprecated": "Versiune învechită",
+        "eol": "Versiune retrasă"
+      },
+      "label": "Versiune"
+    }
+  }
+}

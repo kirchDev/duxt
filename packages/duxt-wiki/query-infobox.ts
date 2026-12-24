@@ -1,3 +1,4 @@
+import { otherChineseScript } from './chinese-script';
 import type { InfoboxData } from './infobox';
 import type { WikiReader } from './queries';
 
@@ -58,10 +59,34 @@ export function selectInfoboxPages(
   );
 }
 
-export function infoboxCell(page: InfoboxPage, column: string): string {
-  return column === 'title'
-    ? page.title
-    : page.infobox && Object.hasOwn(page.infobox.values, column)
-      ? page.infobox.values[column]!
-      : '';
+/**
+ * The collections whose facts a table leaves out, as opposed to their titles.
+ *
+ * A row links to its page, which an original in the other Chinese script still
+ * is. Its facts are that page's text, and the page around the table has no
+ * notice for them, unless it was itself delivered in that script.
+ */
+export function unreadableCollections(
+  sources: readonly { collection: string; locale?: string }[],
+  reader: string,
+  delivered: string | undefined
+): Set<string> {
+  if (otherChineseScript(delivered, reader)) return new Set();
+  return new Set(
+    sources
+      .filter((source) => otherChineseScript(source.locale, reader))
+      .map((source) => source.collection)
+  );
+}
+
+export function infoboxCell(
+  page: InfoboxPage,
+  column: string,
+  unreadable?: ReadonlySet<string>
+): string {
+  if (column === 'title') return page.title;
+  if (unreadable?.has(page.collection)) return '';
+  return page.infobox && Object.hasOwn(page.infobox.values, column)
+    ? page.infobox.values[column]!
+    : '';
 }

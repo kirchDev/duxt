@@ -1,0 +1,12 @@
+{
+  "duxt": {
+    "shortcuts": {
+      "title": "Scorciatoie da tastiera",
+      "open": "Mostra le scorciatoie da tastiera",
+      "search": "Cerca nella documentazione",
+      "help": "Mostra questo elenco",
+      "previous": "Pagina precedente",
+      "next": "Pagina successiva"
+    }
+  }
+}

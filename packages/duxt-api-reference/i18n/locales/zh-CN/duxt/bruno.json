@@ -1,0 +1,25 @@
+{
+  "duxt": {
+    "bruno": {
+      "auth": "身份验证",
+      "body": "正文",
+      "download": "下载集合",
+      "downloadHint": "与此版本和语言所描述的完全一致的集合。",
+      "environments": "环境",
+      "fetch": "在 Bruno 中打开",
+      "fetchHint": "在 Bruno 中克隆仓库。它跟随默认分支，不会固定在此版本。",
+      "folders": "文件夹",
+      "format": "格式",
+      "getIt": "获取集合",
+      "hasCode": "此请求还包含脚本或测试。它们既不会在此显示，也不会运行；下载文件中包含这些内容。",
+      "headers": "标头",
+      "name": "名称",
+      "notPublished": "环境、凭据、脚本和测试绝不会在本站发布，也绝不会在您的浏览器中运行。",
+      "parameters": "参数",
+      "requests": "请求",
+      "shared": "所有请求共用",
+      "value": "值",
+      "withheld": "已隐藏"
+    }
+  }
+}

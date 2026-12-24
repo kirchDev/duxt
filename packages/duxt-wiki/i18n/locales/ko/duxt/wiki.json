@@ -1,0 +1,21 @@
+{
+  "duxt": {
+    "wiki": {
+      "categories": "분류",
+      "backlinks": "이 페이지로 연결된 링크",
+      "backlinksMore": "{count}개 더",
+      "back": "위키로 돌아가기",
+      "wantedTitle": "필요한 페이지",
+      "wantedIntro": "링크되어 있지만 아직 존재하지 않는 페이지입니다.",
+      "missing": "이 페이지는 아직 없습니다.",
+      "exists": "이제 이 페이지가 있습니다.",
+      "open": "페이지 열기",
+      "create": "{forge}에서 이 페이지 만들기",
+      "linkingHere": "여기로 연결된 페이지",
+      "allWanted": "필요한 페이지 모두 보기",
+      "noWanted": "빠진 페이지가 없습니다.",
+      "linkers": "{count}곳에서 링크됨",
+      "noMatches": "일치하는 페이지가 없습니다."
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "duxt": {
+    "search": {
+      "label": "Zoeken",
+      "placeholder": "Zoeken in de documentatie…",
+      "recent": "Recent bekeken",
+      "sections": "Secties",
+      "empty": "Niets gevonden voor ‘{query}’.",
+      "approximate": "Geen exacte overeenkomst voor ‘{query}’: dit zijn de dichtstbijzijnde resultaten.",
+      "allEditions": "Alle edities",
+      "elsewhere": "Ook in andere edities gevonden: {editions}.",
+      "showAll": "In alle edities zoeken"
+    }
+  }
+}

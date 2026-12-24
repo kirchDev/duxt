@@ -1,0 +1,11 @@
+{
+  "duxt": {
+    "edition": {
+      "label": "Utgåva",
+      "fallback": "Ingen motsvarighet här – öppnar närmaste sida",
+      "fallbackSummary": "Den här sidan saknas i {editions}. Närmaste sida öppnas i stället.",
+      "missing": "{page} finns inte i utgåvan {edition}. Det här är den närmaste sidan.",
+      "back": "Tillbaka till {page} i {edition}"
+    }
+  }
+}

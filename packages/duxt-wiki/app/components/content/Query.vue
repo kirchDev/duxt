@@ -1,18 +1,19 @@
 <script setup lang="ts">
+import type { ComputedRef } from 'vue';
 import {
   INFOBOX_FIELDS,
   loadInfoboxPages,
   selectInfoboxPages,
+  unreadableCollections,
   infoboxCell
 } from '../../../query-infobox';
-import { infoboxMessages } from '../../utils/infobox-messages';
 const props = withDefaults(
   defineProps<{ type?: string; where?: string; columns?: string }>(),
   { type: '', where: '', columns: 'title' }
 );
 const { source, fallbacks, collection } = useDuxtCollection();
 const app = useNuxtApp();
-const { locale, t } = useI18n({ useScope: 'local', messages: infoboxMessages });
+const { locale, t } = useI18n();
 const collections = computed(() => {
   const chain = [source.value, ...fallbacks.value]
     .filter(Boolean)
@@ -38,6 +39,18 @@ const { data: pages } = await useAsyncData(
 );
 const rows = computed(() =>
   selectInfoboxPages(pages.value ?? [], props.type, props.where)
+);
+// By its key, as in `useWikiDirection`: the core may be older than it.
+const delivered = inject<ComputedRef<string | undefined> | null>(
+  'duxt:content-locale',
+  null
+);
+const unreadable = computed(() =>
+  unreadableCollections(
+    [source.value, ...fallbacks.value].filter((entry) => entry != null),
+    locale.value,
+    delivered?.value
+  )
 );
 const columns = computed(() => [
   ...new Set(
@@ -85,15 +98,17 @@ const link = useDuxtLink();
                 v-if="column === 'title'"
                 :to="link(row.path)"
                 class="underline underline-offset-4"
-                >{{ row.title }}</NuxtLink
-              ><template v-else>{{ infoboxCell(row, column) }}</template>
+                ><WikiText :text="row.title" /></NuxtLink
+              ><template v-else>{{
+                infoboxCell(row, column, unreadable)
+              }}</template>
             </td>
           </tr>
         </tbody>
       </table>
     </div>
     <p v-else data-infobox-empty class="text-sm text-muted-foreground">
-      {{ t('empty') }}
+      {{ t('duxt.wiki.noMatches') }}
     </p>
   </div>
 </template>

@@ -1,0 +1,19 @@
+{
+  "duxt": {
+    "nav": {
+      "open": "Avaa valikko",
+      "back": "Takaisin",
+      "sections": "Osiot",
+      "previous": "Edellinen",
+      "next": "Seuraava",
+      "skip": "Siirry sisältöön",
+      "main": "Päävalikko",
+      "docs": "Dokumentaatio",
+      "pagination": "Sivujen selaus",
+      "breadcrumb": "Murupolku",
+      "menu": "Valikko",
+      "pages": "Sivut",
+      "overview": "Yleiskatsaus"
+    }
+  }
+}

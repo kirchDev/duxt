@@ -1,0 +1,14 @@
+{
+  "duxt": {
+    "openapi": {
+      "headers": "Encabezados",
+      "in": {
+        "header": "Encabezado"
+      },
+      "client": {
+        "samples": "Ejemplo de solicitud",
+        "invalidJson": "Todavía no es JSON válido: la solicitud se enviará tal cual."
+      }
+    }
+  }
+}

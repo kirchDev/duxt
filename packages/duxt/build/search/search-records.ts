@@ -41,6 +41,7 @@
  * Content's sqlite cache, and this half is data in, records out — so a test can
  * run it without a build.
  */
+import { sameLanguage } from '../../app/utils/locale-script';
 import { createHash } from 'node:crypto';
 import type { CachedPage } from '../content/content-cache';
 import type { DuxtResolvedSource } from '../sources/sources-resolve';
@@ -249,9 +250,6 @@ export function duxtSearchSections(
   return sections;
 }
 
-/** The language half of a locale code: `de` for `de`, and `de` for `de-DE`. */
-const language = (code: string) => code.split('-')[0]!;
-
 /**
  * Which routed locale serves a source written in this language, if any.
  *
@@ -263,8 +261,8 @@ const language = (code: string) => code.split('-')[0]!;
  * disappeared from the payload and the build said nothing, because "no records
  * for that collection" looks exactly like "no pages in that collection".
  *
- * Exact code first, then the first routed locale of the same language, in the
- * order the site declares them. Nothing where the site routes that language at
+ * Exact code first, then the first routed locale of the same language — and the
+ * same script, for Chinese — in the order the site declares them. Nothing where the site routes that language at
  * all — indexing it would offer a reader a URL that 404s.
  *
  * A CONSEQUENCE WORTH STATING: where a site routes two regions of one language
@@ -280,8 +278,7 @@ function routedLocale(
 ): string | undefined {
   if (options.locales.includes(locale)) return locale;
 
-  const base = language(locale);
-  return options.locales.find((code) => language(code) === base);
+  return options.locales.find((code) => sameLanguage(code, locale));
 }
 
 /**

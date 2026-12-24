@@ -1,0 +1,13 @@
+{
+  "duxt": {
+    "footer": {
+      "poweredBy": "Με την υποστήριξη του",
+      "legal": {
+        "imprint": "Νομική σημείωση",
+        "privacyPolicy": "Πολιτική απορρήτου",
+        "terms": "Όροι"
+      },
+      "consent": "Ρυθμίσεις cookies"
+    }
+  }
+}

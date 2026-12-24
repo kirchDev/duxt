@@ -1,0 +1,15 @@
+{
+  "duxt": {
+    "code": {
+      "copy": "Kód másolása",
+      "copyCommand": "Parancs másolása",
+      "installWith": "Telepítés ezzel:",
+      "copied": "Másolva",
+      "preview": "Előnézet",
+      "source": "Kód",
+      "previewTabs": "Példa és forráskód",
+      "copiedToast": "Vágólapra másolva",
+      "copyFailed": "Nem sikerült a vágólapra másolni."
+    }
+  }
+}

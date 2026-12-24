@@ -1,0 +1,25 @@
+{
+  "duxt": {
+    "version": {
+      "old": "Prohlížíte si dokumentaci staré verze. Zvažte aktualizaci projektu na {preferred}.",
+      "upcoming": "Prohlížíte si dokumentaci připravované verze. Dokumentace i funkce se ještě mohou změnit.",
+      "deprecated": "Prohlížíte si dokumentaci verze {version}, která je zastaralá a už se neaktualizuje. Zvažte přechod na {preferred}.",
+      "eol": "Prohlížíte si dokumentaci verze {version}, jejíž životnost skončila a která už nedostává žádné změny.",
+      "goToCurrent": "Přejít na {preferred}",
+      "status": {
+        "upcoming": "připravovaná",
+        "current": "aktuální",
+        "maintained": "udržovaná",
+        "deprecated": "zastaralá",
+        "eol": "ukončená"
+      },
+      "titles": {
+        "upcoming": "Připravovaná verze",
+        "old": "Stará verze",
+        "deprecated": "Zastaralá verze",
+        "eol": "Ukončená verze"
+      },
+      "label": "Verze"
+    }
+  }
+}

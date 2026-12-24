@@ -1,0 +1,11 @@
+{
+  "duxt": {
+    "error": {
+      "title": "Coś poszło nie tak",
+      "notFound": "Nie znaleziono strony",
+      "elsewhere": "Istnieje w:",
+      "back": "Powrót do dokumentacji",
+      "nearest": "Czy chodziło Ci o jedną z tych stron?"
+    }
+  }
+}

@@ -15,7 +15,7 @@ const heading = computed<DuxtReadonlyLink>(() => ({
 <template>
   <template v-if="entry.children?.length">
     <UiDropdownMenuLabel v-if="entry.hideLabel" class="sr-only">
-      {{ entry.label }}
+      <DuxtBidi :text="entry.label" />
     </UiDropdownMenuLabel>
     <div v-else-if="entry.to || entry.docs" class="font-semibold">
       <DuxtNavigationMenuItems :items="[heading]" />
@@ -37,7 +37,7 @@ const heading = computed<DuxtReadonlyLink>(() => ({
       v-if="entry.description"
       class="mb-1.5 px-2 text-xs text-muted-foreground"
     >
-      {{ entry.description }}
+      <DuxtBidi :text="entry.description" />
     </p>
 
     <DuxtNavigationMenuItems :items="entry.children" />

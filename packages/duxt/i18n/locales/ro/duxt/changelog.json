@@ -1,0 +1,18 @@
+{
+  "duxt": {
+    "changelog": {
+      "releases": "Versiuni",
+      "filter": "Filtrează după tipul modificării",
+      "latest": "Cea mai recentă",
+      "changes": "Modificări",
+      "contributors": "Contribuitori",
+      "last": "Ultima versiune",
+      "more": "și încă {count}",
+      "none": "Nicio modificare vizibilă pentru utilizatori",
+      "kind": "Tipul modificării",
+      "reset": "Resetează",
+      "history": "Istoricul versiunilor",
+      "selected": "Tipuri de modificări selectate"
+    }
+  }
+}

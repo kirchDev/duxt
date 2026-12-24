@@ -1,0 +1,25 @@
+{
+  "duxt": {
+    "bruno": {
+      "auth": "Uwierzytelnianie",
+      "body": "Treść",
+      "download": "Pobierz kolekcję",
+      "downloadHint": "Kolekcja dokładnie taka, jak opisują ją ta wersja i ten język.",
+      "environments": "Środowiska",
+      "fetch": "Otwórz w Bruno",
+      "fetchHint": "Klonuje repozytorium w Bruno. Śledzi ono gałąź domyślną i nie jest przypięte do tej wersji.",
+      "folders": "Foldery",
+      "format": "Format",
+      "getIt": "Pobieranie kolekcji",
+      "hasCode": "To żądanie zawiera też skrypty lub testy. Nie są one tu pokazywane ani uruchamiane; znajdziesz je w pobranej kolekcji.",
+      "headers": "Nagłówki",
+      "name": "Nazwa",
+      "notPublished": "Środowiska, dane logowania, skrypty i testy nigdy nie są publikowane w tej witrynie ani uruchamiane w przeglądarce.",
+      "parameters": "Parametry",
+      "requests": "Żądania",
+      "shared": "Wspólne dla wszystkich żądań",
+      "value": "Wartość",
+      "withheld": "ukryte"
+    }
+  }
+}

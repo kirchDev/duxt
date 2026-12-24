@@ -1,0 +1,35 @@
+{
+  "duxt": {
+    "consent": {
+      "banner": "Suostumuksellasi tämä sivusto käyttää valinnaisia palveluja seuraaviin tarkoituksiin: {purposes}. Palvelut voivat tallentaa tietoja selaimeesi ja vastaanottaa tietoja vierailustasi. Voit muuttaa valintaasi milloin tahansa sivun alareunan kohdasta ”{settings}”.",
+      "dialog": "Valitse, mitkä palvelut saavat latautua. Valintasi säilytetään vain tässä selaimessa.",
+      "acceptAll": "Hyväksy kaikki",
+      "onlyNecessary": "Hylkää kaikki",
+      "choose": "Asetukset",
+      "save": "Tallenna valinta",
+      "close": "Sulje",
+      "purpose": {
+        "analytics": "Tilastot",
+        "media": "Ulkoinen media"
+      },
+      "provider": "Palveluntarjoaja",
+      "cookies": "Tallennetaan selaimeesi",
+      "cookie": "eväste",
+      "storage": "selaimen tallennustila",
+      "lifetime": {
+        "session": "kunnes suljet selaimen",
+        "unlimited": "kunnes poistat sen",
+        "upTo": "enintään {duration}"
+      },
+      "youtube": "Toistaa YouTube-videoita sivulla. YouTube saa IP-osoitteesi ja tämän sivuston osoitteen heti, kun video latautuu.",
+      "vimeo": "Toistaa Vimeo-videoita sivulla. Vimeo saa IP-osoitteesi ja tämän sivuston osoitteen heti, kun video latautuu.",
+      "necessary": {
+        "title": "Ehdottoman välttämättömät",
+        "active": "Aina käytössä",
+        "details": "Tämä sivusto muistaa tässä selaimessa suostumusvalintasi, väritilan, kielen, sivupalkin tilan, koodiesimerkkien välilehdet, viimeksi vieraillut sivut ja luetut ilmoitukset. Suostumusvalintasi on oletusarvoisesti voimassa vuoden. Jotkin asetukset käyttävät ensimmäisen osapuolen evästeitä, jotta sivusto voi ottaa ne käyttöön sivua ladattaessa. Vain tämä sivusto käyttää näitä tietoja."
+      },
+      "retention": "{kind} ({duration})",
+      "noStorage": "Ei ilmoitettu"
+    }
+  }
+}

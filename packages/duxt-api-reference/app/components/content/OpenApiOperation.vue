@@ -54,6 +54,8 @@ const clientAnchor = computed(() =>
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
 );
+
+const { content, layout } = useOpenApiDirection();
 </script>
 
 <template>
@@ -67,6 +69,7 @@ const clientAnchor = computed(() =>
        90rem the same 34 split the row down the middle, and the description —
        which is what the page is FOR — became the narrower side of a client. -->
   <div
+    v-bind="layout"
     class="grid gap-8 xl:grid-cols-[minmax(0,1fr)_23rem] 2xl:grid-cols-[minmax(0,1fr)_30rem]"
   >
     <div class="min-w-0">
@@ -93,7 +96,7 @@ const clientAnchor = computed(() =>
         {{ operation.operationId }}
       </p>
 
-      <div class="mt-4">
+      <div class="mt-4" v-bind="content">
         <slot />
       </div>
 
@@ -117,7 +120,7 @@ const clientAnchor = computed(() =>
             v-if="operation.requestBody.description"
             class="mt-2 text-sm text-muted-foreground"
           >
-            {{ operation.requestBody.description }}
+            <DuxtOpenApiText :text="operation.requestBody.description" />
           </p>
 
           <div class="mt-3 border-t border-border/60 pt-3">
@@ -139,9 +142,12 @@ const clientAnchor = computed(() =>
             target="_blank"
             class="text-primary underline underline-offset-4"
           >
-            {{
-              operation.externalDocs.description ?? $t('duxt.openapi.moreInfo')
-            }}
+            <DuxtOpenApiText
+              :text="
+                operation.externalDocs.description ??
+                $t('duxt.openapi.moreInfo')
+              "
+            />
           </a>
         </p>
       </div>

@@ -1,0 +1,18 @@
+{
+  "duxt": {
+    "changelog": {
+      "releases": "Bản phát hành",
+      "filter": "Lọc theo loại thay đổi",
+      "latest": "Mới nhất",
+      "changes": "Thay đổi",
+      "contributors": "Người đóng góp",
+      "last": "Bản phát hành gần nhất",
+      "more": "và {count} mục khác",
+      "none": "Không có thay đổi nào người dùng nhận thấy",
+      "kind": "Loại thay đổi",
+      "reset": "Đặt lại",
+      "history": "Lịch sử phát hành",
+      "selected": "Các loại thay đổi đã chọn"
+    }
+  }
+}

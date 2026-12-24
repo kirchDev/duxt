@@ -1,0 +1,19 @@
+{
+  "duxt": {
+    "nav": {
+      "open": "Otevřít navigaci",
+      "back": "Zpět",
+      "sections": "Sekce",
+      "previous": "Předchozí",
+      "next": "Další",
+      "skip": "Přejít na obsah",
+      "main": "Hlavní navigace",
+      "docs": "Dokumentace",
+      "pagination": "Navigace mezi stránkami",
+      "breadcrumb": "Drobečková navigace",
+      "menu": "Navigace",
+      "pages": "Stránky",
+      "overview": "Přehled"
+    }
+  }
+}

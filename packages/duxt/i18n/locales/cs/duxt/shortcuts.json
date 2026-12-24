@@ -1,0 +1,12 @@
+{
+  "duxt": {
+    "shortcuts": {
+      "title": "Klávesové zkratky",
+      "open": "Zobrazit klávesové zkratky",
+      "search": "Hledat v dokumentaci",
+      "help": "Zobrazit tento seznam",
+      "previous": "Předchozí stránka",
+      "next": "Další stránka"
+    }
+  }
+}

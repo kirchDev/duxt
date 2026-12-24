@@ -2,7 +2,13 @@
 import { sourcesForRoute } from '../../build/sources/sources-resolve';
 import { isNavigationMeta } from '../../build/content/navigation-meta';
 import templates from '#build/duxt-page-templates';
+import { localeDirection } from '@duxt/utils/direction';
 import { duxtMarkdownPath } from '@duxt/utils/locale-path';
+import {
+  isUntranslated,
+  sameLanguage,
+  type DuxtFallbackLocale
+} from '@duxt/utils/locale-script';
 import type { DuxtLoadedPage } from '@duxt/utils/page-types';
 const props = defineProps<{
   fallbackPage?: () => Promise<DuxtLoadedPage | null>;
@@ -13,6 +19,7 @@ const path = useDuxtPath();
 const route = useRoute();
 const duxt = useDuxtConfig();
 const localeLink = useDuxtLink();
+const markdownLink = useDuxtMarkdownLink();
 const { absolute } = useDuxtSiteUrl();
 const { locale, locales, fallbackLocale } = useI18n();
 const docsRoot = duxt.deployment === 'docs' && path.value === '/';
@@ -49,7 +56,7 @@ const { data: found } = await useAsyncData<
 
     if (docsRoot) {
       const manifest = duxt.resolvedSources ?? [];
-      const fallback = fallbackLocale.value as string | string[] | undefined;
+      const fallback = fallbackLocale.value as DuxtFallbackLocale | undefined;
       const byLocale = localeCodesOf(locales.value).map(
         (code) =>
           [
@@ -142,17 +149,44 @@ const template = computed(
 );
 
 /** True when the reader is being shown a language they did not ask for. */
-const untranslated = computed(() => {
-  if (!translates.value || !found.value) return false;
+const untranslated = computed(() =>
+  Boolean(
+    found.value &&
+    isUntranslated(found.value.from, found.value.asked, translates.value)
+  )
+);
 
-  // Compared by LANGUAGE, not by code: a `de/` folder serves `de-DE`, and a
-  // reader there is not looking at a foreign language just because the folder
-  // names no region. Same rule as the locale files, and as `localeChain`.
-  const delivered = found.value.from;
-  if (!delivered) return true;
+/**
+ * What the page is written in, where it runs against the interface.
+ *
+ * The language that was DELIVERED decides, by the direction its locale entry
+ * declares. A source without a language, or in one the site does not serve, is
+ * read from its own title and description.
+ */
+const layoutDirection = useDuxtDirection();
+const contentLanguage = computed<DuxtContentLanguage | undefined>(() => {
+  const { from, page } = found.value ?? {};
+  if (!page) return undefined;
 
-  return delivered.split('-')[0] !== found.value.asked.split('-')[0];
+  const codes = localeCodesOf(locales.value);
+  const known =
+    from &&
+    (codes.find((code) => code === from) ??
+      codes.find((code) => sameLanguage(code, from)));
+  const dir = known
+    ? localeDirection(locales.value, known)
+    : foreignDirection(
+        `${page.title ?? ''} ${page.description ?? ''}`,
+        layoutDirection.value
+      );
+
+  return dir && dir !== layoutDirection.value ? { dir, lang: from } : undefined;
 });
+provide(DUXT_CONTENT_LANGUAGE, contentLanguage);
+provide(
+  DUXT_CONTENT_LOCALE,
+  computed(() => found.value?.from)
+);
 
 if (!page.value) {
   // The browser does not know every redirect: a Node server answers
@@ -206,7 +240,8 @@ defineOgImage('Duxt', {
   site: duxt.title,
   version: current.value?.version ?? '',
   section: trail.value.length > 1 ? trail.value[0]?.title : '',
-  ...duxtOgBrand(duxt)
+  ...duxtOgBrand(duxt),
+  ...duxtOgDirection(layoutDirection.value)
 });
 
 /**
@@ -256,7 +291,7 @@ useHead(() => ({
             // page, unlike an HTTP Link header configured only at runtime.
             rel: 'alternate' as const,
             type: 'text/markdown',
-            href: duxtMarkdownPath(localeLink(path.value) ?? path.value)
+            href: markdownLink(path.value)
           }
         ]
       : []),

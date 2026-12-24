@@ -23,7 +23,7 @@ const id = computed(() => props.headingId ?? generatedId);
             : 'mb-10 text-center text-2xl font-semibold tracking-tight text-balance'
         "
       >
-        {{ title }}
+        <DuxtBidi :text="title" />
       </h2>
     </slot>
     <slot />

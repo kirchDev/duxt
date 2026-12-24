@@ -1,0 +1,17 @@
+{
+  "duxt": {
+    "ui": {
+      "close": "Sulje",
+      "more": "Lisää",
+      "sidebar": {
+        "title": "Sivupalkki",
+        "description": "Näyttää sivupalkin pienillä näytöillä.",
+        "toggle": "Näytä tai piilota sivupalkki"
+      },
+      "commands": {
+        "title": "Komentopaletti",
+        "description": "Hae suoritettava komento."
+      }
+    }
+  }
+}

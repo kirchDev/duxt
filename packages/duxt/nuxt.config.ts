@@ -3,6 +3,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineNuxtConfig } from 'nuxt/config';
 import tailwindcss from '@tailwindcss/vite';
+import {
+  defaultInterfaceLocales,
+  flagIcon,
+  interfaceMessageFiles
+} from './build/config/interface-locales';
 import { highlightLangs } from './build/content/highlight-langs';
 import {
   linkCheckerExcludeLinks,
@@ -41,200 +46,17 @@ function harfbuzzWasm(): string | undefined {
 const wasm = harfbuzzWasm();
 
 /**
- * The locales the layer ships strings for.
+ * The locales every site serves unless `duxt.locales` says otherwise.
  *
- * Kept out of the config object so the icon client bundle below can derive the
- * country flags from it, exactly as gildstone does. `code` needs `as const`:
- * outside the literal TypeScript widens it to `string`, which no longer
- * satisfies i18n's `LocaleObject<…>`.
- *
- * THE LANGUAGE CARRIES THE STRINGS, THE REGION ONLY ITS DEVIATIONS. i18n loads
- * every file in `files` and deep-merges them in order, so `pt-BR` reads the
- * European Portuguese set and then overwrites the handful of words Brazil
- * spells differently. That is why there is no `en-GB/` or `en-US/` directory at
- * all: nothing in this vocabulary differs between them, and a directory that
- * would only duplicate `en/` is a directory that drifts from it.
- *
- * `name` is the endonym — each language written in itself, which is what a
- * language switcher must show. It lives here rather than in the message files
- * because it is the same string in every locale.
+ * The opt-in ones are not here: i18n merges this array into every consumer, so
+ * an entry is a language switched on. `serveLocales` in `modules/config.ts` adds
+ * the ones a site names. Languages, folders and the rule for a regional variant
+ * are in `build/config/interface-locales.ts`.
  */
-const locales = [
-  {
-    code: 'en-GB' as const,
-    language: 'en-GB',
-    name: 'English (UK)',
-    files: [
-      'en/duxt/announcement.json',
-      'en/duxt/changelog.json',
-      'en/duxt/code.json',
-      'en/duxt/devtools.json',
-      'en/duxt/defaults.json',
-      'en/duxt/edition.json',
-      'en/duxt/error.json',
-      'en/duxt/footer.json',
-      'en/duxt/locale.json',
-      'en/duxt/nav.json',
-      'en/duxt/page.json',
-      'en/duxt/search.json',
-      'en/duxt/shortcuts.json',
-      'en/duxt/terminal.json',
-      'en/duxt/theme.json',
-      'en/duxt/toc.json',
-      'en/duxt/version.json'
-    ]
-  },
-  {
-    code: 'en-US' as const,
-    language: 'en-US',
-    name: 'English (US)',
-    files: [
-      'en/duxt/announcement.json',
-      'en/duxt/changelog.json',
-      'en/duxt/code.json',
-      'en/duxt/devtools.json',
-      'en/duxt/defaults.json',
-      'en/duxt/edition.json',
-      'en/duxt/error.json',
-      'en/duxt/footer.json',
-      'en/duxt/locale.json',
-      'en/duxt/nav.json',
-      'en/duxt/page.json',
-      'en/duxt/search.json',
-      'en/duxt/shortcuts.json',
-      'en/duxt/terminal.json',
-      'en/duxt/theme.json',
-      'en/duxt/toc.json',
-      'en/duxt/version.json'
-    ]
-  },
-  {
-    code: 'de-DE' as const,
-    language: 'de-DE',
-    name: 'Deutsch',
-    files: [
-      'de/duxt/announcement.json',
-      'de/duxt/changelog.json',
-      'de/duxt/code.json',
-      'de/duxt/devtools.json',
-      'de/duxt/defaults.json',
-      'de/duxt/edition.json',
-      'de/duxt/error.json',
-      'de/duxt/footer.json',
-      'de/duxt/locale.json',
-      'de/duxt/nav.json',
-      'de/duxt/page.json',
-      'de/duxt/search.json',
-      'de/duxt/shortcuts.json',
-      'de/duxt/terminal.json',
-      'de/duxt/theme.json',
-      'de/duxt/toc.json',
-      'de/duxt/version.json'
-    ]
-  },
-  {
-    code: 'es-ES' as const,
-    language: 'es-ES',
-    name: 'Español',
-    files: [
-      'es/duxt/announcement.json',
-      'es/duxt/changelog.json',
-      'es/duxt/code.json',
-      'es/duxt/devtools.json',
-      'es/duxt/defaults.json',
-      'es/duxt/edition.json',
-      'es/duxt/error.json',
-      'es/duxt/footer.json',
-      'es/duxt/locale.json',
-      'es/duxt/nav.json',
-      'es/duxt/page.json',
-      'es/duxt/search.json',
-      'es/duxt/shortcuts.json',
-      'es/duxt/terminal.json',
-      'es/duxt/theme.json',
-      'es/duxt/toc.json',
-      'es/duxt/version.json'
-    ]
-  },
-  {
-    code: 'fr-FR' as const,
-    language: 'fr-FR',
-    name: 'Français',
-    files: [
-      'fr/duxt/announcement.json',
-      'fr/duxt/changelog.json',
-      'fr/duxt/code.json',
-      'fr/duxt/devtools.json',
-      'fr/duxt/defaults.json',
-      'fr/duxt/edition.json',
-      'fr/duxt/error.json',
-      'fr/duxt/footer.json',
-      'fr/duxt/locale.json',
-      'fr/duxt/nav.json',
-      'fr/duxt/page.json',
-      'fr/duxt/search.json',
-      'fr/duxt/shortcuts.json',
-      'fr/duxt/terminal.json',
-      'fr/duxt/theme.json',
-      'fr/duxt/toc.json',
-      'fr/duxt/version.json'
-    ]
-  },
-  {
-    code: 'pt-PT' as const,
-    language: 'pt-PT',
-    name: 'Português',
-    files: [
-      'pt/duxt/announcement.json',
-      'pt/duxt/changelog.json',
-      'pt/duxt/code.json',
-      'pt/duxt/devtools.json',
-      'pt/duxt/defaults.json',
-      'pt/duxt/edition.json',
-      'pt/duxt/error.json',
-      'pt/duxt/footer.json',
-      'pt/duxt/locale.json',
-      'pt/duxt/nav.json',
-      'pt/duxt/page.json',
-      'pt/duxt/search.json',
-      'pt/duxt/shortcuts.json',
-      'pt/duxt/terminal.json',
-      'pt/duxt/theme.json',
-      'pt/duxt/toc.json',
-      'pt/duxt/version.json'
-    ]
-  },
-  {
-    code: 'pt-BR' as const,
-    language: 'pt-BR',
-    name: 'Português (Brasil)',
-    files: [
-      'pt/duxt/announcement.json',
-      'pt/duxt/changelog.json',
-      'pt/duxt/code.json',
-      'pt/duxt/devtools.json',
-      'pt/duxt/defaults.json',
-      'pt/duxt/edition.json',
-      'pt/duxt/error.json',
-      'pt/duxt/footer.json',
-      'pt/duxt/locale.json',
-      'pt/duxt/nav.json',
-      'pt/duxt/page.json',
-      'pt/duxt/search.json',
-      'pt/duxt/shortcuts.json',
-      'pt/duxt/terminal.json',
-      'pt/duxt/theme.json',
-      'pt/duxt/toc.json',
-      'pt/duxt/version.json',
-      'pt-BR/duxt/error.json',
-      'pt-BR/duxt/footer.json',
-      'pt-BR/duxt/nav.json',
-      'pt-BR/duxt/page.json',
-      'pt-BR/duxt/search.json',
-      'pt-BR/duxt/version.json'
-    ]
-  }
-];
+const locales = defaultInterfaceLocales.map(({ tags, ...locale }) => ({
+  ...locale,
+  files: interfaceMessageFiles(layer('./i18n/locales'), tags)
+}));
 
 // The layer itself. A consumer gets all of this by extending '@kirchdev/duxt',
 // which resolves through package.json's `main` to this file.
@@ -570,9 +392,7 @@ export default defineNuxtConfig({
       // the scanner above cannot see them and they would be fetched over the
       // network after hydration instead. Derived from `locales` rather than
       // listed by hand: a new locale brings its flag along by itself.
-      icons: locales.map(
-        (locale) => `flag:${locale.code.split('-')[1]!.toLowerCase()}-4x3`
-      )
+      icons: locales.map((locale) => flagIcon(locale.code)!)
     }
   },
 

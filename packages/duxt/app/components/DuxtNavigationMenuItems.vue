@@ -26,7 +26,7 @@ function current(to?: string) {
         "
       >
         <Icon v-if="item.icon" :name="item.icon" class="size-4 shrink-0" />
-        <span class="min-w-0 truncate">{{ item.label }}</span>
+        <span class="min-w-0 truncate"><DuxtBidi :text="item.label" /></span>
       </UiDropdownMenuSubTrigger>
       <!-- Portalled because the menu it opens from scrolls, and a scroller
            clips whatever sticks out of it sideways. -->

@@ -1,0 +1,15 @@
+{
+  "duxt": {
+    "search": {
+      "label": "搜索",
+      "placeholder": "搜索文档…",
+      "recent": "最近浏览",
+      "sections": "章节",
+      "empty": "未找到与“{query}”相关的内容。",
+      "approximate": "没有与“{query}”完全匹配的结果，以下是最接近的内容。",
+      "allEditions": "所有版本系列",
+      "elsewhere": "其他版本系列中也有匹配结果：{editions}。",
+      "showAll": "搜索所有版本系列"
+    }
+  }
+}

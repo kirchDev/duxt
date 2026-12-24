@@ -1,0 +1,19 @@
+{
+  "duxt": {
+    "nav": {
+      "open": "Mở menu điều hướng",
+      "back": "Quay lại",
+      "sections": "Mục",
+      "previous": "Trước",
+      "next": "Tiếp",
+      "skip": "Chuyển đến nội dung",
+      "main": "Điều hướng chính",
+      "docs": "Tài liệu",
+      "pagination": "Điều hướng giữa các trang",
+      "breadcrumb": "Đường dẫn điều hướng",
+      "menu": "Điều hướng",
+      "pages": "Trang",
+      "overview": "Tổng quan"
+    }
+  }
+}

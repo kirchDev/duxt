@@ -1,0 +1,17 @@
+{
+  "duxt": {
+    "ui": {
+      "close": "Bezárás",
+      "more": "Továbbiak",
+      "sidebar": {
+        "title": "Oldalsáv",
+        "description": "Kis képernyőkön jeleníti meg az oldalsávot.",
+        "toggle": "Oldalsáv megjelenítése vagy elrejtése"
+      },
+      "commands": {
+        "title": "Parancspaletta",
+        "description": "Futtatandó parancs keresése."
+      }
+    }
+  }
+}

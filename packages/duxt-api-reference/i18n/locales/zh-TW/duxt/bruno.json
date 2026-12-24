@@ -1,0 +1,25 @@
+{
+  "duxt": {
+    "bruno": {
+      "auth": "驗證",
+      "body": "本文",
+      "download": "下載集合",
+      "downloadHint": "與此版本和語言所描述的完全一致的集合。",
+      "environments": "環境",
+      "fetch": "在 Bruno 中開啟",
+      "fetchHint": "在 Bruno 中複製儲存庫。它會跟隨預設分支，不會固定在此版本。",
+      "folders": "資料夾",
+      "format": "格式",
+      "getIt": "取得集合",
+      "hasCode": "此請求還包含指令碼或測試。它們不會在此顯示，也不會執行；下載的檔案中包含這些內容。",
+      "headers": "標頭",
+      "name": "名稱",
+      "notPublished": "環境、憑證、指令碼和測試絕不會在本網站發布，也絕不會在您的瀏覽器中執行。",
+      "parameters": "參數",
+      "requests": "請求",
+      "shared": "所有請求共用",
+      "value": "值",
+      "withheld": "已隱藏"
+    }
+  }
+}

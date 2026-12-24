@@ -1,0 +1,15 @@
+{
+  "duxt": {
+    "code": {
+      "copy": "Sao chép mã",
+      "copyCommand": "Sao chép lệnh",
+      "installWith": "Cài đặt bằng",
+      "copied": "Đã sao chép",
+      "preview": "Xem trước",
+      "source": "Mã",
+      "previewTabs": "Ví dụ và mã nguồn",
+      "copiedToast": "Đã sao chép vào bộ nhớ tạm",
+      "copyFailed": "Không thể sao chép vào bộ nhớ tạm."
+    }
+  }
+}

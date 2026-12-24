@@ -1,0 +1,13 @@
+{
+  "duxt": {
+    "footer": {
+      "poweredBy": "Taustalla",
+      "legal": {
+        "imprint": "Oikeudelliset tiedot",
+        "privacyPolicy": "Tietosuojakäytäntö",
+        "terms": "Ehdot"
+      },
+      "consent": "Evästeasetukset"
+    }
+  }
+}

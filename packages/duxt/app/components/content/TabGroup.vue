@@ -132,6 +132,10 @@ const active = computed({
 });
 
 provide<DuxtTabGroupContext>('duxt-tabs', { active });
+
+// Reka writes the interface's direction on this root. The block belongs to the
+// page's text, which may run the other way.
+const contentLanguage = useDuxtContentLanguage();
 </script>
 
 <template>
@@ -140,6 +144,7 @@ provide<DuxtTabGroupContext>('duxt-tabs', { active });
        hydration expects the remembered panel's content. An unsynced group
        mounts only the panel showing, as before. -->
   <TabsRoot
+    :dir="contentLanguage.dir"
     v-model="active"
     data-duxt-tabs
     :data-duxt-sync="sync || undefined"

@@ -1,4 +1,5 @@
 import type { Nuxt } from '@nuxt/schema';
+import { servedLocaleCodes } from '../build/config/serve-locales';
 import { readContentCache } from '../build/content/content-cache';
 import { duxtRedirectTables } from './redirects';
 import { duxtSearchRecords } from '../build/search/search-records';
@@ -113,31 +114,11 @@ function listening(nuxt: Nuxt): boolean {
 /**
  * What the site's routing does to a path, read where it is actually true.
  *
- * `nuxt.options.i18n.locales` is the WRONG list and looks like the right one.
- * @nuxtjs/i18n collects `i18n.locales` from every layer itself and never reads
- * the merged copy, which is why `restrictLocales` in `modules/config.ts`
- * filters the per-layer configs instead — and therefore why a site that narrowed
- * itself to two languages still has seven in `nuxt.options.i18n`. Reading that
- * would index every translation the layer ships at URLs the site does not route.
+ * `servedLocaleCodes` reads the per-layer declarations @nuxtjs/i18n collects,
+ * so the index holds the languages the site routes and no others.
  */
 function routing(nuxt: Nuxt): DuxtSearchRecordOptions {
-  const codeOf = (locale: unknown) =>
-    typeof locale === 'string'
-      ? locale
-      : (locale as { code?: string } | null)?.code;
-
-  const locales = [
-    ...new Set(
-      nuxt.options._layers
-        .flatMap(
-          (entry) =>
-            (entry.config as { i18n?: { locales?: unknown[] } }).i18n
-              ?.locales ?? []
-        )
-        .map(codeOf)
-        .filter(Boolean) as string[]
-    )
-  ];
+  const locales = servedLocaleCodes(nuxt);
 
   const i18n = nuxt.options.i18n as
     | { defaultLocale?: string; strategy?: string }

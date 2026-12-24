@@ -241,7 +241,9 @@ const title = computed(
         class="flex min-w-0 flex-1 items-center justify-center gap-2 px-3 py-1 font-mono text-xs text-muted-foreground"
       >
         <Icon name="lucide:terminal" class="size-3 shrink-0 opacity-60" />
-        <span class="truncate">{{ terminal.title ?? terminal.label }}</span>
+        <span class="truncate"
+          ><DuxtBidi :text="terminal.title ?? terminal.label"
+        /></span>
       </div>
 
       <!-- One fixed width, centred: a bar sized to its text grows and shrinks
@@ -307,7 +309,7 @@ const title = computed(
         @click="select(index)"
       >
         <Icon v-if="tab.icon" :name="tab.icon" class="size-4" />
-        {{ tab.label }}
+        <DuxtBidi :text="tab.label" />
       </button>
     </div>
 

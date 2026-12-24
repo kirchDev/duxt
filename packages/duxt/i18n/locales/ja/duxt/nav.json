@@ -1,0 +1,19 @@
+{
+  "duxt": {
+    "nav": {
+      "open": "ナビゲーションを開く",
+      "back": "戻る",
+      "sections": "セクション",
+      "previous": "前へ",
+      "next": "次へ",
+      "skip": "本文へスキップ",
+      "main": "メインナビゲーション",
+      "docs": "ドキュメント",
+      "pagination": "ページナビゲーション",
+      "breadcrumb": "パンくずリスト",
+      "menu": "ナビゲーション",
+      "pages": "ページ",
+      "overview": "概要"
+    }
+  }
+}

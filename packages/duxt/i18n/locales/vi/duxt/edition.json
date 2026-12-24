@@ -1,0 +1,11 @@
+{
+  "duxt": {
+    "edition": {
+      "label": "Ấn bản",
+      "fallback": "Không có trang tương ứng ở đây – mở trang gần nhất",
+      "fallbackSummary": "Trang này không có trong {editions}. Trang gần nhất sẽ mở thay thế.",
+      "missing": "{page} không có trong ấn bản {edition}. Đây là trang gần nhất.",
+      "back": "Quay lại {page} trong {edition}"
+    }
+  }
+}

@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { splitLocalePath } from '../../app/utils/locale-path';
+import { sameLanguage } from '../../app/utils/locale-script';
 
 export interface SectionRouting {
   sectionTargets: Record<string, string>;
@@ -55,9 +56,7 @@ export function sectionTargetsByCollection(
         ? requested
         : isDefaultLocale || !requested
           ? undefined
-          : sectionLocales.find(
-              (item) => item.split('-')[0] === requested.split('-')[0]
-            );
+          : sectionLocales.find((item) => sameLanguage(item, requested));
       return [collection, views.get(code) ?? {}] as const;
     })
   );

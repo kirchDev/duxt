@@ -1,0 +1,14 @@
+{
+  "duxt": {
+    "page": {
+      "comparison": {
+        "label": "טבלת השוואה",
+        "yes": "כן",
+        "no": "לא",
+        "partly": "חלקית",
+        "unknown": "לא ידוע",
+        "explain": "הסבר על ”\u2068{answer}\u2069“"
+      }
+    }
+  }
+}

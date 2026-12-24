@@ -6,11 +6,14 @@ import {
   type DuxtResolvedSource
 } from '../../build/sources/sources-resolve';
 import { duxtPageSearchable } from '../../app/utils/page-controls';
+import { servesChinese } from '../../app/utils/locale-script';
 import { duxtMarkdownPath } from '../../app/utils/locale-path';
 import { isNavigationMeta } from '../../build/content/navigation-meta';
 import {
+  duxtLinkOnly,
   duxtLocaleSetup,
   duxtPublicPath,
+  duxtRetiredPath,
   type DuxtLocaleSetup
 } from './mcp-docs';
 
@@ -111,8 +114,12 @@ export async function llmsPages(
   includeRawbody = false
 ) {
   const fields = ['path', 'title', 'description', 'search'] as const;
+  const setup = duxtLocaleSetup(event);
+  // A hidden translation hides the page. Dropped before the version is chosen,
+  // it would hand its reader the original instead.
+  const chosenFirst = servesChinese(setup.codes);
   const pages = await duxtPublicPages(
-    duxtLocaleSetup(event),
+    setup,
     sources,
     // llms.txt is a map of the documentation a reader should start with. Older
     // versions stay published at their own URLs, but making an agent choose
@@ -122,7 +129,7 @@ export async function llmsPages(
       const query = collectionQuery(event, name);
       if (includeRawbody)
         return (await query.select(...fields, 'rawbody', 'type').all()).filter(
-          duxtPageSearchable
+          (page) => chosenFirst || duxtPageSearchable(page)
         );
       return withMarkdownAvailability(
         event,
@@ -131,12 +138,18 @@ export async function llmsPages(
       );
     }
   );
-  if (includeRawbody) return pages;
+  if (includeRawbody) return pages.filter(duxtPageSearchable);
 
   // An empty translation serves HTML and shadows the original's Markdown.
-  return pages.filter(
-    (page) => 'markdown' in page && page.markdown && duxtPageSearchable(page)
-  );
+  return pages
+    .filter(
+      (page) => 'markdown' in page && page.markdown && duxtPageSearchable(page)
+    )
+    .map((page) =>
+      duxtLinkOnly(page.duxtSource, page.duxtLocale)
+        ? { ...page, description: undefined }
+        : page
+    );
 }
 
 /**
@@ -148,8 +161,12 @@ export async function duxtMarkdownPaths(
   event: H3Event,
   sources: DuxtResolvedSource[] = []
 ): Promise<string[]> {
+  const setup = duxtLocaleSetup(event);
   const pages = await duxtPublicPages(
-    duxtLocaleSetup(event),
+    // A page names its reader here where its own URL does not (`duxtReaderPath`).
+    setup.strategy === 'no_prefix' && servesChinese(setup.codes)
+      ? { ...setup, strategy: 'prefix_except_default' }
+      : setup,
     sources,
     sources,
     (name) =>
@@ -160,6 +177,11 @@ export async function duxtMarkdownPaths(
       )
   );
   return pages
-    .filter((page) => page.markdown && !isNavigationMeta(page.contentPath))
+    .filter(
+      (page) =>
+        page.markdown &&
+        !isNavigationMeta(page.contentPath) &&
+        !duxtRetiredPath(page.contentPath, page.duxtLocale, setup)
+    )
     .map((page) => duxtMarkdownPath(page.path));
 }

@@ -16,6 +16,7 @@ await wiki.ready;
 const path = useDuxtPath();
 const duxt = useDuxtConfig();
 const heading = useDuxtPageFocus();
+const { content: contentLanguage } = useWikiDirection();
 const controls = computed(() =>
   duxtPageControls(page.value, {
     breadcrumb: duxt.breadcrumb,
@@ -78,6 +79,7 @@ const backlinks = computed(() => {
              what a reader does with the page BEFORE reading it, and a control
              for that at the bottom is a control nobody finds. -->
         <div
+          v-bind="contentLanguage"
           class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 sm:flex-nowrap"
         >
           <h1
@@ -98,13 +100,14 @@ const backlinks = computed(() => {
         </div>
         <p
           v-if="page?.description"
+          v-bind="contentLanguage"
           class="mt-3 text-lg text-muted-foreground text-pretty"
         >
           {{ page.description }}
         </p>
       </header>
 
-      <div class="typeset typeset-docs">
+      <div class="typeset typeset-docs" v-bind="contentLanguage">
         <ContentRenderer :value="{ ...page, body: wiki.body.value }" />
         <slot />
       </div>

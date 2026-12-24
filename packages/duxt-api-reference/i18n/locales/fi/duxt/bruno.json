@@ -1,0 +1,25 @@
+{
+  "duxt": {
+    "bruno": {
+      "auth": "Todennus",
+      "body": "Sisältö",
+      "download": "Lataa kokoelma",
+      "downloadHint": "Kokoelma täsmälleen sellaisena kuin tämä versio ja kieli sen kuvaavat.",
+      "environments": "Ympäristöt",
+      "fetch": "Avaa Brunossa",
+      "fetchHint": "Kloonaa tietovaraston Brunoon. Se seuraa oletushaaraa eikä ole sidottu tähän versioon.",
+      "folders": "Kansiot",
+      "format": "Muoto",
+      "getIt": "Hanki kokoelma",
+      "hasCode": "Tähän pyyntöön kuuluu myös skriptejä tai testejä. Niitä ei näytetä eikä suoriteta täällä; ne ovat mukana ladattavassa tiedostossa.",
+      "headers": "Otsakkeet",
+      "name": "Nimi",
+      "notPublished": "Ympäristöjä, tunnistetietoja, skriptejä ja testejä ei koskaan julkaista tällä sivustolla eikä suoriteta selaimessasi.",
+      "parameters": "Parametrit",
+      "requests": "Pyynnöt",
+      "shared": "Yhteistä kaikille pyynnöille",
+      "value": "Arvo",
+      "withheld": "piilotettu"
+    }
+  }
+}

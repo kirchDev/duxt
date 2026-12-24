@@ -1,0 +1,15 @@
+{
+  "duxt": {
+    "search": {
+      "label": "Keresés",
+      "placeholder": "Keresés a dokumentációban…",
+      "recent": "Nemrég megtekintett",
+      "sections": "Szakaszok",
+      "empty": "Nincs találat erre: „{query}”.",
+      "approximate": "Nincs pontos találat erre: „{query}” – a legközelebbiek láthatók.",
+      "allEditions": "Összes kiadás",
+      "elsewhere": "Más kiadásokban is van találat: {editions}.",
+      "showAll": "Keresés az összes kiadásban"
+    }
+  }
+}

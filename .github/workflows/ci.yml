@@ -280,6 +280,8 @@ jobs:
             compare: true
           - name: Workers (split redirects)
             tasks: check:split-redirects
+          - name: Interface locales
+            tasks: check:locales
     steps:
       - name: Select this job’s checks
         id: select

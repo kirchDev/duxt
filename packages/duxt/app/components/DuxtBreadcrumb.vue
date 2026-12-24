@@ -31,12 +31,13 @@ const isParent = (item: { path?: string }) =>
           <!-- The last crumb is the page itself, except where the page is in
                no tree: a record with `navigation: false` ends at its log, and
                that has to lead somewhere. -->
-          <UiBreadcrumbPage
-            v-if="index === trail.length - 1 && !isParent(item)"
-            >{{ item.title }}</UiBreadcrumbPage
-          >
+          <UiBreadcrumbPage v-if="index === trail.length - 1 && !isParent(item)"
+            ><DuxtBidi :text="item.title"
+          /></UiBreadcrumbPage>
           <UiBreadcrumbLink v-else as-child>
-            <NuxtLink :to="localeLink(item.path)">{{ item.title }}</NuxtLink>
+            <NuxtLink :to="localeLink(item.path)"
+              ><DuxtBidi :text="item.title"
+            /></NuxtLink>
           </UiBreadcrumbLink>
         </UiBreadcrumbItem>
         <UiBreadcrumbSeparator v-if="index < trail.length - 1" />

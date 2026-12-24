@@ -1,0 +1,17 @@
+{
+  "duxt": {
+    "ui": {
+      "close": "Sluiten",
+      "more": "Meer",
+      "sidebar": {
+        "title": "Zijbalk",
+        "description": "Toont de zijbalk op kleine schermen.",
+        "toggle": "Zijbalk tonen of verbergen"
+      },
+      "commands": {
+        "title": "Opdrachtenpalet",
+        "description": "Zoek een opdracht om uit te voeren."
+      }
+    }
+  }
+}

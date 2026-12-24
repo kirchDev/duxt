@@ -1,0 +1,22 @@
+{
+  "duxt": {
+    "defaults": {
+      "title": "Dokumentaatio",
+      "navigation": {
+        "docs": "Dokumentaatio"
+      },
+      "landing": {
+        "actions": {
+          "docs": "Lue dokumentaatio"
+        },
+        "preview": "Dokumentaation reaaliaikainen esikatselu",
+        "previewOpen": "Avaa",
+        "featuresTitle": "Ominaisuudet",
+        "demoTitle": "Live-demo"
+      },
+      "aside": {
+        "title": "Yhteisö"
+      }
+    }
+  }
+}

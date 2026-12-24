@@ -1,0 +1,25 @@
+{
+  "duxt": {
+    "version": {
+      "old": "您正在浏览旧版本的文档。建议将项目升级到 {preferred}。",
+      "upcoming": "您正在浏览即将发布的版本的文档。其文档和功能可能会有变动。",
+      "deprecated": "您正在浏览 {version} 的文档。该版本已弃用，不再更新。建议升级到 {preferred}。",
+      "eol": "您正在浏览 {version} 的文档。该版本已终止支持，不再接收任何更改。",
+      "goToCurrent": "前往 {preferred}",
+      "status": {
+        "upcoming": "即将发布",
+        "current": "当前",
+        "maintained": "维护中",
+        "deprecated": "已弃用",
+        "eol": "已终止支持"
+      },
+      "titles": {
+        "upcoming": "即将发布的版本",
+        "old": "旧版本",
+        "deprecated": "已弃用的版本",
+        "eol": "已终止支持"
+      },
+      "label": "版本"
+    }
+  }
+}
