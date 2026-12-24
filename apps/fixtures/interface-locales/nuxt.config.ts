@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /**
  * A site that switches on languages the demo and the website do not serve.
@@ -36,6 +37,27 @@ export default defineNuxtConfig({
       submission: { url: 'https://example.test/submit' }
     }
   },
+  // A module that brings languages of its own: Esperanto, which the site lists,
+  // Lithuanian, which it does not, and Greek, which duxt ships.
+  modules: [
+    (_, nuxt) => {
+      nuxt.hook('i18n:registerModule', (register) =>
+        register({
+          langDir: fileURLToPath(new URL('module-locales', import.meta.url)),
+          locales: [
+            { code: 'eo', language: 'eo', name: 'Esperanto', file: 'eo.json' },
+            {
+              code: 'lt-LT',
+              language: 'lt-LT',
+              name: 'Lietuvių',
+              file: 'lt.json'
+            },
+            { code: 'el-GR', name: 'Ελληνικά (module)', file: 'el.json' }
+          ]
+        })
+      );
+    }
+  ],
   // Its `node_modules` is a link to the website's, and Nuxt would otherwise
   // write the build into that directory's cache.
   buildDir: '.nuxt',

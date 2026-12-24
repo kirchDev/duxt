@@ -28,7 +28,8 @@ export default defineAppConfig({
       'el-GR',
       'ru-RU',
       'vi-VN',
-      'pl-PL'
+      'pl-PL',
+      'eo'
     ],
     announcements: [
       {
@@ -65,6 +66,19 @@ export default defineAppConfig({
           },
           to: '/openapi',
           icon: 'lucide:webhook'
+        },
+        // Written in one Chinese script and English, and in one script alone.
+        {
+          title: 'fixture.simplified',
+          description: { 'zh-CN': '仅有简体说明' },
+          to: '/docs',
+          icon: 'lucide:languages'
+        },
+        {
+          title: 'fixture.traditional',
+          description: { 'zh-TW': '僅有繁體說明' },
+          to: '/docs',
+          icon: 'lucide:languages'
         }
       ]
     },
