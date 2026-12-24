@@ -5,8 +5,8 @@ import {
   duxtFrontmatter,
   duxtLocaleSetup,
   duxtMcpEvent,
-  duxtPublicPath,
-  duxtSources
+  duxtSources,
+  duxtToolPath
 } from '../../utils/mcp-docs';
 
 /**
@@ -52,8 +52,8 @@ export default defineMcpTool({
       const { page, source, locale, path: wanted } = found;
 
       const frontmatter = duxtFrontmatter({
-        path: duxtPublicPath(wanted, locale, setup),
-        prefix: duxtPublicPath(source.prefix, locale, setup),
+        path: duxtToolPath(wanted, locale, setup),
+        prefix: duxtToolPath(source.prefix, locale, setup),
         title: page.title,
         description: page.description,
         version: source.version,

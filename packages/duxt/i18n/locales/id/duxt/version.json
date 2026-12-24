@@ -1,0 +1,25 @@
+{
+  "duxt": {
+    "version": {
+      "old": "Anda sedang membaca dokumentasi versi lama. Pertimbangkan untuk meningkatkan proyek Anda ke {preferred}.",
+      "upcoming": "Anda sedang membaca dokumentasi versi mendatang. Dokumentasi dan fiturnya dapat berubah.",
+      "deprecated": "Anda sedang membaca dokumentasi {version}, yang sudah usang dan tidak lagi diperbarui. Pertimbangkan untuk beralih ke {preferred}.",
+      "eol": "Anda sedang membaca dokumentasi {version}, yang masa pakainya telah berakhir dan tidak lagi menerima perubahan.",
+      "goToCurrent": "Buka {preferred}",
+      "status": {
+        "upcoming": "mendatang",
+        "current": "saat ini",
+        "maintained": "dipelihara",
+        "deprecated": "usang",
+        "eol": "masa pakai berakhir"
+      },
+      "titles": {
+        "upcoming": "Versi mendatang",
+        "old": "Versi lama",
+        "deprecated": "Versi usang",
+        "eol": "Masa pakai berakhir"
+      },
+      "label": "Versi"
+    }
+  }
+}

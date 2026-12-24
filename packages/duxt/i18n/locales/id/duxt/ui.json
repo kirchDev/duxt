@@ -1,0 +1,17 @@
+{
+  "duxt": {
+    "ui": {
+      "close": "Tutup",
+      "more": "Lainnya",
+      "sidebar": {
+        "title": "Bilah samping",
+        "description": "Menampilkan bilah samping di layar kecil.",
+        "toggle": "Tampilkan atau sembunyikan bilah samping"
+      },
+      "commands": {
+        "title": "Palet perintah",
+        "description": "Cari perintah untuk dijalankan."
+      }
+    }
+  }
+}

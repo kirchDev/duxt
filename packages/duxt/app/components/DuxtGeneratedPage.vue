@@ -15,6 +15,7 @@ const duxt = useDuxtConfig();
 const { source } = useDuxtCollection();
 const { locale } = useI18n();
 const heading = useDuxtPageFocus();
+const contentLanguage = useDuxtContentLanguage();
 const controls = computed(() =>
   duxtPageControls(page.value, {
     breadcrumb: duxt.breadcrumb,
@@ -138,6 +139,7 @@ const aside = computed(
              flex row; and because it only breaks a word that fits on no line of
              its own, an ordinary title is left exactly as it was. -->
         <div
+          v-bind="contentLanguage"
           class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 sm:flex-nowrap"
         >
           <h1
@@ -166,6 +168,7 @@ const aside = computed(
              below the rule. -->
         <p
           v-if="described"
+          v-bind="contentLanguage"
           class="mt-3 text-lg text-muted-foreground text-pretty"
         >
           {{ page?.description }}
@@ -213,7 +216,7 @@ const aside = computed(
         />
       </div>
 
-      <div class="typeset typeset-docs">
+      <div class="typeset typeset-docs" v-bind="contentLanguage">
         <ContentRenderer v-if="page" :value="page" />
       </div>
 

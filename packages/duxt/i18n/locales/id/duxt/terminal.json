@@ -1,0 +1,11 @@
+{
+  "duxt": {
+    "terminal": {
+      "title": "Terminal",
+      "play": "Putar",
+      "pause": "Jeda",
+      "replay": "Putar ulang",
+      "recording": "Buka rekaman: {title}"
+    }
+  }
+}

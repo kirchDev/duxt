@@ -1,0 +1,18 @@
+{
+  "duxt": {
+    "changelog": {
+      "releases": "Kiadások",
+      "filter": "Szűrés a változás típusa szerint",
+      "latest": "Legújabb",
+      "changes": "Változások",
+      "contributors": "Közreműködők",
+      "last": "Legutóbbi kiadás",
+      "more": "és még {count}",
+      "none": "Nincs a felhasználókat érintő változás",
+      "kind": "Változás típusa",
+      "reset": "Visszaállítás",
+      "history": "Kiadási előzmények",
+      "selected": "Kiválasztott változástípusok"
+    }
+  }
+}

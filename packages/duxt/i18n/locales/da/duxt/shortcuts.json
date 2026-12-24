@@ -1,0 +1,12 @@
+{
+  "duxt": {
+    "shortcuts": {
+      "title": "Tastaturgenveje",
+      "open": "Vis tastaturgenveje",
+      "search": "Søg i dokumentationen",
+      "help": "Vis denne liste",
+      "previous": "Forrige side",
+      "next": "Næste side"
+    }
+  }
+}

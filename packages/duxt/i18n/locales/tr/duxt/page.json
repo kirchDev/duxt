@@ -1,0 +1,57 @@
+{
+  "duxt": {
+    "page": {
+      "edit": "Bu sayfayı düzenle",
+      "compare": "Değişiklikleri karşılaştır",
+      "lastUpdated": "Son güncelleme: {date}",
+      "released": "Yayımlanma tarihi: {date}",
+      "contributors": "Yazanlar",
+      "copyFailed": "Sayfa kopyalanamadı.",
+      "helpful": {
+        "question": "Bu sayfa yararlı oldu mu?",
+        "yes": "Evet",
+        "no": "Hayır",
+        "thanks": "Teşekkürler."
+      },
+      "diagram": {
+        "error": "Diyagram oluşturulamadı. Kaynağı görüntüle",
+        "source": "Diyagram kaynağı",
+        "zoom": "Diyagramı büyüt"
+      },
+      "image": {
+        "close": "Görsel görüntüleyiciyi kapat",
+        "original": "Özgün görseli yeni sekmede aç",
+        "resetZoom": "Yakınlaştırmayı sıfırla",
+        "zoom": "Görseli büyüt",
+        "zoomIn": "Yakınlaştır",
+        "zoomNamed": "Görseli büyüt: {alt}",
+        "zoomOut": "Uzaklaştır"
+      },
+      "tabs": "Seçenekler",
+      "new": "Yeni",
+      "since": "{version} ile yeni",
+      "copy": {
+        "label": "Sayfayı kopyala",
+        "more": "Bu sayfayı kopyalamanın diğer yolları",
+        "view": "Markdown olarak görüntüle",
+        "assistants": "Bu sayfayı yapay zekâya sor",
+        "chatgpt": "ChatGPT’de aç",
+        "claude": "Claude’da aç",
+        "perplexity": "Perplexity’de aç",
+        "prompt": "{url} adresini oku, sana onunla ilgili sorular sorayım."
+      },
+      "view": "Kaynağı görüntüle",
+      "untranslated": {
+        "title": "Bu sayfa henüz dilinizde mevcut değil",
+        "description": "Gösterilen dil: {language}."
+      },
+      "anchor": "Bu bölüme bağlantı",
+      "required": "zorunlu",
+      "video": {
+        "notice": "Video yüklenir yüklenmez {provider}, IP adresiniz gibi sizinle ilgili verileri alır.",
+        "load": "Bu videoyu yükle",
+        "allow": "Her zaman izin ver: {provider}"
+      }
+    }
+  }
+}

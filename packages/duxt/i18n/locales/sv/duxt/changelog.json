@@ -1,0 +1,18 @@
+{
+  "duxt": {
+    "changelog": {
+      "releases": "Versioner",
+      "filter": "Filtrera efter typ av ändring",
+      "latest": "Senaste",
+      "changes": "Ändringar",
+      "contributors": "Bidragsgivare",
+      "last": "Senaste version",
+      "more": "och {count} till",
+      "none": "Inga ändringar som användare märker",
+      "kind": "Typ av ändring",
+      "reset": "Återställ",
+      "history": "Versionshistorik",
+      "selected": "Valda ändringstyper"
+    }
+  }
+}

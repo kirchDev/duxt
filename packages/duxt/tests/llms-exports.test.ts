@@ -1,14 +1,23 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { duxtManifest } from '../build/sections/sections-resolve';
 
 const database = vi.hoisted(() => ({
   pages: {} as Record<
     string,
-    { path: string; title: string; rawbody?: string; search?: boolean }[]
+    {
+      path: string;
+      title: string;
+      description?: string;
+      rawbody?: string;
+      search?: boolean;
+    }[]
   >,
   selections: [] as { name: string; fields: string[] }[]
 }));
-vi.mock('#duxt/redirects', () => ({ default: { sectionTargets: {} } }));
+const redirects = vi.hoisted(() => ({
+  sectionTargets: {} as Record<string, string>
+}));
+vi.mock('#duxt/redirects', () => ({ default: redirects }));
 vi.mock('@nuxt/content/nitro', () => ({
   queryCollection: (_event: unknown, name: string) => {
     let rows = database.pages[name] ?? [];
@@ -37,11 +46,10 @@ let i18n = {
   defaultLocale: 'en-GB'
 };
 let i18nStrategy = 'prefix_except_default';
-const event = {
-  context: {
-    nuxtI18n: { vueI18nOptions: { fallbackLocale: 'en' as string | string[] } }
-  }
-};
+// What the build read, on a site that serves Chinese. A request for an export
+// renders no page, so nothing of i18n's is on the event.
+let fallbackLocale: string | string[] | undefined;
+const event = { context: {} };
 
 beforeEach(() => {
   vi.stubGlobal('defineEventHandler', (handler: unknown) => handler);
@@ -50,7 +58,7 @@ beforeEach(() => {
   }));
   vi.stubGlobal('useRuntimeConfig', () => ({
     public: { i18n },
-    duxt: { i18nStrategy }
+    duxt: { i18nStrategy, fallbackLocale }
   }));
   vi.stubGlobal(
     'getRequestURL',
@@ -60,7 +68,8 @@ beforeEach(() => {
   vi.stubGlobal('getSiteConfig', () => ({}));
   database.pages = {};
   database.selections = [];
-  event.context.nuxtI18n.vueI18nOptions.fallbackLocale = 'en';
+  fallbackLocale = undefined;
+  redirects.sectionTargets = {};
   sources = duxtManifest([{ path: 'docs', locales: ['en', 'de'] }], {
     defaultLocale: 'en'
   });
@@ -267,7 +276,8 @@ it('uses the configured fallback before the original for an incomplete translati
   sources = duxtManifest([{ path: 'docs', locales: ['en', 'de', 'fr'] }], {
     defaultLocale: 'en'
   });
-  event.context.nuxtI18n.vueI18nOptions.fallbackLocale = ['fr'];
+  i18n.locales = ['en-GB', 'de-DE', 'zh-CN'];
+  fallbackLocale = ['fr'];
   database.pages.docs = [
     { path: '/guide', title: 'Guide', rawbody: 'Original' }
   ];
@@ -282,6 +292,54 @@ it('uses the configured fallback before the original for an incomplete translati
     'Source: https://docs.example/de-DE/guide\n\nTexte français'
   );
 });
+
+it.each([
+  ['zh-TW', 'zh'],
+  ['zh-TW', 'zh-CN'],
+  ['zh-CN', 'zh-TW']
+])(
+  'exports nothing written in %2$s under %1$s but the original',
+  async (reader, other) => {
+    const publish = (locales: string[]) => {
+      sources = duxtManifest([{ path: 'docs', locales }], {
+        defaultLocale: locales[0]
+      });
+      database.pages = Object.fromEntries(
+        sources.map(({ collection, locale }) => [
+          collection,
+          [{ path: '/guide', title: `In ${locale}`, rawbody: `Body ${locale}` }]
+        ])
+      );
+    };
+    const exported = async () => {
+      const { index, full } = await exportsText();
+      return {
+        title: new RegExp(
+          `\\[([^\\]]+)\\]\\(https://docs\\.example/${reader}/guide\\.md\\)`
+        ).exec(index)?.[1],
+        body: full
+          .split(`Source: https://docs.example/${reader}/guide\n\n`)[1]
+          ?.split('\n')[0]
+      };
+    };
+    i18n.locales = ['en-GB', 'zh-CN', 'zh-TW'];
+
+    publish(['en-GB', other]);
+    for (const fallback of ['en-GB', other, [other, 'en-GB']]) {
+      fallbackLocale = fallback;
+      expect(await exported()).toEqual({
+        title: 'In en-GB',
+        body: 'Body en-GB'
+      });
+    }
+
+    publish([other]);
+    expect(await exported()).toEqual({
+      title: `In ${other}`,
+      body: `Body ${other}`
+    });
+  }
+);
 
 it('does not emit translations on a single-locale site', async () => {
   i18n.locales = ['en-GB'];
@@ -337,4 +395,48 @@ it('groups llms.txt by edition', async () => {
   expect(php).toBeGreaterThan(go);
   expect(index.slice(go, php)).toContain('/go/install.md');
   expect(index.slice(php)).toContain('/php/install.md');
+});
+
+describe('a site that serves both Chinese scripts', () => {
+  beforeEach(() => {
+    sources = duxtManifest([{ path: 'docs', locales: ['zh-CN', 'zh-TW'] }], {
+      defaultLocale: 'zh-CN'
+    });
+    i18n = { locales: ['zh-CN', 'zh-TW'], defaultLocale: 'zh-CN' };
+    fallbackLocale = 'en-GB';
+  });
+
+  it('hides a page whose translation opted out of search', async () => {
+    database.pages.docs = [
+      { path: '/private', title: 'Urtext', rawbody: 'Urtext body' }
+    ];
+    database.pages.docs_zh_TW = [
+      { path: '/private', title: 'Reader', rawbody: 'Reader', search: false }
+    ];
+    const { index, full } = await exportsText();
+    expect(index).toContain('https://docs.example/private.md');
+    expect(index).not.toContain('/zh-TW/private');
+    expect(full).toContain('Source: https://docs.example/private\n');
+    expect(full).not.toContain('/zh-TW/private');
+  });
+
+  it('gives an original in the other script no more than a link', async () => {
+    database.pages.docs = [
+      {
+        path: '/alone',
+        title: 'Alone',
+        description: 'Urtext description',
+        rawbody: 'Urtext body'
+      }
+    ];
+    const { index, full } = await exportsText();
+    expect(index.split('\n')).toEqual(
+      expect.arrayContaining([
+        '- [Alone](https://docs.example/alone.md): Urtext description',
+        '- [Alone](https://docs.example/zh-TW/alone.md)'
+      ])
+    );
+    // This one hands over the page itself, as its address does.
+    expect(full).toContain('Source: https://docs.example/zh-TW/alone\n');
+  });
 });

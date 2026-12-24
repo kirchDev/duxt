@@ -29,6 +29,8 @@ defineProps<{
   operation?: DuxtOpenApiOperation;
   servers?: DuxtOpenApiServer[];
 }>();
+
+const { content, layout } = useOpenApiDirection();
 </script>
 
 <template>
@@ -36,6 +38,7 @@ defineProps<{
        the two page kinds sit in one section row, and a reader moving between
        them should not feel the column move. -->
   <div
+    v-bind="layout"
     class="grid gap-8 xl:grid-cols-[minmax(0,1fr)_23rem] 2xl:grid-cols-[minmax(0,1fr)_30rem]"
   >
     <div class="min-w-0">
@@ -53,7 +56,7 @@ defineProps<{
         </UiBadge>
       </div>
 
-      <div class="mt-4">
+      <div class="mt-4" v-bind="content">
         <slot />
       </div>
 
@@ -130,7 +133,7 @@ defineProps<{
     <!-- From `xl` only: narrower, the client is the drawer below (#197). -->
     <div
       v-if="operation"
-      class="not-typeset hidden min-w-0 scroll-mt-[var(--duxt-header-offset)] xl:block"
+      class="not-typeset hidden min-w-0 scroll-mt-[calc(var(--duxt-header-offset)-var(--duxt-announcement-height,0px))] xl:block"
     >
       <div
         class="xl:sticky xl:top-[calc(var(--duxt-header-offset)+1rem)] xl:max-h-[calc(100vh-var(--duxt-header-offset)-2.5rem)] xl:overflow-y-auto xl:pe-1"

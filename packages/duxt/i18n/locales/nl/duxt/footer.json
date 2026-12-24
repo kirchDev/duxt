@@ -1,0 +1,13 @@
+{
+  "duxt": {
+    "footer": {
+      "poweredBy": "Mogelijk gemaakt door",
+      "legal": {
+        "imprint": "Juridische kennisgeving",
+        "privacyPolicy": "Privacybeleid",
+        "terms": "Voorwaarden"
+      },
+      "consent": "Cookie-instellingen"
+    }
+  }
+}

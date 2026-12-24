@@ -13,7 +13,7 @@ export interface WikiLinkContext {
   source: DuxtResolvedSource;
   sources: readonly DuxtResolvedSource[];
   locale?: string;
-  fallbackLocale?: string | string[];
+  fallbackLocale?: Parameters<typeof sourcesForRoute>[3];
 }
 
 type WikiLinkScope = {

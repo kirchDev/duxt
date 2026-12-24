@@ -15,7 +15,7 @@ provide(
 // The header the sticky columns hang under, handed down as a variable so the
 // columns here and the contents column `pages/[...slug].vue` draws read one
 // value. One row since the sections moved into the sidebar.
-const headerOffset = '3.75rem';
+const headerOffset = 'calc(3.75rem + var(--duxt-announcement-height, 0px))';
 </script>
 
 <template>

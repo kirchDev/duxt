@@ -1,3 +1,4 @@
+import { load as loadThemes, names } from '#build/duxt-code-themes.mjs';
 import { grammars as generated } from '#build/duxt-grammars.mjs';
 
 /**
@@ -69,13 +70,12 @@ async function load(): Promise<Highlighter> {
     ]);
 
   return createHighlighterCore({
-    themes: [
-      import('shiki/themes/github-light.mjs'),
-      import('shiki/themes/github-dark.mjs')
-    ],
-    // Cast because the generated module is written by `writeGrammars` and
-    // cannot import Shiki's `LanguageRegistration` to type itself with — the
-    // values ARE those modules, which is what the loaders resolve to.
+    // Cast because the generated modules are written by `setupTheme` and
+    // `writeGrammars` and cannot import Shiki's types to describe themselves
+    // with — the values ARE those modules, which is what the loaders resolve to.
+    themes: loadThemes() as Parameters<
+      typeof createHighlighterCore
+    >[0]['themes'],
     langs: Object.values(grammars).map((grammar) => grammar()) as Parameters<
       typeof createHighlighterCore
     >[0]['langs'],
@@ -112,7 +112,7 @@ export async function highlightCode(
 
   return shiki.codeToHtml(code, {
     lang,
-    themes: { light: 'github-light', dark: 'github-dark' },
+    themes: names,
     defaultColor: false
   });
 }

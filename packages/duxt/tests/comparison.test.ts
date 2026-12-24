@@ -13,7 +13,11 @@ import {
   duxtComparisonTable
 } from '../app/utils/comparison';
 import { comparisonTables } from '../build/content/comparison-markdown';
-import { comparisonWords } from '../build/content/comparison-words';
+import { interfaceLocales } from '../build/config/interface-locales';
+import {
+  comparisonMessages,
+  comparisonWords
+} from '../build/content/comparison-words';
 import { duxtSearchSections } from '../build/search/search-records';
 
 type Node = [string, Record<string, unknown>, ...(Node | string)[]];
@@ -145,7 +149,26 @@ describe('the Markdown export', () => {
       '| Offline | Ja | Teilweise (nur so) |'
     );
     // A language the layer has no words for.
-    expect(comparisonWords('ja-JP')).toEqual(comparisonWords('en'));
+    expect(comparisonWords('is-IS')).toEqual(comparisonWords('en'));
+  });
+
+  it('knows the words of every language the layer ships', () => {
+    const whole = interfaceLocales.filter(({ tags }) => tags.length === 1);
+    expect(Object.keys(comparisonMessages).sort()).toEqual(
+      whole.map(({ tags }) => tags[0]!).sort()
+    );
+    expect(comparisonWords('ja-JP').yes).toBe('はい');
+    expect(comparisonWords('de-CH')).toEqual(comparisonWords('de-DE'));
+  });
+
+  it('keeps the two Chinese scripts apart', () => {
+    for (const code of ['zh', 'zh-CN', 'zh-Hans', 'zh-SG'])
+      expect(comparisonWords(code), code).toEqual(comparisonWords('zh-CN'));
+    for (const code of ['zh-TW', 'zh-HK', 'zh-MO', 'zh-Hant'])
+      expect(comparisonWords(code), code).toEqual(comparisonWords('zh-TW'));
+    expect(comparisonMessages['zh-CN']!.duxt.page.comparison.explain).not.toBe(
+      comparisonMessages['zh-TW']!.duxt.page.comparison.explain
+    );
   });
 
   it.each([
@@ -154,7 +177,8 @@ describe('the Markdown export', () => {
     ['es', 'Desconocido'],
     ['fr', 'Inconnu'],
     ['pt-BR', 'Desconhecido'],
-    ['ja-JP', 'Unknown']
+    ['ja-JP', '不明'],
+    ['is-IS', 'Unknown']
   ])('exports an explicit unknown answer in %s', (locale, word) => {
     expect(
       comparisonTables(
@@ -211,7 +235,7 @@ it('puts the words and separate cells into the search records', async () => {
   expect(content('pt-BR')).toContain(
     'Offline Desconhecido Desconhecido No public data'
   );
-  expect(content('ja-JP')).toBe(content('en'));
+  expect(content('is-IS')).toBe(content('en'));
 });
 
 describe('the table read off the slot', () => {

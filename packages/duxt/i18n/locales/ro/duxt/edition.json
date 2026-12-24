@@ -1,0 +1,11 @@
+{
+  "duxt": {
+    "edition": {
+      "label": "Ediție",
+      "fallback": "Nu are corespondent aici – deschide cea mai apropiată pagină",
+      "fallbackSummary": "Această pagină lipsește din: {editions}. În locul ei se deschide cea mai apropiată pagină.",
+      "missing": "{page} nu există în ediția {edition}. Aceasta este cea mai apropiată pagină.",
+      "back": "Înapoi la {page} în {edition}"
+    }
+  }
+}

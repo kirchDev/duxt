@@ -1,0 +1,15 @@
+{
+  "duxt": {
+    "search": {
+      "label": "Søk",
+      "placeholder": "Søk i dokumentasjonen…",
+      "recent": "Nylig vist",
+      "sections": "Seksjoner",
+      "empty": "Fant ingenting for «{query}».",
+      "approximate": "Ingen nøyaktige treff for «{query}» – viser de nærmeste.",
+      "allEditions": "Alle utgaver",
+      "elsewhere": "Det er også treff i andre utgaver: {editions}.",
+      "showAll": "Søk i alle utgaver"
+    }
+  }
+}

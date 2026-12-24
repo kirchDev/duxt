@@ -1,4 +1,5 @@
 import type { DeepReadonly } from 'vue';
+import type { DuxtTheme } from '../lib/theme-presets';
 import type { MermaidOptions } from '../utils/mermaid-svg';
 
 declare global {
@@ -609,11 +610,11 @@ declare global {
    * Where an announcement is drawn.
    *
    * Three, because they answer three different questions about how loud a
-   * notice is. `above-header` sits at the browser edge over everything, which
-   * is what a release or an outage wants; `below-header` keeps the navbar at
-   * the top of the window and puts the notice over the sidebars and the page;
-   * `above-content` is quietest — it sits in the document column with the
-   * version and translation banners, and scrolls with the page.
+   * notice is. `above-header` stays pinned at the browser edge over
+   * everything, which is what a release or an outage wants; `below-header`
+   * scrolls away under the navbar and puts the notice over the sidebars and
+   * the page; `above-content` is quietest — it sits in the document column
+   * with the version and translation banners, and scrolls with the page.
    */
   type DuxtAnnouncementPlacement =
     | 'above-header'
@@ -1240,6 +1241,12 @@ declare global {
 
   interface DuxtConfig {
     title: DuxtText;
+    /**
+     * Presets for the look: base colour, accent, corner radius, fonts and code
+     * colours. Read when the site is built or the dev server starts. A CSS
+     * token the site writes itself wins over a preset.
+     */
+    theme?: DuxtTheme;
     /** Opt into a docs root or a standalone landing deployment. */
     deployment?: 'docs' | 'landing';
     /** Base path of the runtime health endpoints. Defaults to /health. */
@@ -1271,7 +1278,11 @@ declare global {
       theme?: 'dark' | 'light';
     };
     /**
-     * Which of the layer's locales this site serves. Omitted means all of them.
+     * Which of the layer's 40 locales this site serves, and no others.
+     *
+     * Omitted or empty, the site serves the seven it always did (`en-GB`,
+     * `en-US`, `de-DE`, `es-ES`, `fr-FR`, `pt-PT`, `pt-BR`) and whatever it
+     * declares in `i18n.locales` itself. The rest is opt-in.
      *
      * Read at BUILD time — locales decide routes and hreflang, not just what a
      * component draws — so a change here needs a rebuild, unlike the rest of

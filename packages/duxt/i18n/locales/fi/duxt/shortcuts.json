@@ -1,0 +1,12 @@
+{
+  "duxt": {
+    "shortcuts": {
+      "title": "Pikanäppäimet",
+      "open": "Näytä pikanäppäimet",
+      "search": "Hae dokumentaatiosta",
+      "help": "Näytä tämä luettelo",
+      "previous": "Edellinen sivu",
+      "next": "Seuraava sivu"
+    }
+  }
+}

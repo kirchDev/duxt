@@ -1,0 +1,17 @@
+{
+  "duxt": {
+    "ui": {
+      "close": "Luk",
+      "more": "Mere",
+      "sidebar": {
+        "title": "Sidepanel",
+        "description": "Viser sidepanelet på små skærme.",
+        "toggle": "Vis eller skjul sidepanelet"
+      },
+      "commands": {
+        "title": "Kommandopalet",
+        "description": "Søg efter en kommando, der skal køres."
+      }
+    }
+  }
+}

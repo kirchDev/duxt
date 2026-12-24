@@ -1,0 +1,32 @@
+{
+  "duxt": {
+    "gallery": {
+      "title": "Showcase",
+      "hero": "vermeldingen",
+      "singularHero": "vermelding",
+      "fewHero": "vermeldingen",
+      "heroForms": "vermeldingen / vermelding / vermeldingen",
+      "search": "Vermeldingen zoeken",
+      "sort": "Vermeldingen sorteren",
+      "ascending": "Oplopend",
+      "descending": "Aflopend",
+      "official": "Officieel",
+      "community": "Community",
+      "filters": "Vermeldingen filteren",
+      "multi": "Houd Ctrl of ⌘ ingedrukt om meerdere filters te kiezen.",
+      "clear": "Alles wissen",
+      "empty": "Geen vermeldingen voldoen aan deze filters.",
+      "noEntries": "Er zijn nog geen vermeldingen.",
+      "submit": "Vermelding insturen",
+      "ask": "Ontbreekt er een vermelding?",
+      "bandHint": "Stel een vermelding voor het overzicht voor.",
+      "bandAction": "Vermelding insturen",
+      "none": "Geen vermeldingen gevonden",
+      "guide": "Stel een vermelding voor het overzicht voor.",
+      "add": "Vermelding insturen",
+      "sortAdded": "Datum toegevoegd",
+      "sortName": "Naam",
+      "website": "Website"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "duxt": {
+    "search": {
+      "label": "Tìm kiếm",
+      "placeholder": "Tìm trong tài liệu…",
+      "recent": "Đã xem gần đây",
+      "sections": "Mục",
+      "empty": "Không tìm thấy kết quả nào cho “{query}”.",
+      "approximate": "Không có kết quả khớp chính xác với “{query}” – đang hiển thị kết quả gần nhất.",
+      "allEditions": "Tất cả ấn bản",
+      "elsewhere": "Các ấn bản khác cũng có kết quả: {editions}.",
+      "showAll": "Tìm trong tất cả ấn bản"
+    }
+  }
+}

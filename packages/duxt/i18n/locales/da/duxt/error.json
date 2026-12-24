@@ -1,0 +1,11 @@
+{
+  "duxt": {
+    "error": {
+      "title": "Noget gik galt",
+      "notFound": "Siden blev ikke fundet",
+      "elsewhere": "Den findes i:",
+      "back": "Tilbage til dokumentationen",
+      "nearest": "Mente du en af disse?"
+    }
+  }
+}

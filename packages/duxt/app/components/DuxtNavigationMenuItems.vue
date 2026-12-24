@@ -17,13 +17,16 @@ function current(to?: string) {
 <template>
   <template v-for="item in items" :key="item.to ?? asText(item.label)">
     <UiDropdownMenuSub v-if="item.children?.length">
+      <!-- The gap of `DuxtNavigationMenuEntry`, so every row's label starts on
+           one line. -->
       <UiDropdownMenuSubTrigger
+        class="gap-2.5"
         :class="
           menuOwns(item, path) ? 'font-medium text-foreground' : undefined
         "
       >
         <Icon v-if="item.icon" :name="item.icon" class="size-4 shrink-0" />
-        <span class="min-w-0 truncate">{{ item.label }}</span>
+        <span class="min-w-0 truncate"><DuxtBidi :text="item.label" /></span>
       </UiDropdownMenuSubTrigger>
       <!-- Portalled because the menu it opens from scrolls, and a scroller
            clips whatever sticks out of it sideways. -->

@@ -1,0 +1,15 @@
+{
+  "duxt": {
+    "search": {
+      "label": "Caută",
+      "placeholder": "Caută în documentație…",
+      "recent": "Vizualizate recent",
+      "sections": "Secțiuni",
+      "empty": "Nu s-a găsit nimic pentru „{query}”.",
+      "approximate": "Nicio potrivire exactă pentru „{query}” – sunt afișate cele mai apropiate.",
+      "allEditions": "Toate edițiile",
+      "elsewhere": "Există rezultate și în alte ediții: {editions}.",
+      "showAll": "Caută în toate edițiile"
+    }
+  }
+}

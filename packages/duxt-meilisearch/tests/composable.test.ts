@@ -1,7 +1,20 @@
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
 import { useMeilisearchSearch } from '../app/composables/useMeilisearchSearch';
 
+/** Replaces the site below, where a test needs another one. */
+const site = vi.hoisted(() => ({
+  sources: undefined as object[] | undefined,
+  locale: 'de',
+  fallback: ['es', 'fr']
+}));
+afterEach(() =>
+  Object.assign(site, {
+    sources: undefined,
+    locale: 'de',
+    fallback: ['es', 'fr']
+  })
+);
 const edition = { prefix: '/v1', version: 'v1', isDefault: false };
 vi.mock('#imports', () => ({
   useDuxtPath: () => ({ value: '/' }),
@@ -17,7 +30,7 @@ vi.mock('#imports', () => ({
   }),
   useDuxtConfig: () => ({
     title: 'Docs',
-    resolvedSources: [
+    resolvedSources: site.sources ?? [
       {
         ...edition,
         collection: 'english',
@@ -55,22 +68,26 @@ vi.mock('#imports', () => ({
     })
   }),
   useI18n: () => ({
-    locale: ref('de'),
-    fallbackLocale: ref(['es', 'fr']),
-    locales: ref(['de-DE', 'es-ES', 'fr-FR'])
+    locale: ref(site.locale),
+    fallbackLocale: ref(site.fallback),
+    locales: ref(['de-DE', 'es-ES', 'fr-FR', 'en-GB'])
   }),
   queryCollection: (collection: string) => ({
     select: () => ({
       all: async () =>
-        collection === 'german'
-          ? [{ path: '/v1/shared' }]
-          : collection === 'spanish'
-            ? [{ path: '/v1/shared' }, { path: '/v1/spanish-only' }]
-            : [
-                { path: '/v1/shared' },
-                { path: '/v1/spanish-only' },
-                { path: '/v1/only-original' }
-              ]
+        collection === 'docs'
+          ? [{ path: '/alone', title: 'Title of /alone' }]
+          : collection === 'docs_en_GB'
+            ? []
+            : collection === 'german'
+              ? [{ path: '/v1/shared' }]
+              : collection === 'spanish'
+                ? [{ path: '/v1/shared' }, { path: '/v1/spanish-only' }]
+                : [
+                    { path: '/v1/shared' },
+                    { path: '/v1/spanish-only' },
+                    { path: '/v1/only-original' }
+                  ]
     })
   })
 }));
@@ -138,8 +155,8 @@ it('excludes covered pages separately for every fallback language in the selecte
     await useMeilisearchSearch().search('only-original-text');
     expect(filter).toBe(
       '(source = "/" AND locale = "de" AND version = "v1") OR ' +
-        '(source = "/" AND locale = "es" AND version = "v1" AND page NOT IN ["/v1/shared","/de-DE/v1/shared","/es-ES/v1/shared","/fr-FR/v1/shared"]) OR ' +
-        '(source = "/" AND locale = "fr" AND version = "v1" AND page NOT IN ["/v1/shared","/de-DE/v1/shared","/es-ES/v1/shared","/fr-FR/v1/shared","/v1/spanish-only","/de-DE/v1/spanish-only","/es-ES/v1/spanish-only","/fr-FR/v1/spanish-only"])'
+        '(source = "/" AND locale = "es" AND version = "v1" AND page NOT IN ["/v1/shared","/de-DE/v1/shared","/es-ES/v1/shared","/fr-FR/v1/shared","/en-GB/v1/shared"]) OR ' +
+        '(source = "/" AND locale = "fr" AND version = "v1" AND page NOT IN ["/v1/shared","/de-DE/v1/shared","/es-ES/v1/shared","/fr-FR/v1/shared","/en-GB/v1/shared","/v1/spanish-only","/de-DE/v1/spanish-only","/es-ES/v1/spanish-only","/fr-FR/v1/spanish-only","/en-GB/v1/spanish-only"])'
     );
   } finally {
     vi.unstubAllGlobals();
@@ -213,6 +230,61 @@ it.each([
       const result = await useMeilisearchSearch().search('needle', 1);
       expect(result.hits.map((hit) => hit.id)).toEqual([
         `${prefix}/v1/only-original#answer`
+      ]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  }
+);
+
+it.each([
+  ['zh-CN', 'zh-TW'],
+  ['zh-TW', 'zh-CN']
+])(
+  'gives a page only %s has as one link to a %s reader',
+  async (original, reader) => {
+    site.sources = [original, 'en-GB'].map((locale, index) => ({
+      collection: index ? 'docs_en_GB' : 'docs',
+      prefix: '',
+      locale,
+      isDefault: true,
+      isDefaultLocale: !index
+    }));
+    site.locale = reader;
+    site.fallback = ['en-GB'];
+    vi.stubGlobal('fetch', async () =>
+      Response.json({
+        hits: [
+          ['/alone#urtext', 'Urtext heading', original],
+          ['/alone', 'Alone', original],
+          ['/en-GB/guide#intro', 'Intro', 'en-GB']
+        ].map(([url, title, locale]) => ({
+          id: url,
+          url,
+          title,
+          content: 'Urtext body',
+          source: '/',
+          locale
+        }))
+      })
+    );
+    try {
+      const result = await useMeilisearchSearch().search('Urtext');
+      expect(result.hits).toEqual([
+        {
+          id: '/alone',
+          title: 'Title of /alone',
+          titles: [],
+          content: '',
+          level: 1
+        },
+        {
+          id: '/en-GB/guide#intro',
+          title: 'Intro',
+          titles: [],
+          content: 'Urtext body',
+          level: 2
+        }
       ]);
     } finally {
       vi.unstubAllGlobals();

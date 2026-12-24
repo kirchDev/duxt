@@ -20,7 +20,7 @@ const badge = computed(() =>
 
 <template>
   <section
-    class="relative isolate overflow-hidden lg:grid lg:min-h-[calc(66svh-3.5rem-1px-var(--duxt-landing-gap))] lg:items-end lg:[--duxt-hero-gap:clamp(1.25rem,calc(5svh-1.6rem),2.5rem)]"
+    class="relative isolate overflow-hidden lg:grid lg:min-h-[calc(66svh-3.5rem-1px-var(--duxt-announcement-height)-var(--duxt-landing-gap))] lg:items-end lg:[--duxt-hero-gap:clamp(1.25rem,calc(5svh-1.6rem),2.5rem)]"
   >
     <div aria-hidden="true" class="pointer-events-none absolute inset-0 -z-10">
       <div
@@ -53,26 +53,26 @@ const badge = computed(() =>
           :rel="badge.external ? 'noopener' : undefined"
         >
           <Icon v-if="badge.icon" :name="badge.icon" class="size-3" />
-          {{ badge.label }}
+          <DuxtBidi :text="badge.label" />
         </NuxtLink>
 
         <template v-else>
           <Icon v-if="badge.icon" :name="badge.icon" class="size-3" />
-          {{ badge.label }}
+          <DuxtBidi :text="badge.label" />
         </template>
       </UiBadge>
 
       <h1
         class="text-4xl font-semibold tracking-tight text-balance sm:text-6xl lg:text-[clamp(3.75rem,6svh,4.5rem)]"
       >
-        {{ headline }}
+        <DuxtBidi :text="headline" />
       </h1>
 
       <p
         v-if="description"
         class="mx-auto mt-4 max-w-2xl text-base text-muted-foreground text-pretty sm:text-xl lg:mt-(--duxt-hero-gap)"
       >
-        {{ description }}
+        <DuxtBidi :text="description" />
       </p>
 
       <slot name="actions">

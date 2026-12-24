@@ -1,0 +1,22 @@
+{
+  "duxt": {
+    "defaults": {
+      "title": "文档",
+      "navigation": {
+        "docs": "文档"
+      },
+      "landing": {
+        "actions": {
+          "docs": "阅读文档"
+        },
+        "preview": "文档实时预览",
+        "previewOpen": "打开",
+        "featuresTitle": "功能",
+        "demoTitle": "在线演示"
+      },
+      "aside": {
+        "title": "社区"
+      }
+    }
+  }
+}

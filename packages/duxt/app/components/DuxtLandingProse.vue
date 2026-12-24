@@ -50,14 +50,14 @@ const actionLink = computed(() => {
       :id="headingId"
       class="text-2xl font-semibold tracking-tight text-balance sm:text-3xl"
     >
-      {{ prose.title }}
+      <DuxtBidi :text="prose.title" />
     </component>
 
     <p
       v-if="prose.description"
       class="mt-4 text-base text-muted-foreground text-pretty"
     >
-      {{ prose.description }}
+      <DuxtBidi :text="prose.description" />
     </p>
 
     <ul v-if="prose.bullets?.length" class="mt-6 space-y-3">
@@ -70,7 +70,7 @@ const actionLink = computed(() => {
           :name="bullet.icon ?? 'lucide:check'"
           class="mt-0.5 size-4 shrink-0 text-primary"
         />
-        <span class="text-pretty">{{ bullet.label }}</span>
+        <span class="text-pretty"><DuxtBidi :text="bullet.label" /></span>
       </li>
     </ul>
 
@@ -85,7 +85,7 @@ const actionLink = computed(() => {
         :target="prose.action.external ? '_blank' : undefined"
         :rel="prose.action.external ? 'noopener' : undefined"
       >
-        {{ prose.action.label }}
+        <DuxtBidi :text="prose.action.label" />
         <Icon
           :name="
             prose.action.external

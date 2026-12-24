@@ -5,7 +5,7 @@ import {
   sourcesForRoute,
   type DuxtResolvedSource
 } from '../../build/sources/sources-resolve';
-import type { DuxtLocaleSetup } from './mcp-docs';
+import { duxtRetiredPath, type DuxtLocaleSetup } from './mcp-docs';
 import { isNavigationMeta } from '../../build/content/navigation-meta';
 
 /** Request-bound lookup shared by HTTP Markdown and MCP, including provenance. */
@@ -18,6 +18,7 @@ export async function duxtDocPage(
   const { locale, path: wanted } = splitLocalePath(path, setup.codes);
   // A folder's `.navigation.yml` is a row, not a page (#223).
   if (isNavigationMeta(wanted)) return undefined;
+  if (duxtRetiredPath(wanted, locale, setup)) return undefined;
   for (const source of sourcesForRoute(
     wanted,
     locale ?? setup.defaultLocale,

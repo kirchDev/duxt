@@ -1,16 +1,29 @@
+import { otherChineseScript, type DuxtFallbackLocale } from './locale-script';
 import {
   isInsidePrefix,
   sourcesForRoute,
   type DuxtResolvedSource
 } from '../../build/sources/sources-resolve';
 
+/** A source as a search meets it. */
+export type DuxtSearchSource = DuxtResolvedSource & {
+  /**
+   * The original in the Chinese script the reader does not read. What it finds
+   * is given as one link per page, under the page's own title: a heading, an
+   * excerpt or an anchor would be text in that script. The provider layers read
+   * this too, so none of them needs the rule itself.
+   */
+  linkOnly?: true;
+};
+
 /** Select the editions participating in site-wide search. */
 export function searchSources(
   sources: DuxtResolvedSource[],
   current: DuxtResolvedSource | undefined,
   locale?: string,
-  fallbackLocale?: string | string[]
-): DuxtResolvedSource[] {
+  fallbackLocale?: DuxtFallbackLocale
+): DuxtSearchSource[] {
+  const reader = locale ?? current?.locale;
   // In the edition being read, a per-version artefact follows the version
   // being read (#198): reading Go v1 docs searches Go's v1 API, not its
   // default. Without editions the other artefacts keep their default.
@@ -43,10 +56,15 @@ export function searchSources(
     .flatMap((edition) =>
       sourcesForRoute(
         edition.prefix,
-        locale ?? current?.locale,
+        reader,
         sources.filter((entry) => entry.prefix === edition.prefix),
         fallbackLocale
       )
+    )
+    .map((entry) =>
+      reader && entry.locale && otherChineseScript(entry.locale, reader)
+        ? { ...entry, linkOnly: true }
+        : entry
     );
 }
 

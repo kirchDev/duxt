@@ -87,3 +87,21 @@ export function useDuxtLink() {
     return target + suffix;
   };
 }
+
+/** The Markdown address of a documentation path, as the reader sees the page. */
+export function useDuxtMarkdownLink() {
+  const localeLink = useDuxtLink();
+  const { locale, locales } = useI18n();
+  // What the server takes an address without a language for.
+  const { defaultLocale } = useRuntimeConfig().public.i18n;
+
+  return (path: string) =>
+    duxtMarkdownPath(
+      duxtReaderPath(
+        localeLink(path) ?? path,
+        locale.value,
+        defaultLocale,
+        localeCodesOf(locales.value)
+      )
+    );
+}

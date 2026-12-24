@@ -1,0 +1,32 @@
+{
+  "duxt": {
+    "gallery": {
+      "title": "Galerie",
+      "hero": "položek",
+      "singularHero": "položka",
+      "fewHero": "položky",
+      "heroForms": "položek / položka / položky",
+      "search": "Hledat položky",
+      "sort": "Seřadit položky",
+      "ascending": "Vzestupně",
+      "descending": "Sestupně",
+      "official": "Oficiální",
+      "community": "Komunita",
+      "filters": "Filtrovat položky",
+      "multi": "Podržte Ctrl nebo ⌘ a vyberte více filtrů.",
+      "clear": "Vymazat vše",
+      "empty": "Těmto filtrům neodpovídá žádná položka.",
+      "noEntries": "Zatím tu nejsou žádné položky.",
+      "submit": "Přidat položku",
+      "ask": "Chybí nějaká položka?",
+      "bandHint": "Navrhněte položku do adresáře.",
+      "bandAction": "Přidat položku",
+      "none": "Nenalezeny žádné položky",
+      "guide": "Navrhněte položku do adresáře.",
+      "add": "Přidat položku",
+      "sortAdded": "Datum přidání",
+      "sortName": "Název",
+      "website": "Web"
+    }
+  }
+}

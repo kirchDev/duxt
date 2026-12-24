@@ -38,13 +38,13 @@ const entries = computed(() =>
         :id="headingId"
         class="text-2xl font-semibold tracking-tight text-balance sm:text-3xl"
       >
-        {{ heading.title }}
+        <DuxtBidi :text="heading.title" />
       </h2>
       <p
         v-if="heading.description"
         class="mx-auto mt-4 max-w-2xl text-base text-muted-foreground text-pretty"
       >
-        {{ heading.description }}
+        <DuxtBidi :text="heading.description" />
       </p>
       <UiTabsList
         loop
@@ -61,7 +61,7 @@ const entries = computed(() =>
             size="lg"
             class="max-w-full justify-center whitespace-normal [overflow-wrap:anywhere] data-[state=active]:bg-muted"
           >
-            {{ label }}
+            <DuxtBidi :text="label" />
           </UiTabsTrigger>
         </template>
       </UiTabsList>

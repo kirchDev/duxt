@@ -40,7 +40,7 @@ const heading = computed(
   <div
     v-if="flat.length"
     data-duxt-context-bar
-    class="sticky top-[calc(3.5rem+1px)] z-40 -mx-4 -mt-8 mb-6 border-b bg-background/95 backdrop-blur-md lg:top-[calc(var(--duxt-header-offset)-0.25rem+1px)] lg:z-30 xl:hidden"
+    class="sticky top-[calc(3.5rem+1px+var(--duxt-announcement-height))] z-40 -mx-4 -mt-8 mb-6 border-b bg-background/95 backdrop-blur-md lg:top-[calc(var(--duxt-header-offset)-0.25rem+1px)] lg:z-30 xl:hidden"
   >
     <UiDropdownMenu>
       <UiDropdownMenuTrigger as-child>
@@ -59,13 +59,13 @@ const heading = computed(
           </span>
           <Icon
             name="lucide:chevron-right"
-            class="size-3.5 shrink-0 text-muted-foreground/70"
+            class="size-3.5 shrink-0 text-muted-foreground/70 rtl:-scale-x-100"
           />
           <span
             data-duxt-context-heading
             class="min-w-0 font-medium [overflow-wrap:anywhere]"
-            >{{ heading?.text }}</span
-          >
+            ><DuxtBidi :text="heading?.text"
+          /></span>
           <Icon
             name="lucide:chevron-down"
             class="ms-auto size-4 shrink-0 text-muted-foreground"
@@ -90,8 +90,8 @@ const heading = computed(
             :aria-current="link.id === heading?.id ? 'location' : undefined"
             class="[overflow-wrap:anywhere] aria-[current]:bg-accent aria-[current]:font-medium"
             :style="{ paddingInlineStart: `${0.5 + depth * 0.75}rem` }"
-            >{{ link.text }}</a
-          >
+            ><DuxtBidi :text="link.text"
+          /></a>
         </UiDropdownMenuItem>
       </UiDropdownMenuContent>
     </UiDropdownMenu>

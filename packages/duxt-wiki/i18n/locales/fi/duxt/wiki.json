@@ -1,0 +1,21 @@
+{
+  "duxt": {
+    "wiki": {
+      "categories": "Luokat",
+      "backlinks": "Linkit tälle sivulle",
+      "backlinksMore": "vielä {count}",
+      "back": "Takaisin wikiin",
+      "wantedTitle": "Toivotut sivut",
+      "wantedIntro": "Sivut, joihin on linkkejä mutta joita ei vielä ole.",
+      "missing": "Tätä sivua ei vielä ole.",
+      "exists": "Tämä sivu on nyt olemassa.",
+      "open": "Avaa sivu",
+      "create": "Luo tämä sivu: {forge}",
+      "linkingHere": "Tänne linkittävät sivut",
+      "allWanted": "Kaikki toivotut sivut",
+      "noWanted": "Yhtään sivua ei puutu.",
+      "linkers": "Linkkejä: {count}",
+      "noMatches": "Ei vastaavia sivuja."
+    }
+  }
+}

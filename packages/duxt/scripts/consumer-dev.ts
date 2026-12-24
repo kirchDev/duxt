@@ -10,6 +10,7 @@ import {
   type Page
 } from '../../../apps/www/scripts/browser.ts';
 import type { ConsumerSite } from './consumer-site.ts';
+import { checkConsumerTheme, CONSUMER_CSS } from './consumer-theme.ts';
 
 async function checkShowcase(page: Page) {
   const sections = page.getByRole('region', { name: / showcase$/ });
@@ -96,6 +97,7 @@ export async function checkConsumerDev({ site, layer }: ConsumerSite) {
     config,
     `export default defineNuxtConfig({
       ${extendsLayer},
+      css: ['${CONSUMER_CSS}'],
       appConfig: { duxt: { landing: { preview: { live: false }, features: [{ title: 'Example feature' }] } } },
       vite: { optimizeDeps: { include: ['@duxt/components/ui/sidebar'] } }
     });\n`
@@ -181,6 +183,7 @@ export async function checkConsumerDev({ site, layer }: ConsumerSite) {
       assert.equal(errors.size, 0, [...errors].join('\n'));
       await page.keyboard.press('Escape');
       await checkShowcase(page);
+      await checkConsumerTheme(browser, origin);
     } finally {
       await browser.close();
     }

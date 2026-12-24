@@ -59,8 +59,8 @@ export function useDuxtSectionRow() {
 
   /**
    * How far down the page the header reaches — the navbar, plus the section row
-   * where there is one — as a length the layouts hand down in
-   * `--duxt-header-offset`.
+   * where there is one, and the notice pinned above both — as a length the
+   * layouts hand down in `--duxt-header-offset`.
    *
    * NAMED FOR WHAT IT MEASURES, not for an umbrella word. What the layer draws
    * around a page is named as the specific thing — the header, the navigation,
@@ -73,7 +73,10 @@ export function useDuxtSectionRow() {
    * three layouts and in the page's own contents column, and four copies of a
    * pair of arbitrary values is four places to forget one.
    */
-  const headerOffset = computed(() => (visible.value ? '6.5rem' : '3.75rem'));
+  const headerOffset = computed(
+    () =>
+      `calc(${visible.value ? '6.5rem' : '3.75rem'} + var(--duxt-announcement-height, 0px))`
+  );
 
   return { sections, logs, lookup, visible, headerOffset };
 }

@@ -1,0 +1,10 @@
+{
+  "duxt": {
+    "page": {
+      "video": {
+        "notice": "{provider} recibe datos sobre ti, como tu dirección IP, en cuanto se carga el video.",
+        "load": "Cargar este video"
+      }
+    }
+  }
+}

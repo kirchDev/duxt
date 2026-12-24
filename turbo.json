@@ -64,6 +64,9 @@
     "check:split-redirects": {
       "cache": false
     },
+    "check:locales": {
+      "cache": false
+    },
     "check:skill": {
       "cache": false
     },

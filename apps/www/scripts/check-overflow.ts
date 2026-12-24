@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 import { TERMINAL_LANDING, TERMINAL_ROUTE } from './terminal-fixture.ts';
 import { COMPARISON_ROUTE } from './comparison-fixture.ts';
-import { assertDemoSidebarAlignment } from './demo-sidebar.ts';
+import {
+  assertDemoDocsHead,
+  assertDemoSidebarAlignment
+} from './demo-sidebar.ts';
 import { checkWikiFixtures, WIKI_ROUTES } from './wiki-fixture.ts';
 import { checkInfoboxFixtures, INFOBOX_ROUTES } from './infobox-fixture.ts';
 import {
@@ -114,6 +117,14 @@ const ROUTES: { path: string; why: string; demo?: boolean }[] = [
   {
     path: '/getting-started/installation',
     why: "#91's own page: a written page whose title is one unbreakable word"
+  },
+  {
+    path: '/create',
+    why: 'the theme controls, a scaled frame and a command wider than a phone'
+  },
+  {
+    path: '/de-DE/create',
+    why: 'the same page with longer words'
   },
   {
     path: '/checkout/sources/sources',
@@ -379,11 +390,15 @@ async function pass(
       // Exercise both the desktop outline button and the wide contents column.
       for (const sidebarWidth of [1152, width]) {
         await page.setViewportSize({ width: sidebarWidth, height: 900 });
-        await assertDemoSidebarAlignment(
-          page,
-          `http://localhost:${demoPort}`,
-          container.name === 'centred' ? '90rem' : 'none'
-        ).catch((error) => failures.push(String(error)));
+        for (const assertSidebar of [
+          assertDemoSidebarAlignment,
+          assertDemoDocsHead
+        ])
+          await assertSidebar(
+            page,
+            `http://localhost:${demoPort}`,
+            container.name === 'centred' ? '90rem' : 'none'
+          ).catch((error) => failures.push(String(error)));
       }
     }
     if (width === 320 && container.name === 'wide') {

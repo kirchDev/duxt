@@ -1,0 +1,57 @@
+{
+  "duxt": {
+    "page": {
+      "edit": "編輯此頁",
+      "compare": "比較變更",
+      "lastUpdated": "最後更新於 {date}",
+      "released": "發布於 {date}",
+      "contributors": "作者",
+      "copyFailed": "無法複製此頁。",
+      "helpful": {
+        "question": "此頁對您有幫助嗎？",
+        "yes": "是",
+        "no": "否",
+        "thanks": "謝謝。"
+      },
+      "diagram": {
+        "error": "無法呈現圖表。檢視原始碼",
+        "source": "圖表原始碼",
+        "zoom": "放大圖表"
+      },
+      "image": {
+        "close": "關閉圖片檢視器",
+        "original": "在新分頁中開啟原圖",
+        "resetZoom": "重設縮放",
+        "zoom": "放大圖片",
+        "zoomIn": "放大",
+        "zoomNamed": "放大圖片：{alt}",
+        "zoomOut": "縮小"
+      },
+      "tabs": "選項",
+      "new": "新增",
+      "since": "{version} 新增",
+      "copy": {
+        "label": "複製此頁",
+        "more": "複製此頁的更多方式",
+        "view": "以 Markdown 檢視",
+        "assistants": "向 AI 詢問此頁內容",
+        "chatgpt": "在 ChatGPT 中開啟",
+        "claude": "在 Claude 中開啟",
+        "perplexity": "在 Perplexity 中開啟",
+        "prompt": "請閱讀 {url}，我要針對內容向你提問。"
+      },
+      "view": "檢視原始碼",
+      "untranslated": {
+        "title": "此頁尚未提供您所用語言的版本",
+        "description": "目前顯示語言：{language}。"
+      },
+      "anchor": "連結至此章節",
+      "required": "必填",
+      "video": {
+        "notice": "影片一載入，{provider} 就會收到有關您的資料，例如您的 IP 位址。",
+        "load": "載入此影片",
+        "allow": "一律允許 {provider}"
+      }
+    }
+  }
+}

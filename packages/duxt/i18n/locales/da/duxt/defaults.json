@@ -1,0 +1,22 @@
+{
+  "duxt": {
+    "defaults": {
+      "title": "Dokumentation",
+      "navigation": {
+        "docs": "Dokumentation"
+      },
+      "landing": {
+        "actions": {
+          "docs": "Læs dokumentationen"
+        },
+        "preview": "Direkte forhåndsvisning af dokumentationen",
+        "previewOpen": "Åbn",
+        "featuresTitle": "Funktioner",
+        "demoTitle": "Livedemo"
+      },
+      "aside": {
+        "title": "Fællesskab"
+      }
+    }
+  }
+}

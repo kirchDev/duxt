@@ -1,0 +1,57 @@
+{
+  "duxt": {
+    "page": {
+      "edit": "Upravit tuto stránku",
+      "compare": "Porovnat změny",
+      "lastUpdated": "Naposledy aktualizováno {date}",
+      "released": "Vydáno {date}",
+      "contributors": "Autoři",
+      "copyFailed": "Stránku se nepodařilo zkopírovat.",
+      "helpful": {
+        "question": "Byla tato stránka užitečná?",
+        "yes": "Ano",
+        "no": "Ne",
+        "thanks": "Děkujeme."
+      },
+      "diagram": {
+        "error": "Diagram se nepodařilo vykreslit. Zobrazit zdroj",
+        "source": "Zdroj diagramu",
+        "zoom": "Zvětšit diagram"
+      },
+      "image": {
+        "close": "Zavřít prohlížeč obrázků",
+        "original": "Otevřít originál na nové kartě",
+        "resetZoom": "Obnovit přiblížení",
+        "zoom": "Zvětšit obrázek",
+        "zoomIn": "Přiblížit",
+        "zoomNamed": "Zvětšit obrázek: {alt}",
+        "zoomOut": "Oddálit"
+      },
+      "tabs": "Možnosti",
+      "new": "Nové",
+      "since": "Nové ve {version}",
+      "copy": {
+        "label": "Kopírovat stránku",
+        "more": "Další způsoby, jak tuto stránku zkopírovat",
+        "view": "Zobrazit jako Markdown",
+        "assistants": "Zeptat se AI na tuto stránku",
+        "chatgpt": "Otevřít v ChatGPT",
+        "claude": "Otevřít v Claude",
+        "perplexity": "Otevřít v Perplexity",
+        "prompt": "Přečti si {url}, ať se tě na to mohu ptát."
+      },
+      "view": "Zobrazit zdroj",
+      "untranslated": {
+        "title": "Tato stránka zatím není k dispozici ve vašem jazyce",
+        "description": "Zobrazený jazyk: {language}."
+      },
+      "anchor": "Odkaz na tuto sekci",
+      "required": "povinné",
+      "video": {
+        "notice": "{provider} získá údaje o vás, například vaši IP adresu, jakmile se video načte.",
+        "load": "Načíst toto video",
+        "allow": "Vždy povolit {provider}"
+      }
+    }
+  }
+}

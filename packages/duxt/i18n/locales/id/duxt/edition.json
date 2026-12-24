@@ -1,0 +1,11 @@
+{
+  "duxt": {
+    "edition": {
+      "label": "Edisi",
+      "fallback": "Tidak ada padanannya di sini – membuka halaman terdekat",
+      "fallbackSummary": "Halaman ini tidak ada di {editions}. Sebagai gantinya, halaman terdekat akan dibuka.",
+      "missing": "{page} tidak ada di edisi {edition}. Ini halaman terdekat.",
+      "back": "Kembali ke {page} di {edition}"
+    }
+  }
+}

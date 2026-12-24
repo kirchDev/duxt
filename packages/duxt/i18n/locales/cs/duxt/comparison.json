@@ -1,0 +1,14 @@
+{
+  "duxt": {
+    "page": {
+      "comparison": {
+        "label": "Srovnávací tabulka",
+        "yes": "Ano",
+        "no": "Ne",
+        "partly": "Částečně",
+        "unknown": "Neznámé",
+        "explain": "Vysvětlit „{answer}“"
+      }
+    }
+  }
+}

@@ -1,3 +1,4 @@
+import type { DuxtFallbackLocale } from '../../../app/utils/locale-script';
 import {
   reservedSegments,
   sourcesForRoute
@@ -117,7 +118,7 @@ export interface PathsData {
   input: string;
   locales: string[];
   /** Where the locale chain ends — vue-i18n's own fallback. */
-  fallbackLocale?: string | string[];
+  fallbackLocale?: DuxtFallbackLocale;
   sources: DuxtResolvedSource[];
   /** The page the claiming collection holds at that path, if it holds one. */
   found: FoundPage | null;

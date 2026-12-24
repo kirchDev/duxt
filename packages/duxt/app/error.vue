@@ -7,7 +7,7 @@ const props = defineProps<{ error: NuxtError }>();
 const localeLink = useDuxtLink();
 const path = useDuxtPath();
 const duxt = useDuxtConfig();
-const { locale } = useI18n();
+const { locale, t } = useI18n();
 const direction = useDuxtDirection();
 
 /**
@@ -40,6 +40,16 @@ useHead(() => ({
  * that arrived here by a broken link should still reach them.
  */
 useSeoMeta({ robots: 'noindex, follow' });
+
+/**
+ * What the page says happened. The status message is English by necessity, as
+ * it is also the reason phrase of the response, so the standing ones become the
+ * reader's language here. A message a site wrote is shown as it was written.
+ */
+const heading = computed(() => {
+  const standing = standingErrorMessage(props.error);
+  return standing ? t(standing) : props.error.statusMessage;
+});
 
 /**
  * The nearest real pages, from the navigation the layout already fetched.
@@ -96,7 +106,7 @@ const elsewhere = computed(
             {{ error.statusCode }}
           </p>
           <h1 class="mt-3 text-3xl font-semibold tracking-tight text-balance">
-            {{ error.statusMessage ?? $t('duxt.error.title') }}
+            <DuxtBidi :text="heading" />
           </h1>
 
           <div v-if="elsewhere.length" class="mt-8 w-full">
@@ -115,7 +125,7 @@ const elsewhere = computed(
                   :to="localeLink(entry.path)"
                   class="font-mono text-xs"
                 >
-                  {{ entry.version.label }}
+                  <DuxtBidi :text="entry.version.label" />
                 </NuxtLink>
               </UiButton>
             </div>
@@ -142,7 +152,7 @@ const elsewhere = computed(
                   />
                   <span class="min-w-0 flex-1">
                     <span class="block truncate text-sm font-medium">
-                      {{ page.title ?? page.path }}
+                      <DuxtBidi :text="page.title ?? page.path" />
                     </span>
                     <span
                       class="block truncate font-mono text-xs text-muted-foreground"

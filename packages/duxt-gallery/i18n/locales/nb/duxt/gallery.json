@@ -1,0 +1,32 @@
+{
+  "duxt": {
+    "gallery": {
+      "title": "Showcase",
+      "hero": "oppføringer",
+      "singularHero": "oppføring",
+      "fewHero": "oppføringer",
+      "heroForms": "oppføringer / oppføring / oppføringer",
+      "search": "Søk i oppføringer",
+      "sort": "Sorter oppføringer",
+      "ascending": "Stigende",
+      "descending": "Synkende",
+      "official": "Offisiell",
+      "community": "Fellesskap",
+      "filters": "Filtrer oppføringer",
+      "multi": "Hold inne Ctrl eller ⌘ for å velge flere filtre.",
+      "clear": "Fjern alt",
+      "empty": "Ingen oppføringer passer til disse filtrene.",
+      "noEntries": "Det finnes ingen oppføringer ennå.",
+      "submit": "Send inn en oppføring",
+      "ask": "Mangler det en oppføring?",
+      "bandHint": "Foreslå en oppføring til oversikten.",
+      "bandAction": "Send inn en oppføring",
+      "none": "Fant ingen oppføringer",
+      "guide": "Foreslå en oppføring til oversikten.",
+      "add": "Send inn en oppføring",
+      "sortAdded": "Dato lagt til",
+      "sortName": "Navn",
+      "website": "Nettsted"
+    }
+  }
+}

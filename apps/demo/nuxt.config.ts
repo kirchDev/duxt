@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { defineNuxtConfig } from 'nuxt/config';
+import { publishFontLicenses } from '../../packages/duxt/build/config/theme';
 import { version } from '../../packages/duxt/package.json';
 import { refuseGitDirectory } from '../../scripts/git-dir-guard';
 import { claimNuxtProcess } from '../www/scripts/nuxt-process-guard';
@@ -68,6 +69,8 @@ export default defineNuxtConfig({
       }
     : {}),
   css: ['~/assets/css/demo.css'],
+  // The theme preview imports both fonts itself.
+  modules: [(_, nuxt) => publishFontLicenses(nuxt, ['inter', 'geist'])],
   compatibilityDate: '2026-09-02',
   i18n: { baseUrl: origin },
   runtimeConfig: { public: { i18n: { baseUrl: origin } } },

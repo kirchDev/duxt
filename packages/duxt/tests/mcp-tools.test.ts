@@ -30,6 +30,10 @@ const database = vi.hoisted(() => ({
   reads: [] as { fields: string[]; rows: number }[]
 }));
 
+const redirects = vi.hoisted(() => ({
+  sectionTargets: {} as Record<string, string>
+}));
+vi.mock('#duxt/redirects', () => ({ default: redirects }));
 vi.mock('@nuxt/content/nitro', () => ({
   queryCollection: (_event: unknown, name: string) => {
     let wanted: string | undefined;
@@ -99,11 +103,14 @@ let i18n = {
   strategy: 'prefix_except_default'
 };
 
-const event = {
-  context: {
-    nuxtI18n: { vueI18nOptions: { fallbackLocale: 'en' as string | string[] } }
-  }
-};
+/**
+ * What the build read for a site that serves Chinese, and nothing elsewhere.
+ *
+ * Not on the event, where i18n puts it while it RENDERS a page: these requests
+ * render none, and a fixture that carried it hid that they had no fallback.
+ */
+let fallbackLocale: string | string[] | undefined;
+const event = { context: {} };
 
 /**
  * Every field the MCP SDK puts on a tool handler's second argument.
@@ -203,7 +210,8 @@ beforeEach(() => {
     defaultLocale: 'en',
     strategy: 'prefix_except_default'
   };
-  event.context.nuxtI18n.vueI18nOptions.fallbackLocale = 'en';
+  fallbackLocale = undefined;
+  redirects.sectionTargets = {};
   vi.stubGlobal('defineMcpTool', (definition: unknown) => definition);
   // Nitro's own, and the only way into the request from inside a tool — which
   // is why the layer turns `nitro.experimental.asyncContext` on.
@@ -211,7 +219,10 @@ beforeEach(() => {
   vi.stubGlobal('useAppConfig', () => ({
     duxt: { title: 'Test docs', resolvedSources: sources }
   }));
-  vi.stubGlobal('useRuntimeConfig', () => ({ public: { i18n } }));
+  vi.stubGlobal('useRuntimeConfig', () => ({
+    public: { i18n },
+    duxt: { fallbackLocale, i18nStrategy: i18n.strategy }
+  }));
 
   const collection = (prefix: string, locale?: string) =>
     sources.find(
@@ -592,9 +603,174 @@ describe('read_page', () => {
     expect(page).toContain('de');
   });
 
+  it('keeps answering for an address that redirects', async () => {
+    redirects.sectionTargets = { '/app/guide': '/app/deploying' };
+    expect(await text('list-pages', { prefix: '/app' })).toContain(
+      '/app/guide'
+    );
+    expect(await text('read-page', { path: '/app/guide' })).toContain('Guide');
+  });
+
   it('falls back to the original where a translation is missing', async () => {
     const page = await text('read-page', { path: '/de/app/deploying' });
     expect(page).toContain('Deploy to Cloudflare Workers.');
+  });
+});
+
+/**
+ * An agent asks for a language by its prefix and is told nothing about where a
+ * text came from until it reads the page. So the other Chinese script must not
+ * be in a listing, a search result or a page, in either direction, whatever the
+ * folder is called and whatever the site configured.
+ */
+describe.each([
+  { reader: 'zh-TW', other: 'zh' },
+  { reader: 'zh-TW', other: 'zh-CN' },
+  { reader: 'zh-HK', other: 'zh-CN' },
+  { reader: 'zh-CN', other: 'zh-TW' },
+  { reader: 'zh-CN', other: 'zh-Hant' }
+])('a $reader reader beside pages in $other', ({ reader, other }) => {
+  const own = reader === 'zh-CN' ? 'zh-Hans' : 'zh-Hant';
+  /** The served code whose own language the other folder is. */
+  const neighbour = reader === 'zh-CN' ? 'zh-TW' : 'zh-CN';
+  const row = (name: string, language: string): Row => ({
+    path: `/${name}`,
+    title: `${name} (${language})`,
+    description: `Described in ${language}.`,
+    rawbody: `Written in ${language}.`
+  });
+
+  /** Pages per folder; the first folder holds the originals. */
+  function site(
+    pages: Record<string, string[]>,
+    fallback: string | string[] = 'en-GB'
+  ) {
+    const locales = Object.keys(pages);
+    sources = duxtManifest([{ path: 'docs', locales }], {
+      defaultLocale: locales[0]
+    });
+    i18n = {
+      locales: ['en-GB', neighbour, reader],
+      defaultLocale: 'en-GB',
+      strategy: 'prefix_except_default'
+    };
+    fallbackLocale = fallback;
+    database.pages = Object.fromEntries(
+      Object.entries(pages).map(([language, names]) => [
+        sources.find((source) => source.locale === language)!.collection,
+        names.map((name) => row(name, language))
+      ])
+    );
+  }
+
+  const list = () => text('list-pages', { prefix: `/${reader}`, limit: 100 });
+  const search = (query: string) =>
+    text('search-docs', { prefix: `/${reader}`, query });
+  const read = (name: string) =>
+    text('read-page', { path: `/${reader}/${name}` });
+
+  it.each([
+    ['the default fallback', 'en-GB'],
+    ['the other script as fallback', other],
+    ['the other script before English', [other, 'en-GB']]
+  ])('reads its own script, then English, with %s', async (_, fallback) => {
+    site(
+      {
+        'en-GB': ['guide', 'deploying'],
+        [other]: ['guide', 'deploying'],
+        [own]: ['guide']
+      },
+      fallback
+    );
+
+    const listing = await list();
+    expect(listing).toContain(`/${reader}/guide — guide (${own})`);
+    expect(listing).toContain(`/${reader}/deploying — deploying (en-GB)`);
+    expect(listing).not.toContain(`guide (${other})`);
+    expect(listing).not.toContain(`deploying (${other})`);
+
+    expect(await search(`Written in ${own}`)).toContain(`/${reader}/guide`);
+    expect(await search('Written in en-GB')).toContain(`/${reader}/deploying`);
+    expect(await search(`Written in ${other}.`)).not.toContain(`/${reader}/`);
+
+    expect(await read('guide')).toContain(`Written in ${own}.`);
+    const fallen = await read('deploying');
+    expect(fallen).toContain('Written in en-GB.');
+    expect(fallen).toContain('locale: "en-GB"');
+  });
+
+  it('leaves out a page only the other script has', async () => {
+    site({ 'en-GB': ['guide'], [other]: ['guide', 'extra'], [own]: ['guide'] });
+
+    expect(await list()).not.toContain('/extra');
+    expect(await search('extra')).not.toContain('/extra');
+    const { result } = await call('read-page', { path: `/${reader}/extra` });
+    expect(result.isError).toBe(true);
+  });
+
+  it('is told which script the documentation is published in', async () => {
+    site({ 'en-GB': ['guide'], [other]: ['guide'] }, [other, 'en-GB']);
+    const without = await text('list-versions');
+    expect(without).toContain(`${neighbour} → /${neighbour}`);
+    expect(without).not.toContain(`${reader} → `);
+
+    site({ 'en-GB': ['guide'], [other]: ['guide'], [own]: ['guide'] });
+    expect(await text('list-versions')).toContain(`${reader} → /${reader}`);
+  });
+
+  /** OQ-1: the page as it was written, named as what it is. */
+  it('gets an untranslated original in the other script last', async () => {
+    site({ [other]: ['guide', 'deploying'], 'en-GB': ['guide'] });
+
+    expect(await read('guide')).toContain('Written in en-GB.');
+    const original = await read('deploying');
+    expect(original).toContain(`Written in ${other}.`);
+    expect(original).toContain(`locale: "${other}"`);
+
+    const listing = await list();
+    expect(listing).toContain(`/${reader}/guide — guide (en-GB)`);
+    expect(listing).toContain(`/${reader}/deploying — deploying (${other})`);
+  });
+
+  it('is given a link to such an original and none of its text', async () => {
+    site({ [other]: ['guide', 'deploying'], 'en-GB': ['guide'] });
+    const link = `- /${reader}/deploying — deploying (${other})`;
+
+    expect((await list()).split('\n')).toContain(link);
+    // Still found by its text.
+    expect((await search(`Written in ${other}.`)).split('\n')).toEqual([link]);
+    expect(await list()).toContain('Described in en-GB.');
+    expect(await list()).not.toContain(`Described in ${other}.`);
+  });
+
+  /** The page's own URL names no reader, so the tools have to. */
+  it('gets back what a listing named, on a site without prefixes', async () => {
+    site({
+      'en-GB': ['guide', 'topic'],
+      [other]: ['guide'],
+      [own]: ['guide']
+    });
+    i18n = { ...i18n, strategy: 'no_prefix' };
+    redirects.sectionTargets = { '/topic': '/guide' };
+
+    expect(await text('list-versions')).toContain(`${reader} → /${reader}`);
+    for (const listing of [await list(), await search(`Written in ${own}`)]) {
+      expect(listing).toContain(`- /${reader}/guide — guide (${own})`);
+      expect(listing).not.toContain('/topic');
+    }
+    const page = await read('guide');
+    expect(page).toContain(`Written in ${own}.`);
+    expect(page).toContain(`path: "/${reader}/guide"`);
+  });
+
+  it('is not sent to an address that redirects', async () => {
+    site({ 'en-GB': ['guide', 'topic'] });
+    redirects.sectionTargets = { [`/${reader}/topic`]: `/${reader}/guide` };
+
+    expect(await list()).not.toContain('/topic');
+    expect(await search('topic')).not.toContain('- /');
+    const { result } = await call('read-page', { path: `/${reader}/topic` });
+    expect(result.isError).toBe(true);
   });
 });
 

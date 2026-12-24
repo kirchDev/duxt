@@ -1,0 +1,13 @@
+{
+  "duxt": {
+    "footer": {
+      "poweredBy": "Altyapı:",
+      "legal": {
+        "imprint": "Yasal bildirim",
+        "privacyPolicy": "Gizlilik politikası",
+        "terms": "Koşullar"
+      },
+      "consent": "Çerez ayarları"
+    }
+  }
+}

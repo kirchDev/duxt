@@ -1,0 +1,22 @@
+{
+  "duxt": {
+    "defaults": {
+      "title": "문서",
+      "navigation": {
+        "docs": "문서"
+      },
+      "landing": {
+        "actions": {
+          "docs": "문서 읽기"
+        },
+        "preview": "문서 실시간 미리보기",
+        "previewOpen": "열기",
+        "featuresTitle": "기능",
+        "demoTitle": "라이브 데모"
+      },
+      "aside": {
+        "title": "커뮤니티"
+      }
+    }
+  }
+}

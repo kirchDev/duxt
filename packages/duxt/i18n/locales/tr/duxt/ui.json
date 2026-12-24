@@ -1,0 +1,17 @@
+{
+  "duxt": {
+    "ui": {
+      "close": "Kapat",
+      "more": "Daha fazla",
+      "sidebar": {
+        "title": "Kenar çubuğu",
+        "description": "Kenar çubuğunu küçük ekranlarda gösterir.",
+        "toggle": "Kenar çubuğunu göster veya gizle"
+      },
+      "commands": {
+        "title": "Komut paleti",
+        "description": "Çalıştırılacak komutu arayın."
+      }
+    }
+  }
+}

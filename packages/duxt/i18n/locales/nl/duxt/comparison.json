@@ -1,0 +1,14 @@
+{
+  "duxt": {
+    "page": {
+      "comparison": {
+        "label": "Vergelijkingstabel",
+        "yes": "Ja",
+        "no": "Nee",
+        "partly": "Gedeeltelijk",
+        "unknown": "Onbekend",
+        "explain": "‘{answer}’ uitleggen"
+      }
+    }
+  }
+}

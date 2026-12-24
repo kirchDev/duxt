@@ -1,0 +1,17 @@
+{
+  "duxt": {
+    "ui": {
+      "close": "Zamknij",
+      "more": "Więcej",
+      "sidebar": {
+        "title": "Pasek boczny",
+        "description": "Pokazuje pasek boczny na małych ekranach.",
+        "toggle": "Pokaż lub ukryj pasek boczny"
+      },
+      "commands": {
+        "title": "Paleta poleceń",
+        "description": "Wyszukaj polecenie do uruchomienia."
+      }
+    }
+  }
+}

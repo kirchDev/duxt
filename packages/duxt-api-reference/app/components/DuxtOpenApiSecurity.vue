@@ -54,12 +54,12 @@ const open = computed(() => props.security?.length === 0);
                 {{ requirement.key }}
               </code>
               <span class="text-xs text-muted-foreground">
-                {{ requirement.scheme?.type }}
+                <bdi>{{ requirement.scheme?.type }}</bdi>
                 <template v-if="requirement.scheme?.scheme">
-                  · {{ requirement.scheme.scheme }}
+                  · <bdi>{{ requirement.scheme.scheme }}</bdi>
                 </template>
                 <template v-if="requirement.scheme?.name">
-                  · {{ requirement.scheme.name }}
+                  · <bdi>{{ requirement.scheme.name }}</bdi>
                 </template>
                 <template v-if="requirement.scheme?.in">
                   · {{ $t(`duxt.openapi.in.${requirement.scheme.in}`) }}
@@ -71,7 +71,7 @@ const open = computed(() => props.security?.length === 0);
               v-if="requirement.scheme?.description"
               class="mt-1 text-sm text-muted-foreground"
             >
-              {{ requirement.scheme.description }}
+              <DuxtOpenApiText :text="requirement.scheme.description" />
             </p>
 
             <div

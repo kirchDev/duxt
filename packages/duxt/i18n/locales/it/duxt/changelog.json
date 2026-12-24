@@ -1,0 +1,18 @@
+{
+  "duxt": {
+    "changelog": {
+      "releases": "Versioni",
+      "filter": "Filtra per tipo di modifica",
+      "latest": "Più recente",
+      "changes": "Modifiche",
+      "contributors": "Contributori",
+      "last": "Ultima versione",
+      "more": "e altri {count}",
+      "none": "Nessuna modifica visibile agli utenti",
+      "kind": "Tipo di modifica",
+      "reset": "Reimposta",
+      "history": "Cronologia delle versioni",
+      "selected": "Tipi di modifica selezionati"
+    }
+  }
+}

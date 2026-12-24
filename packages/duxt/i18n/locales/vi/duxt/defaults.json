@@ -1,0 +1,22 @@
+{
+  "duxt": {
+    "defaults": {
+      "title": "Tài liệu",
+      "navigation": {
+        "docs": "Tài liệu"
+      },
+      "landing": {
+        "actions": {
+          "docs": "Đọc tài liệu"
+        },
+        "preview": "Xem trước trực tiếp tài liệu",
+        "previewOpen": "Mở",
+        "featuresTitle": "Tính năng",
+        "demoTitle": "Bản demo trực tiếp"
+      },
+      "aside": {
+        "title": "Cộng đồng"
+      }
+    }
+  }
+}

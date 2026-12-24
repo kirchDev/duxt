@@ -1,0 +1,14 @@
+{
+  "duxt": {
+    "page": {
+      "comparison": {
+        "label": "Tableau comparatif",
+        "yes": "Oui",
+        "no": "Non",
+        "partly": "En partie",
+        "unknown": "Inconnu",
+        "explain": "Expliquer « {answer} »"
+      }
+    }
+  }
+}

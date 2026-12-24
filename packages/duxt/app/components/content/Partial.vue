@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import type { ComputedRef } from 'vue';
 import { partialsCollection } from '../../../build/sources/sources-resolve';
+import { includableSources } from '@duxt/utils/locale-script';
 
 /**
  * `:partial{name="install"}` — a block written once and rendered in every
@@ -17,6 +19,11 @@ import { partialsCollection } from '../../../build/sources/sources-resolve';
  * renders an English block in the middle of German prose — which is worse than
  * an untranslated page, because nothing on the page says it happened.
  *
+ * A block has no notice of its own, so it never crosses between the two Chinese
+ * scripts, whatever language the page around it fell back to. Only a page that
+ * was itself delivered in the other script, with its notice, includes blocks in
+ * it.
+ *
  * A missing partial renders nothing rather than an error. A page whose install
  * note failed to resolve is still a readable page; the build says so instead —
  * see `modules/validate.ts`.
@@ -24,6 +31,11 @@ import { partialsCollection } from '../../../build/sources/sources-resolve';
 const props = defineProps<{ name?: string }>();
 
 const { source, fallbacks } = useDuxtCollection();
+const { locale } = useI18n();
+const delivered = inject<ComputedRef<string | undefined> | null>(
+  DUXT_CONTENT_LOCALE,
+  null
+);
 
 /**
  * The collections to try, best first — the page's own chain, mapped onto the
@@ -34,9 +46,11 @@ const { source, fallbacks } = useDuxtCollection();
 const chain = computed(() =>
   [
     ...new Set(
-      [source.value, ...fallbacks.value]
-        .filter(Boolean)
-        .map((entry) => partialsCollection(entry!))
+      includableSources(
+        [source.value, ...fallbacks.value].filter((entry) => entry != null),
+        locale.value,
+        delivered?.value
+      ).map((entry) => partialsCollection(entry))
     )
   ].map((name) => name as DuxtCollectionArg)
 );

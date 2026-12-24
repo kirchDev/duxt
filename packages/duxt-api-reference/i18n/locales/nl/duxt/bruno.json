@@ -1,0 +1,25 @@
+{
+  "duxt": {
+    "bruno": {
+      "auth": "Authenticatie",
+      "body": "Body",
+      "download": "Collectie downloaden",
+      "downloadHint": "De collectie precies zoals deze versie en taal haar beschrijven.",
+      "environments": "Omgevingen",
+      "fetch": "Openen in Bruno",
+      "fetchHint": "Kloont de repository in Bruno. Die volgt de standaardbranch en is niet aan deze versie gebonden.",
+      "folders": "Mappen",
+      "format": "Formaat",
+      "getIt": "De collectie ophalen",
+      "hasCode": "Dit verzoek bevat ook scripts of tests. Ze worden hier niet getoond en niet uitgevoerd; ze zitten wel in de download.",
+      "headers": "Headers",
+      "name": "Naam",
+      "notPublished": "Omgevingen, inloggegevens, scripts en tests worden nooit op deze site gepubliceerd en nooit in je browser uitgevoerd.",
+      "parameters": "Parameters",
+      "requests": "Verzoeken",
+      "shared": "Gedeeld door alle verzoeken",
+      "value": "Waarde",
+      "withheld": "niet getoond"
+    }
+  }
+}

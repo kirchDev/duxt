@@ -1,0 +1,12 @@
+{
+  "duxt": {
+    "shortcuts": {
+      "title": "Billentyűparancsok",
+      "open": "Billentyűparancsok megjelenítése",
+      "search": "Keresés a dokumentációban",
+      "help": "Lista megjelenítése",
+      "previous": "Előző oldal",
+      "next": "Következő oldal"
+    }
+  }
+}

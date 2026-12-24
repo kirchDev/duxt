@@ -16,11 +16,14 @@ import { isDeepStrictEqual } from 'node:util';
 import type { Nuxt, NuxtHooks } from '@nuxt/schema';
 import {
   duxtMarkdownPath,
-  localeCodesOf,
+  duxtReaderPath,
   splitLocalePath
 } from '../../app/utils/locale-path';
+import { servesChinese } from '../../app/utils/locale-script';
 import { duxtRedirectTables } from '../../modules/redirects';
 import { planningBuild } from '../../modules/search-records';
+import { duxtFallbackLocale } from '../config/fallback-locale';
+import { servedLocaleCodes } from '../config/serve-locales';
 import { readContentCache, snapshotParseCache } from '../content/content-cache';
 import { routeMatches } from '../sources/editions';
 import {
@@ -100,13 +103,7 @@ function prepareRoutes(
     throw new Error('Split prerender needs the resolved duxt sources.');
 
   const i18n = nuxt.options.i18n;
-  const codes = [
-    ...new Set(
-      nuxt.options._layers.flatMap(({ config }) =>
-        localeCodesOf((config as { i18n?: typeof i18n }).i18n?.locales)
-      )
-    )
-  ];
+  const codes = servedLocaleCodes(nuxt);
   const strategy = i18n?.strategy ?? 'no_prefix';
   const defaultLocale = i18n?.defaultLocale || codes[0];
   const locales =
@@ -129,11 +126,23 @@ function prepareRoutes(
       collections.set(page.collection, Boolean(page.content.rawbody));
       byPath.set(page.path, collections);
     }
+    // Pages that have one address for all readers have Markdown for each.
+    const readers =
+      isStatic && strategy === 'no_prefix' && servesChinese(codes) ? codes : [];
     for (const [path, collections] of byPath) {
-      for (const locale of locales) {
-        const row = sourcesForRoute(path, locale, resolved).find(
+      const served = (locale: string | undefined) =>
+        sourcesForRoute(path, locale, resolved, duxtFallbackLocale(nuxt)).find(
           ({ collection }) => collections.has(collection)
         );
+      for (const reader of readers) {
+        const row = served(reader);
+        if (row && collections.get(row.collection) && !sectionTargets[path])
+          seeds.add(
+            duxtMarkdownPath(duxtReaderPath(path, reader, defaultLocale, codes))
+          );
+      }
+      for (const locale of locales) {
+        const row = served(locale);
         if (!row) continue;
         const prefixed =
           locale &&

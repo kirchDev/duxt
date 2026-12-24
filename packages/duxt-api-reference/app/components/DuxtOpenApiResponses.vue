@@ -35,7 +35,7 @@ defineProps<{ responses?: DuxtOpenApiResponse[] }>();
           </UiBadge>
 
           <span v-if="response.description" class="text-sm">
-            {{ response.description }}
+            <DuxtOpenApiText :text="response.description" />
           </span>
         </div>
 
@@ -56,7 +56,7 @@ defineProps<{ responses?: DuxtOpenApiResponse[] }>();
                   v-if="header.description"
                   class="mt-1 text-sm text-muted-foreground"
                 >
-                  {{ header.description }}
+                  <DuxtOpenApiText :text="header.description" />
                 </p>
               </li>
             </ul>
@@ -97,7 +97,7 @@ defineProps<{ responses?: DuxtOpenApiResponse[] }>();
                   v-if="link.description"
                   class="text-sm text-muted-foreground"
                 >
-                  {{ link.description }}
+                  <DuxtOpenApiText :text="link.description" />
                 </p>
               </li>
             </ul>

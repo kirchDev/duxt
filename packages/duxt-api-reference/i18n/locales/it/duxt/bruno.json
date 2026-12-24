@@ -1,0 +1,25 @@
+{
+  "duxt": {
+    "bruno": {
+      "auth": "Autenticazione",
+      "body": "Corpo",
+      "download": "Scarica la collection",
+      "downloadHint": "La collection esattamente come la descrivono questa versione e questa lingua.",
+      "environments": "Ambienti",
+      "fetch": "Apri in Bruno",
+      "fetchHint": "Clona il repository in Bruno. Segue il branch predefinito e non è vincolato a questa versione.",
+      "folders": "Cartelle",
+      "format": "Formato",
+      "getIt": "Ottieni la collection",
+      "hasCode": "Questa richiesta contiene anche script o test. Qui non vengono né mostrati né eseguiti; il download li include.",
+      "headers": "Intestazioni",
+      "name": "Nome",
+      "notPublished": "Ambienti, credenziali, script e test non vengono mai pubblicati su questo sito né eseguiti nel browser.",
+      "parameters": "Parametri",
+      "requests": "Richieste",
+      "shared": "Comune a tutte le richieste",
+      "value": "Valore",
+      "withheld": "non mostrato"
+    }
+  }
+}

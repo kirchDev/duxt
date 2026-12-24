@@ -1,0 +1,32 @@
+{
+  "duxt": {
+    "gallery": {
+      "title": "Vitrine",
+      "hero": "entrées",
+      "singularHero": "entrée",
+      "fewHero": "entrées",
+      "heroForms": "entrées / entrée / entrées",
+      "search": "Rechercher des entrées",
+      "sort": "Trier les entrées",
+      "ascending": "Croissant",
+      "descending": "Décroissant",
+      "official": "Officiel",
+      "community": "Communauté",
+      "filters": "Filtrer les entrées",
+      "multi": "Maintenez Ctrl ou ⌘ pour sélectionner plusieurs filtres.",
+      "clear": "Tout effacer",
+      "empty": "Aucune entrée ne correspond à ces filtres.",
+      "noEntries": "Il n’y a encore aucune entrée.",
+      "submit": "Proposer une entrée",
+      "ask": "Il manque une entrée ?",
+      "bandHint": "Suggérez une entrée pour l’annuaire.",
+      "bandAction": "Proposer une entrée",
+      "none": "Aucune entrée trouvée",
+      "guide": "Suggérez une entrée pour l’annuaire.",
+      "add": "Proposer une entrée",
+      "sortAdded": "Date d’ajout",
+      "sortName": "Nom",
+      "website": "Site web"
+    }
+  }
+}

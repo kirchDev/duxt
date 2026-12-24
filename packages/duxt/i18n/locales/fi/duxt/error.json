@@ -1,0 +1,11 @@
+{
+  "duxt": {
+    "error": {
+      "title": "Jokin meni vikaan",
+      "notFound": "Sivua ei löytynyt",
+      "elsewhere": "Sivu löytyy täältä:",
+      "back": "Takaisin dokumentaatioon",
+      "nearest": "Tarkoititko jotakin näistä?"
+    }
+  }
+}

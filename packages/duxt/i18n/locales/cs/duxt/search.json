@@ -1,0 +1,15 @@
+{
+  "duxt": {
+    "search": {
+      "label": "Hledat",
+      "placeholder": "Hledat v dokumentaci…",
+      "recent": "Nedávno zobrazené",
+      "sections": "Sekce",
+      "empty": "Pro „{query}“ nebylo nic nalezeno.",
+      "approximate": "Pro „{query}“ není přesná shoda – zobrazují se nejbližší výsledky.",
+      "allEditions": "Všechny edice",
+      "elsewhere": "Shody jsou i v dalších edicích: {editions}.",
+      "showAll": "Hledat ve všech edicích"
+    }
+  }
+}

@@ -32,12 +32,12 @@ defineProps<{
       }}</code>
 
       <UiBadge v-if="required" variant="secondary" class="text-[10px]">
-        required
+        {{ $t('duxt.page.required') }}
       </UiBadge>
 
       <code
         v-if="$props.default !== undefined"
-        class="ms-auto font-mono text-xs text-muted-foreground"
+        class="ltr:ml-auto rtl:mr-auto font-mono text-xs text-muted-foreground"
       >
         = {{ $props.default }}
       </code>

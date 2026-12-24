@@ -1,0 +1,11 @@
+{
+  "duxt": {
+    "terminal": {
+      "title": "Terminal",
+      "play": "Oynat",
+      "pause": "Duraklat",
+      "replay": "Yeniden oynat",
+      "recording": "Kaydı aç: {title}"
+    }
+  }
+}

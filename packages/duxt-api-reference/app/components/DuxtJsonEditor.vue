@@ -327,7 +327,9 @@ watch(model, (value) => {
 </script>
 
 <template>
+  <!-- JSON is left-to-right in every language, the empty editor included. -->
   <div
+    dir="ltr"
     class="overflow-hidden rounded-md border border-input bg-transparent shadow-sm focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50"
   >
     <div

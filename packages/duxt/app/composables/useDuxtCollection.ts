@@ -1,3 +1,4 @@
+import type { DuxtFallbackLocale } from '../utils/locale-script';
 import { sourcesForRoute } from '../../build/sources/sources-resolve';
 
 /**
@@ -38,7 +39,7 @@ export function useDuxtCollection() {
       path.value,
       locale.value,
       sources.value,
-      fallbackLocale.value as string | string[] | undefined
+      fallbackLocale.value as DuxtFallbackLocale | undefined
     )
   );
 

@@ -1,0 +1,22 @@
+{
+  "duxt": {
+    "defaults": {
+      "title": "Dokumentace",
+      "navigation": {
+        "docs": "Dokumentace"
+      },
+      "landing": {
+        "actions": {
+          "docs": "Číst dokumentaci"
+        },
+        "preview": "Živý náhled dokumentace",
+        "previewOpen": "Otevřít",
+        "featuresTitle": "Funkce",
+        "demoTitle": "Živá ukázka"
+      },
+      "aside": {
+        "title": "Komunita"
+      }
+    }
+  }
+}

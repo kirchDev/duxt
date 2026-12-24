@@ -1,0 +1,15 @@
+{
+  "duxt": {
+    "code": {
+      "copy": "העתקת הקוד",
+      "copyCommand": "העתקת הפקודה",
+      "installWith": "התקנה באמצעות",
+      "copied": "הועתק",
+      "preview": "תצוגה מקדימה",
+      "source": "קוד",
+      "previewTabs": "דוגמה וקוד מקור",
+      "copiedToast": "הועתק ללוח",
+      "copyFailed": "לא ניתן היה להעתיק ללוח."
+    }
+  }
+}

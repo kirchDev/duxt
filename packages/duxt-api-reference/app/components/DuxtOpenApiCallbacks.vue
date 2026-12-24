@@ -39,10 +39,10 @@ defineProps<{ callbacks?: DuxtOpenApiCallback[] }>();
 
         <div class="mt-3 space-y-4">
           <p v-if="operation.summary" class="text-sm">
-            {{ operation.summary }}
+            <DuxtOpenApiText :text="operation.summary" />
           </p>
           <p v-if="operation.description" class="text-sm text-muted-foreground">
-            {{ operation.description }}
+            <DuxtOpenApiText :text="operation.description" />
           </p>
 
           <!-- A callback is a request the SERVER sends, so its body travels
@@ -80,7 +80,7 @@ defineProps<{ callbacks?: DuxtOpenApiCallback[] }>();
                 </UiBadge>
 
                 <span v-if="response.description" class="text-sm">
-                  {{ response.description }}
+                  <DuxtOpenApiText :text="response.description" />
                 </span>
               </li>
             </ul>

@@ -7,6 +7,7 @@ const props = defineProps<{ path?: string }>();
 
 const path = useDuxtPath();
 const localeLink = useDuxtLink();
+const interfaceLanguage = useDuxtInterfaceLanguage();
 const { source } = useDuxtCollection();
 
 const { data: navigation } = await useDuxtNavigation();
@@ -30,13 +31,19 @@ const items = computed(() =>
   ).filter((item) => item.path !== path.value)
 );
 
-/** `icon` comes from frontmatter, which Content types as unknown. */
+/** Both come from frontmatter, which Content types as unknown. */
+const descriptionOf = (item: ContentNavigationItem) =>
+  typeof item.description === 'string' ? item.description : undefined;
 const iconOf = (item: ContentNavigationItem) =>
   typeof item.icon === 'string' ? item.icon : undefined;
 </script>
 
 <template>
-  <div v-if="items.length" class="not-typeset my-8 grid gap-4 sm:grid-cols-2">
+  <div
+    v-if="items.length"
+    class="not-typeset my-8 grid gap-4 sm:grid-cols-2"
+    v-bind="interfaceLanguage"
+  >
     <NuxtLink
       v-for="item in items"
       :key="item.path"
@@ -58,11 +65,11 @@ const iconOf = (item: ContentNavigationItem) =>
             data-slot="card-title"
             class="text-base leading-none font-semibold"
           >
-            {{ item.title }}
+            <DuxtBidi :text="item.title" />
           </p>
-          <UiCardDescription v-if="item.description">{{
-            item.description
-          }}</UiCardDescription>
+          <UiCardDescription v-if="descriptionOf(item)"
+            ><DuxtBidi :text="descriptionOf(item)"
+          /></UiCardDescription>
         </UiCardHeader>
       </UiCard>
     </NuxtLink>

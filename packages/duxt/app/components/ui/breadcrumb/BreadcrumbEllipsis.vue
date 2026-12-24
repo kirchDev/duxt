@@ -17,6 +17,6 @@ const props = defineProps<{
     <slot>
       <Icon name="lucide:ellipsis" class="size-4" />
     </slot>
-    <span class="sr-only">More</span>
+    <span class="sr-only">{{ $t('duxt.ui.more') }}</span>
   </span>
 </template>

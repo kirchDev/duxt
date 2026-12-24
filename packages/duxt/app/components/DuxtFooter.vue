@@ -80,6 +80,7 @@ const legal = computed(() =>
           :target="attribution.external ? '_blank' : undefined"
           :rel="attribution.external ? 'noopener' : undefined"
           class="transition-colors hover:text-foreground"
+          @click="attribution.onClick?.($event)"
         >
           {{ $t('duxt.footer.poweredBy') }}
           <!-- A real non-breaking space, not a flex gap and not markup
@@ -118,7 +119,7 @@ const legal = computed(() =>
           :rel="link.external ? 'noopener' : undefined"
           class="transition-colors hover:text-foreground"
         >
-          {{ link.label }}
+          <DuxtBidi :text="link.label" />
         </NuxtLink>
         <button
           v-if="consent.connected.value"

@@ -16,6 +16,7 @@ export function useDuxtLandingSeo(page?: Ref<PageCollectionItemBase | null>) {
     description: description(),
     site: duxt.title,
     version: duxt.version ?? '',
-    ...duxtOgBrand(duxt)
+    ...duxtOgBrand(duxt),
+    ...duxtOgDirection(useDuxtDirection().value)
   });
 }

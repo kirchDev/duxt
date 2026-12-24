@@ -25,9 +25,9 @@ import { checkInfoboxFixtures, checkInfoboxImage } from './infobox-fixture.ts';
  *
  * The candidate comparison is arithmetic on the `sizes` and `srcset` the page
  * actually shipped, run through the selection rule a browser uses. The viewer
- * overlap is the one layout question here, so it uses the Chromium-family
- * browser the other interaction checks already require; `playwright-core`
- * downloads none. Pixel appearance is still outside this check's claim.
+ * is a layout and touch question, so it uses the Chromium-family browser the
+ * other interaction checks already require; `playwright-core` downloads none.
+ * Pixel appearance is still outside this check's claim.
  *
  * Run after `build:app`, beside `check:a11y` and `check:seo`, for the same
  * reason — what it reads is the rendered HTML.
@@ -39,6 +39,7 @@ import type { Browser, Page } from 'playwright-core';
 import { chromium } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
+import { checkMediaViewer } from './media-viewer.ts';
 
 const PORT = Number(process.env.IMAGE_CHECK_PORT ?? 3125);
 
@@ -245,7 +246,15 @@ async function main() {
       }
       await checkZoomAffordance(browser, `http://localhost:${demoPort}`);
       await checkViewerAcrossResize(browser, `http://localhost:${demoPort}`);
-      for (const width of [1440, 412])
+      await checkViewerWhileCandidateLoads(
+        browser,
+        `http://localhost:${demoPort}`
+      );
+      await checkMediaViewer(browser, {
+        url: `http://localhost:${demoPort}${ROUTE}`,
+        trigger: `Enlarge image: ${FIXTURES.light}`
+      });
+      for (const width of [DESKTOP, 412])
         failures.push(...(await viewer(browser, width)));
     }
 
@@ -296,14 +305,6 @@ async function viewer(browser: Browser, width: number): Promise<string[]> {
     const close = dialog.getByRole('button', { name: 'Close image viewer' });
 
     await dialog.waitFor({ state: 'visible' });
-    const phone = width === 412;
-    if (
-      phone &&
-      (await dialog.getAttribute('data-vaul-drawer-direction')) !== 'bottom'
-    )
-      return ['the viewer must use a bottom drawer at 412px'];
-    if (!phone && (await dialog.getAttribute('data-slot')) !== 'dialog-content')
-      return ['the viewer must use the desktop dialog at 1440px'];
 
     // MEASURE A LOADED IMAGE. The viewer's picture is sized by its own pixels
     // (`w-auto h-auto` inside a max box), so until the file arrives it is a 0px
@@ -362,7 +363,7 @@ async function viewer(browser: Browser, width: number): Promise<string[]> {
       );
     }
 
-    if (!phone && imageBox.width <= pageImageBox.width) {
+    if (width === DESKTOP && imageBox.width <= pageImageBox.width) {
       failures.push(
         `the ${Math.round(imageBox.width)}px viewer image is no wider than its ` +
           `${Math.round(pageImageBox.width)}px in-page version`
@@ -373,19 +374,6 @@ async function viewer(browser: Browser, width: number): Promise<string[]> {
     const zoomOut = dialog.getByRole('button', { name: 'Zoom out' });
     if (!(await zoomOut.isEnabled()))
       failures.push(`the viewer did not zoom from the keyboard at ${width}px`);
-    if (phone) {
-      const x = imageBox.x + imageBox.width / 2;
-      const y = imageBox.y + imageBox.height / 2;
-      await page.mouse.move(x, y);
-      await page.mouse.down();
-      await page.mouse.move(x + 60, y, { steps: 6 });
-      await page.mouse.up();
-      const panned = await viewed.evaluate(
-        (image) => new DOMMatrixReadOnly(getComputedStyle(image).transform).e
-      );
-      if (panned <= 0)
-        failures.push('Dragging zoomed media does not pan the drawer image');
-    }
     await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'detached' });
     await page.waitForFunction(
@@ -599,7 +587,7 @@ export async function checkViewerAcrossResize(
   browser: Browser,
   origin: string
 ) {
-  // Both widths use the drawer, but Chromium picks a wider page image at 730px.
+  // Chromium picks a wider page image at 800px, the width of a turned phone.
   const page = await browser.newPage({
     viewport: { width: 620, height: 900 },
     deviceScaleFactor: 1,
@@ -627,7 +615,7 @@ export async function checkViewerAcrossResize(
     const zoomLevel = dialog.getByText('150%', { exact: true });
     await zoomLevel.waitFor({ timeout: 5000 });
 
-    await page.setViewportSize({ width: 730, height: 900 });
+    await page.setViewportSize({ width: 800, height: 900 });
     await page.waitForFunction(
       ({ img, initialSrc }) =>
         img instanceof HTMLImageElement &&
@@ -651,6 +639,67 @@ export async function checkViewerAcrossResize(
       { timeout: 5000 }
     );
   } finally {
+    await page.close();
+  }
+}
+
+/** A phone turned on a slow line: closed before the new candidate arrives. */
+export async function checkViewerWhileCandidateLoads(
+  browser: Browser,
+  origin: string
+) {
+  const page = await browser.newPage({
+    viewport: { width: 620, height: 900 },
+    deviceScaleFactor: 1,
+    reducedMotion: 'reduce'
+  });
+  const { promise: arrived, resolve: arrive } = Promise.withResolvers<void>();
+
+  try {
+    await page.goto(origin + ROUTE);
+    await hydrated(page);
+    const trigger = zoomButton(page, FIXTURES.light);
+    await trigger.click();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor();
+    await page.waitForLoadState('networkidle');
+
+    await page.route('**/_ipx/**', async (route) => {
+      await arrived;
+      await route.continue();
+    });
+    await page.setViewportSize({ width: 800, height: 900 });
+    await page.waitForFunction(
+      (alt) =>
+        [...document.querySelectorAll('img')].some(
+          (image) =>
+            image.alt === alt &&
+            !image.closest('[role="dialog"]') &&
+            image.getClientRects().length > 0 &&
+            !image.complete
+        ),
+      FIXTURES.light,
+      { timeout: 5000 }
+    );
+    if (!(await dialog.isVisible()))
+      throw new Error('a loading image candidate closes the viewer');
+
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
+    await page
+      .waitForFunction(
+        (label) => document.activeElement?.getAttribute('aria-label') === label,
+        `Enlarge image: ${FIXTURES.light}`,
+        { timeout: 5000 }
+      )
+      .catch(() => {
+        throw new Error(
+          'closing the viewer while a candidate loads does not return focus to the image button'
+        );
+      });
+  } finally {
+    arrive();
+    await page.unrouteAll({ behavior: 'wait' });
     await page.close();
   }
 }

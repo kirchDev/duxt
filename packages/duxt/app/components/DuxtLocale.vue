@@ -2,7 +2,7 @@
 /**
  * The language switcher, built like DuxtVersion beside it: nothing at all when
  * there is only one choice, a dropdown when there are several. A single-locale
- * consumer therefore never sees that duxt speaks seven languages.
+ * consumer therefore never sees how many languages duxt speaks.
  *
  * `switchLocalePath` rather than a link to the locale's root — switching
  * language on a page about deploying should land on that same page in the new

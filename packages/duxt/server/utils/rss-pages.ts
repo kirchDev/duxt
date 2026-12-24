@@ -1,8 +1,14 @@
 import { queryCollection } from '@nuxt/content/nitro';
 import type { H3Event } from 'h3';
 import { isNavigationMeta } from '../../build/content/navigation-meta';
+import { sameLanguage } from '../../app/utils/locale-script';
 import { duxtPublicPages } from './llms-pages';
-import { duxtLocaleSetup, duxtPublicPath, duxtSources } from './mcp-docs';
+import {
+  duxtLocaleSetup,
+  duxtPublicPath,
+  duxtRetiredPath,
+  duxtSources
+} from './mcp-docs';
 
 export async function duxtFeedItems(event: H3Event) {
   const { duxt } = useAppConfig() as { duxt?: Partial<DuxtConfig> };
@@ -36,12 +42,15 @@ export async function duxtFeedItems(event: H3Event) {
       const { contentPath, duxtLocale } = page;
       if (isNavigationMeta(contentPath) || contentPath === section)
         return false;
+      if (duxtRetiredPath(contentPath, duxtLocale, setup)) return false;
 
       // Fallback copies in another language and the default locale's
       // unprefixed alias would repeat an article already in the feed.
       const sourceLocale = page.duxtSource?.locale ?? setup.defaultLocale;
       return (
-        sourceLocale?.split('-')[0] === duxtLocale?.split('-')[0] &&
+        (sourceLocale && duxtLocale
+          ? sameLanguage(sourceLocale, duxtLocale)
+          : sourceLocale === duxtLocale) &&
         page.path === duxtPublicPath(contentPath, duxtLocale, permalinks)
       );
     })

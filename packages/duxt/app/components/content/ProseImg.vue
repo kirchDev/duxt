@@ -226,17 +226,19 @@ const zoomable = computed(
 );
 const openedOriginal = ref<string>();
 
-// Keep the viewer mounted while a new candidate of its original is measured.
+// Keep the viewer, and the button it returns focus to, while a new candidate
+// of the opened original is measured.
 const viewerAvailable = computed(
   () =>
     zoomable.value ||
     (zoomAllowed.value &&
-      open.value &&
       eligibility.value === 'pending' &&
       openedOriginal.value === original.value)
 );
 
-function openViewer() {
+function openViewer(event: MouseEvent) {
+  // Safari does not focus a clicked button, and the viewer returns focus to it.
+  (event.currentTarget as HTMLElement).focus({ preventScroll: true });
   openedOriginal.value = original.value;
   open.value = true;
 }
@@ -312,7 +314,9 @@ onBeforeUnmount(() => observer?.disconnect());
 watch(variants, observeImages, { flush: 'post' });
 watch([original, zoomAllowed], measure, { flush: 'post' });
 watch(viewerAvailable, (enabled) => {
-  if (!enabled) open.value = false;
+  if (enabled) return;
+  open.value = false;
+  openedOriginal.value = undefined;
 });
 
 /**
@@ -362,7 +366,7 @@ if (import.meta.server && import.meta.prerender) {
   <span v-else class="my-6 block">
     <span
       class="relative block w-fit max-w-full"
-      :class="{ 'pb-8': compact && zoomable }"
+      :class="{ 'pb-8': compact && viewerAvailable }"
     >
       <span
         ref="frame"
@@ -401,7 +405,6 @@ if (import.meta.server && import.meta.prerender) {
       </span>
       <button
         v-if="viewerAvailable"
-        v-show="zoomable"
         type="button"
         class="group ring-offset-background absolute inset-0 cursor-zoom-in rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none"
         :aria-label="label"

@@ -1,0 +1,14 @@
+{
+  "duxt": {
+    "page": {
+      "comparison": {
+        "label": "Sammenligningstabell",
+        "yes": "Ja",
+        "no": "Nei",
+        "partly": "Delvis",
+        "unknown": "Ukjent",
+        "explain": "Forklar «{answer}»"
+      }
+    }
+  }
+}

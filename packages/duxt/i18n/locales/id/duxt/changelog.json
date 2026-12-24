@@ -1,0 +1,18 @@
+{
+  "duxt": {
+    "changelog": {
+      "releases": "Rilis",
+      "filter": "Saring menurut jenis perubahan",
+      "latest": "Terbaru",
+      "changes": "Perubahan",
+      "contributors": "Kontributor",
+      "last": "Rilis terakhir",
+      "more": "dan {count} lagi",
+      "none": "Tidak ada perubahan yang terlihat oleh pengguna",
+      "kind": "Jenis perubahan",
+      "reset": "Atur ulang",
+      "history": "Riwayat rilis",
+      "selected": "Jenis perubahan yang dipilih"
+    }
+  }
+}

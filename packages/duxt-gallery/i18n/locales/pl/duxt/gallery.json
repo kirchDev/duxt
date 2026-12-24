@@ -1,0 +1,32 @@
+{
+  "duxt": {
+    "gallery": {
+      "title": "Galeria",
+      "hero": "wpisów",
+      "singularHero": "wpis",
+      "fewHero": "wpisy",
+      "heroForms": "wpisów / wpis / wpisy",
+      "search": "Szukaj wpisów",
+      "sort": "Sortuj wpisy",
+      "ascending": "Rosnąco",
+      "descending": "Malejąco",
+      "official": "Oficjalne",
+      "community": "Społeczność",
+      "filters": "Filtruj wpisy",
+      "multi": "Przytrzymaj Ctrl lub ⌘, aby wybrać kilka filtrów.",
+      "clear": "Wyczyść wszystko",
+      "empty": "Żaden wpis nie pasuje do tych filtrów.",
+      "noEntries": "Nie ma jeszcze żadnych wpisów.",
+      "submit": "Zgłoś wpis",
+      "ask": "Brakuje jakiegoś wpisu?",
+      "bandHint": "Zaproponuj wpis do katalogu.",
+      "bandAction": "Zgłoś wpis",
+      "none": "Nie znaleziono wpisów",
+      "guide": "Zaproponuj wpis do katalogu.",
+      "add": "Zgłoś wpis",
+      "sortAdded": "Data dodania",
+      "sortName": "Nazwa",
+      "website": "Strona internetowa"
+    }
+  }
+}

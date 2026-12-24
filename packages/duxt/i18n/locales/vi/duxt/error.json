@@ -1,0 +1,11 @@
+{
+  "duxt": {
+    "error": {
+      "title": "Đã xảy ra lỗi",
+      "notFound": "Không tìm thấy trang",
+      "elsewhere": "Trang này có ở:",
+      "back": "Quay lại tài liệu",
+      "nearest": "Có phải bạn muốn tìm một trong các trang này?"
+    }
+  }
+}

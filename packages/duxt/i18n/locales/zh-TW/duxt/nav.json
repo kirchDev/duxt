@@ -1,0 +1,19 @@
+{
+  "duxt": {
+    "nav": {
+      "open": "開啟導覽",
+      "back": "返回",
+      "sections": "章節",
+      "previous": "上一頁",
+      "next": "下一頁",
+      "skip": "跳至主要內容",
+      "main": "主導覽",
+      "docs": "文件",
+      "pagination": "頁面導覽",
+      "breadcrumb": "導覽路徑",
+      "menu": "導覽",
+      "pages": "頁面",
+      "overview": "總覽"
+    }
+  }
+}

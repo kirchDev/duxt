@@ -1,6 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import type {
+  DuxtTheme,
+  ThemeAccent,
+  ThemeBase,
+  ThemeTokens
+} from '../app/lib/theme-presets';
+import {
+  themeAccents,
+  themeBases,
+  themeTokens
+} from '../app/lib/theme-presets';
 
 /**
  * The palette's contrast, measured rather than eyeballed.
@@ -19,29 +30,46 @@ import { describe, expect, it } from 'vitest';
  * somebody adjusting a token, not somebody inventing a new colour.
  *
  * Read out of `duxt.css` rather than restated, or the test would pass while
- * describing a palette the site no longer has.
+ * describing a palette the site no longer has. The presets of `duxt.theme` are
+ * read from the data the build writes, laid over those tokens, and every base
+ * colour is measured with every accent. Code colours: `code-contrast.test.ts`.
  */
 const css = readFileSync(
   fileURLToPath(new URL('../app/assets/css/duxt.css', import.meta.url)),
   'utf8'
 );
 
+type Palette = Record<string, [number, number, number]>;
+
+/** The opaque oklch colours among some tokens; a translucent one is no surface. */
+function opaque(tokens: ThemeTokens): Palette {
+  return Object.fromEntries(
+    Object.entries(tokens).flatMap(([name, value]) => {
+      const color = /^oklch\(([\d.]+)\s+([\d.]+)\s+([\d.]+)\)$/.exec(value);
+      return color
+        ? [[name, [Number(color[1]), Number(color[2]), Number(color[3])]]]
+        : [];
+    })
+  );
+}
+
 /** The tokens of one block — `:root` for light, `.dark` for dark. */
-function palette(selector: string): Record<string, [number, number, number]> {
+function palette(selector: string): Palette {
   const block = new RegExp(`${selector}\\s*\\{([\\s\\S]*?)\\n\\s*\\}`).exec(
     css
   );
   if (!block) throw new Error(`no ${selector} block in duxt.css`);
 
-  const tokens: Record<string, [number, number, number]> = {};
-
-  for (const [, name, l, c, h] of block[1]!.matchAll(
-    /--([\w-]+):\s*oklch\(([\d.]+)\s+([\d.]+)\s+([\d.]+)\)/g
-  )) {
-    tokens[name!] = [Number(l), Number(c), Number(h)];
-  }
-
-  return tokens;
+  // A token a preset can set names that one first: `var(--duxt-preset-…, oklch(…))`.
+  return opaque(
+    Object.fromEntries(
+      [
+        ...block[1]!.matchAll(
+          /--([\w-]+):\s*(?:var\(\s*--duxt-preset-\1,\s*)?(oklch\([^)]*\))/g
+        )
+      ].map(([, name, value]) => [name!, value!])
+    )
+  );
 }
 
 /** oklch → linear sRGB, the one conversion this file needs. */
@@ -193,15 +221,21 @@ const marks = (variant: '' | 'dark:') =>
     };
   });
 
-/** How much of the primary colour fills the highlighted column in a mode. */
-const highlightFill = (variant: '' | 'dark:') => {
+/**
+ * How much of the primary colour fills the highlighted column in a mode: the
+ * class's own share, or the one an accent sets in the token the class names.
+ */
+const highlightFill = (variant: '' | 'dark:', tokens: ThemeTokens = {}) => {
   const frame = /const frame\s*=\s*'([^']*)'/.exec(
     source('../app/components/content/Comparison.vue')
   )?.[1];
   const fill = classes(frame ?? '', variant)
-    .map((name) => /^bg-primary\/(\d+)$/.exec(name)?.[1])
+    .map((name) => /^bg-primary\/(?:(\d+)|\(--([\w-]+),(\d+)%\))$/.exec(name))
     .find(Boolean);
-  return Number(fill) / 100;
+  const set = fill?.[2] ? tokens[fill[2]] : undefined;
+  return (
+    Number(set ? /^(\d+)%$/.exec(set)?.[1] : (fill?.[1] ?? fill?.[3])) / 100
+  );
 };
 
 /** A translucent colour over an opaque one. */
@@ -234,13 +268,30 @@ describe.each([
 /** WCAG AA for body text. */
 const AA = 4.5;
 
-describe.each([
-  ['light', ':root', ''],
-  ['dark', '\\.dark', 'dark:']
-] as const)('%s palette', (name, selector, variant) => {
+/** Every base colour, alone and with every accent. */
+const COMBINATIONS = Object.keys(themeBases).flatMap((base) =>
+  [undefined, ...Object.keys(themeAccents)].map((accent) => ({
+    label: accent ? `${base} with ${accent}` : base,
+    theme: {
+      base: base as ThemeBase,
+      accent: accent as ThemeAccent | undefined
+    } satisfies DuxtTheme
+  }))
+);
+
+describe.each(
+  COMBINATIONS.flatMap(
+    (combination) =>
+      [
+        { ...combination, name: 'light', selector: ':root', variant: '' },
+        { ...combination, name: 'dark', selector: '\\.dark', variant: 'dark:' }
+      ] as const
+  )
+)('$label: $name palette', ({ name, selector, variant, theme }) => {
   const light = palette(':root');
-  const tokens = { ...light, ...palette(selector) };
-  const HIGHLIGHT = highlightFill(variant);
+  const preset = themeTokens(theme)[name];
+  const tokens = { ...light, ...palette(selector), ...opaque(preset) };
+  const HIGHLIGHT = highlightFill(variant, preset);
   const MARKS = marks(variant);
 
   /** The page or the card of a `::preview`, plain and highlighted. */

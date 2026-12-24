@@ -31,20 +31,8 @@ const code = readdirSync(join(root, 'app'), {
   .map((entry) => readFileSync(join(entry.parentPath, entry.name), 'utf8'))
   .join('\n');
 
-it.each(['de', 'es', 'fr', 'pt'])('%s has exactly the English keys', (lang) =>
-  expect([...messages(lang).keys()].sort()).toEqual(
-    [...messages('en').keys()].sort()
-  )
-);
-
-it('pt-BR only overrides', () => {
-  const base = messages('pt');
-  for (const [key, value] of messages('pt-BR')) {
-    expect(base.has(key), key).toBe(true);
-    expect(base.get(key), key).not.toBe(value);
-  }
-});
-
+// The translations are compared in `packages/duxt/tests/i18n-parity.test.ts`,
+// for every package at once.
 it('ships the keys the code names, and no other', () => {
   const used = new Set(code.match(/(?<=')duxt\.consent\.[a-zA-Z.]+(?=')/g));
   expect([...used].sort()).toEqual([...messages('en').keys()].sort());

@@ -33,6 +33,7 @@ const { search, countElsewhere, init, labelled, scope, scopable, edition } =
     ) => Promise<DuxtSearchElsewhere[]>;
   };
 const analytics = useDuxtAnalytics();
+const { t } = useI18n();
 
 const results = ref<DuxtSearchHit[]>([]);
 
@@ -142,7 +143,8 @@ const sources = computed(() => duxt.resolvedSources ?? []);
 /** Which section a path belongs to, for grouping the hits. */
 function sectionOf(path: string) {
   return (
-    sectionLabelForPath(path, sections.value, sources.value) ?? 'Documentation'
+    sectionLabelForPath(path, sections.value, sources.value) ??
+    t('duxt.nav.docs')
   );
 }
 
@@ -332,7 +334,7 @@ const searchHint = computed(() => hint('search'));
     <span class="text-sm">{{ $t('duxt.search.label') }}</span>
     <kbd
       v-if="searchHint"
-      class="ms-auto hidden rounded border bg-muted px-1.5 font-mono text-[10px] sm:inline-block"
+      class="ltr:ml-auto rtl:mr-auto hidden rounded border bg-muted px-1.5 font-mono text-[10px] sm:inline-block"
     >
       {{ searchHint }}
     </kbd>
@@ -358,7 +360,7 @@ const searchHint = computed(() => hint('search'));
           class="absolute end-3 top-2 inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Icon name="lucide:x" class="size-4" />
-          <span class="sr-only">Close</span>
+          <span class="sr-only">{{ $t('duxt.ui.close') }}</span>
         </component>
         <!-- The input is ours, not CommandInput: that one writes into Command's own
              filterState, and Command would then score the list a second time
@@ -415,12 +417,12 @@ const searchHint = computed(() => hint('search'));
                   class="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
                 />
                 <span class="flex min-w-0 flex-col">
-                  <span class="truncate">{{ page.title }}</span>
+                  <span class="truncate"><DuxtBidi :text="page.title" /></span>
                   <span
                     v-if="page.context"
                     class="truncate text-xs text-muted-foreground"
                   >
-                    {{ page.context }}
+                    <DuxtBidi :text="page.context" />
                   </span>
                 </span>
               </UiCommandItem>
@@ -438,7 +440,7 @@ const searchHint = computed(() => hint('search'));
                   :name="section.icon ?? 'lucide:book-open'"
                   class="size-3.5 shrink-0 text-muted-foreground"
                 />
-                <span class="truncate">{{ section.label }}</span>
+                <span class="truncate"><DuxtBidi :text="section.label" /></span>
               </UiCommandItem>
             </UiCommandGroup>
           </template>
@@ -524,12 +526,14 @@ const searchHint = computed(() => hint('search'));
                      its content and pushes the dialog into a horizontal scroll on a
                      320px screen instead. -->
                 <span class="flex min-w-0 flex-col">
-                  <span class="truncate">{{ row.hit.title }}</span>
+                  <span class="truncate"
+                    ><DuxtBidi :text="row.hit.title"
+                  /></span>
                   <span
                     v-if="row.hit.context"
                     class="truncate text-xs text-muted-foreground"
                   >
-                    {{ row.hit.context }}
+                    <DuxtBidi :text="row.hit.context" />
                   </span>
                   <!-- Interpolated, never `v-html`: this is a document's own text,
                        and a page that writes about `<script>` must read as prose

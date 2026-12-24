@@ -56,16 +56,17 @@ export function useMeilisearchSearch() {
   const names = computed(() =>
     sourceDisplayNames(duxt.resolvedSources ?? [], asText(duxt.title) ?? '')
   );
-  const pages = new Map<string, Promise<Set<string>>>();
+  /** The pages of each collection, with their titles. */
+  const pages = new Map<string, Promise<Map<string, string | undefined>>>();
   function paths(collection: string) {
     let pending = pages.get(collection);
     if (!pending) {
       pending = queryCollection(
         collection as Parameters<typeof queryCollection>[0]
       )
-        .select('path')
+        .select('path', 'title')
         .all()
-        .then((rows) => new Set(rows.map((row) => row.path)))
+        .then((rows) => new Map(rows.map((row) => [row.path, row.title])))
         .catch((error) => {
           pages.delete(collection);
           throw error;
@@ -95,7 +96,7 @@ export function useMeilisearchSearch() {
                     .filter((preferred) => preferred.prefix === entry.prefix)
                     .map((preferred) => paths(preferred.collection))
                 )
-              ).flatMap((set) => [...set])
+              ).flatMap((held) => [...held.keys()])
             )
         )
       );
@@ -115,26 +116,33 @@ export function useMeilisearchSearch() {
       const records = await searchMeilisearch(term, options, scope, limit);
       const hits: DuxtSearchHit[] = [];
       for (const record of records) {
+        const url = record.url.split('#')[0]!;
+        const page = stripLocalePrefix(url, codes);
         const index = wanted.findIndex(
           (entry) =>
             identity(entry) === record.source &&
             entry.version === record.version &&
             contentLocale(entry) === record.locale
         );
-        if (
-          index < 0 ||
-          hidden[index]!.has(
-            stripLocalePrefix(record.url.split('#')[0]!, codes)
-          )
-        )
-          continue;
+        if (index < 0 || hidden[index]!.has(page)) continue;
         const entry = wanted[index]!;
+        // One link per page, without a word of the text that was found.
+        if (entry.linkOnly && hits.some((hit) => hit.id === url)) continue;
         hits.push({
-          id: record.url,
-          title: record.title,
+          ...(entry.linkOnly
+            ? {
+                id: url,
+                title: (await paths(entry.collection)).get(page) || page,
+                content: '',
+                level: 1
+              }
+            : {
+                id: record.url,
+                title: record.title,
+                content: record.content,
+                level: record.url.includes('#') ? 2 : 1
+              }),
           titles: [],
-          content: record.content,
-          level: record.url.includes('#') ? 2 : 1,
           ...(labelled.value
             ? {
                 source: {

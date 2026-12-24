@@ -7,15 +7,24 @@ import { JSDOM } from 'jsdom';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
+import { checkAttributionTop } from './attribution-top.ts';
 import { checkConsent } from './consent.ts';
+import { limitContexts } from './context-limit.ts';
 import { checkComparisonLayout } from './comparison-layout.ts';
 import { checkCopyPage } from './copy-page.ts';
+import { checkCreatePage } from './create-page.ts';
 import { checkDecisionLog } from './decision-log.ts';
+import { checkDemoHeader } from './demo-header.ts';
+import { checkDemoMegaImages } from './demo-mega-images.ts';
+import { checkDemoMenu } from './demo-menu.ts';
+import { checkDemoTheme } from './demo-theme.ts';
+import { checkDemoTree } from './demo-tree.ts';
 import { checkDocsPageInfo } from './docs-page-info.ts';
 import { checkDocsStructure } from './docs-structure.ts';
 import { checkHeaderVersion } from './header-version.ts';
 import { checkReleasePages } from './release-pages.ts';
 import { checkSinceBadges } from './since-badges.ts';
+import { checkPinnedNotice } from './pinned-notice.ts';
 import { checkPostHog } from './posthog.ts';
 import { checkMermaidViewer, checkMermaidWidths } from './mermaid-widths.ts';
 
@@ -39,6 +48,9 @@ const docsOrigin = devCi ? `http://127.0.0.1:${docsPort}` : origin;
 const docsServer = devCi
   ? startBuiltServer({ port: docsPort, origin: docsOrigin })
   : undefined;
+// Each context loads about 200 files of its own. On a runner with four CPUs more
+// contexts at once load no more pages per second, they only take longer each.
+const INTERFACE_CONTEXTS = 4;
 let browser: Browser | undefined;
 let mode: 'large' | 'stall' = 'large';
 let disconnected = 0;
@@ -106,20 +118,7 @@ try {
     ['components', () => components(activeBrowser, apiOrigin)],
     [
       'interface',
-      async () => {
-        await Promise.all([
-          checkDemoPayloads(),
-          checkDemoNotice(activeBrowser),
-          checkPostHog(activeBrowser, origin),
-          checkConsent(activeBrowser, origin),
-          checkShortcutOverlay(activeBrowser, origin),
-          checkComparisonLayout(activeBrowser, origin),
-          checkLanding(activeBrowser),
-          checkDemoLanding(activeBrowser),
-          checkLandingTabGroup(activeBrowser),
-          checkLandingShowcase(activeBrowser)
-        ]);
-      }
+      () => interfaceChecks(limitContexts(activeBrowser, INTERFACE_CONTEXTS))
     ]
   ]);
   const part = process.env.CI_CHECK_PART;
@@ -144,6 +143,29 @@ try {
     api.closeAllConnections();
     await new Promise<void>((resolve) => api.close(() => resolve()));
   }
+}
+
+async function interfaceChecks(browser: Browser) {
+  await Promise.all([
+    checkDemoPayloads(),
+    checkDemoNotice(browser),
+    checkPinnedNotice(browser, demoOrigin),
+    checkPostHog(browser, origin),
+    checkConsent(browser, origin),
+    checkAttributionTop(browser, origin),
+    checkShortcutOverlay(browser, origin),
+    checkCreatePage(browser, origin),
+    checkComparisonLayout(browser, origin),
+    checkDemoHeader(browser, demoOrigin),
+    checkDemoMegaImages(browser, demoOrigin),
+    checkDemoMenu(browser, demoOrigin),
+    checkDemoTheme(browser, demoOrigin),
+    checkDemoTree(browser, demoOrigin),
+    checkLanding(browser),
+    checkDemoLanding(browser),
+    checkLandingTabGroup(browser),
+    checkLandingShowcase(browser)
+  ]);
 }
 
 async function checkLandingShowcase(browser: Browser) {
@@ -252,6 +274,14 @@ async function checkDemoNotice(browser: Browser) {
       await frame.getByRole('status').filter({ hasText: noticeText }).count(),
       0,
       'The hydrated demo preview does not show the demo notice'
+    );
+    assert.equal(
+      await frame
+        .locator('header')
+        .first()
+        .evaluate((element) => element.getBoundingClientRect().top),
+      0,
+      'The hidden notice leaves no gap above the header of the preview'
     );
 
     const standalone = await context.newPage();
@@ -1453,7 +1483,6 @@ async function navigation(browser: Browser) {
     'Sidebar (#239): sections fold as an accordion, one folder open per level below them, the current page lights its segment on the line, and the version sits at the foot.'
   );
   await checkDemoNavigation(page);
-  const header = page.locator('header').first();
   for (const area of ['/openapi', '/bruno']) {
     await page.goto(demoOrigin + area);
     await hydrated(page);
@@ -1480,37 +1509,7 @@ async function navigation(browser: Browser) {
     'The demo notice cannot be dismissed'
   );
   // #219: the footer sits beside the sidebar so it cannot push the column up.
-  // The notice scrolls away, so measure the gap from the sticky header.
-  const sidebarGap = () =>
-    page.locator('[data-duxt-sidebar]').evaluate((nav) => {
-      const header = document.querySelector('header');
-      if (!header) throw new Error('The demo header is missing');
-      return Math.round(
-        nav.getBoundingClientRect().top - header.getBoundingClientRect().bottom
-      );
-    });
-  const stickyScrollY = await header.evaluate((element) => {
-    const top = element.getBoundingClientRect().top + window.scrollY;
-    window.scrollTo({ top: Math.ceil(top) + 1, behavior: 'instant' });
-    return window.scrollY;
-  });
-  const stickyGap = await sidebarGap();
-  assert.ok(stickyGap >= 0, 'The demo sidebar starts below the sticky header');
-  await page.evaluate(() =>
-    window.scrollTo(0, document.documentElement.scrollHeight)
-  );
-  await page.waitForFunction(
-    (previousScrollY) =>
-      window.scrollY > previousScrollY &&
-      Math.ceil(window.scrollY + window.innerHeight) >=
-        document.documentElement.scrollHeight - 1,
-    stickyScrollY
-  );
-  assert.equal(
-    await sidebarGap(),
-    stickyGap,
-    'The demo sidebar keeps its gap below the sticky header at the end of the page'
-  );
+  // `checkPinnedNotice` holds the bounds of the column itself.
   const columns = await page.evaluate(() => ({
     sidebar: document
       .querySelector('[data-duxt-sidebar-column]')
@@ -2621,7 +2620,7 @@ async function checkDemoNavigation(page: Page) {
     { columns: 4, maxWidth: 960 },
     { columns: 3, maxWidth: 720 },
     { columns: 6, maxWidth: 1408 },
-    { columns: 4, maxWidth: 1408 }
+    { columns: 4, maxWidth: 960 }
   ];
   const locales = [
     ['/', ['Mega columns', 'Mega grid', 'Mega panel', 'Mega images']],
@@ -2767,6 +2766,98 @@ async function checkDemoNavigation(page: Page) {
     await checkPanels(labels, 'keyboard');
   }
 
+  // Later columns repeat these destinations, so the previews are looked up in
+  // the first group only.
+  const highlights = menu.getByRole('group').first();
+  const openHighlights = async () => {
+    await go('/docs');
+    await navbar
+      .getByRole('button', { name: 'Mega columns', exact: true })
+      .click();
+    await highlights.waitFor();
+  };
+  const previews = [
+    ['/openapi', 'OpenAPI', 'A reference built from a spec'],
+    ['/wiki', 'Wiki', 'Pages that link each other']
+  ] as const;
+  for (const width of [1024, 1440, 2560]) {
+    await page.setViewportSize({ width, height: 900 });
+    await openHighlights();
+    const sources = new Set<string>();
+    for (const [path, title, description] of previews) {
+      const name = `${title} preview at ${width}px`;
+      const link = highlights.locator(`a[href="${path}"]`);
+      const image = link.locator('img');
+      await image.scrollIntoViewIfNeeded();
+      const source = await image.evaluate(
+        (element: HTMLImageElement) => element.src
+      );
+      const response = await page.request.get(source);
+      assert.equal(response.status(), 200, `${name}: ${source} loads`);
+      sources.add(source);
+      const drawn = await image.evaluate(async (element: HTMLImageElement) => {
+        const decoded = await element.decode().then(
+          () => true,
+          () => false
+        );
+        const { naturalWidth, naturalHeight, clientWidth, clientHeight } =
+          element;
+        const style = getComputedStyle(element);
+        const width =
+          clientWidth -
+          parseFloat(style.paddingLeft) -
+          parseFloat(style.paddingRight);
+        const height =
+          clientHeight -
+          parseFloat(style.paddingTop) -
+          parseFloat(style.paddingBottom);
+        const scale = Math.min(width / naturalWidth, height / naturalHeight);
+        return {
+          decoded,
+          naturalWidth,
+          naturalHeight,
+          filled: Math.min(
+            (naturalWidth * scale) / width,
+            (naturalHeight * scale) / height
+          )
+        };
+      });
+      assert.ok(
+        drawn.decoded && drawn.naturalWidth > 0 && drawn.naturalHeight > 0,
+        `${name} decodes: ${JSON.stringify(drawn)}`
+      );
+      // `object-contain` shrinks a wide image to a sliver of the square tile.
+      assert.ok(
+        drawn.filled >= 0.9,
+        `${name} fills its tile: ${JSON.stringify(drawn)}`
+      );
+      const linkBox = await link.boundingBox();
+      const imageBox = await image.boundingBox();
+      assert.ok(linkBox && imageBox, `${name} is visible`);
+      for (const text of [title, description]) {
+        const box = await link.getByText(text, { exact: true }).boundingBox();
+        assert.ok(
+          box &&
+            box.width > 0 &&
+            box.x >= imageBox.x + imageBox.width &&
+            box.x + box.width <= linkBox.x + linkBox.width + 1 &&
+            box.y + box.height <= linkBox.y + linkBox.height + 1,
+          `${name}: "${text}" is readable beside the image`
+        );
+      }
+    }
+    assert.equal(
+      sources.size,
+      previews.length,
+      `The previews differ at ${width}px`
+    );
+  }
+  for (const [path] of previews) {
+    await openHighlights();
+    await highlights.locator(`a[href="${path}"]`).click();
+    await page.waitForURL(demoOrigin + path);
+  }
+
   await go('/');
   const dropdown = navbar.getByRole('button', { name: 'Menu', exact: true });
   await dropdown.click();
@@ -2826,6 +2917,6 @@ async function checkDemoNavigation(page: Page) {
   await page.setViewportSize({ width: 1280, height: 800 });
 
   console.log(
-    'Demo navigation (#567): all four mega menus open from the header and mobile sheet; desktop panels fit in five locales, and Menu keeps its links and nested submenu.'
+    'Demo navigation (#567): all four mega menus open from the header and mobile sheet; desktop panels fit in five locales, the Mega columns previews load and fill their tiles, and Menu keeps its links and nested submenu.'
   );
 }

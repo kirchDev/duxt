@@ -1,3 +1,5 @@
+import { servesChinese } from './locale-script';
+
 /**
  * The route path without its locale segment.
  *
@@ -66,6 +68,32 @@ export function splitLocalePath<Locale extends string>(
 /** The Markdown URL for a public HTML path, including `/.md` at the root. */
 export function duxtMarkdownPath(path: string): string {
   return `${path.replace(/\/+$/, '') || '/'}.md`;
+}
+
+/**
+ * The address that gives a request without a browser what this reader sees.
+ *
+ * With `no_prefix` every language of a page has one address, and the browser
+ * says which one is read. A request for the Markdown says nothing, so the
+ * server answers in the default language, which on a site that serves Chinese
+ * can be the script the reader does not read. There the language goes in front.
+ *
+ * It replaces another one: a feed permalink names the language it was opened
+ * in, and stays in the browser when its reader chooses a different one.
+ */
+export function duxtReaderPath(
+  path: string,
+  reader: string | undefined,
+  defaultLocale: string | undefined,
+  codes: readonly string[]
+): string {
+  if (!reader || !servesChinese(codes)) return path;
+
+  const { locale, path: page } = splitLocalePath(path, codes);
+  if (locale === reader) return path;
+  if (reader === defaultLocale) return page;
+
+  return `/${reader}${page === '/' ? '' : page}`;
 }
 
 /**

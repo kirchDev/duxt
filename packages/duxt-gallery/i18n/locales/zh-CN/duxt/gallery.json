@@ -1,0 +1,32 @@
+{
+  "duxt": {
+    "gallery": {
+      "title": "案例展示",
+      "hero": "个条目",
+      "singularHero": "个条目",
+      "fewHero": "个条目",
+      "heroForms": "个条目 / 个条目 / 个条目",
+      "search": "搜索条目",
+      "sort": "排序条目",
+      "ascending": "升序",
+      "descending": "降序",
+      "official": "官方",
+      "community": "社区",
+      "filters": "筛选条目",
+      "multi": "按住 Ctrl 或 ⌘ 可选择多个筛选条件。",
+      "clear": "全部清除",
+      "empty": "没有符合这些筛选条件的条目。",
+      "noEntries": "还没有任何条目。",
+      "submit": "提交条目",
+      "ask": "缺少某个条目？",
+      "bandHint": "为目录推荐一个条目。",
+      "bandAction": "提交条目",
+      "none": "未找到条目",
+      "guide": "为目录推荐一个条目。",
+      "add": "提交条目",
+      "sortAdded": "添加日期",
+      "sortName": "名称",
+      "website": "网站"
+    }
+  }
+}

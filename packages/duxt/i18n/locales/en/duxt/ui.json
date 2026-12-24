@@ -1,0 +1,17 @@
+{
+  "duxt": {
+    "ui": {
+      "close": "Close",
+      "more": "More",
+      "sidebar": {
+        "title": "Sidebar",
+        "description": "Shows the sidebar on small screens.",
+        "toggle": "Toggle sidebar"
+      },
+      "commands": {
+        "title": "Command palette",
+        "description": "Search for a command to run."
+      }
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "duxt": {
+    "shortcuts": {
+      "title": "Skróty klawiszowe",
+      "open": "Pokaż skróty klawiszowe",
+      "search": "Szukaj w dokumentacji",
+      "help": "Pokaż tę listę",
+      "previous": "Poprzednia strona",
+      "next": "Następna strona"
+    }
+  }
+}

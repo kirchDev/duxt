@@ -1,0 +1,32 @@
+{
+  "duxt": {
+    "gallery": {
+      "title": "Galería",
+      "hero": "entradas",
+      "singularHero": "entrada",
+      "fewHero": "entradas",
+      "heroForms": "entradas / entrada / entradas",
+      "search": "Buscar entradas",
+      "sort": "Ordenar entradas",
+      "ascending": "Ascendente",
+      "descending": "Descendente",
+      "official": "Oficial",
+      "community": "Comunidad",
+      "filters": "Filtrar entradas",
+      "multi": "Mantén pulsado Ctrl o ⌘ para seleccionar varios filtros.",
+      "clear": "Borrar todo",
+      "empty": "Ninguna entrada coincide con estos filtros.",
+      "noEntries": "Aún no hay entradas.",
+      "submit": "Proponer una entrada",
+      "ask": "¿Falta una entrada?",
+      "bandHint": "Sugiere una entrada para el directorio.",
+      "bandAction": "Proponer una entrada",
+      "none": "No se encontraron entradas",
+      "guide": "Sugiere una entrada para el directorio.",
+      "add": "Proponer una entrada",
+      "sortAdded": "Fecha de alta",
+      "sortName": "Nombre",
+      "website": "Sitio web"
+    }
+  }
+}

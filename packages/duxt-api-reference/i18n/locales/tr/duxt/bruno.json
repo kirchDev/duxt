@@ -1,0 +1,25 @@
+{
+  "duxt": {
+    "bruno": {
+      "auth": "Kimlik doğrulama",
+      "body": "Gövde",
+      "download": "Koleksiyonu indir",
+      "downloadHint": "Koleksiyon, tam olarak bu sürümün ve dilin tanımladığı hâliyle.",
+      "environments": "Ortamlar",
+      "fetch": "Bruno’da aç",
+      "fetchHint": "Depoyu Bruno’da klonlar. Varsayılan dalı izler ve bu sürüme sabitlenmemiştir.",
+      "folders": "Klasörler",
+      "format": "Biçim",
+      "getIt": "Koleksiyonu edin",
+      "hasCode": "Bu istek ayrıca betikler veya testler içeriyor. Burada gösterilmez ve çalıştırılmazlar; indirilen dosyada yer alırlar.",
+      "headers": "Üst bilgiler",
+      "name": "Ad",
+      "notPublished": "Ortamlar, kimlik bilgileri, betikler ve testler bu sitede hiçbir zaman yayımlanmaz ve tarayıcınızda hiçbir zaman çalıştırılmaz.",
+      "parameters": "Parametreler",
+      "requests": "İstekler",
+      "shared": "Tüm istekler için ortak",
+      "value": "Değer",
+      "withheld": "gizli"
+    }
+  }
+}

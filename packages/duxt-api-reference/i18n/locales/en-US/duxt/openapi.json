@@ -1,0 +1,11 @@
+{
+  "duxt": {
+    "openapi": {
+      "security": "Authorization",
+      "license": "License",
+      "client": {
+        "cancelled": "Request canceled."
+      }
+    }
+  }
+}

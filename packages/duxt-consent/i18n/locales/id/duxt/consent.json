@@ -1,0 +1,35 @@
+{
+  "duxt": {
+    "consent": {
+      "banner": "Dengan persetujuan Anda, situs ini menggunakan layanan opsional untuk: {purposes}. Layanan ini dapat menyimpan data di peramban Anda dan menerima data tentang kunjungan Anda. Anda dapat mengubah pilihan kapan saja melalui “{settings}” di bagian bawah halaman.",
+      "dialog": "Pilih layanan mana yang boleh dimuat. Pilihan Anda hanya disimpan di peramban ini.",
+      "acceptAll": "Terima semua",
+      "onlyNecessary": "Tolak semua",
+      "choose": "Pengaturan",
+      "save": "Simpan pilihan",
+      "close": "Tutup",
+      "purpose": {
+        "analytics": "Statistik",
+        "media": "Media eksternal"
+      },
+      "provider": "Penyedia",
+      "cookies": "Disimpan di peramban Anda",
+      "cookie": "cookie",
+      "storage": "penyimpanan peramban",
+      "lifetime": {
+        "session": "sampai Anda menutup peramban",
+        "unlimited": "sampai Anda menghapusnya",
+        "upTo": "hingga {duration}"
+      },
+      "youtube": "Memutar video YouTube di halaman. YouTube menerima alamat IP Anda dan alamat situs ini begitu sebuah video dimuat.",
+      "vimeo": "Memutar video Vimeo di halaman. Vimeo menerima alamat IP Anda dan alamat situs ini begitu sebuah video dimuat.",
+      "necessary": {
+        "title": "Mutlak diperlukan",
+        "active": "Selalu aktif",
+        "details": "Situs ini mengingat pilihan persetujuan, mode warna, bahasa, keadaan bilah samping, tab contoh kode, halaman yang baru dikunjungi, dan pengumuman yang sudah dibaca di peramban ini. Secara default, pilihan persetujuan Anda berlaku selama satu tahun. Beberapa preferensi menggunakan cookie pihak pertama agar situs dapat menerapkannya saat memuat halaman. Data ini hanya digunakan oleh situs ini."
+      },
+      "retention": "{kind} ({duration})",
+      "noStorage": "Tidak ada yang dinyatakan"
+    }
+  }
+}

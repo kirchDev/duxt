@@ -50,7 +50,7 @@ function chip(section: DuxtReadonlySection) {
        as the browser rounded the scroll offset. -->
   <div
     v-if="visible"
-    class="sticky top-[calc(3.5rem_+_1px)] z-40 hidden border-b bg-background/95 backdrop-blur-md lg:block"
+    class="sticky top-[calc(3.5rem+1px+var(--duxt-announcement-height))] z-40 hidden border-b bg-background/95 backdrop-blur-md lg:block"
   >
     <nav
       class="mx-auto flex max-w-(--duxt-container-width) items-center gap-1 overflow-x-auto px-4 lg:px-8"
@@ -71,8 +71,8 @@ function chip(section: DuxtReadonlySection) {
             <span
               class="inline-flex flex-col after:invisible after:h-0 after:overflow-hidden after:font-medium after:content-[attr(data-label)]"
               :data-label="section.label"
-              >{{ section.label }}</span
-            >
+              ><DuxtBidi :text="section.label"
+            /></span>
             <Icon name="lucide:chevron-down" class="size-3.5 opacity-60" />
           </button>
         </DuxtNavigationMenu>
@@ -94,8 +94,8 @@ function chip(section: DuxtReadonlySection) {
           <span
             class="inline-flex flex-col after:invisible after:h-0 after:overflow-hidden after:font-medium after:content-[attr(data-label)]"
             :data-label="section.label"
-            >{{ section.label }}</span
-          >
+            ><DuxtBidi :text="section.label"
+          /></span>
         </NuxtLink>
       </template>
     </nav>

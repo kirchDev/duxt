@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useResizeObserver } from '@vueuse/core';
+
 /**
  * The full-screen viewer an image or a diagram opens into: one lightbox, so a
  * picture and a mermaid diagram zoom, pan and close the same way.
@@ -10,11 +12,11 @@
  *
  * THE VIEWER IS A LIGHTBOX, NOT A CARD. A picture framed by chrome reads as a
  * form, not as the picture. It takes the whole viewport over a blurred,
- * darkened page: controls float in a row of their own ABOVE the media and the
- * title sits BELOW it, so neither ever covers a pixel (`check:images` measures
- * exactly that). The surface is dark in both colour modes, which is why its
- * controls are white-on-translucent rather than theme tokens — a lightbox that
- * turned white in light mode would glare.
+ * darkened page, on a phone as on a desktop: controls float in a row of their
+ * own ABOVE the media and the title sits BELOW it, so neither ever covers a
+ * pixel (`check:images` measures exactly that). The surface is dark in both
+ * colour modes, which is why its controls are white-on-translucent rather than
+ * theme tokens — a lightbox that turned white in light mode would glare.
  *
  * It ZOOMS, because media fitted to a screen is still often too small to read:
  * the wheel zooms around the cursor, a pinch around the fingers, a click on the
@@ -63,7 +65,65 @@ const dragging = ref(false);
 const zoomed = computed(() => scale.value > 1);
 const stage = useTemplateRef<HTMLElement>('stage');
 
-watch(open, resetZoom);
+/** What the reader opened the viewer from, and where it stood on which screen. */
+let opener: { control: HTMLElement; top: number; screen: string } | undefined;
+
+const screenSize = () => `${window.innerWidth}x${window.innerHeight}`;
+
+watch(open, (isOpen) => {
+  resetZoom();
+  releasePointers();
+
+  const control = document.activeElement;
+  if (isOpen) {
+    opener =
+      control instanceof HTMLElement && control !== document.body
+        ? {
+            control,
+            top: control.getBoundingClientRect().top,
+            screen: screenSize()
+          }
+        : undefined;
+  }
+});
+
+/**
+ * Where the page starts to show below the bars pinned over it, read off the
+ * room a jump to `#duxt-main` leaves for them. The document's own padding
+ * counts the notice and, on a phone, the context bar with the header above it.
+ */
+function barsEnd(): number {
+  const px = (value: string) => Number.parseFloat(value) || 0;
+  const main = document.getElementById('duxt-main');
+  return Math.max(
+    px(getComputedStyle(document.documentElement).scrollPaddingTop),
+    duxtAnnouncementHeight.value +
+      (main ? px(getComputedStyle(main).scrollMarginTop) : 0)
+  );
+}
+
+/**
+ * Focus returns to the control without the scroll a plain `focus()` causes, and
+ * the control to where it stood: turning the phone lays the page out again
+ * behind the viewer. A control that place would leave off the turned screen, or
+ * behind its pinned bars, is brought to the middle.
+ */
+function returnToOpener(event: Event): void {
+  if (!opener?.control.isConnected) return;
+  event.preventDefault();
+
+  const { control, top, screen } = opener;
+  control.focus({ preventScroll: true });
+  window.scrollBy({
+    top: control.getBoundingClientRect().top - top,
+    behavior: 'instant'
+  });
+
+  if (screen === screenSize()) return;
+  const box = control.getBoundingClientRect();
+  if (box.bottom <= barsEnd() || box.top >= window.innerHeight)
+    control.scrollIntoView({ block: 'center', behavior: 'instant' });
+}
 
 function resetZoom(): void {
   scale.value = 1;
@@ -92,6 +152,13 @@ function clamp(x: number, y: number, next: number) {
     y: Math.min(maxY, Math.max(-maxY, y))
   };
 }
+
+/** A turned phone or another image candidate changes how far the media reaches. */
+function keepInReach(): void {
+  offset.value = clamp(offset.value.x, offset.value.y, scale.value);
+}
+
+useResizeObserver(stage, keepInReach);
 
 /** A viewport point, relative to the centre of the stage the media is centred in. */
 function fromClient(clientX: number, clientY: number) {
@@ -167,8 +234,17 @@ let pinch: { distance: number; scale: number } | undefined;
 let travel = 0;
 let moved = false;
 
+/** Forget every pointer, including one whose release never reached the stage. */
+function releasePointers(): void {
+  pointers.clear();
+  pinch = undefined;
+  dragging.value = false;
+}
+
 function onPointerDown(event: PointerEvent): void {
   if (event.pointerType === 'mouse' && event.button !== 0) return;
+  // The first finger down: whatever is still tracked was interrupted.
+  if (event.isPrimary) releasePointers();
 
   pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
   travel = 0;
@@ -186,6 +262,7 @@ function onPointerDown(event: PointerEvent): void {
 function onPointerMove(event: PointerEvent): void {
   const previous = pointers.get(event.pointerId);
   if (!previous) return;
+  if (!event.buttons) return onPointerUp(event);
 
   const now = { x: event.clientX, y: event.clientY };
   pointers.set(event.pointerId, now);
@@ -265,18 +342,18 @@ const media = computed(() => ({
 </script>
 
 <template>
-  <DuxtDialogDrawer
-    v-model:open="open"
-    breakpoint="(min-width: 768px)"
-    :title="props.title"
-    :aria-describedby="undefined"
-    overlay-class="bg-neutral-950/90 backdrop-blur-md"
-    content-class="inset-0 h-dvh w-screen translate-none rounded-none border-0 bg-transparent p-0 sm:max-w-none"
-    class="duxt-media-viewer flex max-w-none flex-col gap-0 shadow-none"
-    @click.self="open = false"
-    @keydown="onKeydown"
-  >
-    <template #content="{ title, close }">
+  <UiDialog v-model:open="open">
+    <!-- `touch-none` hands pinches and drags to the stage's handlers instead of
+         scrolling or zooming the page underneath. -->
+    <UiDialogContent
+      :show-close-button="false"
+      :aria-describedby="undefined"
+      overlay-class="bg-neutral-950/90 backdrop-blur-md"
+      class="inset-0 flex h-dvh w-screen max-w-none translate-none touch-none flex-col gap-0 rounded-none border-0 bg-transparent p-0 shadow-none sm:max-w-none"
+      @click.self="open = false"
+      @keydown="onKeydown"
+      @close-auto-focus="returnToOpener"
+    >
       <div class="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)_auto]">
         <div
           class="flex items-center justify-end gap-2 p-3 sm:p-4"
@@ -326,26 +403,23 @@ const media = computed(() => ({
           >
             <Icon name="lucide:external-link" class="size-4" />
           </a>
-          <component
-            :is="close"
-            data-slot="dialog-close"
+          <UiDialogClose
             :aria-label="t('duxt.page.image.close')"
             :class="viewerButton"
           >
             <Icon name="lucide:x" class="size-4" />
-          </component>
+          </UiDialogClose>
         </div>
 
-        <!-- `m-auto` centres the media; `touch-none` hands pinches and drags to
-             the handlers instead of scrolling or zooming the page underneath.
-             A size container, so media without an intrinsic size — a diagram —
-             can fit itself with `cqw`/`cqh`. -->
+        <!-- `m-auto` centres the media. A size container, so media without an
+             intrinsic size — a diagram — can fit itself with `cqw`/`cqh`. -->
         <div
           ref="stage"
-          class="flex [container-type:size] min-h-0 touch-none overflow-hidden px-3 sm:px-8"
+          class="flex [container-type:size] min-h-0 overflow-hidden px-3 sm:px-8"
           @click.self="onStageClick"
           @wheel.prevent="onWheel"
-          @pointerdown.stop="onPointerDown"
+          @load.capture="keepInReach"
+          @pointerdown="onPointerDown"
           @pointermove="onPointerMove"
           @pointerup="onPointerUp"
           @pointercancel="onPointerUp"
@@ -354,30 +428,17 @@ const media = computed(() => ({
         </div>
 
         <div class="px-4 py-3 sm:py-4" @click.self="open = false">
-          <component
-            :is="title"
+          <UiDialogTitle
             :class="
               props.described
                 ? 'mx-auto max-w-prose text-center text-sm text-balance text-white/80'
                 : 'sr-only'
             "
           >
-            {{ props.title }}
-          </component>
+            <DuxtBidi :text="props.title" />
+          </UiDialogTitle>
         </div>
       </div>
-    </template>
-  </DuxtDialogDrawer>
+    </UiDialogContent>
+  </UiDialog>
 </template>
-
-<style>
-.duxt-media-viewer[data-vaul-drawer] {
-  height: 85dvh;
-  background: var(--color-neutral-950);
-  color: white;
-}
-
-.duxt-media-viewer [data-slot='drawer-handle'] {
-  background: rgb(255 255 255 / 25%);
-}
-</style>

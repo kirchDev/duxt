@@ -1,0 +1,14 @@
+{
+  "duxt": {
+    "posthog": {
+      "provider": {
+        "self": "Den som driver dette nettstedet"
+      },
+      "description": {
+        "eu": "Teller sidevisninger og hvordan dokumentasjonen brukes, for eksempel søk og kopiert kode, og kjenner deg igjen ved neste besøk. Dataene lagres i EU.",
+        "us": "Teller sidevisninger og hvordan dokumentasjonen brukes, for eksempel søk og kopiert kode, og kjenner deg igjen ved neste besøk. Dataene lagres i USA.",
+        "self": "Teller sidevisninger og hvordan dokumentasjonen brukes, for eksempel søk og kopiert kode, og kjenner deg igjen ved neste besøk. Dataene blir på nettstedets egen server."
+      }
+    }
+  }
+}

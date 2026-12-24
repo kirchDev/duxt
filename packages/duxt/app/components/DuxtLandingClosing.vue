@@ -21,7 +21,7 @@ const id = computed(() => props.headingId ?? generatedId);
       :id="id"
       class="text-2xl font-semibold tracking-tight text-balance sm:text-3xl"
     >
-      {{ title }}
+      <DuxtBidi :text="title" />
     </h2>
     <DuxtLandingCommand v-if="command" :command="command" class="mt-5" />
     <slot name="action">
@@ -37,8 +37,13 @@ const id = computed(() => props.headingId ?? generatedId);
           :target="action.external ? '_blank' : undefined"
           :rel="action.external ? 'noopener' : undefined"
         >
-          <Icon v-if="action.icon" :name="action.icon" class="size-4" />
-          {{ action.label }}
+          <Icon
+            v-if="action.icon"
+            :name="action.icon"
+            class="size-4"
+            :class="mirroredIcon(action.icon)"
+          />
+          <DuxtBidi :text="action.label" />
         </NuxtLink>
       </UiButton>
     </slot>

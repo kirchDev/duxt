@@ -1,0 +1,12 @@
+{
+  "duxt": {
+    "openapi": {
+      "composition": {
+        "not": "Alles ausser"
+      },
+      "constraints": {
+        "exclusiveMinimum": "grösser als"
+      }
+    }
+  }
+}

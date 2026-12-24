@@ -52,8 +52,9 @@ const feature =
   'sticky start-0 z-10 border-e bg-(--duxt-surface,var(--background)) ps-3 text-start sm:border-e-0';
 
 // Keep the tint on product cells. Group labels cross the whole table, and
-// the ordinary row rules continue through the highlighted column.
-const frame = 'bg-primary/5 dark:bg-primary/12';
+// the ordinary row rules continue through the highlighted column. An accent
+// preset raises the dark share, because it is darker than the default primary.
+const frame = 'bg-primary/5 dark:bg-primary/(--duxt-comparison-fill,12%)';
 
 interface Part {
   heading?: DuxtComparisonHeading;
@@ -168,6 +169,7 @@ const follow = (scroller: HTMLElement) => {
 };
 useEventListener('scroll', schedule, { passive: true });
 useEventListener('resize', schedule, { passive: true });
+watch(duxtAnnouncementHeight, schedule);
 onMounted(() => {
   root.value
     ?.querySelectorAll<HTMLElement>('[data-duxt-comparison-group] [role=group]')

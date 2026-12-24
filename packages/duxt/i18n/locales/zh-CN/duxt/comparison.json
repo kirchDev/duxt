@@ -1,0 +1,14 @@
+{
+  "duxt": {
+    "page": {
+      "comparison": {
+        "label": "对比表",
+        "yes": "是",
+        "no": "否",
+        "partly": "部分",
+        "unknown": "未知",
+        "explain": "说明“{answer}”"
+      }
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "duxt": {
+    "bruno": {
+      "auth": "Autentificare",
+      "body": "Corp",
+      "download": "Descarcă colecția",
+      "downloadHint": "Colecția exact așa cum o descriu această versiune și această limbă.",
+      "environments": "Medii",
+      "fetch": "Deschide în Bruno",
+      "fetchHint": "Clonează depozitul în Bruno. Acesta urmează ramura implicită și nu este fixat la această versiune.",
+      "folders": "Dosare",
+      "format": "Format",
+      "getIt": "Obține colecția",
+      "hasCode": "Această cerere conține și scripturi sau teste. Ele nu sunt nici afișate, nici rulate aici; le găsești în fișierul descărcat.",
+      "headers": "Antete",
+      "name": "Nume",
+      "notPublished": "Mediile, datele de autentificare, scripturile și testele nu sunt publicate niciodată pe acest site și nu rulează niciodată în browserul tău.",
+      "parameters": "Parametri",
+      "requests": "Cereri",
+      "shared": "Comune tuturor cererilor",
+      "value": "Valoare",
+      "withheld": "ascuns"
+    }
+  }
+}

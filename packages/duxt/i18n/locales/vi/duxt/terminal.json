@@ -1,0 +1,11 @@
+{
+  "duxt": {
+    "terminal": {
+      "title": "Cửa sổ dòng lệnh",
+      "play": "Phát",
+      "pause": "Tạm dừng",
+      "replay": "Phát lại",
+      "recording": "Mở bản ghi: {title}"
+    }
+  }
+}

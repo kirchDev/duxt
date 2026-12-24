@@ -1,0 +1,17 @@
+{
+  "duxt": {
+    "ui": {
+      "close": "Đóng",
+      "more": "Thêm",
+      "sidebar": {
+        "title": "Thanh bên",
+        "description": "Hiển thị thanh bên trên màn hình nhỏ.",
+        "toggle": "Hiện hoặc ẩn thanh bên"
+      },
+      "commands": {
+        "title": "Bảng lệnh",
+        "description": "Tìm lệnh cần chạy."
+      }
+    }
+  }
+}

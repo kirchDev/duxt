@@ -1,0 +1,11 @@
+{
+  "duxt": {
+    "terminal": {
+      "title": "Pääte",
+      "play": "Toista",
+      "pause": "Keskeytä",
+      "replay": "Toista uudelleen",
+      "recording": "Avaa tallenne: {title}"
+    }
+  }
+}

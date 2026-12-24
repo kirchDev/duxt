@@ -56,7 +56,7 @@ const groups = computed(() =>
             v-if="parameter.description"
             class="mt-1 text-sm text-muted-foreground"
           >
-            {{ parameter.description }}
+            <DuxtOpenApiText :text="parameter.description" />
           </p>
 
           <p

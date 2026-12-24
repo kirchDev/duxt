@@ -1,0 +1,21 @@
+{
+  "duxt": {
+    "wiki": {
+      "categories": "Categorie",
+      "backlinks": "Link a questa pagina",
+      "backlinksMore": "altri {count}",
+      "back": "Torna al wiki",
+      "wantedTitle": "Pagine richieste",
+      "wantedIntro": "Pagine a cui portano dei link ma che non esistono ancora.",
+      "missing": "Questa pagina non esiste ancora.",
+      "exists": "Questa pagina ora esiste.",
+      "open": "Apri la pagina",
+      "create": "Crea questa pagina su {forge}",
+      "linkingHere": "Pagine che rimandano qui",
+      "allWanted": "Tutte le pagine richieste",
+      "noWanted": "Non manca nessuna pagina.",
+      "linkers": "Link in entrata: {count}",
+      "noMatches": "Nessuna pagina corrispondente."
+    }
+  }
+}

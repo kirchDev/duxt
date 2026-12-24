@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { generatedWikiCategories } from '../../queries';
-import { wikiMessages } from '../utils/wiki-messages';
 
 const appConfig = useAppConfig();
-const { t } = useI18n({ useScope: 'local', messages: wikiMessages });
+const { t } = useI18n();
 const navigation = useDuxtNavigation();
 const { pages, ready, source } = useWikiPages();
 await Promise.all([navigation, ready]);
@@ -21,7 +20,10 @@ const items = computed(() => {
 
   const group = authored.value.find((item) => item.path === path);
   if (!group)
-    return [...authored.value, { path, title: t('categories'), children }];
+    return [
+      ...authored.value,
+      { path, title: t('duxt.wiki.categories'), children }
+    ];
 
   return authored.value.map((item) =>
     item === group
@@ -41,16 +43,9 @@ const column = computed(
 provide(duxtSidebarHeadKey, column);
 
 const duxt = useDuxtConfig();
-const { sources, switchable } = useDuxtVersion();
+const { switchable } = useDuxtVersion();
 const showVersion = computed(
   () => Boolean(source.value?.version) && switchable.value
-);
-const reserveVersion = computed(() =>
-  sources.value.some(
-    (entry) =>
-      (entry.version || duxt.versions?.length) &&
-      versionChoices(sources.value, entry, duxt.versions).length > 1
-  )
 );
 
 // A collapsed category group omits its links from the HTML Nitro crawls.
@@ -132,13 +127,8 @@ const { headerOffset } = useDuxtSectionRow();
               class="flex shrink-0 flex-col gap-2 pe-2 pb-3"
             >
               <DuxtSearch />
-              <div
-                v-if="showVersion || reserveVersion"
-                data-duxt-sidebar-version
-                :aria-hidden="!showVersion || undefined"
-                :class="{ 'h-8': !showVersion }"
-              >
-                <DuxtVersion v-if="showVersion" variant="block" />
+              <div v-if="showVersion" data-duxt-sidebar-version>
+                <DuxtVersion variant="block" />
               </div>
             </div>
             <div

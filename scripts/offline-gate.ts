@@ -74,6 +74,8 @@ export const OFFLINE_EXCLUSIONS: Record<string, string> = {
     'Needs two independent Workers builds and their public source repositories.',
   'check:split-redirects':
     'Needs split inventory, render and assembly on the Workers preset.',
+  'check:locales':
+    'Builds a site with every companion layer and reads it in a browser.',
   'check:static-export':
     'Generating and serving the packed consumer fixture exceeds the loop budget.',
   'build:app':
@@ -131,6 +133,15 @@ const splitRedirects = [
   /^apps\/www\/(?:modules\/unreleased-pages\.ts|package\.json)$/,
   siteScript('check-split-redirects')
 ];
+const interfaceLocales = [
+  ...ciToolchain,
+  ...packedLayer,
+  /^apps\/fixtures\/(?:interface-locales|chinese-original|chinese-translated)\//,
+  /^apps\/demo\/(?:content\/(?:wiki\/|collection\/|v3\.yaml$|CHANGELOG\.md$)|fixtures\/offline-terraform\/|showcase\/)/,
+  /^apps\/www\/package\.json$/,
+  /^packages\/duxt-(?:api-reference|consent|gallery|posthog|tfplugindocs|wiki)\/(?!tests\/|vitest\.config\.ts$)/,
+  siteScript('browser', 'check-locales', 'locale-surfaces')
+];
 const builtServer = siteScript('built-server');
 const browser = siteScript('browser');
 const wikiFixture = siteScript('wiki-fixture');
@@ -152,7 +163,7 @@ const siteChecks = {
   ],
   'check:seo': [siteScript('check-seo', 'static-seo'), wikiFixture],
   'check:images': [
-    siteScript('check-images'),
+    siteScript('check-images', 'media-viewer'),
     browser,
     wikiFixture,
     infoboxFixture
@@ -170,16 +181,26 @@ const siteChecks = {
   'check:interactive': [
     siteScript(
       'check-interactive',
+      'attribution-top',
       'comparison-layout',
       'consent',
+      'context-limit',
       'copy-page',
+      'create-page',
       'decision-log',
+      'demo-header',
+      'demo-mega-images',
+      'demo-menu',
+      'demo-theme',
+      'demo-tree',
       'docs-page-info',
       'docs-structure',
       'header-version',
+      'pinned-notice',
       'release-pages',
       'since-badges',
       'posthog',
+      'media-viewer',
       'mermaid-widths'
     ),
     browser,
@@ -221,7 +242,7 @@ const consumerChecks = {
   'check:consumer': [
     ...consumerPack,
     /^apps\/demo\/fixtures\/landing\//,
-    /^packages\/duxt\/scripts\/(?:check-consumer\.ts|consumer-prerender\.ts|consumer-dev\.ts|consumer-showcase\.vue)$/
+    /^packages\/duxt\/scripts\/(?:check-consumer\.ts|consumer-prerender\.ts|consumer-dev\.ts|consumer-theme\.ts|consumer-showcase\.vue)$/
   ],
   'check:static-export': [
     ...consumerPack,
@@ -261,6 +282,7 @@ export function ciGatePlan(
     'build:app': site.some(([, run]) => run),
     'check:deploy-determinism': affected(workerDeterminism),
     'check:split-redirects': affected(splitRedirects),
+    'check:locales': affected(interfaceLocales),
     'check:security': true
   };
 }

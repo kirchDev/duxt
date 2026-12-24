@@ -1,6 +1,6 @@
 import type { DuxtResolvedSource } from '@kirchdev/duxt/sources-resolve';
 import { wikiName, type WikiPage } from './metadata';
-import { resolveWikiLink } from './wikilink-resolution';
+import { resolveWikiLink, type WikiLinkContext } from './wikilink-resolution';
 import { wikiTokens, type WikiToken } from './wikilinks';
 
 export const wikiPageKey = (page: Pick<WikiPage, 'collection' | 'path'>) =>
@@ -18,7 +18,7 @@ export function wikiMaintenance(
   pages: WikiPage[],
   sources: readonly DuxtResolvedSource[],
   origins = pages,
-  fallbackLocale?: string | string[],
+  fallbackLocale?: WikiLinkContext['fallbackLocale'],
   readerLocale?: string
 ) {
   const wanted = new Map<string, WikiWantedPage>();

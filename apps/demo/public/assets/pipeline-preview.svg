@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 208 117" width="208" height="117">
+  <!-- An image cannot see the site's theme switch, so the boxes bring their own surface. -->
+  <g fill="#fff" stroke="#737373" stroke-width="1.5">
+    <rect x="5" y="38.5" width="53" height="40" rx="7" />
+    <rect x="75" y="38.5" width="71" height="40" rx="7" />
+    <rect x="163" y="38.5" width="40" height="40" rx="7" />
+  </g>
+  <g fill="none" stroke="#737373" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M61 58.5h11m-4-4 4 4-4 4" />
+    <path d="M149 58.5h11m-4-4 4 4-4 4" />
+  </g>
+  <g fill="#171717" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12" font-weight="500" text-anchor="middle">
+    <text x="31.5" y="62.7">Source</text>
+    <text x="110.5" y="62.7">Collection</text>
+    <text x="183" y="62.7">Page</text>
+  </g>
+</svg>

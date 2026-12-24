@@ -11,8 +11,8 @@ withDefaults(defineProps<{ links: DuxtTocLink[]; prefix?: string }>(), {
         :href="`#${link.id}`"
         class="inline-flex max-w-full gap-2 wrap-anywhere"
         ><span aria-hidden="true">{{ prefix }}{{ index + 1 }}.</span
-        ><span>{{ link.text }}</span></a
-      >
+        ><span><WikiText :text="link.text" /></span
+      ></a>
       <WikiTocList
         v-if="link.children?.length"
         :links="link.children"

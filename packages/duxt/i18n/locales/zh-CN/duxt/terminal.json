@@ -1,0 +1,11 @@
+{
+  "duxt": {
+    "terminal": {
+      "title": "终端",
+      "play": "播放",
+      "pause": "暂停",
+      "replay": "重播",
+      "recording": "打开录像：{title}"
+    }
+  }
+}

@@ -1,3 +1,5 @@
+import { otherChineseScript, sameLanguage } from './locale-script';
+
 /**
  * A configured string that may also be a translation.
  *
@@ -79,7 +81,8 @@ function isTextValue(value: unknown): boolean {
   );
 }
 
-/** One value: key if one is registered, own language, base language, or as written. */
+/** One value: key if one is registered, own language, base language, or as written.
+ *  Nothing for a record that holds only the other Chinese script. */
 export function resolveDuxtText(
   value: unknown,
   locale: string,
@@ -95,13 +98,15 @@ export function resolveDuxtText(
 
     // `pt-BR` falls back to any `pt-*` the record does carry, mirroring what
     // the locale FILES already do — a record written for `pt-PT` should not
-    // leave a Brazilian reader with English.
-    const base = locale.split('-')[0];
-    const sameLanguage = Object.entries(record).find(
-      ([code]) => code.split('-')[0] === base
-    );
+    // leave a Brazilian reader with English. Simplified and Traditional Chinese
+    // are not siblings, so a record holding only the other script answers with
+    // the first language that is not Chinese. With nothing else in it, the text
+    // counts as not written at all.
+    const entries = Object.entries(record);
+    const sibling = entries.find(([code]) => sameLanguage(code, locale));
+    const first = entries.find(([code]) => !otherChineseScript(code, locale));
 
-    return record[locale] ?? sameLanguage?.[1] ?? Object.values(record)[0];
+    return record[locale] ?? sibling?.[1] ?? first?.[1];
   }
 
   return value;

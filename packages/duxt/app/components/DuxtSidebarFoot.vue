@@ -29,6 +29,7 @@ const shown = computed(() => sidebarShowsVersion(duxt));
       :target="attribution.external ? '_blank' : undefined"
       :rel="attribution.external ? 'noopener' : undefined"
       class="transition-colors hover:text-foreground"
+      @click="attribution.onClick?.($event)"
       >{{ $t('duxt.footer.poweredBy') }}&nbsp;<span
         class="font-medium text-foreground"
         >duxt</span

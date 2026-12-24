@@ -1,0 +1,21 @@
+{
+  "duxt": {
+    "wiki": {
+      "categories": "Kategorier",
+      "backlinks": "Länkar till den här sidan",
+      "backlinksMore": "{count} till",
+      "back": "Tillbaka till wikin",
+      "wantedTitle": "Önskade sidor",
+      "wantedIntro": "Sidor som det länkas till men som ännu inte finns.",
+      "missing": "Den här sidan finns inte ännu.",
+      "exists": "Den här sidan finns nu.",
+      "open": "Öppna sidan",
+      "create": "Skapa den här sidan på {forge}",
+      "linkingHere": "Sidor som länkar hit",
+      "allWanted": "Alla önskade sidor",
+      "noWanted": "Ingen sida saknas.",
+      "linkers": "Länkas från {count}",
+      "noMatches": "Inga matchande sidor."
+    }
+  }
+}

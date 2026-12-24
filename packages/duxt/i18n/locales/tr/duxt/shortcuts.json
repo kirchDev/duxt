@@ -1,0 +1,12 @@
+{
+  "duxt": {
+    "shortcuts": {
+      "title": "Klavye kısayolları",
+      "open": "Klavye kısayollarını göster",
+      "search": "Belgelerde ara",
+      "help": "Bu listeyi göster",
+      "previous": "Önceki sayfa",
+      "next": "Sonraki sayfa"
+    }
+  }
+}

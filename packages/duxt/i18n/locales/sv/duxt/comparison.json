@@ -1,0 +1,14 @@
+{
+  "duxt": {
+    "page": {
+      "comparison": {
+        "label": "Jämförelsetabell",
+        "yes": "Ja",
+        "no": "Nej",
+        "partly": "Delvis",
+        "unknown": "Okänt",
+        "explain": "Förklara ”{answer}”"
+      }
+    }
+  }
+}
