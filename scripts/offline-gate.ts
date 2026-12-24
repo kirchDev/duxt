@@ -175,6 +175,7 @@ const siteChecks = {
       'copy-page',
       'decision-log',
       'demo-header',
+      'demo-mega-images',
       'demo-tree',
       'docs-page-info',
       'docs-structure',

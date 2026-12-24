@@ -675,12 +675,11 @@ export default defineAppConfig({
           'Mega imagens'
         ),
         menu: 'mega',
-        width: 'full',
         columns: 4,
         children: [
           {
             label: 'API',
-            image: '/assets/pipeline.svg',
+            image: '/assets/pipeline-preview.svg',
             children: [
               { label: 'OpenAPI', to: '/openapi' },
               { label: 'Bruno', to: '/bruno' }
