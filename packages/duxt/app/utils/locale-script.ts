@@ -8,6 +8,12 @@
  * in the layer goes through this file, which is what keeps them apart in all of
  * them.
  *
+ * BREAKING SINCE 0.29.0. Until 0.28.0 the two scripts did stand in for each
+ * other, so a `zh-TW` site could file its text under bare `zh`. That text now
+ * counts as Simplified, so the site no longer reads it as its own: it belongs
+ * under `zh-Hant` or `zh-TW`, folders, `locales` entries and label keys alike.
+ * The steps for a site are in `skills/upgrade-duxt/upgrades/0.29.0.md`.
+ *
  * Imports nothing: `build/sources/sources-resolve.ts` reads it, and that module
  * is loaded by a site's `app.config.ts`.
  */
