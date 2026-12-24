@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { JSDOM } from 'jsdom';
-import type { Browser, BrowserContextOptions, Frame } from 'playwright-core';
+import type {
+  Browser,
+  BrowserContext,
+  BrowserContextOptions,
+  Frame
+} from 'playwright-core';
+import { createLabels } from '../app/create/labels.ts';
 import { createMessages, fillMessage } from '../app/create/messages.ts';
 import { hydrated, type Page } from './browser.ts';
 import { eventsIn, type Sent } from './posthog.ts';
@@ -35,6 +41,62 @@ const DEFAULT_ENTRY = `theme: {
   font: { body: 'system', heading: 'system' },
   code: 'github'
 },`;
+
+/** `--foreground` of three base colours in light. */
+const TEXT_COLOURS = {
+  slate: 'oklch(0.129 0.042 264.695)',
+  zinc: 'oklch(0.141 0.005 285.823)',
+  stone: 'oklch(0.147 0.004 49.25)'
+};
+
+type Requests = { url: string; type: string }[];
+
+const LABEL = createLabels['en-GB'];
+/** In the code of `/showcase`, the entry beside this one in the header. */
+const NEIGHBOUR = 'ShowcaseScene';
+/** Something only this part of `/create` and its frame contains. */
+const PARTS = {
+  'the controls': 'create-custom-hint',
+  ...Object.fromEntries(
+    ['en-GB', 'de-DE', 'es-ES', 'fr-FR', 'pt-PT'].map((locale) => [
+      `the ${locale} texts`,
+      createMessages(locale).outputIntro
+    ])
+  ),
+  'the code of the frame': 'create-code-',
+  'the fonts': '@font-face{font-family:Inter Variable'
+};
+
+const bodies = new Map<string, Promise<string>>();
+/** The scripts and stylesheets among some requests, in advance or not. */
+const loaded = (requests: Requests) =>
+  Promise.all(
+    [...new Set(requests.map(({ url }) => url))]
+      .filter((url) => /\.(?:js|css)$/.test(new URL(url).pathname))
+      .map(async (url) => {
+        const body =
+          bodies.get(url) ?? fetch(url).then((response) => response.text());
+        bodies.set(url, body);
+        return { url, body: await body };
+      })
+  );
+
+/** Waits until a page has what it fetches in advance, `sign` included. */
+async function fetchedAhead(requests: Requests, sign: string) {
+  const deadline = Date.now() + TIMEOUT;
+  let seen = -1;
+  while (Date.now() < deadline) {
+    const files = await loaded(requests);
+    if (
+      requests.length === seen &&
+      files.some(({ body }) => body.includes(sign))
+    )
+      return files;
+    seen = requests.length;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  return assert.fail(`No page behind a visible link has "${sign}"`);
+}
 
 /** Names a control by its axis and its option. */
 const option = (page: Page, axis: string, name: string) =>
@@ -172,10 +234,12 @@ async function setMode(page: Page, frame: Frame, mode: Mode) {
   );
 }
 
-async function opened(
+/** One browser context, closed again however the visit ends. */
+async function visiting(
   browser: Browser,
   origin: string,
-  options: BrowserContextOptions = {}
+  options: BrowserContextOptions,
+  run: (visit: Awaited<ReturnType<typeof prepare>>) => Promise<void>
 ) {
   const context = await browser.newContext({
     locale: 'en-GB',
@@ -183,11 +247,19 @@ async function opened(
     reducedMotion: 'reduce',
     ...options
   });
+  try {
+    await run(await prepare(context, origin));
+  } finally {
+    await context.close();
+  }
+}
+
+async function prepare(context: BrowserContext, origin: string) {
   const problems: string[] = [];
   const sent: Sent[] = [];
   /** What the framed page asked of the analytics path. */
   const framed: string[] = [];
-  const requests: { url: string; type: string }[] = [];
+  const requests: Requests = [];
   context.on('request', (request) => {
     requests.push({ url: request.url(), type: request.resourceType() });
     if (
@@ -264,8 +336,7 @@ async function checkLocales(origin: string) {
 
 /** Every option of every axis, in both modes, on a page that never reloads. */
 async function checkAxes(browser: Browser, origin: string) {
-  const visit = await opened(browser, origin, { colorScheme: 'light' });
-  try {
+  await visiting(browser, origin, { colorScheme: 'light' }, async (visit) => {
     // The page the frame shows, as a reader of the documentation meets it.
     const plain = await visit.tab(FRAMED);
     const published: Partial<
@@ -290,7 +361,31 @@ async function checkAxes(browser: Browser, origin: string) {
       [],
       'A documentation page does not get the fonts of the preview'
     );
+    // The page of the link beside it is here, so this one had its turn as well.
+    const early = await fetchedAhead(visit.requests, NEIGHBOUR);
+    assert.deepEqual(
+      visit.requests.filter(({ url }) => url.includes('/create')),
+      [],
+      'A documentation page asks for nothing below /create'
+    );
+    for (const [what, sign] of Object.entries(PARTS))
+      assert.deepEqual(
+        early.filter(({ body }) => body.includes(sign)).map(({ url }) => url),
+        [],
+        `A documentation page does not download ${what} of /create`
+      );
+
+    // They come once a reader goes there.
+    await plain.locator('header').getByRole('link', { name: LABEL }).click();
+    await plain.getByRole('heading', { name: text.title, level: 1 }).waitFor();
+    await previewOf(plain);
     await plain.close();
+    const late = await loaded(visit.requests);
+    for (const [what, sign] of Object.entries(PARTS))
+      assert.ok(
+        late.some(({ body }) => body.includes(sign)),
+        `/create downloads ${what}: "${sign}" still names it`
+      );
     visit.requests.length = 0;
 
     const page = await visit.tab('/create?fixture-posthog=cookieless');
@@ -453,18 +548,16 @@ async function checkAxes(browser: Browser, origin: string) {
       'One visit is one page view'
     );
     assert.deepEqual(visit.problems, []);
-  } finally {
-    await visit.context.close();
-  }
+  });
 }
 
 /** A colour of the reader's own, and everything that must not outlive it. */
 async function checkSelection(browser: Browser, origin: string) {
-  const visit = await opened(browser, origin, {
+  const options: BrowserContextOptions = {
     colorScheme: 'dark',
     permissions: ['clipboard-read', 'clipboard-write']
-  });
-  try {
+  };
+  await visiting(browser, origin, options, async (visit) => {
     const page = await visit.tab('/create');
     const before = await untouched(page);
     const frame = await previewOf(page);
@@ -666,42 +759,73 @@ async function checkSelection(browser: Browser, origin: string) {
     await hydrated(page);
     assert.equal(await entry(page), DEFAULT_ENTRY, 'A reload starts over');
     assert.deepEqual(visit.problems, []);
-  } finally {
-    await visit.context.close();
-  }
+  });
 }
 
 /** No frame, then one after all, and no consent banner in it. */
 async function checkFailure(browser: Browser, origin: string) {
-  const visit = await opened(browser, origin, { colorScheme: 'light' });
-  try {
-    let blocked = true;
+  await visiting(browser, origin, { colorScheme: 'light' }, async (visit) => {
+    /** What the frame gets: nothing, another page, or this one without code. */
+    let answer: 'none' | 'maintenance' | 'silent' | 'page' = 'none';
     await visit.context.route(
       ({ pathname }) => pathname.replace(/\/$/, '') === FRAMED,
-      (route) => (blocked ? route.abort() : route.continue())
+      (route) => {
+        if (answer === 'page') return route.continue();
+        if (answer === 'none') return route.abort();
+        return route.fulfill({
+          status: answer === 'maintenance' ? 503 : 200,
+          contentType: 'text/html',
+          body:
+            answer === 'maintenance' ? 'Back soon' : '<div id="__nuxt"></div>'
+        });
+      }
     );
     const page = await visit.tab('/create?fixture-posthog=consent');
     const banner = page.locator('[data-duxt-consent]');
     await banner.waitFor();
-    await page
-      .locator('[data-create-status="failed"]')
-      .waitFor({ timeout: TIMEOUT });
-    await page.getByText(text.failed).first().waitFor();
-    await option(page, 'base', 'slate').click();
-    assert.match(await entry(page), /base: 'slate'/, 'The output still works');
+    /** The page says so, works on, and shows on a retry what was chosen. */
+    const recovers = async (base: keyof typeof TEXT_COLOURS, what: string) => {
+      await page
+        .locator('[data-create-status="failed"]')
+        .waitFor({ timeout: TIMEOUT });
+      await page.getByText(text.failed).first().waitFor();
+      await option(page, 'base', base).click();
+      assert.match(
+        await entry(page),
+        new RegExp(`base: '${base}'`),
+        `${what}: the output still works`
+      );
+      answer = 'page';
+      await button(page, text.retry).click();
+      const frame = await previewOf(page);
+      assert.equal(
+        await frame.evaluate(() =>
+          getComputedStyle(document.documentElement)
+            .getPropertyValue('--foreground')
+            .trim()
+        ),
+        TEXT_COLOURS[base],
+        `${what}: the recovered preview has the selection made without it`
+      );
+      return frame;
+    };
+    let frame = await recovers('slate', 'Never loaded');
 
-    blocked = false;
-    await button(page, text.retry).click();
-    const frame = await previewOf(page);
-    assert.equal(
-      await frame.evaluate(() =>
-        getComputedStyle(document.documentElement)
-          .getPropertyValue('--foreground')
-          .trim()
-      ),
-      'oklch(0.129 0.042 264.695)',
-      'The recovered preview has the selection made without it'
-    );
+    // Ready once says nothing about the page the frame loads next.
+    const reload = () =>
+      frame.evaluate(() => void setTimeout(() => location.reload()));
+    answer = 'maintenance';
+    await reload();
+    frame = await recovers('zinc', 'Reloaded into an error page');
+    // Nothing tells of a page whose code never runs but the time it takes.
+    await page.evaluate((timeout) => {
+      const later = window.setTimeout;
+      window.setTimeout = ((run: () => void, after?: number) =>
+        later(run, after === timeout ? 500 : after)) as typeof setTimeout;
+    }, TIMEOUT);
+    answer = 'silent';
+    await reload();
+    frame = await recovers('stone', 'Reloaded without its code');
     assert.ok(await banner.isVisible(), 'The page itself asks');
     assert.equal(
       await frame.locator('[data-duxt-consent]').count(),
@@ -710,9 +834,7 @@ async function checkFailure(browser: Browser, origin: string) {
     );
     assert.deepEqual(visit.framed, []);
     assert.deepEqual(visit.problems, []);
-  } finally {
-    await visit.context.close();
-  }
+  });
 }
 
 async function accessible(page: Page) {
@@ -736,12 +858,10 @@ async function accessible(page: Page) {
 
 /** duxt.app's `/create` (#606): the theme controls around a framed page. */
 export async function checkCreatePage(browser: Browser, origin: string) {
-  await Promise.all([
-    checkLocales(origin),
-    checkAxes(browser, origin),
-    checkSelection(browser, origin),
-    checkFailure(browser, origin)
-  ]);
+  await checkAxes(browser, origin);
+  await checkSelection(browser, origin);
+  await checkFailure(browser, origin);
+  await checkLocales(origin);
   console.log(
     'Create page: 7 locales, every preset in both modes without a reload, own accent, copy, reset, shuffle, tabs, retry, and nothing kept or reported.'
   );
