@@ -40,9 +40,9 @@ const policy = computed(() => {
 });
 
 const text = (value: DuxtText) =>
-  resolveDuxtText(value, locale.value, (key) =>
+  (resolveDuxtText(value, locale.value, (key) =>
     te(key) ? t(key) : undefined
-  ) as string;
+  ) ?? '') as string;
 
 /**
  * The direction most of a service's text has. A site may describe a service in

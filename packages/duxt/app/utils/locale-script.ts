@@ -57,6 +57,43 @@ export function languageCodes(code: string): string[] {
   return script === 'Hant' ? ['zh-Hant'] : ['zh-Hans', 'zh'];
 }
 
+/**
+ * Whether a reader is shown a page in a language they did not ask for.
+ *
+ * `delivered` is the locale of the source that answered, `asked` the reader's.
+ * Compared by LANGUAGE, not by code: a `de/` folder serves `de-DE`, and a reader
+ * there is not looking at a foreign language just because the folder names no
+ * region.
+ *
+ * A site that declares no translations serves every language the same pages by
+ * design, and says nothing about it. The other Chinese script is the exception
+ * there too: a Traditional reader of a Simplified-only site has to be told.
+ */
+export function isUntranslated(
+  delivered: string | undefined,
+  asked: string,
+  translates: boolean
+): boolean {
+  if (delivered && otherChineseScript(delivered, asked)) return true;
+
+  return translates && (!delivered || !sameLanguage(delivered, asked));
+}
+
+/**
+ * The sources of a chain whose text can stand inside a text in `locale`.
+ *
+ * For what is delivered without a notice. A source that names no language is
+ * kept: nothing says it is in the other script.
+ */
+export function readableSources<T extends { locale?: string }>(
+  sources: readonly T[],
+  locale: string
+): T[] {
+  return sources.filter(
+    (source) => !source.locale || !otherChineseScript(source.locale, locale)
+  );
+}
+
 /** `fallbackLocale` in every form vue-i18n takes it. */
 export type DuxtFallbackLocale =
   | string
@@ -89,76 +126,59 @@ export function configuredFallbacks(
     .filter((code) => !locale || !otherChineseScript(locale, code));
 }
 
-/**
- * vue-i18n's `fallbackLocale`, with the two Chinese scripts kept apart.
- *
- * vue-i18n shortens a code on its own: a string missing from `zh-TW` is looked
- * up in `zh` before the configured fallback, and `zh` is Simplified. It does not
- * do that for a locale that has an entry of its own, so every Chinese locale
- * gets one. A site without a Chinese locale keeps its value untouched.
- *
- * `last` serves a locale whose every configured fallback was the other script.
- */
-export function scriptSafeFallback(
-  fallback: DuxtFallbackLocale | undefined,
+/** The language every string exists in, or the site's own where it is not served. */
+export function duxtLastLocale(
   codes: readonly string[],
-  last: string
-): DuxtFallbackLocale | undefined {
-  if (!codes.some(chineseScript)) return fallback;
+  defaultLocale: string | undefined
+): string | undefined {
+  return codes.includes('en-GB') ? 'en-GB' : defaultLocale || undefined;
+}
 
-  const plain = typeof fallback === 'string' || Array.isArray(fallback);
-  const written = plain
-    ? {}
-    : ((fallback || {}) as Record<string, readonly string[]>);
-  const rest = plain
-    ? [fallback as string | readonly string[]].flat()
-    : (written.default ?? []);
-  // vue-i18n appends `default` to every chain, so a Chinese entry in it would
-  // reach the readers of the other script. It moves into the entries instead.
-  const shared = rest.some((code) => chineseScript(code)) ? [] : rest;
+/** What vue-i18n calls for the locales a string is looked up in. */
+export type DuxtLocaleFallbacker<Context = unknown, Fallback = unknown> = (
+  context: Context,
+  fallback: Fallback,
+  start: string
+) => string[];
 
-  // A locale with an entry must not be named with `!`: vue-i18n then fails to
-  // recognise it in the chain it already walked, and never stops.
-  const plainCode = (code: string) => code.replace(/!$/, '');
-  const target = (code: string) => {
-    const name = plainCode(code);
-    return chineseScript(name) && !codes.includes(name) ? `${name}!` : name;
-  };
+/**
+ * vue-i18n's locale fallbacker, with the two Chinese scripts kept apart.
+ *
+ * THE FINISHED CHAIN IS FILTERED, not the configured value. vue-i18n adds steps
+ * of its own: it shortens `zh-TW` to `zh`, which is Simplified, and it follows
+ * the entry of every locale it passes, so `zh-TW` can reach `zh-CN` through
+ * German. Only the whole chain says what a reader ends up with, and a rule on
+ * the option cannot give a locale two entries, one per reader.
+ *
+ * A Chinese reader keeps the other locales of their script, and ends at `last`
+ * unless the site switched its fallback off. A chain that starts anywhere else
+ * is vue-i18n's own.
+ */
+export function scriptSafeFallbacker<Context, Fallback>(
+  fallbacker: DuxtLocaleFallbacker<Context, Fallback>,
+  codes: readonly string[],
+  last: string | undefined
+): DuxtLocaleFallbacker<Context, Fallback> {
+  // vue-i18n hands out the same array for the same fallback and start, and asks
+  // for it on every string.
+  const safe = new WeakMap<string[], string[]>();
 
-  const entries = codes.flatMap((code): [string, string[]][] => {
-    const own = written[code] ?? [
-      ...languageCodes(code).filter(
-        (other) => other !== code && codes.includes(other)
-      ),
-      ...rest
-    ];
+  return (context, fallback, start) => {
+    const chain = fallbacker(context, fallback, start);
+    if (!chineseScript(start)) return chain;
 
-    if (!chineseScript(code)) {
-      return shared.length || !rest.length ? [] : [[code, own.map(target)]];
-    }
+    const known = safe.get(chain);
+    if (known) return known;
 
-    const allowed = own.filter(
-      (other) => !otherChineseScript(code, plainCode(other))
-    );
-    const lost = allowed.length < own.length;
-    const covered = allowed.some((other) => !chineseScript(plainCode(other)));
-
-    return [
-      [
-        code,
-        [
-          ...new Set([
-            ...allowed.map(target),
-            ...(lost && !covered && !shared.length ? [last] : [])
-          ])
-        ]
-      ]
-    ];
-  });
-
-  return {
-    ...written,
-    ...Object.fromEntries(entries),
-    default: [...shared]
+    const kept = [
+      ...new Set([
+        start,
+        ...languageCodes(start).filter((code) => codes.includes(code)),
+        ...chain,
+        ...(fallback && last ? [last] : [])
+      ])
+    ].filter((code) => !otherChineseScript(start, code));
+    safe.set(chain, kept);
+    return kept;
   };
 }

@@ -17,6 +17,12 @@ export interface DuxtContentLanguage {
 export const DUXT_CONTENT_LANGUAGE = 'duxt:content-language';
 
 /**
+ * The locale of the source the page on screen came from. Provided beside the
+ * key above, and also where the page reads in the interface's direction.
+ */
+export const DUXT_CONTENT_LOCALE = 'duxt:content-locale';
+
+/**
  * `dir` and `lang` for the text of a page that runs against the interface.
  *
  * Bound with `v-bind` on the title, the description and the body. Empty for a

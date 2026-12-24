@@ -36,10 +36,10 @@ const config = {
 vi.stubGlobal('useAppConfig', () => config);
 vi.stubGlobal('useRuntimeConfig', () => runtime);
 const { default: handler } = await import('../server/middleware/raw-markdown');
-const request = (path: string) =>
+const request = (path: string, fallbackLocale: string | string[] = 'en-GB') =>
   handler({
     path,
-    context: { nuxtI18n: { vueI18nOptions: { fallbackLocale: 'en-GB' } } }
+    context: { nuxtI18n: { vueI18nOptions: { fallbackLocale } } }
   } as never);
 
 beforeEach(() => {
@@ -145,3 +145,33 @@ it('keeps one-source sites working and leaves absent pages to the app 404', asyn
   expect(await request('/de-DE/missing.md')).toBeUndefined();
   expect(await request('/getting-started')).toBeUndefined();
 });
+
+it.each([
+  ['zh-TW', 'zh'],
+  ['zh-TW', 'zh-CN'],
+  ['zh-CN', 'zh-TW']
+])(
+  'serves %s no Markdown written in %s but the original',
+  async (reader, other) => {
+    runtime.public.i18n.locales = ['en-GB', 'zh-CN', 'zh-TW'];
+    const publish = (locales: string[]) => {
+      database.clear();
+      config.duxt.resolvedSources = resolveSources([{ locales }], {
+        defaultLocale: locales[0]
+      });
+      for (const source of config.duxt.resolvedSources)
+        database.set(source.collection, {
+          '/guide': { rawbody: `Written in ${source.locale}.` }
+        });
+    };
+
+    publish(['en-GB', other]);
+    for (const fallback of ['en-GB', other, [other, 'en-GB']])
+      expect(await request(`/${reader}/guide.md`, fallback)).toBe(
+        'Written in en-GB.'
+      );
+
+    publish([other]);
+    expect(await request(`/${reader}/guide.md`)).toBe(`Written in ${other}.`);
+  }
+);

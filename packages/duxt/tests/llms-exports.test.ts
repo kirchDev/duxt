@@ -283,6 +283,54 @@ it('uses the configured fallback before the original for an incomplete translati
   );
 });
 
+it.each([
+  ['zh-TW', 'zh'],
+  ['zh-TW', 'zh-CN'],
+  ['zh-CN', 'zh-TW']
+])(
+  'exports nothing written in %2$s under %1$s but the original',
+  async (reader, other) => {
+    const publish = (locales: string[]) => {
+      sources = duxtManifest([{ path: 'docs', locales }], {
+        defaultLocale: locales[0]
+      });
+      database.pages = Object.fromEntries(
+        sources.map(({ collection, locale }) => [
+          collection,
+          [{ path: '/guide', title: `In ${locale}`, rawbody: `Body ${locale}` }]
+        ])
+      );
+    };
+    const exported = async () => {
+      const { index, full } = await exportsText();
+      return {
+        title: new RegExp(
+          `\\[([^\\]]+)\\]\\(https://docs\\.example/${reader}/guide\\.md\\)`
+        ).exec(index)?.[1],
+        body: full
+          .split(`Source: https://docs.example/${reader}/guide\n\n`)[1]
+          ?.split('\n')[0]
+      };
+    };
+    i18n.locales = ['en-GB', 'zh-CN', 'zh-TW'];
+
+    publish(['en-GB', other]);
+    for (const fallback of ['en-GB', other, [other, 'en-GB']]) {
+      event.context.nuxtI18n.vueI18nOptions.fallbackLocale = fallback;
+      expect(await exported()).toEqual({
+        title: 'In en-GB',
+        body: 'Body en-GB'
+      });
+    }
+
+    publish([other]);
+    expect(await exported()).toEqual({
+      title: `In ${other}`,
+      body: `Body ${other}`
+    });
+  }
+);
+
 it('does not emit translations on a single-locale site', async () => {
   i18n.locales = ['en-GB'];
   database.pages.docs = [

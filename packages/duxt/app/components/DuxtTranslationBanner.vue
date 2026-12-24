@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { sameLanguage } from '@duxt/utils/locale-script';
+
 /**
  * The visible half of a missing translation.
  *
@@ -26,10 +28,17 @@ const { locales, defaultLocale } = useI18n();
  * in itself — because that is what a language switcher must show, and it is
  * what this sentence needs too.
  */
-const languageOf = (code: string | undefined) =>
-  locales.value.find((entry) =>
-    typeof entry === 'string' ? entry === code : entry.code === code
+const languageOf = (code: string) => {
+  const codeOf = (entry: (typeof locales.value)[number]) =>
+    typeof entry === 'string' ? entry : entry.code;
+
+  return (
+    locales.value.find((entry) => codeOf(entry) === code) ??
+    // A `zh/` folder on a site that serves `zh-CN`.
+    locales.value.find((entry) => sameLanguage(codeOf(entry), code)) ??
+    code
   );
+};
 
 const shown = computed(() => {
   const entry = languageOf(props.from ?? defaultLocale);

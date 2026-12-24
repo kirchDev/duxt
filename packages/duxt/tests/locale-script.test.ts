@@ -5,11 +5,15 @@ import { resolveDuxtText } from '../app/utils/duxt-text';
 import {
   chineseScript,
   configuredFallbacks,
+  duxtLastLocale,
+  isUntranslated,
   languageCodes,
   otherChineseScript,
+  readableSources,
   sameLanguage,
-  scriptSafeFallback,
-  type DuxtFallbackLocale
+  scriptSafeFallbacker,
+  type DuxtFallbackLocale,
+  type DuxtLocaleFallbacker
 } from '../app/utils/locale-script';
 import { sectionTargetsByCollection } from '../build/content/section-routing';
 import { localeChain, sourcesForRoute } from '../build/sources/sources-resolve';
@@ -128,8 +132,23 @@ describe('a configured label', () => {
     );
   });
 
-  it('shows the other script when nothing else is written', () => {
-    expect(resolveDuxtText({ zh: '简' }, 'zh-TW', lookup)).toBe('简');
+  it.each([
+    ['zh-TW', { zh: '简' }],
+    ['zh-TW', { 'zh-CN': '简', 'zh-Hans': '简' }],
+    ['zh-CN', { 'zh-TW': '繁' }],
+    ['zh', { 'zh-Hant': '繁', 'zh-HK': '繁' }]
+  ])(
+    '%s shows nothing where only the other script is written',
+    (code, record) => {
+      expect(resolveDuxtText(record, code, lookup)).toBeUndefined();
+    }
+  );
+
+  it('shows another language whatever it is written in', () => {
+    expect(resolveDuxtText({ zh: '简' }, 'ja-JP', lookup)).toBe('简');
+    expect(
+      resolveDuxtText({ zh: '简', 'fr-FR': 'Guide' }, 'zh-TW', lookup)
+    ).toBe('Guide');
   });
 });
 
@@ -166,6 +185,63 @@ describe('the fallbacks a site configured', () => {
   });
 });
 
+describe('a page in another language than the reader asked for', () => {
+  it.each([
+    ['zh-CN', 'zh-TW'],
+    ['zh-TW', 'zh-CN'],
+    ['zh', 'zh-HK'],
+    ['zh-Hant', 'zh']
+  ])(
+    '%s has to be announced to %s on a site without translations',
+    (from, to) => {
+      expect(isUntranslated(from, to, false)).toBe(true);
+      expect(isUntranslated(from, to, true)).toBe(true);
+    }
+  );
+
+  it('says nothing on a site that serves every language the same pages', () => {
+    expect(isUntranslated('en-GB', 'de-DE', false)).toBe(false);
+    expect(isUntranslated('zh-CN', 'ja-JP', false)).toBe(false);
+    expect(isUntranslated(undefined, 'zh-TW', false)).toBe(false);
+  });
+
+  it('says nothing about a sibling of one script', () => {
+    expect(isUntranslated('zh', 'zh-CN', true)).toBe(false);
+    expect(isUntranslated('zh-TW', 'zh-HK', true)).toBe(false);
+    expect(isUntranslated('de', 'de-DE', true)).toBe(false);
+  });
+
+  it('announces another language on a translated site', () => {
+    expect(isUntranslated('en-GB', 'de-DE', true)).toBe(true);
+    expect(isUntranslated(undefined, 'de-DE', true)).toBe(true);
+  });
+});
+
+/** A partial stands inside a page without a notice of its own. */
+describe('the sources a partial is read from', () => {
+  const zh = { prefix: '', locale: 'zh' };
+  const tw = { prefix: '', locale: 'zh-TW' };
+  const en = { prefix: '', locale: 'en-GB' };
+  const open = { prefix: '' };
+
+  it('leaves the other script out in both directions', () => {
+    expect(readableSources([zh, tw, en, open], 'zh-HK')).toEqual([
+      tw,
+      en,
+      open
+    ]);
+    expect(readableSources([tw, zh, en, open], 'zh-CN')).toEqual([
+      zh,
+      en,
+      open
+    ]);
+  });
+
+  it('leaves every other language its chain', () => {
+    expect(readableSources([zh, tw, en], 'de-DE')).toEqual([zh, tw, en]);
+  });
+});
+
 /**
  * Against the installed vue-i18n, not against the shape of the option: the bug
  * is a step vue-i18n takes on its own.
@@ -173,34 +249,80 @@ describe('the fallbacks a site configured', () => {
 describe('the strings of the interface', async () => {
   const require = createRequire(import.meta.url);
   const i18n = createRequire(require.resolve('@nuxtjs/i18n'));
-  const { createI18n } = (await import(
-    pathToFileURL(i18n.resolve('vue-i18n')).href
-  )) as {
+  const vueI18n = i18n.resolve('vue-i18n');
+  const load = (path: string) => import(pathToFileURL(path).href);
+  const { createI18n } = (await load(vueI18n)) as {
     createI18n: (options: unknown) => {
-      global: { t: (key: string) => string };
+      global: {
+        t: (key: string) => string;
+        te: (key: string) => boolean;
+        tm: (key: string) => unknown;
+        locale: { value: string };
+      };
     };
   };
-  const codes = ['en-GB', 'de-DE', 'zh', 'zh-CN', 'zh-TW', 'zh-HK'];
-  const say = (
+  // The instance vue-i18n itself asks.
+  const { fallbackWithLocaleChain, registerLocaleFallbacker } = (await load(
+    createRequire(vueI18n).resolve('@intlify/core-base')
+  )) as {
+    fallbackWithLocaleChain: DuxtLocaleFallbacker;
+    registerLocaleFallbacker: (fallbacker: DuxtLocaleFallbacker) => void;
+  };
+
+  const everything = [
+    'en-GB',
+    'de-DE',
+    'ja-JP',
+    'zh',
+    'zh-CN',
+    'zh-TW',
+    'zh-HK'
+  ];
+
+  /** A site's composer, as `locale-script-chain.ts` sets it up. */
+  const composer = (
     locale: string,
     fallback: DuxtFallbackLocale,
-    written: string[]
-  ) =>
-    createI18n({
+    written: string[],
+    codes = everything,
+    defaultLocale = 'en-GB'
+  ) => {
+    registerLocaleFallbacker(
+      scriptSafeFallbacker(
+        fallbackWithLocaleChain,
+        codes,
+        duxtLastLocale(codes, defaultLocale)
+      )
+    );
+    try {
+      return createI18n({
+        legacy: false,
+        locale,
+        fallbackLocale: fallback,
+        missingWarn: false,
+        fallbackWarn: false,
+        messages: Object.fromEntries(
+          codes.map((code) => [
+            code,
+            written.includes(code) ? { key: code } : { other: code }
+          ])
+        )
+      }).global;
+    } finally {
+      registerLocaleFallbacker(fallbackWithLocaleChain);
+    }
+  };
+
+  it('meets the step it guards against', () => {
+    const { t } = createI18n({
       legacy: false,
-      locale,
-      fallbackLocale: scriptSafeFallback(fallback, codes, 'en-GB'),
+      locale: 'zh-TW',
+      fallbackLocale: 'en-GB',
       missingWarn: false,
       fallbackWarn: false,
-      messages: Object.fromEntries(
-        codes.map((code) => [code, written.includes(code) ? { key: code } : {}])
-      )
-    }).global.t('key');
-
-  it('leaves the value alone without a Chinese locale', () => {
-    expect(scriptSafeFallback('en-GB', ['en-GB', 'de-DE'], 'en-GB')).toBe(
-      'en-GB'
-    );
+      messages: { zh: { key: 'zh' }, 'zh-TW': {}, 'en-GB': { key: 'en-GB' } }
+    }).global;
+    expect(t('key')).toBe('zh');
   });
 
   it.each([
@@ -218,7 +340,61 @@ describe('the strings of the interface', async () => {
   ] as [string, DuxtFallbackLocale, string[], string][])(
     '%s with fallback %j over %j reads %s',
     (locale, fallback, written, expected) => {
-      expect(say(locale, fallback, written)).toBe(expected);
+      expect(composer(locale, fallback, written).t('key')).toBe(expected);
     }
   );
+
+  /** The key is missing in the language between the two scripts. */
+  it.each([
+    ['zh-TW', 'zh-CN', ['de-DE', 'zh-CN']],
+    ['zh-CN', 'zh-TW', ['de-DE', 'zh-TW']],
+    ['zh-TW', 'zh-CN', { 'zh-TW': ['de-DE'], 'de-DE': ['zh-CN'] }],
+    ['zh-CN', 'zh-TW', { 'zh-CN': ['de-DE'], 'de-DE': ['zh-TW'] }],
+    [
+      'zh-TW',
+      'zh-CN',
+      { 'zh-TW': ['ja-JP'], 'ja-JP': ['de-DE'], 'de-DE': ['zh-CN'] }
+    ],
+    ['zh-TW', 'zh', { default: ['de-DE'], 'de-DE': ['zh'] }]
+  ] as [string, string, DuxtFallbackLocale][])(
+    '%s never reaches %s through another language with %j',
+    (locale, other, fallback) => {
+      const { t, te, tm } = composer(locale, fallback, [other, 'en-GB']);
+      expect(t('key')).toBe('en-GB');
+      expect(tm('key')).toBe('en-GB');
+      expect(te('key')).toBe(true);
+
+      // Nothing the reader can use is written: the key, not the other script.
+      const none = composer(locale, fallback, [other]);
+      expect(none.t('key')).toBe('key');
+      expect(none.te('key')).toBe(false);
+    }
+  );
+
+  it('leaves that way open for the language itself', () => {
+    const fallback = { 'zh-TW': ['de-DE'], 'de-DE': ['zh-CN'] };
+    const site = composer('de-DE', fallback, ['zh-CN', 'en-GB']);
+    expect(site.t('key')).toBe('zh-CN');
+    // One composer, another reader.
+    site.locale.value = 'zh-TW';
+    expect(site.t('key')).toBe('en-GB');
+  });
+
+  it.each([
+    ['zh-CN', 'zh-TW'],
+    ['zh-TW', 'zh-CN']
+  ])(
+    '%s does not end at %s where only those two are served',
+    (locale, other) => {
+      const codes = [locale, other];
+      for (const fallback of [other, [other], { [locale]: [other] }])
+        expect(composer(locale, fallback, [other], codes, other).t('key')).toBe(
+          'key'
+        );
+    }
+  );
+
+  it('adds nothing where the site switched its fallback off', () => {
+    expect(composer('zh-TW', false, ['en-GB']).t('key')).toBe('key');
+  });
 });

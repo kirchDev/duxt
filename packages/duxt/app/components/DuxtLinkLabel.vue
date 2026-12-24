@@ -14,7 +14,7 @@ const props = defineProps<{
 }>();
 
 const parts = computed(() => {
-  const trimmed = props.label.trim();
+  const trimmed = (props.label ?? '').trim();
   const at = trimmed.lastIndexOf(' ');
 
   return at === -1

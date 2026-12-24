@@ -598,6 +598,121 @@ describe('read_page', () => {
   });
 });
 
+/**
+ * An agent asks for a language by its prefix and is told nothing about where a
+ * text came from until it reads the page. So the other Chinese script must not
+ * be in a listing, a search result or a page, in either direction, whatever the
+ * folder is called and whatever the site configured.
+ */
+describe.each([
+  { reader: 'zh-TW', other: 'zh' },
+  { reader: 'zh-TW', other: 'zh-CN' },
+  { reader: 'zh-HK', other: 'zh-CN' },
+  { reader: 'zh-CN', other: 'zh-TW' },
+  { reader: 'zh-CN', other: 'zh-Hant' }
+])('a $reader reader beside pages in $other', ({ reader, other }) => {
+  const own = reader === 'zh-CN' ? 'zh-Hans' : 'zh-Hant';
+  /** The served code whose own language the other folder is. */
+  const neighbour = reader === 'zh-CN' ? 'zh-TW' : 'zh-CN';
+  const row = (name: string, language: string): Row => ({
+    path: `/${name}`,
+    title: `${name} (${language})`,
+    rawbody: `Written in ${language}.`
+  });
+
+  /** Pages per folder; the first folder holds the originals. */
+  function site(
+    pages: Record<string, string[]>,
+    fallback: string | string[] = 'en-GB'
+  ) {
+    const locales = Object.keys(pages);
+    sources = duxtManifest([{ path: 'docs', locales }], {
+      defaultLocale: locales[0]
+    });
+    i18n = {
+      locales: ['en-GB', neighbour, reader],
+      defaultLocale: 'en-GB',
+      strategy: 'prefix_except_default'
+    };
+    event.context.nuxtI18n.vueI18nOptions.fallbackLocale = fallback;
+    database.pages = Object.fromEntries(
+      Object.entries(pages).map(([language, names]) => [
+        sources.find((source) => source.locale === language)!.collection,
+        names.map((name) => row(name, language))
+      ])
+    );
+  }
+
+  const list = () => text('list-pages', { prefix: `/${reader}`, limit: 100 });
+  const search = (query: string) =>
+    text('search-docs', { prefix: `/${reader}`, query });
+  const read = (name: string) =>
+    text('read-page', { path: `/${reader}/${name}` });
+
+  it.each([
+    ['the default fallback', 'en-GB'],
+    ['the other script as fallback', other],
+    ['the other script before English', [other, 'en-GB']]
+  ])('reads its own script, then English, with %s', async (_, fallback) => {
+    site(
+      {
+        'en-GB': ['guide', 'deploying'],
+        [other]: ['guide', 'deploying'],
+        [own]: ['guide']
+      },
+      fallback
+    );
+
+    const listing = await list();
+    expect(listing).toContain(`/${reader}/guide — guide (${own})`);
+    expect(listing).toContain(`/${reader}/deploying — deploying (en-GB)`);
+    expect(listing).not.toContain(`guide (${other})`);
+    expect(listing).not.toContain(`deploying (${other})`);
+
+    expect(await search(`Written in ${own}`)).toContain(`/${reader}/guide`);
+    expect(await search('Written in en-GB')).toContain(`/${reader}/deploying`);
+    expect(await search(`Written in ${other}.`)).not.toContain(`/${reader}/`);
+
+    expect(await read('guide')).toContain(`Written in ${own}.`);
+    const fallen = await read('deploying');
+    expect(fallen).toContain('Written in en-GB.');
+    expect(fallen).toContain('locale: "en-GB"');
+  });
+
+  it('leaves out a page only the other script has', async () => {
+    site({ 'en-GB': ['guide'], [other]: ['guide', 'extra'], [own]: ['guide'] });
+
+    expect(await list()).not.toContain('/extra');
+    expect(await search('extra')).not.toContain('/extra');
+    const { result } = await call('read-page', { path: `/${reader}/extra` });
+    expect(result.isError).toBe(true);
+  });
+
+  it('is told which script the documentation is published in', async () => {
+    site({ 'en-GB': ['guide'], [other]: ['guide'] }, [other, 'en-GB']);
+    const without = await text('list-versions');
+    expect(without).toContain(`${neighbour} → /${neighbour}`);
+    expect(without).not.toContain(`${reader} → `);
+
+    site({ 'en-GB': ['guide'], [other]: ['guide'], [own]: ['guide'] });
+    expect(await text('list-versions')).toContain(`${reader} → /${reader}`);
+  });
+
+  /** OQ-1: the page as it was written, named as what it is. */
+  it('gets an untranslated original in the other script last', async () => {
+    site({ [other]: ['guide', 'deploying'], 'en-GB': ['guide'] });
+
+    expect(await read('guide')).toContain('Written in en-GB.');
+    const original = await read('deploying');
+    expect(original).toContain(`Written in ${other}.`);
+    expect(original).toContain(`locale: "${other}"`);
+
+    const listing = await list();
+    expect(listing).toContain(`/${reader}/guide — guide (en-GB)`);
+    expect(listing).toContain(`/${reader}/deploying — deploying (${other})`);
+  });
+});
+
 describe('error responses', () => {
   it('rejects a prefix no version serves, and points at list_versions', async () => {
     const answer = await call('list-pages', { prefix: '/nope' });

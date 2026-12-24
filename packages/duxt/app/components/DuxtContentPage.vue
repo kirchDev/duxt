@@ -5,6 +5,7 @@ import templates from '#build/duxt-page-templates';
 import { localeDirection } from '@duxt/utils/direction';
 import { duxtMarkdownPath } from '@duxt/utils/locale-path';
 import {
+  isUntranslated,
   sameLanguage,
   type DuxtFallbackLocale
 } from '@duxt/utils/locale-script';
@@ -147,17 +148,12 @@ const template = computed(
 );
 
 /** True when the reader is being shown a language they did not ask for. */
-const untranslated = computed(() => {
-  if (!translates.value || !found.value) return false;
-
-  // Compared by LANGUAGE, not by code: a `de/` folder serves `de-DE`, and a
-  // reader there is not looking at a foreign language just because the folder
-  // names no region. The other Chinese script IS foreign. Same rule as the locale files, and as `localeChain`.
-  const delivered = found.value.from;
-  if (!delivered) return true;
-
-  return !sameLanguage(delivered, found.value.asked);
-});
+const untranslated = computed(() =>
+  Boolean(
+    found.value &&
+    isUntranslated(found.value.from, found.value.asked, translates.value)
+  )
+);
 
 /**
  * What the page is written in, where it runs against the interface.
@@ -186,6 +182,10 @@ const contentLanguage = computed<DuxtContentLanguage | undefined>(() => {
   return dir && dir !== layoutDirection.value ? { dir, lang: from } : undefined;
 });
 provide(DUXT_CONTENT_LANGUAGE, contentLanguage);
+provide(
+  DUXT_CONTENT_LOCALE,
+  computed(() => found.value?.from)
+);
 
 if (!page.value) {
   // The browser does not know every redirect: a Node server answers
