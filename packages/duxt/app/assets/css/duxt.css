@@ -66,6 +66,11 @@
  * anonymous layer cannot be named again, so nothing downstream can move its own
  * rules below these.
  *
+ * EACH TOKEN A PRESET SETS READS `--duxt-preset-*` FIRST. The build writes those
+ * from `duxt.theme` into a layer of their own (`build/config/theme.ts`), and the
+ * second copy of this file would beat that layer if it set the tokens directly.
+ * The prefixed names are internal; a site overrides the token itself.
+ *
  * Only the tokens go in here. Everything further down this file styles the
  * layer's own components, where a consumer overriding by name is meant to need
  * the specificity it already takes.
@@ -75,32 +80,41 @@
     --duxt-container-width: none;
     /* The notice pinned above the header, as the browser measures it. */
     --duxt-announcement-height: 0px;
-    --radius: 0.625rem;
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
+    --radius: var(--duxt-preset-radius, 0.625rem);
+    --background: var(--duxt-preset-background, oklch(1 0 0));
+    --foreground: var(--duxt-preset-foreground, oklch(0.145 0 0));
+    --card: var(--duxt-preset-card, oklch(1 0 0));
+    --card-foreground: var(--duxt-preset-card-foreground, oklch(0.145 0 0));
+    --popover: var(--duxt-preset-popover, oklch(1 0 0));
+    --popover-foreground: var(
+      --duxt-preset-popover-foreground,
+      oklch(0.145 0 0)
+    );
+    --primary: var(--duxt-preset-primary, oklch(0.205 0 0));
+    --primary-foreground: var(
+      --duxt-preset-primary-foreground,
+      oklch(0.985 0 0)
+    );
+    --secondary: var(--duxt-preset-secondary, oklch(0.97 0 0));
+    --secondary-foreground: var(
+      --duxt-preset-secondary-foreground,
+      oklch(0.205 0 0)
+    );
+    --muted: var(--duxt-preset-muted, oklch(0.97 0 0));
     /* shadcn's own value is oklch(0.556 0 0). Measured, that is 4.73:1 on the
        page background — and 4.34:1 on --muted / --accent, which is where this
        token actually lands: a hovered sidebar link, a badge, the sheet. So the
        default fails AA on exactly the surfaces it is used on. 0.52 gives 5.51:1
        and 5.05:1, and this token carries the page descriptions, the table of
        contents and the breadcrumb — too much text to leave borderline. */
-    --muted-foreground: oklch(0.52 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
+    --muted-foreground: var(--duxt-preset-muted-foreground, oklch(0.52 0 0));
+    --accent: var(--duxt-preset-accent, oklch(0.97 0 0));
+    --accent-foreground: var(--duxt-preset-accent-foreground, oklch(0.205 0 0));
     --destructive: oklch(0.577 0.245 27.325);
     --destructive-foreground: oklch(0.985 0 0);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
+    --border: var(--duxt-preset-border, oklch(0.922 0 0));
+    --input: var(--duxt-preset-input, oklch(0.922 0 0));
+    --ring: var(--duxt-preset-ring, oklch(0.708 0 0));
     /* THE FOREGROUND FOLLOWS THE BACKGROUND'S LIGHTNESS, not the mode's. A pale
        green with white on it reads as a badge and measures 3.12:1, which is a
        badge nobody with low vision can read. Above roughly L 0.6 the pair takes
@@ -122,30 +136,53 @@
     --terminal-blue: oklch(0.52 0.17 255);
     --terminal-magenta: oklch(0.52 0.2 325);
     --terminal-cyan: oklch(0.51 0.09 210);
+    /* The editor's own syntax colours, taken from the two Shiki themes the fences
+       use by default, `github-light` and `github-dark`, read off their token
+       settings rather than eyeballed: string `#032f62`/`#9ecbff`, every constant
+       (number, boolean, null) and every `support` scope (which is where a JSON
+       property name lands) `#005cc5`/`#79b8ff`, keyword `#d73a49`/`#f97583`.
+
+       Variables rather than two CodeMirror themes, for the reason the palette
+       is variables: the editor is built once and would otherwise freeze
+       whichever mode was current when it mounted. */
+    --duxt-cm-key: var(--duxt-preset-duxt-cm-key, #005cc5);
+    --duxt-cm-string: var(--duxt-preset-duxt-cm-string, #032f62);
+    --duxt-cm-value: var(--duxt-preset-duxt-cm-value, #005cc5);
+    --duxt-cm-keyword: var(--duxt-preset-duxt-cm-keyword, #d73a49);
+    --duxt-cm-comment: var(--duxt-preset-duxt-cm-comment, #6a737d);
   }
 
   .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
+    --background: var(--duxt-preset-background, oklch(0.145 0 0));
+    --foreground: var(--duxt-preset-foreground, oklch(0.985 0 0));
+    --card: var(--duxt-preset-card, oklch(0.205 0 0));
+    --card-foreground: var(--duxt-preset-card-foreground, oklch(0.985 0 0));
+    --popover: var(--duxt-preset-popover, oklch(0.205 0 0));
+    --popover-foreground: var(
+      --duxt-preset-popover-foreground,
+      oklch(0.985 0 0)
+    );
+    --primary: var(--duxt-preset-primary, oklch(0.922 0 0));
+    --primary-foreground: var(
+      --duxt-preset-primary-foreground,
+      oklch(0.205 0 0)
+    );
+    --secondary: var(--duxt-preset-secondary, oklch(0.269 0 0));
+    --secondary-foreground: var(
+      --duxt-preset-secondary-foreground,
+      oklch(0.985 0 0)
+    );
+    --muted: var(--duxt-preset-muted, oklch(0.269 0 0));
     /* Same measurement in the dark: 7.63:1 on the background but 5.83:1 on
        --muted. Lifted for the same reason, by less, because it starts higher. */
-    --muted-foreground: oklch(0.72 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
+    --muted-foreground: var(--duxt-preset-muted-foreground, oklch(0.72 0 0));
+    --accent: var(--duxt-preset-accent, oklch(0.269 0 0));
+    --accent-foreground: var(--duxt-preset-accent-foreground, oklch(0.985 0 0));
     --destructive: oklch(0.704 0.191 22.216);
     --destructive-foreground: oklch(0.145 0 0);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
+    --border: var(--duxt-preset-border, oklch(1 0 0 / 10%));
+    --input: var(--duxt-preset-input, oklch(1 0 0 / 15%));
+    --ring: var(--duxt-preset-ring, oklch(0.556 0 0));
     --success: oklch(0.7 0.16 149);
     --success-foreground: oklch(0.145 0 0);
     --warning: oklch(0.8 0.15 70);
@@ -158,6 +195,10 @@
     --terminal-blue: oklch(0.74 0.13 250);
     --terminal-magenta: oklch(0.76 0.16 325);
     --terminal-cyan: oklch(0.81 0.1 205);
+    --duxt-cm-key: var(--duxt-preset-duxt-cm-key, #79b8ff);
+    --duxt-cm-string: var(--duxt-preset-duxt-cm-string, #9ecbff);
+    --duxt-cm-value: var(--duxt-preset-duxt-cm-value, #79b8ff);
+    --duxt-cm-keyword: var(--duxt-preset-duxt-cm-keyword, #f97583);
   }
 }
 
@@ -165,7 +206,7 @@
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: calc(var(--radius) + var(--duxt-radius-step, 4px));
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -206,6 +247,11 @@
 
   body {
     @apply bg-background text-foreground;
+  }
+
+  /* `duxt.theme.font` sets this one. Without it a heading inherits. */
+  :is(h1, h2, h3, h4, h5, h6) {
+    font-family: var(--duxt-heading-font, inherit);
   }
 
   /* The scrollbar's room is kept even when a page is short enough to have
@@ -316,32 +362,6 @@
   }
 }
 
-/* The editor's own syntax colours, taken from the two Shiki themes the fences
-   use — `github-light` and `github-dark`, read off their token settings rather
-   than eyeballed: string `#032f62`/`#9ecbff`, every constant (number, boolean,
-   null) and every `support` scope (which is where a JSON property name lands)
-   `#005cc5`/`#79b8ff`, keyword `#d73a49`/`#f97583`.
-
-   Variables rather than two CodeMirror themes, for the reason the palette above
-   is variables: the editor is built once and would otherwise freeze whichever
-   mode was current when it mounted, and a consumer who wants other colours
-   redefines four names instead of forking a component. */
-:root {
-  --duxt-cm-key: #005cc5;
-  --duxt-cm-string: #032f62;
-  --duxt-cm-value: #005cc5;
-  --duxt-cm-keyword: #d73a49;
-  --duxt-cm-comment: #6a737d;
-}
-
-:root:is(.dark),
-.dark {
-  --duxt-cm-key: #79b8ff;
-  --duxt-cm-string: #9ecbff;
-  --duxt-cm-value: #79b8ff;
-  --duxt-cm-keyword: #f97583;
-}
-
 /* `defaultColor: false` emits BOTH themes as custom properties and sets no
    colour at all, so a block highlighted that way renders flat until something
    picks one. Content's own fences do not need this — they carry the light
@@ -351,6 +371,9 @@
 .duxt-shell span,
 .duxt-code-body span {
   color: var(--shiki-light);
+  /* On a page that also has a fence, Content's own `html .shiki span` outranks
+     the line above in light mode and reads this name. */
+  --shiki-default: var(--shiki-light);
 }
 
 .dark .duxt-shell span,

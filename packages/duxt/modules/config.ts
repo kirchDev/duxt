@@ -14,6 +14,7 @@ import {
 } from '../build/config/duxt-app-config';
 import { stripLocalePrefix } from '../app/utils/locale-path';
 import { docsOrigin, docsSearchPath } from '../app/utils/deployment-links';
+import { setupTheme } from '../build/config/theme';
 import { setupMermaid } from '../build/mermaid/setup';
 import { runtimeGrammars } from '../build/content/runtime-grammars';
 import { withSourceAreas } from '../app/utils/section-scope';
@@ -68,6 +69,7 @@ export default async function duxtConfig(_options: unknown, nuxt: Nuxt) {
   rememberDuxtBuildDirectories(nuxt.options.rootDir, dirs);
   const config = readDuxtBuildConfig(dirs);
   writeGeneratorMeta(nuxt, config?.generator);
+  setupTheme(nuxt, layerDir, config?.theme);
   setupMermaid(nuxt, config?.mermaid);
   if (config?.math) {
     const { setupMarkdownMath } = await import('../build/math/setup-math');

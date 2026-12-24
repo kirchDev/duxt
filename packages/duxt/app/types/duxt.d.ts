@@ -1,4 +1,5 @@
 import type { DeepReadonly } from 'vue';
+import type { DuxtTheme } from '../lib/theme-presets';
 import type { MermaidOptions } from '../utils/mermaid-svg';
 
 declare global {
@@ -1240,6 +1241,12 @@ declare global {
 
   interface DuxtConfig {
     title: DuxtText;
+    /**
+     * Presets for the look: base colour, accent, corner radius, fonts and code
+     * colours. Read when the site is built or the dev server starts. A CSS
+     * token the site writes itself wins over a preset.
+     */
+    theme?: DuxtTheme;
     /** Opt into a docs root or a standalone landing deployment. */
     deployment?: 'docs' | 'landing';
     /** Base path of the runtime health endpoints. Defaults to /health. */

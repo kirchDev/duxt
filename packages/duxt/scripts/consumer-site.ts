@@ -1,4 +1,5 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import {
   copyFileSync,
   cpSync,
@@ -201,5 +202,51 @@ export function stageConsumerSite(
   } catch (error) {
     rmSync(root, { recursive: true, force: true });
     throw error;
+  }
+}
+
+/** Run `verify` against the server `nuxt build` wrote for `site`. */
+export async function served(
+  site: string,
+  verify: (origin: string) => Promise<void>,
+  env: NodeJS.ProcessEnv = {}
+) {
+  const child = spawn(process.execPath, ['.output/server/index.mjs'], {
+    cwd: site,
+    env: {
+      ...process.env,
+      ...env,
+      NODE_ENV: 'production',
+      NITRO_HOST: '127.0.0.1',
+      NITRO_PORT: '0',
+      NITRO_UNIX_SOCKET: ''
+    },
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+  const closed = once(child, 'close');
+  let log = '';
+  let stdout = '';
+  const origin = new Promise<string>((resolve) => {
+    child.stdout.on('data', (chunk: Buffer) => {
+      stdout += chunk;
+      const match = /^Listening on (http:\/\/127\.0\.0\.1:\d+)$/m.exec(stdout);
+      if (match) resolve(match[1]);
+    });
+  });
+  child.stderr.on('data', (chunk: Buffer) => (log += chunk));
+  const timeout = setTimeout(() => child.kill('SIGKILL'), 30_000);
+  const stopped = closed.then(([code, signal]) => {
+    throw new Error(
+      `consumer server stopped (${code ?? signal})\n${stdout}\n${log}`
+    );
+  });
+  try {
+    const url = await Promise.race([origin, stopped]);
+    clearTimeout(timeout);
+    await Promise.race([verify(url), stopped]);
+  } finally {
+    clearTimeout(timeout);
+    if (child.exitCode === null && child.signalCode === null) child.kill();
+    await closed;
   }
 }
