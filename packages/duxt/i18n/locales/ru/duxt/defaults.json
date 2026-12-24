@@ -1,0 +1,22 @@
+{
+  "duxt": {
+    "defaults": {
+      "title": "Документация",
+      "navigation": {
+        "docs": "Документация"
+      },
+      "landing": {
+        "actions": {
+          "docs": "Читать документацию"
+        },
+        "preview": "Живой просмотр документации",
+        "previewOpen": "Открыть",
+        "featuresTitle": "Возможности",
+        "demoTitle": "Живая демонстрация"
+      },
+      "aside": {
+        "title": "Сообщество"
+      }
+    }
+  }
+}

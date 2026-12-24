@@ -1,0 +1,14 @@
+{
+  "duxt": {
+    "posthog": {
+      "provider": {
+        "self": "Pengelola situs ini"
+      },
+      "description": {
+        "eu": "Menghitung tampilan halaman dan cara dokumentasi digunakan, seperti pencarian dan kode yang disalin, serta mengenali Anda pada kunjungan berikutnya. Data disimpan di Uni Eropa.",
+        "us": "Menghitung tampilan halaman dan cara dokumentasi digunakan, seperti pencarian dan kode yang disalin, serta mengenali Anda pada kunjungan berikutnya. Data disimpan di Amerika Serikat.",
+        "self": "Menghitung tampilan halaman dan cara dokumentasi digunakan, seperti pencarian dan kode yang disalin, serta mengenali Anda pada kunjungan berikutnya. Data tetap berada di server situs ini sendiri."
+      }
+    }
+  }
+}

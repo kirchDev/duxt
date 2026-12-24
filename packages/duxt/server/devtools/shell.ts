@@ -1,3 +1,5 @@
+import type { DuxtFallbackLocale } from '../../app/utils/locale-script';
+
 /**
  * The frame every devtools panel is drawn in.
  *
@@ -21,7 +23,7 @@ export interface DevtoolsContext {
   locales: string[];
   defaultLocale?: string;
   /** vue-i18n's own fallback, so the path debugger falls back where pages do. */
-  fallbackLocale?: string | string[];
+  fallbackLocale?: DuxtFallbackLocale;
 }
 
 export const escape = (value: unknown) =>

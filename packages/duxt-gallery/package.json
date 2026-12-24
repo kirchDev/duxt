@@ -18,6 +18,7 @@
     "module.ts",
     "build",
     "app",
+    "i18n",
     "CHANGELOG.md",
     "README.md",
     "LICENSE"

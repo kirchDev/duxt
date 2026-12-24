@@ -1,0 +1,12 @@
+{
+  "duxt": {
+    "shortcuts": {
+      "title": "Hurtigtaster",
+      "open": "Vis hurtigtaster",
+      "search": "Søk i dokumentasjonen",
+      "help": "Vis denne listen",
+      "previous": "Forrige side",
+      "next": "Neste side"
+    }
+  }
+}

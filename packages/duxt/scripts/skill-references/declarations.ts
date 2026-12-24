@@ -454,7 +454,7 @@ export function landingRuntime(layer: string) {
   requireInitializer(
     indexScript,
     'chain',
-    "sourcesForRoute('/', locale.value, sources, fallbackLocale.value as string | string[] | undefined)"
+    "sourcesForRoute('/', locale.value, sources, fallbackLocale.value as DuxtFallbackLocale | undefined)"
   );
   requireInitializer(
     indexScript,

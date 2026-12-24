@@ -1,0 +1,13 @@
+{
+  "duxt": {
+    "footer": {
+      "poweredBy": "Používá",
+      "legal": {
+        "imprint": "Právní informace",
+        "privacyPolicy": "Zásady ochrany osobních údajů",
+        "terms": "Podmínky"
+      },
+      "consent": "Nastavení cookies"
+    }
+  }
+}

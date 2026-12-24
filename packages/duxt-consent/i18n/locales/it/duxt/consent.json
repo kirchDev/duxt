@@ -1,0 +1,35 @@
+{
+  "duxt": {
+    "consent": {
+      "banner": "Con il tuo consenso, questo sito usa servizi facoltativi per: {purposes}. Questi servizi possono salvare dati nel tuo browser e ricevere dati sulla tua visita. Puoi cambiare la tua scelta in qualsiasi momento da «{settings}» in fondo alla pagina.",
+      "dialog": "Scegli quali servizi possono essere caricati. La tua scelta viene conservata solo in questo browser.",
+      "acceptAll": "Accetta tutto",
+      "onlyNecessary": "Rifiuta tutto",
+      "choose": "Impostazioni",
+      "save": "Salva la selezione",
+      "close": "Chiudi",
+      "purpose": {
+        "analytics": "Statistiche",
+        "media": "Contenuti multimediali esterni"
+      },
+      "provider": "Fornitore",
+      "cookies": "Salvato nel tuo browser",
+      "cookie": "cookie",
+      "storage": "memoria del browser",
+      "lifetime": {
+        "session": "fino alla chiusura del browser",
+        "unlimited": "finché non lo elimini",
+        "upTo": "fino a {duration}"
+      },
+      "youtube": "Riproduce video di YouTube nella pagina. YouTube riceve il tuo indirizzo IP e l’indirizzo di questo sito appena un video viene caricato.",
+      "vimeo": "Riproduce video di Vimeo nella pagina. Vimeo riceve il tuo indirizzo IP e l’indirizzo di questo sito appena un video viene caricato.",
+      "necessary": {
+        "title": "Strettamente necessari",
+        "active": "Sempre attivi",
+        "details": "Questo sito ricorda in questo browser la tua scelta sul consenso, la modalità colore, la lingua, lo stato della barra laterale, le schede degli esempi di codice, le pagine visitate di recente e gli annunci letti. Per impostazione predefinita la scelta sul consenso vale un anno. Alcune preferenze usano cookie di prima parte, così il sito può applicarle al caricamento della pagina. Questi dati vengono usati solo da questo sito."
+      },
+      "retention": "{kind} ({duration})",
+      "noStorage": "Nessuno dichiarato"
+    }
+  }
+}

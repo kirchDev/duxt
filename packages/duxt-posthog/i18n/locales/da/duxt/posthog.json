@@ -1,0 +1,14 @@
+{
+  "duxt": {
+    "posthog": {
+      "provider": {
+        "self": "Dette websteds operatør"
+      },
+      "description": {
+        "eu": "Tæller sidevisninger og hvordan dokumentationen bruges, for eksempel søgninger og kopieret kode, og genkender dig ved dit næste besøg. Dataene gemmes i EU.",
+        "us": "Tæller sidevisninger og hvordan dokumentationen bruges, for eksempel søgninger og kopieret kode, og genkender dig ved dit næste besøg. Dataene gemmes i USA.",
+        "self": "Tæller sidevisninger og hvordan dokumentationen bruges, for eksempel søgninger og kopieret kode, og genkender dig ved dit næste besøg. Dataene bliver på webstedets egen server."
+      }
+    }
+  }
+}

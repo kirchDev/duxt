@@ -1,0 +1,14 @@
+{
+  "duxt": {
+    "posthog": {
+      "provider": {
+        "self": "Il gestore di questo sito"
+      },
+      "description": {
+        "eu": "Conta le visualizzazioni di pagina e come viene usata la documentazione, per esempio ricerche e codice copiato, e ti riconosce alla visita successiva. I dati vengono conservati nell’UE.",
+        "us": "Conta le visualizzazioni di pagina e come viene usata la documentazione, per esempio ricerche e codice copiato, e ti riconosce alla visita successiva. I dati vengono conservati negli Stati Uniti.",
+        "self": "Conta le visualizzazioni di pagina e come viene usata la documentazione, per esempio ricerche e codice copiato, e ti riconosce alla visita successiva. I dati restano sul server di questo sito."
+      }
+    }
+  }
+}

@@ -2,7 +2,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { duxtManifest } from '../build/sections/sections-resolve';
 import { duxtMarkdownPaths } from '../server/utils/llms-pages';
 
-vi.mock('#duxt/redirects', () => ({ default: { sectionTargets: {} } }));
+const redirects = vi.hoisted(() => ({
+  sectionTargets: {} as Record<string, string>
+}));
+vi.mock('#duxt/redirects', () => ({ default: redirects }));
 
 interface Row {
   path: string;
@@ -71,6 +74,7 @@ beforeEach(() => {
     public: { i18n },
     duxt: { i18nStrategy }
   }));
+  redirects.sectionTargets = {};
   database.pages = {};
   database.selections = [];
 });
@@ -164,6 +168,38 @@ it.each([
 
   expect(await paths()).toEqual(expected);
 });
+
+it.each([
+  ['zh-CN', 'zh-TW'],
+  ['zh-TW', 'zh-CN']
+])(
+  'writes a file per reader on a site in %s that has one address for all',
+  async (original, reader) => {
+    i18nStrategy = 'no_prefix';
+    i18n = { locales: [original, reader], defaultLocale: original };
+    const sources = duxtManifest(
+      [{ path: 'docs', locales: [original, reader] }],
+      { defaultLocale: original }
+    );
+    const collection = (locale: string) =>
+      sources.find((source) => source.locale === locale)!.collection;
+    database.pages[collection(original)] = [
+      { path: '/guide', rawbody: 'Original' },
+      { path: '/overview', rawbody: 'Redirects for every reader' }
+    ];
+    database.pages[collection(reader)] = [
+      { path: '/guide', rawbody: 'Translation' },
+      { path: '/only', rawbody: 'Never an original' }
+    ];
+    redirects.sectionTargets = { '/overview': '/guide' };
+
+    expect(await paths(sources)).toEqual([
+      '/guide.md',
+      `/${reader}/guide.md`,
+      `/${reader}/only.md`
+    ]);
+  }
+);
 
 it('reads the bare `docs` collection where the site declares no source', async () => {
   i18n.locales = ['en-GB'];

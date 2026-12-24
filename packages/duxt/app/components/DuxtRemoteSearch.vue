@@ -23,7 +23,7 @@ on('search', () => {
       <span class="text-sm">{{ $t('duxt.search.label') }}</span>
       <kbd
         v-if="searchHint"
-        class="ms-auto hidden rounded border bg-muted px-1.5 font-mono text-[10px] sm:inline-block"
+        class="ltr:ml-auto rtl:mr-auto hidden rounded border bg-muted px-1.5 font-mono text-[10px] sm:inline-block"
       >
         {{ searchHint }}
       </kbd>

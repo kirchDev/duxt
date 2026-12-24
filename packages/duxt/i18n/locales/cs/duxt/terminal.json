@@ -1,0 +1,11 @@
+{
+  "duxt": {
+    "terminal": {
+      "title": "Terminál",
+      "play": "Přehrát",
+      "pause": "Pozastavit",
+      "replay": "Přehrát znovu",
+      "recording": "Otevřít záznam: {title}"
+    }
+  }
+}

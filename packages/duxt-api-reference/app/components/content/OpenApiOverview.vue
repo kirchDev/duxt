@@ -39,16 +39,18 @@ const localeLink = useDuxtLink();
 const operations = computed(() =>
   (props.groups ?? []).reduce((all, group) => all + (group.operations ?? 0), 0)
 );
+
+const { content, layout } = useOpenApiDirection();
 </script>
 
 <template>
-  <div>
+  <div v-bind="layout">
     <!-- NO SUMMARY LINE. `info.summary` is this page's description, and the
          shell draws a description under the title like it does on every written
          page — printing it here as well put the lead below the rule, where the
          body starts, and said the same sentence twice. -->
     <!-- The document's own description, as the Markdown it is written in. -->
-    <slot />
+    <div v-bind="content"><slot /></div>
 
     <!-- WHAT THE DOCUMENT IS, in figures — the same row the release history
          opens with, and the reason the version is no longer a badge floating
@@ -134,7 +136,9 @@ const operations = computed(() =>
             >
               <span class="min-w-0 flex-1">
                 <span class="flex flex-wrap items-baseline gap-x-3">
-                  <span class="font-medium">{{ group.name }}</span>
+                  <span class="font-medium"
+                    ><DuxtOpenApiText :text="group.name"
+                  /></span>
                   <span class="text-xs text-muted-foreground tabular-nums">
                     {{ group.operations }}
                   </span>
@@ -144,7 +148,7 @@ const operations = computed(() =>
                   v-if="group.description"
                   class="mt-1 line-clamp-2 block text-sm text-muted-foreground"
                 >
-                  {{ group.description }}
+                  <DuxtOpenApiText :text="group.description" />
                 </span>
               </span>
 
@@ -174,7 +178,7 @@ const operations = computed(() =>
               v-if="server.description"
               class="mt-1 text-sm text-muted-foreground"
             >
-              {{ server.description }}
+              <DuxtOpenApiText :text="server.description" />
             </p>
 
             <!-- A `{variable}` in the URL is not decoration: without its
@@ -211,9 +215,13 @@ const operations = computed(() =>
                 scheme.key
               }}</code>
               <span class="text-xs text-muted-foreground">
-                {{ scheme.type }}
-                <template v-if="scheme.scheme">· {{ scheme.scheme }}</template>
-                <template v-if="scheme.name">· {{ scheme.name }}</template>
+                <bdi>{{ scheme.type }}</bdi>
+                <template v-if="scheme.scheme"
+                  >· <bdi>{{ scheme.scheme }}</bdi></template
+                >
+                <template v-if="scheme.name"
+                  >· <bdi>{{ scheme.name }}</bdi></template
+                >
                 <template v-if="scheme.in">
                   · {{ $t(`duxt.openapi.in.${scheme.in}`) }}
                 </template>
@@ -224,7 +232,7 @@ const operations = computed(() =>
               v-if="scheme.description"
               class="mt-1 text-sm text-muted-foreground"
             >
-              {{ scheme.description }}
+              <DuxtOpenApiText :text="scheme.description" />
             </p>
           </li>
         </ul>
@@ -249,7 +257,9 @@ const operations = computed(() =>
                the icon that replaced them: an envelope beside "Support" says
                "contact" only to a reader who can see the envelope. -->
           <span class="sr-only">{{ $t('duxt.openapi.contact') }}:</span>
-          {{ contact.name ?? contact.url ?? contact.email }}
+          <DuxtOpenApiText
+            :text="contact.name ?? contact.url ?? contact.email"
+          />
         </a>
 
         <component
@@ -264,7 +274,7 @@ const operations = computed(() =>
         >
           <Icon name="lucide:scale" class="size-3.5" />
           <span class="sr-only">{{ $t('duxt.openapi.license') }}:</span>
-          {{ license.name ?? license.identifier }}
+          <DuxtOpenApiText :text="license.name ?? license.identifier" />
         </component>
 
         <a
@@ -293,11 +303,13 @@ const operations = computed(() =>
         >
           <Icon name="lucide:book-open" class="size-3.5 shrink-0" />
           <span class="max-w-64 truncate">
-            {{ externalDocs.description ?? $t('duxt.openapi.moreInfo') }}
+            <DuxtOpenApiText
+              :text="externalDocs.description ?? $t('duxt.openapi.moreInfo')"
+            />
           </span>
           <Icon
             name="lucide:arrow-up-right"
-            class="size-3 shrink-0 opacity-60"
+            class="size-3 shrink-0 opacity-60 rtl:-scale-x-100"
           />
         </a>
       </p>

@@ -1,0 +1,22 @@
+{
+  "duxt": {
+    "defaults": {
+      "title": "Documentație",
+      "navigation": {
+        "docs": "Documentație"
+      },
+      "landing": {
+        "actions": {
+          "docs": "Citește documentația"
+        },
+        "preview": "Previzualizare live a documentației",
+        "previewOpen": "Deschide",
+        "featuresTitle": "Funcționalități",
+        "demoTitle": "Demo live"
+      },
+      "aside": {
+        "title": "Comunitate"
+      }
+    }
+  }
+}

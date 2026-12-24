@@ -1,0 +1,25 @@
+{
+  "duxt": {
+    "version": {
+      "old": "Je bekijkt de documentatie van een oude versie. Overweeg je project bij te werken naar {preferred}.",
+      "upcoming": "Je bekijkt de documentatie van een komende versie. De documentatie en functies kunnen nog veranderen.",
+      "deprecated": "Je bekijkt de documentatie van {version}. Die versie is verouderd en wordt niet meer bijgewerkt. Overweeg over te stappen op {preferred}.",
+      "eol": "Je bekijkt de documentatie van {version}. Die versie heeft het einde van haar levensduur bereikt en wordt niet meer gewijzigd.",
+      "goToCurrent": "Naar {preferred}",
+      "status": {
+        "upcoming": "komend",
+        "current": "huidig",
+        "maintained": "onderhouden",
+        "deprecated": "verouderd",
+        "eol": "einde levensduur"
+      },
+      "titles": {
+        "upcoming": "Komende versie",
+        "old": "Oude versie",
+        "deprecated": "Verouderde versie",
+        "eol": "Einde levensduur"
+      },
+      "label": "Versie"
+    }
+  }
+}

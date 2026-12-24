@@ -1,3 +1,4 @@
+import type { DuxtFallbackLocale } from '../utils/locale-script';
 import { sourcesForRoute } from '../../build/sources/sources-resolve';
 import {
   counterpartEntry,
@@ -47,7 +48,7 @@ export function useDuxtEdition() {
       at,
       locale.value,
       duxt.resolvedSources ?? [],
-      fallbackLocale.value as string | string[] | undefined
+      fallbackLocale.value as DuxtFallbackLocale | undefined
     );
 
   function entryAt(at: string) {

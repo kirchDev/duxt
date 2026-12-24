@@ -5,7 +5,10 @@ const database = vi.hoisted(
   () => new Map<string, Record<string, { rawbody: string }>>()
 );
 const setHeader = vi.hoisted(() => vi.fn());
-const redirectTables = vi.hoisted(() => ({ health: [] as string[] }));
+const redirectTables = vi.hoisted(() => ({
+  health: [] as string[],
+  sectionTargets: {} as Record<string, string>
+}));
 vi.mock('#duxt/redirects', () => ({ default: redirectTables }));
 
 vi.mock('h3', () => ({
@@ -24,7 +27,8 @@ vi.mock('@nuxt/content/nitro', () => ({
 const runtime = {
   public: {
     i18n: { defaultLocale: 'en-GB', locales: ['en-GB', { code: 'de-DE' }] }
-  }
+  },
+  duxt: {} as { fallbackLocale?: string | string[] }
 };
 const config = {
   duxt: {
@@ -36,14 +40,15 @@ const config = {
 vi.stubGlobal('useAppConfig', () => config);
 vi.stubGlobal('useRuntimeConfig', () => runtime);
 const { default: handler } = await import('../server/middleware/raw-markdown');
-const request = (path: string) =>
-  handler({
-    path,
-    context: { nuxtI18n: { vueI18nOptions: { fallbackLocale: 'en-GB' } } }
-  } as never);
+/** The fallback is the build's: such a request renders no page. */
+const request = (path: string, fallbackLocale?: string | string[]) => {
+  runtime.duxt = { fallbackLocale };
+  return handler({ path, context: {} } as never);
+};
 
 beforeEach(() => {
   redirectTables.health = [];
+  redirectTables.sectionTargets = {};
   database.clear();
   vi.clearAllMocks();
   runtime.public.i18n.locales = ['en-GB', { code: 'de-DE' }];
@@ -135,8 +140,10 @@ it('uses the configured fallback before the original', async () => {
   database.set(fallback.collection, {
     '/getting-started': { rawbody: 'English fallback.' }
   });
-  runtime.public.i18n.locales.push('fr-FR');
-  expect(await request('/fr-FR/getting-started.md')).toBe('English fallback.');
+  runtime.public.i18n.locales.push('fr-FR', 'zh-CN');
+  expect(await request('/fr-FR/getting-started.md', 'en-GB')).toBe(
+    'English fallback.'
+  );
 });
 
 it('keeps one-source sites working and leaves absent pages to the app 404', async () => {
@@ -145,3 +152,48 @@ it('keeps one-source sites working and leaves absent pages to the app 404', asyn
   expect(await request('/de-DE/missing.md')).toBeUndefined();
   expect(await request('/getting-started')).toBeUndefined();
 });
+
+it.each([
+  ['zh-TW', 'zh'],
+  ['zh-TW', 'zh-CN'],
+  ['zh-CN', 'zh-TW']
+])(
+  'serves %s no Markdown written in %s but the original',
+  async (reader, other) => {
+    runtime.public.i18n.locales = ['en-GB', 'zh-CN', 'zh-TW'];
+    const publish = (locales: string[]) => {
+      database.clear();
+      config.duxt.resolvedSources = resolveSources([{ locales }], {
+        defaultLocale: locales[0]
+      });
+      for (const source of config.duxt.resolvedSources)
+        database.set(source.collection, {
+          '/guide': { rawbody: `Written in ${source.locale}.` }
+        });
+    };
+
+    publish(['en-GB', other]);
+    for (const fallback of ['en-GB', other, [other, 'en-GB']])
+      expect(await request(`/${reader}/guide.md`, fallback)).toBe(
+        'Written in en-GB.'
+      );
+
+    publish([other]);
+    expect(await request(`/${reader}/guide.md`)).toBe(`Written in ${other}.`);
+  }
+);
+
+it.each([
+  ['zh-TW', undefined],
+  ['fr-FR', 'The list the address used to have.']
+])(
+  'answers for an address that redirects on a site with %s: %s',
+  async (code, expected) => {
+    runtime.public.i18n.locales = ['en-GB', code];
+    redirectTables.sectionTargets = { [`/${code}/topic`]: '/topic/first' };
+    database.set('docs', {
+      '/topic': { rawbody: 'The list the address used to have.' }
+    });
+    expect(await request(`/${code}/topic.md`)).toBe(expected);
+  }
+);

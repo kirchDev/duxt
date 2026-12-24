@@ -1,0 +1,14 @@
+{
+  "duxt": {
+    "page": {
+      "comparison": {
+        "label": "Vertailutaulukko",
+        "yes": "Kyllä",
+        "no": "Ei",
+        "partly": "Osittain",
+        "unknown": "Tuntematon",
+        "explain": "Selitä ”{answer}”"
+      }
+    }
+  }
+}

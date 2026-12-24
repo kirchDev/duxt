@@ -1,0 +1,11 @@
+{
+  "duxt": {
+    "terminal": {
+      "title": "Terminal",
+      "play": "Redă",
+      "pause": "Pauză",
+      "replay": "Redă din nou",
+      "recording": "Deschide înregistrarea: {title}"
+    }
+  }
+}

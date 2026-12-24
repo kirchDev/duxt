@@ -1,0 +1,25 @@
+{
+  "duxt": {
+    "version": {
+      "old": "您正在瀏覽舊版本的文件。建議將專案升級至 {preferred}。",
+      "upcoming": "您正在瀏覽即將推出的版本的文件。其文件和功能可能會有變動。",
+      "deprecated": "您正在瀏覽 {version} 的文件。此版本已淘汰，不再更新。建議升級至 {preferred}。",
+      "eol": "您正在瀏覽 {version} 的文件。此版本已終止支援，不再有任何變更。",
+      "goToCurrent": "前往 {preferred}",
+      "status": {
+        "upcoming": "即將推出",
+        "current": "目前",
+        "maintained": "維護中",
+        "deprecated": "已淘汰",
+        "eol": "已終止支援"
+      },
+      "titles": {
+        "upcoming": "即將推出的版本",
+        "old": "舊版本",
+        "deprecated": "已淘汰的版本",
+        "eol": "已終止支援"
+      },
+      "label": "版本"
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "duxt": {
+    "consent": {
+      "banner": "Med ditt samtykke bruker dette nettstedet valgfrie tjenester til: {purposes}. Tjenestene kan lagre data i nettleseren din og motta data om besøket ditt. Du kan når som helst endre valget under «{settings}» nederst på siden.",
+      "dialog": "Velg hvilke tjenester som får lastes inn. Valget ditt lagres bare i denne nettleseren.",
+      "acceptAll": "Godta alle",
+      "onlyNecessary": "Avvis alle",
+      "choose": "Innstillinger",
+      "save": "Lagre valget",
+      "close": "Lukk",
+      "purpose": {
+        "analytics": "Statistikk",
+        "media": "Eksterne medier"
+      },
+      "provider": "Leverandør",
+      "cookies": "Lagres i nettleseren din",
+      "cookie": "informasjonskapsel",
+      "storage": "nettleserens lagring",
+      "lifetime": {
+        "session": "til du lukker nettleseren",
+        "unlimited": "til du sletter det",
+        "upTo": "opptil {duration}"
+      },
+      "youtube": "Spiller av YouTube-videoer på siden. YouTube mottar IP-adressen din og adressen til dette nettstedet så snart en video lastes inn.",
+      "vimeo": "Spiller av Vimeo-videoer på siden. Vimeo mottar IP-adressen din og adressen til dette nettstedet så snart en video lastes inn.",
+      "necessary": {
+        "title": "Strengt nødvendige",
+        "active": "Alltid aktive",
+        "details": "Dette nettstedet husker samtykkevalget ditt, fargemodus, språk, sidepanelets tilstand, faner i kodeeksempler, nylig besøkte sider og leste kunngjøringer i denne nettleseren. Samtykkevalget gjelder som standard i ett år. Noen innstillinger bruker førsteparts informasjonskapsler, slik at nettstedet kan ta dem i bruk når en side lastes inn. Dataene brukes bare av dette nettstedet."
+      },
+      "retention": "{kind} ({duration})",
+      "noStorage": "Ingenting oppgitt"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "duxt": {
+    "footer": {
+      "poweredBy": "Працює на",
+      "legal": {
+        "imprint": "Правова інформація",
+        "privacyPolicy": "Політика конфіденційності",
+        "terms": "Умови"
+      },
+      "consent": "Налаштування cookie"
+    }
+  }
+}

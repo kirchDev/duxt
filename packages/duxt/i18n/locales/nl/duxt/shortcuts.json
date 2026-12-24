@@ -1,0 +1,12 @@
+{
+  "duxt": {
+    "shortcuts": {
+      "title": "Sneltoetsen",
+      "open": "Sneltoetsen tonen",
+      "search": "Zoeken in de documentatie",
+      "help": "Deze lijst tonen",
+      "previous": "Vorige pagina",
+      "next": "Volgende pagina"
+    }
+  }
+}

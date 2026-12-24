@@ -1,0 +1,19 @@
+{
+  "duxt": {
+    "nav": {
+      "open": "打开导航",
+      "back": "返回",
+      "sections": "章节",
+      "previous": "上一页",
+      "next": "下一页",
+      "skip": "跳到正文",
+      "main": "主导航",
+      "docs": "文档",
+      "pagination": "页面导航",
+      "breadcrumb": "面包屑导航",
+      "menu": "导航",
+      "pages": "页面",
+      "overview": "概览"
+    }
+  }
+}

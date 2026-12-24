@@ -12,6 +12,7 @@ defineEmits<{ load: []; allow: [] }>();
 const name = computed(() =>
   props.provider === 'youtube' ? 'YouTube' : 'Vimeo'
 );
+const interfaceLanguage = useDuxtInterfaceLanguage();
 </script>
 
 <template>
@@ -38,10 +39,12 @@ const name = computed(() =>
         class="absolute inset-0 size-full rounded-[inherit] object-cover"
       />
     </template>
+    <!-- The interface asks for consent, whatever the page is written in. -->
     <div
+      v-bind="interfaceLanguage"
       class="relative flex max-w-md flex-col items-center gap-3 rounded-md bg-background p-4 text-center text-sm text-foreground"
     >
-      <p class="font-medium">{{ title }}</p>
+      <p class="font-medium"><DuxtBidi :text="title" /></p>
       <p class="text-muted-foreground">
         {{ $t('duxt.page.video.notice', { provider: name }) }}
       </p>

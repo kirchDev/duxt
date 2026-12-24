@@ -1,0 +1,11 @@
+{
+  "duxt": {
+    "terminal": {
+      "title": "Terminál",
+      "play": "Lejátszás",
+      "pause": "Szünet",
+      "replay": "Újrajátszás",
+      "recording": "Felvétel megnyitása: {title}"
+    }
+  }
+}

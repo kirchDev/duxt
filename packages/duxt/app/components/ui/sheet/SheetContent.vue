@@ -87,7 +87,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits);
         class="ring-offset-background focus:ring-ring absolute top-3 end-3 flex size-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none"
       >
         <Icon name="lucide:x" class="size-5" />
-        <span class="sr-only">Close</span>
+        <span class="sr-only">{{ $t('duxt.ui.close') }}</span>
       </DialogClose>
     </DialogContent>
   </DialogPortal>

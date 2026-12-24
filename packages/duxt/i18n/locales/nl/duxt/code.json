@@ -1,0 +1,15 @@
+{
+  "duxt": {
+    "code": {
+      "copy": "Code kopiëren",
+      "copyCommand": "Opdracht kopiëren",
+      "installWith": "Installeren met",
+      "copied": "Gekopieerd",
+      "preview": "Voorbeeld",
+      "source": "Code",
+      "previewTabs": "Voorbeeld en broncode",
+      "copiedToast": "Naar het klembord gekopieerd",
+      "copyFailed": "Kopiëren naar het klembord is mislukt."
+    }
+  }
+}

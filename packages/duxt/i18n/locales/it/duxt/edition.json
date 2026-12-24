@@ -1,0 +1,11 @@
+{
+  "duxt": {
+    "edition": {
+      "label": "Edizione",
+      "fallback": "Nessun equivalente qui: apre la pagina più vicina",
+      "fallbackSummary": "Questa pagina manca in {editions}. Si apre invece la pagina più vicina.",
+      "missing": "{page} non esiste nell’edizione {edition}. Questa è la pagina più vicina.",
+      "back": "Torna a {page} in {edition}"
+    }
+  }
+}

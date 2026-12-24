@@ -1,0 +1,18 @@
+{
+  "duxt": {
+    "changelog": {
+      "releases": "發行版本",
+      "filter": "依變更類型篩選",
+      "latest": "最新",
+      "changes": "變更",
+      "contributors": "貢獻者",
+      "last": "最近發行",
+      "more": "以及另外 {count} 個",
+      "none": "沒有使用者會察覺的變更",
+      "kind": "變更類型",
+      "reset": "重設",
+      "history": "發行紀錄",
+      "selected": "已選取的變更類型"
+    }
+  }
+}

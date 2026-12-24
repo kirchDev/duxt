@@ -1,0 +1,15 @@
+{
+  "duxt": {
+    "code": {
+      "copy": "نسخ الشيفرة",
+      "copyCommand": "نسخ الأمر",
+      "installWith": "التثبيت باستخدام",
+      "copied": "تم النسخ",
+      "preview": "معاينة",
+      "source": "الشيفرة",
+      "previewTabs": "المثال والمصدر",
+      "copiedToast": "تم النسخ إلى الحافظة",
+      "copyFailed": "تعذّر النسخ إلى الحافظة."
+    }
+  }
+}

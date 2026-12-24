@@ -1,0 +1,25 @@
+{
+  "duxt": {
+    "version": {
+      "old": "Bạn đang xem tài liệu của một phiên bản cũ. Hãy cân nhắc nâng cấp dự án lên {preferred}.",
+      "upcoming": "Bạn đang xem tài liệu của một phiên bản sắp ra mắt. Tài liệu và tính năng có thể thay đổi.",
+      "deprecated": "Bạn đang xem tài liệu của {version}, phiên bản không còn được khuyến nghị và không còn được cập nhật. Hãy cân nhắc nâng cấp lên {preferred}.",
+      "eol": "Bạn đang xem tài liệu của {version}, phiên bản đã ngừng hỗ trợ và không nhận thêm thay đổi nào.",
+      "goToCurrent": "Đi đến {preferred}",
+      "status": {
+        "upcoming": "sắp ra mắt",
+        "current": "hiện tại",
+        "maintained": "đang bảo trì",
+        "deprecated": "không còn khuyến nghị",
+        "eol": "ngừng hỗ trợ"
+      },
+      "titles": {
+        "upcoming": "Phiên bản sắp ra mắt",
+        "old": "Phiên bản cũ",
+        "deprecated": "Phiên bản không còn khuyến nghị",
+        "eol": "Đã ngừng hỗ trợ"
+      },
+      "label": "Phiên bản"
+    }
+  }
+}

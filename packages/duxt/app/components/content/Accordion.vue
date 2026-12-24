@@ -28,10 +28,18 @@ provide<DuxtAccordionContext>('duxt-accordion', {
 // The item component imports its own primitives from reka-ui. Re-exporting them
 // here would be an ES module export inside <script setup>, which the SFC
 // compiler rejects outright — a type export is fine, a value export is not.
+
+// Reka writes the interface's direction on this root. The block belongs to the
+// page's text, which may run the other way.
+const contentLanguage = useDuxtContentLanguage();
 </script>
 
 <template>
-  <AccordionRoot type="multiple" class="my-6 rounded-lg border">
+  <AccordionRoot
+    :dir="contentLanguage.dir"
+    type="multiple"
+    class="my-6 rounded-lg border"
+  >
     <slot />
   </AccordionRoot>
 </template>

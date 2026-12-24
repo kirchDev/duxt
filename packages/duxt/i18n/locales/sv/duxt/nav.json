@@ -1,0 +1,19 @@
+{
+  "duxt": {
+    "nav": {
+      "open": "Öppna navigeringen",
+      "back": "Tillbaka",
+      "sections": "Avsnitt",
+      "previous": "Föregående",
+      "next": "Nästa",
+      "skip": "Hoppa till innehållet",
+      "main": "Huvudnavigering",
+      "docs": "Dokumentation",
+      "pagination": "Sidnavigering",
+      "breadcrumb": "Länkstig",
+      "menu": "Navigering",
+      "pages": "Sidor",
+      "overview": "Översikt"
+    }
+  }
+}

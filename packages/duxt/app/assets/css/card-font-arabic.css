@@ -1,0 +1,29 @@
+/*
+ * Arabic for the social cards, whose bundled font has Latin letters only.
+ *
+ * `build/og-image/card-fonts.ts` adds this file on a site that serves such a
+ * locale and puts the fonts where these URLs point. nuxt-og-image reads the
+ * faces from here; no page of the site uses the family, so no browser loads it.
+ */
+@font-face {
+  font-family: 'IBM Plex Sans Arabic';
+  font-style: normal;
+  font-weight: 400;
+  src: url('/_duxt/fonts/ibm-plex-sans-arabic-arabic-400-normal.woff')
+    format('woff');
+  unicode-range:
+    U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1,
+    U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF,
+    U+FE70-FE74, U+FE76-FEFC;
+}
+@font-face {
+  font-family: 'IBM Plex Sans Arabic';
+  font-style: normal;
+  font-weight: 700;
+  src: url('/_duxt/fonts/ibm-plex-sans-arabic-arabic-700-normal.woff')
+    format('woff');
+  unicode-range:
+    U+0600-06FF, U+0750-077F, U+0870-088E, U+0890-0891, U+0897-08E1,
+    U+08E3-08FF, U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF,
+    U+FE70-FE74, U+FE76-FEFC;
+}

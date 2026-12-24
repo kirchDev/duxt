@@ -51,6 +51,6 @@ const iconSize = computed(() => (props.size === 'sm' ? 'size-4' : 'size-5'));
 
   <template v-else>
     <Icon name="lucide:book-open-text" :class="[iconSize, 'text-primary']" />
-    <span>{{ duxt.title }}</span>
+    <span><DuxtBidi :text="duxt.title" /></span>
   </template>
 </template>

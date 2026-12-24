@@ -1,0 +1,15 @@
+{
+  "duxt": {
+    "code": {
+      "copy": "Kopiera kod",
+      "copyCommand": "Kopiera kommando",
+      "installWith": "Installera med",
+      "copied": "Kopierat",
+      "preview": "Förhandsvisning",
+      "source": "Kod",
+      "previewTabs": "Exempel och källkod",
+      "copiedToast": "Kopierat till urklipp",
+      "copyFailed": "Det gick inte att kopiera till urklipp."
+    }
+  }
+}

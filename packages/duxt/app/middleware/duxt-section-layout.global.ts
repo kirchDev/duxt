@@ -1,3 +1,4 @@
+import type { DuxtFallbackLocale } from '../utils/locale-script';
 import { sourcesForRoute } from '../../build/sources/sources-resolve';
 
 /** Choose the shell before rendering so navigating within it keeps its state. */
@@ -27,7 +28,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
     locales?: { value?: (string | { code: string })[] };
     locale?: { value?: string };
     defaultLocale?: string;
-    fallbackLocale?: { value?: string | string[] };
+    fallbackLocale?: { value?: DuxtFallbackLocale };
   };
   const codes = localeCodesOf(i18n?.locales?.value);
   const path = stripLocalePrefix(to.path, codes);

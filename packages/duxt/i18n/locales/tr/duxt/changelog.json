@@ -1,0 +1,18 @@
+{
+  "duxt": {
+    "changelog": {
+      "releases": "Sürümler",
+      "filter": "Değişiklik türüne göre filtrele",
+      "latest": "En yeni",
+      "changes": "Değişiklikler",
+      "contributors": "Katkıda bulunanlar",
+      "last": "Son sürüm",
+      "more": "ve {count} tane daha",
+      "none": "Kullanıcıların göreceği bir değişiklik yok",
+      "kind": "Değişiklik türü",
+      "reset": "Sıfırla",
+      "history": "Sürüm geçmişi",
+      "selected": "Seçilen değişiklik türleri"
+    }
+  }
+}

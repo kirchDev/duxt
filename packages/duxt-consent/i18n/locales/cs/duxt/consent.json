@@ -1,0 +1,35 @@
+{
+  "duxt": {
+    "consent": {
+      "banner": "S vaším souhlasem tento web používá volitelné služby pro tyto účely: {purposes}. Tyto služby mohou ukládat data ve vašem prohlížeči a získávat údaje o vaší návštěvě. Svou volbu můžete kdykoli změnit v části „{settings}“ dole na stránce.",
+      "dialog": "Zvolte, které služby se smějí načítat. Vaše volba se uchovává pouze v tomto prohlížeči.",
+      "acceptAll": "Přijmout vše",
+      "onlyNecessary": "Odmítnout vše",
+      "choose": "Nastavení",
+      "save": "Uložit výběr",
+      "close": "Zavřít",
+      "purpose": {
+        "analytics": "Statistiky",
+        "media": "Externí média"
+      },
+      "provider": "Poskytovatel",
+      "cookies": "Uloženo ve vašem prohlížeči",
+      "cookie": "cookie",
+      "storage": "úložiště prohlížeče",
+      "lifetime": {
+        "session": "do zavření prohlížeče",
+        "unlimited": "dokud je nesmažete",
+        "upTo": "až {duration}"
+      },
+      "youtube": "Přehrává na stránce videa z YouTube. YouTube získá vaši IP adresu a adresu tohoto webu, jakmile se video načte.",
+      "vimeo": "Přehrává na stránce videa z Vimeo. Vimeo získá vaši IP adresu a adresu tohoto webu, jakmile se video načte.",
+      "necessary": {
+        "title": "Nezbytně nutné",
+        "active": "Vždy aktivní",
+        "details": "Tento web si v tomto prohlížeči pamatuje vaši volbu souhlasu, barevný režim, jazyk, stav postranního panelu, karty ukázek kódu, nedávno navštívené stránky a přečtená oznámení. Volba souhlasu platí ve výchozím nastavení jeden rok. Některé předvolby používají vlastní soubory cookie webu, aby je bylo možné použít už při načítání stránky. Tyto údaje používá pouze tento web."
+      },
+      "retention": "{kind} ({duration})",
+      "noStorage": "Nic neuvedeno"
+    }
+  }
+}

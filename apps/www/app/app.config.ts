@@ -608,7 +608,7 @@ export default defineAppConfig({
           }
         },
         {
-          value: '7',
+          value: '40',
           icon: 'lucide:languages',
           label: {
             'en-GB': 'locales shipped',

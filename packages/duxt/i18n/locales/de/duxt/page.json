@@ -27,14 +27,6 @@
         "zoomNamed": "Bild vergrößern: {alt}",
         "zoomOut": "Verkleinern"
       },
-      "comparison": {
-        "label": "Vergleichstabelle",
-        "yes": "Ja",
-        "no": "Nein",
-        "partly": "Teilweise",
-        "unknown": "Unbekannt",
-        "explain": "„{answer}“ erklären"
-      },
       "tabs": "Varianten",
       "new": "Neu",
       "since": "Neu in {version}",
@@ -54,6 +46,7 @@
         "description": "Du liest sie auf {language}."
       },
       "anchor": "Link zu diesem Abschnitt",
+      "required": "erforderlich",
       "video": {
         "notice": "{provider} erhält Daten über dich, zum Beispiel deine IP-Adresse, sobald das Video lädt.",
         "load": "Dieses Video laden",

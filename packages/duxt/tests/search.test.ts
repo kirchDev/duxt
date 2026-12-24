@@ -202,6 +202,49 @@ it('labels hits with the source display name, its artefact and its version', asy
   expect(sources.map((entry) => entry?.artefact)).toContain('Releases');
 });
 
+it('looks a term up as written where the index cannot split words', async () => {
+  const manifest = duxtManifest([{ path: 'docs' }]);
+  vi.stubGlobal('useDuxtConfig', () => ({
+    title: 'Handbook',
+    resolvedSources: manifest
+  }));
+  vi.stubGlobal('ref', ref);
+  vi.stubGlobal('computed', computed);
+  vi.stubGlobal('useDuxtPath', () => path);
+  vi.stubGlobal('useDuxtCollection', () => ({ source: ref(manifest[0]) }));
+  vi.stubGlobal('useI18n', () => ({
+    locale: ref('ja-JP'),
+    fallbackLocale: ref('en-GB')
+  }));
+  const index = vi.fn(async () => [hit('/indexed')]);
+  const literal = vi.fn(async (term: string) =>
+    term === '図書館' ? [hit('/literal')] : []
+  );
+  vi.stubGlobal('useSearchCollection', () => ({
+    status: ref('idle'),
+    init: () => {},
+    search: index
+  }));
+  vi.stubGlobal('useFuzzySearch', () => ({ search: async () => [], literal }));
+  vi.stubGlobal('queryCollection', () => ({
+    select: () => ({ all: async () => [] })
+  }));
+  const search = useDuxtSearch();
+  const ids = async (term: string) => {
+    const found = await search.search(term);
+    expect(found.approximate).toBe(false);
+    return found.hits.map((entry) => entry.id);
+  };
+
+  expect(await ids('図書館')).toEqual(['/literal']);
+  expect(index).not.toHaveBeenCalled();
+  // Nothing contains it: the index may still know better.
+  expect(await ids('東京')).toEqual(['/indexed']);
+  literal.mockClear();
+  expect(await ids('library')).toEqual(['/indexed']);
+  expect(literal).not.toHaveBeenCalled();
+});
+
 /**
  * `search: false` has to survive BOTH passes.
  *
@@ -257,6 +300,84 @@ it('drops a page that opted out of search from both the exact and fuzzy passes',
   expect(approximate.approximate).toBe(true);
   expect(approximate.hits.map((entry) => entry.id)).toEqual(['/guide#intro']);
 });
+
+it.each([
+  ['zh-CN', 'zh-TW'],
+  ['zh-TW', 'zh-CN']
+])(
+  'gives a page only %s has as one link to a %s reader',
+  async (original, reader) => {
+    const manifest = duxtManifest(
+      [{ path: 'docs', locales: [original, 'en-GB'] }],
+      { defaultLocale: original }
+    );
+    const sections = [
+      { ...hit('/alone', 'Alone'), content: 'Urtext body' },
+      ...Array.from({ length: 30 }, (_, index) => ({
+        ...hit(`/alone#urtext-${index}`, 'Urtext heading'),
+        titles: ['Urtext parent'],
+        level: 2
+      })),
+      hit('/second#urtext', 'Urtext heading')
+    ];
+    let matches = true;
+    const answer = (collection: string, limit: number) =>
+      collection === 'docs' ? sections.slice(0, limit) : [];
+    vi.stubGlobal('computed', computed);
+    vi.stubGlobal('useDuxtConfig', () => ({ resolvedSources: manifest }));
+    vi.stubGlobal('useDuxtPath', () => path);
+    vi.stubGlobal('useDuxtCollection', () => ({ source: ref(manifest[0]) }));
+    const locale = ref(reader);
+    vi.stubGlobal('useI18n', () => ({
+      locale,
+      fallbackLocale: ref('en-GB')
+    }));
+    vi.stubGlobal('useSearchCollection', (collection: string) => ({
+      init: () => {},
+      search: async (_: string, { limit }: { limit: number }) =>
+        matches ? answer(collection, limit) : []
+    }));
+    vi.stubGlobal('useFuzzySearch', (collection: string) => ({
+      search: async (_: string, limit: number) => answer(collection, limit)
+    }));
+    vi.stubGlobal('queryCollection', (collection: string) => ({
+      select: () => ({
+        all: async () =>
+          collection === 'docs'
+            ? [
+                { path: '/alone', title: 'Alone' },
+                { path: '/second', title: 'Second' }
+              ]
+            : []
+      })
+    }));
+    const search = useDuxtSearch();
+    const link = (id: string, title: string) => ({
+      id,
+      title,
+      titles: [],
+      level: 1,
+      content: '',
+      source: undefined
+    });
+    const links = [link('/alone', 'Alone'), link('/second', 'Second')];
+
+    expect((await search.search('Urtext', 5)).hits).toEqual(links);
+    matches = false;
+    expect(await search.search('Urtxet', 5)).toEqual({
+      hits: links,
+      approximate: true
+    });
+
+    // Who reads the original's script gets what was found.
+    matches = true;
+    locale.value = original;
+    expect((await search.search('Urtext', 5)).hits[1]).toMatchObject({
+      id: '/alone#urtext-0',
+      title: 'Urtext heading'
+    });
+  }
+);
 
 // #198: on an edition page search keeps to that edition and counts the other
 // editions' hits as one line; widening the scope searches all of them.

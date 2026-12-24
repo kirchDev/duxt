@@ -1,0 +1,11 @@
+{
+  "duxt": {
+    "edition": {
+      "label": "Editie",
+      "fallback": "Hier geen tegenhanger: opent de dichtstbijzijnde pagina",
+      "fallbackSummary": "Deze pagina ontbreekt in {editions}. In plaats daarvan opent de dichtstbijzijnde pagina.",
+      "missing": "{page} bestaat niet in de editie {edition}. Dit is de dichtstbijzijnde pagina.",
+      "back": "Terug naar {page} in {edition}"
+    }
+  }
+}

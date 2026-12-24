@@ -166,7 +166,7 @@ async function close(key: string) {
           <p
             class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-1 text-sm text-pretty"
           >
-            <span>{{ entry.text }}</span>
+            <span><DuxtBidi :text="entry.text" /></span>
 
             <NuxtLink
               v-if="entry.link?.to"
@@ -175,7 +175,7 @@ async function close(key: string) {
               :rel="entry.link.external ? 'noopener' : undefined"
               class="font-medium underline underline-offset-4"
             >
-              {{ entry.link.label }}
+              <DuxtBidi :text="entry.link.label" />
             </NuxtLink>
           </p>
 

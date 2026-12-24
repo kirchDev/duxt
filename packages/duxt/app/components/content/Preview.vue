@@ -74,6 +74,10 @@ const tabs = computed(() => [
   { value: 'preview', label: t('duxt.code.preview'), icon: 'lucide:eye' },
   { value: 'code', label: codeMeta.value.label, icon: codeMeta.value.icon }
 ]);
+
+// Reka writes the interface's direction on this root. The block belongs to the
+// page's text, which may run the other way.
+const contentLanguage = useDuxtContentLanguage();
 </script>
 
 <template>
@@ -92,6 +96,7 @@ const tabs = computed(() => [
        tabs should change what is in the box, not what the box is made of. -->
   <TabsRoot
     v-else
+    :dir="contentLanguage.dir"
     v-model="active"
     class="my-6 overflow-hidden rounded-lg border bg-card [--duxt-surface:var(--card)]"
   >

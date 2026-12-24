@@ -161,7 +161,7 @@ export interface I18nData {
 /**
  * Message keys per locale, against the base language.
  *
- * Seven locales and one JSON file per namespace make drift a matter of time,
+ * Many locales and one JSON file per namespace make drift a matter of time,
  * and i18n answers a missing key by printing the key — so a gap shows up as a
  * label reading `duxt.nav.open` on a page nobody opened in that language.
  */
@@ -175,26 +175,36 @@ export function renderI18n({
   const base = files.find((file) => file.dir === 'en') ?? files[0]!;
   const baseKeys = new Set(base.keys);
 
+  // `pt-BR` beside `pt` holds only its overrides, so nothing is missing from it.
+  // `zh-CN` has no `zh` beside it and is a whole language.
+  const dirs = new Set(files.map((file) => file.dir));
+  const overridden = (dir: string) => {
+    const language = dir.split('-')[0]!;
+    return language !== dir && dirs.has(language) ? language : undefined;
+  };
+
   const compared = files.map((file) => {
     const keys = new Set(file.keys);
+    const overrides = overridden(file.dir);
 
     return {
       dir: file.dir,
       keys,
-      missing: [...baseKeys].filter((key) => !keys.has(key)),
+      overrides,
+      missing: overrides ? [] : [...baseKeys].filter((key) => !keys.has(key)),
       extra: [...keys].filter((key) => !baseKeys.has(key))
     };
   });
 
-  const rows = compared.map(({ dir, keys, missing, extra }) =>
-    // A locale file may deliberately hold only its overrides — pt-BR against
-    // pt-PT is the case in this repo — so "missing" is a fact, not a verdict.
+  const rows = compared.map(({ dir, keys, overrides, missing, extra }) =>
     row([
       code(dir) + (dir === base.dir ? ` ${tag('base')}` : ''),
       String(keys.size),
       missing.length
         ? `${tag(String(missing.length), 'warn')} ${dim(truncate(missing.join(', '), 120))}`
-        : tag('complete', 'ok'),
+        : overrides
+          ? dim(`overrides ${overrides}`)
+          : tag('complete', 'ok'),
       extra.length
         ? `${tag(String(extra.length), 'warn')} ${dim(truncate(extra.join(', '), 120))}`
         : dim('—')

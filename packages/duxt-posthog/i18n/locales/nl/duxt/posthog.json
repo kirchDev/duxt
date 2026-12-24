@@ -1,0 +1,14 @@
+{
+  "duxt": {
+    "posthog": {
+      "provider": {
+        "self": "De beheerder van deze site"
+      },
+      "description": {
+        "eu": "Telt paginaweergaven en hoe de documentatie wordt gebruikt, zoals zoekopdrachten en gekopieerde code, en herkent je bij je volgende bezoek. De gegevens worden in de EU opgeslagen.",
+        "us": "Telt paginaweergaven en hoe de documentatie wordt gebruikt, zoals zoekopdrachten en gekopieerde code, en herkent je bij je volgende bezoek. De gegevens worden in de VS opgeslagen.",
+        "self": "Telt paginaweergaven en hoe de documentatie wordt gebruikt, zoals zoekopdrachten en gekopieerde code, en herkent je bij je volgende bezoek. De gegevens blijven op de eigen server van deze site."
+      }
+    }
+  }
+}

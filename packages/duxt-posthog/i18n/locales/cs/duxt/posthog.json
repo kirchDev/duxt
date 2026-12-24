@@ -1,0 +1,14 @@
+{
+  "duxt": {
+    "posthog": {
+      "provider": {
+        "self": "Provozovatel tohoto webu"
+      },
+      "description": {
+        "eu": "Počítá zobrazení stránek a sleduje, jak se dokumentace používá, například vyhledávání a zkopírovaný kód, a při další návštěvě vás rozpozná. Data se ukládají v EU.",
+        "us": "Počítá zobrazení stránek a sleduje, jak se dokumentace používá, například vyhledávání a zkopírovaný kód, a při další návštěvě vás rozpozná. Data se ukládají v USA.",
+        "self": "Počítá zobrazení stránek a sleduje, jak se dokumentace používá, například vyhledávání a zkopírovaný kód, a při další návštěvě vás rozpozná. Data zůstávají na vlastním serveru tohoto webu."
+      }
+    }
+  }
+}

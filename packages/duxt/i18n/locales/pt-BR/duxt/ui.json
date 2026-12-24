@@ -1,0 +1,9 @@
+{
+  "duxt": {
+    "ui": {
+      "sidebar": {
+        "description": "Mostra a barra lateral em telas pequenas."
+      }
+    }
+  }
+}

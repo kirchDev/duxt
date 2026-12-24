@@ -29,7 +29,7 @@ const keyOf = (link: DuxtReadonlyLink) => link.to ?? asText(link.label) ?? '';
         <p
           class="mt-3 mb-1 px-2 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase"
         >
-          {{ link.label }}
+          <DuxtBidi :text="link.label" />
         </p>
         <DuxtSheetLinks
           :links="menuEntries(link)"
@@ -50,7 +50,7 @@ const keyOf = (link: DuxtReadonlyLink) => link.to ?? asText(link.label) ?? '';
         @click="emit('drill', link, $event)"
       >
         <Icon v-if="link.icon" :name="link.icon" class="size-4" />
-        <span class="truncate">{{ link.label }}</span>
+        <span class="truncate"><DuxtBidi :text="link.label" /></span>
         <Icon
           name="lucide:chevron-right"
           class="ms-auto size-3.5 rtl:rotate-180"

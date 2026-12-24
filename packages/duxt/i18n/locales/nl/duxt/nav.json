@@ -1,0 +1,19 @@
+{
+  "duxt": {
+    "nav": {
+      "open": "Navigatie openen",
+      "back": "Terug",
+      "sections": "Secties",
+      "previous": "Vorige",
+      "next": "Volgende",
+      "skip": "Naar de inhoud",
+      "main": "Hoofdnavigatie",
+      "docs": "Documentatie",
+      "pagination": "Paginanavigatie",
+      "breadcrumb": "Kruimelpad",
+      "menu": "Navigatie",
+      "pages": "Pagina’s",
+      "overview": "Overzicht"
+    }
+  }
+}

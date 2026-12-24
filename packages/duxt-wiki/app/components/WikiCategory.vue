@@ -24,14 +24,13 @@ const link = useDuxtLink();
 <template>
   <WikiArticle v-bind="props"
     ><section data-wiki-category class="mt-6 border-t pt-5">
-      <h2>{{ page.title }}</h2>
+      <h2><WikiText :text="page.title" /></h2>
       <ul class="mt-3 grid gap-2 sm:grid-cols-2">
         <li v-for="member in category.members" :key="member.path">
-          <NuxtLink :to="link(member.path)" class="wrap-anywhere">{{
-            member.title
-          }}</NuxtLink>
+          <NuxtLink :to="link(member.path)" class="wrap-anywhere"
+            ><WikiText :text="member.title"
+          /></NuxtLink>
         </li>
-      </ul>
-    </section></WikiArticle
-  >
+      </ul></section
+  ></WikiArticle>
 </template>

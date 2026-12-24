@@ -1,0 +1,8 @@
+{
+  "duxt": {
+    "consent": {
+      "youtube": "Reproduce videos de YouTube en la página. YouTube recibe tu dirección IP y la dirección de este sitio en cuanto se carga un video.",
+      "vimeo": "Reproduce videos de Vimeo en la página. Vimeo recibe tu dirección IP y la dirección de este sitio en cuanto se carga un video."
+    }
+  }
+}

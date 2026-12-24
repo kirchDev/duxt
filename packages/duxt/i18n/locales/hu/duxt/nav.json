@@ -1,0 +1,19 @@
+{
+  "duxt": {
+    "nav": {
+      "open": "Navigáció megnyitása",
+      "back": "Vissza",
+      "sections": "Szakaszok",
+      "previous": "Előző",
+      "next": "Következő",
+      "skip": "Ugrás a tartalomhoz",
+      "main": "Fő navigáció",
+      "docs": "Dokumentáció",
+      "pagination": "Oldalnavigáció",
+      "breadcrumb": "Morzsamenü",
+      "menu": "Navigáció",
+      "pages": "Oldalak",
+      "overview": "Áttekintés"
+    }
+  }
+}

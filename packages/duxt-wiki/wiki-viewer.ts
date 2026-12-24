@@ -1,4 +1,5 @@
 import { sourcesForRoute } from '@kirchdev/duxt/sources-resolve';
+import { otherChineseScript } from './chinese-script';
 import { wikiName, type WikiPage } from './metadata';
 import { wikiLinkScope, type WikiLinkContext } from './wikilink-resolution';
 import { collectionWantedRoute } from './wanted-routes';
@@ -25,6 +26,26 @@ export function wikiOriginCollections(context: WikiLinkContext): string[] {
   ];
 }
 
+/**
+ * The wanted pages a reader is offered by name.
+ *
+ * Nobody wrote such a page, so its name is only the text of whoever links it.
+ * Where those are all originals in the other Chinese script, the name is theirs
+ * alone. The link on such an original still finds its entry.
+ */
+export function listedWantedPages<
+  T extends { linkers: Pick<WikiPage, 'collection'>[] }
+>(wanted: readonly T[], context: WikiLinkContext): T[] {
+  const foreign = new Set(
+    context.sources
+      .filter((source) => otherChineseScript(source.locale, context.locale))
+      .map((source) => source.collection)
+  );
+  return wanted.filter((entry) =>
+    entry.linkers.some((page) => !foreign.has(page.collection))
+  );
+}
+
 function visible(pages: WikiPage[], collections: string[]): WikiPage[] {
   const rows = new Map<string, WikiPage>();
   for (const collection of collections)
@@ -38,9 +59,19 @@ export function wikiViewerMaintenance(
   pages: WikiPage[],
   context: WikiLinkContext
 ) {
+  // The versions the reader gets, not the ones the page on screen links to: it
+  // can be an original in a language every other page has been translated from.
   const own = visible(
     pages,
-    wikiLinkScope('', context).chain.map((source) => source.collection)
+    [
+      ...sourcesForRoute(
+        context.source.prefix || '/',
+        context.locale ?? context.source.locale,
+        context.sources,
+        context.fallbackLocale
+      ),
+      context.source
+    ].map((source) => source.collection)
   );
   const keys = new Set(own.map(wikiPageKey));
   const foreign = visible(pages, wikiOriginCollections(context))

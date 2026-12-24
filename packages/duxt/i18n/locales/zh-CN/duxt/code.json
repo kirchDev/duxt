@@ -1,0 +1,15 @@
+{
+  "duxt": {
+    "code": {
+      "copy": "复制代码",
+      "copyCommand": "复制命令",
+      "installWith": "安装方式",
+      "copied": "已复制",
+      "preview": "预览",
+      "source": "代码",
+      "previewTabs": "示例与源代码",
+      "copiedToast": "已复制到剪贴板",
+      "copyFailed": "无法复制到剪贴板。"
+    }
+  }
+}

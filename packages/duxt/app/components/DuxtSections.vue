@@ -71,8 +71,8 @@ function chip(section: DuxtReadonlySection) {
             <span
               class="inline-flex flex-col after:invisible after:h-0 after:overflow-hidden after:font-medium after:content-[attr(data-label)]"
               :data-label="section.label"
-              >{{ section.label }}</span
-            >
+              ><DuxtBidi :text="section.label"
+            /></span>
             <Icon name="lucide:chevron-down" class="size-3.5 opacity-60" />
           </button>
         </DuxtNavigationMenu>
@@ -94,8 +94,8 @@ function chip(section: DuxtReadonlySection) {
           <span
             class="inline-flex flex-col after:invisible after:h-0 after:overflow-hidden after:font-medium after:content-[attr(data-label)]"
             :data-label="section.label"
-            >{{ section.label }}</span
-          >
+            ><DuxtBidi :text="section.label"
+          /></span>
         </NuxtLink>
       </template>
     </nav>

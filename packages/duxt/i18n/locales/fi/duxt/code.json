@@ -1,0 +1,15 @@
+{
+  "duxt": {
+    "code": {
+      "copy": "Kopioi koodi",
+      "copyCommand": "Kopioi komento",
+      "installWith": "Asenna työkalulla",
+      "copied": "Kopioitu",
+      "preview": "Esikatselu",
+      "source": "Koodi",
+      "previewTabs": "Esimerkki ja lähdekoodi",
+      "copiedToast": "Kopioitu leikepöydälle",
+      "copyFailed": "Leikepöydälle kopiointi epäonnistui."
+    }
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "duxt": {
+    "consent": {
+      "banner": "Onayınızla bu site şu amaçlar için isteğe bağlı hizmetler kullanır: {purposes}. Bu hizmetler tarayıcınızda veri saklayabilir ve ziyaretiniz hakkında veri alabilir. Seçiminizi istediğiniz zaman sayfanın altındaki “{settings}” bölümünden değiştirebilirsiniz.",
+      "dialog": "Hangi hizmetlerin yüklenebileceğini seçin. Seçiminiz yalnızca bu tarayıcıda saklanır.",
+      "acceptAll": "Tümünü kabul et",
+      "onlyNecessary": "Tümünü reddet",
+      "choose": "Ayarlar",
+      "save": "Seçimi kaydet",
+      "close": "Kapat",
+      "purpose": {
+        "analytics": "İstatistikler",
+        "media": "Harici medya"
+      },
+      "provider": "Sağlayıcı",
+      "cookies": "Tarayıcınızda saklanır",
+      "cookie": "çerez",
+      "storage": "tarayıcı depolaması",
+      "lifetime": {
+        "session": "tarayıcıyı kapatana kadar",
+        "unlimited": "siz silene kadar",
+        "upTo": "en fazla {duration}"
+      },
+      "youtube": "Sayfada YouTube videoları oynatır. Bir video yüklenir yüklenmez YouTube, IP adresinizi ve bu sitenin adresini alır.",
+      "vimeo": "Sayfada Vimeo videoları oynatır. Bir video yüklenir yüklenmez Vimeo, IP adresinizi ve bu sitenin adresini alır.",
+      "necessary": {
+        "title": "Kesinlikle gerekli",
+        "active": "Her zaman etkin",
+        "details": "Bu site; onay seçiminizi, renk modunu, dili, kenar çubuğunun durumunu, kod örneği sekmelerini, son ziyaret edilen sayfaları ve okunan duyuruları bu tarayıcıda hatırlar. Onay seçiminiz varsayılan olarak bir yıl geçerlidir. Bazı tercihler, sitenin bunları sayfa yüklenirken uygulayabilmesi için birinci taraf çerezleri kullanır. Bu veriler yalnızca bu site tarafından kullanılır."
+      },
+      "retention": "{kind} ({duration})",
+      "noStorage": "Bildirilmedi"
+    }
+  }
+}

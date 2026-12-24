@@ -498,7 +498,11 @@ const RENDERER_PACKAGES = [
   'satori',
   '@resvg/resvg-js',
   'sharp',
-  '@takumi-rs/core'
+  '@takumi-rs/core',
+  // The layer's own card fonts (`card-fonts.ts`): another version of one draws
+  // other pictures.
+  '@fontsource/ibm-plex-sans-arabic',
+  '@fontsource/noto-sans-hebrew'
 ];
 
 /**

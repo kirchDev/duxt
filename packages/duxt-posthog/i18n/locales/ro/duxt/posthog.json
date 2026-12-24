@@ -1,0 +1,14 @@
+{
+  "duxt": {
+    "posthog": {
+      "provider": {
+        "self": "Operatorul acestui site"
+      },
+      "description": {
+        "eu": "Numără afișările paginilor și modul în care este folosită documentația, de exemplu căutările și codul copiat, și te recunoaște la următoarea vizită. Datele sunt stocate în UE.",
+        "us": "Numără afișările paginilor și modul în care este folosită documentația, de exemplu căutările și codul copiat, și te recunoaște la următoarea vizită. Datele sunt stocate în SUA.",
+        "self": "Numără afișările paginilor și modul în care este folosită documentația, de exemplu căutările și codul copiat, și te recunoaște la următoarea vizită. Datele rămân pe serverul propriu al acestui site."
+      }
+    }
+  }
+}

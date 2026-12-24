@@ -1,0 +1,21 @@
+{
+  "duxt": {
+    "wiki": {
+      "categories": "Categorii",
+      "backlinks": "Linkuri către această pagină",
+      "backlinksMore": "încă {count}",
+      "back": "Înapoi la wiki",
+      "wantedTitle": "Pagini dorite",
+      "wantedIntro": "Pagini către care există linkuri, dar care nu există încă.",
+      "missing": "Această pagină nu există încă.",
+      "exists": "Această pagină există acum.",
+      "open": "Deschide pagina",
+      "create": "Creează această pagină pe {forge}",
+      "linkingHere": "Pagini care trimit aici",
+      "allWanted": "Toate paginile dorite",
+      "noWanted": "Nu lipsește nicio pagină.",
+      "linkers": "Linkuri primite: {count}",
+      "noMatches": "Nicio pagină corespunzătoare."
+    }
+  }
+}

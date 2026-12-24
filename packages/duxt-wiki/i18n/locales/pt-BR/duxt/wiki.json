@@ -1,0 +1,12 @@
+{
+  "duxt": {
+    "wiki": {
+      "backlinks": "Links para esta página",
+      "wantedTitle": "Páginas solicitadas",
+      "wantedIntro": "Páginas que recebem links, mas ainda não existem.",
+      "linkingHere": "Páginas que apontam para aqui",
+      "allWanted": "Todas as páginas solicitadas",
+      "linkers": "Com link de {count}"
+    }
+  }
+}

@@ -74,12 +74,12 @@ on(['previous', 'next'], (action) => {
         <kbd
           v-if="previousHint"
           aria-hidden="true"
-          class="ms-auto rounded border bg-muted px-1.5 font-mono text-[10px]"
+          class="ltr:ml-auto rtl:mr-auto rounded border bg-muted px-1.5 font-mono text-[10px]"
         >
           {{ previousHint }}
         </kbd>
       </span>
-      <span class="font-medium">{{ previous.title }}</span>
+      <span class="font-medium"><DuxtBidi :text="previous.title" /></span>
     </NuxtLink>
     <span v-else class="hidden sm:block" />
 
@@ -94,14 +94,14 @@ on(['previous', 'next'], (action) => {
         <kbd
           v-if="nextHint"
           aria-hidden="true"
-          class="me-auto rounded border bg-muted px-1.5 font-mono text-[10px]"
+          class="ltr:mr-auto rtl:ml-auto rounded border bg-muted px-1.5 font-mono text-[10px]"
         >
           {{ nextHint }}
         </kbd>
         {{ $t('duxt.nav.next') }}
         <Icon name="lucide:arrow-right" class="size-3.5 rtl:-scale-x-100" />
       </span>
-      <span class="font-medium">{{ next.title }}</span>
+      <span class="font-medium"><DuxtBidi :text="next.title" /></span>
     </NuxtLink>
   </nav>
 </template>

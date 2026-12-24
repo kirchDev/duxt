@@ -1,0 +1,35 @@
+{
+  "duxt": {
+    "consent": {
+      "banner": "Khi được bạn đồng ý, trang web này sử dụng các dịch vụ tùy chọn cho: {purposes}. Các dịch vụ này có thể lưu dữ liệu trong trình duyệt của bạn và nhận dữ liệu về lượt truy cập của bạn. Bạn có thể thay đổi lựa chọn bất cứ lúc nào trong mục “{settings}” ở cuối trang.",
+      "dialog": "Chọn những dịch vụ được phép tải. Lựa chọn của bạn chỉ được lưu trong trình duyệt này.",
+      "acceptAll": "Chấp nhận tất cả",
+      "onlyNecessary": "Từ chối tất cả",
+      "choose": "Cài đặt",
+      "save": "Lưu lựa chọn",
+      "close": "Đóng",
+      "purpose": {
+        "analytics": "Thống kê",
+        "media": "Nội dung đa phương tiện bên ngoài"
+      },
+      "provider": "Nhà cung cấp",
+      "cookies": "Được lưu trong trình duyệt của bạn",
+      "cookie": "cookie",
+      "storage": "bộ nhớ trình duyệt",
+      "lifetime": {
+        "session": "cho đến khi bạn đóng trình duyệt",
+        "unlimited": "cho đến khi bạn xóa",
+        "upTo": "tối đa {duration}"
+      },
+      "youtube": "Phát video YouTube trên trang. YouTube nhận được địa chỉ IP của bạn và địa chỉ của trang web này ngay khi video được tải.",
+      "vimeo": "Phát video Vimeo trên trang. Vimeo nhận được địa chỉ IP của bạn và địa chỉ của trang web này ngay khi video được tải.",
+      "necessary": {
+        "title": "Hoàn toàn cần thiết",
+        "active": "Luôn bật",
+        "details": "Trang web này ghi nhớ trong trình duyệt này lựa chọn đồng ý, chế độ màu, ngôn ngữ, trạng thái thanh bên, thẻ ví dụ mã, các trang đã xem gần đây và các thông báo đã đọc. Theo mặc định, lựa chọn đồng ý của bạn có hiệu lực trong một năm. Một số tùy chọn sử dụng cookie của bên thứ nhất để trang web có thể áp dụng chúng khi tải trang. Chỉ trang web này sử dụng dữ liệu đó."
+      },
+      "retention": "{kind} ({duration})",
+      "noStorage": "Không khai báo"
+    }
+  }
+}

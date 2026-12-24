@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { GalleryEntry } from '../types/gallery';
 import {
+  galleryKindLabel,
   galleryLabel,
   galleryMessages,
   galleryPackageLabel,
@@ -15,9 +16,12 @@ const props = withDefaults(
   { heading: 'h2' }
 );
 
-const { locale } = useI18n();
+const i18n = useI18n();
+const { locale } = i18n;
 const config = useAppConfig().gallery;
-const text = computed(() => galleryMessages(locale.value, config.messages));
+const text = computed(() =>
+  galleryMessages(i18n, locale.value, config.messages)
+);
 const facets = {
   kind: true,
   category: true,
@@ -61,7 +65,7 @@ const category = computed(() =>
           :is="heading"
           class="wrap-anywhere text-base font-semibold group-hover:text-primary"
         >
-          {{ entry.name }}
+          <GalleryText :text="entry.name" />
         </component>
         <span
           v-if="facets.official"
@@ -80,7 +84,7 @@ const category = computed(() =>
         </span>
       </div>
       <p class="line-clamp-2 text-sm text-muted-foreground">
-        {{ entry.description }}
+        <GalleryText :text="entry.description" />
       </p>
       <div class="mt-auto flex flex-wrap gap-1.5 text-xs">
         <span
@@ -88,7 +92,7 @@ const category = computed(() =>
           class="inline-flex items-center gap-1 rounded-md border border-border px-1.5 py-0.5"
         >
           <Icon :name="kind?.icon ?? 'lucide:box'" class="size-3" />
-          {{ galleryLabel(kind?.label, locale, entry.kind) }}
+          {{ galleryKindLabel(i18n, kind, locale, entry.kind) }}
         </span>
         <span
           v-if="entry.category && facets.category"
@@ -99,14 +103,17 @@ const category = computed(() =>
           v-for="name in facets.packages ? entry.packages : []"
           :key="name"
           class="rounded-md bg-muted px-1.5 py-0.5"
-          >{{ galleryPackageLabel(name, config.packageLabelPrefix) }}</span
-        >
+          ><GalleryText
+            :text="galleryPackageLabel(name, config.packageLabelPrefix)"
+        /></span>
       </div>
       <span
         v-if="entry.website"
         class="break-all text-xs text-muted-foreground"
       >
-        <DuxtLinkLabel :label="entry.website.slice(8)" external />
+        <bdi dir="ltr"
+          ><DuxtLinkLabel :label="entry.website.slice(8)" external
+        /></bdi>
       </span>
     </div>
   </component>

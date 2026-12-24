@@ -1,0 +1,12 @@
+{
+  "duxt": {
+    "shortcuts": {
+      "title": "Kortkommandon",
+      "open": "Visa kortkommandon",
+      "search": "Sök i dokumentationen",
+      "help": "Visa den här listan",
+      "previous": "Föregående sida",
+      "next": "Nästa sida"
+    }
+  }
+}

@@ -76,6 +76,40 @@ it('selects the page resolver language chain for every chosen edition', () => {
   ).toEqual(['de', 'fr', 'en']);
 });
 
+it.each([
+  ['zh-TW', 'zh'],
+  ['zh-TW', 'zh-CN'],
+  ['zh-CN', 'zh-TW']
+])('searches no %2$s translation for a %1$s reader', (reader, other) => {
+  const searched = (locales: string[], fallback: string[]) =>
+    searchSources(
+      duxtManifest([{ path: 'docs', locales }], { defaultLocale: locales[0] }),
+      undefined,
+      reader,
+      fallback
+    ).map(({ locale }) => locale);
+
+  expect(searched(['en-GB', other, reader], [other, 'en-GB'])).toEqual([
+    reader,
+    'en-GB'
+  ]);
+  // The original is reachable as a page, so it is found as one, last, and
+  // marked as something to link and not to quote.
+  expect(
+    searchSources(
+      duxtManifest([{ path: 'docs', locales: [other, 'en-GB'] }], {
+        defaultLocale: other
+      }),
+      undefined,
+      reader
+    ).map(({ linkOnly }) => linkOnly)
+  ).toEqual([undefined, true]);
+  expect(searched([other, 'en-GB'], [other, 'en-GB'])).toEqual([
+    'en-GB',
+    other
+  ]);
+});
+
 it('includes the real www reference fixtures and release sources from getting-started', () => {
   const config = wwwSearchConfig();
   const sources = config.manifest;

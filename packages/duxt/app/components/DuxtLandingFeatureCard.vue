@@ -29,8 +29,7 @@ const linkComponent = resolveComponent('NuxtLink');
         <!-- Reserve the arrow's width so it can follow the last word
              without wrapping onto a line of its own. -->
         <span class="pe-5">
-          {{ feature.title
-          }}<Icon
+          <DuxtBidi :text="feature.title" /><Icon
             v-if="feature.to"
             name="lucide:arrow-right"
             class="-me-5 ms-1 inline-block size-4 align-[-0.125em] opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 motion-safe:transition-opacity rtl:-scale-x-100"
@@ -41,7 +40,7 @@ const linkComponent = resolveComponent('NuxtLink');
       <UiCardDescription
         class="min-h-[3lh] px-6 text-pretty leading-relaxed max-[28rem]:min-h-[4lh]"
       >
-        {{ feature.description }}
+        <DuxtBidi :text="feature.description" />
       </UiCardDescription>
     </UiCard>
   </component>
@@ -71,7 +70,7 @@ const linkComponent = resolveComponent('NuxtLink');
         </span>
 
         <UiCardTitle class="flex items-center gap-1.5 text-base">
-          {{ feature.title }}
+          <DuxtBidi :text="feature.title" />
           <Icon
             v-if="feature.to"
             :name="
@@ -82,7 +81,7 @@ const linkComponent = resolveComponent('NuxtLink');
         </UiCardTitle>
 
         <UiCardDescription class="text-pretty">
-          {{ feature.description }}
+          <DuxtBidi :text="feature.description" />
         </UiCardDescription>
       </UiCardHeader>
     </UiCard>

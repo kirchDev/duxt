@@ -22,13 +22,15 @@ defineProps<{
 }>();
 
 const localeLink = useDuxtLink();
+
+const { content, layout } = useOpenApiDirection();
 </script>
 
 <template>
-  <div>
+  <div v-bind="layout">
     <!-- Outside `not-typeset`: the tag's own description is Markdown and wants
          the typeset preset; the list below emphatically does not. -->
-    <slot />
+    <div v-bind="content"><slot /></div>
 
     <ul v-if="operations?.length" class="not-typeset mt-6 -mx-3">
       <li
@@ -48,7 +50,7 @@ const localeLink = useDuxtLink();
             v-if="entry.summary"
             class="w-full text-sm text-muted-foreground sm:ms-auto sm:w-auto sm:text-end"
           >
-            {{ entry.summary }}
+            <DuxtOpenApiText :text="entry.summary" />
           </span>
 
           <UiBadge v-if="entry.deprecated" variant="destructive">
@@ -65,7 +67,9 @@ const localeLink = useDuxtLink();
         target="_blank"
         class="text-primary underline underline-offset-4"
       >
-        {{ externalDocs.description ?? $t('duxt.openapi.moreInfo') }}
+        <DuxtOpenApiText
+          :text="externalDocs.description ?? $t('duxt.openapi.moreInfo')"
+        />
       </a>
     </p>
   </div>

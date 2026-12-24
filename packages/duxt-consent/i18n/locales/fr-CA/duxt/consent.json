@@ -1,0 +1,10 @@
+{
+  "duxt": {
+    "consent": {
+      "cookie": "témoin",
+      "necessary": {
+        "details": "Ce site mémorise dans ce navigateur votre choix de consentement, le mode de couleur, la langue, l’état de la barre latérale, les onglets des exemples de code, les pages récemment visitées et les annonces lues. Par défaut, votre choix de consentement est valable un an. Certaines préférences utilisent des témoins internes pour que le site puisse les appliquer au chargement de la page. Seul ce site utilise ces données."
+      }
+    }
+  }
+}

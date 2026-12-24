@@ -100,6 +100,9 @@ export function createDuxtConfigCache(): DuxtConfigCache {
       const { resolvedSources: _resolvedSources, ...rest } =
         withGeneratedSections(merged, path) as unknown as Plain;
       const texts = resolveDuxtTexts(rest, locale, lookup) as Plain;
+      // The one text everything writes into a sentence of its own: a page title,
+      // a feed, a card.
+      if ('title' in texts) texts.title ??= '';
 
       let previous = stable.get(locale);
       if (!previous) stable.set(locale, (previous = new Map()));

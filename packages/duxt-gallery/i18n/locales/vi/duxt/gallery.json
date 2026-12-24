@@ -1,0 +1,32 @@
+{
+  "duxt": {
+    "gallery": {
+      "title": "Trưng bày",
+      "hero": "mục",
+      "singularHero": "mục",
+      "fewHero": "mục",
+      "heroForms": "mục / mục / mục",
+      "search": "Tìm mục",
+      "sort": "Sắp xếp các mục",
+      "ascending": "Tăng dần",
+      "descending": "Giảm dần",
+      "official": "Chính thức",
+      "community": "Cộng đồng",
+      "filters": "Lọc các mục",
+      "multi": "Giữ Ctrl hoặc ⌘ để chọn nhiều bộ lọc.",
+      "clear": "Xóa tất cả",
+      "empty": "Không có mục nào khớp với các bộ lọc này.",
+      "noEntries": "Chưa có mục nào.",
+      "submit": "Gửi một mục",
+      "ask": "Còn thiếu mục nào không?",
+      "bandHint": "Đề xuất một mục cho danh mục.",
+      "bandAction": "Gửi một mục",
+      "none": "Không tìm thấy mục nào",
+      "guide": "Đề xuất một mục cho danh mục.",
+      "add": "Gửi một mục",
+      "sortAdded": "Ngày thêm",
+      "sortName": "Tên",
+      "website": "Trang web"
+    }
+  }
+}

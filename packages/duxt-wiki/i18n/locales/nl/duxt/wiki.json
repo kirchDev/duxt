@@ -1,0 +1,21 @@
+{
+  "duxt": {
+    "wiki": {
+      "categories": "Categorieën",
+      "backlinks": "Links naar deze pagina",
+      "backlinksMore": "nog {count}",
+      "back": "Terug naar de wiki",
+      "wantedTitle": "Gevraagde pagina’s",
+      "wantedIntro": "Pagina’s waarnaar wordt gelinkt, maar die nog niet bestaan.",
+      "missing": "Deze pagina bestaat nog niet.",
+      "exists": "Deze pagina bestaat nu.",
+      "open": "Pagina openen",
+      "create": "Deze pagina maken op {forge}",
+      "linkingHere": "Pagina’s die hierheen linken",
+      "allWanted": "Alle gevraagde pagina’s",
+      "noWanted": "Er ontbreekt geen enkele pagina.",
+      "linkers": "Gelinkt vanaf {count}",
+      "noMatches": "Geen overeenkomende pagina’s."
+    }
+  }
+}

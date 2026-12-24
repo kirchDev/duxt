@@ -1,0 +1,11 @@
+{
+  "duxt": {
+    "edition": {
+      "label": "Baskı",
+      "fallback": "Burada karşılığı yok; en yakın sayfayı açar",
+      "fallbackSummary": "Bu sayfa şuralarda yok: {editions}. Onun yerine en yakın sayfa açılır.",
+      "missing": "{page} sayfası {edition} baskısında yok. Bu, en yakın sayfadır.",
+      "back": "Geri dön: {page} ({edition})"
+    }
+  }
+}

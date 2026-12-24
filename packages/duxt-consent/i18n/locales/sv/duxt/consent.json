@@ -1,0 +1,35 @@
+{
+  "duxt": {
+    "consent": {
+      "banner": "Med ditt samtycke använder den här webbplatsen valfria tjänster för: {purposes}. Tjänsterna kan spara data i din webbläsare och ta emot uppgifter om ditt besök. Du kan när som helst ändra ditt val under ”{settings}” längst ned på sidan.",
+      "dialog": "Välj vilka tjänster som får laddas. Ditt val sparas bara i den här webbläsaren.",
+      "acceptAll": "Godkänn alla",
+      "onlyNecessary": "Avvisa alla",
+      "choose": "Inställningar",
+      "save": "Spara valet",
+      "close": "Stäng",
+      "purpose": {
+        "analytics": "Statistik",
+        "media": "Externa medier"
+      },
+      "provider": "Leverantör",
+      "cookies": "Sparas i din webbläsare",
+      "cookie": "kaka",
+      "storage": "webbläsarens lagring",
+      "lifetime": {
+        "session": "tills du stänger webbläsaren",
+        "unlimited": "tills du tar bort det",
+        "upTo": "upp till {duration}"
+      },
+      "youtube": "Spelar upp YouTube-videor på sidan. YouTube får din IP-adress och adressen till den här webbplatsen så snart en video laddas.",
+      "vimeo": "Spelar upp Vimeo-videor på sidan. Vimeo får din IP-adress och adressen till den här webbplatsen så snart en video laddas.",
+      "necessary": {
+        "title": "Absolut nödvändiga",
+        "active": "Alltid aktiva",
+        "details": "Den här webbplatsen kommer ihåg ditt samtyckesval, färgläge, språk, sidofältets läge, flikar i kodexempel, nyligen besökta sidor och lästa meddelanden i den här webbläsaren. Ditt samtyckesval gäller i ett år som standard. Vissa inställningar använder förstapartskakor så att webbplatsen kan tillämpa dem när en sida laddas. Uppgifterna används bara av den här webbplatsen."
+      },
+      "retention": "{kind} ({duration})",
+      "noStorage": "Inget angivet"
+    }
+  }
+}

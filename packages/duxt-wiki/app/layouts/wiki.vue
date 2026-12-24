@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { generatedWikiCategories } from '../../queries';
-import { wikiMessages } from '../utils/wiki-messages';
 
 const appConfig = useAppConfig();
-const { t } = useI18n({ useScope: 'local', messages: wikiMessages });
+const { t } = useI18n();
 const navigation = useDuxtNavigation();
 const { pages, ready, source } = useWikiPages();
 await Promise.all([navigation, ready]);
@@ -21,7 +20,10 @@ const items = computed(() => {
 
   const group = authored.value.find((item) => item.path === path);
   if (!group)
-    return [...authored.value, { path, title: t('categories'), children }];
+    return [
+      ...authored.value,
+      { path, title: t('duxt.wiki.categories'), children }
+    ];
 
   return authored.value.map((item) =>
     item === group

@@ -15,6 +15,9 @@ const config: Configuration = {
         !/(?:^|\/)(README|AGENTS|CHANGELOG)\.md$/.test(f) &&
         !/(?:^|\/)docs\//.test(f) &&
         !/(?:^|\/)skills\/duxt\//.test(f) &&
+        !/(?:^|\/)fixtures\/(?:interface-locales|chinese-original|chinese-translated)\/content\//.test(
+          f
+        ) &&
         !f.endsWith('fixtures/build-extension/page-types/terminal.md')
     );
     return files.length > 0 ? `pnpm exec oxfmt ${files.join(' ')}` : [];

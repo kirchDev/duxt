@@ -1,0 +1,14 @@
+{
+  "duxt": {
+    "posthog": {
+      "provider": {
+        "self": "A webhely üzemeltetője"
+      },
+      "description": {
+        "eu": "Számolja az oldalmegtekintéseket és a dokumentáció használatát, például a kereséseket és a másolt kódokat, és a következő látogatásodkor felismer. Az adatokat az EU-ban tároljuk.",
+        "us": "Számolja az oldalmegtekintéseket és a dokumentáció használatát, például a kereséseket és a másolt kódokat, és a következő látogatásodkor felismer. Az adatokat az USA-ban tároljuk.",
+        "self": "Számolja az oldalmegtekintéseket és a dokumentáció használatát, például a kereséseket és a másolt kódokat, és a következő látogatásodkor felismer. Az adatok a webhely saját kiszolgálóján maradnak."
+      }
+    }
+  }
+}

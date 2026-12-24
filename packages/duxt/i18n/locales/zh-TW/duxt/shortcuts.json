@@ -1,0 +1,12 @@
+{
+  "duxt": {
+    "shortcuts": {
+      "title": "鍵盤快速鍵",
+      "open": "顯示鍵盤快速鍵",
+      "search": "搜尋文件",
+      "help": "顯示此清單",
+      "previous": "上一頁",
+      "next": "下一頁"
+    }
+  }
+}

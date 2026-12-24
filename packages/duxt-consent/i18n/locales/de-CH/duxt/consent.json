@@ -1,0 +1,14 @@
+{
+  "duxt": {
+    "consent": {
+      "banner": "Mit deiner Zustimmung nutzt diese Seite optionale Dienste für folgende Zwecke: {purposes}. Dabei können Daten in deinem Browser gespeichert und Daten über deinen Besuch übertragen werden. Du kannst deine Auswahl jederzeit unter «{settings}» am Ende der Seite ändern.",
+      "close": "Schliessen",
+      "lifetime": {
+        "session": "bis du den Browser schliesst"
+      },
+      "necessary": {
+        "details": "Diese Seite merkt sich deine Einwilligung, den Farbmodus, die Sprache, den Zustand der Seitenleiste, die ausgewählten Tabs in Codebeispielen, zuletzt besuchte Seiten und gelesene Ankündigungen in diesem Browser. Deine Einwilligung gilt standardmässig ein Jahr. Einige Einstellungen werden in Erstanbieter-Cookies gespeichert, damit die Seite sie schon beim Laden anwenden kann. Nur diese Seite verwendet die Daten."
+      }
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "duxt": {
+    "version": {
+      "old": "Stai leggendo la documentazione di una vecchia versione. Valuta di aggiornare il tuo progetto a {preferred}.",
+      "upcoming": "Stai leggendo la documentazione di una versione futura. La documentazione e le funzionalità possono ancora cambiare.",
+      "deprecated": "Stai leggendo la documentazione di {version}, che è deprecata e non viene più aggiornata. Valuta di aggiornare a {preferred}.",
+      "eol": "Stai leggendo la documentazione di {version}, che ha raggiunto la fine del ciclo di vita e non riceve più modifiche.",
+      "goToCurrent": "Vai a {preferred}",
+      "status": {
+        "upcoming": "futura",
+        "current": "attuale",
+        "maintained": "mantenuta",
+        "deprecated": "deprecata",
+        "eol": "fine vita"
+      },
+      "titles": {
+        "upcoming": "Versione futura",
+        "old": "Vecchia versione",
+        "deprecated": "Versione deprecata",
+        "eol": "Fine del ciclo di vita"
+      },
+      "label": "Versione"
+    }
+  }
+}

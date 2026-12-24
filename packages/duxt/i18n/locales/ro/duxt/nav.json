@@ -1,0 +1,19 @@
+{
+  "duxt": {
+    "nav": {
+      "open": "Deschide navigarea",
+      "back": "Înapoi",
+      "sections": "Secțiuni",
+      "previous": "Anterior",
+      "next": "Următor",
+      "skip": "Sari la conținut",
+      "main": "Navigare principală",
+      "docs": "Documentație",
+      "pagination": "Navigare între pagini",
+      "breadcrumb": "Cale de navigare",
+      "menu": "Navigare",
+      "pages": "Pagini",
+      "overview": "Prezentare generală"
+    }
+  }
+}

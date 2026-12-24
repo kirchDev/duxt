@@ -1,0 +1,13 @@
+{
+  "duxt": {
+    "openapi": {
+      "externalRef": "Défini dans un autre fichier, que cette compilation ne lit pas :",
+      "circular": "Se référence lui-même ; déplié plus haut.",
+      "client": {
+        "cookie": "Votre navigateur n’autorise pas une page à définir un cookie ; cela ne peut donc pas être envoyé d’ici.",
+        "fromSpec": "Fourni par l’API : il ne suit donc pas vos modifications ci-dessus.",
+        "noForm": "Ce corps ne peut pas être présenté sous forme de formulaire : modifiez-le en JSON."
+      }
+    }
+  }
+}

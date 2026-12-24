@@ -1,0 +1,17 @@
+{
+  "duxt": {
+    "ui": {
+      "close": "Zavřít",
+      "more": "Více",
+      "sidebar": {
+        "title": "Postranní panel",
+        "description": "Zobrazuje postranní panel na malých obrazovkách.",
+        "toggle": "Zobrazit nebo skrýt postranní panel"
+      },
+      "commands": {
+        "title": "Paleta příkazů",
+        "description": "Vyhledejte příkaz, který chcete spustit."
+      }
+    }
+  }
+}

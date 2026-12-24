@@ -1,0 +1,25 @@
+{
+  "duxt": {
+    "bruno": {
+      "auth": "인증",
+      "body": "본문",
+      "download": "컬렉션 다운로드",
+      "downloadHint": "이 버전과 언어에서 설명하는 그대로의 컬렉션입니다.",
+      "environments": "환경",
+      "fetch": "Bruno에서 열기",
+      "fetchHint": "Bruno에 저장소를 복제합니다. 기본 브랜치를 따르며 이 버전에 고정되지 않습니다.",
+      "folders": "폴더",
+      "format": "형식",
+      "getIt": "컬렉션 받기",
+      "hasCode": "이 요청에는 스크립트나 테스트도 포함되어 있습니다. 여기서는 표시되거나 실행되지 않으며, 다운로드한 파일에 들어 있습니다.",
+      "headers": "헤더",
+      "name": "이름",
+      "notPublished": "환경, 자격 증명, 스크립트, 테스트는 이 사이트에 공개되지 않으며 브라우저에서 실행되지도 않습니다.",
+      "parameters": "매개변수",
+      "requests": "요청",
+      "shared": "모든 요청에 공통",
+      "value": "값",
+      "withheld": "숨김"
+    }
+  }
+}

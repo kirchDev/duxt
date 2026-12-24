@@ -23,8 +23,13 @@ const actionLink = useDuxtActionLink();
         :target="action.external ? '_blank' : undefined"
         :rel="action.external ? 'noopener' : undefined"
       >
-        <Icon v-if="action.icon" :name="action.icon" class="size-4" />
-        {{ action.label }}
+        <Icon
+          v-if="action.icon"
+          :name="action.icon"
+          class="size-4"
+          :class="mirroredIcon(action.icon)"
+        />
+        <DuxtBidi :text="action.label" />
       </NuxtLink>
     </UiButton>
   </div>

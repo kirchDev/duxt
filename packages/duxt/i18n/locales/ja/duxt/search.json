@@ -1,0 +1,15 @@
+{
+  "duxt": {
+    "search": {
+      "label": "検索",
+      "placeholder": "ドキュメントを検索…",
+      "recent": "最近見たページ",
+      "sections": "セクション",
+      "empty": "「{query}」に一致するものは見つかりませんでした。",
+      "approximate": "「{query}」に完全に一致するものはありません。近い結果を表示しています。",
+      "allEditions": "すべてのエディション",
+      "elsewhere": "他のエディションにも一致があります：{editions}。",
+      "showAll": "すべてのエディションを検索"
+    }
+  }
+}

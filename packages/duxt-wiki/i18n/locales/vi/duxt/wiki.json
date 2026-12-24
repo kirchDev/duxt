@@ -1,0 +1,21 @@
+{
+  "duxt": {
+    "wiki": {
+      "categories": "Thể loại",
+      "backlinks": "Liên kết đến trang này",
+      "backlinksMore": "thêm {count}",
+      "back": "Quay lại wiki",
+      "wantedTitle": "Trang cần viết",
+      "wantedIntro": "Những trang đã được liên kết đến nhưng chưa tồn tại.",
+      "missing": "Trang này chưa tồn tại.",
+      "exists": "Trang này hiện đã tồn tại.",
+      "open": "Mở trang",
+      "create": "Tạo trang này trên {forge}",
+      "linkingHere": "Các trang liên kết đến đây",
+      "allWanted": "Tất cả trang cần viết",
+      "noWanted": "Không thiếu trang nào.",
+      "linkers": "Được liên kết từ {count}",
+      "noMatches": "Không có trang nào phù hợp."
+    }
+  }
+}

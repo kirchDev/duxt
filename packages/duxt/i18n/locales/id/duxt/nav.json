@@ -1,0 +1,19 @@
+{
+  "duxt": {
+    "nav": {
+      "open": "Buka navigasi",
+      "back": "Kembali",
+      "sections": "Bagian",
+      "previous": "Sebelumnya",
+      "next": "Berikutnya",
+      "skip": "Lewati ke konten",
+      "main": "Navigasi utama",
+      "docs": "Dokumentasi",
+      "pagination": "Navigasi halaman",
+      "breadcrumb": "Jejak navigasi",
+      "menu": "Navigasi",
+      "pages": "Halaman",
+      "overview": "Ikhtisar"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "duxt": {
+    "footer": {
+      "poweredBy": "Realizat cu",
+      "legal": {
+        "imprint": "Informații legale",
+        "privacyPolicy": "Politica de confidențialitate",
+        "terms": "Termeni"
+      },
+      "consent": "Setări cookie"
+    }
+  }
+}

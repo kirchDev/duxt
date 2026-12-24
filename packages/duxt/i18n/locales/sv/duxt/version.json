@@ -1,0 +1,25 @@
+{
+  "duxt": {
+    "version": {
+      "old": "Du läser dokumentationen för en gammal version. Överväg att uppgradera ditt projekt till {preferred}.",
+      "upcoming": "Du läser dokumentationen för en kommande version. Dokumentationen och funktionerna kan ändras.",
+      "deprecated": "Du läser dokumentationen för {version}, som är utfasad och inte längre uppdateras. Överväg att uppgradera till {preferred}.",
+      "eol": "Du läser dokumentationen för {version}, som har nått slutet av sin livslängd och inte får fler ändringar.",
+      "goToCurrent": "Gå till {preferred}",
+      "status": {
+        "upcoming": "kommande",
+        "current": "aktuell",
+        "maintained": "underhålls",
+        "deprecated": "utfasad",
+        "eol": "avslutad"
+      },
+      "titles": {
+        "upcoming": "Kommande version",
+        "old": "Gammal version",
+        "deprecated": "Utfasad version",
+        "eol": "Avslutad version"
+      },
+      "label": "Version"
+    }
+  }
+}

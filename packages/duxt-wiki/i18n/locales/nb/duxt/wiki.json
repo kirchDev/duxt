@@ -1,0 +1,21 @@
+{
+  "duxt": {
+    "wiki": {
+      "categories": "Kategorier",
+      "backlinks": "Lenker til denne siden",
+      "backlinksMore": "{count} til",
+      "back": "Tilbake til wikien",
+      "wantedTitle": "Ønskede sider",
+      "wantedIntro": "Sider det lenkes til, men som ikke finnes ennå.",
+      "missing": "Denne siden finnes ikke ennå.",
+      "exists": "Denne siden finnes nå.",
+      "open": "Åpne siden",
+      "create": "Opprett denne siden på {forge}",
+      "linkingHere": "Sider som lenker hit",
+      "allWanted": "Alle ønskede sider",
+      "noWanted": "Ingen sider mangler.",
+      "linkers": "Lenket fra {count}",
+      "noMatches": "Ingen samsvarende sider."
+    }
+  }
+}

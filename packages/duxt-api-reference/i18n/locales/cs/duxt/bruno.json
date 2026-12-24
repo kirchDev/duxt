@@ -1,0 +1,25 @@
+{
+  "duxt": {
+    "bruno": {
+      "auth": "Ověření",
+      "body": "Tělo",
+      "download": "Stáhnout kolekci",
+      "downloadHint": "Kolekce přesně tak, jak ji popisují tato verze a tento jazyk.",
+      "environments": "Prostředí",
+      "fetch": "Otevřít v Brunu",
+      "fetchHint": "Naklonuje repozitář v Brunu. Sleduje výchozí větev a není vázán na tuto verzi.",
+      "folders": "Složky",
+      "format": "Formát",
+      "getIt": "Získat kolekci",
+      "hasCode": "Tento požadavek obsahuje také skripty nebo testy. Zde se nezobrazují ani nespouštějí; ve staženém souboru jsou.",
+      "headers": "Hlavičky",
+      "name": "Název",
+      "notPublished": "Prostředí, přihlašovací údaje, skripty a testy se na tomto webu nikdy nezveřejňují a nikdy se nespouštějí v prohlížeči.",
+      "parameters": "Parametry",
+      "requests": "Požadavky",
+      "shared": "Společné pro všechny požadavky",
+      "value": "Hodnota",
+      "withheld": "skryto"
+    }
+  }
+}

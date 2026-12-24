@@ -1,0 +1,18 @@
+{
+  "duxt": {
+    "changelog": {
+      "releases": "Vydání",
+      "filter": "Filtrovat podle druhu změny",
+      "latest": "Nejnovější",
+      "changes": "Změny",
+      "contributors": "Přispěvatelé",
+      "last": "Poslední vydání",
+      "more": "a další: {count}",
+      "none": "Žádné změny viditelné pro uživatele",
+      "kind": "Druh změny",
+      "reset": "Obnovit",
+      "history": "Historie vydání",
+      "selected": "Vybrané druhy změn"
+    }
+  }
+}

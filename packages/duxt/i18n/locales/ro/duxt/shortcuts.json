@@ -1,0 +1,12 @@
+{
+  "duxt": {
+    "shortcuts": {
+      "title": "Comenzi rapide de la tastatură",
+      "open": "Afișează comenzile rapide de la tastatură",
+      "search": "Caută în documentație",
+      "help": "Afișează această listă",
+      "previous": "Pagina anterioară",
+      "next": "Pagina următoare"
+    }
+  }
+}

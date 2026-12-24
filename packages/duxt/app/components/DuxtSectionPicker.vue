@@ -34,8 +34,8 @@ const isCurrent = (section: DuxtReadonlySection) =>
         <span
           class="min-w-0 font-medium [overflow-wrap:anywhere]"
           data-duxt-section-picker-label
-          >{{ props.current?.label }}</span
-        >
+          ><DuxtBidi :text="props.current?.label"
+        /></span>
         <Icon
           name="lucide:chevrons-up-down"
           class="ms-auto size-3.5 shrink-0 text-muted-foreground"
@@ -62,9 +62,9 @@ const isCurrent = (section: DuxtReadonlySection) =>
             :name="section.icon"
             class="size-4 shrink-0 text-muted-foreground"
           />
-          <span class="min-w-0 [overflow-wrap:anywhere]">{{
-            section.label
-          }}</span>
+          <span class="min-w-0 [overflow-wrap:anywhere]"
+            ><DuxtBidi :text="section.label"
+          /></span>
           <Icon
             name="lucide:check"
             class="ms-auto size-3.5 shrink-0"

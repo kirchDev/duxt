@@ -10,18 +10,12 @@ import {
 } from '@duxt/components/ui/dialog';
 import Command from './Command.vue';
 
-const props = withDefaults(
-  defineProps<
-    DialogRootProps & {
-      title?: string;
-      description?: string;
-    }
-  >(),
-  {
-    title: 'Command Palette',
-    description: 'Search for a command to run...'
+const props = defineProps<
+  DialogRootProps & {
+    title?: string;
+    description?: string;
   }
-);
+>();
 const emits = defineEmits<DialogRootEmits>();
 
 const forwarded = useForwardPropsEmits(props, emits);
@@ -31,8 +25,10 @@ const forwarded = useForwardPropsEmits(props, emits);
   <Dialog v-slot="slotProps" v-bind="forwarded">
     <DialogContent class="overflow-hidden p-0">
       <DialogHeader class="sr-only">
-        <DialogTitle>{{ title }}</DialogTitle>
-        <DialogDescription>{{ description }}</DialogDescription>
+        <DialogTitle>{{ title ?? $t('duxt.ui.commands.title') }}</DialogTitle>
+        <DialogDescription>{{
+          description ?? $t('duxt.ui.commands.description')
+        }}</DialogDescription>
       </DialogHeader>
       <Command>
         <slot v-bind="slotProps" />

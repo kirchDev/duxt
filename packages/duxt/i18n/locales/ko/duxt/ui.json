@@ -1,0 +1,17 @@
+{
+  "duxt": {
+    "ui": {
+      "close": "닫기",
+      "more": "더 보기",
+      "sidebar": {
+        "title": "사이드바",
+        "description": "작은 화면에서 사이드바를 표시합니다.",
+        "toggle": "사이드바 표시 또는 숨기기"
+      },
+      "commands": {
+        "title": "명령 팔레트",
+        "description": "실행할 명령을 검색하세요."
+      }
+    }
+  }
+}

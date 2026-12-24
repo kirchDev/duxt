@@ -1,0 +1,11 @@
+{
+  "duxt": {
+    "edition": {
+      "label": "Kiadás",
+      "fallback": "Itt nincs megfelelője – a legközelebbi oldalt nyitja meg",
+      "fallbackSummary": "Ez az oldal hiányzik innen: {editions}. Helyette a legközelebbi oldal nyílik meg.",
+      "missing": "A(z) {page} oldal nem létezik a(z) {edition} kiadásban. Ez a legközelebbi oldal.",
+      "back": "Vissza ide: {page} ({edition})"
+    }
+  }
+}

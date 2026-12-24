@@ -1,0 +1,14 @@
+{
+  "duxt": {
+    "posthog": {
+      "provider": {
+        "self": "Tämän sivuston ylläpitäjä"
+      },
+      "description": {
+        "eu": "Laskee sivun katselut ja sen, miten dokumentaatiota käytetään, esimerkiksi haut ja kopioidun koodin, ja tunnistaa sinut seuraavalla vierailulla. Tiedot säilytetään EU:ssa.",
+        "us": "Laskee sivun katselut ja sen, miten dokumentaatiota käytetään, esimerkiksi haut ja kopioidun koodin, ja tunnistaa sinut seuraavalla vierailulla. Tiedot säilytetään Yhdysvalloissa.",
+        "self": "Laskee sivun katselut ja sen, miten dokumentaatiota käytetään, esimerkiksi haut ja kopioidun koodin, ja tunnistaa sinut seuraavalla vierailulla. Tiedot pysyvät tämän sivuston omalla palvelimella."
+      }
+    }
+  }
+}

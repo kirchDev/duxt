@@ -238,7 +238,7 @@ function setOpen(item: ContentNavigationItem, value: boolean) {
             />
             <Icon
               name="lucide:chevron-right"
-              class="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-90"
+              class="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-[state=open]:rotate-90 rtl:rotate-180 rtl:group-data-[state=open]:rotate-90"
             />
           </UiCollapsibleTrigger>
 

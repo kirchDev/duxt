@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  duxtReaderPath,
   isMachineRoute,
   localeCodesOf,
   splitLocalePath,
@@ -75,6 +76,54 @@ describe('splitLocalePath', () => {
       locale: 'de-DE',
       path: '/'
     });
+  });
+});
+
+describe('duxtReaderPath', () => {
+  const chinese = ['zh-CN', 'zh-TW', 'en-GB'];
+
+  it.each([
+    ['zh-CN', 'zh-TW', '/guide', '/zh-TW/guide'],
+    ['zh-TW', 'zh-CN', '/guide', '/zh-CN/guide'],
+    ['zh-CN', 'en-GB', '/guide', '/en-GB/guide'],
+    ['zh-CN', 'zh-TW', '/', '/zh-TW']
+  ])(
+    'on a site in %s names a %s reader of %s',
+    (defaultLocale, reader, path, expected) => {
+      expect(duxtReaderPath(path, reader, defaultLocale, chinese)).toBe(
+        expected
+      );
+    }
+  );
+
+  it('leaves the default language and an address that names one alone', () => {
+    expect(duxtReaderPath('/guide', 'zh-CN', 'zh-CN', chinese)).toBe('/guide');
+    expect(duxtReaderPath('/zh-TW/guide', 'zh-TW', 'zh-CN', chinese)).toBe(
+      '/zh-TW/guide'
+    );
+  });
+
+  // A feed permalink stays in the browser when its reader changes language.
+  it.each([
+    ['zh-CN', 'zh-CN', '/zh-TW/guide', '/guide'],
+    ['zh-TW', 'zh-TW', '/zh-CN/guide', '/guide'],
+    ['zh-CN', 'zh-TW', '/en-GB/guide', '/zh-TW/guide'],
+    ['zh-CN', 'en-GB', '/zh-TW/guide', '/en-GB/guide'],
+    ['zh-CN', 'zh-CN', '/zh-TW', '/']
+  ])(
+    'on a site in %s names a %s reader of %s, not whom it was written for',
+    (defaultLocale, reader, path, expected) => {
+      expect(duxtReaderPath(path, reader, defaultLocale, chinese)).toBe(
+        expected
+      );
+    }
+  );
+
+  it('changes nothing on a site without Chinese', () => {
+    expect(duxtReaderPath('/guide', 'de-DE', 'en-GB', codes)).toBe('/guide');
+    expect(duxtReaderPath('/de-DE/guide', 'en-GB', 'en-GB', codes)).toBe(
+      '/de-DE/guide'
+    );
   });
 });
 

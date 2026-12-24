@@ -46,7 +46,9 @@ const under = (link: DuxtTocLink): DuxtTocLink[] =>
             class="flex rounded-md px-3 py-1.5 font-medium transition-colors hover:bg-accent"
             :class="holds(link) ? 'text-primary' : 'text-foreground'"
           >
-            <span class="truncate" :title="link.text">{{ link.text }}</span>
+            <span class="truncate" :title="link.text"
+              ><DuxtBidi :text="link.text"
+            /></span>
           </a>
           <ul
             v-if="link.children?.length"
@@ -76,7 +78,7 @@ const under = (link: DuxtTocLink): DuxtTocLink[] =>
     <!-- The fixed link block the contents column ends with, configured once. -->
     <nav
       v-if="duxt.aside?.links?.length"
-      :aria-label="duxt.aside.title ?? 'Community'"
+      :aria-label="duxt.aside.title || $t('duxt.defaults.aside.title')"
       class="shrink-0 border-t p-2 text-sm"
     >
       <ul class="space-y-0.5">

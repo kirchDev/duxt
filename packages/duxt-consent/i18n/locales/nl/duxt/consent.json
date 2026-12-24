@@ -1,0 +1,35 @@
+{
+  "duxt": {
+    "consent": {
+      "banner": "Met je toestemming gebruikt deze site optionele diensten voor: {purposes}. Deze diensten kunnen gegevens in je browser opslaan en gegevens over je bezoek ontvangen. Je kunt je keuze altijd wijzigen via ‘{settings}’ onder aan de pagina.",
+      "dialog": "Kies welke diensten mogen laden. Je keuze wordt alleen in deze browser bewaard.",
+      "acceptAll": "Alles accepteren",
+      "onlyNecessary": "Alles weigeren",
+      "choose": "Instellingen",
+      "save": "Selectie opslaan",
+      "close": "Sluiten",
+      "purpose": {
+        "analytics": "Statistieken",
+        "media": "Externe media"
+      },
+      "provider": "Aanbieder",
+      "cookies": "Opgeslagen in je browser",
+      "cookie": "cookie",
+      "storage": "browseropslag",
+      "lifetime": {
+        "session": "tot je de browser sluit",
+        "unlimited": "tot je het verwijdert",
+        "upTo": "tot {duration}"
+      },
+      "youtube": "Speelt YouTube-video’s af op de pagina. YouTube ontvangt je IP-adres en het adres van deze site zodra een video laadt.",
+      "vimeo": "Speelt Vimeo-video’s af op de pagina. Vimeo ontvangt je IP-adres en het adres van deze site zodra een video laadt.",
+      "necessary": {
+        "title": "Strikt noodzakelijk",
+        "active": "Altijd actief",
+        "details": "Deze site onthoudt in deze browser je toestemmingskeuze, kleurmodus, taal, de stand van de zijbalk, tabbladen van codevoorbeelden, recent bezochte pagina’s en gelezen aankondigingen. Je toestemmingskeuze geldt standaard één jaar. Sommige voorkeuren gebruiken first-party cookies, zodat de site ze bij het laden van een pagina kan toepassen. Alleen deze site gebruikt deze gegevens."
+      },
+      "retention": "{kind} ({duration})",
+      "noStorage": "Niets opgegeven"
+    }
+  }
+}

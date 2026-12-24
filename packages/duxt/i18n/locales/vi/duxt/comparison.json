@@ -1,0 +1,14 @@
+{
+  "duxt": {
+    "page": {
+      "comparison": {
+        "label": "Bảng so sánh",
+        "yes": "Có",
+        "no": "Không",
+        "partly": "Một phần",
+        "unknown": "Không rõ",
+        "explain": "Giải thích “{answer}”"
+      }
+    }
+  }
+}

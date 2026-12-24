@@ -435,7 +435,7 @@ const media = computed(() => ({
                 : 'sr-only'
             "
           >
-            {{ props.title }}
+            <DuxtBidi :text="props.title" />
           </UiDialogTitle>
         </div>
       </div>

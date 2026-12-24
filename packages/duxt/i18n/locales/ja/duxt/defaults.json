@@ -1,0 +1,22 @@
+{
+  "duxt": {
+    "defaults": {
+      "title": "ドキュメント",
+      "navigation": {
+        "docs": "ドキュメント"
+      },
+      "landing": {
+        "actions": {
+          "docs": "ドキュメントを読む"
+        },
+        "preview": "ドキュメントのライブプレビュー",
+        "previewOpen": "開く",
+        "featuresTitle": "機能",
+        "demoTitle": "ライブデモ"
+      },
+      "aside": {
+        "title": "コミュニティ"
+      }
+    }
+  }
+}
