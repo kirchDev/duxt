@@ -275,7 +275,7 @@ onMounted(() =>
     <!-- One row: identity and site-wide controls. The sections and the version
          sit in the sidebar head beside the tree they change. -->
     <div
-      class="mx-auto grid h-14 max-w-(--duxt-container-width) grid-cols-[auto_1fr_auto] items-center gap-4 px-4 lg:grid-cols-[1fr_auto_1fr] lg:px-8"
+      class="mx-auto grid h-14 max-w-(--duxt-container-width) grid-cols-[auto_1fr_auto] items-center gap-2 px-4 sm:gap-4 lg:grid-cols-[1fr_auto_1fr] lg:px-8"
     >
       <div class="flex items-center gap-2">
         <UiSidebarProvider mobile-query="(width < 64rem)" class="contents">
@@ -283,7 +283,7 @@ onMounted(() =>
             variant="ghost"
             size="icon"
             ref="menuButton"
-            class="lg:hidden"
+            class="max-sm:-ms-2 lg:hidden"
             :aria-label="$t('duxt.nav.open')"
             :aria-expanded="sheetOpen"
             @click="sheetOpen = true"
@@ -508,7 +508,7 @@ onMounted(() =>
           :to="localeLink('/')"
           :aria-label="duxt.logo?.alt || duxt.title"
           data-duxt-header-brand
-          class="flex items-center gap-2 text-[15px] font-semibold tracking-tight"
+          class="flex min-h-6 items-center gap-2 text-[15px] font-semibold tracking-tight max-lg:wrap-anywhere max-[22.5rem]:text-sm max-[22.5rem]:[&>svg]:hidden [&>span]:line-clamp-3 [&>span]:leading-[1.2]"
         >
           <DuxtBrand />
         </NuxtLink>
@@ -517,8 +517,12 @@ onMounted(() =>
       <!-- One middle column, two occupants. The links go at the same width the
            burger arrives at, so the sheet is never a second copy of a row that
            is still on screen; the search takes the space they leave, because on
-           a narrow screen it is the navigation. -->
-      <div class="flex min-w-0 items-center justify-center">
+           a narrow screen it is the navigation. Below `lg` the column never
+           gets narrower than the search's label. The search's icon gives way
+           first, then the brand's, then a long title wraps, inside a word if it
+           has to. Three lines are what the row is tall enough for; a fourth
+           would put the home link over the page. -->
+      <div class="flex items-center justify-center lg:min-w-0">
         <nav
           class="hidden items-center gap-0.5 text-sm lg:flex"
           :aria-label="$t('duxt.nav.main')"
@@ -566,7 +570,7 @@ onMounted(() =>
         </nav>
 
         <div class="w-full max-w-md lg:hidden">
-          <DuxtSearch />
+          <DuxtSearch class="max-[24rem]:[&>svg]:hidden" />
         </div>
       </div>
 
@@ -646,7 +650,7 @@ onMounted(() =>
             data-duxt-outline-trigger
             variant="ghost"
             size="icon"
-            class="hidden"
+            class="hidden max-sm:-me-2"
             :aria-label="$t('duxt.toc.title')"
             :aria-expanded="outlineOpen"
             @click="outlineOpen = true"
