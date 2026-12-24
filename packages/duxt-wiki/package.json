@@ -30,6 +30,7 @@
     "wiki-create.ts",
     "wanted-routes.ts",
     "wiki-viewer.ts",
+    "chinese-script.ts",
     "app",
     "i18n",
     "article.ts",

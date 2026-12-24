@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { DuxtPageTemplateProps } from '@duxt/utils/page-types';
 import { wikiCreateLink } from '../../wiki-create';
+import { listedWantedPages } from '../../wiki-viewer';
 import { resolveWikiLink } from '../../wikilink-resolution';
 import { wikiTokens } from '../../wikilinks';
 definePageMeta({
@@ -45,6 +46,11 @@ const wanted = computed(() =>
       entry.title.normalize('NFC').toLowerCase() ===
       title.value.normalize('NFC').toLowerCase()
   )
+);
+const listed = computed(() =>
+  wiki.context.value
+    ? listedWantedPages(wiki.maintenance.value.wanted, wiki.context.value)
+    : []
 );
 const proposal = computed(() =>
   wiki.source.value && title.value
@@ -168,11 +174,11 @@ useHead(() => ({
 
       <template v-else>
         <ul
-          v-if="wiki.maintenance.value.wanted.length"
+          v-if="listed.length"
           class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3"
         >
           <li
-            v-for="entry in wiki.maintenance.value.wanted"
+            v-for="entry in listed"
             :key="`${entry.collection}:${entry.title}`"
           >
             <NuxtLink

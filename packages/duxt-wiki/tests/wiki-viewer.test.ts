@@ -1,7 +1,11 @@
 import { expect, it } from 'vitest';
 import { resolveSources } from '@kirchdev/duxt/sources-resolve';
 import type { WikiPage } from '../metadata';
-import { wikiOriginCollections, wikiViewerMaintenance } from '../wiki-viewer';
+import {
+  listedWantedPages,
+  wikiOriginCollections,
+  wikiViewerMaintenance
+} from '../wiki-viewer';
 import { collectionWantedPrefixes } from '../wanted-routes';
 
 it('provides a foreign collection utility and its explicitly qualified wiki linkers without importing unrelated wanted names', () => {
@@ -142,5 +146,46 @@ it.each([
       `/wiki/original in ${original}`,
       `/wiki/translated in ${reader}`
     ]);
+  }
+);
+
+it.each([
+  ['zh-CN', 'zh-TW'],
+  ['zh-TW', 'zh-CN']
+])(
+  'does not list a name only an original in %s uses to a reader of %s',
+  (original, reader) => {
+    const sources = resolveSources(
+      [{ path: 'wiki', pageType: 'article', locales: [original, 'en-GB'] }],
+      { defaultLocale: original }
+    );
+    const row = (locale: string, path: string, target: string): WikiPage => ({
+      collection: sources.find((source) => source.locale === locale)!
+        .collection,
+      path,
+      title: path,
+      categories: [],
+      aliases: [],
+      links: [{ kind: 'wiki', target }]
+    });
+    const pages = [
+      row(original, '/alone', 'Original name'),
+      row(original, '/other', 'Shared name'),
+      row('en-GB', '/english', 'Shared name')
+    ];
+    const listed = (locale: string) => {
+      const context = {
+        source: sources.find((source) => source.isDefaultLocale)!,
+        sources,
+        locale,
+        fallbackLocale: 'en-GB'
+      };
+      const { wanted } = wikiViewerMaintenance(pages, context);
+      expect(wanted).toHaveLength(2);
+      return listedWantedPages(wanted, context).map(({ title }) => title);
+    };
+
+    expect(listed(reader)).toEqual(['Shared name']);
+    expect(listed('de-DE')).toEqual(['Original name', 'Shared name']);
   }
 );

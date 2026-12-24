@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import type { ComputedRef } from 'vue';
 import {
   INFOBOX_FIELDS,
   loadInfoboxPages,
   selectInfoboxPages,
+  unreadableCollections,
   infoboxCell
 } from '../../../query-infobox';
 const props = withDefaults(
@@ -37,6 +39,18 @@ const { data: pages } = await useAsyncData(
 );
 const rows = computed(() =>
   selectInfoboxPages(pages.value ?? [], props.type, props.where)
+);
+// By its key, as in `useWikiDirection`: the core may be older than it.
+const delivered = inject<ComputedRef<string | undefined> | null>(
+  'duxt:content-locale',
+  null
+);
+const unreadable = computed(() =>
+  unreadableCollections(
+    [source.value, ...fallbacks.value].filter((entry) => entry != null),
+    locale.value,
+    delivered?.value
+  )
 );
 const columns = computed(() => [
   ...new Set(
@@ -85,7 +99,9 @@ const link = useDuxtLink();
                 :to="link(row.path)"
                 class="underline underline-offset-4"
                 ><WikiText :text="row.title" /></NuxtLink
-              ><template v-else>{{ infoboxCell(row, column) }}</template>
+              ><template v-else>{{
+                infoboxCell(row, column, unreadable)
+              }}</template>
             </td>
           </tr>
         </tbody>
