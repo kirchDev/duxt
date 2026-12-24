@@ -4,6 +4,7 @@
       "title": "Vitrine",
       "hero": "entrées",
       "singularHero": "entrée",
+      "fewHero": "entrées",
       "search": "Rechercher des entrées",
       "sort": "Trier les entrées",
       "ascending": "Croissant",

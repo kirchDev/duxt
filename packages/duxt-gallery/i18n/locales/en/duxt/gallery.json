@@ -4,6 +4,7 @@
       "title": "Showcase",
       "hero": "entries",
       "singularHero": "entry",
+      "fewHero": "entries",
       "search": "Search entries",
       "sort": "Sort entries",
       "ascending": "Ascending",

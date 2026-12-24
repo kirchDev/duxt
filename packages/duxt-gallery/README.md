@@ -73,7 +73,9 @@ export default defineNuxtConfig({
 
 `directory` resolves from the consuming project root. `entryFile` lets you keep an existing JSON filename. The default kind is `website`, which requires a website. Kind IDs, category IDs, and slugs use lowercase letters, digits and hyphens. An entry with a category must use a declared category. The `kind`, `category` and `packages` facets are enabled by default. `official` is opt-in. Selections match any chosen kind, category or classification within their facet, and require every selected package. `packageLabelPrefix` strips a common prefix from displayed package names.
 
-The layer ships strings for `en-GB`, `de-DE`, `es-ES`, `fr-FR` and `pt-PT`. Brazilian Portuguese falls back to `pt-PT`, and other unlisted locales fall back to `en-GB`. Override UI strings per locale in `messages`. Kind and category labels accept a string or a locale map.
+The layer ships strings for [every locale of duxt](https://duxt.app/sources/languages); any other locale falls back to `en-GB`. Override UI strings per locale in `messages`. Kind and category labels accept a string or a locale map.
+
+The heading counts the entries: `singularHero` stands behind 1 (in Russian also behind 21) and `hero` behind the other numbers. Languages such as Polish and Russian have a third form for numbers like 2, 3 and 4, which is `fewHero`. Without it, your `hero` is used there too.
 
 ## Accept submissions
 

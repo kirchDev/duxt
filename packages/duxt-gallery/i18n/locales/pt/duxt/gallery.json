@@ -4,6 +4,7 @@
       "title": "Galeria",
       "hero": "entradas",
       "singularHero": "entrada",
+      "fewHero": "entradas",
       "search": "Pesquisar entradas",
       "sort": "Ordenar entradas",
       "ascending": "Ascendente",

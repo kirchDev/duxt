@@ -9,6 +9,7 @@ const KEYS = [
   'title',
   'hero',
   'singularHero',
+  'fewHero',
   'search',
   'sort',
   'ascending',
@@ -65,6 +66,14 @@ function sibling<T>(
 }
 
 /**
+ * A site's strings, whose `hero` also replaces the shipped `fewHero`: the
+ * heading would otherwise change its subject between four entries and five.
+ */
+function own(messages: Partial<GalleryMessages> | undefined) {
+  return messages?.hero ? { fewHero: messages.hero, ...messages } : messages;
+}
+
+/**
  * The interface strings, with the site's `gallery.messages` over them.
  *
  * An override written for one region serves the others of its language. The
@@ -84,10 +93,39 @@ export function galleryMessages(
     ...shipped,
     intro: '',
     sortFields: [t('duxt.gallery.sortAdded'), t('duxt.gallery.sortName')],
-    ...(te('duxt.gallery.title', locale) ? {} : overrides?.['en-GB']),
-    ...sibling(overrides, locale),
-    ...overrides?.[locale]
+    ...(te('duxt.gallery.title', locale) ? {} : own(overrides?.['en-GB'])),
+    ...own(sibling(overrides, locale)),
+    ...own(overrides?.[locale])
   };
+}
+
+/**
+ * The words behind the number in the heading.
+ *
+ * Counted by the language the words are in, which is English where neither the
+ * package nor the site has any for the locale. English is also named as the
+ * second choice: for a code it does not know, `Intl` would take the language of
+ * the machine, and the server's is not the reader's.
+ */
+export function galleryHero(
+  translator: GalleryTranslator,
+  locale: string,
+  overrides: GalleryConfig['messages'],
+  count: number
+): string {
+  const text = galleryMessages(translator, locale, overrides);
+  if (count === 1) return text.singularHero;
+
+  const translated =
+    translator.te('duxt.gallery.hero', locale) ||
+    sibling(overrides, locale)?.hero ||
+    overrides?.[locale]?.hero;
+  const form = new Intl.PluralRules([translated ? locale : 'en', 'en']).select(
+    count
+  );
+  if (form === 'few') return text.fewHero;
+  // French counts 0 like 1; the heading has always said "0 entrées".
+  return form === 'one' && count > 0 ? text.singularHero : text.hero;
 }
 
 export function galleryLabel(

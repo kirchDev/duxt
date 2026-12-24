@@ -8,6 +8,7 @@ import {
   type GalleryChip
 } from '../utils/gallery-filter';
 import {
+  galleryHero,
   galleryKindLabel,
   galleryLabel,
   galleryMessages,
@@ -29,6 +30,9 @@ const text = computed(() =>
   galleryMessages(i18n, locale.value, config.messages)
 );
 const title = computed(() => text.value.title);
+const hero = computed(() =>
+  galleryHero(i18n, locale.value, config.messages, entries.length)
+);
 useSeoMeta({ title, description: () => text.value.intro });
 
 const kinds = config.kinds ?? [websiteKind];
@@ -312,7 +316,7 @@ const shellStyle = computed(() =>
       <div class="mx-auto max-w-4xl px-6 pt-16 text-center sm:pt-24">
         <h1 class="text-3xl font-bold tracking-tight sm:text-5xl">
           <span class="text-primary">{{ entries.length }}</span>
-          {{ entries.length === 1 ? text.singularHero : text.hero }}
+          {{ hero }}
         </h1>
         <p
           v-if="text.intro"

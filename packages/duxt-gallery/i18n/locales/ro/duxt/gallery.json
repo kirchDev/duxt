@@ -2,8 +2,9 @@
   "duxt": {
     "gallery": {
       "title": "Galerie",
-      "hero": "intrări",
+      "hero": "de intrări",
       "singularHero": "intrare",
+      "fewHero": "intrări",
       "search": "Caută intrări",
       "sort": "Sortează intrările",
       "ascending": "Crescător",

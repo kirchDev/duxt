@@ -4,6 +4,7 @@
       "title": "Esittely",
       "hero": "kohdetta",
       "singularHero": "kohde",
+      "fewHero": "kohdetta",
       "search": "Hae kohteita",
       "sort": "Järjestä kohteet",
       "ascending": "Nouseva",

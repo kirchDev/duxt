@@ -4,6 +4,7 @@
       "title": "쇼케이스",
       "hero": "개 항목",
       "singularHero": "개 항목",
+      "fewHero": "개 항목",
       "search": "항목 검색",
       "sort": "항목 정렬",
       "ascending": "오름차순",

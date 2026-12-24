@@ -4,6 +4,7 @@
       "title": "Vetrina",
       "hero": "voci",
       "singularHero": "voce",
+      "fewHero": "voci",
       "search": "Cerca tra le voci",
       "sort": "Ordina le voci",
       "ascending": "Crescente",

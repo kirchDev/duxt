@@ -4,6 +4,7 @@
       "title": "Galerie",
       "hero": "položek",
       "singularHero": "položka",
+      "fewHero": "položky",
       "search": "Hledat položky",
       "sort": "Seřadit položky",
       "ascending": "Vzestupně",

@@ -4,6 +4,7 @@
       "title": "Exempelgalleri",
       "hero": "poster",
       "singularHero": "post",
+      "fewHero": "poster",
       "search": "Sök poster",
       "sort": "Sortera poster",
       "ascending": "Stigande",

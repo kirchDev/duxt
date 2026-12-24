@@ -4,6 +4,7 @@
       "title": "Vitrin",
       "hero": "kayıt",
       "singularHero": "kayıt",
+      "fewHero": "kayıt",
       "search": "Kayıtlarda ara",
       "sort": "Kayıtları sırala",
       "ascending": "Artan",

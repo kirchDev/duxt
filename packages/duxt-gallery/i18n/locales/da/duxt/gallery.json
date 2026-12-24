@@ -4,6 +4,7 @@
       "title": "Udstillingsvindue",
       "hero": "poster",
       "singularHero": "post",
+      "fewHero": "poster",
       "search": "Søg i poster",
       "sort": "Sortér poster",
       "ascending": "Stigende",

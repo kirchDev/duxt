@@ -14,6 +14,8 @@
  *  - the default search finds words in scripts that write without spaces;
  *  - neither Chinese script reaches a reader of the other one;
  *  - the names of controls and the error page speak the reader's language;
+ *  - a heading with a number in it says the same on the server and in the
+ *    browser, in the form the language counts with;
  *  - a language a module brings is served when the site lists it, and only then.
  *
  * It then builds `apps/fixtures/chinese-original` twice: a site written in one
@@ -723,6 +725,45 @@ async function checkErrors() {
 }
 
 /**
+ * The gallery counts its three entries, before and after hydration.
+ *
+ * Three is a number Polish and Russian have a form of their own for. Both ends
+ * pick it from their own `Intl`, so each is read by itself.
+ */
+async function checkCount(open: (width: number) => Promise<Page>) {
+  await each(
+    [
+      ['', '3 entries'],
+      ['/pl-PL', '3 wpisy'],
+      ['/ru-RU', '3 записи'],
+      // No gallery strings of its own: English words, counted in English.
+      ['/eo', '3 entries']
+    ],
+    async ([locale, heading]) => {
+      const route = `${locale}/showcase`;
+      const flat = (text?: string | null) => text?.replace(/\s+/g, ' ').trim();
+      const sent = flat(
+        withoutData((await html(route)).body).querySelector('h1')?.textContent
+      );
+      if (sent !== heading)
+        fail(`${route} is delivered as "${sent}", not "${heading}"`);
+      const page = await open(1280);
+      try {
+        await page.goto(origin + route);
+        await hydrated(page);
+        const read = flat(await page.locator('h1').first().textContent());
+        if (read !== heading)
+          fail(`${route} reads "${read}" in the browser, not "${heading}"`);
+      } catch (error) {
+        fail(`${route} could not be read: ${String(error).split('\n')[0]}`);
+      } finally {
+        await page.close();
+      }
+    }
+  );
+}
+
+/**
  * The header under the notice, with long words and from the right.
  *
  * Its offset follows the notice a frame after a resize, so nothing is measured
@@ -1125,6 +1166,7 @@ try {
       await checkSearch(open);
       await checkMisses(open);
       await checkControls(open);
+      await checkCount(open);
       await checkHeader(open);
       await stop();
     }

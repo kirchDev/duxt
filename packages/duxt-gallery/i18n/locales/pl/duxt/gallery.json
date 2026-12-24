@@ -4,6 +4,7 @@
       "title": "Galeria",
       "hero": "wpisów",
       "singularHero": "wpis",
+      "fewHero": "wpisy",
       "search": "Szukaj wpisów",
       "sort": "Sortuj wpisy",
       "ascending": "Rosnąco",

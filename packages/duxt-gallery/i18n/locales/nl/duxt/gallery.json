@@ -4,6 +4,7 @@
       "title": "Showcase",
       "hero": "vermeldingen",
       "singularHero": "vermelding",
+      "fewHero": "vermeldingen",
       "search": "Vermeldingen zoeken",
       "sort": "Vermeldingen sorteren",
       "ascending": "Oplopend",

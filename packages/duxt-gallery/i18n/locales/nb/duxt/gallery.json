@@ -4,6 +4,7 @@
       "title": "Utstillingsvindu",
       "hero": "oppføringer",
       "singularHero": "oppføring",
+      "fewHero": "oppføringer",
       "search": "Søk i oppføringer",
       "sort": "Sorter oppføringer",
       "ascending": "Stigende",
