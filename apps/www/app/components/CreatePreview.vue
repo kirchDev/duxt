@@ -53,18 +53,25 @@ function onReady(event: Event) {
   preview.setMode(mode.value);
   apply();
   status.value = 'ready';
+  frame.value!.contentWindow!.addEventListener('pagehide', onGone);
+}
+
+/** What the frame loads next has to get ready itself. */
+function onGone({ persisted }: PageTransitionEvent) {
+  // Kept as it is, together with the page around it.
+  if (persisted) return;
+  preview = undefined;
+  status.value = 'loading';
+  wait();
 }
 
 function onMode(event: Event) {
   mode.value = (event as CustomEvent<CreateMode>).detail;
 }
 
-/** The browser's own error page is another origin, and never gets ready. */
+/** An error page of the browser or of a proxy never gets ready. */
 function onLoad() {
-  if (!frame.value?.contentDocument) {
-    status.value = 'loading';
-    fail();
-  }
+  if (!frame.value?.contentDocument?.getElementById('__nuxt')) fail();
 }
 
 function retry() {
@@ -85,7 +92,8 @@ onMounted(() => {
   observer.observe(box.value!);
   mounted.value = true;
   wait();
-  onBeforeUnmount(() => {
+  // Later than the frame, whose page goes last of all.
+  onUnmounted(() => {
     observer.disconnect();
     clearTimeout(timer);
   });
