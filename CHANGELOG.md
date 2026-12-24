@@ -1,5 +1,36 @@
 # Changelog
 
+# 0.29.0 (2026-12-24)
+
+## Breaking changes
+
+- **i18n:** keep the Chinese scripts apart and settle which locales a site serves ([5515bd2](https://github.com/kirchdev/duxt/commit/5515bd20c49e18eb07f025d3067aeef43057739a))
+
+## Features
+
+- open the media viewer full screen on phones ([ff74f3e](https://github.com/kirchdev/duxt/commit/ff74f3ec2a0320e95fcefedbfcaa733c9a178bc4))
+- add 24 interface languages and 9 regional variants ([65b3f1d](https://github.com/kirchdev/duxt/commit/65b3f1dc8940de2d4af8615695fa4c5c133f010b))
+- **theme:** add presets for colours, radius, fonts and code ([a46701e](https://github.com/kirchdev/duxt/commit/a46701eecb5093f113a75be05e1f64ed31f18579))
+- **www:** add a page to create a theme with a live preview ([b975932](https://github.com/kirchdev/duxt/commit/b97593213e5ed910c1c4c8695f8bf096e328c068))
+
+## Bug fixes
+
+- **deps:** update dependencies within minor and across major versions ([85f3cd5](https://github.com/kirchdev/duxt/commit/85f3cd5e1628a8635f44def7bdcc18e3ccad8420))
+- **layout:** pin the notice above the header and fit the sidebar below it ([5cffa9f](https://github.com/kirchdev/duxt/commit/5cffa9fb275e3ede0857520189254c56252506fe))
+- **sidebar:** keep search and the version on menu-linked pages ([b003e90](https://github.com/kirchdev/duxt/commit/b003e907c5c141c00d2d185f195a2464a64105a8))
+- **layout:** align the header brand and keep phone search readable ([c891fbf](https://github.com/kirchdev/duxt/commit/c891fbf3840a71bf75d6ae0ec8cbe2e56066dbbf))
+- **sidebar:** drop the empty version row without a version choice ([4d4bcb8](https://github.com/kirchdev/duxt/commit/4d4bcb8cf0adab3b202d8f0527173f45f90ee221))
+- **navigation:** align icons and labels in the demo's Menu ([3e446a7](https://github.com/kirchdev/duxt/commit/3e446a7d2b307b0309e49573856bc5785e5a6c4e))
+- **footer:** scroll to the top from "Powered by duxt" on the start page ([6663ff9](https://github.com/kirchdev/duxt/commit/6663ff98748e7059e0ff72d81b78dca0d1bc5637))
+
+**Before you upgrade to 0.29.0**, check the [upgrade guide](https://github.com/kirchDev/duxt/blob/main/skills/upgrade-duxt/upgrades/0.29.0.md) if your site does one of the following:
+
+- It serves Chinese. Simplified and Traditional no longer stand in for each other, and bare `zh` means Simplified. Traditional text filed under `zh` has to move, and a Meilisearch or Typesense index has to be rebuilt. The build now runs the vue-i18n configuration, so a `fallbackLocale` in it must not need the running app.
+- It has a non-empty `duxt.locales` and a module registers more locales. The list now applies to those as well, and a locale it leaves out loses its pages without an error.
+- It sets `i18n.bundle.onlyLocales`. The build now stops if that leaves out a locale `duxt.locales` names.
+- It sets a default or browser fallback locale. The build now stops on every site if that locale is not served.
+- It shows an `above-header` announcement with its own layout or header, or sets a `--duxt-cm-*` colour.
+
 # 0.28.0 (2026-12-21)
 
 ## Features

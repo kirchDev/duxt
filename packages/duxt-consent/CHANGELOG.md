@@ -1,5 +1,11 @@
 # Changelog
 
+# 0.29.0 (2026-12-24)
+
+## Features
+
+- add 24 interface languages and 9 regional variants ([65b3f1d](https://github.com/kirchdev/duxt/commit/65b3f1dc8940de2d4af8615695fa4c5c133f010b))
+
 # 0.27.0 (2026-12-20)
 
 ## Bug fixes
