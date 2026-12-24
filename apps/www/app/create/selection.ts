@@ -13,6 +13,8 @@ import {
   themeAccents,
   themeBases,
   themeCodes,
+  themeDefaults,
+  themeFontPair,
   themeFonts,
   themeRadii
 } from '@duxt/lib/theme-presets';
@@ -35,17 +37,16 @@ export interface CreateDraft extends Omit<CreateSelection, 'accent'> {
 }
 
 /** What a site gets that writes no `duxt.theme`. */
-export const createDefaults: CreateSelection = {
-  base: 'neutral',
-  accent: 'none',
-  radius: 'md',
-  body: 'system',
-  heading: 'system',
-  code: 'github'
-};
+export const createDefaults = {
+  base: themeDefaults.base,
+  accent: themeDefaults.accent ?? 'none',
+  radius: themeDefaults.radius,
+  ...themeFontPair(themeDefaults.font),
+  code: themeDefaults.code
+} satisfies CreateSelection;
 
 export const createDraft = (): CreateDraft => ({
-  ...(createDefaults as Omit<CreateSelection, 'accent'> & { accent: 'none' }),
+  ...createDefaults,
   custom: { light: '', dark: '' }
 });
 

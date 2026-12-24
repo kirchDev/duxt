@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   themeAccents,
   themeBases,
   themeCodes,
   themeFonts,
-  themeRadii
+  themeRadii,
+  themeTokens
 } from '../../../packages/duxt/app/lib/theme-presets';
 import { accentContrastFailures } from '../../../packages/duxt/app/lib/theme-contrast';
 import { resolveTheme } from '../../../packages/duxt/build/config/theme';
@@ -37,11 +38,39 @@ const written = (entry: string) =>
   );
 
 it('starts at the look of a site without duxt.theme', () => {
-  expect(previewTokens(createDefaults)).toEqual({ light: {}, dark: {} });
+  expect(previewTokens(createDefaults)).toEqual(themeTokens({}));
   expect(acceptDraft(createDefaults, createDraft())).toEqual({
     selection: createDefaults,
     problems: {}
   });
+});
+
+it('takes the defaults from the layer', async () => {
+  const other = {
+    base: 'zinc',
+    accent: 'blue',
+    radius: 'lg',
+    font: 'inter',
+    code: 'github-default'
+  };
+  vi.resetModules();
+  vi.doMock(
+    '../../../packages/duxt/app/lib/theme-presets',
+    async (original) => ({
+      ...(await original<object>()),
+      themeDefaults: other
+    })
+  );
+  try {
+    const selection = await import('../app/create/selection');
+    const { font, ...rest } = other;
+    const expected = { ...rest, body: font, heading: font };
+    expect(selection.createDefaults).toEqual(expected);
+    expect(selection.createDraft()).toMatchObject(expected);
+  } finally {
+    vi.doUnmock('../../../packages/duxt/app/lib/theme-presets');
+    vi.resetModules();
+  }
 });
 
 it('offers every name of the catalogue', () => {
