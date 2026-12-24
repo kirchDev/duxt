@@ -14,6 +14,7 @@ import {
   themeAccents,
   themeBases,
   themeCodes,
+  themeDefaults,
   themeFontPair,
   themeFonts,
   themeRadii,
@@ -311,7 +312,7 @@ export async function setupTheme(nuxt: Nuxt, layerDir: string, input: unknown) {
 
   // Without `theme.code` a highlight theme colours the fences only, as it did
   // before there were presets.
-  const preset = themeCodes[theme.code ?? 'github'].shiki;
+  const preset = themeCodes[theme.code ?? themeDefaults.code].shiki;
   const pair = theme.code ? resolveCodePair(nuxt, layerDir, preset) : preset;
   const replaced = pair.light !== preset.light || pair.dark !== preset.dark;
 
