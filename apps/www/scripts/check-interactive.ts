@@ -12,6 +12,7 @@ import { checkComparisonLayout } from './comparison-layout.ts';
 import { checkCopyPage } from './copy-page.ts';
 import { checkDecisionLog } from './decision-log.ts';
 import { checkDemoHeader } from './demo-header.ts';
+import { checkDemoTree } from './demo-tree.ts';
 import { checkDocsPageInfo } from './docs-page-info.ts';
 import { checkDocsStructure } from './docs-structure.ts';
 import { checkHeaderVersion } from './header-version.ts';
@@ -118,6 +119,7 @@ try {
           checkShortcutOverlay(activeBrowser, origin),
           checkComparisonLayout(activeBrowser, origin),
           checkDemoHeader(activeBrowser, demoOrigin),
+          checkDemoTree(activeBrowser, demoOrigin),
           checkLanding(activeBrowser),
           checkDemoLanding(activeBrowser),
           checkLandingTabGroup(activeBrowser),
