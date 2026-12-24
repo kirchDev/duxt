@@ -93,7 +93,17 @@ it.each([
     reader,
     'en-GB'
   ]);
-  // The original is reachable as a page, so it is found as one, last.
+  // The original is reachable as a page, so it is found as one, last, and
+  // marked as something to link and not to quote.
+  expect(
+    searchSources(
+      duxtManifest([{ path: 'docs', locales: [other, 'en-GB'] }], {
+        defaultLocale: other
+      }),
+      undefined,
+      reader
+    ).map(({ linkOnly }) => linkOnly)
+  ).toEqual([undefined, true]);
   expect(searched([other, 'en-GB'], [other, 'en-GB'])).toEqual([
     'en-GB',
     other

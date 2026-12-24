@@ -79,11 +79,15 @@ vi.mock('#imports', () => ({
   useI18n: () => ({
     locale: ref(state.locale),
     fallbackLocale: ref(state.fallback),
-    locales: ref(['en', 'de', 'fr'])
+    locales: ref(['en', 'de', 'fr', 'en-GB'])
   }),
   queryCollection: (collection: string) => ({
     select: () => ({
-      all: async () => (state.paths[collection] ?? []).map((path) => ({ path }))
+      all: async () =>
+        (state.paths[collection] ?? []).map((path) => ({
+          path,
+          title: `Title of ${path}`
+        }))
     })
   })
 }));
@@ -336,3 +340,55 @@ it('keeps other sources and generated artefacts at their default editions with p
     source: { name: 'Demo', artefact: 'Releases' }
   });
 });
+
+it.each([
+  ['zh-CN', 'zh-TW'],
+  ['zh-TW', 'zh-CN']
+])(
+  'gives a page only %s has as one link to a %s reader',
+  async (original, reader) => {
+    state.sources = duxtManifest(
+      [{ path: 'docs', locales: [original, 'en-GB'] }],
+      { defaultLocale: original }
+    );
+    state.current = state.sources[0];
+    state.locale = reader;
+    state.fallback = 'en-GB';
+    state.paths = { docs: ['/alone'] };
+    vi.stubGlobal('fetch', async () =>
+      Response.json({
+        hits: [
+          ['/alone#urtext', 'Urtext heading', original],
+          ['/alone', 'Alone', original],
+          ['/en-GB/guide#intro', 'Intro', 'en-GB']
+        ].map(([url, title, locale]) => ({
+          document: {
+            id: url,
+            url,
+            title,
+            content: 'Urtext body',
+            source: '/',
+            locale
+          }
+        }))
+      })
+    );
+    const result = await useTypesenseSearch().search('Urtext');
+    expect(result.hits).toEqual([
+      {
+        id: '/alone',
+        title: 'Title of /alone',
+        titles: [],
+        content: '',
+        level: 1
+      },
+      {
+        id: '/en-GB/guide#intro',
+        title: 'Intro',
+        titles: [],
+        content: 'Urtext body',
+        level: 2
+      }
+    ]);
+  }
+);

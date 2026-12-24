@@ -17,6 +17,7 @@ import type { Nuxt, NuxtHooks } from '@nuxt/schema';
 import { duxtMarkdownPath, splitLocalePath } from '../../app/utils/locale-path';
 import { duxtRedirectTables } from '../../modules/redirects';
 import { planningBuild } from '../../modules/search-records';
+import { duxtFallbackLocale } from '../config/fallback-locale';
 import { servedLocaleCodes } from '../config/serve-locales';
 import { readContentCache, snapshotParseCache } from '../content/content-cache';
 import { routeMatches } from '../sources/editions';
@@ -122,9 +123,12 @@ function prepareRoutes(
     }
     for (const [path, collections] of byPath) {
       for (const locale of locales) {
-        const row = sourcesForRoute(path, locale, resolved).find(
-          ({ collection }) => collections.has(collection)
-        );
+        const row = sourcesForRoute(
+          path,
+          locale,
+          resolved,
+          duxtFallbackLocale(nuxt)
+        ).find(({ collection }) => collections.has(collection));
         if (!row) continue;
         const prefixed =
           locale &&

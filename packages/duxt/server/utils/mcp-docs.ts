@@ -1,8 +1,11 @@
+import redirectTables from '#duxt/redirects';
 import { queryCollection } from '@nuxt/content/nitro';
 import type { H3Event } from 'h3';
 import { localeCodesOf, splitLocalePath } from '../../app/utils/locale-path';
 import {
   languageCodes,
+  otherChineseScript,
+  servesChinese,
   type DuxtFallbackLocale
 } from '../../app/utils/locale-script';
 import { isInside } from '../../app/utils/version-paths';
@@ -98,12 +101,13 @@ export interface DuxtLocaleSetup {
 /**
  * Read that off the request.
  *
- * Nuxt resolves the routing strategy at build time and i18n merges the fallback
- * in its request hook.
+ * Nuxt resolves the routing strategy at build time. i18n merges the fallback
+ * when it renders a page, which none of these requests does, so a site that
+ * serves Chinese gets the value of the build (`build/config/fallback-locale.ts`).
  */
 export function duxtLocaleSetup(event: H3Event): DuxtLocaleSetup {
   const config = useRuntimeConfig(event) as {
-    duxt?: { i18nStrategy?: string };
+    duxt?: { i18nStrategy?: string; fallbackLocale?: DuxtFallbackLocale };
     public: {
       i18n?: {
         locales?: (string | { code: string })[];
@@ -118,10 +122,38 @@ export function duxtLocaleSetup(event: H3Event): DuxtLocaleSetup {
     codes,
     defaultLocale: i18n?.defaultLocale ?? codes[0],
     strategy: config.duxt?.i18nStrategy ?? 'prefix_except_default',
-    fallbackLocale: event.context.nuxtI18n?.vueI18nOptions?.fallbackLocale as
-      | DuxtFallbackLocale
-      | undefined
+    fallbackLocale:
+      config.duxt?.fallbackLocale ??
+      (event.context.nuxtI18n?.vueI18nOptions?.fallbackLocale as
+        | DuxtFallbackLocale
+        | undefined)
   };
+}
+
+/**
+ * Whether a public path redirects to the first page below it, so that no page
+ * is served there whatever its collection holds.
+ *
+ * Asked on a site that serves Chinese alone; the others keep answering with the
+ * list of pages the address used to have.
+ */
+export function duxtRetiredPath(path: string, setup: DuxtLocaleSetup): boolean {
+  return (
+    servesChinese(setup.codes) && Boolean(redirectTables.sectionTargets[path])
+  );
+}
+
+/**
+ * Whether a list may give no more of a page than a link under its title: its
+ * only version is in the Chinese script the reader does not read.
+ */
+export function duxtLinkOnly(
+  source: DuxtResolvedSource | undefined,
+  locale: string | undefined
+): boolean {
+  return Boolean(
+    source?.locale && locale && otherChineseScript(source.locale, locale)
+  );
 }
 
 /**
@@ -435,7 +467,11 @@ export async function duxtScopedPage(
       path: duxtPublicPath(documentPath, scope.locale, setup)
     }))
     .sort((a, b) => a.path.localeCompare(b.path))
-    .filter((page) => !cursor || page.path.localeCompare(cursor) > 0);
+    .filter(
+      (page) =>
+        (!cursor || page.path.localeCompare(cursor) > 0) &&
+        !duxtRetiredPath(page.path, setup)
+    );
   const size = Math.max(1, Math.min(DUXT_PAGE_MAX, limit));
   const matches: DuxtScopedPage[] = [];
   const batchSize = term === undefined ? size + 1 : 64;
@@ -488,7 +524,11 @@ export async function duxtScopedPage(
           ))
       )
         continue;
-      matches.push(page);
+      matches.push(
+        duxtLinkOnly(page.source, scope.locale ?? setup.defaultLocale)
+          ? { ...page, description: undefined, rawbody: undefined }
+          : page
+      );
       if (matches.length > size) break;
     }
   }

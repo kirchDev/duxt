@@ -21,6 +21,8 @@ type LocaleEntry =
 interface LocaleHolder {
   locales?: LocaleEntry[];
   bundle?: { onlyLocales?: string | string[] };
+  restructureDir?: string;
+  vueI18n?: string;
 }
 
 const codeOf = (entry: LocaleEntry) =>
@@ -33,7 +35,7 @@ const codeOf = (entry: LocaleEntry) =>
  * every layer itself, and accepts them as inline module options too. Rewriting
  * `nuxt.options.i18n` alone changes a copy it never reads.
  */
-function i18nHolders(nuxt: Nuxt): LocaleHolder[][] {
+export function i18nHolders(nuxt: Nuxt): LocaleHolder[][] {
   return nuxt.options._layers.map((layer) => {
     const config = layer.config as {
       i18n?: LocaleHolder;

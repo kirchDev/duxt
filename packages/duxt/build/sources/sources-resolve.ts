@@ -3,6 +3,7 @@
 import {
   configuredFallbacks,
   languageCodes,
+  otherChineseScript,
   readableSources,
   sameLanguage,
   type DuxtFallbackLocale
@@ -1231,12 +1232,24 @@ export function sourcesForRoute<
     )
   ];
 
+  // The original in the other Chinese script is for a page nothing else has, so
+  // every other language of the site is asked first, configured or not.
+  const last = ordered.at(-1);
+  if (locale && last?.locale && otherChineseScript(last.locale, locale))
+    return [
+      ...new Set([
+        ...ordered.slice(0, -1),
+        ...readableSources(candidates, locale),
+        last
+      ])
+    ];
+
   if (ordered.length) return ordered;
 
   // No original to end at. Still the reader's own script before the other one.
-  const last = candidates.length ? candidates : sources;
-  const readable = locale ? readableSources(last, locale) : last;
-  return (readable.length ? readable : last).slice(0, 1);
+  const rest = candidates.length ? candidates : sources;
+  const readable = locale ? readableSources(rest, locale) : rest;
+  return (readable.length ? readable : rest).slice(0, 1);
 }
 
 /**

@@ -39,6 +39,11 @@ export function otherChineseScript(a: string, b: string): boolean {
   return Boolean(script && other && script !== other);
 }
 
+/** Whether a site has readers this file's rule is about. */
+export function servesChinese(codes: readonly string[]): boolean {
+  return codes.some((code) => chineseScript(code) !== undefined);
+}
+
 /** One language, and for Chinese one script. */
 export function sameLanguage(a: string, b: string): boolean {
   return base(a) === base(b) && !otherChineseScript(a, b);

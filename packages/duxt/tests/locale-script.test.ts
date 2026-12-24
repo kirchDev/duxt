@@ -108,13 +108,32 @@ describe('the chain a page is read through', () => {
       { prefix: '', locale: original, isDefaultLocale: true },
       { prefix: '', locale: 'en-GB', isDefaultLocale: false }
     ];
-    expect(sourcesForRoute('/guide', code, sources, original)).toEqual([
+    // For a page nothing else has: English comes first, configured or not.
+    for (const fallback of [original, [original, 'en-GB'], false] as const)
+      expect(sourcesForRoute('/guide', code, sources, fallback)).toEqual([
+        sources[1],
+        sources[0]
+      ]);
+    expect(sourcesForRoute('/guide', code, [sources[0]!], original)).toEqual([
       sources[0]
     ]);
-    // A configured fallback the reader can use comes first.
-    expect(
-      sourcesForRoute('/guide', code, sources, [original, 'en-GB'])
-    ).toEqual([sources[1], sources[0]]);
+  });
+
+  it('asks the configured fallback before the other languages', () => {
+    const sources = ['zh-CN', 'en-GB', 'de-DE'].map((locale, index) => ({
+      prefix: '',
+      locale,
+      isDefaultLocale: index === 0
+    }));
+    const chain = (code: string, fallback?: string) =>
+      sourcesForRoute('/guide', code, sources, fallback).map(
+        ({ locale }) => locale
+      );
+    expect(chain('zh-TW', 'de-DE')).toEqual(['de-DE', 'en-GB', 'zh-CN']);
+    // Only for a reader who cannot read the original.
+    expect(chain('fr-FR', 'de-DE')).toEqual(['de-DE', 'zh-CN']);
+    expect(chain('fr-FR')).toEqual(['zh-CN']);
+    expect(chain('zh-CN')).toEqual(['zh-CN']);
   });
 });
 

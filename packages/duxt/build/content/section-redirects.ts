@@ -2,8 +2,11 @@ import type { ContentNavigationItem } from '@nuxt/content';
 import { orderedNavigation } from '../../app/utils/navigation-order';
 import { flattenedNavigationPages } from '../../app/utils/navigation-tree';
 import { editionRedirectRules } from '../sources/editions';
-import type { DuxtFallbackLocale } from '../../app/utils/locale-script';
-import { localeChain } from '../sources/sources-resolve';
+import {
+  servesChinese,
+  type DuxtFallbackLocale
+} from '../../app/utils/locale-script';
+import { localeChain, sourcesForRoute } from '../sources/sources-resolve';
 import type { CachedPage } from './content-cache';
 import { stripFrontmatter } from './frontmatter';
 import { isNavigationMeta, navigationMetaFolder } from './navigation-meta';
@@ -159,6 +162,7 @@ export function sectionRedirects(
   const prefixes = new Set(sources.map((source) => source.prefix));
 
   const byPrefix = Map.groupBy(sources, (source) => source.prefix);
+  const chinese = servesChinese([...locales, defaultLocale ?? '']);
   for (const source of sources) {
     if (source.generated || source.isDefaultLocale === false) continue;
     const translations = new Map(
@@ -169,30 +173,54 @@ export function sectionRedirects(
         )
         .map((entry) => [entry.locale, entry.collection])
     );
-    const original = byCollection.get(source.collection) ?? [];
+    const originals = new Map(
+      (byCollection.get(source.collection) ?? []).map((page) => [
+        page.path,
+        page
+      ])
+    );
     const computed = new Map<string, Destinations>();
     for (const locale of ['', ...locales]) {
-      const chain = localeChain(
-        locale || defaultLocale,
-        [...translations.keys()],
-        fallbackLocale
-      ).flatMap((code) => {
-        const collection = translations.get(code);
-        return collection ? [collection] : [];
-      });
+      const reader = locale || defaultLocale;
+      // Best first. A site that serves Chinese asks exactly what the page asks.
+      // The others put every translation before the original, as they always did.
+      const chain = chinese
+        ? sourcesForRoute(
+            source.prefix || '/',
+            reader,
+            (byPrefix.get(source.prefix) ?? [])
+              .filter((entry) => !entry.generated)
+              .map((entry) => ({
+                ...entry,
+                isDefaultLocale: entry.isDefaultLocale !== false
+              })),
+            fallbackLocale
+          ).map((entry) => entry.collection)
+        : [
+            ...localeChain(
+              reader,
+              [...translations.keys()],
+              fallbackLocale
+            ).flatMap((code) => translations.get(code) ?? []),
+            source.collection
+          ];
       const key = chain.join(',');
       let bySection = computed.get(key);
       if (!bySection) {
-        const pages = new Map(original.map((page) => [page.path, page]));
+        const pages = new Map<string, CachedPage>();
         for (const collection of [...chain].reverse()) {
           for (const page of byCollection.get(collection) ?? []) {
             const previous = pages.get(page.path);
             pages.set(
               page.path,
-              previous
+              // The original orders the pages it has.
+              previous && collection !== source.collection
                 ? {
                     ...page,
-                    content: { ...page.content, stem: previous.content.stem }
+                    content: {
+                      ...page.content,
+                      stem: (originals.get(page.path) ?? previous).content.stem
+                    }
                   }
                 : page
             );

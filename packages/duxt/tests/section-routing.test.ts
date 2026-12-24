@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { JSDOM } from 'jsdom';
-import { expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Nuxt } from '@nuxt/schema';
 import redirects, { duxtRedirectTables } from '../modules/redirects';
 import { duxtReport } from '../build/cli/report';
@@ -13,7 +13,10 @@ import type { CachedPage } from '../build/content/content-cache';
 
 const input = vi.hoisted(() => ({
   pages: [] as CachedPage[],
-  translated: false
+  translated: false,
+  locales: ['en-GB', 'de-DE'],
+  runtimeConfig: {} as { duxt?: { fallbackLocale: string } },
+  strategy: 'prefix_except_default'
 }));
 vi.mock('../build/content/content-cache', () => ({
   contentCacheFile: (root: string) => root,
@@ -23,7 +26,7 @@ vi.mock('../build/content/content-cache', () => ({
 vi.mock('../build/config/duxt-app-config', () => {
   const config = () => ({
     health: false,
-    locales: ['en-GB', 'de-DE'],
+    locales: input.locales,
     sources: [fixtureSource()]
   });
   return { readDuxtBuildConfig: config, readDuxtSiteBuildConfig: config };
@@ -52,7 +55,11 @@ function page(
 function fixtureSource() {
   return {
     path: 'docs',
-    ...(input.translated ? { locales: ['en-GB', 'de'] } : {})
+    ...(input.translated
+      ? {
+          locales: input.locales.map((code) => (code === 'de-DE' ? 'de' : code))
+        }
+      : {})
   };
 }
 
@@ -69,17 +76,22 @@ async function configure(
     options: {
       rootDir: '/fixture',
       _layers: [
-        {
-          config: { rootDir: '/fixture', i18n: { locales: ['en-GB', 'de-DE'] } }
-        }
+        { config: { rootDir: '/fixture', i18n: { locales: input.locales } } }
       ],
       build: { templates: [] },
-      appConfig: { duxt: { resolvedSources: duxtManifest([fixtureSource()]) } },
+      runtimeConfig: input.runtimeConfig,
+      appConfig: {
+        duxt: {
+          resolvedSources: duxtManifest([fixtureSource()], {
+            defaultLocale: input.locales[0]
+          })
+        }
+      },
       serverHandlers: [{ route: '/reserved', handler: 'reserved.ts' }],
       i18n: {
-        defaultLocale: 'en-GB',
-        strategy: 'prefix_except_default',
-        locales: ['en-GB', 'de-DE']
+        defaultLocale: input.locales[0],
+        strategy: input.strategy,
+        locales: input.locales
       }
     },
     callHook: vi.fn(),
@@ -198,6 +210,52 @@ it('redirects an overview while serving and indexing the translated index articl
   expect(records).toContainEqual(
     expect.objectContaining({ url: '/de-DE/guides', title: 'Anleitungen' })
   );
+});
+
+describe('a site that serves both Chinese scripts', () => {
+  const site = { ...input };
+  afterEach(() => Object.assign(input, site));
+
+  const overview = page('/guides', '1.guides/index', {
+    rawbody: '::page-cards\n::'
+  });
+  const english = {
+    ...overview,
+    collection: 'docs_en_GB',
+    content: { ...overview.content, rawbody: 'An actual article.' }
+  };
+  const pages = [overview, english, page('/guides/start', '1.guides/1.start')];
+
+  it.each([
+    ['en-GB', false],
+    ['zh-CN', true]
+  ])(
+    'redirects by the fallback the page uses, %s',
+    async (fallbackLocale, redirected) => {
+      input.locales = ['zh-CN', 'zh-TW', 'en-GB', 'fr-FR'];
+      input.runtimeConfig = { duxt: { fallbackLocale } };
+      const { tables } = await configure(pages, {}, true);
+
+      expect(tables.sectionTargets['/guides']).toBe('/guides/start');
+      // Never by way of the other script, whatever is configured.
+      expect(tables.sectionTargets).not.toHaveProperty('/zh-TW/guides');
+      expect(tables.sectionTargets).not.toHaveProperty('/en-GB/guides');
+      expect('/fr-FR/guides' in tables.sectionTargets).toBe(redirected);
+    }
+  );
+
+  it('redirects an address without a prefix only where every reader is', async () => {
+    input.locales = ['zh-CN', 'zh-TW', 'en-GB'];
+    input.runtimeConfig = { duxt: { fallbackLocale: 'en-GB' } };
+    input.strategy = 'no_prefix';
+
+    expect(
+      (await configure(pages, {}, true)).tables.sectionTargets
+    ).not.toHaveProperty('/guides');
+    expect(
+      (await configure([overview, pages[2]!], {}, true)).tables.sectionTargets
+    ).toHaveProperty('/guides', '/guides/start');
+  });
 });
 
 it.each([true, false])(

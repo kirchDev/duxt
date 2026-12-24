@@ -30,6 +30,10 @@ const database = vi.hoisted(() => ({
   reads: [] as { fields: string[]; rows: number }[]
 }));
 
+const redirects = vi.hoisted(() => ({
+  sectionTargets: {} as Record<string, string>
+}));
+vi.mock('#duxt/redirects', () => ({ default: redirects }));
 vi.mock('@nuxt/content/nitro', () => ({
   queryCollection: (_event: unknown, name: string) => {
     let wanted: string | undefined;
@@ -99,11 +103,14 @@ let i18n = {
   strategy: 'prefix_except_default'
 };
 
-const event = {
-  context: {
-    nuxtI18n: { vueI18nOptions: { fallbackLocale: 'en' as string | string[] } }
-  }
-};
+/**
+ * What the build read for a site that serves Chinese, and nothing elsewhere.
+ *
+ * Not on the event, where i18n puts it while it RENDERS a page: these requests
+ * render none, and a fixture that carried it hid that they had no fallback.
+ */
+let fallbackLocale: string | string[] | undefined;
+const event = { context: {} };
 
 /**
  * Every field the MCP SDK puts on a tool handler's second argument.
@@ -203,7 +210,8 @@ beforeEach(() => {
     defaultLocale: 'en',
     strategy: 'prefix_except_default'
   };
-  event.context.nuxtI18n.vueI18nOptions.fallbackLocale = 'en';
+  fallbackLocale = undefined;
+  redirects.sectionTargets = {};
   vi.stubGlobal('defineMcpTool', (definition: unknown) => definition);
   // Nitro's own, and the only way into the request from inside a tool — which
   // is why the layer turns `nitro.experimental.asyncContext` on.
@@ -211,7 +219,10 @@ beforeEach(() => {
   vi.stubGlobal('useAppConfig', () => ({
     duxt: { title: 'Test docs', resolvedSources: sources }
   }));
-  vi.stubGlobal('useRuntimeConfig', () => ({ public: { i18n } }));
+  vi.stubGlobal('useRuntimeConfig', () => ({
+    public: { i18n },
+    duxt: { fallbackLocale }
+  }));
 
   const collection = (prefix: string, locale?: string) =>
     sources.find(
@@ -592,6 +603,14 @@ describe('read_page', () => {
     expect(page).toContain('de');
   });
 
+  it('keeps answering for an address that redirects', async () => {
+    redirects.sectionTargets = { '/app/guide': '/app/deploying' };
+    expect(await text('list-pages', { prefix: '/app' })).toContain(
+      '/app/guide'
+    );
+    expect(await text('read-page', { path: '/app/guide' })).toContain('Guide');
+  });
+
   it('falls back to the original where a translation is missing', async () => {
     const page = await text('read-page', { path: '/de/app/deploying' });
     expect(page).toContain('Deploy to Cloudflare Workers.');
@@ -617,6 +636,7 @@ describe.each([
   const row = (name: string, language: string): Row => ({
     path: `/${name}`,
     title: `${name} (${language})`,
+    description: `Described in ${language}.`,
     rawbody: `Written in ${language}.`
   });
 
@@ -634,7 +654,7 @@ describe.each([
       defaultLocale: 'en-GB',
       strategy: 'prefix_except_default'
     };
-    event.context.nuxtI18n.vueI18nOptions.fallbackLocale = fallback;
+    fallbackLocale = fallback;
     database.pages = Object.fromEntries(
       Object.entries(pages).map(([language, names]) => [
         sources.find((source) => source.locale === language)!.collection,
@@ -710,6 +730,27 @@ describe.each([
     const listing = await list();
     expect(listing).toContain(`/${reader}/guide — guide (en-GB)`);
     expect(listing).toContain(`/${reader}/deploying — deploying (${other})`);
+  });
+
+  it('is given a link to such an original and none of its text', async () => {
+    site({ [other]: ['guide', 'deploying'], 'en-GB': ['guide'] });
+    const link = `- /${reader}/deploying — deploying (${other})`;
+
+    expect((await list()).split('\n')).toContain(link);
+    // Still found by its text.
+    expect((await search(`Written in ${other}.`)).split('\n')).toEqual([link]);
+    expect(await list()).toContain('Described in en-GB.');
+    expect(await list()).not.toContain(`Described in ${other}.`);
+  });
+
+  it('is not sent to an address that redirects', async () => {
+    site({ 'en-GB': ['guide', 'topic'] });
+    redirects.sectionTargets = { [`/${reader}/topic`]: `/${reader}/guide` };
+
+    expect(await list()).not.toContain('/topic');
+    expect(await search('topic')).not.toContain('- /');
+    const { result } = await call('read-page', { path: `/${reader}/topic` });
+    expect(result.isError).toBe(true);
   });
 });
 

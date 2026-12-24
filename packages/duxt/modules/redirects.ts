@@ -15,7 +15,11 @@ import {
   type SectionRouting
 } from '../build/content/section-routing';
 import { isNavigationMeta } from '../build/content/navigation-meta';
-import type { DuxtFallbackLocale } from '../app/utils/locale-script';
+import {
+  servesChinese,
+  type DuxtFallbackLocale
+} from '../app/utils/locale-script';
+import { duxtFallbackLocale } from '../build/config/fallback-locale';
 import { splitLocalePath } from '../app/utils/locale-path';
 import {
   editionRedirectRules,
@@ -270,16 +274,32 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
     );
     const rules = { ...sets.edition, ...sets.frontmatter };
 
-    for (const [path, to] of Object.entries(
+    // What the page falls back to, where the build has read it.
+    const fallbackLocale =
+      duxtFallbackLocale(nuxt) === undefined
+        ? i18n?.fallbackLocale
+        : duxtFallbackLocale(nuxt);
+    const redirectsFor = (reader: string | undefined) =>
       sectionRedirects(
         cached,
         sources,
         editions,
         sectionLocales,
-        i18n?.defaultLocale,
-        i18n?.fallbackLocale
-      )
-    )) {
+        reader,
+        fallbackLocale
+      );
+    const sections = redirectsFor(i18n?.defaultLocale);
+    // Without a prefix one address serves every reader, so it redirects only
+    // where it would for each of them.
+    const readers = servedLocaleCodes(nuxt);
+    if (i18n?.strategy === 'no_prefix' && servesChinese(readers))
+      for (const reader of readers) {
+        const own = redirectsFor(reader);
+        for (const [path, to] of Object.entries(sections))
+          if (own[path] !== to) delete sections[path];
+      }
+
+    for (const [path, to] of Object.entries(sections)) {
       if (reserved.some((route) => routeMatches(route, path))) continue;
       const rule = nitro.routeRules?.[path];
       if (sets.frontmatter[path]) {

@@ -6,9 +6,11 @@ import {
   type DuxtResolvedSource
 } from '../../build/sources/sources-resolve';
 import { duxtPageSearchable } from '../../app/utils/page-controls';
+import { servesChinese } from '../../app/utils/locale-script';
 import { duxtMarkdownPath } from '../../app/utils/locale-path';
 import { isNavigationMeta } from '../../build/content/navigation-meta';
 import {
+  duxtLinkOnly,
   duxtLocaleSetup,
   duxtPublicPath,
   type DuxtLocaleSetup
@@ -111,8 +113,12 @@ export async function llmsPages(
   includeRawbody = false
 ) {
   const fields = ['path', 'title', 'description', 'search'] as const;
+  const setup = duxtLocaleSetup(event);
+  // A hidden translation hides the page. Dropped before the version is chosen,
+  // it would hand its reader the original instead.
+  const chosenFirst = servesChinese(setup.codes);
   const pages = await duxtPublicPages(
-    duxtLocaleSetup(event),
+    setup,
     sources,
     // llms.txt is a map of the documentation a reader should start with. Older
     // versions stay published at their own URLs, but making an agent choose
@@ -122,7 +128,7 @@ export async function llmsPages(
       const query = collectionQuery(event, name);
       if (includeRawbody)
         return (await query.select(...fields, 'rawbody', 'type').all()).filter(
-          duxtPageSearchable
+          (page) => chosenFirst || duxtPageSearchable(page)
         );
       return withMarkdownAvailability(
         event,
@@ -131,12 +137,18 @@ export async function llmsPages(
       );
     }
   );
-  if (includeRawbody) return pages;
+  if (includeRawbody) return pages.filter(duxtPageSearchable);
 
   // An empty translation serves HTML and shadows the original's Markdown.
-  return pages.filter(
-    (page) => 'markdown' in page && page.markdown && duxtPageSearchable(page)
-  );
+  return pages
+    .filter(
+      (page) => 'markdown' in page && page.markdown && duxtPageSearchable(page)
+    )
+    .map((page) =>
+      duxtLinkOnly(page.duxtSource, page.duxtLocale)
+        ? { ...page, description: undefined }
+        : page
+    );
 }
 
 /**

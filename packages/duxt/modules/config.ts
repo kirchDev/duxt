@@ -16,6 +16,7 @@ import { stripLocalePrefix } from '../app/utils/locale-path';
 import { docsOrigin, docsSearchPath } from '../app/utils/deployment-links';
 import { setupMermaid } from '../build/mermaid/setup';
 import { runtimeGrammars } from '../build/content/runtime-grammars';
+import { readFallbackLocale } from '../build/config/fallback-locale';
 import { serveLocales } from '../build/config/serve-locales';
 import { setupCardFonts } from '../build/og-image/card-fonts';
 import { withSourceAreas } from '../app/utils/section-scope';
@@ -200,14 +201,20 @@ export default async function duxtConfig(_options: unknown, nuxt: Nuxt) {
   writeGrammars(nuxt, config);
   checkSourceLocales(nuxt, config, resolvedSources);
   serveLocales(nuxt, config?.locales);
-  nuxt.hook('modules:done', () => {
+  nuxt.hook('modules:done', async () => {
     // Only now are the locales known that modules registered.
     setupCardFonts(nuxt);
-    // Nitro needs the build-time i18n strategy to reproduce the app's public paths.
+    const fallbackLocale = await readFallbackLocale(nuxt);
+    // Nitro needs the build-time i18n strategy to reproduce the app's public paths,
+    // and the fallback to find the version of a page the app shows there.
     const runtime = nuxt.options.runtimeConfig as {
       duxt?: Record<string, unknown>;
     };
-    (runtime.duxt ??= {}).i18nStrategy = nuxt.options.i18n?.strategy;
+    runtime.duxt = {
+      ...runtime.duxt,
+      i18nStrategy: nuxt.options.i18n?.strategy,
+      ...(fallbackLocale === undefined ? {} : { fallbackLocale })
+    };
   });
   shareSiteUrl(nuxt);
   nameMcpServer(nuxt, config?.title);
