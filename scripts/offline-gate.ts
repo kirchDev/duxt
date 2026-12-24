@@ -176,6 +176,7 @@ const siteChecks = {
       'decision-log',
       'demo-header',
       'demo-mega-images',
+      'demo-menu',
       'demo-tree',
       'docs-page-info',
       'docs-structure',

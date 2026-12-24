@@ -246,7 +246,8 @@ export default defineAppConfig({
               'Images',
               'Imagens'
             ),
-            to: '/docs/images'
+            to: '/docs/images',
+            icon: 'lucide:image'
           },
           {
             label: menuText(
@@ -256,7 +257,8 @@ export default defineAppConfig({
               'Diagrammes',
               'Diagramas'
             ),
-            to: '/docs/diagrams'
+            to: '/docs/diagrams',
+            icon: 'lucide:workflow'
           },
           {
             label: {
