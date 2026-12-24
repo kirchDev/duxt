@@ -91,3 +91,56 @@ it('overlays origin locales and admits only explicit edges into the selected tar
     )
   ).toEqual([['Old missing', german.collection]]);
 });
+
+it.each([
+  ['zh-CN', 'zh-TW'],
+  ['zh-TW', 'zh-CN']
+])(
+  'lists linkers on an original in %s by the version a reader of %s has',
+  (original, reader) => {
+    const sources = resolveSources(
+      [
+        {
+          path: 'wiki',
+          slug: 'wiki',
+          pageType: 'article',
+          locales: [original, 'en-GB', reader]
+        }
+      ],
+      { defaultLocale: original }
+    );
+    const of = (locale: string) =>
+      sources.find((source) => source.locale === locale)!;
+    const row = (locale: string, path: string): WikiPage => ({
+      collection: of(locale).collection,
+      path,
+      title: `${path} in ${locale}`,
+      categories: [],
+      aliases: [],
+      links: [{ kind: 'wiki', target: 'Missing' }]
+    });
+    const pages = [
+      row(original, '/wiki/translated'),
+      row(original, '/wiki/english'),
+      row(original, '/wiki/original'),
+      row('en-GB', '/wiki/translated'),
+      row('en-GB', '/wiki/english'),
+      row(reader, '/wiki/translated')
+    ];
+
+    // The page on screen exists in the original alone.
+    const { wanted } = wikiViewerMaintenance(pages, {
+      source: of(original),
+      sources,
+      locale: reader,
+      fallbackLocale: 'en-GB'
+    });
+    expect(
+      wanted.flatMap(({ linkers }) => linkers.map(({ title }) => title)).sort()
+    ).toEqual([
+      '/wiki/english in en-GB',
+      `/wiki/original in ${original}`,
+      `/wiki/translated in ${reader}`
+    ]);
+  }
+);

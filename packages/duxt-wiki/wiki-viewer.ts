@@ -38,9 +38,19 @@ export function wikiViewerMaintenance(
   pages: WikiPage[],
   context: WikiLinkContext
 ) {
+  // The versions the reader gets, not the ones the page on screen links to: it
+  // can be an original in a language every other page has been translated from.
   const own = visible(
     pages,
-    wikiLinkScope('', context).chain.map((source) => source.collection)
+    [
+      ...sourcesForRoute(
+        context.source.prefix || '/',
+        context.locale ?? context.source.locale,
+        context.sources,
+        context.fallbackLocale
+      ),
+      context.source
+    ].map((source) => source.collection)
   );
   const keys = new Set(own.map(wikiPageKey));
   const foreign = visible(pages, wikiOriginCollections(context))
