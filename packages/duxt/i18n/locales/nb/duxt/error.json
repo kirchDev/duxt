@@ -2,6 +2,7 @@
   "duxt": {
     "error": {
       "title": "Noe gikk galt",
+      "notFound": "Finner ikke siden",
       "elsewhere": "Den finnes i:",
       "back": "Tilbake til dokumentasjonen",
       "nearest": "Mente du en av disse?"

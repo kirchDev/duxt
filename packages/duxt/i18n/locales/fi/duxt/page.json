@@ -46,6 +46,7 @@
         "description": "Näytettävä kieli: {language}."
       },
       "anchor": "Linkki tähän osioon",
+      "required": "pakollinen",
       "video": {
         "notice": "{provider} saa tietoja sinusta, esimerkiksi IP-osoitteesi, heti kun video latautuu.",
         "load": "Lataa tämä video",

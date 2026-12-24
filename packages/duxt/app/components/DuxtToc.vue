@@ -60,9 +60,11 @@ watch(
     <!-- The fixed link block that belongs on every page, configured once. -->
     <nav
       v-if="!inline && duxt.aside?.links?.length"
-      :aria-label="duxt.aside.title ?? 'Community'"
+      :aria-label="duxt.aside.title || $t('duxt.defaults.aside.title')"
     >
-      <p class="mb-3 font-medium">{{ duxt.aside.title ?? 'Community' }}</p>
+      <p class="mb-3 font-medium">
+        {{ duxt.aside.title || $t('duxt.defaults.aside.title') }}
+      </p>
       <ul class="space-y-2">
         <li v-for="link in duxt.aside.links" :key="link.to">
           <NuxtLink

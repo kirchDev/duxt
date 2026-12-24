@@ -46,6 +46,7 @@
         "description": "표시 중인 언어: {language}."
       },
       "anchor": "이 섹션으로 연결되는 링크",
+      "required": "필수",
       "video": {
         "notice": "동영상이 로드되는 즉시 {provider}에서 IP 주소와 같은 사용자 데이터를 받습니다.",
         "load": "이 동영상 불러오기",

@@ -1,0 +1,17 @@
+{
+  "duxt": {
+    "ui": {
+      "close": "Stäng",
+      "more": "Mer",
+      "sidebar": {
+        "title": "Sidofält",
+        "description": "Visar sidofältet på små skärmar.",
+        "toggle": "Visa eller dölj sidofältet"
+      },
+      "commands": {
+        "title": "Kommandopalett",
+        "description": "Sök efter ett kommando att köra."
+      }
+    }
+  }
+}

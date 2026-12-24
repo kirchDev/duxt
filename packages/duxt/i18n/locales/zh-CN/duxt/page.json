@@ -46,6 +46,7 @@
         "description": "当前显示语言：{language}。"
       },
       "anchor": "链接到此章节",
+      "required": "必填",
       "video": {
         "notice": "视频一加载，{provider} 就会收到有关您的数据，例如您的 IP 地址。",
         "load": "加载此视频",

@@ -21,6 +21,6 @@ const { toggleSidebar } = useSidebar();
     @click="toggleSidebar"
   >
     <Icon name="lucide:panel-left" class="rtl:-scale-x-100" />
-    <span class="sr-only">Toggle Sidebar</span>
+    <span class="sr-only">{{ $t('duxt.ui.sidebar.toggle') }}</span>
   </Button>
 </template>

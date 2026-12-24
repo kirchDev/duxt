@@ -46,6 +46,7 @@
         "description": "Limba afișată: {language}."
       },
       "anchor": "Link către această secțiune",
+      "required": "obligatoriu",
       "video": {
         "notice": "{provider} primește date despre tine, de exemplu adresa ta IP, imediat ce se încarcă videoclipul.",
         "load": "Încarcă acest videoclip",

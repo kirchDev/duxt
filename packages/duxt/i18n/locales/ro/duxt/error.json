@@ -2,6 +2,7 @@
   "duxt": {
     "error": {
       "title": "Ceva nu a mers bine",
+      "notFound": "Pagina nu a fost găsită",
       "elsewhere": "Există în:",
       "back": "Înapoi la documentație",
       "nearest": "Te refereai la una dintre acestea?"

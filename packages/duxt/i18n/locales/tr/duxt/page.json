@@ -46,6 +46,7 @@
         "description": "Gösterilen dil: {language}."
       },
       "anchor": "Bu bölüme bağlantı",
+      "required": "zorunlu",
       "video": {
         "notice": "Video yüklenir yüklenmez {provider}, IP adresiniz gibi sizinle ilgili verileri alır.",
         "load": "Bu videoyu yükle",

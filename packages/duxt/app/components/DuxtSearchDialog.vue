@@ -33,6 +33,7 @@ const { search, countElsewhere, init, labelled, scope, scopable, edition } =
     ) => Promise<DuxtSearchElsewhere[]>;
   };
 const analytics = useDuxtAnalytics();
+const { t } = useI18n();
 
 const results = ref<DuxtSearchHit[]>([]);
 
@@ -142,7 +143,8 @@ const sources = computed(() => duxt.resolvedSources ?? []);
 /** Which section a path belongs to, for grouping the hits. */
 function sectionOf(path: string) {
   return (
-    sectionLabelForPath(path, sections.value, sources.value) ?? 'Documentation'
+    sectionLabelForPath(path, sections.value, sources.value) ??
+    t('duxt.nav.docs')
   );
 }
 
@@ -358,7 +360,7 @@ const searchHint = computed(() => hint('search'));
           class="absolute end-3 top-2 inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Icon name="lucide:x" class="size-4" />
-          <span class="sr-only">Close</span>
+          <span class="sr-only">{{ $t('duxt.ui.close') }}</span>
         </component>
         <!-- The input is ours, not CommandInput: that one writes into Command's own
              filterState, and Command would then score the list a second time

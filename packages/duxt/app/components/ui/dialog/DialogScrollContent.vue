@@ -57,7 +57,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits);
           class="absolute top-4 end-4 p-0.5 transition-colors rounded-md hover:bg-secondary"
         >
           <Icon name="lucide:x" class="w-4 h-4" />
-          <span class="sr-only">Close</span>
+          <span class="sr-only">{{ $t('duxt.ui.close') }}</span>
         </DialogClose>
       </DialogContent>
     </DialogOverlay>

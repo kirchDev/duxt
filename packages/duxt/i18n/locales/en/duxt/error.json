@@ -2,6 +2,7 @@
   "duxt": {
     "error": {
       "title": "Something went wrong",
+      "notFound": "Page not found",
       "elsewhere": "It exists in:",
       "back": "Back to the documentation",
       "nearest": "Did you mean one of these?"

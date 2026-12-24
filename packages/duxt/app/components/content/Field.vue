@@ -32,7 +32,7 @@ defineProps<{
       }}</code>
 
       <UiBadge v-if="required" variant="secondary" class="text-[10px]">
-        required
+        {{ $t('duxt.page.required') }}
       </UiBadge>
 
       <code

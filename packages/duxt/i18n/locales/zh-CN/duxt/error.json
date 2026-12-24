@@ -2,6 +2,7 @@
   "duxt": {
     "error": {
       "title": "出错了",
+      "notFound": "页面未找到",
       "elsewhere": "可在以下位置找到：",
       "back": "返回文档",
       "nearest": "您要找的是以下页面吗？"

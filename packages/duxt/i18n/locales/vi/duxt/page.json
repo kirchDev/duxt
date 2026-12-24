@@ -46,6 +46,7 @@
         "description": "Ngôn ngữ đang hiển thị: {language}."
       },
       "anchor": "Liên kết đến phần này",
+      "required": "bắt buộc",
       "video": {
         "notice": "{provider} nhận dữ liệu về bạn, chẳng hạn như địa chỉ IP, ngay khi video được tải.",
         "load": "Tải video này",

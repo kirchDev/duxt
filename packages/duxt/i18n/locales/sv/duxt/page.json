@@ -46,6 +46,7 @@
         "description": "Språk som visas: {language}."
       },
       "anchor": "Länk till det här avsnittet",
+      "required": "obligatorisk",
       "video": {
         "notice": "{provider} får uppgifter om dig, till exempel din IP-adress, så snart videon laddas.",
         "load": "Ladda den här videon",

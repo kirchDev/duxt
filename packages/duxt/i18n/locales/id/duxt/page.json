@@ -46,6 +46,7 @@
         "description": "Bahasa yang ditampilkan: {language}."
       },
       "anchor": "Tautan ke bagian ini",
+      "required": "wajib",
       "video": {
         "notice": "{provider} menerima data tentang Anda, seperti alamat IP Anda, begitu video dimuat.",
         "load": "Muat video ini",

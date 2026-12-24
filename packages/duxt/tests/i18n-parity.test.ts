@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { parse } from 'vue/compiler-sfc';
 import {
   defaultInterfaceLocales,
   interfaceLocales,
@@ -223,5 +224,248 @@ describe('American English', () => {
     });
 
     expect(shown).toEqual([]);
+  });
+});
+
+/**
+ * The languages with a script of their own, where an English value left in the
+ * catalogue shows at a glance. A value of a Latin-script language may equal the
+ * English one by right, so those cannot be told apart.
+ */
+const SCRIPTS: Record<string, RegExp> = {
+  ar: /\p{Script=Arabic}/u,
+  el: /\p{Script=Greek}/u,
+  he: /\p{Script=Hebrew}/u,
+  hi: /\p{Script=Devanagari}/u,
+  ja: /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u,
+  ko: /\p{Script=Hangul}/u,
+  ru: /\p{Script=Cyrillic}/u,
+  th: /\p{Script=Thai}/u,
+  uk: /\p{Script=Cyrillic}/u,
+  'zh-CN': /\p{Script=Han}/u,
+  'zh-TW': /\p{Script=Han}/u
+};
+
+/** Names and technical words that are written the same way everywhere. */
+const SAME_EVERYWHERE = new Set([
+  'Webhook',
+  'JSON',
+  'cURL',
+  'Cookie',
+  'cookie'
+]);
+
+describe('no English is left in a catalogue', () => {
+  const pairs = packages.flatMap((pkg) =>
+    Object.keys(SCRIPTS).map((lang) => [pkg, lang] as const)
+  );
+
+  it.each(pairs)('%s writes %s in its own script', (pkg, lang) => {
+    const english = files(pkg, lang).flatMap((file) =>
+      [...keys(pkg, lang, file)]
+        .filter(([, value]) => {
+          const words = value.replace(/\{\w+\}/g, '');
+          return (
+            /\p{Script=Latin}{2,}/u.test(words) &&
+            !SCRIPTS[lang]!.test(words) &&
+            !SAME_EVERYWHERE.has(value)
+          );
+        })
+        .map(([key, value]) => `${key}: ${value}`)
+    );
+
+    expect(english).toEqual([]);
+  });
+});
+
+/** Every file below a package's `app/`, as a path from `packages/`. */
+function sources(extension: string): string[] {
+  return readdirSync(packagesDir)
+    .filter((name) => existsSync(`${packagesDir}/${name}/app`))
+    .flatMap((name) =>
+      readdirSync(`${packagesDir}/${name}/app`, { recursive: true })
+        .map((path) => `${name}/app/${String(path)}`)
+        .filter((path) => path.endsWith(extension))
+    )
+    .sort();
+}
+
+type TemplateNode = {
+  type: number;
+  name?: string;
+  content?: unknown;
+  value?: { content: string };
+  arg?: { content: string };
+  exp?: { loc: { source: string } };
+  props?: TemplateNode[];
+  children?: TemplateNode[];
+};
+
+/** Attributes and props a reader sees or hears. */
+const SPOKEN =
+  /^(?:aria-(?:label|description|roledescription|valuetext|placeholder)|title|alt|placeholder|label|description|(?:.*-)?(?:label|title|text|alt|placeholder))$/;
+
+const WORD = /\p{L}{2,}/u;
+
+/** The words an expression writes itself; a message key is not one of them. */
+function writtenIn(expression: string): string[] {
+  return [...expression.matchAll(/'([^'\n]*)'|"([^"\n]*)"|`([^`]*)`/g)]
+    .map((match) =>
+      (match[1] ?? match[2] ?? match[3]!).replace(/\$\{[^}]*\}/g, '').trim()
+    )
+    .filter((text) => WORD.test(text) && !/^duxt(?:\.\w+)+\.?$/.test(text));
+}
+
+/** Text a component shows or announces without asking a catalogue for it. */
+function hardCoded(source: string): string[] {
+  const { descriptor } = parse(source, { ignoreEmpty: false });
+  const found: string[] = [];
+
+  const visit = (node: TemplateNode) => {
+    if (node.type === 2 && WORD.test(String(node.content)))
+      found.push(String(node.content).trim());
+    if (node.type === 5)
+      found.push(
+        ...writtenIn((node.content as { loc: { source: string } }).loc.source)
+      );
+
+    for (const prop of node.props ?? []) {
+      if (prop.type === 6 && SPOKEN.test(prop.name!) && prop.value) {
+        if (WORD.test(prop.value.content)) found.push(prop.value.content);
+      } else if (
+        prop.type === 7 &&
+        prop.exp &&
+        (prop.name === 'text' ||
+          (prop.name === 'bind' && SPOKEN.test(prop.arg?.content ?? '')))
+      ) {
+        found.push(...writtenIn(prop.exp.loc.source));
+      }
+    }
+
+    for (const child of node.children ?? []) visit(child);
+  };
+
+  if (descriptor.template?.ast)
+    visit(descriptor.template.ast as unknown as TemplateNode);
+
+  return [
+    ...found,
+    ...hardCodedInScript(
+      `${descriptor.script?.content ?? ''}\n${descriptor.scriptSetup?.content ?? ''}`
+    )
+  ];
+}
+
+/** A default, a fallback or an error message written as an English phrase. */
+function hardCodedInScript(source: string): string[] {
+  const code = source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/^\s*\/\/.*$/gm, '');
+
+  return [
+    ...code.matchAll(
+      /(?:\b(?:title|label|description|placeholder|statusMessage|text|alt)\s*[:=]|\?\?|\|\|)\s*(?:'([^'\n]*)'|"([^"\n]*)"|`([^`$]*)`)/g
+    )
+  ]
+    .map((match) => (match[1] ?? match[2] ?? match[3]!).trim())
+    .filter((text) => /^\p{Lu}\p{Ll}+/u.test(text));
+}
+
+/**
+ * What stays as written, per file. An entry nobody writes any more fails too,
+ * so the list cannot outlive its reasons.
+ */
+const WRITTEN_AS_IS: Record<string, string[]> = {
+  // Units and OpenAPI's own field names.
+  'duxt-api-reference/app/components/DuxtOpenApiClient.vue': ['ms'],
+  'duxt-api-reference/app/components/DuxtOpenApiParameters.vue': [
+    'allowEmptyValue',
+    'explode=',
+    'style='
+  ],
+  // Names of products.
+  'duxt-api-reference/app/utils/request-samples.ts': ['Guzzle', 'Laravel Http'],
+  'duxt/app/components/DuxtFooter.vue': ['duxt'],
+  'duxt/app/components/DuxtSidebarFoot.vue': ['duxt'],
+  'duxt/app/components/content/Vimeo.vue': ['Vimeo'],
+  'duxt/app/components/content/Youtube.vue': ['YouTube'],
+  // The reason phrase of the response; `error.vue` shows its translation.
+  'duxt/app/components/DuxtContentPage.vue': ['Page not found'],
+  // Drawn code.
+  'duxt/app/components/DuxtLandingFeatureArt.vue': [
+    'docs',
+    'extends',
+    'nuxt.config.ts'
+  ],
+  // The preview of the card without a page. Every page passes its title.
+  'duxt/app/components/OgImage/Duxt.satori.vue': ['Documentation']
+};
+
+describe('the interface says nothing outside the catalogues', () => {
+  it('sees every way a component can write its own text', () => {
+    const component = (template: string, script = '') =>
+      `<script setup lang="ts">${script}</script><template>${template}</template>`;
+
+    for (const [template, text] of [
+      ['<span class="sr-only">Close</span>', 'Close'],
+      ['<button aria-label="Toggle Sidebar" />', 'Toggle Sidebar'],
+      ['<button title="Toggle Sidebar" />', 'Toggle Sidebar'],
+      [`<nav :aria-label="title ?? 'Community'" />`, 'Community'],
+      [`<h2>{{ title ?? 'Sidebar' }}</h2>`, 'Sidebar'],
+      [`<div><p v-if="a"><b>required</b></p></div>`, 'required']
+    ] as const)
+      expect(hardCoded(component(template)), template).toEqual([text]);
+
+    for (const script of [
+      `createError({ statusMessage: 'Page not found' })`,
+      `const label = section ?? 'Page not found'`,
+      `withDefaults(defineProps<{}>(), { title: 'Page not found' })`
+    ])
+      expect(hardCoded(component('<div />', script)), script).toEqual([
+        'Page not found'
+      ]);
+
+    expect(
+      hardCoded(
+        component(
+          `<p :title="$t('duxt.toc.title')" class="Close">{{ open ? t('duxt.nav.open') : name }} · 3</p>`
+        )
+      )
+    ).toEqual([]);
+  });
+
+  it('finds none in a component, a utility or a composable', () => {
+    const found: Record<string, string[]> = {};
+    for (const path of [...sources('.vue'), ...sources('.ts')]) {
+      const source = readFileSync(`${packagesDir}/${path}`, 'utf8');
+      const texts = path.endsWith('.vue')
+        ? hardCoded(source)
+        : hardCodedInScript(source);
+      if (texts.length) found[path] = [...new Set(texts)].sort();
+    }
+
+    expect(found).toEqual(WRITTEN_AS_IS);
+  });
+
+  it('asks only for messages the catalogues have', () => {
+    const known = new Set(
+      packages.flatMap((pkg) =>
+        files(pkg, REFERENCE).flatMap((file) => [
+          ...keys(pkg, REFERENCE, file).keys()
+        ])
+      )
+    );
+    const unknown = [...sources('.vue'), ...sources('.ts')].flatMap((path) =>
+      [
+        ...readFileSync(`${packagesDir}/${path}`, 'utf8').matchAll(
+          /\bt\(\s*'(duxt(?:\.\w+)+)'/g
+        )
+      ]
+        .map((match) => match[1]!)
+        .filter((key) => !known.has(key))
+        .map((key) => `${path}: ${key}`)
+    );
+
+    expect(unknown).toEqual([]);
   });
 });

@@ -1,0 +1,17 @@
+{
+  "duxt": {
+    "ui": {
+      "close": "Cerrar",
+      "more": "Más",
+      "sidebar": {
+        "title": "Barra lateral",
+        "description": "Muestra la barra lateral en pantallas pequeñas.",
+        "toggle": "Mostrar u ocultar la barra lateral"
+      },
+      "commands": {
+        "title": "Paleta de comandos",
+        "description": "Busque un comando para ejecutarlo."
+      }
+    }
+  }
+}

@@ -46,6 +46,7 @@
         "description": "Zobrazený jazyk: {language}."
       },
       "anchor": "Odkaz na tuto sekci",
+      "required": "povinné",
       "video": {
         "notice": "{provider} získá údaje o vás, například vaši IP adresu, jakmile se video načte.",
         "load": "Načíst toto video",

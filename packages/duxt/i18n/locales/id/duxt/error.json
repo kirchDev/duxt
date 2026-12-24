@@ -2,6 +2,7 @@
   "duxt": {
     "error": {
       "title": "Terjadi kesalahan",
+      "notFound": "Halaman tidak ditemukan",
       "elsewhere": "Tersedia di:",
       "back": "Kembali ke dokumentasi",
       "nearest": "Apakah maksud Anda salah satu dari ini?"

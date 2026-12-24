@@ -82,9 +82,9 @@ const resolvedSide = computed(() => {
       }"
     >
       <SheetHeader class="sr-only">
-        <SheetTitle>{{ title ?? 'Sidebar' }}</SheetTitle>
+        <SheetTitle>{{ title ?? $t('duxt.ui.sidebar.title') }}</SheetTitle>
         <SheetDescription>{{
-          description ?? 'Displays the mobile sidebar.'
+          description ?? $t('duxt.ui.sidebar.description')
         }}</SheetDescription>
       </SheetHeader>
       <div class="flex h-full w-full flex-col">

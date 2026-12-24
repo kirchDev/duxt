@@ -1,0 +1,17 @@
+{
+  "duxt": {
+    "ui": {
+      "close": "Schließen",
+      "more": "Mehr",
+      "sidebar": {
+        "title": "Seitenleiste",
+        "description": "Zeigt die Seitenleiste auf kleinen Bildschirmen.",
+        "toggle": "Seitenleiste ein- oder ausblenden"
+      },
+      "commands": {
+        "title": "Befehlspalette",
+        "description": "Nach einem Befehl zum Ausführen suchen."
+      }
+    }
+  }
+}

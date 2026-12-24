@@ -1,0 +1,17 @@
+{
+  "duxt": {
+    "ui": {
+      "close": "關閉",
+      "more": "更多",
+      "sidebar": {
+        "title": "側邊欄",
+        "description": "在小螢幕上顯示側邊欄。",
+        "toggle": "顯示或隱藏側邊欄"
+      },
+      "commands": {
+        "title": "命令面板",
+        "description": "搜尋要執行的命令。"
+      }
+    }
+  }
+}

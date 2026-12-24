@@ -16,9 +16,8 @@ export interface SidebarProps {
   collapsible?: 'offcanvas' | 'icon' | 'none';
   class?: HTMLAttributes['class'];
   /**
-   * The sheet's name below the breakpoint, for a screen reader. Upstream's
-   * fixed English "Sidebar" is the default; a site that is not in English
-   * names it in its own language.
+   * The sheet's name below the breakpoint, for a screen reader. The default is
+   * the word for a sidebar in the reader's language.
    */
   title?: string;
   description?: string;

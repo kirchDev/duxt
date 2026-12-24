@@ -46,6 +46,7 @@
         "description": "Weergegeven taal: {language}."
       },
       "anchor": "Link naar deze sectie",
+      "required": "verplicht",
       "video": {
         "notice": "{provider} ontvangt gegevens over jou, zoals je IP-adres, zodra de video laadt.",
         "load": "Deze video laden",

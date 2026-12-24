@@ -46,6 +46,7 @@
         "description": "表示中の言語：{language}。"
       },
       "anchor": "このセクションへのリンク",
+      "required": "必須",
       "video": {
         "notice": "動画が読み込まれるとすぐに、{provider}はIPアドレスなど、あなたに関するデータを受け取ります。",
         "load": "この動画を読み込む",

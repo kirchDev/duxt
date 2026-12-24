@@ -46,6 +46,7 @@
         "description": "Megjelenített nyelv: {language}."
       },
       "anchor": "Hivatkozás erre a szakaszra",
+      "required": "kötelező",
       "video": {
         "notice": "A(z) {provider} adatokat kap rólad, például az IP-címedet, amint a videó betöltődik.",
         "load": "Videó betöltése",

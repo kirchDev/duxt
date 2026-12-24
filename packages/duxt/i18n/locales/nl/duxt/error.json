@@ -2,6 +2,7 @@
   "duxt": {
     "error": {
       "title": "Er is iets misgegaan",
+      "notFound": "Pagina niet gevonden",
       "elsewhere": "Bestaat wel in:",
       "back": "Terug naar de documentatie",
       "nearest": "Bedoelde je een van deze pagina’s?"

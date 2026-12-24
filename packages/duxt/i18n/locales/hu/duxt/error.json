@@ -2,6 +2,7 @@
   "duxt": {
     "error": {
       "title": "Valami hiba történt",
+      "notFound": "Az oldal nem található",
       "elsewhere": "Itt létezik:",
       "back": "Vissza a dokumentációhoz",
       "nearest": "Ezek egyikére gondoltál?"

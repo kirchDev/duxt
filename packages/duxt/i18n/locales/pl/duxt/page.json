@@ -46,6 +46,7 @@
         "description": "Wyświetlany język: {language}."
       },
       "anchor": "Link do tej sekcji",
+      "required": "wymagane",
       "video": {
         "notice": "{provider} otrzymuje dane o Tobie, na przykład Twój adres IP, gdy tylko film zacznie się ładować.",
         "load": "Załaduj ten film",

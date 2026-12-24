@@ -39,7 +39,7 @@ on('help', () => (open.value = !open.value));
           class="absolute top-3 end-3 inline-flex size-7 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Icon name="lucide:x" class="size-4" />
-          <span class="sr-only">Close</span>
+          <span class="sr-only">{{ $t('duxt.ui.close') }}</span>
         </component>
         <ul class="flex flex-col gap-2 text-sm">
           <li

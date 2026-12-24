@@ -1,0 +1,17 @@
+{
+  "duxt": {
+    "ui": {
+      "close": "Închide",
+      "more": "Mai multe",
+      "sidebar": {
+        "title": "Bară laterală",
+        "description": "Afișează bara laterală pe ecrane mici.",
+        "toggle": "Afișează sau ascunde bara laterală"
+      },
+      "commands": {
+        "title": "Paletă de comenzi",
+        "description": "Caută o comandă de executat."
+      }
+    }
+  }
+}

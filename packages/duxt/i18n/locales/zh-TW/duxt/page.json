@@ -46,6 +46,7 @@
         "description": "目前顯示語言：{language}。"
       },
       "anchor": "連結至此章節",
+      "required": "必填",
       "video": {
         "notice": "影片一載入，{provider} 就會收到有關您的資料，例如您的 IP 位址。",
         "load": "載入此影片",

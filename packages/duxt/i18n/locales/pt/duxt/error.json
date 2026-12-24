@@ -2,6 +2,7 @@
   "duxt": {
     "error": {
       "title": "Algo correu mal",
+      "notFound": "Página não encontrada",
       "elsewhere": "Existe em:",
       "back": "Voltar à documentação",
       "nearest": "Procurava uma destas páginas?"
