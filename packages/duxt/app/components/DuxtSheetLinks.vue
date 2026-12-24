@@ -37,10 +37,11 @@ const keyOf = (link: DuxtReadonlyLink) => link.to ?? asText(link.label) ?? '';
         />
       </template>
 
+      <!-- The gap of `DuxtNavigationMenuEntry`, as in the header's menus. -->
       <button
         v-else-if="link.children?.length"
         type="button"
-        class="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-accent"
+        class="flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 transition-colors hover:bg-accent"
         :class="
           menuOwns(link, path)
             ? 'font-medium text-foreground'
