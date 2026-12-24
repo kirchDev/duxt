@@ -152,7 +152,17 @@ async function opening(page: Page) {
   await page.getByRole('dialog').evaluate(async (dialog) => {
     await Promise.all(dialog.getAnimations().map(({ finished }) => finished));
   });
-  await page.waitForFunction(() =>
+  await loaded(page);
+  await settled(page);
+}
+
+/**
+ * Until the visible media has its file. An image that is zoomed, or reset on a
+ * turned phone, asks for another one. The browser draws the last one meanwhile,
+ * in the right box, but reports no intrinsic size.
+ */
+const loaded = (page: Page) =>
+  page.waitForFunction(() =>
     [...document.querySelectorAll('[data-viewer-image]')].some(
       (media) =>
         media.getClientRects().length > 0 &&
@@ -160,11 +170,10 @@ async function opening(page: Page) {
           (media.complete && media.naturalWidth > 0))
     )
   );
-  await settled(page);
-}
 
 /** Everything drawn, in viewport coordinates. */
 async function measure(page: Page) {
+  await loaded(page);
   return page.getByRole('dialog').evaluate((dialog) => {
     const rect = (element: Element) => {
       const { left, top, right, bottom, width, height } =
