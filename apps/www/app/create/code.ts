@@ -13,9 +13,13 @@ export type CreateColour = Record<ThemeCode, ThemeModes<string>>;
 /** The framed page's code, prepared by `modules/create-code.ts`. */
 export interface CreateCode {
   colours: CreateColour[];
-  /** By the text of a block: how many characters each colour covers in turn. */
+  /** By `codeKey`: how many characters each colour covers in turn. */
   blocks: Record<string, [length: number, colour: number][]>;
 }
+
+/** Names a block. The same text can be code in more than one language. */
+export const codeKey = (language: string, code: string) =>
+  `${language}\n${code.trimEnd()}`;
 
 const token = (index: number) => `create-code-${index}`;
 
@@ -54,9 +58,11 @@ export function cutRuns(
  * pair changes, so a token can need more than one span.
  */
 export function adoptCode(block: Element, { blocks }: CreateCode): boolean {
-  const text = block.textContent ?? '';
-  const code = text.trimEnd();
-  const runs = Object.hasOwn(blocks, code) ? blocks[code] : undefined;
+  // A command of a package manager names no language.
+  const [, language = 'bash'] =
+    /(?:^|\s)language-(\S+)/.exec(block.parentElement?.className ?? '') ?? [];
+  const key = codeKey(language, block.textContent ?? '');
+  const runs = Object.hasOwn(blocks, key) ? blocks[key] : undefined;
   if (!runs) return false;
 
   const document = block.ownerDocument;

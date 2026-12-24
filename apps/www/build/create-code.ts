@@ -11,13 +11,19 @@ import {
   duxtPackageManagers,
   packageCommand
 } from '../../../packages/duxt/app/utils/package-command';
-import type { CreateCode, CreateColour } from '../app/create/code';
+import {
+  codeKey,
+  type CreateCode,
+  type CreateColour
+} from '../app/create/code';
 
-/** A block of code by its text, with the language it is highlighted in. */
-export type CodeBlocks = Map<string, string>;
+/** The language and the text of each block, as `codeKey` names it. */
+export type CodeBlocks = Map<string, { language: string; code: string }>;
 
 /** Collects the fences of a parsed page and the commands it shows per manager. */
 export function collectCode(nodes: unknown[], blocks: CodeBlocks): void {
+  const add = (language: string, code: string) =>
+    blocks.set(codeKey(language, code), { language, code: code.trimEnd() });
   for (const node of nodes) {
     if (!Array.isArray(node)) continue;
     const [tag, props, ...children] = node as [
@@ -26,15 +32,14 @@ export function collectCode(nodes: unknown[], blocks: CodeBlocks): void {
       ...unknown[]
     ];
     if (tag === 'pre' && typeof props?.code === 'string') {
-      if (typeof props.language === 'string')
-        blocks.set(props.code.trimEnd(), props.language);
+      if (typeof props.language === 'string') add(props.language, props.code);
     } else if (
       tag === 'package-managers' &&
       typeof props?.command === 'string'
     ) {
       for (const manager of duxtPackageManagers) {
         const command = packageCommand(manager, props.command);
-        if (command) blocks.set(command, 'bash');
+        if (command) add('bash', command);
       }
     }
     collectCode(children, blocks);
@@ -48,15 +53,16 @@ const presets = Object.entries(themeCodes) as [
 
 /** Highlights every block with every code preset at once. */
 export async function prepareCode(blocks: CodeBlocks): Promise<CreateCode> {
-  const known = [...blocks].filter(
-    (block): block is [string, BundledLanguage] =>
-      Object.hasOwn(bundledLanguages, block[1])
+  const known = [...blocks].flatMap(([key, { language, code }]) =>
+    Object.hasOwn(bundledLanguages, language)
+      ? [{ key, lang: language as BundledLanguage, code }]
+      : []
   );
   if (!known.length) return { colours: [], blocks: {} };
   const names = presets.flatMap(([, { shiki }]) => [shiki.light, shiki.dark]);
   const highlighter = await createHighlighter({
     themes: names,
-    langs: [...new Set(known.map(([, lang]) => lang))]
+    langs: [...new Set(known.map(({ lang }) => lang))]
   });
   const colours = new Map<string, CreateColour>();
   const indexes = new Map<string, number>();
@@ -64,8 +70,8 @@ export async function prepareCode(blocks: CodeBlocks): Promise<CreateCode> {
     return {
       blocks: Object.fromEntries(
         known
-          .sort(([one], [other]) => (one < other ? -1 : 1))
-          .map(([code, lang]) => {
+          .sort((one, other) => (one.key < other.key ? -1 : 1))
+          .map(({ key: block, lang, code }) => {
             const { tokens } = highlighter.codeToTokens(code, {
               lang,
               themes: Object.fromEntries(names.map((name) => [name, name])),
@@ -97,7 +103,7 @@ export async function prepareCode(blocks: CodeBlocks): Promise<CreateCode> {
                 else runs.push([content.length, index]);
               }
             }
-            return [code, runs];
+            return [block, runs];
           })
       ),
       colours: [...colours.values()]
