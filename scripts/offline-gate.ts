@@ -140,7 +140,7 @@ const interfaceLocales = [
   /^apps\/demo\/(?:content\/(?:wiki\/|collection\/|v3\.yaml$|CHANGELOG\.md$)|fixtures\/offline-terraform\/|showcase\/)/,
   /^apps\/www\/package\.json$/,
   /^packages\/duxt-(?:api-reference|consent|gallery|posthog|tfplugindocs|wiki)\/(?!tests\/|vitest\.config\.ts$)/,
-  siteScript('browser', 'check-locales')
+  siteScript('browser', 'check-locales', 'locale-surfaces')
 ];
 const builtServer = siteScript('built-server');
 const browser = siteScript('browser');

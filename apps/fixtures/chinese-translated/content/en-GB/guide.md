@@ -4,7 +4,7 @@ description: English description.
 navigationGroup: English group
 ---
 
-The guide in English.
+The guide in English. English body.
 
 :partial{name="note"}
 

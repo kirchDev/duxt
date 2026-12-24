@@ -1,8 +1,12 @@
 ---
 title: Only written once
-description: No other language has it.
+description: Urtext, no other language has it.
 ---
 
-The page as it was written.
+The page as it was written. Urtext body.
 
 :partial{name="note"}
+
+## Urtext heading
+
+ProbeWord stands in an Urtext body.

@@ -115,6 +115,11 @@ it.each([
     ['check:locales']
   ],
   [
+    'surfaces the interface locales check asks',
+    ['apps/www/scripts/locale-surfaces.ts'],
+    ['check:locales']
+  ],
+  [
     'Worker output comparison change',
     ['apps/www/scripts/compare-deploy-output.ts'],
     ['check:deploy-determinism']

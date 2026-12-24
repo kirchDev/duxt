@@ -18,8 +18,10 @@
  *
  * It then builds `apps/fixtures/chinese-original` twice: a site written in one
  * Chinese script, whose reader of the other is told what they are looking at.
- * And `apps/fixtures/chinese-translated` twice, where English stands between
- * that reader and the original.
+ * And `apps/fixtures/chinese-translated`, where other languages stand between
+ * that reader and the original: in both directions, falling back to English and
+ * to German. `locale-surfaces.ts` asks every surface of it for every kind of
+ * page.
  *
  * `DUXT_LOCALES_SITE` names a directory that already holds a built copy of the
  * first, for working on the check itself. `DUXT_LOCALES_SITE=none` skips the
@@ -38,7 +40,7 @@ import {
   symlinkSync,
   writeFileSync
 } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
@@ -48,6 +50,7 @@ import {
   missingBrowser,
   type Page
 } from './browser.ts';
+import { checkSurfaces, type SurfaceSite } from './locale-surfaces.ts';
 
 const repo = fileURLToPath(new URL('../../../', import.meta.url));
 const port = 3947;
@@ -209,10 +212,14 @@ async function serve(site: string): Promise<ChildProcess> {
 }
 
 /** Run `work` over `items`, a few at a time. */
-async function each<T>(items: T[], work: (item: T) => Promise<void>) {
+async function each<T>(
+  items: T[],
+  work: (item: T) => Promise<void>,
+  width = 5
+) {
   const queue = [...items];
   await Promise.all(
-    Array.from({ length: 5 }, async () => {
+    Array.from({ length: width }, async () => {
       for (let item = queue.shift(); item; item = queue.shift())
         await work(item);
     })
@@ -899,10 +906,30 @@ if (!executable) {
   process.exit(1);
 }
 
+interface ChineseSite {
+  fixture: 'chinese-original' | 'chinese-translated';
+  original: string;
+  reader: string;
+  fallback: SurfaceSite['fallback'];
+}
+
+const directions = [
+  ['zh-CN', 'zh-TW'],
+  ['zh-TW', 'zh-CN']
+] as const;
+const chineseSites: ChineseSite[] = directions.flatMap(([original, reader]) => [
+  { fixture: 'chinese-original', original, reader, fallback: 'en-GB' },
+  { fixture: 'chinese-translated', original, reader, fallback: 'en-GB' },
+  { fixture: 'chinese-translated', original, reader, fallback: 'de-DE' }
+]);
+
 /** A small Chinese site; the other direction exchanges the two codes. */
-function prepareChinese(fixture: string, site: string, reversed: boolean) {
+function prepareChinese(
+  { fixture, original, fallback }: ChineseSite,
+  site: string
+) {
   const swap = (text: string) =>
-    reversed
+    original === 'zh-TW'
       ? text.replace(/zh-(?:CN|TW)/g, (code) =>
           code === 'zh-CN' ? 'zh-TW' : 'zh-CN'
         )
@@ -917,6 +944,11 @@ function prepareChinese(fixture: string, site: string, reversed: boolean) {
     const to = join(site, swap(relative(source, from)));
     mkdirSync(dirname(to), { recursive: true });
     writeFileSync(to, swap(readFileSync(from, 'utf8')));
+  }
+  if (fallback !== 'en-GB') {
+    const config = join(site, 'i18n/i18n.config.ts');
+    const text = readFileSync(config, 'utf8');
+    writeFileSync(config, text.replaceAll('en-GB', fallback));
   }
   symlinkSync(join(repo, 'apps/www/node_modules'), join(site, 'node_modules'));
 }
@@ -942,50 +974,68 @@ const root = existing
       )
     );
 let server: ChildProcess | undefined;
+let surfaces = 0;
 try {
-  if (!small) {
-    const site = existing ?? join(root!, 'site');
-    if (!existing) {
-      prepare(site);
-      await build(site);
-    }
-    server = await serve(site);
-    const browser = await launchBrowser(executable);
-    try {
-      const open = async (width: number) =>
-        browser.newPage({ viewport: { width, height: 900 } });
+  const large = existing ?? join(root!, 'site');
+  const chinese = existing
+    ? []
+    : chineseSites.map((entry) => ({
+        ...entry,
+        site: join(
+          root!,
+          [entry.fixture, entry.original, entry.fallback].join('-')
+        )
+      }));
+  if (!small && !existing) prepare(large);
+  for (const entry of chinese) prepareChinese(entry, entry.site);
+  await each(
+    [
+      ...(small || existing ? [] : [large]),
+      ...chinese.map((entry) => entry.site)
+    ],
+    build,
+    // A build keeps about two cores busy.
+    Math.max(1, Math.floor(availableParallelism() / 2))
+  );
+
+  const browser = await launchBrowser(executable);
+  try {
+    const open = async (width: number) =>
+      browser.newPage({ viewport: { width, height: 900 } });
+    if (!small) {
+      server = await serve(large);
       await checkRouting();
       await checkModuleLocales(open);
       await checkScripts();
       await checkErrors();
-      await checkCards(site);
+      await checkCards(large);
       await checkPages(open);
       await checkSearch(open);
       await checkMisses(open);
       await checkControls(open);
       await checkHeader(open);
-    } finally {
-      await browser.close();
+      await stop();
     }
-    await stop();
-  }
 
-  if (!existing)
-    for (const [fixture, check] of [
-      ['chinese-original', checkOriginal],
-      ['chinese-translated', checkBetween]
-    ] as const)
-      for (const [original, reader] of [
-        ['zh-CN', 'zh-TW'],
-        ['zh-TW', 'zh-CN']
-      ] as const) {
-        const site = join(root!, `${fixture}-${original}`);
-        prepareChinese(fixture, site, original === 'zh-TW');
-        await build(site);
-        server = await serve(site);
-        await check(original, reader);
-        await stop();
+    for (const { fixture, original, reader, fallback, site } of chinese) {
+      server = await serve(site);
+      if (fixture === 'chinese-original') await checkOriginal(original, reader);
+      else {
+        if (fallback === 'en-GB') await checkBetween(original, reader);
+        surfaces += await checkSurfaces({
+          origin,
+          original,
+          reader,
+          fallback,
+          open,
+          fail
+        });
       }
+      await stop();
+    }
+  } finally {
+    await browser.close();
+  }
 } finally {
   await stop();
   if (root) rmSync(root, { force: true, recursive: true });
@@ -1000,6 +1050,6 @@ if (failures.length) {
 }
 console.log(
   small
-    ? 'Interface languages: the Chinese sites are in order. The large one was skipped.'
-    : `Interface languages: ${RTL.length * WIDTHS.length * ROUTES.length} right-to-left pages, ${SEARCHES.length + MISSES.length} searches, the names of controls and the social cards are in order.`
+    ? `Interface languages: the Chinese sites are in order, ${surfaces} answers of their surfaces included. The large one was skipped.`
+    : `Interface languages: ${RTL.length * WIDTHS.length * ROUTES.length} right-to-left pages, ${SEARCHES.length + MISSES.length} searches, the names of controls, the social cards and ${surfaces} answers of the Chinese sites are in order.`
 );
