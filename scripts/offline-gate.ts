@@ -170,6 +170,7 @@ const siteChecks = {
   'check:interactive': [
     siteScript(
       'check-interactive',
+      'attribution-top',
       'comparison-layout',
       'consent',
       'copy-page',

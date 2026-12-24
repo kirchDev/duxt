@@ -7,6 +7,7 @@ import { JSDOM } from 'jsdom';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
+import { checkAttributionTop } from './attribution-top.ts';
 import { checkConsent } from './consent.ts';
 import { checkComparisonLayout } from './comparison-layout.ts';
 import { checkCopyPage } from './copy-page.ts';
@@ -118,6 +119,7 @@ try {
           checkPinnedNotice(activeBrowser, demoOrigin),
           checkPostHog(activeBrowser, origin),
           checkConsent(activeBrowser, origin),
+          checkAttributionTop(activeBrowser, origin),
           checkShortcutOverlay(activeBrowser, origin),
           checkComparisonLayout(activeBrowser, origin),
           checkDemoHeader(activeBrowser, demoOrigin),
