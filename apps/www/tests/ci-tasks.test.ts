@@ -733,12 +733,11 @@ it('plans only a consistent merge group for dev', () => {
   withRepository(({ root, git, commit }) => {
     const base = commit('base.md');
     const landed = commit('landed.md');
-    git('update-ref', 'refs/remotes/origin/dev', landed);
     const candidate = commit('a.md');
     const head = commit('b.md');
-    git('switch', '-qc', 'unrelated', base);
-    const foreign = commit('foreign.md');
-    git('switch', '-q', '--detach', head);
+    // `dev` moved on while the group waited.
+    git('switch', '-q', '--detach', landed);
+    const advanced = commit('later.md');
 
     const event = {
       action: 'checks_requested',
@@ -753,8 +752,10 @@ it('plans only a consistent merge group for dev', () => {
     const check = (
       payload: unknown,
       env: Record<string, string> = {},
-      checkout = head
+      checkout = head,
+      dev = advanced
     ) => {
+      git('update-ref', 'refs/remotes/origin/dev', dev);
       git('switch', '-q', '--detach', checkout);
       writeFileSync(path, JSON.stringify(payload));
       return bash(step.run!, root, {
@@ -771,9 +772,9 @@ it('plans only a consistent merge group for dev', () => {
 
     const valid = check(event);
     expect(valid.status, valid.stderr + valid.stdout).toBe(0);
-    // `dev` may move on while the group still waits.
     expect(check(change({ base_sha: base })).status).toBe(0);
 
+    // An input that names one check has to pass all the others.
     const rejected: Record<string, ReturnType<typeof check>> = {
       'empty event': check({}),
       'other action': check({ ...event, action: 'destroyed' }),
@@ -783,13 +784,18 @@ it('plans only a consistent merge group for dev', () => {
       'missing head': check(change({ head_sha: undefined })),
       'mismatched head': check(change({ head_sha: candidate })),
       'mismatched ref': check(change({ head_ref: 'refs/heads/other' })),
-      'mismatched run': check(event, { GITHUB_SHA: candidate }),
+      'mismatched run': check(event, { GITHUB_SHA: candidate }, candidate),
       'other checkout': check(event, {}, candidate),
       // What a prefix group would send if its base were the group before it.
       'base outside dev': check(change({ base_sha: candidate })),
-      'base outside the head': check(change({ base_sha: foreign })),
+      'base outside the head': check(change({ base_sha: advanced })),
       'unknown base': check(change({ base_sha: sha('9') })),
-      'base equal to the head': check(change({ base_sha: head }))
+      'base equal to the head': check(
+        change({ base_sha: head }),
+        {},
+        head,
+        head
+      )
     };
     for (const [name, { status, stdout }] of Object.entries(rejected)) {
       expect(status, name).toBe(1);
@@ -925,6 +931,8 @@ it('reads only site artifacts this run built for the same revision and plan', ()
       env: Record<string, string> = {}
     ) => {
       const matrix = { 'content-data': contentData };
+      const selected = { ...context(head, matrix), env: { RUN_CHECK: 'true' } };
+      expect(applies(verify.if, selected)).toBe(true);
       return bash(
         render(verify.run, context(head, matrix)),
         root,
@@ -968,8 +976,8 @@ it('reads only site artifacts this run built for the same revision and plan', ()
     rejects('later attempt', () =>
       produce('www', head, { GITHUB_RUN_ATTEMPT: '2' })
     );
-    rejects('no attempt', () =>
-      produce('www', head, { GITHUB_RUN_ATTEMPT: '' })
+    rejects('impossible attempt', () =>
+      produce('www', head, { GITHUB_RUN_ATTEMPT: '0' })
     );
     rejects('another artifact', () =>
       cpSync(join(files, 'demo.json'), join(files, 'www.json'))
