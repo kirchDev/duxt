@@ -10,6 +10,7 @@ interface Revision {
 interface Pull {
   number: number;
   base: Revision;
+  stack?: { base: { ref: string } } | null;
   head: Revision;
   state: string;
   draft: boolean;
@@ -41,6 +42,7 @@ interface Candidate {
   repository: number;
   pull: number;
   head: string;
+  baseRef: string;
   base: string;
   merge: string;
   fingerprint: string;
@@ -56,6 +58,10 @@ const reusable = new Set([
   'check:previews',
   'check:security'
 ]);
+
+/** An inner layer of a native stack lands on the stack's trunk, not its base. */
+const landsOnDev = (pull: Pull) =>
+  (pull.stack?.base.ref ?? pull.base.ref) === 'dev';
 
 export async function findDraftVerification(
   candidate: Candidate,
@@ -74,7 +80,7 @@ export async function findDraftVerification(
   const title = `Dev draft CI #${candidate.pull} at ${candidate.merge}`;
   const matchesPull = (pull: Pull) =>
     pull.number === candidate.pull &&
-    pull.base.ref === 'dev' &&
+    pull.base.ref === candidate.baseRef &&
     pull.base.repo.id === candidate.repository &&
     pull.head.repo.id === candidate.repository &&
     pull.head.sha === candidate.head &&
@@ -94,6 +100,7 @@ export async function findDraftVerification(
     const pull = (await read(`pulls/${candidate.pull}`)) as Pull;
     return (
       matchesPull(pull) &&
+      landsOnDev(pull) &&
       pull.state === 'open' &&
       pull.draft === false &&
       pull.merge_commit_sha === candidate.merge
@@ -165,15 +172,12 @@ if (import.meta.main) {
   const env = process.env;
   const event = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH!, 'utf8'));
   const pull = event.pull_request as Pull;
-  if (
-    event.action === 'ready_for_review' &&
-    pull.base.ref === 'dev' &&
-    !pull.draft
-  ) {
+  if (event.action === 'ready_for_review' && landsOnDev(pull) && !pull.draft) {
     const candidate = {
       repository: Number(env.GITHUB_REPOSITORY_ID),
       pull: pull.number,
       head: pull.head.sha,
+      baseRef: pull.base.ref,
       base: pull.base.sha,
       merge: env.GITHUB_SHA!,
       fingerprint: env.FINGERPRINT!
