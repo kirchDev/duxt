@@ -37,12 +37,16 @@ export function useDuxtSidebar(
       section && { path: section.to, title: asText(section.label) }
     );
 
+  const source = computed(() =>
+    sourceForPath(path.value, duxt.resolvedSources ?? [])
+  );
+
   const groups = computed(() =>
     mode.value === 'groups' && current.value
       ? sidebarGroups(
           navigation.value ?? [],
           entries.value,
-          sourceForPath(path.value, duxt.resolvedSources ?? [])?.prefix
+          source.value?.prefix
         ).map((group) => ({
           ...group,
           items: named(group.items, group.section)
@@ -69,12 +73,26 @@ export function useDuxtSidebar(
       editions.value.length > 1
   );
 
+  const versioned = computed(
+    () =>
+      versionChoices(duxt.resolvedSources ?? [], source.value, duxt.versions)
+        .length > 1
+  );
+
   // Search and the version move into the head only where the page's own tree
   // has more than one page. With a picker, a single-page section has no tree,
   // and the header keeps both (#195). With groups the tree is every section,
-  // the same on each of their pages, so the head must not come and go.
+  // the same on each of their pages, so the head must not come and go. Where
+  // there is a version to pick, that also holds for a single group: a page a
+  // header menu links on its own would otherwise lose the picker.
   const controls = computed(
-    () => groups.value.length > 1 || items.value.length > 1
+    () =>
+      groups.value.length > 1 ||
+      items.value.length > 1 ||
+      (versioned.value &&
+        groups.value.some(
+          (group) => navigationPagePaths(group.items).length > 1
+        ))
   );
 
   // The layer's version at the foot of the column (#239), on unless the site

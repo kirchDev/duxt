@@ -47,7 +47,7 @@ provide(
 // The header the sticky columns hang under, handed down as a variable so the
 // columns here and the contents column `pages/[...slug].vue` draws read one
 // value. One row since the sections moved into the sidebar.
-const headerOffset = '3.75rem';
+const headerOffset = 'calc(3.75rem + var(--duxt-announcement-height, 0px))';
 </script>
 
 <template>
@@ -89,16 +89,23 @@ const headerOffset = '3.75rem';
         </div>
       </div>
 
-      <main
-        id="duxt-main"
-        tabindex="-1"
-        class="flex min-w-0 flex-1 outline-none"
+      <!-- The footer belongs to the content column, as in the docs layout: under
+           the row, it pushed the sticky sidebar up at the end of the page. -->
+      <div
+        data-duxt-content-column
+        class="flex min-w-0 flex-1 flex-col [&>footer]:px-0"
       >
-        <slot />
-      </main>
-    </div>
+        <main
+          id="duxt-main"
+          tabindex="-1"
+          class="flex min-w-0 flex-1 outline-none"
+        >
+          <slot />
+        </main>
 
-    <DuxtFooter />
+        <DuxtFooter />
+      </div>
+    </div>
 
     <!-- One toaster per layout: toast() needs a mounted target to draw into. -->
     <UiToaster position="bottom-right" />
