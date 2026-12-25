@@ -89,7 +89,11 @@ it('runs the starter update after the stable duxt job only', () => {
   expect(download?.background).toBeUndefined();
   expect(duxt.steps.some((step) => step.wait !== undefined)).toBe(false);
   expect(starters.needs).toEqual(['plan', 'publish-duxt']);
-  expect(starters.if).toBeUndefined();
+  // Without a status function, the skipped `release` job of a promotion push
+  // would skip the update as well.
+  expect(starters.if).toBe(
+    "${{ !cancelled() && needs.publish-duxt.result == 'success' }}"
+  );
   expect(starters['timeout-minutes']).toBe(65);
   expect(starters.permissions).toEqual({ contents: 'read' });
   const token = starters.steps.find((step) => step.id === 'app')!;
@@ -328,7 +332,7 @@ interface StarterPull {
 }
 
 interface StarterCommit {
-  branch: { refName: string };
+  branch: { repositoryNameWithOwner: string; branchName: string };
   expectedHeadOid: string;
   fileChanges: { additions: { path: string; contents: string }[] };
 }
@@ -523,7 +527,9 @@ if (command === 'api' && subcommand === '--method') {
 } else if (command === 'api' && subcommand === 'graphql') {
   const input = JSON.parse(readFileSync(0, 'utf8')).variables.input;
   const { branch, expectedHeadOid, fileChanges, message } = input;
-  const ref = 'refs/heads/' + branch.refName;
+  // GitHub rejects any field CommittableBranch does not define.
+  assert.deepEqual(Object.keys(branch).sort(), ['branchName', 'repositoryNameWithOwner']);
+  const ref = 'refs/heads/' + branch.branchName;
   assert.equal(git(['rev-parse', ref]), expectedHeadOid);
   const withIndex = (args) => git(args, {
     env: { ...process.env, GIT_INDEX_FILE: join(dir, 'bot-index') }
@@ -694,7 +700,9 @@ it('opens a signed follow-up on rerun after a partial starter merge', () => {
     ]);
     const update = complete.commits[1]!;
     expect(update.expectedHeadOid).toBe(main);
-    expect(update.branch.refName).not.toBe(partial.commits[0]?.branch.refName);
+    expect(update.branch.branchName).not.toBe(
+      partial.commits[0]?.branch.branchName
+    );
     expect(update.fileChanges.additions).toEqual([
       { path: 'starters/added/package.json', contents: expect.any(String) }
     ]);
