@@ -97,7 +97,7 @@ open_pull() {
       --arg sha "$parent" --arg title "$title" '{
         query: $query,
         variables: {input: {
-          branch: {repositoryNameWithOwner: $repo, refName: $branch},
+          branch: {repositoryNameWithOwner: $repo, branchName: $branch},
           expectedHeadOid: $sha,
           message: {headline: $title},
           fileChanges: {additions: .}
