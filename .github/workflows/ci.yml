@@ -55,7 +55,7 @@ permissions:
 
 env:
   # A RUN FOR `dev` BUILDS A FEW RELEASED EDITIONS, a pull request into `main`
-  # builds all of them (`FEW_RELEASES` in `apps/www/app/site-sources.ts`). For
+  # builds all of them (`FEW_RELEASES` in `apps/www/app/edition-tags.ts`). For
   # the whole workflow, because the checks that pack content resolve the same
   # sources again and have to match the build.
   DUXT_DOCS_RELEASES: >-

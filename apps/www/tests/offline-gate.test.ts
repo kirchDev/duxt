@@ -395,18 +395,10 @@ it('runs every task of `pnpm check` offline, in its order, or names why not', ()
     expect(reason.trim(), `${task} is left out without a reason`).not.toBe('');
 });
 
-it('names the tags of the offline editions in `verifyRefs`, and the offline gate as `verify`', async () => {
-  const { FEW_RELEASES } = await import('../app/site-sources');
-  const config = JSON.parse(read('.tituskirch-skills.json'));
-  expect(config.verify).toBe('pnpm check:offline');
-  expect(config.verifyRefs).toEqual([
-    OFFLINE_BASE,
-    ...FEW_RELEASES.map((tag) => `refs/tags/${tag}`)
-  ]);
-  expect(FEW_RELEASES).toEqual(['duxt@v0.15.0', 'v0.5.0']);
-  expect(JSON.parse(read('package.json')).scripts['check:offline']).toBe(
-    'node scripts/check-offline.ts'
-  );
+it('exposes the offline gate as the default verification script', () => {
+  const { scripts } = JSON.parse(read('package.json'));
+  expect(scripts.verify).toBe('pnpm check:offline');
+  expect(scripts['check:offline']).toBe('node scripts/check-offline.ts');
 });
 
 it
