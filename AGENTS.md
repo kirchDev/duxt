@@ -74,4 +74,4 @@ Commands, coverage and runtime limits: [`docs/11.contributing/3.checks.md`](docs
 - Contributor steps, branching and releases — [`CONTRIBUTING.md`](CONTRIBUTING.md)
 - Repository, checks, offline gate, workflows, agent setup, the website — [`docs/11.contributing/`](docs/11.contributing/)
 - Architecture decisions — [`docs/99.adr/`](docs/99.adr/)
-- Skills config — `.tituskirch-skills.json`, reconciled with `tituskirch-skills-config`
+- Skills config — `.tituskirch-skills.json`, reconciled with `update-tituskirch-skills`

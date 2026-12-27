@@ -1,10 +1,10 @@
 import { spawn } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { browserPath, probeBrowser } from '../apps/www/scripts/browser.ts';
+import { FEW_RELEASES } from '../apps/www/app/edition-tags.ts';
 import {
   OFFLINE_EDITIONS,
-  unpackOfflineEditions,
-  verifyRefTags
+  unpackOfflineEditions
 } from '../apps/www/scripts/offline-editions.ts';
 import {
   changedOfflinePaths,
@@ -66,7 +66,7 @@ if (needsTests || needsAppTypes) {
   try {
     unpackOfflineEditions({
       repository,
-      tags: verifyRefTags(repository),
+      tags: FEW_RELEASES,
       into: join(repository, OFFLINE_EDITIONS)
     });
   } catch (error) {
