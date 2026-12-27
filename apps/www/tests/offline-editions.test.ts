@@ -135,13 +135,6 @@ it('names every tag whose edition nothing unpacked', () => {
 
 it('requires both local editions even when the skills use their defaults', () => {
   const root = repository();
-  writeFileSync(
-    join(root, '.tituskirch-skills.json'),
-    JSON.stringify({
-      $schema:
-        'https://raw.githubusercontent.com/TitusKirch/skills/main/tituskirch-skills.schema.json'
-    })
-  );
   vi.stubEnv('DUXT_OFFLINE', '1');
   const nuxt = { options: { rootDir: join(root, 'apps/www') } } as Parameters<
     typeof wwwOfflineEditions
