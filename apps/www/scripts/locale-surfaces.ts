@@ -696,7 +696,8 @@ export async function checkSurfaces(site: SurfaceSite): Promise<number> {
 /**
  * The Markdown a page hands out: what Copy Page puts on the clipboard, and the
  * addresses of "View as Markdown", of the assistants and of the alternate in
- * the head. Each has to answer with the version on the screen.
+ * the head. Each has to answer with the version on the screen, which the
+ * breadcrumb and the sidebar name in the reader's language.
  *
  * With `no_prefix` the address of a page is the same for every reader, so the
  * browser's language decides what is on the screen and only the address of the
@@ -721,6 +722,16 @@ export async function checkHandouts(
     locale === site.original ? '' : `/${locale}`;
   const versionFor = (entry: PageCase, locale: string) =>
     orders[locale]?.find((candidate) => entry.has.includes(candidate));
+  /**
+   * What the tree calls a page. Only the reader of the other script finds more
+   * than their own language beside the original's titles.
+   */
+  const listedAs = (entry: PageCase, locale: string) => {
+    const own = orders[locale]![0]!;
+    if (locale === site.reader)
+      return titleOf(entry, versionFor(entry, locale)!);
+    return titleOf(entry, entry.has.includes(own) ? own : 'original');
+  };
   let checked = 0;
 
   /** A closed menu stays in the document while it fades out. */
@@ -822,6 +833,49 @@ export async function checkHandouts(
       .locator('article', { hasText: words })
       .first()
       .waitFor({ timeout: 10_000 });
+
+    // The tree is built from the original's pages, and the sidebar is drawn
+    // beside the pages of a group.
+    const beside = entry === CASES['in the configured fallback'];
+    const listed = {
+      breadcrumb: [entry],
+      sidebar: beside ? [entry, CASES.translated] : []
+    };
+    const readTitles = () =>
+      page.evaluate(() => {
+        const texts = (selector: string) =>
+          Array.from(
+            document.querySelectorAll(selector),
+            (item) => item.textContent?.trim() ?? ''
+          );
+        return {
+          breadcrumb: texts('[data-slot="breadcrumb-page"]'),
+          sidebar: texts('[data-duxt-sidebar-tree] a')
+        };
+      });
+    const expectedTitles = Object.entries(listed).flatMap(([place, pages]) =>
+      pages
+        .filter(({ has }) => has.includes('original'))
+        .map((listing) => ({
+          place: place as keyof typeof listed,
+          title: listedAs(listing, locale)
+        }))
+    );
+    checked += expectedTitles.length;
+    let titles = await readTitles();
+    const missing = () =>
+      expectedTitles.filter(
+        ({ place, title }) => !titles[place].includes(title)
+      );
+    // The tree is fetched apart from the article.
+    for (let left = 20; left && missing().length; left--) {
+      await page.waitForTimeout(100);
+      titles = await readTitles();
+    }
+    for (const { place, title } of missing())
+      fail(
+        `The ${place} on ${where} shows "${titles[place].join(', ')}", not "${title}"`
+      );
 
     await page.evaluate(() => {
       const seen = window as { duxtCopied?: string; duxtOpened?: string };
