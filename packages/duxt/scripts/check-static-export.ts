@@ -43,7 +43,8 @@ import { stageConsumerSite } from './consumer-site.ts';
  *    200 would hide a missing one, so nothing here asks a server.
  *
  * With `no_prefix` the feed links pages that no route list names, so the split
- * prerender has to write the same public files as the ordinary export.
+ * prerender has to write the same public files as the ordinary export, with
+ * and without a trailing slash.
  *
  * And an export without a public URL fails naming the setting, unless the site
  * turned `nitro.prerender.failOnError` off: then the build is the site's call.
@@ -440,6 +441,7 @@ try {
         'node',
         'no_prefix',
         'split',
+        'split_slash',
         'prefix_except_default',
         'prefix_and_default',
         'unconfigured',
@@ -642,17 +644,38 @@ useHead({ meta: [{ key: 'custom-generator', name: 'generator', content: 'Consume
   }
   cpSync(join(site, 'app/fixture-config.ts'), join(site, 'app/app.config.ts'));
 
-  if (!part || part === 'split') {
-    config(", nitro: { preset: 'static' }", 'no_prefix', layers, false);
+  for (const [name, trailingSlash, parts] of [
+    ['split', false, 1],
+    ['split_slash', true, 2]
+  ] as const) {
+    if (part && part !== name) continue;
+    const setting = `${trailingSlash ? 'with' : 'without'} trailing slashes`;
+    config(", nitro: { preset: 'static' }", 'no_prefix', layers, trailingSlash);
+    // A link in the other spelling than the one the site sets.
+    const rawLink = join(site, 'app/pages/raw-link.vue');
+    if (!trailingSlash)
+      writeFileSync(
+        rawLink,
+        `<template><div><h1>Raw link</h1><a href="/guide/install/">Install</a></div></template>\n`
+      );
     const output = join(site, '.output');
     const pages = () =>
       files(join(output, 'public'))
         .filter((url) => !url.startsWith('/_nuxt/'))
         .toSorted();
+    // Only the spelling with the slash marks the page's own menu entry.
+    const checkSpelling = (build: string) => {
+      if (trailingSlash)
+        assert.match(
+          readFileSync(join(output, 'public/guide/install/index.html'), 'utf8'),
+          /router-link-exact-active/,
+          `${CHECK}: ${build} did not keep /guide/install/ as rendered with its slash.`
+        );
+    };
     const generated = nuxt(['generate']);
     assert.ok(
       generated.ok,
-      `${CHECK}: \`nuxt generate\` failed without trailing slashes (exit ${generated.status}).\n${generated.outputTail}`
+      `${CHECK}: \`nuxt generate\` failed ${setting} (exit ${generated.status}).\n${generated.outputTail}`
     );
     const ordinary = pages();
     for (const path of Object.keys(GERMAN_FEED))
@@ -661,10 +684,11 @@ useHead({ meta: [{ key: 'custom-generator', name: 'generator', content: 'Consume
           ordinary.includes(file),
           `${CHECK}: the ordinary export has no ${file}`
         );
+    checkSpelling('`nuxt generate`');
     rmSync(output, { recursive: true });
 
-    const plan = join(site, '.data/split/plan');
-    const shards = join(site, '.data/split/shards');
+    const plan = join(site, '.data', name, 'plan');
+    const shards = join(site, '.data', name, 'shards');
     mkdirSync(shards, { recursive: true });
     const prerender = (...args: string[]) =>
       consumer.run(
@@ -679,16 +703,25 @@ useHead({ meta: [{ key: 'custom-generator', name: 'generator', content: 'Consume
         site,
         env
       );
-    prerender('inventory', '--parts', '1');
-    prerender('render', '--shard', '1/1', '--output', join(shards, '1'));
+    prerender('inventory', '--parts', String(parts));
+    for (let shard = 1; shard <= parts; shard++)
+      prerender(
+        'render',
+        '--shard',
+        `${shard}/${parts}`,
+        '--output',
+        join(shards, String(shard))
+      );
     prerender('assemble', '--shards', shards, '--output', output);
     assert.deepEqual(
       pages(),
       ordinary,
-      `${CHECK}: the split prerender writes other public files than \`nuxt generate\`.`
+      `${CHECK}: the split prerender writes other public files than \`nuxt generate\` ${setting}.`
     );
+    checkSpelling('the split prerender');
+    rmSync(rawLink, { force: true });
     console.log(
-      `${CHECK}: the split prerender writes the ${ordinary.length} public files of the ordinary export.`
+      `${CHECK}: the split prerender writes the ${ordinary.length} public files of the ordinary export ${setting}.`
     );
   }
 
@@ -972,6 +1005,7 @@ export default { duxt: { ...fixture.duxt, sources: [
         'node',
         'no_prefix',
         'split',
+        'split_slash',
         'prefix_except_default',
         'prefix_and_default',
         'unconfigured',
