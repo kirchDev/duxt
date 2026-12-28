@@ -29,18 +29,23 @@ function focusInPlace(element?: HTMLElement | null) {
  * The first heading in view, or in a long section without one, the first element.
  *
  * Measured, not hit-tested: a menu that Back closes still covers the page here.
+ * Elements that refuse focus are left out, or the page would keep none.
  */
 function firstInView() {
   const start = barsEnd();
   const find = (selector: string) =>
-    [...document.querySelectorAll<HTMLElement>(`#duxt-main ${selector}`)].find(
-      (element) => {
-        const { top } = element.getBoundingClientRect();
-        return (
-          top >= start && top < window.innerHeight && element.checkVisibility()
-        );
-      }
-    );
+    [
+      ...document.querySelectorAll<HTMLElement>(
+        `#duxt-main ${selector}:not([inert], [inert] *, :disabled)`
+      )
+    ].find((element) => {
+      const { top } = element.getBoundingClientRect();
+      return (
+        top >= start &&
+        top < window.innerHeight &&
+        element.checkVisibility({ visibilityProperty: true })
+      );
+    });
   return find(':is(h1, h2, h3, h4, h5, h6)') ?? find('*');
 }
 

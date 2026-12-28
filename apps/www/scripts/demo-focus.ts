@@ -197,6 +197,29 @@ async function assertRestored(page: Page, path: string, top: number) {
   assert.equal(tab.now.top, top, 'Tab continues at the restored place');
 }
 
+/** With no heading in view, an element in view has focus at that position. */
+async function assertElementInView(page: Page, path: string, top: number) {
+  await page.waitForURL((url) => url.pathname === path);
+  await settled(page);
+  const now = await read(page);
+  assert.equal(now.top, top, 'the position is restored');
+  assert.ok(
+    await page.evaluate(() => {
+      const active = document.activeElement!;
+      const { top } = active.getBoundingClientRect();
+      return (
+        !active.matches('h1, h2, h3, h4') &&
+        document.querySelector('main')!.contains(active) &&
+        top > 0 &&
+        top < innerHeight
+      );
+    }),
+    `an element in view has focus, not ${now.active}`
+  );
+  const tab = await assertTabInArticle(page);
+  assert.equal(tab.now.top, top, 'Tab continues at the restored place');
+}
+
 const contents = (page: Page) =>
   page.locator('main').getByRole('navigation', { name: 'On this page' });
 
@@ -578,24 +601,22 @@ const CASES: Case[] = [
       await push(page, '/docs/versions');
       await assertTitle(page, '/docs/versions');
       await page.goBack();
-      await page.waitForURL((url) => url.pathname === LONG);
-      await settled(page);
-      const now = await read(page);
-      assert.equal(now.top, 1730, 'the position is restored');
-      assert.ok(
-        await page.evaluate(() => {
-          const active = document.activeElement!;
-          const { top } = active.getBoundingClientRect();
-          return (
-            !active.matches('h1, h2, h3, h4') &&
-            document.querySelector('main')!.contains(active) &&
-            top > 0 &&
-            top < innerHeight
-          );
-        }),
-        `an element in view has focus, not ${now.active}`
-      );
-      await assertTabInArticle(page);
+      await assertElementInView(page, LONG, 1730);
+    }
+  },
+  {
+    // The first element in view there is the table's inert copy of its header.
+    name: 'Back into a comparison table',
+    width: PHONE,
+    async run(page, origin) {
+      await open(page, `${origin}/docs/comparison`);
+      for (const top of [450, 596]) {
+        await scrollTo(page, top);
+        await push(page, '/docs/versions');
+        await assertTitle(page, '/docs/versions');
+        await page.goBack();
+        await assertElementInView(page, '/docs/comparison', top);
+      }
     }
   },
   {
