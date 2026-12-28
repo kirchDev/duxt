@@ -68,8 +68,8 @@ jobs:
   plan:
     name: CI / Plan
     # Decides for the run: every other job but Build needs a successful Plan.
-    # Gate repeats this condition in its name and its verification step. Where it
-    # holds, a missing Plan turns `CI / Gate` red.
+    # The verification step of Gate repeats this condition. Where it holds, a
+    # missing Plan leaves `CI / Gate` red or unreported.
     if: >-
       github.event_name == 'merge_group' || (github.event_name == 'pull_request'
       && ((github.event.pull_request.stack.base.ref || github.base_ref) == 'dev'
@@ -809,17 +809,15 @@ jobs:
   # and takes the required name only where Plan has to run. The name stays an
   # expression GitHub evaluates, which it does not do for a skipped job.
   gate:
-    name: >-
-      ${{ (github.event_name == 'merge_group' || (github.event_name == 'pull_request'
-      && ((github.event.pull_request.stack.base.ref || github.base_ref) == 'dev'
-      || github.event.pull_request.draft == false)))
-      && 'CI / Gate' || 'CI / Gate (not verified)' }}
+    # Plan is skipped exactly when its own condition is false. Keep the name
+    # short: GitHub shows its source when the job is cancelled before it starts.
+    name: CI / Gate${{ needs.plan.result == 'skipped' && ' (not verified)' || '' }}
     needs: [plan, supersede-draft, security, independent, build, site, starter]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions: {}
     steps:
-      # The same condition as in the name above.
+      # The same condition as at Plan.
       - name: Require successful verification
         id: verification
         if: >-
