@@ -69,6 +69,11 @@ export default defineNuxtConfig({
       }
     : {}),
   css: ['~/assets/css/demo.css'],
+  app: {
+    head: {
+      link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }]
+    }
+  },
   // The theme preview imports both fonts itself.
   modules: [(_, nuxt) => publishFontLicenses(nuxt, ['inter', 'geist'])],
   compatibilityDate: '2026-09-02',
