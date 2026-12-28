@@ -466,10 +466,13 @@ it
   }
 );
 
-it.each(['skills/duxt/SKILL.md', 'skills/upgrade-duxt/SKILL.md'])(
-  'runs the joint skill contract when %s changes',
-  (path) => {
-    expect(offlineGatePlan([path]).run).toContain('test');
-    expect(ciGatePlan([path]).test).toBe(true);
-  }
-);
+it.each([
+  'skills/duxt/SKILL.md',
+  'skills/upgrade-duxt/SKILL.md',
+  'skills/upgrade-duxt/upgrades/0.29.0.md',
+  '.changeset/upgrade-guide.md',
+  'bumpthis.toml'
+])('runs the tests that read %s when it changes', (path) => {
+  expect(offlineGatePlan([path]).run).toContain('test');
+  expect(ciGatePlan([path]).test).toBe(true);
+});
