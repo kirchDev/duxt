@@ -14,6 +14,7 @@ import { checkComparisonLayout } from './comparison-layout.ts';
 import { checkCopyPage } from './copy-page.ts';
 import { checkCreatePage } from './create-page.ts';
 import { checkDecisionLog } from './decision-log.ts';
+import { checkDemoFocus } from './demo-focus.ts';
 import { checkDemoHeader } from './demo-header.ts';
 import { checkDemoMegaImages } from './demo-mega-images.ts';
 import { checkDemoMenu } from './demo-menu.ts';
@@ -164,6 +165,7 @@ async function interfaceChecks(browser: Browser) {
     checkShortcutOverlay(browser, origin),
     checkCreatePage(browser, origin),
     checkComparisonLayout(browser, origin),
+    checkDemoFocus(browser, demoOrigin),
     checkDemoHeader(browser, demoOrigin),
     checkDemoMegaImages(browser, demoOrigin),
     checkDemoMenu(browser, demoOrigin),
