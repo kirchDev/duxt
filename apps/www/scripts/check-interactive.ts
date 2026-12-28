@@ -75,6 +75,14 @@ async function versionPlacement(page: Page) {
     };
   });
 }
+/** Collects what Vue logs about hydration. Call it before opening the page. */
+function hydrationMessages(page: Page) {
+  const messages: string[] = [];
+  page.on('console', (message) => {
+    if (/hydration/i.test(message.text())) messages.push(message.text());
+  });
+  return messages;
+}
 async function eventually(condition: () => boolean) {
   const deadline = Date.now() + 5000;
   while (!condition() && Date.now() < deadline)
@@ -313,12 +321,21 @@ async function checkDemoLanding(browser: Browser) {
         locale: 'en-GB'
       });
       const label = `Demo landing ${path} at ${width} × ${height}`;
+      const mismatches = hydrationMessages(page);
       try {
         const response = await page.goto(demoOrigin + path, {
           waitUntil: 'domcontentloaded'
         });
         assert.equal(response?.status(), 200, label);
+        assert.equal(
+          JSDOM.fragment(await response!.text())
+            .querySelector('[data-duxt-window] span.truncate')
+            ?.textContent?.trim(),
+          `${demoOrigin}${path === '/' ? '' : path}/docs`,
+          `${label}: the served preview names the request's origin`
+        );
         await hydrated(page);
+        assert.deepEqual(mismatches, [], `${label} hydrates cleanly`);
         await page.evaluate(() => document.fonts.ready.then(() => undefined));
 
         const main = page.getByRole('main');
@@ -1715,6 +1732,7 @@ async function navigation(browser: Browser) {
 
 async function checkPendingLiveWindow(browser: Browser) {
   const page = await browser.newPage();
+  const mismatches = hydrationMessages(page);
   const release = Promise.withResolvers<void>();
   const guide = '/en-US/getting-started/installation';
   try {
@@ -1725,13 +1743,17 @@ async function checkPendingLiveWindow(browser: Browser) {
     await page.clock.install();
     await page.goto(`${origin}/en-US`, { waitUntil: 'domcontentloaded' });
     await hydrated(page);
+    assert.deepEqual(mismatches, [], 'The start page hydrates cleanly');
     const preview = page.locator('[data-duxt-window]').first();
     await preview.scrollIntoViewIfNeeded();
     const iframe = preview.locator('iframe');
     await iframe.waitFor({ state: 'attached' });
     const previewPath = await iframe.getAttribute('src');
     assert.equal(previewPath, guide);
-    assert.ok((await preview.innerText()).includes(guide));
+    assert.ok(
+      (await preview.innerText()).includes(`${origin}${guide}`),
+      'The pending preview names the origin of the request'
+    );
     assert.equal(
       await iframe.evaluate(
         (frame: HTMLIFrameElement) => frame.contentWindow?.location.href
