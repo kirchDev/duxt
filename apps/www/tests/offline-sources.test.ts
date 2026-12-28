@@ -61,7 +61,7 @@ it('reads every source off this disk under the offline switch', async () => {
   });
 
   expect(remote(offline)).toEqual([]);
-  // The working tree twice, the two releases from the tags `verifyRefs` names.
+  // The working tree twice, the two releases from the tags in FEW_RELEASES.
   expect(documentation(offline)).toEqual([
     { path: 'docs', version: `v${layerVersion}`, default: true },
     { path: 'docs', version: 'main', status: 'upcoming' },
