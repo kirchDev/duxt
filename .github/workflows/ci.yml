@@ -68,7 +68,8 @@ jobs:
   plan:
     name: CI / Plan
     # Decides for the run: every other job but Build needs a successful Plan.
-    # Gate repeats this condition, so it turns red if Plan goes missing.
+    # Gate repeats this condition in its name and its verification step. Where it
+    # holds, a missing Plan turns `CI / Gate` red.
     if: >-
       github.event_name == 'merge_group' || (github.event_name == 'pull_request'
       && ((github.event.pull_request.stack.base.ref || github.base_ref) == 'dev'
@@ -799,18 +800,29 @@ jobs:
 
   # THE ONE CHECK BRANCH PROTECTION NAMES, so a job added above never touches a
   # ruleset. Dev drafts run CI so review can read results on the draft head.
-  # It repeats Plan's condition because a skipped required check passes.
+  #
+  # GitHub counts a skipped required check as passed, and a push or a draft can
+  # share its commit with a ready pull request. The job therefore always runs
+  # and takes the required name only where Plan has to run. The name stays an
+  # expression GitHub evaluates, which it does not do for a skipped job.
   gate:
-    name: CI / Gate
-    needs: [plan, supersede-draft, security, independent, build, site, starter]
-    if: >-
-      ${{ !cancelled() && (github.event_name == 'merge_group' || (github.event_name == 'pull_request'
+    name: >-
+      ${{ (github.event_name == 'merge_group' || (github.event_name == 'pull_request'
       && ((github.event.pull_request.stack.base.ref || github.base_ref) == 'dev'
-      || github.event.pull_request.draft == false))) }}
+      || github.event.pull_request.draft == false)))
+      && 'CI / Gate' || 'CI / Gate (not verified)' }}
+    needs: [plan, supersede-draft, security, independent, build, site, starter]
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions: {}
     steps:
+      # The same condition as in the name above.
       - name: Require successful verification
+        id: verification
+        if: >-
+          github.event_name == 'merge_group' || (github.event_name == 'pull_request'
+          && ((github.event.pull_request.stack.base.ref || github.base_ref) == 'dev'
+          || github.event.pull_request.draft == false))
         env:
           PLAN_RESULT: ${{ needs.plan.result }}
           SECURITY_RESULT: ${{ needs.security.result }}
@@ -830,6 +842,10 @@ jobs:
             [[ "$DRAFT_RUN" =~ ^[1-9][0-9]*$ ]]
             echo "Reused [successful draft verification]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$DRAFT_RUN) for this merge revision." >> "$GITHUB_STEP_SUMMARY"
           fi
+
+      - name: Say that this run verified nothing
+        if: steps.verification.conclusion == 'skipped'
+        run: echo 'This run verified nothing. CI / Gate comes from the run of a pull request or merge group.'
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: fromJSON(needs.plan.outputs.selected || '{}')['check:deploy-determinism'] || fromJSON(needs.plan.outputs.selected || '{}')['check:consumer']
