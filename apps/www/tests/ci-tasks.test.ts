@@ -125,6 +125,18 @@ const ran = (jobs: Ci['jobs'], context: Context, draftRun = '') =>
     .filter(([, { result }]) => result !== 'skipped')
     .map(([name]) => name);
 
+/** The steps that run when each of them succeeds. */
+function stepsRun(job: Job, context: Context) {
+  const steps: Record<string, { conclusion: string }> = {};
+  return job.steps
+    .filter((step) => {
+      const run = applies(step.if, { ...context, steps });
+      if (step.id) steps[step.id] = { conclusion: run ? 'success' : 'skipped' };
+      return run;
+    })
+    .map((step) => step.name ?? step.uses);
+}
+
 it('runs every task of `pnpm check` in exactly one CI job', () => {
   const check: string = JSON.parse(read('package.json')).scripts.check;
   const chained = check
@@ -287,16 +299,17 @@ it('rejects starter smoke paths that can resolve to the home page', () => {
 
 it('requires current verification or a proven draft run at the gate', () => {
   const { jobs } = parse(read('.github/workflows/ci.yml')) as {
-    jobs: { gate: { needs: string[]; steps: { run: string }[] } };
+    jobs: { gate: Job & { needs: string[] } };
   };
-  const { needs, steps } = jobs.gate;
+  const { needs } = jobs.gate;
+  const { run } = named(jobs.gate, 'Require successful verification');
   expect([...needs, 'gate'].toSorted()).toEqual(Object.keys(jobs).toSorted());
 
   const root = mkdtempSync(join(tmpdir(), 'duxt-ci-gate-'));
   try {
     const summary = join(root, 'summary');
     const gate = (env: Record<string, string>) =>
-      spawnSync('bash', ['-e', '-o', 'pipefail', '-c', steps[0]!.run], {
+      spawnSync('bash', ['-e', '-o', 'pipefail', '-c', run!], {
         env: {
           ...process.env,
           GITHUB_SERVER_URL: 'https://github.com',
@@ -502,32 +515,74 @@ it('keeps the pinned CodeQL body and its permissions for merge groups', () => {
   });
 });
 
-it.each([
-  ['merge group', group(), freshJobs],
-  ['ready dev PR', pull(), ['supersede-draft', ...freshJobs]],
-  ['dev draft', pull({ draft: true }), freshJobs],
-  ['ready PR into main', pull({ base: 'main' }), freshJobs],
-  ['draft into main', pull({ base: 'main', draft: true }), []],
-  ['dev push', push, ['build']],
+// No trigger starts one. It stands for any event the conditions do not name.
+const manual: Context = {
+  vars: {},
+  github: { event_name: 'workflow_dispatch', ref: 'refs/heads/dev', event: {} }
+};
+
+const events = [
+  ['merge group', group(), freshJobs, true],
+  ['ready dev PR', pull(), ['supersede-draft', ...freshJobs], true],
+  ['dev draft', pull({ draft: true }), freshJobs, true],
+  ['ready PR into main', pull({ base: 'main' }), freshJobs, true],
+  ['draft into main', pull({ base: 'main', draft: true }), ['gate'], false],
+  ['dev push', push, ['build', 'gate'], false],
+  ['manual run', manual, ['gate'], false],
   [
     'inner layer of a dev stack',
     pull({ base: 'layer-1', trunk: 'dev' }),
-    ['supersede-draft', ...freshJobs]
+    ['supersede-draft', ...freshJobs],
+    true
   ],
   [
     'inner draft layer of a dev stack',
     pull({ base: 'layer-1', trunk: 'dev', draft: true }),
-    freshJobs
+    freshJobs,
+    true
+  ],
+  [
+    'inner layer of a main stack',
+    pull({ base: 'layer-1', trunk: 'main' }),
+    freshJobs,
+    true
   ],
   [
     'inner draft layer of a main stack',
     pull({ base: 'layer-1', trunk: 'main', draft: true }),
-    []
+    ['gate'],
+    false
   ]
-] as [string, Context, string[]][])(
+] as [string, Context, string[], boolean][];
+
+it.each(events)(
   'runs the expected jobs for a %s',
   (_name, context, expected) => {
     expect(ran(ci().jobs, context).toSorted()).toEqual(expected.toSorted());
+  }
+);
+
+it.each(events)(
+  'reports the required check for a %s only if the run verifies it',
+  (_name, context, _jobs, verifies) => {
+    const { jobs } = ci();
+    const name = render(jobs.gate!.name, context);
+    expect(name).toBe(verifies ? 'CI / Gate' : 'CI / Gate (not verified)');
+  }
+);
+
+it.each(events)(
+  'verifies a %s at the gate exactly where it reports the required check',
+  (_name, context) => {
+    const { jobs } = ci();
+    const needs = runJobs(jobs, context, planned);
+    expect(needs.gate!.result).toBe('success');
+    const required = render(jobs.gate!.name, context) === 'CI / Gate';
+    expect(stepsRun(jobs.gate!, { ...context, needs })).toEqual([
+      required
+        ? 'Require successful verification'
+        : 'Say that this run verified nothing'
+    ]);
   }
 );
 
@@ -1001,7 +1056,7 @@ it('passes the merge group gate only on fresh success of every required job', ()
         { plan: { ...planned.plan, 'draft-run': draftRun } },
         results
       );
-      if (needs.gate!.result === 'skipped') return 'skipped';
+      if (!applies(step.if, { ...context, needs })) return 'not verified';
       const env = Object.fromEntries(
         Object.entries(step.env!).map(([name, value]) => [
           name,
@@ -1028,8 +1083,8 @@ it('passes the merge group gate only on fresh success of every required job', ()
     expect(verdict(pull(), {}, '123')).toBe(0);
     for (const name of ['plan', 'site'])
       expect(verdict(pull(), { [name]: 'skipped' }), name).toBe(1);
-    expect(verdict(pull({ base: 'main', draft: true }))).toBe('skipped');
-    expect(verdict(push)).toBe('skipped');
+    expect(verdict(pull({ base: 'main', draft: true }))).toBe('not verified');
+    expect(verdict(push)).toBe('not verified');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
