@@ -3,9 +3,11 @@ import {
   megaCells,
   megaColumns,
   menuAnchor,
+  menuCurrent,
   menuDisplay,
   menuEntries,
   menuOwns,
+  menuPaths,
   menuTargets
 } from '../app/utils/navigation-menu';
 import {
@@ -74,6 +76,126 @@ describe('navbar menus', () => {
     expect(
       menuDisplay({ label: 'A', image: '/a.png', display: 'feature' })
     ).toBe('feature');
+  });
+});
+
+describe('menus on another version of a generated section', () => {
+  const section = (
+    prefix: string,
+    extra: {
+      isDefault?: boolean;
+      edition?: string;
+      repo?: string;
+      declaration?: number;
+      versioning?: 'global' | 'per-version';
+    } = {}
+  ) => {
+    const { declaration = 0, versioning = 'per-version', ...source } = extra;
+    return {
+      prefix,
+      repo: 'demo',
+      isDefault: false,
+      ...source,
+      generated: { declaration, versioning }
+    };
+  };
+  const docs = [
+    { prefix: '/docs', repo: 'demo', isDefault: true },
+    { prefix: '/docs/v2.x', repo: 'demo', isDefault: false }
+  ];
+  const versions = [
+    section('/openapi', { isDefault: true }),
+    section('/main/openapi'),
+    section('/v2.x/openapi'),
+    section('/v1.x/openapi')
+  ];
+  const sources = [
+    ...docs,
+    ...versions,
+    section('/changelog', {
+      isDefault: true,
+      declaration: 1,
+      versioning: 'global'
+    })
+  ];
+  const menu = { children: [{ to: '/openapi' }] };
+  const owns = (to: string, path: string, manifest = sources) =>
+    menuOwns({ children: [{ to }] }, ...menuPaths(path, manifest));
+
+  it.each(['/v2.x/openapi', '/v1.x/openapi/shipments', '/main/openapi'])(
+    'owns %s through the entry for the default version',
+    (path) => {
+      expect(menuOwns(menu, ...menuPaths(path, sources))).toBe(true);
+    }
+  );
+
+  it.each(['/v2.x/openapi-old', '/changelog', '/docs/v2.x'])(
+    'does not own %s',
+    (path) => {
+      expect(menuOwns(menu, ...menuPaths(path, sources))).toBe(false);
+    }
+  );
+
+  it('keeps an entry for a fixed version to that version', () => {
+    expect(owns('/v1.x/openapi', '/v1.x/openapi/shipments')).toBe(true);
+    expect(owns('/v1.x/openapi', '/openapi')).toBe(false);
+    expect(owns('/v1.x/openapi', '/v2.x/openapi')).toBe(false);
+  });
+
+  it('marks an entry for one operation only on that operation', () => {
+    const operation = '/openapi/demo/echoconsignment';
+
+    expect(owns(operation, `/main${operation}`)).toBe(true);
+    expect(owns(operation, '/v2.x/openapi/consignments')).toBe(false);
+  });
+
+  it('keeps sections with one slug apart by declaration', () => {
+    const manifest = [
+      ...versions,
+      section('/api/openapi', { isDefault: true, declaration: 2 }),
+      section('/api/v2.x/openapi', { declaration: 2 })
+    ];
+
+    expect(owns('/openapi', '/api/v2.x/openapi', manifest)).toBe(false);
+    expect(owns('/api/openapi', '/v2.x/openapi', manifest)).toBe(false);
+    expect(owns('/api/openapi', '/api/v2.x/openapi', manifest)).toBe(true);
+  });
+
+  it('keeps sections with one slug apart by edition', () => {
+    const manifest = ['go', 'php'].flatMap((edition) => [
+      section(`/${edition}/openapi`, { isDefault: true, edition }),
+      section(`/${edition}/v2.x/openapi`, { edition })
+    ]);
+
+    expect(owns('/go/openapi', '/php/v2.x/openapi', manifest)).toBe(false);
+    expect(owns('/php/openapi', '/go/v2.x/openapi', manifest)).toBe(false);
+    expect(owns('/php/openapi', '/php/v2.x/openapi', manifest)).toBe(true);
+  });
+
+  it('reads only the real path without a default version', () => {
+    const path = '/v2.x/openapi';
+
+    expect(menuPaths(path, versions.slice(1))).toEqual([path]);
+    expect(menuPaths(path, [])).toEqual([path]);
+  });
+
+  it('leaves documentation and global sections at their own path', () => {
+    expect(menuPaths('/docs/v2.x/guide', sources)).toEqual([
+      '/docs/v2.x/guide'
+    ]);
+    expect(menuPaths('/changelog/v1', sources)).toEqual(['/changelog/v1']);
+  });
+
+  it('calls an entry the page only where it opens the page being read', () => {
+    const current = (to: string, path: string) =>
+      menuCurrent(to, menuPaths(path, sources));
+
+    expect(current('/openapi', '/openapi')).toBe('page');
+    expect(current('/openapi', '/openapi/shipments')).toBe('true');
+    expect(current('/openapi', '/v2.x/openapi')).toBe('true');
+    expect(current('/v2.x/openapi', '/v2.x/openapi')).toBe('page');
+    expect(current('/bruno', '/v2.x/openapi')).toBeUndefined();
+    expect(current('/', '/v2.x/openapi')).toBeUndefined();
   });
 });
 
