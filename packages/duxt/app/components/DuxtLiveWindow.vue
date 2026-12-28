@@ -212,10 +212,24 @@ const origin = useState('duxt-live-window-origin', () => {
   );
 });
 
-const href = computed(() => {
-  if (location.value) return location.value.href;
-  return origin.value ? new URL(target.value, origin.value).href : target.value;
+const address = computed(() =>
+  origin.value ? new URL(target.value, origin.value).href : target.value
+);
+
+/**
+ * The address the HTML holds, printed until the page is hydrated. On `/` the
+ * browser can already be on the reader's own language by then, whose path
+ * differs.
+ */
+const served = useState(`duxt-live-window-${useId()}`, () => address.value);
+const hydrating = ref(useNuxtApp().isHydrating);
+onMounted(() => {
+  hydrating.value = false;
 });
+
+const href = computed(
+  () => location.value?.href ?? (hydrating.value ? served.value : address.value)
+);
 
 /** The frame's current page, falling back to the one it was pointed at. */
 const path = computed(() => location.value?.path ?? target.value);

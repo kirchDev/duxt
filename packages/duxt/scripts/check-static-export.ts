@@ -50,7 +50,8 @@ import { stageConsumerSite } from './consumer-site.ts';
  *
  * A live preview window prints an address into the HTML. An export knows only
  * the configured URL, so the bar holds that one, or the path without one, and
- * the browser has to hydrate it unchanged.
+ * the browser has to hydrate it unchanged — also on `/`, which moves a reader
+ * to their own language first.
  */
 const CHECK = 'check:static-export';
 const ORIGIN = 'https://static-export.example';
@@ -155,10 +156,13 @@ function writeLayer(dir: string, name?: string, config = '{}') {
     );
 }
 
-function setFixtureGenerator(generator: false | { packages: false }) {
+function setFixtureGenerator(
+  generator: false | { packages: false },
+  locales?: string[]
+) {
   writeFileSync(
     join(site, 'app/app.config.ts'),
-    `import fixture from './fixture-config';\nexport default { duxt: { ...fixture.duxt, generator: ${JSON.stringify(generator)} } };\n`
+    `import fixture from './fixture-config';\nexport default { duxt: { ...fixture.duxt, ...${JSON.stringify({ generator, locales })} } };\n`
   );
 }
 
@@ -340,12 +344,12 @@ function checkFeed(
 
 async function checkHydratedPages(
   dir: string,
-  pages: Iterable<readonly [string, string, string?]>
+  pages: Iterable<readonly [string, string, string?]>,
+  locale = 'de-DE'
 ) {
   const executable = browserPath();
   assert.ok(executable, missingBrowser(CHECK));
   const browser = await launchBrowser(executable);
-  const locale = 'de-DE';
   try {
     for (const [path, title, destination] of pages) {
       const page = await browser.newPage({ locale });
@@ -372,8 +376,17 @@ async function checkHydratedPages(
         title,
         `${CHECK}: page ${path} after hydration in a ${locale} browser`
       );
-      if (path.endsWith('/live-window'))
-        assert.deepEqual(mismatches, [], `${CHECK}: ${path} hydrates cleanly`);
+      if (path.endsWith('/live-window') || path === '/')
+        assert.deepEqual(
+          mismatches,
+          [],
+          `${CHECK}: ${path} hydrates cleanly in a browser set to ${locale}`
+        );
+      if (path === '/')
+        await page
+          .locator('[data-duxt-window] span.truncate')
+          .getByText(`${ORIGIN}/${locale}/guide/install/`, { exact: true })
+          .waitFor();
       const meta = (name: string) =>
         page
           .locator(`head meta[name="${name}"]`)
@@ -515,26 +528,31 @@ useHead({ meta: [{ key: 'custom-generator', name: 'generator', content: 'Consume
 <template><h1>Consumer page</h1></template>
 `
   );
-  writeFileSync(
-    join(site, 'app/pages/live-window.vue'),
-    `<template>
+  const liveWindow = `<template>
   <div>
     <h1>Live window</h1>
     <DuxtLiveWindow :tabs="[{ label: 'Guide', to: '/guide/install' }]" />
   </div>
 </template>
-`
-  );
+`;
+  writeFileSync(join(site, 'app/pages/live-window.vue'), liveWindow);
   cpSync(join(site, 'app/app.config.ts'), join(site, 'app/fixture-config.ts'));
 
   for (const [strategy, expected] of Object.entries({
     no_prefix: { ...ENGLISH_FEED, ...GERMAN_FEED },
-    prefix_except_default: { ...ENGLISH_FEED, ...GERMAN_FEED },
+    prefix_except_default: {
+      ...ENGLISH_FEED,
+      ...GERMAN_FEED,
+      '/en-US/news/first': 'First entry',
+      '/en-US/news/second': 'Second entry'
+    },
     prefix_and_default: PREFIXED_FEED
   })) {
     if (part && part !== strategy) continue;
-    if (strategy === 'prefix_except_default')
-      setFixtureGenerator({ packages: false });
+    if (strategy === 'prefix_except_default') {
+      setFixtureGenerator({ packages: false }, ['en-GB', 'en-US', 'de-DE']);
+      writeFileSync(join(site, 'app/pages/index.vue'), liveWindow);
+    }
     if (strategy === 'prefix_and_default') setFixtureGenerator(false);
     const options =
       strategy === 'no_prefix'
@@ -606,6 +624,20 @@ useHead({ meta: [{ key: 'custom-generator', name: 'generator', content: 'Consume
         `${ORIGIN}/de-DE/guide/install/`,
         `${CHECK}: ${strategy} live window names the configured URL`
       );
+    }
+    if (strategy === 'prefix_except_default') {
+      // `/` moves this reader to another language before the page hydrates.
+      assert.equal(
+        windowAddress(output, '/'),
+        `${ORIGIN}/guide/install/`,
+        `${CHECK}: ${strategy} live window on the start page`
+      );
+      await checkHydratedPages(
+        output,
+        [['/', 'Live window', '/en-US/']],
+        'en-US'
+      );
+      rmSync(join(site, 'app/pages/index.vue'));
     }
   }
   cpSync(join(site, 'app/fixture-config.ts'), join(site, 'app/app.config.ts'));
