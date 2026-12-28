@@ -151,6 +151,9 @@ function component(
     duxtSidebarHeadKey: Symbol('duxt-sidebar-head'),
     duxtSidebarFootKey: Symbol('duxt-sidebar-foot'),
     useRoute: () => ({ fullPath: '/demo/v1/guide' }),
+    useRouter: () => ({
+      currentRoute: vue.ref({ fullPath: '/demo/v1/guide' })
+    }),
     buildSheetNavigation: () => ({ entries: [], sections: [] }),
     sectionsInEdition: () => [],
     useDuxtCollection: () => ({ source: vue.ref({ prefix: '/demo/v1' }) }),
