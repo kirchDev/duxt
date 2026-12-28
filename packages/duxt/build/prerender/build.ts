@@ -19,9 +19,13 @@ import {
   duxtReaderPath,
   splitLocalePath
 } from '../../app/utils/locale-path';
-import { servesChinese } from '../../app/utils/locale-script';
+import { sameLanguage, servesChinese } from '../../app/utils/locale-script';
 import { duxtRedirectTables } from '../../modules/redirects';
 import { planningBuild } from '../../modules/search-records';
+import {
+  readDuxtBuildConfig,
+  type DuxtBuildConfig
+} from '../config/duxt-app-config';
 import { duxtFallbackLocale } from '../config/fallback-locale';
 import { servedLocaleCodes } from '../config/serve-locales';
 import { readContentCache, snapshotParseCache } from '../content/content-cache';
@@ -164,6 +168,35 @@ function prepareRoutes(
         }
       }
     }
+
+    // Without a prefix only the feed links a translation at an address of its
+    // own. The selection is that of `duxtFeedItems` in
+    // `server/utils/rss-pages.ts`: the export asks for exactly those pages.
+    const feed =
+      isStatic && strategy === 'no_prefix' ? feedPath(nuxt) : undefined;
+    if (feed) {
+      const latest = resolved.filter(({ isDefault }) => isDefault);
+      for (const [path, collections] of byPath) {
+        if (!path.startsWith(feed) || path === feed) continue;
+        if (servesChinese(codes) && sectionTargets[path]) continue;
+        for (const locale of codes) {
+          if (locale === defaultLocale) continue;
+          const row = sourcesForRoute(
+            path,
+            locale,
+            latest,
+            duxtFallbackLocale(nuxt)
+          ).find(({ collection }) => collections.has(collection));
+          const written = row && (row.locale ?? defaultLocale);
+          if (!written || !sameLanguage(written, locale)) continue;
+          const permalink = `/${locale}${path}`;
+          seeds.add(permalink);
+          contentPaths.add(permalink);
+          if (collections.get(row.collection))
+            seeds.add(duxtMarkdownPath(permalink));
+        }
+      }
+    }
   }
 
   const ordered = [
@@ -216,6 +249,18 @@ function prepareRoutes(
     parts: frozen?.parts ?? 1,
     routes
   };
+}
+
+/** `feed.path` as the running site reads it: `app.config.ts` wins. */
+function feedPath(nuxt: Nuxt): string | undefined {
+  const config = readDuxtBuildConfig(
+    nuxt.options._layers.flatMap(({ config }) => [
+      config.rootDir,
+      config.srcDir
+    ])
+  );
+  const { feed } = nuxt.options.appConfig.duxt as Pick<DuxtBuildConfig, 'feed'>;
+  return config?.feed?.path ?? feed?.path;
 }
 
 function eligibleRoutes(nuxt: Nuxt, nitro: Nitro) {

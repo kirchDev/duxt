@@ -7,6 +7,7 @@ import {
   readdirSync,
   readFileSync,
   renameSync,
+  rmSync,
   statSync,
   writeFileSync
 } from 'node:fs';
@@ -40,6 +41,9 @@ import { stageConsumerSite } from './consumer-site.ts';
  *  - every link an exported page, `llms.txt` or the feed carries to one of
  *    these files names a FILE of the export. A host's HTML fallback answering
  *    200 would hide a missing one, so nothing here asks a server.
+ *
+ * With `no_prefix` the feed links pages that no route list names, so the split
+ * prerender has to write the same public files as the ordinary export.
  *
  * And an export without a public URL fails naming the setting, unless the site
  * turned `nitro.prerender.failOnError` off: then the build is the site's call.
@@ -125,10 +129,15 @@ function files(dir: string): string[] {
 const isFile = (url: string) =>
   statSync(join(exported, url), { throwIfNoEntry: false })?.isFile() ?? false;
 
-function config(options = '', strategy = 'prefix', layers: string[] = []) {
+function config(
+  options = '',
+  strategy = 'prefix',
+  layers: string[] = [],
+  trailingSlash = true
+) {
   writeFileSync(
     join(site, 'nuxt.config.ts'),
-    `export default defineNuxtConfig({ extends: ${JSON.stringify([consumer.layer, ...layers])}, i18n: { strategy: ${JSON.stringify(strategy)}, trailingSlash: true }${options} });\n`
+    `export default defineNuxtConfig({ extends: ${JSON.stringify([consumer.layer, ...layers])}, i18n: { strategy: ${JSON.stringify(strategy)}, trailingSlash: ${trailingSlash} }${options} });\n`
   );
 }
 
@@ -399,6 +408,7 @@ try {
       [
         'node',
         'no_prefix',
+        'split',
         'prefix_except_default',
         'prefix_and_default',
         'unconfigured',
@@ -558,6 +568,56 @@ useHead({ meta: [{ key: 'custom-generator', name: 'generator', content: 'Consume
     }
   }
   cpSync(join(site, 'app/fixture-config.ts'), join(site, 'app/app.config.ts'));
+
+  if (!part || part === 'split') {
+    config(", nitro: { preset: 'static' }", 'no_prefix', layers, false);
+    const output = join(site, '.output');
+    const pages = () =>
+      files(join(output, 'public'))
+        .filter((url) => !url.startsWith('/_nuxt/'))
+        .toSorted();
+    const generated = nuxt(['generate']);
+    assert.ok(
+      generated.ok,
+      `${CHECK}: \`nuxt generate\` failed without trailing slashes (exit ${generated.status}).\n${generated.outputTail}`
+    );
+    const ordinary = pages();
+    for (const path of Object.keys(GERMAN_FEED))
+      for (const file of [`${path}/index.html`, `${path}.md`])
+        assert.ok(
+          ordinary.includes(file),
+          `${CHECK}: the ordinary export has no ${file}`
+        );
+    rmSync(output, { recursive: true });
+
+    const plan = join(site, '.data/split/plan');
+    const shards = join(site, '.data/split/shards');
+    mkdirSync(shards, { recursive: true });
+    const prerender = (...args: string[]) =>
+      consumer.run(
+        process.execPath,
+        [
+          join(site, 'node_modules', consumer.layer, 'bin/duxt.mjs'),
+          'prerender',
+          ...args,
+          '--plan',
+          plan
+        ],
+        site,
+        env
+      );
+    prerender('inventory', '--parts', '1');
+    prerender('render', '--shard', '1/1', '--output', join(shards, '1'));
+    prerender('assemble', '--shards', shards, '--output', output);
+    assert.deepEqual(
+      pages(),
+      ordinary,
+      `${CHECK}: the split prerender writes other public files than \`nuxt generate\`.`
+    );
+    console.log(
+      `${CHECK}: the split prerender writes the ${ordinary.length} public files of the ordinary export.`
+    );
+  }
 
   // A static export needs the public URL its three root files are written
   // against. Without one the routes fail and name the setting: Nuxt's default
@@ -831,6 +891,7 @@ export default { duxt: { ...fixture.duxt, sources: [
       [
         'node',
         'no_prefix',
+        'split',
         'prefix_except_default',
         'prefix_and_default',
         'unconfigured',

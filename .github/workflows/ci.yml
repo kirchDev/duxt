@@ -256,6 +256,9 @@ jobs:
           - name: Static export (no_prefix)
             part-of: check:static-export
             part: no_prefix
+          - name: Static export (split)
+            part-of: check:static-export
+            part: split
           - name: Static export (prefix_except_default)
             part-of: check:static-export
             part: prefix_except_default
