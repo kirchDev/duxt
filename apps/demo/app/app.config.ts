@@ -191,15 +191,15 @@ export default defineAppConfig({
           },
           description: {
             'en-GB':
-              'Browse a gallery of sites, tools and projects, with a page for each entry.',
+              'Browse a gallery of sites, tools and projects, with search and filters.',
             'de-DE':
-              'Entdecke Websites, Werkzeuge und Projekte in einer Galerie mit eigener Seite für jeden Eintrag.',
+              'Entdecke Websites, Werkzeuge und Projekte in einer Galerie mit Suche und Filtern.',
             'es-ES':
-              'Recorre una galería de sitios web, herramientas y proyectos, con una página para cada entrada.',
+              'Recorre una galería de sitios web, herramientas y proyectos, con búsqueda y filtros.',
             'fr-FR':
-              'Parcourez une galerie de sites, d’outils et de projets, avec une page pour chaque entrée.',
+              'Parcourez une galerie de sites, d’outils et de projets, avec une recherche et des filtres.',
             'pt-PT':
-              'Explore uma galeria de sites, ferramentas e projetos, com uma página para cada entrada.'
+              'Explore uma galeria de sites, ferramentas e projetos, com pesquisa e filtros.'
           },
           to: '/showcase',
           icon: 'lucide:layout-grid'
