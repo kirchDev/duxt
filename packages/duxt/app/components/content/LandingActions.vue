@@ -1,5 +1,6 @@
 <script lang="ts">
 import DuxtLandingActions from '../DuxtLandingActions.vue';
 
-export default DuxtLandingActions;
+const component = { ...DuxtLandingActions } as typeof DuxtLandingActions;
+export default component;
 </script>

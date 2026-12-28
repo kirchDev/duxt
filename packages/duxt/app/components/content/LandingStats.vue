@@ -1,5 +1,6 @@
 <script lang="ts">
 import DuxtLandingStats from '../DuxtLandingStats.vue';
 
-export default DuxtLandingStats;
+const component = { ...DuxtLandingStats } as typeof DuxtLandingStats;
+export default component;
 </script>
