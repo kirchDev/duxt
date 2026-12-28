@@ -2,6 +2,12 @@ import { isNavigationFailure, NavigationFailureType } from 'vue-router';
 
 const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
 
+/** Nuxt scrolls in the first frame at the latest. */
+async function scrolled() {
+  await frame();
+  await frame();
+}
+
 /**
  * Focus an element without moving the page: the position is the router's job.
  *
@@ -19,17 +25,21 @@ function focusInPlace(element?: HTMLElement | null) {
   return document.activeElement === element;
 }
 
-/** Hit-tested, so an element under the sticky header is not in view. */
-function startsInView(element: HTMLElement) {
-  const { left, top } = element.getBoundingClientRect();
-  return element.contains(document.elementFromPoint(left + 1, top + 1));
-}
-
-/** The first heading in view, or in a long section without one, the first element. */
+/**
+ * The first heading in view, or in a long section without one, the first element.
+ *
+ * Measured, not hit-tested: a menu that Back closes still covers the page here.
+ */
 function firstInView() {
+  const start = barsEnd();
   const find = (selector: string) =>
     [...document.querySelectorAll<HTMLElement>(`#duxt-main ${selector}`)].find(
-      startsInView
+      (element) => {
+        const { top } = element.getBoundingClientRect();
+        return (
+          top >= start && top < window.innerHeight && element.checkVisibility()
+        );
+      }
     );
   return find(':is(h1, h2, h3, h4, h5, h6)') ?? find('*');
 }
@@ -44,9 +54,10 @@ function firstInView() {
  * top of the new document.
  *
  * A page change is a change of the path. It focuses the heading the link named,
- * or the title, or after Back and Forward the first heading at the restored
- * place. A jump on the same page focuses its target and never the title. A
- * change of the query moves nothing.
+ * or the title. A jump on the same page focuses its target and never the title.
+ * Back and Forward go to a position, not to a heading: they focus the first
+ * heading at the restored place, or the title of a page that opens at the top.
+ * A change of only the query moves nothing.
  *
  * Not on the first paint. On a full load the focus is already at the start of
  * the document, and taking it would scroll past the header before the reader
@@ -69,13 +80,12 @@ export function useDuxtPageFocus() {
     const { path } = router.currentRoute.value;
     await loaded;
     await nuxtApp['~transitionPromise'];
-    // Nuxt scrolls in the first frame.
-    await frame();
-    await frame();
+    await scrolled();
     // Left again, or replaced by the page of a newer navigation.
     const now = router.currentRoute.value;
     if (!heading.value || now.path !== path) return;
-    if (traversed && window.scrollY > 0) focusInPlace(firstInView());
+    if (traversed)
+      focusInPlace(window.scrollY > 0 ? firstInView() : heading.value);
     else if (!focusInPlace(target(now.hash))) focusInPlace(heading.value);
   }
 
@@ -87,15 +97,24 @@ export function useDuxtPageFocus() {
   // being left does not change.
   watch(() => route.path, arrive);
 
-  // A repeated jump to the same heading counts as a duplicate, and still scrolls.
   onScopeDispose(
     router.afterEach(async (to, from, failure) => {
-      const jumped =
-        !failure ||
-        isNavigationFailure(failure, NavigationFailureType.duplicated);
-      if (!jumped || !to.hash || to.path !== from.path) return;
-      await nextTick();
-      focusInPlace(target(to.hash));
+      // A repeated jump to the same heading is a duplicate, and still scrolls.
+      const repeated = isNavigationFailure(
+        failure,
+        NavigationFailureType.duplicated
+      );
+      if ((failure && !repeated) || to.path !== from.path) return;
+      if (to.hash === from.hash && !repeated) return;
+      if (to.hash) {
+        await nextTick();
+        focusInPlace(target(to.hash));
+      } else if (nuxtApp.$duxtArrival.traversed) {
+        await scrolled();
+        // Left again, or gone back further.
+        if (router.currentRoute.value !== to) return;
+        if (window.scrollY > 0) focusInPlace(firstInView());
+      }
     })
   );
 

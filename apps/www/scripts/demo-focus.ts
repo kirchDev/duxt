@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import type { Browser } from 'playwright-core';
+import type { Browser, Request } from 'playwright-core';
 import { hydrated, type Page } from './browser.ts';
 
 const WIDE = 1440;
@@ -8,10 +8,14 @@ const PHONE = 412;
 const LONG = '/docs/synced-tabs';
 /** A heading near its end. */
 const LATE = 'a-wrapper-that-drops-its-tab';
+/** A Wiki article without a picture, which would move the headings when it loads. */
+const ARTICLE = '/wiki/field-notes';
 const TRY_IT = '/openapi/demo/echoconsignment';
 
 type Router = {
-  push(to: string | { query: Record<string, string> }): Promise<unknown>;
+  push(
+    to: string | { query: Record<string, string>; hash?: string }
+  ): Promise<unknown>;
   getRoutes(): { meta: Record<string, unknown> }[];
   currentRoute: { value: { path: string } };
 };
@@ -40,11 +44,24 @@ function read(page: Page) {
   });
 }
 
+/** The requests of a page that are still open. */
+const loading = new WeakMap<Page, Set<Request>>();
+
+function watchLoading(page: Page) {
+  const open = new Set<Request>();
+  loading.set(page, open);
+  page.on('request', (request) => open.add(request));
+  page.on('requestfinished', (request) => open.delete(request));
+  page.on('requestfailed', (request) => open.delete(request));
+}
+
 /**
  * Waits until nothing that moves focus is left to run: no overlay is open or
- * closing, and focus and scroll position held still for a while.
+ * closing, nothing is loading, and focus and scroll position held still for a
+ * while.
  */
 async function settled(page: Page) {
+  const deadline = Date.now() + 15_000;
   await page.waitForFunction(
     () => !document.querySelector('[role="dialog"], [role="menu"]')
   );
@@ -52,9 +69,26 @@ async function settled(page: Page) {
   for (let still = 0; still < 6;) {
     await page.waitForTimeout(50);
     const now = JSON.stringify(await read(page));
-    still = now === last ? still + 1 : 0;
+    still = now === last && !loading.get(page)?.size ? still + 1 : 0;
     last = now;
+    assert.ok(Date.now() < deadline, 'the page comes to rest');
   }
+}
+
+/**
+ * Pictures, icons, styles and fonts arrive after the page has taken focus, on
+ * every run instead of only on a slow one.
+ */
+async function loadLate(page: Page) {
+  await page.route('**/*', async (route) => {
+    const type = route.request().resourceType();
+    const late =
+      ['image', 'stylesheet', 'font'].includes(type) ||
+      route.request().url().includes('/_nuxt_icon/');
+    if (late) await new Promise((resolve) => setTimeout(resolve, 500));
+    // The page may have closed or dropped the request meanwhile.
+    await route.continue().catch(() => undefined);
+  });
 }
 
 async function open(page: Page, url: string) {
@@ -144,9 +178,11 @@ async function assertRestored(page: Page, path: string, top: number) {
   const now = await read(page);
   assert.equal(now.top, top, 'the position is restored');
   const expected = await page.evaluate(() => {
-    const bar = document
-      .querySelector('header')!
-      .getBoundingClientRect().bottom;
+    const bar = Math.max(
+      ...[
+        ...document.querySelectorAll('header, main [data-duxt-context-bar]')
+      ].map((element) => element.getBoundingClientRect().bottom)
+    );
     return [...document.querySelectorAll('main :is(h1, h2, h3, h4)')].find(
       (heading) => heading.getBoundingClientRect().top >= bar
     )?.id;
@@ -406,6 +442,25 @@ const CASES: Case[] = [
     }
   },
   {
+    name: 'a change of the query that keeps the heading',
+    width: WIDE,
+    async run(page, origin) {
+      await open(page, origin + LONG);
+      await push(page, `${LONG}#${LATE}`);
+      await assertContinues(page, LATE);
+      await contents(page).locator('a').first().focus();
+      const { active } = await read(page);
+      await page.evaluate((id) => {
+        const { $router } = (document.querySelector('#__nuxt') as NuxtRoot)
+          .__vue_app__.config.globalProperties;
+        return $router.push({ query: { shade: 'dark' }, hash: `#${id}` });
+      }, LATE);
+      await settled(page);
+      assert.ok(page.url().endsWith(`?shade=dark#${LATE}`));
+      assert.equal((await read(page)).active, active);
+    }
+  },
+  {
     name: 'a heading on another page',
     width: WIDE,
     async run(page, origin) {
@@ -422,17 +477,17 @@ const CASES: Case[] = [
     name: 'Back and Forward',
     width: WIDE,
     async run(page, origin) {
-      const wiki = '/wiki/lumen-harbour';
+      await loadLate(page);
       await open(page, origin + LONG);
       await scrollTo(page, 1300);
-      await push(page, wiki);
-      await assertTitle(page, wiki);
-      await scrollTo(page, 600);
+      await push(page, ARTICLE);
+      await assertTitle(page, ARTICLE);
+      await scrollTo(page, 360);
       await page.goBack();
       await assertRestored(page, LONG, 1300);
       await scrollTo(page, 0);
       await page.goForward();
-      await assertRestored(page, wiki, 600);
+      await assertRestored(page, ARTICLE, 360);
       await page.goBack();
       await assertTitle(page, LONG);
     }
@@ -449,6 +504,68 @@ const CASES: Case[] = [
       await assertTitle(page, '/docs/versions');
       await page.goBack();
       await assertRestored(page, LONG, 1900);
+    }
+  },
+  {
+    name: 'Back and Forward to the top of a page opened at a heading',
+    width: WIDE,
+    async run(page, origin) {
+      await open(page, `${origin}/docs/versions`);
+      await push(page, `${LONG}#${LATE}`);
+      await assertContinues(page, LATE);
+      await scrollTo(page, 0);
+      const assertTop = async () => {
+        await assertTitle(page, LONG);
+        const tab = await assertTabInArticle(page);
+        assert.deepEqual(
+          [tab.top, tab.now.top],
+          [0, 0],
+          'Tab stays at the top'
+        );
+      };
+      await page.goBack();
+      await assertTitle(page, '/docs/versions');
+      await page.goForward();
+      await assertTop();
+      await push(page, '/docs/comparison');
+      await assertTitle(page, '/docs/comparison');
+      await page.goBack();
+      await assertTop();
+    }
+  },
+  {
+    name: 'Back and Forward on the same page',
+    width: WIDE,
+    async run(page, origin) {
+      await open(page, origin + LONG);
+      await scrollTo(page, 600);
+      await search(page, 'wrapper', /^\s*A wrapper that/);
+      await assertContinues(page, LATE);
+      await page.goBack();
+      await page.waitForURL((url) => !url.hash);
+      await assertRestored(page, LONG, 600);
+      await page.goForward();
+      await assertContinues(page, LATE);
+    }
+  },
+  {
+    name: 'Back while the outline or the menu is open',
+    width: PHONE,
+    async run(page, origin) {
+      await open(page, origin + LONG);
+      await scrollTo(page, 800);
+      await push(page, `${LONG}#${LATE}`);
+      await assertContinues(page, LATE);
+      await openOutline(page);
+      await page.goBack();
+      await page.waitForURL((url) => !url.hash);
+      await assertRestored(page, LONG, 800);
+      await push(page, '/docs/versions');
+      await assertTitle(page, '/docs/versions');
+      await page.getByRole('button', { name: 'Open navigation' }).click();
+      await page.getByRole('dialog').waitFor();
+      await page.goBack();
+      await assertRestored(page, LONG, 800);
     }
   },
   {
@@ -521,6 +638,7 @@ export async function checkDemoFocus(browser: Browser, origin: string) {
       );
       const page = await context.newPage();
       page.setDefaultTimeout(15_000);
+      watchLoading(page);
       await run(page, origin);
     } catch (error) {
       failures.push(`${name} (${width}px): ${(error as Error).message}`);

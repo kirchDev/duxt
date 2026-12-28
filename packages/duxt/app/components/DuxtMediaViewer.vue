@@ -88,21 +88,6 @@ watch(open, (isOpen) => {
 });
 
 /**
- * Where the page starts to show below the bars pinned over it, read off the
- * room a jump to `#duxt-main` leaves for them. The document's own padding
- * counts the notice and, on a phone, the context bar with the header above it.
- */
-function barsEnd(): number {
-  const px = (value: string) => Number.parseFloat(value) || 0;
-  const main = document.getElementById('duxt-main');
-  return Math.max(
-    px(getComputedStyle(document.documentElement).scrollPaddingTop),
-    duxtAnnouncementHeight.value +
-      (main ? px(getComputedStyle(main).scrollMarginTop) : 0)
-  );
-}
-
-/**
  * Focus returns to the control without the scroll a plain `focus()` causes, and
  * the control to where it stood: turning the phone lays the page out again
  * behind the viewer. A control that place would leave off the turned screen, or
