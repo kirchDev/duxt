@@ -47,6 +47,14 @@ const DIRECT = [
   ['Diagrams', '/docs/diagrams']
 ] as const;
 
+const WIDE = ['Mega columns', 'Mega grid', 'Mega panel', 'Mega images'];
+/** Pages in a version other than the default, and the entry they belong to. */
+const VERSIONED = [
+  { path: '/v2.x/openapi', href: '/openapi' },
+  { path: '/v2.x/openapi/consignments', href: '/openapi' },
+  { path: '/de-DE/v2.x/openapi', href: '/de-DE/openapi' }
+] as const;
+
 const LUCIDE = createRequire(import.meta.url)(
   '@iconify-json/lucide/icons.json'
 ) as { icons: Record<string, { body: string }> };
@@ -147,6 +155,18 @@ async function assertMenu(rows: Locator, locale: Locale, where: string) {
   }
 }
 
+/** The rows of one open level that claim the page being read. */
+const marked = (rows: Locator) =>
+  rows.evaluateAll((elements) =>
+    elements
+      .filter((row) => row.hasAttribute('aria-current'))
+      .map((row) => ({
+        name: row.textContent!.trim(),
+        href: row.getAttribute('href'),
+        current: row.getAttribute('aria-current')
+      }))
+  );
+
 const focused = (locator: Locator) =>
   locator.evaluate((element) => document.activeElement === element);
 
@@ -185,11 +205,8 @@ async function still(panel: Locator) {
 }
 
 async function checkDropdown(page: Page, origin: string) {
-  const trigger = page
-    .locator('header')
-    .first()
-    .locator('nav')
-    .getByRole('button', { name: 'Menu', exact: true });
+  const triggers = page.locator('header').first().locator('nav');
+  const trigger = triggers.getByRole('button', { name: 'Menu', exact: true });
   const menus = page.getByRole('menu');
   const menu = menus.first();
   const nested = menu.getByRole('menuitem', {
@@ -199,11 +216,48 @@ async function checkDropdown(page: Page, origin: string) {
   const child = menus
     .last()
     .getByRole('menuitem', { name: NESTED[0], exact: true });
-  const open = async (root: string) => {
-    await visit(page, `${origin}${root}/showcase`);
+  const open = async (root: string, path = '/showcase') => {
+    await visit(page, `${origin}${root}${path}`);
     await trigger.click();
     await still(menu);
   };
+  const colours = async (path: string) => {
+    await visit(page, origin + path);
+    return Promise.all(
+      ['Menu', ...WIDE].map((name) =>
+        triggers
+          .getByRole('button', { name, exact: true })
+          .evaluate((element) => getComputedStyle(element).color)
+      )
+    );
+  };
+
+  const highlighted = await colours('/openapi');
+  assert.equal(
+    new Set(highlighted).size,
+    1,
+    'Header, /openapi: all five menus share the highlight'
+  );
+  assert.ok(
+    (await colours('/showcase'))
+      .slice(1)
+      .every((colour) => colour !== highlighted[0]),
+    'Header, /showcase: no wide menu is highlighted'
+  );
+  assert.deepEqual(
+    await colours('/v2.x/openapi'),
+    highlighted,
+    'Header, /v2.x/openapi: highlighted as on /openapi'
+  );
+
+  for (const { path, href } of VERSIONED) {
+    await open('', path);
+    assert.deepEqual(
+      await marked(menu.getByRole('menuitem')),
+      [{ name: 'OpenAPI', href, current: 'true' }],
+      `Dropdown, ${path}: the marked entries`
+    );
+  }
 
   for (const locale of LOCALES) {
     await open(locale.root);
@@ -271,6 +325,17 @@ async function checkSheet(page: Page, origin: string) {
     await open(locale.root);
     await assertMenu(rows, locale, `Mobile sheet, ${locale.root || '/'}`);
   }
+
+  const [{ path, href }] = VERSIONED;
+  await visit(page, origin + path);
+  await openTopLevel(page);
+  await sheet.getByRole('button', { name: 'Menu', exact: true }).tap();
+  await still(level);
+  assert.deepEqual(
+    await marked(rows),
+    [{ name: 'OpenAPI', href, current: 'true' }],
+    `Mobile sheet, ${path}: the marked entries`
+  );
 
   await open('');
   const nested = sheet.getByRole('button', {
@@ -415,7 +480,8 @@ async function checkNavigation(page: Page, origin: string) {
 /**
  * The demo's Menu: every row has a leading icon and one label edge, in the
  * header's dropdown and in the mobile sheet, and each row still opens. On a
- * phone the page it opens is uncovered.
+ * phone the page it opens is uncovered. A page in another version of a section
+ * keeps the menus and the entry for that section marked.
  */
 export async function checkDemoMenu(browser: Browser, origin: string) {
   const inContext = async (
@@ -443,6 +509,9 @@ export async function checkDemoMenu(browser: Browser, origin: string) {
   ]);
   console.log(
     'Demo Menu (#601): all ten rows share one icon and one label edge in five locales, in the dropdown and the mobile sheet; Images and Diagrams open directly, and Nested menu opens and returns focus.'
+  );
+  console.log(
+    'Demo Menu versions: /v2.x/openapi highlights the same five menus as /openapi and marks only OpenAPI, in the dropdown and the mobile sheet.'
   );
   console.log(
     'Demo header panels (#637): at 320 and 412 px the menu closes on five journeys, and the menu and the outline on browser Back; each new page scrolls and stays in the accessibility tree.'

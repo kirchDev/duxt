@@ -154,6 +154,7 @@ function component(
     useRouter: () => ({
       currentRoute: vue.ref({ fullPath: '/demo/v1/guide' })
     }),
+    useDuxtMenuPaths: () => vue.ref(['/demo/v1/guide']),
     buildSheetNavigation: () => ({ entries: [], sections: [] }),
     sectionsInEdition: () => [],
     useDuxtCollection: () => ({ source: vue.ref({ prefix: '/demo/v1' }) }),

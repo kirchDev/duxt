@@ -5,7 +5,8 @@
  * scoping all have to agree on it: an entry may hold a menu any depth deep, and
  * the page being read may be anywhere inside it.
  */
-import { isInside } from './version-paths';
+import { defaultVersion, type EditionSource } from './version-choices';
+import { isInside, sourceForPath, versionPath } from './version-paths';
 
 interface MenuNode {
   to?: string;
@@ -33,9 +34,42 @@ export function menuLinks<T extends MenuNode>(entries: readonly T[]): T[] {
   ]);
 }
 
-/** Whether the page being read is this entry or anywhere inside its menu. */
-export function menuOwns(entry: MenuNode, path: string): boolean {
-  return menuTargets(entry).some((to) => to !== '/' && isInside(path, to));
+/**
+ * The addresses a menu entry can own the page by, the page's own first.
+ *
+ * A generated section's version comes before its slug, so `/v2.x/openapi` is
+ * not inside `/openapi` the way `/docs/v2.x` is inside `/docs`. There the same
+ * page in the default version is the second address: an entry for the default
+ * version stands for the section in every version.
+ */
+export function menuPaths(
+  path: string,
+  sources: readonly EditionSource[]
+): string[] {
+  const own = sourceForPath(path, sources);
+  if (!own?.generated || own.generated.versioning === 'global') return [path];
+
+  const target = defaultVersion(sources, own);
+  if (!target || target.prefix === own.prefix) return [path];
+
+  return [path, versionPath(path, own.prefix, target.prefix)];
+}
+
+/** Whether a page in `paths` is this entry or anywhere inside its menu. */
+export function menuOwns(entry: MenuNode, ...paths: string[]): boolean {
+  return menuTargets(entry).some(
+    (to) => to !== '/' && paths.some((path) => isInside(path, to))
+  );
+}
+
+/** `page` for the page itself, `true` for the branch holding it. */
+export function menuCurrent(
+  to: string | undefined,
+  paths: readonly string[]
+): 'page' | 'true' | undefined {
+  if (!to) return undefined;
+  if (paths[0] === to) return 'page';
+  return menuOwns({ to }, ...paths) ? 'true' : undefined;
 }
 
 /**

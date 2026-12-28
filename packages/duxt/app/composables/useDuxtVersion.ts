@@ -31,19 +31,7 @@ export function useDuxtVersion() {
   const preferred = computed(() =>
     current.value?.generated?.versioning === 'global'
       ? current.value
-      : sources.value.find(
-          (source) =>
-            source.isDefault &&
-            source.generated?.versioning !== 'global' &&
-            source.repo === current.value?.repo &&
-            // Never across editions (#198): each edition is its own content,
-            // so an older Go page's canonical is Go's default, not PHP's.
-            source.edition === current.value?.edition &&
-            // The default of the same ARTEFACT — see `sameArtefact`. Without
-            // it a reference page's canonical pointed at the documentation's
-            // default, which is a different document at a different URL.
-            sameArtefact(source, current.value)
-        )
+      : defaultVersion(sources.value, current.value)
   );
 
   /** Is this the version a first-time reader should be on? */

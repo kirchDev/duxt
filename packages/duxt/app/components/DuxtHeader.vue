@@ -10,6 +10,7 @@ import { useSidebar } from './ui/sidebar/utils';
 const duxt = useDuxtConfig();
 const colorMode = useColorMode();
 const path = useDuxtPath();
+const paths = useDuxtMenuPaths();
 const localeLink = useDuxtLink();
 const landingOnly = duxt.deployment === 'landing';
 const docsLink = landingOnly ? useDuxtDocsLink() : undefined;
@@ -77,7 +78,9 @@ function linkTarget(link: DuxtReadonlyLink) {
 }
 
 function isActive(to?: string) {
-  return Boolean(to && to !== '/' && path.value.startsWith(to));
+  return Boolean(
+    to && to !== '/' && paths.value.some((path) => path.startsWith(to))
+  );
 }
 
 /**
@@ -234,7 +237,7 @@ const sheet = computed(() =>
 
 /** A group owns the page when any of its children does. */
 function groupActive(link: DuxtReadonlyLink) {
-  return menuOwns(link, path.value);
+  return menuOwns(link, ...paths.value);
 }
 
 const sheetLevels = useTemplateRef('sheetLevels');

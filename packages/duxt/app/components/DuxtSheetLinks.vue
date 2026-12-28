@@ -9,15 +9,9 @@ defineProps<{
 
 const emit = defineEmits<{ drill: [link: DuxtReadonlyLink, event: Event] }>();
 
-const path = useDuxtPath();
+const paths = useDuxtMenuPaths();
 const localeLink = useDuxtLink();
 const docsLink = useDuxtDocsLink();
-
-function current(to?: string) {
-  if (!to) return undefined;
-  if (path.value === to) return 'page';
-  return to !== '/' && isInside(path.value, to) ? 'true' : undefined;
-}
 
 const keyOf = (link: DuxtReadonlyLink) => link.to ?? asText(link.label) ?? '';
 </script>
@@ -43,7 +37,7 @@ const keyOf = (link: DuxtReadonlyLink) => link.to ?? asText(link.label) ?? '';
         type="button"
         class="flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 transition-colors hover:bg-accent"
         :class="
-          menuOwns(link, path)
+          menuOwns(link, ...paths)
             ? 'font-medium text-foreground'
             : 'text-muted-foreground hover:text-foreground'
         "
@@ -61,10 +55,10 @@ const keyOf = (link: DuxtReadonlyLink) => link.to ?? asText(link.label) ?? '';
         v-else
         :to="link.docs ? docsLink(link.to) : localeLink(link.to)"
         :target="link.external ? '_blank' : undefined"
-        :aria-current="current(link.to)"
+        :aria-current="menuCurrent(link.to, paths)"
         class="block rounded-md px-2 py-1.5 transition-colors"
         :class="
-          current(link.to)
+          menuCurrent(link.to, paths)
             ? 'bg-accent text-foreground'
             : 'text-muted-foreground hover:bg-accent hover:text-foreground'
         "

@@ -28,6 +28,12 @@ type VersionSource = Pick<
     >;
   };
 
+export type EditionSource = Pick<
+  VersionSource,
+  'isDefault' | 'repo' | 'prefix' | 'generated'
+> &
+  Pick<DuxtResolvedSource, 'edition'>;
+
 /**
  * What a reader needs to see first: work that may change, the edition they
  * normally read, then retired documentation. Version number only breaks ties
@@ -88,6 +94,26 @@ export const sameArtefact = (
   a: { generated?: { declaration: number } } | undefined,
   b: { generated?: { declaration: number } } | undefined
 ) => a?.generated?.declaration === b?.generated?.declaration;
+
+/**
+ * The default version of the same artefact, or nothing where none is served.
+ *
+ * Never across editions: each edition is its own content, so an older Go page's
+ * default is Go's, not PHP's.
+ */
+export function defaultVersion<T extends EditionSource>(
+  sources: readonly T[],
+  current: T | undefined
+): T | undefined {
+  return sources.find(
+    (source) =>
+      source.isDefault &&
+      source.generated?.versioning !== 'global' &&
+      source.repo === current?.repo &&
+      source.edition === current?.edition &&
+      sameArtefact(source, current)
+  );
+}
 
 function versionedSources(
   sources: readonly VersionSource[],
