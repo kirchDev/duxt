@@ -1,5 +1,11 @@
 import type { ContentNavigationItem } from '@nuxt/content';
 
+/** Whether a path is an entry of the tree or lies inside one. */
+const holdsPath = (items: ContentNavigationItem[], path: string): boolean =>
+  items.some(
+    (item) => isInside(path, item.path) || holdsPath(item.children ?? [], path)
+  );
+
 /**
  * Where in the documentation the reader is, as one label — the edition or
  * the section, and the version: `PHP · 13.x`, `API · v2` — and the tree
@@ -42,10 +48,15 @@ export function useDuxtScope(
     return item ? asText(item.label) : undefined;
   });
 
+  // Provided at all, not its value: `false` is a sidebar without a head.
+  const inSidebarLayout = inject(duxtSidebarHeadKey, undefined) !== undefined;
+
   const tree = computed(
     () =>
       path.value !== '/' &&
-      (sidebar.items.value.length > 0 || sidebar.groups.value.length > 0)
+      (sidebar.groups.value.length > 0 ||
+        (sidebar.items.value.length > 0 &&
+          (inSidebarLayout || holdsPath(navigation.value ?? [], path.value))))
   );
 
   const label = computed(() =>
