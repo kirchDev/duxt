@@ -752,7 +752,6 @@ export default ${JSON.stringify({
         { prerender: { crawlLinks: false, routes: prerenderRoutes } }
       : cloudflare
         ? {
-            plugins: [join(siteDir, 'build/sitemap-order.ts')],
             ...(determinismDir
               ? { output: { dir: join(determinismDir, 'output') } }
               : {}),

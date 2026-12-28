@@ -221,6 +221,11 @@ export default async function duxtConfig(_options: unknown, nuxt: Nuxt) {
   shareSiteUrl(nuxt);
   nameMcpServer(nuxt, config?.title);
   excludeOldVersionsFromSitemap(nuxt, resolvedSources);
+  nuxt.hook('nitro:config', (nitro) => {
+    (nitro.plugins ??= []).push(
+      join(layerDir, 'modules/runtime/sitemap-alternates.ts')
+    );
+  });
   if (deployment === 'docs') {
     nuxt.hook('nitro:config', (nitro) => {
       (nitro.plugins ??= []).push(
