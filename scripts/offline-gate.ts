@@ -188,6 +188,7 @@ const siteChecks = {
       'copy-page',
       'create-page',
       'decision-log',
+      'demo-focus',
       'demo-header',
       'demo-mega-images',
       'demo-menu',

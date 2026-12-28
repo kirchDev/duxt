@@ -151,9 +151,10 @@ watch(sheetOpen, (open) => {
   if (!open) atScope.value = false;
 });
 
-// Closed by navigating, the page takes focus; closed any other way, it goes
-// back to the burger that opened it — the sheet has no trigger of its own to
-// return it to, since the button sits outside the sidebar.
+// Closed by navigating, the page takes focus, or the heading an outline entry
+// jumped to; closed any other way, it goes back to the button that opened the
+// sheet — neither has a trigger of its own to return it to, since the buttons
+// sit outside the sidebars.
 let navigated = false;
 // The router's address, not `useRoute()`: that one belongs to the layout, and a
 // page in another layout replaces this header before it changes. `sync`, so the
@@ -161,7 +162,7 @@ let navigated = false;
 watch(
   () => router.currentRoute.value.fullPath,
   () => {
-    if (sheetOpen.value) navigated = true;
+    if (sheetOpen.value || outlineOpen.value) navigated = true;
     sheetOpen.value = false;
     outlineOpen.value = false;
   },
@@ -169,26 +170,20 @@ watch(
 );
 const menuButton = useTemplateRef<{ $el: HTMLElement }>('menuButton');
 const outlineButton = useTemplateRef<{ $el: HTMLElement }>('outlineButton');
-// The outline's links are anchors on this page: the route's hash changes and
-// the watcher above closes the sheet, and the heading jumped to is where the
-// reader is. Closed any other way, focus goes back to its button.
-watch(outlineOpen, (open) => {
-  if (open) return;
-  setTimeout(() => {
-    const active = document.activeElement;
-    if (!active || active === document.body) outlineButton.value?.$el?.focus();
+function returnFocus(open: Ref<boolean>, button: typeof menuButton) {
+  watch(open, (value) => {
+    if (value) return;
+    const skip = navigated;
+    navigated = false;
+    if (skip) return;
+    setTimeout(() => {
+      const active = document.activeElement;
+      if (!active || active === document.body) button.value?.$el?.focus();
+    });
   });
-});
-watch(sheetOpen, (open) => {
-  if (open) return;
-  const skip = navigated;
-  navigated = false;
-  if (skip) return;
-  setTimeout(() => {
-    const active = document.activeElement;
-    if (!active || active === document.body) menuButton.value?.$el?.focus();
-  });
-});
+}
+returnFocus(sheetOpen, menuButton);
+returnFocus(outlineOpen, outlineButton);
 
 // The menu is shadcn's sidebar in its sheet form: below `lg`, where the burger
 // is drawn and the desktop column and navbar are gone. Rendered only there —
