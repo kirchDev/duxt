@@ -4,10 +4,10 @@
     "package": "zod",
     "severity": "high",
     "url": "https://github.com/advisories/GHSA-mrhx-c7xc-m3w5",
-    "reviewed": "2026-12-16",
-    "reviewBy": "2026-12-30",
-    "reachability": "Build time only. @nuxt/content 3.17.0 (the latest release) uses Zod 3 in its build module, with zod-to-json-schema, to describe and validate collection schemas over the site's own documentation and the sources its config names; that happens while Content builds its database, never over request input. Content's runtime imports no Zod. The layer's own runtime Zod - the MCP tool input schemas under server/mcp - is its direct dependency zod ^4.6.7, which carries the fix, so the server bundle validates request input with patched Zod only. The site's nuxtseo-layer-devtools reaches the same build module through @nuxt/ui for the devtools panel, which never ships. Re-checked on 2026-12-16: same four paths, same callers.",
-    "remediation": "Zod 3 has no patched release; the fix is Zod 4.6.6, outside the ^3.25.76 range @nuxt/content declares, and duxt's pageSchema callbacks receive Content's own z, so an override would change the schema API consumers write against. Drop this review once @nuxt/content moves to Zod 4.",
+    "reviewed": "2026-12-25",
+    "reviewBy": "2027-01-08",
+    "reachability": "Build time only. @nuxt/content 3.17.0 uses Zod 3 in its build module, with zod-to-json-schema, to describe and validate collection schemas over the site's own documentation and the sources its config names; that happens while Content builds its database, never over request input. Content's runtime imports no Zod. The layer's own runtime Zod - the MCP tool input schemas under server/mcp - is its direct dependency zod ^4.6.7, which carries the fix, so the server bundle validates request input with patched Zod only. The site's nuxtseo-layer-devtools reaches the same build module through @nuxt/ui for the devtools panel, which never ships. Re-checked on 2026-12-25: same four paths, same callers.",
+    "remediation": "Zod 3 has no patched release; the fix is Zod 4.6.6, outside the ^3.25.76 range @nuxt/content declares, and duxt's pageSchema callbacks receive Content's own z, so an override would change the schema API consumers write against. The latest release, 3.17.1, still declares that range, and nuxt/content closed its own Zod 4 updates (nuxt/content#3904, nuxt/content#3922) because the move needs a breaking change. Drop this review once @nuxt/content moves to Zod 4.",
     "findings": [
       {
         "version": "3.25.76",
