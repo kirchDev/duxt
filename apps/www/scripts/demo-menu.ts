@@ -310,6 +310,7 @@ async function checkSheet(page: Page, origin: string) {
   const sheet = page.getByRole('dialog');
   const level = topmost(sheet);
   const rows = level.locator(':scope > ul > li > :is(a, button)');
+  const pages = sheet.locator('[data-duxt-sheet-scope]');
   const open = async (root: string) => {
     await visit(page, `${origin}${root}/showcase`);
     await header
@@ -324,7 +325,22 @@ async function checkSheet(page: Page, origin: string) {
   for (const locale of LOCALES) {
     await open(locale.root);
     await assertMenu(rows, locale, `Mobile sheet, ${locale.root || '/'}`);
+    assert.equal(
+      await pages.count(),
+      0,
+      `Mobile sheet, ${locale.root}/showcase: no Pages list`
+    );
   }
+
+  await visit(page, `${origin}/wiki`);
+  await page
+    .getByRole('button', { name: 'Open navigation', exact: true })
+    .tap();
+  await still(sheet);
+  assert.ok(
+    await pages.locator('a[href="/wiki"]').isVisible(),
+    'Mobile sheet, /wiki: the Pages list holds the Wiki'
+  );
 
   const [{ path, href }] = VERSIONED;
   await visit(page, origin + path);
@@ -508,7 +524,7 @@ export async function checkDemoMenu(browser: Browser, origin: string) {
     )
   ]);
   console.log(
-    'Demo Menu (#601): all ten rows share one icon and one label edge in five locales, in the dropdown and the mobile sheet; Images and Diagrams open directly, and Nested menu opens and returns focus.'
+    'Demo Menu (#601): all ten rows share one icon and one label edge in five locales, in the dropdown and the mobile sheet; the sheet lists pages on /wiki and none on /showcase; Images and Diagrams open directly, and Nested menu opens and returns focus.'
   );
   console.log(
     'Demo Menu versions: /v2.x/openapi highlights the same five menus as /openapi and marks only OpenAPI, in the dropdown and the mobile sheet.'

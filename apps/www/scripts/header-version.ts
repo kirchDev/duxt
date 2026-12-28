@@ -22,6 +22,7 @@ export async function checkHeaderVersion(
       for (const url of [
         origin,
         `${origin}/getting-started/installation`,
+        `${origin}/showcase`,
         `${demoOrigin}/docs/v2.x`
       ]) {
         const where = `${url} at ${width}px`;
