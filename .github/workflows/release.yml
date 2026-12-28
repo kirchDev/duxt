@@ -512,6 +512,9 @@ jobs:
   update-starters:
     name: Update starters for stable duxt
     needs: [plan, publish-duxt]
+    # `release` is skipped on every push but the release merge, and a skipped
+    # ancestor skips this job too unless its condition says otherwise.
+    if: ${{ !cancelled() && needs.publish-duxt.result == 'success' }}
     # Holds the Release App key and admits only `main`.
     environment:
       name: release
