@@ -142,7 +142,7 @@ const { links: outlineLinks, open: outlineOpen } = useDuxtOutline();
 
 // Shared, so a control outside the header can open the sheet.
 const { open: sheetOpen, atScope } = useDuxtSheet();
-const route = useRoute();
+const router = useRouter();
 
 watch(sheetOpen, (open) => {
   if (!open) atScope.value = false;
@@ -152,13 +152,17 @@ watch(sheetOpen, (open) => {
 // back to the burger that opened it — the sheet has no trigger of its own to
 // return it to, since the button sits outside the sidebar.
 let navigated = false;
+// The router's address, not `useRoute()`: that one belongs to the layout, and a
+// page in another layout replaces this header before it changes. `sync`, so the
+// shared state is closed before the next header reads it.
 watch(
-  () => route.fullPath,
+  () => router.currentRoute.value.fullPath,
   () => {
     if (sheetOpen.value) navigated = true;
     sheetOpen.value = false;
     outlineOpen.value = false;
-  }
+  },
+  { flush: 'sync' }
 );
 const menuButton = useTemplateRef<{ $el: HTMLElement }>('menuButton');
 const outlineButton = useTemplateRef<{ $el: HTMLElement }>('outlineButton');

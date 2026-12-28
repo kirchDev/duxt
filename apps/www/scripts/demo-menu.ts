@@ -247,12 +247,14 @@ async function checkDropdown(page: Page, origin: string) {
   }
 }
 
+/** The menu level on top; the ones below it stay in the document, inert. */
+const topmost = (sheet: Locator) =>
+  sheet.locator('div:has(> [data-duxt-sheet-level-title])').last();
+
 async function checkSheet(page: Page, origin: string) {
   const header = page.locator('header').first();
   const sheet = page.getByRole('dialog');
-  const level = sheet
-    .locator('div:has(> [data-duxt-sheet-level-title])')
-    .last();
+  const level = topmost(sheet);
   const rows = level.locator(':scope > ul > li > :is(a, button)');
   const open = async (root: string) => {
     await visit(page, `${origin}${root}/showcase`);
@@ -298,29 +300,151 @@ async function checkSheet(page: Page, origin: string) {
   }
 }
 
+/** Opens the menu's top level; a page with a scope starts one level below it. */
+async function openTopLevel(page: Page) {
+  await page
+    .locator('header')
+    .first()
+    .locator('[data-duxt-header-brand]')
+    .locator('xpath=..')
+    .getByRole('button')
+    .tap();
+  const sheet = page.getByRole('dialog');
+  await still(sheet);
+  const back = sheet.getByRole('button', { name: 'Back', exact: true });
+  if (await back.isVisible()) await back.tap();
+}
+
+/** Takes one row of the Menu, as a reader on a phone does. */
+async function follow(page: Page, name: string) {
+  await openTopLevel(page);
+  const sheet = page.getByRole('dialog');
+  await sheet.getByRole('button', { name: 'Menu', exact: true }).tap();
+  await topmost(sheet).getByRole('link', { name, exact: true }).tap();
+}
+
+/** The page behind the new address is drawn, uncovered and scrolls. */
+async function assertUsable(page: Page, url: string, title: string) {
+  await page.waitForURL(url);
+  // The address changes before the layouts swap. A panel the new header opens
+  // appears once that header has mounted, which is after its page is drawn.
+  await page
+    .locator('main h1')
+    .filter({ hasText: title })
+    .first()
+    .waitFor({ state: 'attached' });
+  await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(resolve))
+      )
+  );
+  await page
+    .getByRole('dialog')
+    .waitFor({ state: 'detached', timeout: 3000 })
+    .catch(() => assert.fail('the panel is still open'));
+  assert.ok(
+    await page
+      .locator('main')
+      .evaluate((main) => !main.closest('[aria-hidden="true"], [inert]')),
+    'main is hidden from screen readers'
+  );
+  // The wheel, because a script can scroll a page a reader cannot.
+  const { width, height } = page.viewportSize()!;
+  await page.mouse.move(width / 2, height / 2);
+  await page.mouse.wheel(0, 200);
+  await page
+    .waitForFunction(() => scrollY > 0, undefined, { timeout: 3000 })
+    .catch(() => assert.fail('the page does not scroll'));
+}
+
+const JOURNEYS = [
+  { from: '/wiki', name: 'Changelog', to: '/changelog', title: 'Changelog' },
+  { from: '/docs', name: 'OpenAPI', to: '/openapi', title: 'Harbour' },
+  { from: '/showcase', name: 'Docs', to: '/docs', title: 'Overview' },
+  { from: '/', name: 'Docs', to: '/docs', title: 'Overview' },
+  // Keeps its layout, and with it the header that opened the menu.
+  {
+    from: '/docs',
+    name: 'Terraform/OpenTofu',
+    to: '/terraform',
+    title: 'linear Provider'
+  }
+];
+
+/** Changing the page closes both header panels, whatever changed it. */
+async function checkNavigation(page: Page, origin: string) {
+  const failures: string[] = [];
+  const attempt = async (journey: string, run: () => Promise<void>) => {
+    try {
+      await run();
+    } catch (error) {
+      failures.push(`${journey}: ${(error as Error).message}`);
+    }
+  };
+
+  for (const { from, name, to, title } of JOURNEYS)
+    await attempt(`${from} → ${to}`, async () => {
+      await visit(page, origin + from);
+      await follow(page, name);
+      await assertUsable(page, origin + to, title);
+    });
+
+  for (const [panel, open] of [
+    ['menu', () => openTopLevel(page)],
+    [
+      'outline',
+      async () => {
+        await page.locator('[data-duxt-outline-trigger]').tap();
+        await still(page.getByRole('dialog'));
+      }
+    ]
+  ] as const)
+    await attempt(`Back from /docs/images with the ${panel} open`, async () => {
+      await visit(page, `${origin}/changelog`);
+      await follow(page, 'Images');
+      await assertUsable(page, `${origin}/docs/images`, 'Images');
+      await open();
+      await page.goBack();
+      await assertUsable(page, `${origin}/changelog`, 'Changelog');
+    });
+
+  assert.deepEqual(failures, [], `At ${page.viewportSize()!.width}px`);
+}
+
 /**
  * The demo's Menu: every row has a leading icon and one label edge, in the
- * header's dropdown and in the mobile sheet, and each row still opens.
+ * header's dropdown and in the mobile sheet, and each row still opens. On a
+ * phone the page it opens is uncovered.
  */
 export async function checkDemoMenu(browser: Browser, origin: string) {
-  await Promise.all(
-    [
-      { check: checkDropdown, width: 1440, hasTouch: false },
-      { check: checkSheet, width: 390, hasTouch: true }
-    ].map(async ({ check, width, hasTouch }) => {
-      const context = await browser.newContext({
-        locale: 'en-GB',
-        hasTouch,
-        viewport: { width, height: 900 }
-      });
-      try {
-        await check(await context.newPage(), origin);
-      } finally {
-        await context.close();
-      }
-    })
-  );
+  const inContext = async (
+    check: (page: Page, origin: string) => Promise<void>,
+    width: number,
+    hasTouch: boolean
+  ) => {
+    const context = await browser.newContext({
+      locale: 'en-GB',
+      hasTouch,
+      viewport: { width, height: 900 }
+    });
+    try {
+      await check(await context.newPage(), origin);
+    } finally {
+      await context.close();
+    }
+  };
+  await Promise.all([
+    inContext(checkDropdown, 1440, false),
+    inContext(checkSheet, 390, true),
+    inContext(checkNavigation, 320, true).then(() =>
+      inContext(checkNavigation, 412, true)
+    )
+  ]);
   console.log(
     'Demo Menu (#601): all ten rows share one icon and one label edge in five locales, in the dropdown and the mobile sheet; Images and Diagrams open directly, and Nested menu opens and returns focus.'
+  );
+  console.log(
+    'Demo header panels (#637): at 320 and 412 px the menu closes on five journeys, and the menu and the outline on browser Back; each new page scrolls and stays in the accessibility tree.'
   );
 }
