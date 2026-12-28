@@ -6,6 +6,8 @@
       "deprecated": "Je bekijkt de documentatie van {version}. Die versie is verouderd en wordt niet meer bijgewerkt. Overweeg over te stappen op {preferred}.",
       "eol": "Je bekijkt de documentatie van {version}. Die versie heeft het einde van haar levensduur bereikt en wordt niet meer gewijzigd.",
       "goToCurrent": "Naar {preferred}",
+      "missing": "{page} bestaat niet in {version}. Hier begint deze versie.",
+      "back": "Terug naar {page} in {version}",
       "status": {
         "upcoming": "komend",
         "current": "huidig",

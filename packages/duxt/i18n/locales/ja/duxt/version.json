@@ -6,6 +6,8 @@
       "deprecated": "{version}のドキュメントを表示しています。このバージョンは非推奨で、今後更新されません。{preferred}へのアップグレードをご検討ください。",
       "eol": "{version}のドキュメントを表示しています。このバージョンはサポートが終了しており、今後変更されません。",
       "goToCurrent": "{preferred}に移動",
+      "missing": "{page}は{version}にはありません。このバージョンはここから始まります。",
+      "back": "{version}の{page}に戻る",
       "status": {
         "upcoming": "リリース予定",
         "current": "現行",
