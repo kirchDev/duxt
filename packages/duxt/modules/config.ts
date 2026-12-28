@@ -14,11 +14,16 @@ import {
 } from '../build/config/duxt-app-config';
 import { stripLocalePrefix } from '../app/utils/locale-path';
 import { docsOrigin, docsSearchPath } from '../app/utils/deployment-links';
+import type { DuxtFallbackLocale } from '../app/utils/locale-script';
 import { setupTheme } from '../build/config/theme';
 import { setupMermaid } from '../build/mermaid/setup';
 import { runtimeGrammars } from '../build/content/runtime-grammars';
-import { readFallbackLocale } from '../build/config/fallback-locale';
+import {
+  readFallbackLocale,
+  runFallbackLocale
+} from '../build/config/fallback-locale';
 import { serveLocales } from '../build/config/serve-locales';
+import { strandedLocales } from '../build/config/stranded-locales';
 import { setupCardFonts } from '../build/og-image/card-fonts';
 import { withSourceAreas } from '../app/utils/section-scope';
 import {
@@ -201,7 +206,7 @@ export default async function duxtConfig(_options: unknown, nuxt: Nuxt) {
 
   writeShowcaseComponents(nuxt);
   writeGrammars(nuxt, config);
-  checkSourceLocales(nuxt, config, resolvedSources);
+  checkSourceLocales(nuxt, resolvedSources);
   serveLocales(nuxt, config?.locales);
   nuxt.hook('modules:done', async () => {
     // Only now are the locales known that modules registered.
@@ -217,6 +222,12 @@ export default async function duxtConfig(_options: unknown, nuxt: Nuxt) {
       i18nStrategy: nuxt.options.i18n?.strategy,
       ...(fallbackLocale === undefined ? {} : { fallbackLocale })
     };
+    await warnStrandedLocales(
+      nuxt,
+      config?.locales,
+      resolvedSources,
+      fallbackLocale
+    );
   });
   shareSiteUrl(nuxt);
   nameMcpServer(nuxt, config?.title);
@@ -316,9 +327,9 @@ function writeShowcaseComponents(nuxt: Nuxt): void {
 }
 
 /**
- * The two ways a translated source can be configured into silence.
+ * The way a translated source can be configured into silence.
  *
- * NEITHER is caught by anything else. `content.config.ts` has no access to the
+ * Nothing else catches it. `content.config.ts` has no access to the
  * Nuxt config — it is loaded by c12 in Content's own pass — so it resolves the
  * default locale from `sourceOptions.defaultLocale` alone, and if that
  * disagrees with `i18n.defaultLocale` the collections are named for one
@@ -331,13 +342,9 @@ function writeShowcaseComponents(nuxt: Nuxt): void {
  */
 function checkSourceLocales(
   nuxt: Nuxt,
-  config:
-    | { locales?: string[]; sourceOptions?: { defaultLocale?: string } }
-    | undefined,
   resolved: ReturnType<typeof duxtManifest>
 ) {
-  const translated = resolved.filter((source) => source.locale);
-  if (!translated.length) return;
+  if (!resolved.some((source) => source.locale)) return;
 
   const defaultLocale = nuxt.options.i18n?.defaultLocale;
   const assumed = resolved.find((source) => source.isDefaultLocale)?.locale;
@@ -350,27 +357,46 @@ function checkSourceLocales(
         `set duxt.sourceOptions.defaultLocale to "${defaultLocale}".`
     );
   }
+}
 
-  // A translation nobody can reach is a folder parsed, stored and served to no
-  // one — worth a message rather than a silently larger build.
-  const served = config?.locales;
+/**
+ * A translation nobody can reach is a folder parsed, stored and served to no
+ * one — worth a message rather than a silently larger build.
+ *
+ * A site without Chinese has no `fallbackLocale` here. It is read only where
+ * the warning would name a language without it, for the warning alone, and
+ * never stops the build.
+ */
+async function warnStrandedLocales(
+  nuxt: Nuxt,
+  served: string[] | undefined,
+  resolved: ReturnType<typeof duxtManifest>,
+  fallbackLocale: DuxtFallbackLocale | undefined
+) {
   if (!served?.length) return;
 
-  const stranded = [
-    ...new Set(
-      translated
-        .filter((source) => source.locale && !served.includes(source.locale))
-        .map((source) => source.locale!)
-    )
-  ];
-
-  if (stranded.length) {
-    console.warn(
-      `[duxt] sources are translated into ${stranded.join(', ')}, which ` +
-        `duxt.locales does not serve (${served.join(', ')}). Those ` +
-        'collections are built and never read.'
-    );
+  let stranded = strandedLocales(resolved, served, fallbackLocale);
+  let unread = '';
+  if (stranded.length && fallbackLocale === undefined) {
+    try {
+      stranded = strandedLocales(
+        resolved,
+        served,
+        await runFallbackLocale(nuxt)
+      );
+    } catch {
+      unread =
+        ' fallbackLocale was not considered, because the i18n config that ' +
+        'sets it cannot be run at build time.';
+    }
   }
+  if (!stranded.length) return;
+
+  console.warn(
+    `[duxt] sources translated into ${stranded.join(', ')} are built and ` +
+      `never read: no locale in duxt.locales (${served.join(', ')}) reads them.` +
+      unread
+  );
 }
 
 /**
