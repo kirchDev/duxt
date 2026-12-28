@@ -149,6 +149,9 @@ jobs:
     needs: [identify, release]
     # After the tags exist, and on every other push too, when `release` is
     # skipped: a publish that failed halfway is picked up again.
+    # A skipped ancestor skips every job further down whose condition has no
+    # status function. So each one starts with `!cancelled()`, which drops the
+    # implicit `success()`, and names the results it relies on.
     if: ${{ !cancelled() && needs.identify.result == 'success' && needs.release.result != 'failure' }}
     runs-on: ubuntu-latest
     permissions:
@@ -249,7 +252,9 @@ jobs:
   verify-release:
     name: Verify ${{ matrix.revision }} on ${{ matrix.app }}
     needs: plan
-    if: needs.plan.outputs.stable != '' && needs.plan.outputs.stable != '[]'
+    if: >-
+      ${{ !cancelled() && needs.plan.result == 'success'
+      && needs.plan.outputs.stable != '' && needs.plan.outputs.stable != '[]' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -284,7 +289,9 @@ jobs:
   verify-prerelease:
     name: Verify prerelease on ${{ matrix.app }}
     needs: plan
-    if: needs.plan.outputs.prerelease != '' && needs.plan.outputs.prerelease != '[]'
+    if: >-
+      ${{ !cancelled() && needs.plan.result == 'success'
+      && needs.plan.outputs.prerelease != '' && needs.plan.outputs.prerelease != '[]' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -298,7 +305,9 @@ jobs:
   pack-release:
     name: Pack ${{ matrix.package.tag }}
     needs: plan
-    if: needs.plan.outputs.stable != '' && needs.plan.outputs.stable != '[]'
+    if: >-
+      ${{ !cancelled() && needs.plan.result == 'success'
+      && needs.plan.outputs.stable != '' && needs.plan.outputs.stable != '[]' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -387,7 +396,10 @@ jobs:
   publish-release:
     name: Publish ${{ matrix.package.tag }}
     needs: [plan, pack-release, verify-release]
-    if: needs.plan.outputs.companions != '[]'
+    if: >-
+      ${{ !cancelled() && needs.plan.result == 'success'
+      && needs.pack-release.result == 'success' && needs.verify-release.result == 'success'
+      && needs.plan.outputs.companions != '[]' }}
     runs-on: ubuntu-latest
     # Deployable from `main` only (kirchDev/infrastructure), and the environment
     # npm's Trusted Publisher is bound to — so a branch copy of this job is
@@ -407,7 +419,9 @@ jobs:
   pack-prerelease:
     name: Pack ${{ matrix.package.name }} prerelease
     needs: plan
-    if: needs.plan.outputs.prerelease != '' && needs.plan.outputs.prerelease != '[]'
+    if: >-
+      ${{ !cancelled() && needs.plan.result == 'success'
+      && needs.plan.outputs.prerelease != '' && needs.plan.outputs.prerelease != '[]' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -472,6 +486,9 @@ jobs:
   publish-prerelease:
     name: Publish ${{ matrix.package.name }} prerelease
     needs: [plan, pack-prerelease, verify-prerelease]
+    if: >-
+      ${{ !cancelled() && needs.plan.result == 'success'
+      && needs.pack-prerelease.result == 'success' && needs.verify-prerelease.result == 'success' }}
     runs-on: ubuntu-latest
     environment: npm
     permissions:
@@ -512,8 +529,6 @@ jobs:
   update-starters:
     name: Update starters for stable duxt
     needs: [plan, publish-duxt]
-    # `release` is skipped on every push but the release merge, and a skipped
-    # ancestor skips this job too unless its condition says otherwise.
     if: ${{ !cancelled() && needs.publish-duxt.result == 'success' }}
     # Holds the Release App key and admits only `main`.
     environment:

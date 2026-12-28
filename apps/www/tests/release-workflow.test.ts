@@ -26,7 +26,7 @@ interface Job {
   }[];
   strategy: { matrix: { revision: unknown; app: string[] } };
   if?: string;
-  needs: string[];
+  needs?: string | string[];
   environment?: string;
   env?: Record<string, string>;
   permissions: Record<string, string>;
@@ -49,7 +49,11 @@ it.each(['release', 'prerelease'])(
     const verify = jobs[`verify-${kind}`]!;
     const pack = jobs[`pack-${kind}`]!;
     const publish = jobs[`publish-${kind}`]!;
-    expect(verify.if).toEqual(pack.if);
+    const list = kind === 'release' ? 'stable' : 'prerelease';
+    expect(verify.if).toBe(
+      `\${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.${list} != '' && needs.plan.outputs.${list} != '[]' }}`
+    );
+    expect(pack.if).toBe(verify.if);
     expect(verify.strategy.matrix.app).toEqual(['www', 'demo']);
     expect(verify.strategy.matrix.revision).toEqual(
       kind === 'release'
@@ -66,13 +70,30 @@ it.each(['release', 'prerelease'])(
       expect(job.environment).toBeUndefined();
     }
     expect(publish.needs).toEqual(['plan', `pack-${kind}`, `verify-${kind}`]);
+    // !cancelled() drops the implicit success(), so every gate is spelled out.
+    const companions =
+      kind === 'release' ? " && needs.plan.outputs.companions != '[]'" : '';
     expect(publish.if).toBe(
-      kind === 'release' ? "needs.plan.outputs.companions != '[]'" : undefined
+      `\${{ !cancelled() && needs.plan.result == 'success' && needs.pack-${kind}.result == 'success' && needs.verify-${kind}.result == 'success'${companions} }}`
     );
     expect(publish.environment).toBe('npm');
     expect(publish.permissions['id-token']).toBe('write');
   }
 );
+
+it('keeps every job behind the skippable release job off the implicit success()', () => {
+  // success(), written or implied, is false behind a skipped ancestor.
+  const behind = new Set(['release']);
+  for (const seen of behind)
+    for (const [name, job] of Object.entries(jobs))
+      if ([job.needs ?? []].flat().includes(seen)) behind.add(name);
+  behind.delete('release');
+  expect([...behind]).toEqual(
+    expect.arrayContaining(['publish-prerelease', 'update-starters'])
+  );
+  for (const name of behind)
+    expect(jobs[name]!.if, name).toContain('!cancelled()');
+});
 
 it('runs the starter update after the stable duxt job only', () => {
   const duxt = jobs['publish-duxt']!;
@@ -89,8 +110,6 @@ it('runs the starter update after the stable duxt job only', () => {
   expect(download?.background).toBeUndefined();
   expect(duxt.steps.some((step) => step.wait !== undefined)).toBe(false);
   expect(starters.needs).toEqual(['plan', 'publish-duxt']);
-  // Without a status function, the skipped `release` job of a promotion push
-  // would skip the update as well.
   expect(starters.if).toBe(
     "${{ !cancelled() && needs.publish-duxt.result == 'success' }}"
   );
