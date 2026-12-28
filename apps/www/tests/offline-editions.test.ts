@@ -9,8 +9,10 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
+import wwwOfflineEditions from '../modules/offline-editions.ts';
 import {
+  OFFLINE_EDITIONS,
   missingOfflineEditions,
   unpackOfflineEditions
 } from '../scripts/offline-editions.ts';
@@ -23,6 +25,7 @@ const GIT_ENV = {
 };
 const roots: string[] = [];
 afterEach(() => {
+  vi.unstubAllEnvs();
   for (const root of roots.splice(0))
     rmSync(root, { recursive: true, force: true });
 });
@@ -106,7 +109,7 @@ it('replaces what an earlier run left when the tag names another commit', () => 
   );
 });
 
-it('names the tag a checkout lacks, and where the gate declares it', () => {
+it('names the missing tag and the exact ref to give the verifier', () => {
   const root = repository();
 
   expect(() =>
@@ -116,7 +119,7 @@ it('names the tag a checkout lacks, and where the gate declares it', () => {
       into: join(root, 'out')
     })
   ).toThrow(
-    /unavailable: the tag duxt@v9\.9\.9 is not in this repository.*verifyRefs/s
+    /unavailable: the tag duxt@v9\.9\.9 is not in this repository.*--ref refs\/tags\/duxt@v9\.9\.9/s
   );
 });
 
@@ -128,4 +131,20 @@ it('names every tag whose edition nothing unpacked', () => {
   expect(missingOfflineEditions({ tags, into })).toEqual(tags);
   unpackOfflineEditions({ repository: root, tags: ['v0.5.0'], into });
   expect(missingOfflineEditions({ tags, into })).toEqual(['duxt@v0.15.0']);
+});
+
+it('requires both local editions even when the skills use their defaults', () => {
+  const root = repository();
+  vi.stubEnv('DUXT_OFFLINE', '1');
+  const nuxt = { options: { rootDir: join(root, 'apps/www') } } as Parameters<
+    typeof wwwOfflineEditions
+  >[1];
+  const check = () => wwwOfflineEditions({}, nuxt);
+  const into = join(root, OFFLINE_EDITIONS);
+
+  expect(check).toThrow('duxt@v0.15.0, v0.5.0');
+  unpackOfflineEditions({ repository: root, tags: ['duxt@v0.15.0'], into });
+  expect(check).toThrow('unpacked editions of v0.5.0');
+  unpackOfflineEditions({ repository: root, tags: ['v0.5.0'], into });
+  expect(check).not.toThrow();
 });

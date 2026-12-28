@@ -5,8 +5,7 @@
  * A build normally downloads each released edition from GitHub. Under
  * `DUXT_OFFLINE=1` nothing is downloaded: `app/site-sources.ts` declares those
  * editions as folders, and `pnpm check:offline` puts each tag's `docs/` there
- * before its first task. The tags are the ones `.tituskirch-skills.json` names
- * in `verifyRefs`, which is what carries them into a verifier's snapshot.
+ * before its first task. The site and the gate share the same edition list.
  */
 import { execFileSync } from 'node:child_process';
 import {
@@ -26,17 +25,6 @@ export const OFFLINE_EDITIONS = 'apps/www/.data/offline-editions';
 /** The folder of a tag's edition: the tag without its component, `duxt@v0.15.0` → `v0.15.0`. */
 const editionFolder = (tag: string) => tag.slice(tag.indexOf('@') + 1);
 
-/** The tags among the refs `.tituskirch-skills.json` has the gate carry. */
-export function verifyRefTags(repository: string): string[] {
-  const { verifyRefs } = JSON.parse(
-    readFileSync(join(repository, '.tituskirch-skills.json'), 'utf8')
-  ) as { verifyRefs?: string[] };
-
-  return (verifyRefs ?? [])
-    .filter((ref) => ref.startsWith(TAG_REF))
-    .map((ref) => ref.slice(TAG_REF.length));
-}
-
 /** The commit a local tag names, or why git could not say. */
 function tagCommit(repository: string, tag: string): string {
   try {
@@ -48,9 +36,7 @@ function tagCommit(repository: string, tag: string): string {
   } catch {
     throw new Error(
       `check:offline is unavailable: the tag ${tag} is not in this repository. ` +
-        'An offline build reads its released editions from local tags; ' +
-        '`verifyRefs` in .tituskirch-skills.json names them, so fetch the tag ' +
-        'or run the gate with those refs.'
+        `Fetch the tag locally or include --ref ${TAG_REF}${tag} in the verifier snapshot.`
     );
   }
 }

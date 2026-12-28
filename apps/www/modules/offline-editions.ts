@@ -1,9 +1,9 @@
 import { join } from 'node:path';
 import type { Nuxt } from '@nuxt/schema';
+import { FEW_RELEASES } from '../app/edition-tags.ts';
 import {
   OFFLINE_EDITIONS,
-  missingOfflineEditions,
-  verifyRefTags
+  missingOfflineEditions
 } from '../scripts/offline-editions.ts';
 
 /**
@@ -16,7 +16,7 @@ export default function wwwOfflineEditions(_options: unknown, nuxt: Nuxt) {
 
   const repository = join(nuxt.options.rootDir, '..', '..');
   const missing = missingOfflineEditions({
-    tags: verifyRefTags(repository),
+    tags: FEW_RELEASES,
     into: join(repository, OFFLINE_EDITIONS)
   });
   if (missing.length)
