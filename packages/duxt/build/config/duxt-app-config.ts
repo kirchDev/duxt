@@ -47,6 +47,8 @@ export interface DuxtBuildConfig extends DuxtBuildContribution {
    * into would be two registries.
    */
   sectionTypes?: DuxtSectionTypes;
+  /** The feed — read here for the articles a split static export plans. */
+  feed?: { path?: string };
   /** Which of the layer's locales this site serves. */
   locales?: string[];
   /**
