@@ -198,6 +198,7 @@ const siteChecks = {
       'docs-page-info',
       'docs-structure',
       'header-version',
+      'icon-bundle',
       'pinned-notice',
       'release-pages',
       'since-badges',

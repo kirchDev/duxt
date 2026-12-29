@@ -61,7 +61,8 @@ function firstInView() {
  * A page change is a change of the path. It focuses the heading the link named,
  * or the title. A jump on the same page focuses its target and never the title.
  * Back and Forward go to a position, not to a heading: they focus the first
- * heading at the restored place, or the title of a page that opens at the top.
+ * heading at the restored place, or the title at the top. On the same page they
+ * do so only when the address names no heading; one it names is a jump.
  * A change of only the query moves nothing.
  *
  * Not on the first paint. On a full load the focus is already at the start of
@@ -79,18 +80,21 @@ export function useDuxtPageFocus() {
   const route = useRoute();
   const router = useRouter();
   const target = (hash: string) => document.getElementById(hash.slice(1));
+  const focusRestored = () =>
+    focusInPlace(window.scrollY > 0 ? firstInView() : heading.value);
 
   async function arrive() {
     const { traversed, loaded } = nuxtApp.$duxtArrival;
-    const { path } = router.currentRoute.value;
+    const { path, meta } = router.currentRoute.value;
+    // The same page in the reader's language, which nobody navigated to.
+    if (meta.duxtKeepsPlace) return;
     await loaded;
     await nuxtApp['~transitionPromise'];
     await scrolled();
     // Left again, or replaced by the page of a newer navigation.
     const now = router.currentRoute.value;
     if (!heading.value || now.path !== path) return;
-    if (traversed)
-      focusInPlace(window.scrollY > 0 ? firstInView() : heading.value);
+    if (traversed) focusRestored();
     else if (!focusInPlace(target(now.hash))) focusInPlace(heading.value);
   }
 
@@ -118,7 +122,7 @@ export function useDuxtPageFocus() {
         await scrolled();
         // Left again, or gone back further.
         if (router.currentRoute.value !== to) return;
-        if (window.scrollY > 0) focusInPlace(firstInView());
+        focusRestored();
       }
     })
   );
