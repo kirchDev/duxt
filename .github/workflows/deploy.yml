@@ -126,7 +126,7 @@ jobs:
     # An upload that hangs holds the publish group for every newer build.
     timeout-minutes: &www-publish-timeout 30
     environment:
-      name: production
+      name: docs
     # NOT DISPOSABLE. One publication at a time, and an upload that has started
     # runs to completion — a newer successful build publishes after it, never
     # over it. GitHub keeps a single pending job per group, so when two builds
@@ -191,8 +191,8 @@ jobs:
       - name: Verify the live demo
         run: node apps/www/scripts/verify-demo.ts
 
-      # The token and the account ID come from the `production` environment. The
-      # token needs `Workers Scripts: Edit` to publish the artifact.
+      # The `docs` and `demo` environments each supply their own Cloudflare
+      # credentials. The token needs `Workers Scripts: Edit` to publish the artifact.
       #
       # No `Workers Routes: Edit`: the route is tofu's, not wrangler's — see the
       # header of `apps/www/wrangler.jsonc`.
@@ -306,7 +306,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment:
-      name: production
+      name: demo
     concurrency:
       group: deploy-demo-publish
       cancel-in-progress: false
