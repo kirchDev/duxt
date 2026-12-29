@@ -71,10 +71,12 @@ export default defineNuxtRouteMiddleware(async (to, from) => {
     const chosenLocale = useState<typeof readerLocale.value>(
       'duxt:feed-chosen-locale'
     );
-    // `setLocale` calls this hook. Setting the language of a link below does not.
+    // `setLocale` calls this hook, and so does the change that
+    // `reader-locale.client.ts` makes by itself, which is no choice. Setting the
+    // language of a link below does not.
     if (nuxt.isHydrating)
       nuxt.hook('i18n:localeSwitched', ({ newLocale }) => {
-        chosenLocale.value = newLocale;
+        if (!nuxt.$duxtReader.changing) chosenLocale.value = newLocale;
       });
 
     // A link that names no language leaves the reader the one they chose.
