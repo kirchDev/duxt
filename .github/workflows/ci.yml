@@ -491,7 +491,8 @@ jobs:
           DUXT_DOCS_CHECKOUT: '1'
         run: |
           export NUXT_APP_SECRET="ci-only-$GITHUB_SHA"
-          node ../../packages/duxt/bin/duxt.mjs content pack --publish "$RUNNER_TEMP/prime"
+          # A cold parse of all editions exceeded the default 4 GiB heap at 18,958 files.
+          node --max-old-space-size=8192 ../../packages/duxt/bin/duxt.mjs content pack --publish "$RUNNER_TEMP/prime"
           tar --zstd -cf "$RUNNER_TEMP/pack.tar.zst" .data/content/contents.sqlite*
 
       - name: Build the site
