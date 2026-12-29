@@ -7,7 +7,8 @@ repository root, and the site serves it at `/releases`.
 
 It is also the fixture that keeps a generated section on the build's path: the
 demo declares it under `duxt.sources[].generated` as release pages at
-`/changelog` and as one page at `/changelog-flat`. `pnpm check`
+[`/changelog`](~/changelog) and as one page at
+[`/changelog-flat`](~/changelog-flat). `pnpm check`
 renders both of the `changelog` type's granularities end to end rather than
 trusting a registry with nothing in it.
 

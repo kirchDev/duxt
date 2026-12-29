@@ -24,6 +24,14 @@ const WORDS = {
 } as const;
 type Version = keyof typeof WORDS;
 
+/** What the language menu calls the languages of the fixture. */
+const LANGUAGES: Record<string, string> = {
+  'zh-CN': '简体中文',
+  'zh-TW': '繁體中文',
+  'en-GB': 'English (UK)',
+  'de-DE': 'Deutsch'
+};
+
 interface PageCase {
   path: string;
   /** What follows the version's word in the title. */
@@ -260,6 +268,10 @@ export const ELSEWHERE: Record<string, { files: string[]; check: string }> = {
     ],
     check: 'packages/duxt/tests/edition-counterparts.test.ts'
   },
+  'title in the notice of a page missing from a version': {
+    files: ['duxt/app/components/DuxtVersionNotice.vue'],
+    check: 'checkVersionNotice in check-interactive.ts'
+  },
   'edit link and dates of the page on screen': {
     files: ['duxt/app/components/DuxtPageInfo.vue'],
     check: 'reads the collection the HTML page came from'
@@ -274,6 +286,10 @@ export const ELSEWHERE: Record<string, { files: string[]; check: string }> = {
       'duxt/modules/runtime/static-export/plugin.ts'
     ],
     check: 'packages/duxt/tests/markdown-paths.test.ts'
+  },
+  'warning about translations nobody reads': {
+    files: ['duxt/build/config/stranded-locales.ts'],
+    check: 'packages/duxt/tests/stranded-locales.test.ts'
   },
   wiki: {
     files: [
@@ -688,14 +704,16 @@ export async function checkSurfaces(site: SurfaceSite): Promise<number> {
 /**
  * The Markdown a page hands out: what Copy Page puts on the clipboard, and the
  * addresses of "View as Markdown", of the assistants and of the alternate in
- * the head. Each has to answer with the version on the screen.
+ * the head. Each has to answer with the version on the screen, which the
+ * breadcrumb and the sidebar name in the reader's language.
  *
  * With `no_prefix` the address of a page is the same for every reader, so the
  * browser's language decides what is on the screen and only the address of the
  * Markdown can say who asked. There a page is also opened from its link in the
  * feed, which does name a language, and read on in every other one: the address
- * in the browser stays, and the Markdown has to follow the reader. `files` is a
- * static export, which has no server to ask the MCP tools of.
+ * in the browser stays, and the Markdown has to follow the reader. They choose
+ * the language in the header, as a reader does. `files` is a static export,
+ * which has no server to ask the MCP tools of.
  */
 export async function checkHandouts(
   site: SurfaceSite,
@@ -712,18 +730,96 @@ export async function checkHandouts(
     locale === site.original ? '' : `/${locale}`;
   const versionFor = (entry: PageCase, locale: string) =>
     orders[locale]?.find((candidate) => entry.has.includes(candidate));
+  /**
+   * What the tree calls a page. Only the reader of the other script finds more
+   * than their own language beside the original's titles.
+   */
+  const listedAs = (entry: PageCase, locale: string) => {
+    const own = orders[locale]![0]!;
+    if (locale === site.reader)
+      return titleOf(entry, versionFor(entry, locale)!);
+    return titleOf(entry, entry.has.includes(own) ? own : 'original');
+  };
   let checked = 0;
 
-  /** Read one language on the page as it stands, without opening it again. */
-  const switchTo = (page: Page, locale: string) =>
+  /** A closed menu stays in the document while it fades out. */
+  const menusGone = (page: Page) =>
+    page.waitForFunction(
+      () => !document.querySelector('[role="menu"]'),
+      undefined,
+      { timeout: 10_000 }
+    );
+
+  /** Open the language menu of the header, with a key where one is given. */
+  const openLanguages = async (page: Page, key?: string) => {
+    await menusGone(page);
+    const label = await page.evaluate(() => {
+      const { useNuxtApp } = window as unknown as {
+        useNuxtApp: () => { $i18n: { t: (key: string) => string } };
+      };
+      return useNuxtApp().$i18n.t('duxt.locale.switch');
+    });
+    const trigger = page
+      .locator('header')
+      .getByRole('button', { name: label, exact: true });
+    await (key ? trigger.press(key) : trigger.click());
+    const menu = page.getByRole('menu');
+    await menu.waitFor({ timeout: 10_000 });
+    return menu.getByRole('menuitem');
+  };
+
+  /**
+   * Choose a language in the header, on the page as it stands. The address
+   * belongs to every language here, so it has to stay what it was.
+   */
+  const switchTo = async (page: Page, locale: string, key?: string) => {
+    const address = page.url();
+    const before = await page.locator('html').getAttribute('lang');
+    const entries = await openLanguages(page, key);
+    const marked = await entries.evaluateAll((items) =>
+      items
+        .filter((item) => {
+          const mark = item.lastElementChild;
+          return mark && getComputedStyle(mark).opacity !== '0';
+        })
+        .map((item) => item.textContent?.trim())
+    );
+    if (marked.join() !== LANGUAGES[before!])
+      fail(`The languages of ${address} in ${before} mark "${marked.join()}"`);
+
+    const entry = entries.filter({ hasText: LANGUAGES[locale]! });
+    if (key) {
+      const focused = () =>
+        entry.evaluate((item) => item === document.activeElement);
+      for (let left = await entries.count(); left && !(await focused()); left--)
+        await page.keyboard.press('ArrowDown');
+      await page.keyboard.press(key);
+    } else await entry.click();
+
+    await menusGone(page);
+    await page
+      .locator(`html[lang="${locale}"]`)
+      .waitFor({ state: 'attached', timeout: 10_000 })
+      .catch(() => {
+        throw new Error(`Choosing ${locale} on ${address} leaves it ${before}`);
+      });
+    if (page.url() !== address)
+      fail(`Choosing ${locale} on ${address} leads to ${page.url()}`);
+  };
+
+  /** Follow a link within the site, and say which language it ends in. */
+  const follow = (page: Page, path: string) =>
     page.evaluate(async (to) => {
       const { useNuxtApp } = window as unknown as {
         useNuxtApp: () => {
-          $i18n: { setLocale: (to: string) => Promise<void> };
+          $i18n: { locale: { value: string } };
+          $router: { push: (to: string) => Promise<unknown> };
         };
       };
-      await useNuxtApp().$i18n.setLocale(to);
-    }, locale);
+      const { $i18n, $router } = useNuxtApp();
+      await $router.push(to);
+      return $i18n.locale.value;
+    }, path);
 
   /** Use every control of the page on the screen, which `locale` reads. */
   const use = async (
@@ -745,6 +841,49 @@ export async function checkHandouts(
       .locator('article', { hasText: words })
       .first()
       .waitFor({ timeout: 10_000 });
+
+    // The tree is built from the original's pages, and the sidebar is drawn
+    // beside the pages of a group.
+    const beside = entry === CASES['in the configured fallback'];
+    const listed = {
+      breadcrumb: [entry],
+      sidebar: beside ? [entry, CASES.translated] : []
+    };
+    const readTitles = () =>
+      page.evaluate(() => {
+        const texts = (selector: string) =>
+          Array.from(
+            document.querySelectorAll(selector),
+            (item) => item.textContent?.trim() ?? ''
+          );
+        return {
+          breadcrumb: texts('[data-slot="breadcrumb-page"]'),
+          sidebar: texts('[data-duxt-sidebar-tree] a')
+        };
+      });
+    const expectedTitles = Object.entries(listed).flatMap(([place, pages]) =>
+      pages
+        .filter(({ has }) => has.includes('original'))
+        .map((listing) => ({
+          place: place as keyof typeof listed,
+          title: listedAs(listing, locale)
+        }))
+    );
+    checked += expectedTitles.length;
+    let titles = await readTitles();
+    const missing = () =>
+      expectedTitles.filter(
+        ({ place, title }) => !titles[place].includes(title)
+      );
+    // The tree is fetched apart from the article.
+    for (let left = 20; left && missing().length; left--) {
+      await page.waitForTimeout(100);
+      titles = await readTitles();
+    }
+    for (const { place, title } of missing())
+      fail(
+        `The ${place} on ${where} shows "${titles[place].join(', ')}", not "${title}"`
+      );
 
     await page.evaluate(() => {
       const seen = window as { duxtCopied?: string; duxtOpened?: string };
@@ -838,6 +977,26 @@ export async function checkHandouts(
           // Nobody could tell the build who reads its files; the switcher does.
           if (files) await switchTo(page, locale);
           await use(page, entry, locale, where);
+
+          // Each language has an address of its own here, which a crawler
+          // follows and a reader opens in a new tab.
+          if (strategy === 'no_prefix' || entry !== CASES.translated) continue;
+          const links = await (
+            await openLanguages(page)
+          ).evaluateAll((items) =>
+            items.map((item) => [
+              item.textContent?.trim(),
+              item.closest('a')?.getAttribute('href')
+            ])
+          );
+          checked++;
+          for (const code of Object.keys(orders)) {
+            const href = links.find(([name]) => name === LANGUAGES[code])?.[1];
+            if (href !== leadOf(code) + article)
+              fail(`The entry for ${code} on ${where} leads to ${href}`);
+          }
+          await page.keyboard.press('Escape');
+          await menusGone(page);
         }
 
         // One page, opened under each of its addresses and then read on.
@@ -849,11 +1008,10 @@ export async function checkHandouts(
           await page.goto(origin + start);
           await hydrated(page);
           await use(page, CASES.translated, opened, `${start} ${about}`);
-          for (const to of [
-            ...Object.keys(orders).filter((code) => code !== opened),
-            opened
-          ]) {
-            await switchTo(page, to);
+          const others = Object.keys(orders).filter((code) => code !== opened);
+          for (const [index, to] of [...others, opened].entries()) {
+            // By pointer, and once with each key that chooses an entry.
+            await switchTo(page, to, [undefined, 'Enter', 'Space'][index]);
             await use(
               page,
               CASES.translated,
@@ -862,31 +1020,35 @@ export async function checkHandouts(
             );
           }
 
-          // Away and back without a request. Which language that ends in is the
-          // site's affair; the page and its Markdown have to agree on it.
-          await switchTo(page, site.original);
-          for (const entry of [
-            CASES['in the configured fallback'],
-            CASES.translated
-          ]) {
-            const to = entry === CASES.translated ? start : entry.path;
-            const reads = await page.evaluate(async (path) => {
-              const { useNuxtApp } = window as unknown as {
-                useNuxtApp: () => {
-                  $i18n: { locale: { value: string } };
-                  $router: { push: (to: string) => Promise<unknown> };
-                };
-              };
-              const { $i18n, $router } = useNuxtApp();
-              await $router.push(path);
-              return $i18n.locale.value;
-            }, to);
-            await use(
-              page,
-              entry,
-              reads,
-              `${to}, reached from ${start} in ${reads} ${about}`
-            );
+          // The choice lasts until a link of the feed names a language again.
+          // German is nothing the feed calls this article, nor what an export
+          // starts in, so only the choice leads to it.
+          const chosen = 'de-DE';
+          await switchTo(page, chosen);
+          for (const [entry, to, expected] of [
+            [CASES.translated, `${start}?from=menu#heading`, chosen],
+            [CASES['in the configured fallback'], undefined, chosen],
+            [CASES.translated, start, named || chosen],
+            // Only an export returns to the reader's own language afterwards.
+            ...(files
+              ? [[CASES['in the configured fallback'], undefined, chosen]]
+              : [])
+          ] as [PageCase, string | undefined, string][]) {
+            const target = to ?? entry.path;
+            const where = `${target}, reached from ${start} in ${chosen} ${about}`;
+            const reads = await follow(page, target);
+            if (reads !== expected)
+              fail(`${where} is in ${reads}, not ${expected}`);
+            await use(page, entry, reads, where);
+            // The query and the heading stay as well.
+            if (target.includes('#')) {
+              await switchTo(page, site.original);
+              await switchTo(page, chosen);
+            }
+            if (files || to) continue;
+            await page.reload();
+            await hydrated(page);
+            await use(page, entry, chosen, `${where}, opened anew`);
           }
           // The switcher is remembered, and the next page is opened anew.
           await switchTo(page, locale);

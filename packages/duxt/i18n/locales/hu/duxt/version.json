@@ -6,6 +6,8 @@
       "deprecated": "A(z) {version} dokumentációját olvasod, amely elavult, és már nem frissül. Érdemes erre frissíteni: {preferred}.",
       "eol": "A(z) {version} dokumentációját olvasod, amely elérte életciklusa végét, és nem kap több módosítást.",
       "goToCurrent": "Ugrás ide: {preferred}",
+      "missing": "A(z) {page} oldal nem létezik ebben a verzióban: {version}. Ez a verzió itt kezdődik.",
+      "back": "Vissza ide: {page} ({version})",
       "status": {
         "upcoming": "készülő",
         "current": "aktuális",

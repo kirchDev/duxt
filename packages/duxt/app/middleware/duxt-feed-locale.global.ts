@@ -21,13 +21,20 @@ async function isLinkedByFeed(path: string) {
 }
 
 /** Use the language in a feed permalink even when i18n leaves URLs unprefixed. */
-export default defineNuxtRouteMiddleware(async (to) => {
+export default defineNuxtRouteMiddleware(async (to, from) => {
   const nuxt = useNuxtApp();
   const i18n = nuxt.$i18n;
   if (i18n.strategy !== 'no_prefix') return;
 
   const section = useAppConfig().duxt?.feed?.path;
   if (!section) return;
+
+  // A heading or a query of the page on screen opens no link of the feed, so
+  // the language its reader chose there stays.
+  if (import.meta.client && !nuxt.isHydrating && to.path === from.path) {
+    to.meta.duxtFeedLocale = from.meta.duxtFeedLocale;
+    return;
+  }
 
   const { locale: prefix, path } = splitLocalePath(
     to.path,
@@ -61,7 +68,19 @@ export default defineNuxtRouteMiddleware(async (to) => {
     const readerLocale = useState<typeof i18n.locale.value | undefined>(
       'duxt:feed-reader-locale'
     );
-    if (locale) {
+    const chosenLocale = useState<typeof readerLocale.value>(
+      'duxt:feed-chosen-locale'
+    );
+    // `setLocale` calls this hook. Setting the language of a link below does not.
+    if (nuxt.isHydrating)
+      nuxt.hook('i18n:localeSwitched', ({ newLocale }) => {
+        chosenLocale.value = newLocale;
+      });
+
+    // A link that names no language leaves the reader the one they chose.
+    if (chosenLocale.value && !to.meta.duxtFeedLocale) {
+      locale = chosenLocale.value;
+    } else if (locale) {
       readerLocale.value ??= i18n.locale.value;
     } else {
       locale = readerLocale.value;

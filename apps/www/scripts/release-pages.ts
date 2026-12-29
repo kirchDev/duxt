@@ -95,6 +95,42 @@ export async function checkReleasePages(
   await page.goto(`${demoOrigin}/changelog`);
   assert.equal(await page.locator('[data-duxt-release]').count(), 0);
 
+  // Both presentations open with the same introduction, and it links each one
+  // to the other in the reader's language.
+  for (const [path, prefix] of [
+    ['/changelog', ''],
+    ['/changelog-flat', ''],
+    ['/de-DE/changelog', '/de-DE']
+  ] as const) {
+    await page.goto(`${demoOrigin}${path}`);
+    await hydrated(page);
+    const links = await page
+      .locator('main a:has(code)')
+      .evaluateAll((elements) =>
+        elements
+          .map((element) => [
+            element.textContent?.trim(),
+            element.getAttribute('href')
+          ])
+          .filter(([text]) => text?.startsWith('/changelog'))
+      );
+    assert.deepEqual(
+      links,
+      [
+        ['/changelog', `${prefix}/changelog`],
+        ['/changelog-flat', `${prefix}/changelog-flat`]
+      ],
+      `The introduction of ${path} links both presentations`
+    );
+  }
+  // The last page read is the German overview.
+  await page
+    .locator('main')
+    .getByRole('link', { name: '/changelog-flat', exact: true })
+    .click();
+  await page.waitForURL(`${demoOrigin}/de-DE/changelog-flat`);
+  await page.locator('main article h1').first().waitFor();
+
   // On a phone a release has no headings to follow, so it marks no outline
   // and the header shows no button for one; the sheet still opens on the
   // reader's scope.

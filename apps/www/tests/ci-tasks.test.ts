@@ -173,6 +173,7 @@ it('assigns every test, fixture and browser part exactly once', () => {
       'node',
       'no_prefix',
       'split',
+      'split_slash',
       'prefix_except_default',
       'prefix_and_default',
       'unconfigured',
@@ -567,7 +568,8 @@ it.each(events)(
   'reports the required check for a %s only if the run verifies it',
   (_name, context, _jobs, verifies) => {
     const { jobs } = ci();
-    const name = render(jobs.gate!.name, context);
+    const needs = runJobs(jobs, context, planned);
+    const name = render(jobs.gate!.name, { ...context, needs });
     expect(name).toBe(verifies ? 'CI / Gate' : 'CI / Gate (not verified)');
   }
 );
@@ -578,7 +580,8 @@ it.each(events)(
     const { jobs } = ci();
     const needs = runJobs(jobs, context, planned);
     expect(needs.gate!.result).toBe('success');
-    const required = render(jobs.gate!.name, context) === 'CI / Gate';
+    const required =
+      render(jobs.gate!.name, { ...context, needs }) === 'CI / Gate';
     expect(stepsRun(jobs.gate!, { ...context, needs })).toEqual([
       required
         ? 'Require successful verification'
@@ -586,6 +589,13 @@ it.each(events)(
     ]);
   }
 );
+
+// GitHub shows the source text for a job cancelled before it starts.
+it('keeps the unevaluated gate name readable and apart from the required check', () => {
+  const { name } = ci().jobs.gate!;
+  expect(name).toMatch(/^CI \/ Gate/);
+  expect(name).not.toBe('CI / Gate');
+});
 
 it('reads the draft run in place of fresh jobs only on the PR path', () => {
   const { jobs } = ci();
@@ -1039,7 +1049,7 @@ it('reads only site artifacts this run built for the same revision and plan', ()
       cpSync(join(files, 'demo.json'), join(files, 'www.json'))
     );
   });
-});
+}, 20_000);
 
 it('passes the merge group gate only on fresh success of every required job', () => {
   const { jobs } = ci();

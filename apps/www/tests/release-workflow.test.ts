@@ -78,6 +78,22 @@ it.each(['release', 'prerelease'])(
     );
     expect(publish.environment).toBe('npm');
     expect(publish.permissions['id-token']).toBe('write');
+    const tag = kind === 'release' ? 'latest' : 'dev-main';
+    const install = publish.steps.findIndex((step) =>
+      step.uses?.startsWith('kirchDev/bumpthis@')
+    );
+    expect(install).toBeGreaterThanOrEqual(0);
+    expect(publish.steps[install]?.with?.version).toMatch(
+      /^bumpthis-v\d+\.\d+\.\d+$/
+    );
+    expect(publish.steps[install]?.with?.command).toBe('--version');
+    const upload = publish.steps.findIndex((step) =>
+      step.run?.includes(
+        `bumpthis publish npm "$tarball" --tag ${tag} --provenance --write`
+      )
+    );
+    expect(upload).toBeGreaterThan(install);
+    expect(publish.steps[install]?.if).toBe(publish.steps[upload]?.if);
   }
 );
 
