@@ -374,7 +374,10 @@ export default defineNuxtConfig({
     mode: 'svg',
 
     // Inline the icons actually used into the client bundle instead of fetching
-    // them per collection after hydration — no roundtrip, no icon flash.
+    // them per collection after hydration — no roundtrip, no icon flash. The
+    // bundle alone does not do that for an icon that changes: the module loads
+    // it only for an icon that did not come with the page, so
+    // `app/plugins/icon-bundle.client.ts` loads it on every page.
     clientBundle: {
       // Vue and TS files, plus the MARKDOWN a docs site is made of. Without the
       // second glob an icon named only in a page's frontmatter — which is where
@@ -392,7 +395,13 @@ export default defineNuxtConfig({
       // the scanner above cannot see them and they would be fetched over the
       // network after hydration instead. Derived from `locales` rather than
       // listed by hand: a new locale brings its flag along by itself.
-      icons: locales.map((locale) => flagIcon(locale.code)!)
+      //
+      // `lucide:tally-1` is what the plugin above draws to load the bundle. It
+      // has to be in the bundle, and no page may render it on the server.
+      icons: [
+        ...locales.map((locale) => flagIcon(locale.code)!),
+        'lucide:tally-1'
+      ]
     }
   },
 
