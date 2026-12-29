@@ -36,8 +36,13 @@ const outline = computed(() =>
     : []
 );
 
-const column = computed(
-  () => outline.value.length > 0 || (duxt.aside?.links?.length ?? 0) > 0
+const asideLinks = computed(() => (duxt.aside?.links?.length ?? 0) > 0);
+// Open for a page without headings too, so the article stays in place between
+// pages. Only turning the outline off gives the space back.
+const column = computed(() => controls.value.toc || asideLinks.value);
+/** Nothing but the page details to put in the column. */
+const detailsOnly = computed(
+  () => outline.value.length === 0 && !asideLinks.value
 );
 const backlinks = computed(() => {
   const delivered =
@@ -138,7 +143,11 @@ const backlinks = computed(() => {
         class="sticky top-[var(--duxt-header-offset)] max-h-[calc(100vh-var(--duxt-header-offset)-1.5rem)] overflow-y-auto py-8"
       >
         <DuxtToc :links="outline" />
-        <DuxtPageInfo v-if="controls.pageInfo" :page="page" />
+        <DuxtPageInfo
+          v-if="controls.pageInfo"
+          :page="page"
+          :class="detailsOnly && 'mt-0! border-t-0! pt-0!'"
+        />
       </div>
     </div>
   </div>
