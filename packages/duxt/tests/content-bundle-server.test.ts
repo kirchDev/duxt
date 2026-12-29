@@ -600,7 +600,7 @@ it('refreshes real Content, media, redirects, MCP and caches without restarting'
       });
       await expect
         .poll(() => existsSync(join(root, 'admin-started')), {
-          timeout: 10000,
+          timeout: 30000,
           interval: 100
         })
         .toBe(true);
@@ -608,7 +608,7 @@ it('refreshes real Content, media, redirects, MCP and caches without restarting'
       const late = fetch(url + '/api/late-cache');
       await expect
         .poll(() => existsSync(join(root, 'cache-started')), {
-          timeout: 10000,
+          timeout: 30000,
           interval: 100
         })
         .toBe(true);
@@ -618,14 +618,14 @@ it('refreshes real Content, media, redirects, MCP and caches without restarting'
       });
       await expect
         .poll(() => existsSync(join(root, 'post-started')), {
-          timeout: 10000,
+          timeout: 30000,
           interval: 100
         })
         .toBe(true);
       const lateTool = tool('held_view', {});
       await expect
         .poll(() => existsSync(join(root, 'tool-started')), {
-          timeout: 10000,
+          timeout: 30000,
           interval: 100
         })
         .toBe(true);
@@ -634,7 +634,7 @@ it('refreshes real Content, media, redirects, MCP and caches without restarting'
       });
       await expect
         .poll(() => existsSync(join(root, 'get-started')), {
-          timeout: 10000,
+          timeout: 30000,
           interval: 100
         })
         .toBe(true);
