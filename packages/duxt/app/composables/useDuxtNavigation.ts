@@ -223,21 +223,21 @@ export function useDuxtNavigation() {
     return !!original && otherChineseScript(original, locale.value);
   });
 
-  // Kept in step before every fetch, including the ones `watch` triggers.
-  watchEffect(() => {
-    source.value = {
-      base: baseCollection.value,
-      translations: translations.value,
-      otherScript: otherScript.value,
-      prefix: served.value?.prefix ?? '',
-      localePrefix: localePrefix.value,
-      decisionLog: duxt.decisionLog
-    };
-  });
-
   return useAsyncData<ContentNavigationItem[]>(
-    () =>
-      `duxt-navigation-${baseCollection.value}-${translations.value.join('+')}-${localePrefix.value}${otherScript.value ? '-script' : ''}`,
+    () => {
+      // Written with the key, not in an effect beside it: Nuxt runs the handler
+      // as soon as the key changes, before an effect has caught up, and would
+      // store the tree of the previous language under the new key.
+      source.value = {
+        base: baseCollection.value,
+        translations: translations.value,
+        otherScript: otherScript.value,
+        prefix: served.value?.prefix ?? '',
+        localePrefix: localePrefix.value,
+        decisionLog: duxt.decisionLog
+      };
+      return `duxt-navigation-${baseCollection.value}-${translations.value.join('+')}-${localePrefix.value}${otherScript.value ? '-script' : ''}`;
+    },
     handler,
     {
       watch: [collection, baseCollection],
