@@ -111,7 +111,10 @@ const output = async (page: Page, name: string) =>
   (await page.getByRole('region', { name, exact: true }).textContent()) ?? '';
 const entry = (page: Page) => output(page, 'app/app.config.ts');
 
-/** Everything a reader sees of a page that a theme can change. */
+/**
+ * Everything a reader sees of a page that a theme can change. An icon counts as
+ * a whole: its shapes inherit its colour, and they may arrive at any time.
+ */
 function look(page: Page | Frame) {
   return page.evaluate(async () => {
     await Promise.all(
@@ -122,6 +125,7 @@ function look(page: Page | Frame) {
     );
     const seen: string[] = [];
     for (const element of document.body.querySelectorAll('*')) {
+      if (element.parentElement?.closest('svg')) continue;
       const { top, bottom, width } = element.getBoundingClientRect();
       if (bottom <= 0 || top >= innerHeight || !width) continue;
       const style = getComputedStyle(element);
@@ -248,7 +252,12 @@ async function visiting(
     ...options
   });
   try {
-    await run(await prepare(context, origin));
+    const visit = await prepare(context, origin);
+    try {
+      await run(visit);
+    } finally {
+      visit.releaseIcons();
+    }
   } finally {
     await context.close();
   }
@@ -283,7 +292,28 @@ async function prepare(context: BrowserContext, origin: string) {
     await hydrated(page);
     return page;
   };
-  return { context, tab, problems, sent, framed, requests };
+  let releaseIcons = () => {};
+  /** The frame gets no icon it asks for from now on until they are released. */
+  const holdIcons = async () => {
+    const released = new Promise<void>((resolve) => {
+      releaseIcons = resolve;
+    });
+    await context.route('**/api/_nuxt_icon/**', async (route) => {
+      if (route.request().frame().parentFrame()) await released;
+      // The page may have closed or dropped the request meanwhile.
+      await route.continue().catch(() => undefined);
+    });
+  };
+  return {
+    context,
+    tab,
+    problems,
+    sent,
+    framed,
+    requests,
+    holdIcons,
+    releaseIcons: () => releaseIcons()
+  };
 }
 
 /** Seven addresses, answered with the page's own text already in the HTML. */
@@ -388,6 +418,8 @@ async function checkAxes(browser: Browser, origin: string) {
       );
     visit.requests.length = 0;
 
+    // The first change of the mode fetches the icon of the framed switch.
+    await visit.holdIcons();
     const page = await visit.tab('/create?fixture-posthog=cookieless');
     const before = await untouched(page);
     const frame = await previewOf(page);
@@ -451,6 +483,8 @@ async function checkAxes(browser: Browser, origin: string) {
     for (const mode of [...MODES].reverse()) {
       await setMode(page, frame, mode);
       const start = await look(frame);
+      // From here on an icon arrives late on every run, not only on a slow one.
+      visit.releaseIcons();
       for (const axis of [
         'base',
         'accent',
@@ -480,9 +514,10 @@ async function checkAxes(browser: Browser, origin: string) {
         }
         assert.ok(seen.size > 2, `${axis} has presets`);
         await button(page, text.reset).click();
+        const what = `${mode}: reset after ${axis}`;
         assert.ok(
-          (await changed(frame, last, 'Reset')) === start,
-          `${mode}: reset after ${axis} restores the defaults`
+          (await changed(frame, last, what)) === start,
+          `${what} restores the defaults`
         );
       }
     }
