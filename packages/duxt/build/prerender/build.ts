@@ -96,7 +96,7 @@ function prepareRoutes(
   frozen?: PrerenderPlan,
   pageInputs?: PageInputs,
   inputsId?: string
-): PrerenderPlan {
+): { plan: PrerenderPlan; slashed: ReadonlySet<string> } {
   const { static: isStatic, prerender } = nitro.options;
   const resolved = (
     nuxt.options.appConfig.duxt as
@@ -114,10 +114,14 @@ function prepareRoutes(
     strategy === 'no_prefix' || !codes.length ? [defaultLocale] : codes;
   const sectionTargets = duxtRedirectTables(nuxt).sectionTargets;
   const contentPaths = new Set<string>();
+  // Linked with a slash under `i18n.trailingSlash`, unlike feed permalinks.
+  const pagePaths = new Set<string>();
 
   if (prerender.crawlLinks) {
-    for (const route of staticPages(nuxt.apps.default?.pages ?? []))
+    for (const route of staticPages(nuxt.apps.default?.pages ?? [])) {
       seeds.add(route);
+      pagePaths.add(planRoute(route));
+    }
     const pages = readContentCache(
       nuxt,
       resolved.map(({ collection }) => collection)
@@ -163,6 +167,7 @@ function prepareRoutes(
           if (sectionTargets[spelling]) continue;
           seeds.add(spelling);
           contentPaths.add(spelling);
+          pagePaths.add(spelling);
           if (isStatic && collections.get(row.collection))
             seeds.add(duxtMarkdownPath(spelling));
         }
@@ -241,13 +246,25 @@ function prepareRoutes(
     }
   }
   return {
-    version: 1,
-    buildId,
-    ...(pageInputs && { inputsId }),
-    clientAssets,
-    preset: nitro.options.preset,
-    parts: frozen?.parts ?? 1,
-    routes
+    plan: {
+      version: 1,
+      buildId,
+      ...(pageInputs && { inputsId }),
+      clientAssets,
+      preset: nitro.options.preset,
+      parts: frozen?.parts ?? 1,
+      routes
+    },
+    slashed: new Set(
+      i18n?.trailingSlash
+        ? paths.filter(
+            (path) =>
+              path !== '/' &&
+              pagePaths.has(path) &&
+              !ignored(`${path}/`, prerender.ignore)
+          )
+        : []
+    )
   };
 }
 
@@ -472,7 +489,7 @@ export function setupSplitPrerender(
       const seeds = args.at(-1) as Set<string>;
       if (!clientAssets) throw new Error('Missing client asset snapshot.');
       eligible = eligibleRoutes(nuxt, nitro);
-      const actual = prepareRoutes(
+      const { plan: actual, slashed } = prepareRoutes(
         nuxt,
         nitro,
         seeds,
@@ -536,15 +553,20 @@ export function setupSplitPrerender(
               owner === command.part && !cached!.reuse.has(path)
           )
           .map(({ path }) => path);
-        const allowed = new Set(owned);
+        const requests = new Map(
+          owned.map((path) => [path, slashed.has(path) ? `${path}/` : path])
+        );
         const planned = new Set(plan.routes.map(({ path }) => path));
-        for (const route of owned) seeds.add(route);
+        for (const request of requests.values()) seeds.add(request);
         nitro.options.prerender.ignore.push((path) => {
           if ((!owned.length && path === marker) || path.includes('?'))
             return true;
           const route = planRoute(path);
+          // Both spellings of a page would write the same file.
+          const request = requests.get(route);
+          if (request !== undefined) return decodeURI(path) !== request;
           const page = payloadPage(route) ?? route;
-          if (allowed.has(page) || generatedAsset(route)) return false;
+          if (requests.has(page) || generatedAsset(route)) return false;
           if (planned.has(page) || !eligible(route)) return true;
           discovered.add(route);
           return false;
