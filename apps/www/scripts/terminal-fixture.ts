@@ -59,11 +59,18 @@ const recorded = (page: Page, title: string) =>
     };
   });
 
-/** #263: written sessions and recordings, in a page and on the landing page. */
+const opacity = (page: Page) =>
+  page
+    .locator('[data-duxt-terminal-session]')
+    .first()
+    .evaluate((element) => getComputedStyle(element).opacity);
+
+/**
+ * #263: written sessions and recordings, in a page and on the landing page.
+ * Most of the time passes in playback, so three journeys go on side by side.
+ */
 export async function checkTerminals(browser: Browser, origin: string) {
   const player = playerFiles();
-  const loaded = (urls: string[]) =>
-    urls.filter((url) => player.some((file) => url.endsWith(`/${file}`)));
 
   // The finished session is in the HTML, and the Markdown says the same.
   const html = await (await fetch(`${origin}${TERMINAL_ROUTE}`)).text();
@@ -93,14 +100,24 @@ export async function checkTerminals(browser: Browser, origin: string) {
     await plain.locator('a[href="/fixture-assets/terminal.cast"]').isVisible(),
     'The recording is a link without JavaScript'
   );
-  const opacity = (page: Page) =>
-    page
-      .locator('[data-duxt-terminal-session]')
-      .first()
-      .evaluate((element) => getComputedStyle(element).opacity);
   assert.equal(await opacity(plain), '1');
   await plain.close();
 
+  await Promise.all([
+    checkPlayback(browser, origin),
+    checkBeforeScripts(browser, origin).then(() =>
+      checkReservedRoom(browser, origin)
+    ),
+    checkTabs(browser, origin, player).then(() =>
+      checkReducedMotion(browser, origin)
+    )
+  ]);
+  console.log(
+    'Terminals: playback, pause, copy, recordings, themes, reduced motion, tabs and exports passed.'
+  );
+}
+
+async function checkBeforeScripts(browser: Browser, origin: string) {
   // Before the scripts run, the window is empty only where it will play.
   const modes = [
     ['no-preference', '0'],
@@ -118,7 +135,9 @@ export async function checkTerminals(browser: Browser, origin: string) {
       await early.close();
     })
   );
+}
 
+async function checkPlayback(browser: Browser, origin: string) {
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
     permissions: ['clipboard-read', 'clipboard-write'],
@@ -219,6 +238,11 @@ export async function checkTerminals(browser: Browser, origin: string) {
   const link = missing.getByRole('link');
   assert.ok((await link.boundingBox())!.width > 100, 'The link is visible');
 
+  assert.deepEqual(errors, [], 'No page error and no hydration mismatch');
+  await context.close();
+}
+
+async function checkReservedRoom(browser: Browser, origin: string) {
   // Both transcripts reserve room on the server, including the short one in
   // a tall viewport. The spacer leaves the next band outside that viewport.
   const stillLanding = await browser.newPage({
@@ -259,10 +283,18 @@ export async function checkTerminals(browser: Browser, origin: string) {
     'A long transcript gets a taller pane'
   );
   await stillLanding.close();
+}
+
+async function checkTabs(browser: Browser, origin: string, player: string[]) {
+  const loaded = (urls: string[]) =>
+    urls.filter((url) => player.some((file) => url.endsWith(`/${file}`)));
 
   // Switching tabs changes the pane height. Playback within a tab keeps it.
-  await page.emulateMedia({ colorScheme: 'light' });
-  const landing = await context.newPage();
+  const landing = await browser.newPage({
+    viewport: { width: 1280, height: 800 },
+    reducedMotion: 'no-preference',
+    colorScheme: 'light'
+  });
   const urls = requestsOf(landing);
   await landing.goto(`${origin}${TERMINAL_LANDING}`);
   await hydrated(landing);
@@ -341,7 +373,9 @@ export async function checkTerminals(browser: Browser, origin: string) {
     );
     await phone.close();
   }
+}
 
+async function checkReducedMotion(browser: Browser, origin: string) {
   // Reduced motion: the end is there, and playing is the reader's choice.
   const calm = await browser.newPage({
     reducedMotion: 'reduce',
@@ -371,10 +405,4 @@ export async function checkTerminals(browser: Browser, origin: string) {
     .click();
   await reaches(calm, 'gitignore-sync', 'playing');
   await calm.close();
-
-  assert.deepEqual(errors, [], 'No page error and no hydration mismatch');
-  await context.close();
-  console.log(
-    'Terminals: playback, pause, copy, recordings, themes, reduced motion, tabs and exports passed.'
-  );
 }

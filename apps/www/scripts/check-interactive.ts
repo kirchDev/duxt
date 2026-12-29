@@ -37,8 +37,13 @@ import { checkMermaidViewer, checkMermaidWidths } from './mermaid-widths.ts';
 
 const executablePath = browserPath();
 if (!executablePath) throw new Error(missingBrowser('check:interactive'));
+// The parts that read the demo alone. Their CI jobs wait for no other build.
+const DEMO_PARTS = ['sidebar', 'focus', 'menu'];
+const part = process.env.CI_CHECK_PART;
 const origin = 'http://127.0.0.1:3137';
-const server = startBuiltServer({ port: 3137, origin });
+const server = DEMO_PARTS.includes(part ?? '')
+  ? undefined
+  : startBuiltServer({ port: 3137, origin });
 const demoOrigin = 'http://127.0.0.1:3141';
 const demoServer = startBuiltServer({
   port: 3141,
@@ -52,9 +57,10 @@ const devCi =
 const docsPort = 3140;
 const docsOrigin = devCi ? `http://127.0.0.1:${docsPort}` : origin;
 // Rendering the checkout's pages for five languages can use its own CPU.
-const docsServer = devCi
-  ? startBuiltServer({ port: docsPort, origin: docsOrigin })
-  : undefined;
+const docsServer =
+  devCi && server
+    ? startBuiltServer({ port: docsPort, origin: docsOrigin })
+    : undefined;
 // Each context loads about 200 files of its own. On a runner with four CPUs more
 // contexts at once load no more pages per second, they only take longer each.
 const INTERFACE_CONTEXTS = 4;
@@ -124,7 +130,7 @@ try {
   const address = api.address();
   assert.ok(address && typeof address !== 'string');
   const apiOrigin = `http://127.0.0.1:${address.port}`;
-  await Promise.all([server.ready(), docsServer?.ready(), demoServer.ready()]);
+  await Promise.all([server?.ready(), docsServer?.ready(), demoServer.ready()]);
   const activeBrowser = browser;
   const groups = new Map([
     [
@@ -133,7 +139,16 @@ try {
         timed({
           navigation: () => navigation(activeBrowser),
           sidebarHead: () => sidebarHead(activeBrowser),
-          sidebarModes: () => sidebarModes(activeBrowser)
+          sidebarModes: () => sidebarModes(activeBrowser),
+          checkVersionNotice: () => checkVersionNotice(activeBrowser)
+        })
+    ],
+    [
+      'sidebar',
+      () =>
+        timed({
+          demoSidebar: () => demoSidebar(activeBrowser),
+          checkDemoNavigation: () => checkDemoNavigation(activeBrowser)
         })
     ],
     ['wiki', () => wikiNavigation(activeBrowser)],
@@ -144,7 +159,6 @@ try {
     ['components', () => components(activeBrowser, apiOrigin)],
     ...interfaceParts(limitContexts(activeBrowser, INTERFACE_CONTEXTS))
   ]);
-  const part = process.env.CI_CHECK_PART;
   if (part) {
     const run = groups.get(part);
     assert.ok(run, 'Unknown interactive part');
@@ -162,7 +176,7 @@ try {
   try {
     await browser?.close();
   } finally {
-    await Promise.all([server.stop(), docsServer?.stop(), demoServer.stop()]);
+    await Promise.all([server?.stop(), docsServer?.stop(), demoServer.stop()]);
     api.closeAllConnections();
     await new Promise<void>((resolve) => api.close(() => resolve()));
   }
@@ -172,17 +186,18 @@ type Checks = Record<string, () => Promise<unknown>>;
 
 /**
  * The interface checks, one job in CI for each part. A new one goes into the
- * part whose reported times add up to the least.
+ * part whose reported times add up to the least, and into one of `DEMO_PARTS`
+ * where it reads the demo alone.
  */
 function interfaceParts(browser: Browser) {
   const parts: Record<string, Checks> = {
     landing: {
-      checkConsent: () => checkConsent(browser, origin),
       checkLanding: () => checkLanding(browser),
       checkDemoLanding: () => checkDemoLanding(browser),
       checkLandingTabGroup: () => checkLandingTabGroup(browser),
       checkLandingShowcase: () => checkLandingShowcase(browser),
-      checkComparisonLayout: () => checkComparisonLayout(browser, origin)
+      checkComparisonLayout: () => checkComparisonLayout(browser, origin),
+      checkDemoNotice: () => checkDemoNotice(browser)
     },
     consent: {
       checkConsentVideos: () => checkConsentVideos(browser, origin),
@@ -195,14 +210,14 @@ function interfaceParts(browser: Browser) {
     },
     create: {
       checkCreatePage: () => checkCreatePage(browser, origin),
-      checkDemoTheme: () => checkDemoTheme(browser, demoOrigin),
-      checkDemoTree: () => checkDemoTree(browser, demoOrigin)
+      checkConsent: () => checkConsent(browser, origin)
     },
     focus: {
       checkDemoFocus: () => checkDemoFocus(browser, demoOrigin),
       checkDemoPayloads: () => checkDemoPayloads(),
-      checkDemoNotice: () => checkDemoNotice(browser),
-      checkPinnedNotice: () => checkPinnedNotice(browser, demoOrigin)
+      checkPinnedNotice: () => checkPinnedNotice(browser, demoOrigin),
+      checkDemoTheme: () => checkDemoTheme(browser, demoOrigin),
+      checkDemoTree: () => checkDemoTree(browser, demoOrigin)
     },
     menu: {
       checkDemoHeader: () => checkDemoHeader(browser, demoOrigin),
@@ -1381,6 +1396,20 @@ async function sidebarHead(browser: Browser) {
     return getComputedStyle(current).borderInlineStartColor === primary;
   });
   assert.ok(lit, 'A first-level page lights its segment on the line');
+  await page.close();
+  console.log(
+    'Sidebar head: search beside the tree, groups opening on arrival by link, back button, deep link and in-group navigation passed.'
+  );
+}
+
+/** The sidebar's deeper levels, its other layouts and the demo's notice. */
+async function demoSidebar(browser: Browser) {
+  const page = await browser.newPage({
+    locale: 'en-GB',
+    viewport: { width: 1280, height: 800 }
+  });
+  const group = (to: string) =>
+    page.locator(`[data-duxt-sidebar-group="${to}"]`);
   // Deeper levels live in the demo's nested-folder area: the documentation
   // keeps one level below each section, so this fixture is where a folder
   // below a group is drawn at all.
@@ -1556,11 +1585,9 @@ async function sidebarHead(browser: Browser) {
     'Below lg the API reference footer names the version'
   );
   await page.setViewportSize({ width: 1280, height: 800 });
-  await checkVersionNotice(page);
   console.log(
     'Sidebar (#239): sections fold as an accordion, one folder open per level below them, the current page lights its segment on the line, and the version sits at the foot.'
   );
-  await checkDemoNavigation(page);
   for (const area of ['/openapi', '/bruno']) {
     await page.goto(demoOrigin + area);
     await hydrated(page);
@@ -1611,9 +1638,7 @@ async function sidebarHead(browser: Browser) {
     .filter({ hasText: 'Das ist die duxt-Demo mit erfundenen Inhalten.' })
     .getByRole('link', { name: 'duxt.app besuchen' })
     .waitFor();
-  console.log(
-    'Sidebar head: search beside the tree, groups opening on arrival by link, back button, deep link and in-group navigation passed.'
-  );
+  await page.close();
 }
 
 async function sidebarModes(browser: Browser) {
@@ -1806,7 +1831,11 @@ async function sidebarModes(browser: Browser) {
  * A switch to a version without the page lands at that version's start, which
  * names the page and links back to it. Starts on the echo operation.
  */
-async function checkVersionNotice(page: Page) {
+async function checkVersionNotice(browser: Browser) {
+  const page = await browser.newPage({
+    locale: 'en-GB',
+    viewport: { width: 1280, height: 800 }
+  });
   const notice = page.locator('[data-duxt-version-notice]');
   const choose = async (version: string) => {
     await page
@@ -1825,6 +1854,8 @@ async function checkVersionNotice(page: Page) {
 
   // Switched from the foot of the page: the notice still has to be in view.
   const echo = '/openapi/demo/echoconsignment';
+  await page.goto(demoOrigin + echo);
+  await hydrated(page);
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   assert.ok(await page.evaluate(() => window.scrollY > 0));
   await choose('v2.x');
@@ -1903,6 +1934,7 @@ async function checkVersionNotice(page: Page) {
   );
   await notice.getByRole('link').click();
   await page.waitForURL(origin + branding);
+  await page.close();
   console.log(
     'Version switch (#684): a missing page is named with a way back, on an overview and on a landing page, and nowhere else.'
   );
@@ -2833,7 +2865,11 @@ async function checkSectionRedirects(page: Page, origin: string) {
   );
 }
 
-async function checkDemoNavigation(page: Page) {
+async function checkDemoNavigation(browser: Browser) {
+  const page = await browser.newPage({
+    locale: 'en-GB',
+    viewport: { width: 1280, height: 800 }
+  });
   const layouts = [
     { columns: 4, maxWidth: 960 },
     { columns: 3, maxWidth: 720 },
@@ -3132,7 +3168,7 @@ async function checkDemoNavigation(page: Page) {
   }
   await page.keyboard.press('Escape');
   await sheet.waitFor({ state: 'hidden' });
-  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.close();
 
   console.log(
     'Demo navigation (#567): all four mega menus open from the header and mobile sheet; desktop panels fit in five locales, the Mega columns previews load and fill their tiles, and Menu keeps its links and nested submenu.'
