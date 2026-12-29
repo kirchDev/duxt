@@ -39,8 +39,13 @@ const outline = computed(() =>
     : []
 );
 
-const column = computed(
-  () => outline.value.length > 0 || (duxt.aside?.links?.length ?? 0) > 0
+const asideLinks = computed(() => (duxt.aside?.links?.length ?? 0) > 0);
+// Open for a page without headings too, so the article stays in place between
+// pages. Only turning the outline off gives the space back.
+const column = computed(() => controls.value.toc || asideLinks.value);
+/** Nothing but the page details to put in the column. */
+const detailsOnly = computed(
+  () => outline.value.length === 0 && !asideLinks.value
 );
 const measure = computed(() =>
   controls.value.fullWidth ? undefined : 'max-w-3xl'
@@ -150,7 +155,13 @@ const measure = computed(() =>
 
       <DuxtPageFeedback v-if="controls.feedback" />
 
-      <DuxtPageInfo v-if="!column && controls.pageInfo" :page="page" row />
+      <!-- Below `xl` the column is not there to hold the details. -->
+      <DuxtPageInfo
+        v-if="detailsOnly && controls.pageInfo"
+        :page="page"
+        row
+        :class="column && 'xl:hidden'"
+      />
     </article>
 
     <!-- A div for the same reason as the sidebar's: DuxtToc's two <nav>s are
@@ -161,7 +172,11 @@ const measure = computed(() =>
       >
         <DuxtToc :links="outline" />
 
-        <DuxtPageInfo v-if="controls.pageInfo" :page="page" />
+        <DuxtPageInfo
+          v-if="controls.pageInfo"
+          :page="page"
+          :class="detailsOnly && 'mt-0! border-t-0! pt-0!'"
+        />
       </div>
     </div>
   </div>
