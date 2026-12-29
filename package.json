@@ -39,6 +39,7 @@
     "test": "turbo run test",
     "report": "pnpm --filter www exec duxt report",
     "cache:key": "node packages/duxt/bin/duxt-cache-key.mjs --root apps/www",
+    "docs:translations": "node apps/www/scripts/docs-translations.ts",
     "og:cache": "node packages/duxt/bin/duxt-og-cache.mjs --root apps/www",
     "build:app": "turbo run build --filter=www --filter=demo",
     "build:www": "pnpm --filter www run build:cf",
