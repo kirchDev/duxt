@@ -721,6 +721,13 @@ describe('deploy publication', () => {
     expect(concurrency['cancel-in-progress']).toBe(false);
   });
 
+  it('deploys each Worker with its own environment', () => {
+    expect(publish().environment).toMatchObject({ name: 'docs' });
+    expect(workflow.jobs['publish-demo']?.environment).toMatchObject({
+      name: 'demo'
+    });
+  });
+
   it('publishes nothing unless the build it belongs to succeeded', () => {
     expect(publish().needs).toEqual(['resolve', 'build', 'publish-demo']);
     expect(workflow.jobs['publish-demo']?.needs).toBe('build-demo');
