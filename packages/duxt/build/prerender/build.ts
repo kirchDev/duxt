@@ -443,6 +443,10 @@ export function setupSplitPrerender(
   });
 
   nuxt.hook('nitro:init', (nitro) => {
+    // Only `nuxt generate` sets this flag. `@nuxtjs/i18n` reads it in its own
+    // `nitro:init` hook to keep `/` out of a static `prefix` export. This hook
+    // is registered before the modules load, so it runs first.
+    if (nitro.options.static) nuxt.options.nitro.static = true;
     const exchange: {
       output?: string;
       inputs?: string[];

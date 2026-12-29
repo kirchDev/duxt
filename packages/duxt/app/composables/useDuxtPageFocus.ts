@@ -85,7 +85,9 @@ export function useDuxtPageFocus() {
 
   async function arrive() {
     const { traversed, loaded } = nuxtApp.$duxtArrival;
-    const { path } = router.currentRoute.value;
+    const { path, meta } = router.currentRoute.value;
+    // The same page in the reader's language, which nobody navigated to.
+    if (meta.duxtKeepsPlace) return;
     await loaded;
     await nuxtApp['~transitionPromise'];
     await scrolled();

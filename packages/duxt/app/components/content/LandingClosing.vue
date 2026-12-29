@@ -1,5 +1,6 @@
 <script lang="ts">
 import DuxtLandingClosing from '../DuxtLandingClosing.vue';
 
-export default DuxtLandingClosing;
+const component = { ...DuxtLandingClosing } as typeof DuxtLandingClosing;
+export default component;
 </script>
