@@ -15,6 +15,7 @@ import {
   compareVersionTags,
   parseVersionTag
 } from '../../build/sources/sources-resolve';
+import { sourceForPath } from './version-paths';
 
 type VersionSource = Pick<
   DuxtResolvedSource,
@@ -171,6 +172,23 @@ export function versionChoices(
             ? 'default'
             : undefined
     }));
+}
+
+/**
+ * The choice whose source serves `path`.
+ *
+ * Asked of the source, not of the choices' prefixes alone: a default version at
+ * `/` is a prefix of every page, those of other sources and of a configured
+ * entry nothing here serves included.
+ */
+export function versionServing(
+  path: string,
+  choices: readonly DuxtReadonlyLink[],
+  sources: readonly { prefix: string }[]
+): DuxtReadonlyLink | undefined {
+  const prefix = sourceForPath(path, sources)?.prefix;
+
+  return choices.find((choice) => choicePrefix(choice.to) === prefix);
 }
 
 /**

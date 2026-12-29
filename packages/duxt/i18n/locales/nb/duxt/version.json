@@ -6,6 +6,8 @@
       "deprecated": "Du leser dokumentasjonen for {version}, som er utfaset og ikke lenger oppdateres. Vurder å oppgradere til {preferred}.",
       "eol": "Du leser dokumentasjonen for {version}, som har nådd slutten av levetiden og ikke får flere endringer.",
       "goToCurrent": "Gå til {preferred}",
+      "missing": "{page} finnes ikke i {version}. Her begynner denne versjonen.",
+      "back": "Tilbake til {page} i {version}",
       "status": {
         "upcoming": "kommende",
         "current": "gjeldende",

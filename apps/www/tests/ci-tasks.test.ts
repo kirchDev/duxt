@@ -569,7 +569,8 @@ it.each(events)(
   'reports the required check for a %s only if the run verifies it',
   (_name, context, _jobs, verifies) => {
     const { jobs } = ci();
-    const name = render(jobs.gate!.name, context);
+    const needs = runJobs(jobs, context, planned);
+    const name = render(jobs.gate!.name, { ...context, needs });
     expect(name).toBe(verifies ? 'CI / Gate' : 'CI / Gate (not verified)');
   }
 );
@@ -580,7 +581,8 @@ it.each(events)(
     const { jobs } = ci();
     const needs = runJobs(jobs, context, planned);
     expect(needs.gate!.result).toBe('success');
-    const required = render(jobs.gate!.name, context) === 'CI / Gate';
+    const required =
+      render(jobs.gate!.name, { ...context, needs }) === 'CI / Gate';
     expect(stepsRun(jobs.gate!, { ...context, needs })).toEqual([
       required
         ? 'Require successful verification'
@@ -588,6 +590,13 @@ it.each(events)(
     ]);
   }
 );
+
+// GitHub shows the source text for a job cancelled before it starts.
+it('keeps the unevaluated gate name readable and apart from the required check', () => {
+  const { name } = ci().jobs.gate!;
+  expect(name).toMatch(/^CI \/ Gate/);
+  expect(name).not.toBe('CI / Gate');
+});
 
 it('reads the draft run in place of fresh jobs only on the PR path', () => {
   const { jobs } = ci();
