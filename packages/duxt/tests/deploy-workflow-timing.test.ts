@@ -9,6 +9,7 @@ import {
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 import { afterEach, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
@@ -39,26 +40,23 @@ function standIn(root: string, name: string, script: string) {
 }
 
 it.each([
-  ['true', '--max-old-space-size-percentage=70'],
-  ['false', '--max-old-space-size=8192']
-])('sets the assembly heap for DUXT_WWW=%s', (www, expected) => {
-  const assemble = jobs.build!.steps!.find(({ id }) => id === 'assemble')!;
-  const root = mkdtempSync(join(tmpdir(), 'duxt-assembly-'));
-  roots.push(root);
-  standIn(root, 'pnpm', 'echo "$NODE_OPTIONS"');
-  const options = execFileSync('bash', ['-ec', assemble.run!], {
-    encoding: 'utf8',
-    env: {
-      ...process.env,
-      PATH: `${root}${delimiter}${process.env.PATH}`,
-      GITHUB_OUTPUT: join(root, 'output'),
-      RUNNER_TEMP: root,
-      INVENTORY_STARTED: '0',
-      DUXT_WWW: www,
-      NODE_OPTIONS: env.NODE_OPTIONS
-    }
+  ['kirchDev/duxt', 'apps/www', '--max-old-space-size-percentage=70'],
+  ['kirchDev/duxt', 'apps/demo', '--max-old-space-size=8192'],
+  ['someone/docs', 'apps/www', '--max-old-space-size=8192']
+])('sizes the heap for %s, %s', (repository, site, expected) => {
+  // Actions' `==`, `&&` and `||` mean the same in JavaScript here.
+  const expression = /^\$\{\{ (.+) \}\}$/.exec(env.NODE_OPTIONS)![1]!;
+  const options = runInNewContext(expression, {
+    github: { repository },
+    inputs: { site }
   });
-  expect(options.trim()).toBe(expected);
+
+  expect(options).toBe(expected);
+});
+
+it('leaves the heap to the workflow in every step', () => {
+  for (const { steps = [] } of Object.values(jobs))
+    for (const { run = '' } of steps) expect(run).not.toMatch(/NODE_OPTIONS=/);
 });
 
 it('times the site checks on a clock that cannot be set back', () => {

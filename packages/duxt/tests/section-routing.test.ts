@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { JSDOM } from 'jsdom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -131,6 +132,29 @@ it('ships the authored redirect for a section root and records its ownership', a
   );
   expect(tables.redirects).toContain('/guides');
   expect(tables.sectionTargets['/guides']).toBe('/guides/migrate');
+});
+
+it('frees the parsed pages while Nitro still holds its config', async () => {
+  let body: WeakRef<object>;
+  const run = async () => {
+    const parsed = page('/guides/start', '1.guides/1.start', {
+      redirectFrom: ['/old'],
+      body: {}
+    });
+    body = new WeakRef(parsed.content.body as object);
+    return configure([parsed]);
+  };
+  const { nitro, tables } = await run();
+  input.pages = [];
+  setFlagsFromString('--expose-gc');
+  const gc = runInNewContext('gc') as () => void;
+  // A WeakRef keeps its target until the current job ends.
+  await new Promise((resolve) => setTimeout(resolve));
+  gc();
+
+  expect(body!.deref()).toBeUndefined();
+  expect(nitro).toHaveProperty('virtual');
+  expect(tables.redirects).toContain('/old');
 });
 
 it('preserves search records where a handler or a configured rule owns a section root', async () => {

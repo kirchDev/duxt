@@ -216,10 +216,11 @@ export async function checkComparison(origin: string, page: Page) {
   );
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached' });
-  assert.ok(
-    await explain.evaluate((button) => button === document.activeElement),
-    'Escape returns the focus to the button'
-  );
+  // The dialog hands the focus back in a task after it has left the page.
+  await explain
+    .and(page.locator(':focus'))
+    .waitFor({ timeout: 5_000 })
+    .catch(() => assert.fail('Escape returns the focus to the button'));
   // Tabbing back must not leave a button under the sticky column.
   const button = table.getByRole('button', { name: 'Explain “Yes”' });
   await page.keyboard.press('Shift+Tab');
