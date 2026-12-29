@@ -63,6 +63,9 @@ export default defineNuxtConfig({
         plugins: [
           fileURLToPath(new URL('./fixtures/aside-links.ts', import.meta.url)),
           fileURLToPath(
+            new URL('./fixtures/outline-switch.ts', import.meta.url)
+          ),
+          fileURLToPath(
             new URL('../fixtures/container-width.ts', import.meta.url)
           )
         ]
