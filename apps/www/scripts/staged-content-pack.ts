@@ -6,16 +6,22 @@ import { ensureFullHistory } from './full-history.ts';
 
 const execFileAsync = promisify(execFile);
 
+/** Node flags for `duxt content pack`. A promotion into `main` packs every
+ * edition, and that exceeds Node's default heap of 4 GiB. */
+export const packNodeOptions = ['--max-old-space-size=8192'];
+
 export function startContentPack(
   site: string,
   directory: string,
-  env = process.env
+  env = process.env,
+  timeout = 300_000
 ) {
   ensureFullHistory();
   const controller = new AbortController();
   const result = execFileAsync(
     process.execPath,
     [
+      ...packNodeOptions,
       join(site, '../../packages/duxt/bin/duxt.mjs'),
       'content',
       'pack',
@@ -28,7 +34,7 @@ export function startContentPack(
       cwd: site,
       env,
       encoding: 'utf8',
-      timeout: 300_000,
+      timeout,
       maxBuffer: 32 * 1024 * 1024,
       signal: controller.signal
     }
@@ -50,10 +56,11 @@ export function startContentPack(
 export function stageContentPack(
   site: string,
   directory: string,
-  env = process.env
+  env = process.env,
+  timeout?: number
 ) {
   const staging = join(directory, 'pending');
-  const { result, stop } = startContentPack(site, staging, env);
+  const { result, stop } = startContentPack(site, staging, env, timeout);
   // A failure is reported by publish even if the child exits before it is awaited.
   void result.catch(() => {});
   return {

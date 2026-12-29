@@ -42,7 +42,7 @@ Keep them green before you push. What each check covers is in [Tests and checks]
 
 1. Branch off `dev`; PRs target `dev`, which is rolled up into `main` for releases.
 2. [Conventional Commits](https://www.conventionalcommits.org/), enforced by commitlint (`feat!:` or `BREAKING CHANGE:` for breaking changes).
-3. One concern per PR, docs updated with it.
+3. One concern per PR, docs updated with it, in English only. Translations follow [once per release](docs/11.contributing/1.releases.md#translate-the-docs).
 
 ## Style & quality gates
 

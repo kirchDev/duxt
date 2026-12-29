@@ -32,3 +32,4 @@ is written as a new ADR that supersedes the old one, never as an edit to it.
 | [ADR-0016](/adr/0016-draw-the-core-boundary-at-what-every-site-has) | Draw the core boundary at what every site has | accepted | 2026-12-02 |
 | [ADR-0017](/adr/0017-publish-the-changelog-once) | Publish the changelog once | accepted | 2026-12-04 |
 | [ADR-0018](/adr/0018-release-the-packages-on-one-version-line) | Release the packages on one version line | accepted | 2026-12-07 |
+| [ADR-0020](/adr/0020-translate-the-docs-once-per-release) | Translate the docs once per release | accepted | 2026-12-29 |

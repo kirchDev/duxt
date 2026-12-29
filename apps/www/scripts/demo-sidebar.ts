@@ -421,7 +421,11 @@ export async function assertDemoDocsHead(
       'The demo notice is closed'
     );
     const { groupTop } = JSON.parse(first) as DocsHead;
-    assert.deepEqual(others, [], 'Wiki foundations settles without a jump');
+    assert.deepEqual(
+      others,
+      [],
+      `Wiki foundations settles without a jump from ${first}`
+    );
 
     function compare(step: string, version: string, painted: string[]) {
       const expected = JSON.stringify({

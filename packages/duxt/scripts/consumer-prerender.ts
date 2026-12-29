@@ -13,6 +13,119 @@ import { join, relative } from 'node:path';
 import { writeManifest } from '../../../scripts/ci-manifest.ts';
 import { stageConsumerSite } from './consumer-site.ts';
 
+// The wrappers Nuxt's payload plugin writes, and the one built-in collection.
+// Each is a type name followed by references.
+const PAYLOAD_TYPES = new Set([
+  'EmptyRef',
+  'EmptyShallowRef',
+  'Island',
+  'NuxtError',
+  'Reactive',
+  'Ref',
+  'Set',
+  'ShallowReactive',
+  'ShallowRef'
+]);
+const UNDEFINED = -1;
+
+/** The text Nuxt writes for these entries, in a payload file and in a page. */
+const encodePayload = (entries: unknown[]) =>
+  JSON.stringify(entries)
+    .replaceAll('<', '\\u003C')
+    .replaceAll('/', '\\u002F')
+    .replaceAll('\u2028', '\\u2028')
+    .replaceAll('\u2029', '\\u2029');
+
+/**
+ * A Nuxt payload without the two differences that have no effect:
+ *
+ * 1. The key order of the `data` and `_errors` records. It follows which
+ *    request finishes first, and Nuxt reads both by key.
+ * 2. Object keys whose value is `undefined`. Nuxt Content sets `page: undefined`
+ *    on navigation items, and the prerender cache shared between pages stores
+ *    JSON, which drops the key.
+ *
+ * Both move the references between the entries, so the entries are numbered
+ * again in the order of the walk. Anything else stays as it is, and a payload
+ * this cannot read fails.
+ */
+export function comparablePayload(text: string) {
+  const source = JSON.parse(text) as unknown;
+  assert(Array.isArray(source) && source.length, 'The payload has no entries');
+  assert(encodePayload(source) === text, 'The payload has another encoding');
+
+  const records = new Set<unknown>();
+  const { data, _errors } = source[0] as Record<string, unknown>;
+  for (let record of [data, _errors]) {
+    while (Array.isArray(source[record as number]))
+      record = source[record as number][1];
+    records.add(record);
+  }
+
+  const entries: unknown[] = [];
+  const indexes = new Map<number, number>();
+  const visit = (reference: unknown): number => {
+    assert(
+      Number.isInteger(reference) &&
+        (reference as number) >= -6 &&
+        (reference as number) < source.length,
+      `The payload has an unknown reference ${JSON.stringify(reference)}`
+    );
+    const from = reference as number;
+    // A negative reference is a constant such as `undefined` or `NaN`.
+    if (from < 0) return from;
+    const known = indexes.get(from);
+    if (known !== undefined) return known;
+    const to = entries.push(null) - 1;
+    indexes.set(from, to);
+    const value = source[from] as unknown;
+    if (Array.isArray(value)) {
+      const [type, ...references] = value;
+      if (typeof type === 'string') {
+        assert(PAYLOAD_TYPES.has(type), `The payload has an unknown ${type}`);
+        entries[to] = [type, ...references.map(visit)];
+      } else entries[to] = value.map(visit);
+    } else if (value && typeof value === 'object') {
+      const properties = Object.entries(value).filter(
+        ([, property]) => property !== UNDEFINED
+      );
+      if (records.has(from))
+        properties.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+      entries[to] = Object.fromEntries(
+        properties.map(([key, property]) => [key, visit(property)])
+      );
+    } else entries[to] = value;
+    return to;
+  };
+  visit(0);
+  assert.equal(entries.length, source.length, 'The payload has unused entries');
+  return encodePayload(entries);
+}
+
+/** The file with its payload made comparable; every other byte is kept. */
+function comparableFile(path: string, bytes: Buffer) {
+  try {
+    if (path.endsWith('_payload.json'))
+      return Buffer.from(comparablePayload(bytes.toString()));
+    if (!path.endsWith('.html')) return bytes;
+    const page = bytes.toString();
+    // A static file such as a DevTools preview has no payload.
+    if (!page.includes('__NUXT_DATA__')) return bytes;
+    let payloads = 0;
+    const html = page.replace(
+      /(<script\b[^>]*\bid="__NUXT_DATA__"[^>]*>)(.*?)(?=<\/script>)/gs,
+      (_, tag: string, payload: string) => {
+        payloads++;
+        return tag + comparablePayload(payload);
+      }
+    );
+    assert.equal(payloads, 1, `The page has ${payloads} payloads`);
+    return Buffer.from(html);
+  } catch (cause) {
+    throw new Error(`${path} cannot be compared`, { cause });
+  }
+}
+
 function snapshot(output: string) {
   const publicDir = join(output, 'public');
   const paths = readdirSync(publicDir, { recursive: true, withFileTypes: true })
@@ -33,8 +146,13 @@ function snapshot(output: string) {
         );
       }
     }
-    files.set(path, bytes);
+    files.set(path, comparableFile(path, bytes));
   }
+  for (const landing of ['pt-PT', 'pt-BR', 'vue-landing', 'v1'])
+    assert(
+      files.has(`${landing}/index.html`),
+      `the comparison covers the landing page /${landing}`
+    );
   return files;
 }
 
@@ -81,33 +199,28 @@ export function checkConsumerPrerender(part?: string) {
       );
     }
     mkdirSync(join(site, 'app/pages'), { recursive: true });
-    if (checkLanding) {
-      copyFileSync(
-        new URL(
-          '../../../apps/demo/fixtures/landing/index.mdc',
-          import.meta.url
-        ),
-        join(site, 'docs/pt-PT/index.md')
-      );
-      copyFileSync(
-        new URL(
-          '../../../apps/demo/fixtures/landing/index.vue',
-          import.meta.url
-        ),
-        join(site, 'app/pages/vue-landing.vue')
-      );
-      writeFileSync(
-        join(site, 'docs/pt-BR/index.draft.md'),
-        '---\ntitle: Draft landing\nlayout: landing\n---\n\n# Draft landing\n'
-      );
-      writeFileSync(
-        join(site, 'legacy/index.md'),
-        '---\ntitle: Prefixed landing\nlayout: landing\n---\n\n# Prefixed landing\n'
-      );
-      writeFileSync(
-        join(site, 'docs/_partials/index.md'),
-        '---\ntitle: Partial landing\nlayout: landing\n---\n\n# Partial landing\n'
-      );
+    copyFileSync(
+      new URL('../../../apps/demo/fixtures/landing/index.mdc', import.meta.url),
+      join(site, 'docs/pt-PT/index.md')
+    );
+    copyFileSync(
+      new URL('../../../apps/demo/fixtures/landing/index.vue', import.meta.url),
+      join(site, 'app/pages/vue-landing.vue')
+    );
+    writeFileSync(
+      join(site, 'docs/pt-BR/index.draft.md'),
+      '---\ntitle: Draft landing\nlayout: landing\n---\n\n# Draft landing\n'
+    );
+    writeFileSync(
+      join(site, 'legacy/index.md'),
+      '---\ntitle: Prefixed landing\nlayout: landing\n---\n\n# Prefixed landing\n'
+    );
+    writeFileSync(
+      join(site, 'docs/_partials/index.md'),
+      '---\ntitle: Partial landing\nlayout: landing\n---\n\n# Partial landing\n'
+    );
+    // The ordinary landing build deletes this broken page again.
+    if (checkLanding)
       writeFileSync(
         join(site, 'docs/de-DE/index.md'),
         `---
@@ -127,7 +240,6 @@ showcase:
 ::
 `
       );
-    }
     writeFileSync(
       join(site, 'app/pages/shared-intro.vue'),
       `<script setup lang="ts">
@@ -157,8 +269,6 @@ export default defineAppConfig({ duxt: { locales, landing: { headline: 'Configur
         "export default defineEventHandler((event) => { if (getRouterParam(event, 'id') === 'retired.json') throw createError({ statusCode: 404 }); return { value: 'Prerender-only entry' }; });\n"
       );
     }
-    // The first Portuguese landing page opens both Portuguese collections, which
-    // changes the key order of its payload. A split build starts with /pt-BR.
     writeFileSync(
       join(site, 'nuxt.config.ts'),
       `import { copyFileSync, cpSync, readFileSync, rmSync } from 'node:fs';
@@ -176,7 +286,7 @@ export default defineNuxtConfig({
   ogImage: { enabled: false },
   sitemap: { credits: false },
   ...(buildId ? { buildId, runtimeConfig: { app: { buildId } }, plugins: ['./pin-prerendered-at.server.ts'] } : {}),
-  nitro: { prerender: { concurrency: 1, crawlLinks: true, failOnError: false, routes: ['/', '/guide', '/sitemap.xml', '/v1/guide', '/de-DE/v1/guide', '/pt-PT/v1/guide', '/pt-BR/v1/guide', '/shared-intro', '/de-DE/shared-intro', '/de-DE', '/pt-BR', '/pt-PT'${checkLanding ? ", '/vue-landing'" : ''}] } },
+  nitro: { prerender: { concurrency: 1, crawlLinks: true, failOnError: false, routes: ['/', '/guide', '/sitemap.xml', '/v1/guide', '/de-DE/v1/guide', '/pt-PT/v1/guide', '/pt-BR/v1/guide', '/shared-intro', '/de-DE/shared-intro', '/de-DE', '/pt-BR', '/pt-PT', '/vue-landing'] } },
   hooks: {
     'modules:done'() {
       // Use local copies of the branch and tag without downloading a remote.
@@ -293,10 +403,7 @@ export default defineNuxtConfig({
           `/${page} renders the partial in its own language`
         );
       }
-      assert.match(
-        ordinary.output,
-        /\/catalog\/retired\.json[^\n]*\n[^\n]*404/
-      );
+      assert.match(ordinary.output, /\/catalog\/retired\.json \(404\b/);
       assert(!existsSync(join(output, 'public/catalog/retired.json')));
       assert(
         existsSync(join(output, 'public/catalog/linked.json')),
@@ -311,20 +418,6 @@ export default defineNuxtConfig({
       );
       rmSync(output, { recursive: true });
       if (part) return;
-      // Which landing page a process renders first shows in its payload, so the
-      // comparison below uses the same site as the separate parts.
-      for (const file of [
-        'app/pages/vue-landing.vue',
-        'docs/_partials/index.md',
-        'docs/pt-BR/index.draft.md',
-        'docs/pt-PT/index.md',
-        'legacy/index.md'
-      ])
-        rmSync(join(site, file));
-      writeFileSync(
-        config,
-        readFileSync(config, 'utf8').replace(", '/vue-landing'", '')
-      );
     }
     if (!part || part === 'undeclared') {
       const undeclared = join(site, '.data', 'undeclared');
@@ -466,9 +559,7 @@ export default defineNuxtConfig({
         'the assembled site has its sitemap index'
       );
       const assembled = snapshot(output);
-      const pages = files.map((file) =>
-        readFileSync(join(output, 'public', file))
-      );
+      const pages = files.map((file) => assembled.get(file)!);
       assert.match(pages[2]!.toString(), /The guide content\./);
       assert.deepEqual(JSON.parse(pages[6]!.toString()), {
         value: 'Prerender-only entry'

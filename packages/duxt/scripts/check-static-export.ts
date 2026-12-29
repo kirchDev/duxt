@@ -15,13 +15,24 @@ import { createServer } from 'node:net';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
-import {
-  browserPath,
-  hydrated,
-  launchBrowser,
-  missingBrowser
-} from '../../../apps/www/scripts/browser.ts';
 import { stageConsumerSite } from './consumer-site.ts';
+import {
+  checkPrefixedLanguage,
+  checkServerLanguage,
+  checkSharedAddressLanguage,
+  openSite,
+  readerPage,
+  sees,
+  settled,
+  SHARED_ADDRESS_READERS,
+  staticHost,
+  withBrowser
+} from './reader-language.ts';
+import {
+  checkIcons,
+  removeIconPage,
+  writeIconPage
+} from './static-export-icons.ts';
 
 /**
  * Does a static export hold what a server answers?
@@ -44,15 +55,19 @@ import { stageConsumerSite } from './consumer-site.ts';
  *
  * With `no_prefix` the feed links pages that no route list names, so the split
  * prerender has to write the same public files as the ordinary export, with
- * and without a trailing slash.
+ * and without a trailing slash. With `prefix` neither of them writes a start
+ * page at the root, where `404.html` picks the reader's language. The split
+ * export also has to draw its icons without a server (`static-export-icons.ts`).
  *
  * And an export without a public URL fails naming the setting, unless the site
  * turned `nitro.prerender.failOnError` off: then the build is the site's call.
  *
  * A live preview window prints an address into the HTML. An export knows only
  * the configured URL, so the bar holds that one, or the path without one, and
- * the browser has to hydrate it unchanged — also on `/`, which moves a reader
- * to their own language first.
+ * the browser has to hydrate it unchanged.
+ *
+ * Every page hydrates in the language of its HTML, whatever the browser prefers
+ * or the cookie holds (`reader-language.ts`).
  */
 const CHECK = 'check:static-export';
 const ORIGIN = 'https://static-export.example';
@@ -348,41 +363,27 @@ async function checkHydratedPages(
   pages: Iterable<readonly [string, string, string?]>,
   locale = 'de-DE'
 ) {
-  const executable = browserPath();
-  assert.ok(executable, missingBrowser(CHECK));
-  const browser = await launchBrowser(executable);
-  try {
+  await withBrowser(async (browser) => {
     for (const [path, title, destination] of pages) {
-      const page = await browser.newPage({ locale });
-      const mismatches: string[] = [];
-      page.on('console', (message) => {
-        if (/hydration/i.test(message.text())) mismatches.push(message.text());
-      });
-      await page.route('**/*', async (route) => {
-        const url = new URL(route.request().url());
-        if (url.origin !== ORIGIN) return route.abort();
-        const file = join(dir, url.pathname);
-        const staticFile = statSync(file, { throwIfNoEntry: false })?.isFile()
-          ? file
-          : join(file, 'index.html');
-        if (!statSync(staticFile, { throwIfNoEntry: false })?.isFile())
-          return route.fulfill({ status: 404 });
-        await route.fulfill({ path: staticFile });
-      });
+      const { page, mismatches } = await openSite(
+        browser,
+        ORIGIN,
+        staticHost(dir),
+        locale
+      );
       await page.goto(`${ORIGIN}${path}`);
       if (destination) await page.waitForURL(`${ORIGIN}${destination}`);
-      await hydrated(page);
-      assert.equal(
-        (await page.locator('h1').innerText()).trim(),
-        title,
+      await settled(page);
+      await sees(
+        page,
+        { title },
         `${CHECK}: page ${path} after hydration in a ${locale} browser`
       );
-      if (path.endsWith('/live-window') || path === '/')
-        assert.deepEqual(
-          mismatches,
-          [],
-          `${CHECK}: ${path} hydrates cleanly in a browser set to ${locale}`
-        );
+      assert.deepEqual(
+        mismatches,
+        [],
+        `${CHECK}: ${path} hydrates cleanly in a browser set to ${locale}`
+      );
       if (path === '/')
         await page
           .locator('[data-duxt-window] span.truncate')
@@ -426,9 +427,7 @@ async function checkHydratedPages(
       }
       await page.close();
     }
-  } finally {
-    await browser.close();
-  }
+  });
 }
 
 try {
@@ -442,6 +441,7 @@ try {
         'no_prefix',
         'split',
         'split_slash',
+        'split_prefix',
         'prefix_except_default',
         'prefix_and_default',
         'unconfigured',
@@ -454,7 +454,7 @@ try {
   const translatedMarkdown = `${translatedArticle}.md`;
   if (!part || part === 'node') {
     config(
-      `, nitro: { preset: 'node-server', prerender: { routes: [${JSON.stringify(translatedArticle)}], crawlLinks: false } }`,
+      `, nitro: { preset: 'node-server', prerender: { routes: [${JSON.stringify(translatedArticle)}, '/news'], crawlLinks: false } }`,
       'no_prefix'
     );
     const nodeBuild = nuxt(['build']);
@@ -498,6 +498,29 @@ try {
         `${CHECK}: Node answers ${translatedMarkdown}`
       );
       assert.equal(await response.text(), 'Das erste Ereignis.');
+
+      // Beside prerendered pages, one that is rendered for its reader.
+      await checkServerLanguage(
+        ORIGIN,
+        async ({ pathname }, headers) => {
+          const answer = await nodeServer.get(pathname, { headers });
+          return answer.ok
+            ? {
+                body: Buffer.from(await answer.arrayBuffer()),
+                contentType: answer.headers.get('content-type') ?? ''
+              }
+            : undefined;
+        },
+        [
+          ...SHARED_ADDRESS_READERS,
+          {
+            browser: 'de-DE',
+            opens: '/guide/install',
+            title: 'Installieren',
+            lang: 'de-DE'
+          }
+        ]
+      );
     } finally {
       await nodeServer.stop();
     }
@@ -530,13 +553,10 @@ useHead({ meta: [{ key: 'custom-generator', name: 'generator', content: 'Consume
 <template><h1>Consumer page</h1></template>
 `
   );
-  const liveWindow = `<template>
-  <div>
-    <h1>Live window</h1>
-    <DuxtLiveWindow :tabs="[{ label: 'Guide', to: '/guide/install' }]" />
-  </div>
-</template>
-`;
+  const liveWindow = readerPage(
+    'Live window',
+    `<DuxtLiveWindow :tabs="[{ label: 'Guide', to: '/guide/install' }]" />`
+  );
   writeFileSync(join(site, 'app/pages/live-window.vue'), liveWindow);
   cpSync(join(site, 'app/app.config.ts'), join(site, 'app/fixture-config.ts'));
 
@@ -558,7 +578,7 @@ useHead({ meta: [{ key: 'custom-generator', name: 'generator', content: 'Consume
     if (strategy === 'prefix_and_default') setFixtureGenerator(false);
     const options =
       strategy === 'no_prefix'
-        ? ", nitro: { prerender: { routes: ['/generator-fixture'] } }"
+        ? ", nitro: { prerender: { routes: ['/generator-fixture', '/live-window'] } }"
         : strategy === 'prefix_and_default'
           ? ", app: { head: { meta: [{ name: 'duxt-packages', content: 'Consumer' }] } }, nitro: { prerender: { routes: ['/de-DE/live-window'] } }"
           : ", nitro: { prerender: { routes: ['/de-DE/live-window'] } }";
@@ -600,8 +620,10 @@ useHead({ meta: [{ key: 'custom-generator', name: 'generator', content: 'Consume
       await checkHydratedPages(output, [
         ...items,
         ['/news', 'Nachrichtenübersicht'],
-        ['/generator-fixture', 'Consumer page']
+        ['/generator-fixture', 'Consumer page'],
+        ['/live-window', 'Live window']
       ]);
+      await checkSharedAddressLanguage(ORIGIN, output);
       assert.equal(
         /<link[^>]+type="text\/markdown"[^>]+href="([^"]+)"/.exec(article)?.[1],
         translatedMarkdown,
@@ -618,7 +640,6 @@ useHead({ meta: [{ key: 'custom-generator', name: 'generator', content: 'Consume
         `${CHECK}: ${strategy} RSS article Markdown`
       );
     }
-    // `no_prefix` sends this browser another language than the HTML holds.
     if (strategy !== 'no_prefix') {
       await checkHydratedPages(output, [['/de-DE/live-window', 'Live window']]);
       assert.equal(
@@ -628,7 +649,6 @@ useHead({ meta: [{ key: 'custom-generator', name: 'generator', content: 'Consume
       );
     }
     if (strategy === 'prefix_except_default') {
-      // `/` moves this reader to another language before the page hydrates.
       assert.equal(
         windowAddress(output, '/'),
         `${ORIGIN}/guide/install/`,
@@ -639,21 +659,29 @@ useHead({ meta: [{ key: 'custom-generator', name: 'generator', content: 'Consume
         [['/', 'Live window', '/en-US/']],
         'en-US'
       );
+      await checkPrefixedLanguage(ORIGIN, output);
       rmSync(join(site, 'app/pages/index.vue'));
     }
   }
   cpSync(join(site, 'app/fixture-config.ts'), join(site, 'app/app.config.ts'));
 
-  for (const [name, trailingSlash, parts] of [
-    ['split', false, 1],
-    ['split_slash', true, 2]
+  for (const [name, strategy, trailingSlash, parts] of [
+    ['split', 'no_prefix', false, 1],
+    ['split_slash', 'no_prefix', true, 2],
+    ['split_prefix', 'prefix', false, 2]
   ] as const) {
     if (part && part !== name) continue;
-    const setting = `${trailingSlash ? 'with' : 'without'} trailing slashes`;
-    config(", nitro: { preset: 'static' }", 'no_prefix', layers, trailingSlash);
+    const setting = `with \`${strategy}\`, ${trailingSlash ? 'with' : 'without'} trailing slashes`;
+    const icons = name === 'split' ? writeIconPage(site) : '';
+    config(
+      `, nitro: { preset: 'static' }${icons}`,
+      strategy,
+      layers,
+      trailingSlash
+    );
     // A link in the other spelling than the one the site sets.
     const rawLink = join(site, 'app/pages/raw-link.vue');
-    if (!trailingSlash)
+    if (name === 'split')
       writeFileSync(
         rawLink,
         `<template><div><h1>Raw link</h1><a href="/guide/install/">Install</a></div></template>\n`
@@ -678,12 +706,23 @@ useHead({ meta: [{ key: 'custom-generator', name: 'generator', content: 'Consume
       `${CHECK}: \`nuxt generate\` failed ${setting} (exit ${generated.status}).\n${generated.outputTail}`
     );
     const ordinary = pages();
-    for (const path of Object.keys(GERMAN_FEED))
+    const feed = strategy === 'prefix' ? PREFIXED_FEED : GERMAN_FEED;
+    for (const path of Object.keys(feed))
       for (const file of [`${path}/index.html`, `${path}.md`])
         assert.ok(
           ordinary.includes(file),
           `${CHECK}: the ordinary export has no ${file}`
         );
+    if (strategy === 'prefix') {
+      assert.ok(
+        ordinary.includes('/en-GB/index.html'),
+        `${CHECK}: the ordinary export has no /en-GB/index.html`
+      );
+      assert.ok(
+        !ordinary.includes('/index.html'),
+        `${CHECK}: the ordinary export has a start page at the root ${setting}.`
+      );
+    }
     checkSpelling('`nuxt generate`');
     rmSync(output, { recursive: true });
 
@@ -719,6 +758,8 @@ useHead({ meta: [{ key: 'custom-generator', name: 'generator', content: 'Consume
       `${CHECK}: the split prerender writes other public files than \`nuxt generate\` ${setting}.`
     );
     checkSpelling('the split prerender');
+    if (icons) await checkIcons(CHECK, join(output, 'public'), ORIGIN);
+    removeIconPage(site);
     rmSync(rawLink, { force: true });
     console.log(
       `${CHECK}: the split prerender writes the ${ordinary.length} public files of the ordinary export ${setting}.`
@@ -1006,6 +1047,7 @@ export default { duxt: { ...fixture.duxt, sources: [
         'no_prefix',
         'split',
         'split_slash',
+        'split_prefix',
         'prefix_except_default',
         'prefix_and_default',
         'unconfigured',

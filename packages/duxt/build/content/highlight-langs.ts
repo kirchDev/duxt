@@ -34,11 +34,12 @@
  * plain text silently, because the warning behind it is `process.dev` only.
  *
  * Read from `shiki` rather than typed out: a hand-written list goes stale at the
- * next release. What that buys instead is a coupling — the ids come from the
- * layer's `shiki`, the grammars from the `@shikijs/langs` that Content
- * resolves — and `tests/highlight-langs.test.ts` is what holds it, because an id
+ * next release. The ids come from the layer's `shiki`, the grammars from the
+ * `@shikijs/langs` that Content resolves, and a site's lockfile can hold the two
+ * at different versions. A name Content cannot load is left out, because one
  * missing over there throws during the build rather than degrading.
  */
+import { createRequire } from 'node:module';
 // Metadata and a lazy import map, not the grammars themselves: importing this
 // costs 3 KB gzip and loads nothing.
 import { type BundledLanguage, bundledLanguagesInfo } from 'shiki/langs';
@@ -67,7 +68,23 @@ const subpathSafe = /^[a-z0-9][a-z0-9._-]*$/;
  * union it came from rather than asserting anything new, and the test beside this
  * file checks the values instead of trusting the cast.
  */
-export const highlightLangs = [
+export const shikiLangs = [
   ...bundledLanguagesInfo.map((language) => language.id),
   ...bundledLanguagesInfo.flatMap((language) => language.aliases ?? [])
 ].filter((name) => subpathSafe.test(name)) as BundledLanguage[];
+
+/** The names `resolve` finds a grammar for, asked as Content asks. */
+export function loadableLangs(resolve: (id: string) => unknown) {
+  return shikiLangs.filter((name) => {
+    try {
+      resolve(`@shikijs/langs/${name}`);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+}
+
+export const highlightLangs = loadableLangs(
+  createRequire(createRequire(import.meta.url).resolve('@nuxt/content')).resolve
+);

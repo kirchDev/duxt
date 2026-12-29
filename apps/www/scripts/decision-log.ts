@@ -12,14 +12,9 @@ import { hydrated } from './browser.ts';
 const LOG = '/checkout/adr';
 const HOME = '/checkout/contributing';
 const RECORD = `${LOG}/0001-build-duxt-as-a-layer-carrying-a-module`;
-/** The log's name, as the entry and as the page, per locale segment. */
-const NAMES = {
-  '': 'Decisions',
-  '/de-DE': 'Entscheidungen',
-  '/es-ES': 'Decisiones',
-  '/fr-FR': 'Décisions',
-  '/pt-PT': 'Decisões'
-};
+/** The log's name in every language: it is written in English only. */
+const NAME = 'Decisions';
+const LOCALES = ['', '/de-DE', '/es-ES', '/fr-FR', '/pt-PT'];
 
 /** Every link of one sidebar into the log's folder. */
 const entries = (page: Page, root = '[data-duxt-sidebar]') =>
@@ -51,11 +46,11 @@ export async function checkDecisionLog(page: Page, origin: string) {
     await hydrated(page);
   };
 
-  for (const [locale, name] of Object.entries(NAMES)) {
-    const entry = { name, href: `${locale}${LOG}`, group: HOME };
+  for (const locale of LOCALES) {
+    const entry = { name: NAME, href: `${locale}${LOG}`, group: HOME };
 
     await open(`${locale}${LOG}`);
-    assert.equal((await page.locator('h1').textContent())?.trim(), name);
+    assert.equal((await page.locator('h1').textContent())?.trim(), NAME);
     assert.deepEqual(await entries(page), [{ ...entry, current: 'page' }]);
 
     const moved = await fetch(`${origin}${locale}${LOG}/decision-log`, {
@@ -92,7 +87,7 @@ export async function checkDecisionLog(page: Page, origin: string) {
   );
   assert.deepEqual(
     (await released.allInnerTexts()).map((name) => name.trim()),
-    ['Decisions']
+    [NAME]
   );
   await released.click();
   await page.waitForURL((url) => url.pathname.startsWith('/adr'));
@@ -103,7 +98,7 @@ export async function checkDecisionLog(page: Page, origin: string) {
     .waitFor();
   assert.equal(await released.count(), 1);
 
-  const only = { name: 'Decisions', href: LOG, current: 'true' };
+  const only = { name: NAME, href: LOG, current: 'true' };
 
   // In no section: the log is one of its own, after the others.
   await open(RECORD, 'log-unlisted');
@@ -149,6 +144,6 @@ export async function checkDecisionLog(page: Page, origin: string) {
   if (size) await page.setViewportSize(size);
 
   console.log(
-    `Decision log (#265): one entry in ${Object.keys(NAMES).length} languages, marked on its records, inside a section, as one, in the picker, without sections and in the sheet.`
+    `Decision log (#265): one entry in ${LOCALES.length} languages, marked on its records, inside a section, as one, in the picker, without sections and in the sheet.`
   );
 }

@@ -154,7 +154,8 @@ it('assigns every test, fixture and browser part exactly once', () => {
   const { jobs } = parse(read('.github/workflows/ci.yml'));
   const matrix = [
     ...jobs.independent.strategy.matrix.include,
-    ...jobs.site.strategy.matrix.include
+    ...jobs.site.strategy.matrix.include,
+    ...jobs['demo-site'].strategy.matrix.include
   ] as {
     tasks?: string;
     'part-of'?: string;
@@ -174,6 +175,7 @@ it('assigns every test, fixture and browser part exactly once', () => {
       'no_prefix',
       'split',
       'split_slash',
+      'split_prefix',
       'prefix_except_default',
       'prefix_and_default',
       'unconfigured',
@@ -181,10 +183,26 @@ it('assigns every test, fixture and browser part exactly once', () => {
       'compare'
     ].map((part) => ['check:static-export', part]),
     ...['first', 'second'].map((part) => ['check:deploy-determinism', part]),
-    ...['wide', 'centred'].map((part) => ['check:overflow', part]),
-    ...['navigation', 'wiki', 'documentation', 'components', 'interface'].map(
-      (part) => ['check:interactive', part]
-    )
+    ...['large', 'original', 'english', 'german', 'unprefixed', 'export'].map(
+      (part) => ['check:locales', part]
+    ),
+    ...['wide-phone', 'wide-desktop', 'centred-phone', 'centred-desktop'].map(
+      (part) => ['check:overflow', part]
+    ),
+    ...[
+      'navigation',
+      'wiki',
+      'documentation',
+      'structure',
+      'components',
+      'landing',
+      'consent',
+      'create',
+      'sidebar',
+      'focus',
+      'header',
+      'menu'
+    ].map((part) => ['check:interactive', part])
   ]);
 });
 
@@ -233,7 +251,8 @@ it('cancels only draft verification for the same merge revision before fresh che
   expect(key(push)).toBe('ci-refs/heads/dev');
   expect(concurrency['cancel-in-progress']).toBe(true);
 
-  const cancel = jobs['supersede-draft'];
+  const cancelName = 'supersede-draft';
+  const cancel = jobs[cancelName];
   expect(cancel.needs).toBe('plan');
   expect(cancel.if).toContain("needs.plan.outputs.draft-run == ''");
   expect(cancel.if).toContain('!github.event.pull_request.draft');
@@ -241,10 +260,10 @@ it('cancels only draft verification for the same merge revision before fresh che
     group: 'ci-${{ github.event.pull_request.number }}-draft-${{ github.sha }}',
     'cancel-in-progress': true
   });
-  for (const job of [jobs.independent, jobs.build, jobs.starter]) {
-    expect(job.needs).toContain('supersede-draft');
-    expect(job.if).toContain("needs.supersede-draft.result == 'success'");
-  }
+  // The gate alone waits for the cancellation.
+  for (const [name, job] of Object.entries(jobs) as [string, Job][])
+    if (name !== 'gate')
+      expect([job.needs].flat(), name).not.toContain(cancelName);
 });
 
 it('rejects starter smoke paths that can resolve to the home page', () => {
@@ -319,7 +338,7 @@ it('requires current verification or a proven draft run at the gate', () => {
           GITHUB_STEP_SUMMARY: summary,
           PLAN_RESULT: 'success',
           SECURITY_RESULT: 'success',
-          FRESH_RESULTS: 'success success success success',
+          FRESH_RESULTS: Array(6).fill('success').join(' '),
           DRAFT_RUN: '',
           ...env
         },
@@ -327,11 +346,13 @@ it('requires current verification or a proven draft run at the gate', () => {
       });
     expect(gate({}).status).toBe(0);
     expect(
-      gate({ FRESH_RESULTS: 'success success success skipped' }).status
+      gate({
+        FRESH_RESULTS: [...Array(5).fill('success'), 'skipped'].join(' ')
+      }).status
     ).toBe(1);
     const reuse = {
       DRAFT_RUN: '123',
-      FRESH_RESULTS: 'skipped skipped skipped skipped'
+      FRESH_RESULTS: Array(6).fill('skipped').join(' ')
     };
     expect(gate(reuse).status).toBe(0);
     expect(readFileSync(summary, 'utf8')).toContain('/actions/runs/123');
@@ -438,7 +459,7 @@ it('reuses the same run’s build when only the failed jobs are rerun', () => {
     steps.findIndex((step) => step.name === 'Unpack the build')
   );
   expect(download?.with?.pattern).toBe(
-    "${{ matrix.content-data && 'ci-site-{www,data,pack}' || 'ci-site-{www,demo}' }}"
+    "${{ matrix.demo-only && 'ci-site-demo' || matrix.content-data && 'ci-site-{www,data,pack}' || 'ci-site-{www,demo}' }}"
   );
   expect(download?.with?.['merge-multiple']).toBe(true);
   expect(download?.with?.['run-id']).toBeUndefined();
@@ -457,10 +478,14 @@ it('reuses the same run’s build when only the failed jobs are rerun', () => {
 
 it('waits for a successful build through Actions without polling the jobs API', () => {
   const { jobs } = parse(read('.github/workflows/ci.yml')) as {
-    jobs: { site: { needs?: string[]; steps: { run?: string }[] } };
+    jobs: Record<
+      'site' | 'demo-site',
+      { needs?: string[]; steps: { run?: string }[] }
+    >;
   };
 
-  expect(jobs.site.needs).toEqual(['plan', 'build']);
+  expect(jobs.site.needs).toEqual(['plan', 'build', 'demo']);
+  expect(jobs['demo-site'].needs).toEqual(['plan', 'demo']);
   for (const step of jobs.site.steps) {
     expect(step.run ?? '').not.toMatch(/\bgh\s+api\b/);
   }
@@ -471,7 +496,9 @@ const freshJobs = [
   'security',
   'independent',
   'build',
+  'demo',
   'site',
+  'demo-site',
   'starter',
   'gate'
 ];
@@ -568,7 +595,8 @@ it.each(events)(
   'reports the required check for a %s only if the run verifies it',
   (_name, context, _jobs, verifies) => {
     const { jobs } = ci();
-    const name = render(jobs.gate!.name, context);
+    const needs = runJobs(jobs, context, planned);
+    const name = render(jobs.gate!.name, { ...context, needs });
     expect(name).toBe(verifies ? 'CI / Gate' : 'CI / Gate (not verified)');
   }
 );
@@ -579,7 +607,8 @@ it.each(events)(
     const { jobs } = ci();
     const needs = runJobs(jobs, context, planned);
     expect(needs.gate!.result).toBe('success');
-    const required = render(jobs.gate!.name, context) === 'CI / Gate';
+    const required =
+      render(jobs.gate!.name, { ...context, needs }) === 'CI / Gate';
     expect(stepsRun(jobs.gate!, { ...context, needs })).toEqual([
       required
         ? 'Require successful verification'
@@ -587,6 +616,13 @@ it.each(events)(
     ]);
   }
 );
+
+// GitHub shows the source text for a job cancelled before it starts.
+it('keeps the unevaluated gate name readable and apart from the required check', () => {
+  const { name } = ci().jobs.gate!;
+  expect(name).toMatch(/^CI \/ Gate/);
+  expect(name).not.toBe('CI / Gate');
+});
 
 it('reads the draft run in place of fresh jobs only on the PR path', () => {
   const { jobs } = ci();
@@ -674,7 +710,7 @@ it('checks out the merge group head in every job', () => {
       );
     }
   }
-  expect(checkouts).toBe(6);
+  expect(checkouts).toBe(8);
   const [checkout] = used(jobs.independent!, 'checkout');
   expect(render(checkout!.with?.ref, { ...pull(), steps: skill })).toBe(
     sha('b')
@@ -984,10 +1020,10 @@ it('reads only site artifacts this run built for the same revision and plan', ()
       }
     };
     const consume = (
-      contentData: boolean,
+      row: 'content-data' | 'demo-only' | '',
       env: Record<string, string> = {}
     ) => {
-      const matrix = { 'content-data': contentData };
+      const matrix = { [row]: true };
       const selected = { ...context(head, matrix), env: { RUN_CHECK: 'true' } };
       expect(applies(verify.if, selected)).toBe(true);
       return bash(
@@ -1003,22 +1039,40 @@ it('reads only site artifacts this run built for the same revision and plan', ()
     };
 
     reset();
-    expect(consume(false).status).toBe(0);
-    expect(consume(true).status).toBe(0);
+    expect(consume('').status).toBe(0);
+    expect(consume('content-data').status).toBe(0);
     // Rerunning only the failed site jobs keeps the build of the first attempt.
-    expect(consume(true, { GITHUB_RUN_ATTEMPT: '2' }).status).toBe(0);
+    expect(consume('content-data', { GITHUB_RUN_ATTEMPT: '2' }).status).toBe(0);
+    // The jobs of the demo start before duxt.app is built.
+    for (const artifact of ['www', 'data', 'pack'])
+      rmSync(join(files, `${artifact}.tar.zst`));
+    expect(consume('demo-only').status).toBe(0);
+    rmSync(join(files, 'demo.tar.zst'));
+    expect(consume('demo-only').status).toBe(1);
 
-    const rejects = (name: string, change: () => void, contentData = false) => {
+    const rejects = (
+      name: string,
+      change: () => void,
+      row: Parameters<typeof consume>[0] = ''
+    ) => {
       reset();
       change();
-      const { status, stdout } = consume(contentData);
+      const { status, stdout } = consume(row);
       expect(status, name).toBe(1);
       expect(stdout, name).toContain('::error::');
     };
     rejects('missing archive', () => rmSync(join(files, 'demo.tar.zst')));
     rejects('missing record', () => rmSync(join(files, 'www.json')));
-    rejects('missing pack', () => rmSync(join(files, 'pack.tar.zst')), true);
-    rejects('missing data', () => rmSync(join(files, 'data.json')), true);
+    rejects(
+      'missing pack',
+      () => rmSync(join(files, 'pack.tar.zst')),
+      'content-data'
+    );
+    rejects(
+      'missing data',
+      () => rmSync(join(files, 'data.json')),
+      'content-data'
+    );
     rejects('member alone', () =>
       produce('www', member, { PLAN: `plan-${head}` })
     );
@@ -1040,7 +1094,7 @@ it('reads only site artifacts this run built for the same revision and plan', ()
       cpSync(join(files, 'demo.json'), join(files, 'www.json'))
     );
   });
-}, 20_000);
+});
 
 it('passes the merge group gate only on fresh success of every required job', () => {
   const { jobs } = ci();

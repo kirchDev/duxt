@@ -6,6 +6,8 @@
       "deprecated": "Está a consultar a documentação de {version}, que está obsoleta e já não é atualizada. Pondere atualizar para {preferred}.",
       "eol": "Está a consultar a documentação de {version}, que chegou ao fim de vida e não receberá mais alterações.",
       "goToCurrent": "Ir para {preferred}",
+      "missing": "{page} não existe em {version}. Esta versão começa aqui.",
+      "back": "Voltar a {page} em {version}",
       "status": {
         "upcoming": "futura",
         "current": "atual",

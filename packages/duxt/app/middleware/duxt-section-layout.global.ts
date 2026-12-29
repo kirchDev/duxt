@@ -2,13 +2,26 @@ import type { DuxtFallbackLocale } from '../utils/locale-script';
 import { sourcesForRoute } from '../../build/sources/sources-resolve';
 
 /** Choose the shell before rendering so navigating within it keeps its state. */
-export default defineNuxtRouteMiddleware(async (to) => {
+export default defineNuxtRouteMiddleware(async (to, from) => {
   if (!('slug' in to.params) && !('category' in to.params)) return;
   const app = useNuxtApp();
   // Nuxt restores the SSR layout from payload.state._layout. Re-querying on
   // hydration would download SQLite and collection dumps just to repeat it.
   if (import.meta.client && app.isHydrating && app.payload.serverRendered)
     return;
+
+  // A heading or a query of the page on screen keeps its layout. Loading the
+  // payload first would hold the jump back, and focus and scroll would then
+  // leave whatever the reader has turned to in the meantime.
+  if (
+    import.meta.client &&
+    to.path === from.path &&
+    from.meta.layout !== undefined
+  ) {
+    to.meta.layout = from.meta.layout;
+    to.meta.layoutProps = from.meta.layoutProps;
+    return;
+  }
 
   // A client navigation to a prerendered page reads the layout the server
   // wrote into that page's payload below. Querying for it instead opened the

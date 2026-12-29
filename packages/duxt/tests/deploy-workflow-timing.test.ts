@@ -9,10 +9,11 @@ import {
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 import { afterEach, expect, it } from 'vitest';
 import { parse } from 'yaml';
 
-const { jobs } = parse(
+const { jobs, env } = parse(
   readFileSync(
     fileURLToPath(
       new URL('../../../.github/workflows/duxt-build.yml', import.meta.url)
@@ -20,7 +21,10 @@ const { jobs } = parse(
     'utf8'
   ),
   { merge: true }
-) as { jobs: Record<string, { steps?: { id?: string; run?: string }[] }> };
+) as {
+  env: { NODE_OPTIONS: string };
+  jobs: Record<string, { steps?: { id?: string; run?: string }[] }>;
+};
 
 const roots: string[] = [];
 afterEach(() =>
@@ -34,6 +38,26 @@ function standIn(root: string, name: string, script: string) {
   writeFileSync(join(root, name), `#!/bin/sh\n${script}\n`);
   chmodSync(join(root, name), 0o755);
 }
+
+it.each([
+  ['kirchDev/duxt', 'apps/www', '--max-old-space-size-percentage=70'],
+  ['kirchDev/duxt', 'apps/demo', '--max-old-space-size=8192'],
+  ['someone/docs', 'apps/www', '--max-old-space-size=8192']
+])('sizes the heap for %s, %s', (repository, site, expected) => {
+  // Actions' `==`, `&&` and `||` mean the same in JavaScript here.
+  const expression = /^\$\{\{ (.+) \}\}$/.exec(env.NODE_OPTIONS)![1]!;
+  const options = runInNewContext(expression, {
+    github: { repository },
+    inputs: { site }
+  });
+
+  expect(options).toBe(expected);
+});
+
+it('leaves the heap to the workflow in every step', () => {
+  for (const { steps = [] } of Object.values(jobs))
+    for (const { run = '' } of steps) expect(run).not.toMatch(/NODE_OPTIONS=/);
+});
 
 it('times the site checks on a clock that cannot be set back', () => {
   const validate = Object.values(jobs)

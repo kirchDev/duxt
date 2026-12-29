@@ -3,7 +3,7 @@
  * in every language, read from the `/checkout` edition — the working tree,
  * which the node build adds beside the downloaded ones (`site-sources.ts`).
  *
- * Three claims, each able to fail for the reason it names:
+ * Four claims, each able to fail for the reason it names:
  *
  * - every former index URL answers with a 301 to its folder's FIRST page, the
  *   exact URL computed here from the files (numbered order, into the first
@@ -13,7 +13,10 @@
  *   answers with a 301 to the page whose `redirectFrom` claims it;
  * - the sidebar draws each section's folder as a group titled like its own
  *   `.navigation.yml`, no entry repeats the heading it sits under, and no entry
- *   links to a former index URL.
+ *   links to a former index URL;
+ * - a page written in English only answers in every other language, with the
+ *   notice that says so (#719). Its `noindex` is `check:seo`'s to prove: this
+ *   whole edition carries one.
  *
  * The decision log is the one folder with an index page: it is a page at the
  * folder's URL, and `decision-log.ts` checks how it is shown (#265).
@@ -22,8 +25,8 @@
  * the files become.
  */
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import type { Page } from 'playwright-core';
 import { hydrated } from './browser.ts';
 import docsPathsBefore from '../tests/fixtures/docs-paths.json' with { type: 'json' };
@@ -38,6 +41,19 @@ const TREES = {
   fr: '/fr-FR',
   pt: '/pt-PT'
 };
+
+/** Contributor pages and decisions are not translated (ADR-0020). */
+const ENGLISH_ONLY = ['/contributing/development', '/adr'];
+/** The layer's own words for the notice above an untranslated page. */
+const untranslatedNotice = (tree: string) =>
+  (
+    JSON.parse(
+      readFileSync(
+        join(docs, `../packages/duxt/i18n/locales/${tree}/duxt/page.json`),
+        'utf8'
+      )
+    ) as { duxt: { page: { untranslated: { title: string } } } }
+  ).duxt.page.untranslated.title;
 
 const order = (name: string) => Number(/^(\d+)\./.exec(name)?.[1] ?? Infinity);
 const segment = (name: string) =>
@@ -71,26 +87,36 @@ function firstPage(directory: string, url: string): string {
     : next;
 }
 
+/**
+ * A file as one language serves it: its translation, or the English original.
+ * The pages themselves are the same in every language, so every walk below
+ * goes through the English tree.
+ */
+function read(tree: string, file: string) {
+  const translated = join(docs, tree, relative(docs, file));
+  return readFileSync(existsSync(translated) ? translated : file, 'utf8');
+}
+
 /** Folder URL → [directory, `.navigation.yml` title], for one tree. */
-function folders(root: string, directory = root, url = '') {
+function folders(tree: string, directory = docs, url = '') {
   const found = new Map<string, { directory: string; title: string }>();
   for (const entry of entries(directory)) {
     if (!entry.isDirectory()) continue;
-    if (directory === root && entry.name in TREES) continue;
+    if (directory === docs && entry.name in TREES) continue;
     const path = join(directory, entry.name);
     // Git keeps no empty folder, and Content serves none.
     if (!entries(path).length) continue;
     // The decision log is one page, not a group.
     if (entries(path).some((child) => child.name === 'index.md')) continue;
     const folderUrl = `${url}/${segment(entry.name)}`;
-    const yaml = readFileSync(join(path, '.navigation.yml'), 'utf8');
+    const yaml = read(tree, join(path, '.navigation.yml'));
     const title = /^title:\s*(.+)$/m
       .exec(yaml)?.[1]
       ?.trim()
       .replace(/^["']|["']$/g, '');
     assert.ok(title, `${path}/.navigation.yml has a title`);
     found.set(folderUrl, { directory: path, title });
-    for (const [key, value] of folders(root, path, folderUrl))
+    for (const [key, value] of folders(tree, path, folderUrl))
       found.set(key, value);
   }
   return found;
@@ -101,17 +127,17 @@ function folders(root: string, directory = root, url = '') {
  * from the files to know which pages moved; the redirect itself is then
  * asked of the built site.
  */
-function moved(root: string, directory = root, url = '') {
+function moved(tree: string, directory = docs, url = '') {
   const found = new Map<string, string>();
   for (const entry of entries(directory)) {
-    if (directory === root && entry.name in TREES) continue;
+    if (directory === docs && entry.name in TREES) continue;
     const path = join(directory, entry.name);
     const next = urlIn(url, entry.name);
     if (entry.isDirectory()) {
-      for (const [key, value] of moved(root, path, next)) found.set(key, value);
+      for (const [key, value] of moved(tree, path, next)) found.set(key, value);
       continue;
     }
-    const yaml = /^---\n([\s\S]*?)\n---/.exec(readFileSync(path, 'utf8'))?.[1];
+    const yaml = /^---\n([\s\S]*?)\n---/.exec(read(tree, path))?.[1];
     const block = /^redirectFrom:\n((?:\s+- .+\n?)+)/m.exec(yaml ?? '')?.[1];
     for (const match of (block ?? '').matchAll(/- (.+)/g))
       found.set(match[1]!.trim(), next);
@@ -119,13 +145,13 @@ function moved(root: string, directory = root, url = '') {
   return found;
 }
 
-/** Every page URL the files of one tree serve. */
-function served(root: string, directory = root, url = ''): string[] {
+/** Every page URL the documentation serves, the same in every language. */
+function served(directory = docs, url = ''): string[] {
   return entries(directory).flatMap((entry) => {
-    if (directory === root && entry.name in TREES) return [];
+    if (directory === docs && entry.name in TREES) return [];
     const next = urlIn(url, entry.name);
     return entry.isDirectory()
-      ? served(root, join(directory, entry.name), next)
+      ? served(join(directory, entry.name), next)
       : [next];
   });
 }
@@ -152,12 +178,11 @@ export async function checkDocsStructure(page: Page, origin: string) {
 
   const checked = Object.entries(TREES);
   for (const [tree, lead] of checked) {
-    const root = join(docs, tree);
-    const byUrl = folders(root);
+    const byUrl = folders(tree);
     // A former URL that moved is claimed by the page it moved to.
-    const movedTo = moved(root);
+    const movedTo = moved(tree);
     // A folder of small pages that became one page keeps its URL.
-    const own = new Set(served(root));
+    const own = new Set(served());
     assert.deepEqual(
       [...formerIndexes].filter(
         (path) => !byUrl.has(path) && !movedTo.has(path) && !own.has(path)
@@ -204,6 +229,20 @@ export async function checkDocsStructure(page: Page, origin: string) {
         `${lead}${EDITION}${path} still serves, or moves (${response.status})`
       );
     });
+
+    if (tree)
+      for (const path of ENGLISH_ONLY) {
+        const response = await page.goto(`${base}${path}`);
+        assert.equal(response?.status(), 200, `${lead}${EDITION}${path}`);
+        const notice = page
+          .getByRole('status')
+          .filter({ hasText: untranslatedNotice(tree) });
+        assert.equal(
+          await notice.count(),
+          1,
+          `${lead}${EDITION}${path} says it is not translated`
+        );
+      }
 
     // The overview: a card for every page of every section. This edition is
     // served under a prefix the Markdown's `path="/…"` does not carry.

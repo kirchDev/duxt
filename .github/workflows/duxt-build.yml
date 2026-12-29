@@ -75,7 +75,9 @@ env:
   DUXT_MERMAID_REQUIRE_BROWSER: '1'
   SITE: ${{ inputs.site }}
   DUXT_WWW: ${{ github.repository == 'kirchDev/duxt' && inputs.site == 'apps/www' }}
-  NODE_OPTIONS: --max-old-space-size=8192
+  # All editions of www exceed 8 GiB. The other 30% of the runner is for native
+  # allocations, other processes and the OS.
+  NODE_OPTIONS: ${{ github.repository == 'kirchDev/duxt' && inputs.site == 'apps/www' && '--max-old-space-size-percentage=70' || '--max-old-space-size=8192' }}
 
 jobs:
   inventory:

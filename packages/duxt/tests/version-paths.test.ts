@@ -4,6 +4,8 @@ import {
   missingTargets,
   sourceForPath,
   versionPath,
+  versionSwitchedFrom,
+  versionSwitchLink,
   versionSwitchPath
 } from '../app/utils/version-paths';
 import { resolveSources } from '../build/sources/sources-resolve';
@@ -151,6 +153,72 @@ describe('versionPath', () => {
 
       expect(back).toBe(start);
     }
+  });
+});
+
+describe('versionSwitchLink', () => {
+  it('is the plain path where the target has the page', () => {
+    expect(versionSwitchLink('/v1.x/guides', '/v1.x', '/v2.x', new Set())).toBe(
+      '/v2.x/guides'
+    );
+  });
+
+  it('names the page the reader left where the target lacks it', () => {
+    expect(
+      versionSwitchLink(
+        '/v1.x/guides',
+        '/v1.x',
+        '/v2.x',
+        new Set(['/v2.x/guides'])
+      )
+    ).toBe('/v2.x#version-from=%2Fv1.x%2Fguides');
+  });
+
+  it('lands at the root of a default version served without a prefix', () => {
+    expect(
+      versionSwitchLink(
+        '/v0.15.0/about/branding',
+        '/v0.15.0',
+        '/',
+        new Set(['/about/branding'])
+      )
+    ).toBe('/#version-from=%2Fv0.15.0%2Fabout%2Fbranding');
+  });
+
+  it('ignores a page missing from another version than the target', () => {
+    expect(
+      versionSwitchLink('/guides', '/', '/v2.x', new Set(['/v1.x/guides']))
+    ).toBe('/v2.x/guides');
+  });
+});
+
+describe('versionSwitchedFrom', () => {
+  it('reads the path back out of the hash the router has decoded', () => {
+    const link = versionSwitchLink('/a b/100%', '/', '/v2', {
+      has: () => true
+    } as unknown as ReadonlySet<string>);
+
+    expect(
+      versionSwitchedFrom(decodeURIComponent(new URL(link, 'https://a').hash))
+    ).toBe('/a b/100%');
+  });
+
+  it('reads nothing out of another hash', () => {
+    for (const hash of [
+      '',
+      '#install',
+      '#edition-from=/go/x',
+      '#version-from='
+    ])
+      expect(versionSwitchedFrom(hash), hash).toBeUndefined();
+  });
+
+  it('takes a path only, never text or another site', () => {
+    for (const from of ['Free text', 'https://example.com/x', '//example.com'])
+      expect(
+        versionSwitchedFrom(`#version-from=${from}`),
+        from
+      ).toBeUndefined();
   });
 });
 

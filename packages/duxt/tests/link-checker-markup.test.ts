@@ -43,6 +43,10 @@ const routerLib = nuxtRequire('vue-router');
 const nativeUtils = await import(
   new URL('./dist/app/utils.js', pathToFileURL(nuxtPackage)).href
 );
+const nativeRouteMatch = await import(
+  new URL('./dist/app/components/route-match.js', pathToFileURL(nuxtPackage))
+    .href
+);
 const nativeLinkSource = readFileSync(
   new URL('./dist/app/components/nuxt-link.js', pathToFileURL(nuxtPackage)),
   'utf8'
@@ -66,6 +70,7 @@ function nativeNuxtLink(base: string) {
     },
     '../utils.js': nativeUtils,
     '../composables/router.js': { useRouter: () => router },
+    './route-match.js': nativeRouteMatch,
     vue,
     ufo: nuxtRequire('ufo'),
     '#build/nuxt.config.mjs': { componentIslands: false, nuxtLinkDefaults: {} },

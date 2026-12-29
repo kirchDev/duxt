@@ -188,6 +188,11 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
   };
   nuxt.hook('build:done', publishSections);
 
+  // Outside the hook below, because Nitro keeps this until the build ends. A
+  // function made in the hook would keep the hook's variables too, and with
+  // them every parsed page: 765 MB of heap on duxt.app.
+  const redirectsModule = () => `export default ${JSON.stringify(tables)};`;
+
   // `nitro:config` rather than `build:done`: route rules are read when Nitro is
   // configured — the prerenderer is created from this very config — and
   // Content has filled the cache by then (it parses in its own `modules:done`
@@ -198,7 +203,7 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
     // what the content-bundles module adds later is in it.
     nitro.virtual = {
       ...nitro.virtual,
-      '#duxt/redirects': () => `export default ${JSON.stringify(tables)};`
+      '#duxt/redirects': redirectsModule
     };
 
     const cached = readContentCache(
@@ -738,6 +743,7 @@ export interface DuxtNitro {
   options: {
     dev?: boolean;
     preset?: string;
+    static?: boolean;
     scanDirs: string[];
     ignore?: string[];
     apiDir?: string;

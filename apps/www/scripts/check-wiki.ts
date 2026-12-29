@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { afterBlocking, startBuiltServer } from './built-server.ts';
+import { packNodeOptions } from './staged-content-pack.ts';
 import { assertWikiFixture } from './wiki-assertions.ts';
 
 const site = fileURLToPath(new URL('..', import.meta.url));
@@ -38,6 +39,7 @@ const pack = async () => {
   const packed = spawnSync(
     process.execPath,
     [
+      ...packNodeOptions,
       join(site, '../../packages/duxt/bin/duxt.mjs'),
       'content',
       'pack',

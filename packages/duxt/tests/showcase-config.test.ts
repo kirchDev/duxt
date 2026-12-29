@@ -85,6 +85,5 @@ it.each([
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
-  },
-  20_000
+  }
 );

@@ -85,6 +85,7 @@ async function render(
         _layers: [{ config: { rootDir: root, srcDir: root, i18n } }],
         appConfig: { duxt: { resolvedSources: sources } },
         runtimeConfig: {},
+        nitro: {},
         i18n
       },
       apps: { default: { pages: [{ path: '/about' }] } },
