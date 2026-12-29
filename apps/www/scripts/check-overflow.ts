@@ -321,7 +321,7 @@ async function main() {
 
 /**
  * Passes over the pages that run side by side. Each has a browser context of its
- * own. CI gives each container a runner and tests all four widths on it.
+ * own. CI gives each container a runner for its phones and one for its desktops.
  * The report keeps the order of the list.
  */
 const PARALLEL =
@@ -332,11 +332,13 @@ const PARALLEL =
 
 async function sweep(browser: Browser) {
   const part = process.env.CI_CHECK_PART;
-  const containers = CONTAINERS.filter(({ name }) => !part || part === name);
-  if (!containers.length) throw new Error('Unknown overflow container');
-  const passes = containers.flatMap((container) =>
+  const passes = CONTAINERS.flatMap((container) =>
     WIDTHS.map((width) => ({ container, width }))
-  );
+  ).filter(({ container, width }) => {
+    const screen = width < 1024 ? 'phone' : 'desktop';
+    return !part || part === `${container.name}-${screen}`;
+  });
+  if (!passes.length) throw new Error(`Unknown overflow part ${part}`);
   const results: Awaited<ReturnType<typeof pass>>[] = [];
   let next = 0;
   await Promise.all(

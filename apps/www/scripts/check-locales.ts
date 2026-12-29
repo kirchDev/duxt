@@ -29,7 +29,8 @@
  *
  * `DUXT_LOCALES_SITE` names a directory that already holds a built copy of the
  * first, for working on the check itself. `DUXT_LOCALES_SITE=none` skips the
- * first instead and runs the small ones.
+ * first instead and runs the small ones. `CI_CHECK_PART` names the sites one CI
+ * job takes; without it, one run takes them all.
  */
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
@@ -46,7 +47,7 @@ import {
 } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { availableParallelism, tmpdir } from 'node:os';
-import { dirname, join, posix, relative } from 'node:path';
+import { basename, dirname, join, posix, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   browserPath,
@@ -157,7 +158,14 @@ function prepare(site: string) {
   symlinkSync(join(repo, 'apps/www/node_modules'), join(site, 'node_modules'));
 }
 
+/** How long each site took, which is what the CI parts are balanced by. */
+function report(site: string, done: string, start: number) {
+  const seconds = (performance.now() - start) / 1000;
+  console.log(`${basename(site)}: ${done} in ${seconds.toFixed(1)} s`);
+}
+
 async function build({ site, files }: { site: string; files?: boolean }) {
+  const start = performance.now();
   const child = spawn(
     process.execPath,
     [
@@ -185,6 +193,7 @@ async function build({ site, files }: { site: string; files?: boolean }) {
     child.once('close', resolve);
   });
   assert.equal(status, 0, `The fixture did not build:\n${log.slice(-6000)}`);
+  report(site, 'built', start);
 }
 
 async function serve(site: string): Promise<ChildProcess> {
@@ -1095,7 +1104,24 @@ async function stop() {
   await gone;
 }
 
-const small = process.env.DUXT_LOCALES_SITE === 'none';
+/** The sites of one CI job, so that each job builds two at once and no more. */
+const partOf = ({ fixture, fallback, unprefixed, files }: ChineseSite) =>
+  fixture === 'chinese-original'
+    ? 'original'
+    : unprefixed
+      ? files
+        ? 'export'
+        : 'unprefixed'
+      : fallback === 'en-GB'
+        ? 'english'
+        : 'german';
+const part = process.env.CI_CHECK_PART;
+const parts = ['large', ...new Set(chineseSites.map(partOf))];
+if (part && !parts.includes(part))
+  throw new Error(`Unknown locales part ${part}, not ${parts.join(', ')}`);
+
+const small =
+  process.env.DUXT_LOCALES_SITE === 'none' || (part && part !== 'large');
 const existing = small ? undefined : process.env.DUXT_LOCALES_SITE;
 const root = existing
   ? undefined
@@ -1113,21 +1139,23 @@ try {
   const large = existing ?? join(root!, 'site');
   const chinese = existing
     ? []
-    : chineseSites.map((entry) => ({
-        ...entry,
-        site: join(
-          root!,
-          [
-            entry.fixture,
-            entry.original,
-            entry.fallback,
-            entry.unprefixed && 'unprefixed',
-            entry.files && 'files'
-          ]
-            .filter(Boolean)
-            .join('-')
-        )
-      }));
+    : chineseSites
+        .filter((entry) => !part || part === partOf(entry))
+        .map((entry) => ({
+          ...entry,
+          site: join(
+            root!,
+            [
+              entry.fixture,
+              entry.original,
+              entry.fallback,
+              entry.unprefixed && 'unprefixed',
+              entry.files && 'files'
+            ]
+              .filter(Boolean)
+              .join('-')
+          )
+        }));
   if (!small && !existing) prepare(large);
   for (const entry of chinese) prepareChinese(entry, entry.site);
   await each(
@@ -1162,6 +1190,7 @@ try {
         })
       });
     if (!small) {
+      const start = performance.now();
       server = await serve(large);
       await checkRouting();
       await checkModuleLocales(open);
@@ -1175,10 +1204,12 @@ try {
       await checkCount(open);
       await checkHeader(open);
       await stop();
+      report(large, 'checked', start);
     }
 
     for (const entry of chinese) {
       const { fixture, original, reader, fallback, site } = entry;
+      const start = performance.now();
       if (entry.files) fileServer = await serveFiles(site);
       else server = await serve(site);
       const surface = { origin, original, reader, fallback, open, fail };
@@ -1191,6 +1222,7 @@ try {
         handouts += await checkHandouts(surface, 'prefix_except_default');
       }
       await stop();
+      report(site, 'checked', start);
     }
   } finally {
     await browser.close();
