@@ -1,5 +1,11 @@
 # Changelog
 
+# 0.30.0 (2026-12-29)
+
+## Features
+
+- keep the outline column on pages without an outline ([09b47d9](https://github.com/kirchdev/duxt/commit/09b47d9145c244bf959d6a6b426ae9506c625231))
+
 # 0.29.0 (2026-12-24)
 
 ## Features

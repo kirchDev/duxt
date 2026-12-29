@@ -1,5 +1,12 @@
 # Changelog
 
+# 0.30.0 (2026-12-29)
+
+## Bug fixes
+
+- **deps:** update posthog-js, vscode-icons and lint-staged ([cc8346a](https://github.com/kirchdev/duxt/commit/cc8346a4e0b40de787e4ddeb0ff6c2f3b5076183))
+- **deps:** update the npm minor and patch group ([eb747ac](https://github.com/kirchdev/duxt/commit/eb747ac3480b462d88b677a975cc855ae95745da))
+
 # 0.29.0 (2026-12-24)
 
 ## Features
