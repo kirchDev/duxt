@@ -24,11 +24,11 @@
     "@kirchdev/duxt-tfplugindocs": "workspace:*",
     "@kirchdev/duxt-wiki": "workspace:*",
     "agents": "^0.38.1",
-    "nuxt": "^4.6.4"
+    "nuxt": "^4.7.1"
   },
   "devDependencies": {
     "typescript": "^6.0.3",
     "vue-tsc": "^3.4.4",
-    "wrangler": "^4.171.1"
+    "wrangler": "^4.177.0"
   }
 }
