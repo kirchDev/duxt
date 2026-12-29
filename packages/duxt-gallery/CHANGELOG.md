@@ -1,5 +1,11 @@
 # Changelog
 
+# 0.31.0 (2026-12-29)
+
+## Bug fixes
+
+- **landing:** preload only the modules a landing page uses ([39357ba](https://github.com/kirchdev/duxt/commit/39357ba433d530143ab7ffd488b3e4596868bb8f))
+
 # 0.29.0 (2026-12-24)
 
 ## Features
