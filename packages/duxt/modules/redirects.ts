@@ -738,6 +738,7 @@ export interface DuxtNitro {
   options: {
     dev?: boolean;
     preset?: string;
+    static?: boolean;
     scanDirs: string[];
     ignore?: string[];
     apiDir?: string;

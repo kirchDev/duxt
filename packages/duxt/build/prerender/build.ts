@@ -20,7 +20,7 @@ import {
   splitLocalePath
 } from '../../app/utils/locale-path';
 import { sameLanguage, servesChinese } from '../../app/utils/locale-script';
-import { duxtRedirectTables } from '../../modules/redirects';
+import { duxtRedirectTables, resolvedNitro } from '../../modules/redirects';
 import { planningBuild } from '../../modules/search-records';
 import {
   readDuxtBuildConfig,
@@ -360,6 +360,29 @@ function ignored(
 }
 
 const compare = (a: string, b: string) => (a < b ? -1 : Number(a > b));
+
+/**
+ * A static host has no `/api/_nuxt_icon/`, so the browser asks the Iconify API.
+ * The pages still render from the installed collections, because the API may
+ * answer too late. `@nuxt/icon` picks its provider and the bundled collections
+ * in its setup, before Nitro exists, so Nitro resolves the preset here.
+ */
+async function setStaticIconProvider(nuxt: Nuxt) {
+  if (nuxt.options.icon?.provider) return;
+  const { rootDir, compatibilityDate, nitro } = nuxt.options;
+  const { options } = await resolvedNitro(nuxt, {
+    rootDir,
+    compatibilityDate,
+    preset: nitro.preset,
+    static: nitro.static
+  });
+  if (options.static)
+    nuxt.options.icon = {
+      ...nuxt.options.icon,
+      provider: { server: 'server', client: 'iconify' }
+    };
+}
+
 export function setupSplitPrerender(
   nuxt: Nuxt,
   command: DuxtPrerenderCommand,
@@ -385,7 +408,8 @@ export function setupSplitPrerender(
       clientAssets = await captureClient(nuxt, result);
     });
   }
-  nuxt.hook('modules:before', () => {
+  nuxt.hook('modules:before', async () => {
+    await setStaticIconProvider(nuxt);
     parseDatabase = setupPrerenderHighlight(
       nuxt,
       plan
