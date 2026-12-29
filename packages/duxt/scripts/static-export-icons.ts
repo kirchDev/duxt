@@ -1,19 +1,9 @@
 import assert from 'node:assert/strict';
-import {
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync
-} from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { JSDOM } from 'jsdom';
-import {
-  browserPath,
-  hydrated,
-  launchBrowser,
-  missingBrowser
-} from '../../../apps/www/scripts/browser.ts';
+import { hydrated } from '../../../apps/www/scripts/browser.ts';
+import { staticHost, withBrowser } from './reader-language.ts';
 
 /**
  * Does a split export draw the icons its client bundle does not hold?
@@ -66,16 +56,14 @@ export async function checkIcons(check: string, dir: string, origin: string) {
     `${check}: ${PATH} was written with an empty icon.`
   );
 
-  const executable = browserPath();
-  assert.ok(executable, missingBrowser(check));
-  const browser = await launchBrowser(executable);
-  try {
+  const host = staticHost(dir);
+  await withBrowser(async (browser) => {
     const page = await browser.newPage();
     const asked: string[] = [];
     await page.route('**/*', async (route) => {
-      const { origin: host, pathname, search } = new URL(route.request().url());
-      if (host === API) {
-        asked.push(`${API}${pathname}${search}`);
+      const url = new URL(route.request().url());
+      if (url.origin === API) {
+        asked.push(url.href);
         return route.fulfill({
           headers: { 'access-control-allow-origin': '*' },
           json: {
@@ -86,12 +74,9 @@ export async function checkIcons(check: string, dir: string, origin: string) {
           }
         });
       }
-      if (host !== origin) return route.abort();
-      if (pathname.startsWith('/api/_nuxt_icon/')) asked.push(pathname);
-      const file = [pathname, `${pathname}/index.html`]
-        .map((path) => join(dir, path))
-        .find((path) => statSync(path, { throwIfNoEntry: false })?.isFile());
-      await route.fulfill(file ? { path: file } : { status: 404 });
+      if (url.origin !== origin) return route.abort();
+      if (url.pathname.startsWith('/api/_nuxt_icon/')) asked.push(url.pathname);
+      await route.fulfill((await host(url, {})) ?? { status: 404 });
     });
     await page.goto(`${origin}${PATH}`);
     await hydrated(page);
@@ -117,7 +102,5 @@ export async function checkIcons(check: string, dir: string, origin: string) {
       },
       `${check}: the icons of ${PATH} in the browser, and where it asked for them.`
     );
-  } finally {
-    await browser.close();
-  }
+  });
 }
