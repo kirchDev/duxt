@@ -26,6 +26,12 @@ function internal(link: string, origin: string) {
   }
 }
 
+/**
+ * A switch to a version without the page carries the page in its hash
+ * (`versionSwitchLink`). That names no element, on whatever page it lands.
+ */
+const versionSwitch = (link: string) => /^[^#]*#version-from=%2F/.test(link);
+
 const text = (value: unknown): value is string => typeof value === 'string';
 
 /** The broken internal links and fragments in the checker's JSON report. */
@@ -47,6 +53,7 @@ export function brokenLinks(report: unknown, origin: string): LinkFinding[] {
         if (!text(name)) throw malformed;
         if (!brokenLinkRules.includes(name) || !internal(link, origin))
           continue;
+        if (name === 'missing-hash' && versionSwitch(link)) continue;
         const finding = {
           route: page.route,
           link,

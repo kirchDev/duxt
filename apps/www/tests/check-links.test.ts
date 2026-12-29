@@ -11,6 +11,7 @@ import {
   renderWithCache,
   type SitePage
 } from '../../../packages/duxt/tests/fixtures/split-assembly';
+import { versionSwitchLink } from '../../../packages/duxt/app/utils/version-paths';
 import { checkLinks } from '../scripts/check-links';
 
 const origin = 'https://docs.example';
@@ -123,6 +124,33 @@ it.each([
     ]);
   }
 );
+
+it('takes the hash of a version switch for no fragment', async () => {
+  const root = workspace();
+  const lost = '/v1.x/target';
+  const to = versionSwitchLink(lost, '/v1.x', '/', new Set(['/target']));
+  const { report } = await rendered(root, [
+    page(lost, `<a href="${to}">Latest</a>`, 'a'),
+    page('/', '<h1 id="heading">Start</h1>', 'b')
+  ]);
+  // The checker itself reports it, so the exemption is what passes.
+  expect(JSON.stringify(report)).toContain(to);
+  expect(check(root, report, []).failures).toEqual([]);
+});
+
+it('still fails on a version switch that leads to no page', async () => {
+  const root = workspace();
+  const to = versionSwitchLink(
+    '/v1.x/a',
+    '/v1.x',
+    '/v2.x',
+    new Set(['/v2.x/a'])
+  );
+  const { report } = await rendered(root, [
+    page('/v1.x/a', `<a href="${to}">Next</a>`, 'a')
+  ]);
+  expect(check(root, report, []).failures[0]).toContain('(no-error-response)');
+});
 
 it('fails on a broken link and a broken fragment of a page the build reused', async () => {
   const root = workspace();
