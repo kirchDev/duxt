@@ -145,12 +145,22 @@ it.each([
   [
     'shared site check helper',
     ['apps/www/scripts/staged-content-pack.ts'],
-    ['build:app', 'check:extensions', 'check:wikilinks']
+    ['build:app', 'check:extensions', 'check:infobox', 'check:wikilinks']
   ],
   [
     'consumer prerender fixture',
     ['packages/duxt/scripts/consumer-prerender.ts'],
     ['check:consumer']
+  ],
+  [
+    'static export icon check',
+    ['packages/duxt/scripts/static-export-icons.ts'],
+    ['check:static-export']
+  ],
+  [
+    'static export language check',
+    ['packages/duxt/scripts/reader-language.ts'],
+    ['check:static-export']
   ],
   [
     'shared consumer helper',
