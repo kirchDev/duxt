@@ -1,5 +1,11 @@
 # Changelog
 
+# 0.31.0 (2026-12-29)
+
+## Bug fixes
+
+- **deps:** update dependencies and load bundles from Content 3.17.1 ([2ce7df4](https://github.com/kirchdev/duxt/commit/2ce7df46b2489a3f31659805dfc90abd1bb5662e))
+
 # 0.30.0 (2026-12-29)
 
 ## Features

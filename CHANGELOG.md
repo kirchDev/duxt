@@ -1,5 +1,28 @@
 # Changelog
 
+# 0.31.0 (2026-12-29)
+
+## Features
+
+- **versions:** say so when the chosen version lacks the current page ([eb025f6](https://github.com/kirchdev/duxt/commit/eb025f65bbbd4d66eec32bf24cb001972fe6aca2))
+
+## Bug fixes
+
+- **navigation:** focus the title at the top of the same page ([36bc348](https://github.com/kirchdev/duxt/commit/36bc348d773f43a19281629b0a728b2345975d47))
+- **icons:** draw a changed icon from the client bundle at once ([0cfd510](https://github.com/kirchdev/duxt/commit/0cfd5107cfbb477274b6af2d0d18fa4215273e71))
+- **i18n:** hydrate prerendered pages in the language they were served in ([cb75e92](https://github.com/kirchdev/duxt/commit/cb75e9287a51d38c9de787865bfc05128d0e23d0))
+- **deploy:** size the docs assembly heap to the runner ([e781343](https://github.com/kirchdev/duxt/commit/e7813439fb05998617c7c9d2d9af1e69393ce4bf))
+- **prerender:** write no root start page with the prefix strategy ([a9926e1](https://github.com/kirchdev/duxt/commit/a9926e19b2fb5c3d3a23b6769ddd5dd97dca6904))
+- **landing:** preload only the modules a landing page uses ([39357ba](https://github.com/kirchdev/duxt/commit/39357ba433d530143ab7ffd488b3e4596868bb8f))
+- **prerender:** load icons on a static host after a split build ([36ce893](https://github.com/kirchdev/duxt/commit/36ce893d82772f481214ab693a17c5092f3bff2f))
+- **deps:** update dependencies and load bundles from Content 3.17.1 ([2ce7df4](https://github.com/kirchdev/duxt/commit/2ce7df46b2489a3f31659805dfc90abd1bb5662e))
+- **redirects:** free the parsed pages once the rules are written ([b9205af](https://github.com/kirchdev/duxt/commit/b9205af96991aed97132679dccc561bfa576aca7))
+- **navigation:** keep the layout on a jump within the page ([771e79c](https://github.com/kirchdev/duxt/commit/771e79c680121df0da60cf4d74f0744cc9dfccec))
+
+**Before you upgrade to 0.31.0**, check the [upgrade guide](https://github.com/kirchDev/duxt/blob/main/skills/upgrade-duxt/upgrades/0.31.0.md) if you build with `duxt prerender`, a static preset and `i18n.strategy: 'prefix'`. The export no longer has an `index.html` at its root.
+
+**Before you upgrade to 0.31.0**, check the [upgrade guide](https://github.com/kirchDev/duxt/blob/main/skills/upgrade-duxt/upgrades/0.31.0.md) if you build with `duxt prerender` and a static preset, and do not set `icon.provider`. Readers' browsers now ask `https://api.iconify.design` for icons outside the client bundle, and large custom collections can exceed its size limit.
+
 # 0.30.0 (2026-12-29)
 
 ## Features
