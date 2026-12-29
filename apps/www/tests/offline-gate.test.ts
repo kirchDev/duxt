@@ -158,6 +158,11 @@ it.each([
     ['check:static-export']
   ],
   [
+    'static export language check',
+    ['packages/duxt/scripts/reader-language.ts'],
+    ['check:static-export']
+  ],
+  [
     'shared consumer helper',
     ['packages/duxt/scripts/consumer-site.ts'],
     ['check:consumer', 'check:static-export']
