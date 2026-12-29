@@ -675,7 +675,7 @@ it('reuses the signed starter PR after an unrelated main commit', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-}, 20_000);
+});
 
 it('fails before relying on a partial set of checks when main rules are unreadable', () => {
   const dir = mkdtempSync(join(tmpdir(), 'duxt-starter-update-'));
@@ -696,7 +696,7 @@ it('fails before relying on a partial set of checks when main rules are unreadab
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-}, 20_000);
+});
 
 it('opens a signed follow-up on rerun after a partial starter merge', () => {
   const dir = mkdtempSync(join(tmpdir(), 'duxt-starter-update-'));
@@ -747,7 +747,7 @@ it('opens a signed follow-up on rerun after a partial starter merge', () => {
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-}, 20_000);
+});
 
 it('rebuilds the pending starter PR when a manifest is edited during checks', () => {
   const dir = mkdtempSync(join(tmpdir(), 'duxt-starter-update-'));
@@ -785,4 +785,4 @@ it('rebuilds the pending starter PR when a manifest is edited during checks', ()
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-}, 20_000);
+});

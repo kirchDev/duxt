@@ -262,4 +262,4 @@ it('gives every real www source a readable name, never a slash or an identifier'
   expect(names.get('docs_fixture_reference')).toBe('Fixture reference');
   expect(names.get('docs_page_types')).toBe('Page Types');
   expect(names.get('docs_extension_fixture')).toBe('Extension Fixture');
-}, 15_000);
+});

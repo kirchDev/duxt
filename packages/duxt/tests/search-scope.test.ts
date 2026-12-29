@@ -147,7 +147,7 @@ it('includes the real www reference fixtures and release sources from getting-st
   expect(
     active.find((entry) => entry.generated?.type === 'openapi')?.version
   ).toBe('v3.x');
-}, 15_000);
+});
 
 // #198 review: in the edition being read, a per-version artefact follows the
 // version being read, the term shared by both versions finding the old one.
