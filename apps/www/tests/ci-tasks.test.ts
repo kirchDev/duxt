@@ -173,6 +173,7 @@ it('assigns every test, fixture and browser part exactly once', () => {
       'node',
       'no_prefix',
       'split',
+      'split_slash',
       'prefix_except_default',
       'prefix_and_default',
       'unconfigured',
