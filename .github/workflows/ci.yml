@@ -199,11 +199,8 @@ jobs:
   # What needs no built site.
   independent:
     name: CI / ${{ matrix.name }}
-    needs: [plan, supersede-draft]
-    if: >-
-      ${{ !cancelled() && needs.plan.result == 'success'
-      && (needs.supersede-draft.result == 'success' || needs.supersede-draft.result == 'skipped')
-      && needs.plan.outputs.draft-run == '' }}
+    needs: plan
+    if: needs.plan.outputs.draft-run == ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -287,8 +284,24 @@ jobs:
             compare: true
           - name: Workers (split redirects)
             tasks: check:split-redirects
-          - name: Interface locales
+          - name: Interface locales (large)
             tasks: check:locales
+            part: large
+          - name: Interface locales (original)
+            part-of: check:locales
+            part: original
+          - name: Interface locales (english)
+            part-of: check:locales
+            part: english
+          - name: Interface locales (german)
+            part-of: check:locales
+            part: german
+          - name: Interface locales (unprefixed)
+            part-of: check:locales
+            part: unprefixed
+          - name: Interface locales (export)
+            part-of: check:locales
+            part: export
     steps:
       - name: Select this job’s checks
         id: select
@@ -402,11 +415,10 @@ jobs:
            fromJSON(needs.plan.outputs.selected)['check:wikilinks'] ||
            fromJSON(needs.plan.outputs.selected)['check:infobox']) &&
           '["www","demo","pack"]' || '["www","demo"]') }}
-    needs: [plan, supersede-draft]
+    needs: plan
     if: >-
       ${{ !cancelled() && (github.event_name == 'push' ||
-      (needs.plan.result == 'success' && needs.plan.outputs.draft-run == ''
-      && (needs.supersede-draft.result == 'success' || needs.supersede-draft.result == 'skipped'))) }}
+      (needs.plan.result == 'success' && needs.plan.outputs.draft-run == '')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -469,10 +481,10 @@ jobs:
 
       # A dev push seeds a cache its incoming PRs can see. A PR's own cache
       # lives on its merge ref, so a different PR cannot warm it.
-      - name: Cache parsed content for dev builds
+      - name: Restore parsed content for dev builds
         id: content-cache
         if: matrix.app == 'www' && env.DUXT_DOCS_RELEASES == 'few' && steps.content-parse.outputs.fingerprint != ''
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/www/.data/content/contents.sqlite*
           key: ci-content-parse-v1-${{ steps.content-parse.outputs.fingerprint }}${{ github.event_name != 'push' && format('-{0}', github.sha) || '' }}
@@ -499,6 +511,16 @@ jobs:
         run: |
           export NUXT_APP_SECRET="ci-only-$GITHUB_SHA"
           bash scripts/ci-tasks.sh "$tasks"
+
+      # The site jobs wait for the whole job, so what is left of it overlaps.
+      - name: Save parsed content for dev builds
+        id: save-content
+        background: true
+        if: steps.content-cache.outcome == 'success' && steps.content-cache.outputs.cache-matched-key == ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/www/.data/content/contents.sqlite*
+          key: ci-content-parse-v1-${{ steps.content-parse.outputs.fingerprint }}${{ github.event_name != 'push' && format('-{0}', github.sha) || '' }}
 
       # Tar preserves symlinks and file modes. Only the content pack checks
       # need the parse cache, downloaded sources and build notes in `.data`.
@@ -530,7 +552,10 @@ jobs:
             }' > "$RUNNER_TEMP/$artifact.json"
           done
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - name: Upload the site
+        id: site-upload
+        background: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: env.RUN_BUILD == 'true' && github.event_name != 'push'
         with:
           # A failed-jobs rerun shares this run's artifact. A Build rerun replaces it.
@@ -555,15 +580,18 @@ jobs:
           compression-level: 0
           retention-days: 1
 
+      - name: Wait for the site upload
+        wait: site-upload
+
+      - name: Wait for the parsed content
+        wait: save-content
+
   # What drives the built site. Each job has a checkout of its own, which the
   # packing checks need: they edit fixture files and write to `.data`.
   site:
     name: CI / ${{ matrix.name }}
     needs: [plan, build]
-    # !cancelled(): a skipped supersede-draft (every PR into main) must not skip this job.
-    if: >-
-      ${{ !cancelled() && needs.plan.result == 'success' && needs.build.result == 'success'
-      && needs.plan.outputs.draft-run == '' }}
+    if: needs.plan.outputs.draft-run == ''
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -578,12 +606,18 @@ jobs:
             tasks: check:images
           - name: Keyboard
             tasks: check:keyboard
-          - name: Overflow (wide)
+          - name: Overflow (wide, phone)
             tasks: check:overflow
-            part: wide
-          - name: Overflow (centred)
+            part: wide-phone
+          - name: Overflow (wide, desktop)
             part-of: check:overflow
-            part: centred
+            part: wide-desktop
+          - name: Overflow (centred, phone)
+            part-of: check:overflow
+            part: centred-phone
+          - name: Overflow (centred, desktop)
+            part-of: check:overflow
+            part: centred-desktop
           - name: Interactive (navigation)
             tasks: check:interactive
             part: navigation
@@ -596,9 +630,21 @@ jobs:
           - name: Interactive (components)
             part-of: check:interactive
             part: components
-          - name: Interactive (interface)
+          - name: Interactive (landing)
             part-of: check:interactive
-            part: interface
+            part: landing
+          - name: Interactive (consent)
+            part-of: check:interactive
+            part: consent
+          - name: Interactive (create)
+            part-of: check:interactive
+            part: create
+          - name: Interactive (focus)
+            part-of: check:interactive
+            part: focus
+          - name: Interactive (menu)
+            part-of: check:interactive
+            part: menu
           - name: Extensions
             tasks: check:extensions
             content-data: true
@@ -712,10 +758,8 @@ jobs:
 
   starter:
     name: CI / Starter (${{ matrix.path }})
-    needs: [plan, supersede-draft]
-    if: >-
-      ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.draft-run == ''
-      && (needs.supersede-draft.result == 'success' || needs.supersede-draft.result == 'skipped') }}
+    needs: plan
+    if: needs.plan.outputs.draft-run == ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:

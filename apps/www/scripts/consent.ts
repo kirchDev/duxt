@@ -12,11 +12,8 @@ const INSTALLATION = '/getting-started/installation';
 const ANALYTICS = `${INSTALLATION}?fixture-posthog=consent`;
 const SETTINGS = 'Cookie settings';
 
-/**
- * `@kirchdev/duxt-consent` (#257): what asks, what stays off until the answer,
- * and what is gone after a withdrawal.
- */
-export async function checkConsent(browser: Browser, origin: string) {
+/** What every consent check opens, reads and asserts with. */
+function consentTools(browser: Browser, origin: string) {
   const open = async (
     options: Parameters<Browser['newContext']>[0] = {},
     prepare?: (context: BrowserContext) => Promise<unknown>
@@ -123,7 +120,26 @@ export async function checkConsent(browser: Browser, origin: string) {
       'Nothing scrolls sideways'
     );
 
-  // Videos: held back in the HTML already, and no banner for them alone.
+  return {
+    open,
+    until,
+    reload,
+    banner,
+    button,
+    footerSettings,
+    settings,
+    postHogKeys,
+    pageviews,
+    settled,
+    accessible,
+    fits
+  };
+}
+
+/** Videos: held back in the HTML already, and no banner for them alone. */
+export async function checkConsentVideos(browser: Browser, origin: string) {
+  const { open, until, reload, banner, button, settings, accessible, fits } =
+    consentTools(browser, origin);
   const html = await (await fetch(`${origin}${VIDEOS}`)).text();
   assert.doesNotMatch(html, /<iframe[^>]+(?:youtube|vimeo)/);
   assert.match(html, /data-duxt-video-placeholder="youtube"/);
@@ -170,7 +186,7 @@ export async function checkConsent(browser: Browser, origin: string) {
   await frame('youtube').waitFor();
   assert.equal(await held('vimeo').count(), 1, 'Vimeo was not allowed');
 
-  let dialog = await settings(video);
+  const dialog = await settings(video);
   const toggle = (name: string) =>
     dialog.getByRole('switch', { name, exact: true });
   assert.equal(
@@ -204,6 +220,17 @@ export async function checkConsent(browser: Browser, origin: string) {
   await frame('vimeo').waitFor();
   assert.deepEqual(videos.problems, []);
   await videos.context.close();
+  console.log(
+    'Consent, videos: held back without a banner, asked in place and remembered by service.'
+  );
+}
+
+/** A live window asks nothing itself and follows the answer around it. */
+export async function checkConsentPreviews(browser: Browser, origin: string) {
+  const { open, until, banner, button, settings, pageviews } = consentTools(
+    browser,
+    origin
+  );
 
   // Load the same analytics fixture inside the real preview and as a page.
   // Only the latter should register PostHog and ask for consent.
@@ -341,6 +368,17 @@ export async function checkConsent(browser: Browser, origin: string) {
   );
   await neverAskedInPreview(reloaded);
   await showcase.context.close();
+  console.log(
+    'Consent, live windows: no banner inside, and the answer given outside counts.'
+  );
+}
+
+/** The longest words, over the footer they must leave readable. */
+export async function checkConsentGerman(browser: Browser, origin: string) {
+  const { open, until, banner, button, settled } = consentTools(
+    browser,
+    origin
+  );
 
   const german = await open({
     locale: 'de-DE',
@@ -408,6 +446,29 @@ export async function checkConsent(browser: Browser, origin: string) {
     'Auswahl speichern fits on one line'
   );
   await german.context.close();
+  console.log(
+    'Consent, German: the banner leaves the footer readable and its actions fit.'
+  );
+}
+
+/**
+ * `@kirchdev/duxt-consent` (#257): what asks, what stays off until the answer,
+ * and what is gone after a withdrawal.
+ */
+export async function checkConsent(browser: Browser, origin: string) {
+  const {
+    open,
+    until,
+    banner,
+    button,
+    footerSettings,
+    settings,
+    postHogKeys,
+    pageviews,
+    settled,
+    accessible,
+    fits
+  } = consentTools(browser, origin);
 
   // PostHog: the banner asks, and nothing happens before the answer.
   const reader = await open({ viewport: { width: 320, height: 640 } });
@@ -571,7 +632,9 @@ export async function checkConsent(browser: Browser, origin: string) {
   assert.deepEqual(await postHogKeys(page), []);
 
   await button(banner(page), 'Settings').click();
-  dialog = page.getByRole('dialog', { name: SETTINGS });
+  let dialog = page.getByRole('dialog', { name: SETTINGS });
+  const toggle = (name: string) =>
+    dialog.getByRole('switch', { name, exact: true });
   await dialog.waitFor();
   const settingsLayout = async (
     presentation: 'dialog' | 'drawer',
@@ -871,6 +934,17 @@ export async function checkConsent(browser: Browser, origin: string) {
   );
   assert.deepEqual(reader.problems, []);
   await reader.context.close();
+  console.log(
+    'Consent, PostHog: equal answers, nothing before a yes, a withdrawal stops it in every tab and deletes what it stored.'
+  );
+}
+
+/** An answer the browser gives, and one it cannot keep. */
+export async function checkConsentSignals(browser: Browser, origin: string) {
+  const { open, until, banner, button, settings, postHogKeys } = consentTools(
+    browser,
+    origin
+  );
 
   // Global Privacy Control is a no, until the reader says yes by themselves.
   const signal = await open({}, (context) =>
@@ -882,8 +956,8 @@ export async function checkConsent(browser: Browser, origin: string) {
   await quiet.waitForTimeout(2000);
   assert.equal(await banner(quiet).count(), 0, 'The signal answers the banner');
   assert.deepEqual(signal.requests, []);
-  dialog = await settings(quiet);
-  await toggle('PostHog').click();
+  const dialog = await settings(quiet);
+  await dialog.getByRole('switch', { name: 'PostHog', exact: true }).click();
   await button(dialog, 'Save selection').click();
   await until('The footer link still lets them agree', async () =>
     Boolean((await postHogKeys(quiet)).length)
@@ -910,6 +984,6 @@ export async function checkConsent(browser: Browser, origin: string) {
   await blocked.context.close();
 
   console.log(
-    'Consent: equal answers, nothing before a yes, videos ask in place, a withdrawal stops PostHog in every tab and deletes what it stored.'
+    'Consent, signals: Global Privacy Control is a no, and an answer that cannot be stored is none.'
   );
 }

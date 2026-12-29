@@ -648,7 +648,7 @@ const CASES: Case[] = [
 /** Where keyboard focus is after a jump, a page change and Back (#638). */
 export async function checkDemoFocus(browser: Browser, origin: string) {
   const failures: string[] = [];
-  for (const { name, width, run } of CASES) {
+  const journey = async ({ name, width, run }: Case) => {
     const context = await browser.newContext({
       viewport: { width, height: 900 }
     });
@@ -666,7 +666,8 @@ export async function checkDemoFocus(browser: Browser, origin: string) {
     } finally {
       await context.close();
     }
-  }
+  };
+  await Promise.all(CASES.map(journey));
   assert.deepEqual(failures, [], `Focus:\n${failures.join('\n')}`);
   console.log(
     `Demo focus: ${CASES.length} journeys keep focus with the reader, after a jump, a page change and Back.`

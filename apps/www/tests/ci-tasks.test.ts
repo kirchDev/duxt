@@ -181,10 +181,23 @@ it('assigns every test, fixture and browser part exactly once', () => {
       'compare'
     ].map((part) => ['check:static-export', part]),
     ...['first', 'second'].map((part) => ['check:deploy-determinism', part]),
-    ...['wide', 'centred'].map((part) => ['check:overflow', part]),
-    ...['navigation', 'wiki', 'documentation', 'components', 'interface'].map(
-      (part) => ['check:interactive', part]
-    )
+    ...['large', 'original', 'english', 'german', 'unprefixed', 'export'].map(
+      (part) => ['check:locales', part]
+    ),
+    ...['wide-phone', 'wide-desktop', 'centred-phone', 'centred-desktop'].map(
+      (part) => ['check:overflow', part]
+    ),
+    ...[
+      'navigation',
+      'wiki',
+      'documentation',
+      'components',
+      'landing',
+      'consent',
+      'create',
+      'focus',
+      'menu'
+    ].map((part) => ['check:interactive', part])
   ]);
 });
 
@@ -233,7 +246,8 @@ it('cancels only draft verification for the same merge revision before fresh che
   expect(key(push)).toBe('ci-refs/heads/dev');
   expect(concurrency['cancel-in-progress']).toBe(true);
 
-  const cancel = jobs['supersede-draft'];
+  const cancelName = 'supersede-draft';
+  const cancel = jobs[cancelName];
   expect(cancel.needs).toBe('plan');
   expect(cancel.if).toContain("needs.plan.outputs.draft-run == ''");
   expect(cancel.if).toContain('!github.event.pull_request.draft');
@@ -241,10 +255,10 @@ it('cancels only draft verification for the same merge revision before fresh che
     group: 'ci-${{ github.event.pull_request.number }}-draft-${{ github.sha }}',
     'cancel-in-progress': true
   });
-  for (const job of [jobs.independent, jobs.build, jobs.starter]) {
-    expect(job.needs).toContain('supersede-draft');
-    expect(job.if).toContain("needs.supersede-draft.result == 'success'");
-  }
+  // The gate alone waits for the cancellation.
+  for (const [name, job] of Object.entries(jobs) as [string, Job][])
+    if (name !== 'gate')
+      expect([job.needs].flat(), name).not.toContain(cancelName);
 });
 
 it('rejects starter smoke paths that can resolve to the home page', () => {

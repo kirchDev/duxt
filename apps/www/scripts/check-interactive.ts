@@ -8,7 +8,13 @@ import { chromium, type Browser, type Page } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
 import { startBuiltServer } from './built-server.ts';
 import { checkAttributionTop } from './attribution-top.ts';
-import { checkConsent } from './consent.ts';
+import {
+  checkConsent,
+  checkConsentGerman,
+  checkConsentPreviews,
+  checkConsentSignals,
+  checkConsentVideos
+} from './consent.ts';
 import { limitContexts } from './context-limit.ts';
 import { checkComparisonLayout } from './comparison-layout.ts';
 import { checkCopyPage } from './copy-page.ts';
@@ -121,14 +127,22 @@ try {
   await Promise.all([server.ready(), docsServer?.ready(), demoServer.ready()]);
   const activeBrowser = browser;
   const groups = new Map([
-    ['navigation', () => navigation(activeBrowser)],
-    ['wiki', () => wikiNavigation(activeBrowser)],
-    ['documentation', () => documentation(activeBrowser, docsOrigin)],
-    ['components', () => components(activeBrowser, apiOrigin)],
     [
-      'interface',
-      () => interfaceChecks(limitContexts(activeBrowser, INTERFACE_CONTEXTS))
-    ]
+      'navigation',
+      () =>
+        timed({
+          navigation: () => navigation(activeBrowser),
+          sidebarHead: () => sidebarHead(activeBrowser),
+          sidebarModes: () => sidebarModes(activeBrowser)
+        })
+    ],
+    ['wiki', () => wikiNavigation(activeBrowser)],
+    [
+      'documentation',
+      () => timed(documentationChecks(activeBrowser, docsOrigin))
+    ],
+    ['components', () => components(activeBrowser, apiOrigin)],
+    ...interfaceParts(limitContexts(activeBrowser, INTERFACE_CONTEXTS))
   ]);
   const part = process.env.CI_CHECK_PART;
   if (part) {
@@ -154,28 +168,63 @@ try {
   }
 }
 
-async function interfaceChecks(browser: Browser) {
-  await Promise.all([
-    checkDemoPayloads(),
-    checkDemoNotice(browser),
-    checkPinnedNotice(browser, demoOrigin),
-    checkPostHog(browser, origin),
-    checkConsent(browser, origin),
-    checkAttributionTop(browser, origin),
-    checkShortcutOverlay(browser, origin),
-    checkCreatePage(browser, origin),
-    checkComparisonLayout(browser, origin),
-    checkDemoFocus(browser, demoOrigin),
-    checkDemoHeader(browser, demoOrigin),
-    checkDemoMegaImages(browser, demoOrigin),
-    checkDemoMenu(browser, demoOrigin),
-    checkDemoTheme(browser, demoOrigin),
-    checkDemoTree(browser, demoOrigin),
-    checkLanding(browser),
-    checkDemoLanding(browser),
-    checkLandingTabGroup(browser),
-    checkLandingShowcase(browser)
-  ]);
+type Checks = Record<string, () => Promise<unknown>>;
+
+/**
+ * The interface checks, one job in CI for each part. A new one goes into the
+ * part whose reported times add up to the least.
+ */
+function interfaceParts(browser: Browser) {
+  const parts: Record<string, Checks> = {
+    landing: {
+      checkConsent: () => checkConsent(browser, origin),
+      checkLanding: () => checkLanding(browser),
+      checkDemoLanding: () => checkDemoLanding(browser),
+      checkLandingTabGroup: () => checkLandingTabGroup(browser),
+      checkLandingShowcase: () => checkLandingShowcase(browser),
+      checkComparisonLayout: () => checkComparisonLayout(browser, origin)
+    },
+    consent: {
+      checkConsentVideos: () => checkConsentVideos(browser, origin),
+      checkConsentPreviews: () => checkConsentPreviews(browser, origin),
+      checkConsentGerman: () => checkConsentGerman(browser, origin),
+      checkConsentSignals: () => checkConsentSignals(browser, origin),
+      checkPostHog: () => checkPostHog(browser, origin),
+      checkAttributionTop: () => checkAttributionTop(browser, origin),
+      checkShortcutOverlay: () => checkShortcutOverlay(browser, origin)
+    },
+    create: {
+      checkCreatePage: () => checkCreatePage(browser, origin),
+      checkDemoTheme: () => checkDemoTheme(browser, demoOrigin),
+      checkDemoTree: () => checkDemoTree(browser, demoOrigin)
+    },
+    focus: {
+      checkDemoFocus: () => checkDemoFocus(browser, demoOrigin),
+      checkDemoPayloads: () => checkDemoPayloads(),
+      checkDemoNotice: () => checkDemoNotice(browser),
+      checkPinnedNotice: () => checkPinnedNotice(browser, demoOrigin)
+    },
+    menu: {
+      checkDemoHeader: () => checkDemoHeader(browser, demoOrigin),
+      checkDemoMegaImages: () => checkDemoMegaImages(browser, demoOrigin),
+      checkDemoMenu: () => checkDemoMenu(browser, demoOrigin)
+    }
+  };
+  return Object.entries(parts).map(
+    ([part, checks]) => [part, () => timed(checks)] as const
+  );
+}
+
+/** Runs the checks side by side and reports how long each one took. */
+async function timed(checks: Checks) {
+  await Promise.all(
+    Object.entries(checks).map(async ([name, check]) => {
+      const start = performance.now();
+      await check();
+      const seconds = (performance.now() - start) / 1000;
+      console.log(`${name}: ${seconds.toFixed(1)} s`);
+    })
+  );
 }
 
 async function checkLandingShowcase(browser: Browser) {
@@ -1211,7 +1260,13 @@ async function navigation(browser: Browser) {
   assert.deepEqual(await feed.json(), {
     fixture: 'live handler under a retired changelog prefix'
   });
+}
 
+async function sidebarHead(browser: Browser) {
+  const page = await browser.newPage({
+    locale: 'en-GB',
+    viewport: { width: 1280, height: 800 }
+  });
   await page.goto(`${origin}/getting-started/installation`);
   await hydrated(page);
   await page.locator('[data-duxt-sidebar-head] button:has(kbd)').waitFor();
@@ -1556,7 +1611,18 @@ async function navigation(browser: Browser) {
     .filter({ hasText: 'Das ist die duxt-Demo mit erfundenen Inhalten.' })
     .getByRole('link', { name: 'duxt.app besuchen' })
     .waitFor();
+  console.log(
+    'Sidebar head: search beside the tree, groups opening on arrival by link, back button, deep link and in-group navigation passed.'
+  );
+}
 
+async function sidebarModes(browser: Browser) {
+  const page = await browser.newPage({
+    locale: 'en-GB',
+    viewport: { width: 1280, height: 800 }
+  });
+  const group = (to: string) =>
+    page.locator(`[data-duxt-sidebar-group="${to}"]`);
   // The other two shapes, in requests of their own: duxt.app itself uses
   // groups, and the fixture layer renders a request in another mode.
   await page.goto(
@@ -1732,7 +1798,7 @@ async function navigation(browser: Browser) {
     });
   assert.ok(fits, 'a long section label is shown whole, inside the head');
   console.log(
-    'Sidebar head: search beside the tree, groups opening on arrival by link, back button, deep link and in-group navigation, the section picker, groups and folders that cannot fold, moving between folders, a single-page section in both modes and a long label passed.'
+    'Sidebar modes: the section picker, groups and folders that cannot fold, moving between folders, a single-page section in both modes and a long label passed.'
   );
 }
 
@@ -2634,37 +2700,55 @@ async function checkAttributionLinks(origin: string) {
   }
 }
 
-async function documentation(browser: Browser, origin: string) {
-  const page = await browser.newPage({
-    viewport: { width: 1280, height: 800 }
-  });
-  try {
-    const route = '/checkout/writing/components';
-    const response = await fetch(origin + route, {
-      signal: AbortSignal.timeout(30_000)
+/** The documentation checks, each with a page of its own. */
+function documentationChecks(browser: Browser, origin: string): Checks {
+  const within = async (check: (page: Page) => Promise<void>) => {
+    const page = await browser.newPage({
+      viewport: { width: 1280, height: 800 }
     });
-    assert.ok(response.ok, `${route} returned HTTP ${response.status}`);
-    const document = JSDOM.fragment(await response.text());
-    for (const theme of ['light', 'dark']) {
-      const svg = document.querySelector(
-        `article [data-mermaid-built] [data-mermaid-theme="${theme}"] svg`
-      );
-      assert.ok(
-        svg?.textContent?.includes('resolveSources'),
-        `SSR Mermaid SVG missing on ${route} in ${theme} mode`
-      );
+    try {
+      await check(page);
+    } finally {
+      await page.close();
     }
-    await checkAttributionLinks(origin);
-    await checkArchivedDemoLinks(page, origin);
-    await checkSectionRedirects(page, origin);
-    await checkDocsStructure(page, origin);
-    await checkReleasePages(page, origin, demoOrigin);
-    await checkSinceBadges(page, demoOrigin);
-    await checkCopyPage(page, demoOrigin);
-    await page.setViewportSize({ width: 2048, height: 900 });
-    await checkDocsPageInfo(page, demoOrigin);
-  } finally {
-    await page.close();
+  };
+  return {
+    checkBuiltMermaid: () => checkBuiltMermaid(origin),
+    checkAttributionLinks: () => checkAttributionLinks(origin),
+    checkLinksAndRedirects: () =>
+      within(async (page) => {
+        await checkArchivedDemoLinks(page, origin);
+        await checkSectionRedirects(page, origin);
+      }),
+    checkDocsStructure: () =>
+      within((page) => checkDocsStructure(page, origin)),
+    checkReleasePages: () =>
+      within((page) => checkReleasePages(page, origin, demoOrigin)),
+    checkDemoPages: () =>
+      within(async (page) => {
+        await checkSinceBadges(page, demoOrigin);
+        await checkCopyPage(page, demoOrigin);
+        await page.setViewportSize({ width: 2048, height: 900 });
+        await checkDocsPageInfo(page, demoOrigin);
+      })
+  };
+}
+
+async function checkBuiltMermaid(origin: string) {
+  const route = '/checkout/writing/components';
+  const response = await fetch(origin + route, {
+    signal: AbortSignal.timeout(30_000)
+  });
+  assert.ok(response.ok, `${route} returned HTTP ${response.status}`);
+  const document = JSDOM.fragment(await response.text());
+  for (const theme of ['light', 'dark']) {
+    const svg = document.querySelector(
+      `article [data-mermaid-built] [data-mermaid-theme="${theme}"] svg`
+    );
+    assert.ok(
+      svg?.textContent?.includes('resolveSources'),
+      `SSR Mermaid SVG missing on ${route} in ${theme} mode`
+    );
   }
 }
 
