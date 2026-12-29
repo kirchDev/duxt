@@ -199,6 +199,7 @@ it('assigns every test, fixture and browser part exactly once', () => {
       'create',
       'sidebar',
       'focus',
+      'header',
       'menu'
     ].map((part) => ['check:interactive', part])
   ]);

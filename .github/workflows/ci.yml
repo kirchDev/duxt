@@ -789,6 +789,10 @@ jobs:
             part-of: check:interactive
             part: focus
             demo-only: true
+          - name: Interactive (header)
+            part-of: check:interactive
+            part: header
+            demo-only: true
           - name: Interactive (menu)
             part-of: check:interactive
             part: menu

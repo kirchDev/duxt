@@ -39,7 +39,7 @@ import { checkMermaidViewer, checkMermaidWidths } from './mermaid-widths.ts';
 const executablePath = browserPath();
 if (!executablePath) throw new Error(missingBrowser('check:interactive'));
 // The parts that read the demo alone. Their CI jobs wait for no other build.
-const DEMO_PARTS = ['sidebar', 'focus', 'menu'];
+const DEMO_PARTS = ['sidebar', 'focus', 'header', 'menu'];
 const part = process.env.CI_CHECK_PART;
 const origin = 'http://127.0.0.1:3137';
 const server = DEMO_PARTS.includes(part ?? '')
@@ -231,9 +231,11 @@ function interfaceParts(browser: Browser) {
       checkDemoTheme: () => checkDemoTheme(browser, demoOrigin),
       checkDemoTree: () => checkDemoTree(browser, demoOrigin)
     },
-    menu: {
+    header: {
       checkDemoHeader: () => checkDemoHeader(browser, demoOrigin),
-      checkDemoMegaImages: () => checkDemoMegaImages(browser, demoOrigin),
+      checkDemoMegaImages: () => checkDemoMegaImages(browser, demoOrigin)
+    },
+    menu: {
       checkDemoMenu: () => checkDemoMenu(browser, demoOrigin)
     }
   };
