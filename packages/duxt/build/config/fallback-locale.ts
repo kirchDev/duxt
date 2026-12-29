@@ -65,13 +65,21 @@ function mergeFallbacks(
  * page showed English. The files are therefore run once here.
  *
  * ON A SITE THAT SERVES CHINESE ALONE, the one case where a guess is worse than
- * a build that stops. Any other site gets nothing and keeps what it had.
+ * a build that stops. Any other site gets nothing and keeps what it had. The
+ * warning about unread translations asks `runFallbackLocale` there itself.
  */
 export async function readFallbackLocale(
   nuxt: Nuxt
 ): Promise<DuxtFallbackLocale | undefined> {
   if (!servesChinese(servedLocaleCodes(nuxt))) return undefined;
 
+  return runFallbackLocale(nuxt);
+}
+
+/** The same value on any site. Throws where a file that sets it cannot run. */
+export async function runFallbackLocale(
+  nuxt: Nuxt
+): Promise<DuxtFallbackLocale> {
   const helpers = {
     defineI18nConfig: (config: unknown) => config,
     useRuntimeConfig: () => nuxt.options.runtimeConfig
