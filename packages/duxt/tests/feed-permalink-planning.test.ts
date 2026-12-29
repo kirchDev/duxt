@@ -104,6 +104,7 @@ async function localized({
         }
       },
       runtimeConfig: {},
+      nitro: {},
       i18n
     },
     apps: {},
