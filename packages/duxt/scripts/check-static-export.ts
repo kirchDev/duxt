@@ -28,6 +28,11 @@ import {
   staticHost,
   withBrowser
 } from './reader-language.ts';
+import {
+  checkIcons,
+  removeIconPage,
+  writeIconPage
+} from './static-export-icons.ts';
 
 /**
  * Does a static export hold what a server answers?
@@ -51,7 +56,8 @@ import {
  * With `no_prefix` the feed links pages that no route list names, so the split
  * prerender has to write the same public files as the ordinary export, with
  * and without a trailing slash. With `prefix` neither of them writes a start
- * page at the root, where `404.html` picks the reader's language.
+ * page at the root, where `404.html` picks the reader's language. The split
+ * export also has to draw its icons without a server (`static-export-icons.ts`).
  *
  * And an export without a public URL fails naming the setting, unless the site
  * turned `nitro.prerender.failOnError` off: then the build is the site's call.
@@ -666,7 +672,13 @@ useHead({ meta: [{ key: 'custom-generator', name: 'generator', content: 'Consume
   ] as const) {
     if (part && part !== name) continue;
     const setting = `with \`${strategy}\`, ${trailingSlash ? 'with' : 'without'} trailing slashes`;
-    config(", nitro: { preset: 'static' }", strategy, layers, trailingSlash);
+    const icons = name === 'split' ? writeIconPage(site) : '';
+    config(
+      `, nitro: { preset: 'static' }${icons}`,
+      strategy,
+      layers,
+      trailingSlash
+    );
     // A link in the other spelling than the one the site sets.
     const rawLink = join(site, 'app/pages/raw-link.vue');
     if (name === 'split')
@@ -746,6 +758,8 @@ useHead({ meta: [{ key: 'custom-generator', name: 'generator', content: 'Consume
       `${CHECK}: the split prerender writes other public files than \`nuxt generate\` ${setting}.`
     );
     checkSpelling('the split prerender');
+    if (icons) await checkIcons(CHECK, join(output, 'public'), ORIGIN);
+    removeIconPage(site);
     rmSync(rawLink, { force: true });
     console.log(
       `${CHECK}: the split prerender writes the ${ordinary.length} public files of the ordinary export ${setting}.`

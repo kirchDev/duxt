@@ -251,7 +251,7 @@ const consumerChecks = {
   'check:static-export': [
     ...consumerPack,
     /^packages\/duxt-wiki\/(?!tests\/|vitest\.config\.ts$)/,
-    /^packages\/duxt\/scripts\/(?:check-static-export\.ts$|static-export-fixture\/)/
+    /^packages\/duxt\/scripts\/(?:(?:check-static-export|static-export-icons|reader-language)\.ts$|static-export-fixture\/)/
   ]
 };
 
