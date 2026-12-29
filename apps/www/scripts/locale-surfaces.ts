@@ -283,6 +283,10 @@ export const ELSEWHERE: Record<string, { files: string[]; check: string }> = {
     ],
     check: 'packages/duxt/tests/markdown-paths.test.ts'
   },
+  'warning about translations nobody reads': {
+    files: ['duxt/build/config/stranded-locales.ts'],
+    check: 'packages/duxt/tests/stranded-locales.test.ts'
+  },
   wiki: {
     files: [
       'duxt-wiki/app/components/content/Query.vue',
