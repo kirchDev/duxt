@@ -1,5 +1,25 @@
 # Changelog
 
+# 0.30.0 (2026-12-29)
+
+## Features
+
+- keep the outline column on pages without an outline ([09b47d9](https://github.com/kirchdev/duxt/commit/09b47d9145c244bf959d6a6b426ae9506c625231))
+
+## Bug fixes
+
+- **deps:** update the npm minor and patch group ([eb747ac](https://github.com/kirchdev/duxt/commit/eb747ac3480b462d88b677a975cc855ae95745da))
+- **navigation:** close the phone menu when the page changes layout ([4c01679](https://github.com/kirchdev/duxt/commit/4c016796418958ca1176208f574212bbd2d6db17))
+- **prerender:** plan the feed permalinks of translated articles ([ef1368b](https://github.com/kirchdev/duxt/commit/ef1368bf7adb0cdb0d6e3b344cad04823afc8743))
+- **navigation:** highlight the menus of a generated section in every version ([992b89c](https://github.com/kirchdev/duxt/commit/992b89cab4a02e973acd65524c6a290f055ff01f))
+- **navigation:** list no pages in the phone menu of a page without a tree ([3f344f6](https://github.com/kirchdev/duxt/commit/3f344f6ed7393c3b92ffd43561a2f2f8c2bd6e11))
+- **landing:** print the site address in a prerendered preview window ([1289cd6](https://github.com/kirchdev/duxt/commit/1289cd67b11c9172767afde615883bb39c72ee92))
+- **seo:** order sitemap alternates the same in every build ([8fef3dc](https://github.com/kirchdev/duxt/commit/8fef3dc125d1932cc99021be04f2ead733ccf7b5))
+- **navigation:** move focus to where a navigation leads ([5befa6a](https://github.com/kirchdev/duxt/commit/5befa6a653c8d76c384a413dbb865b7618d22df0))
+- **sources:** warn only about translations no served locale reads ([40ad09d](https://github.com/kirchdev/duxt/commit/40ad09d9acc22506115e10aa717cdeaaa7e23600))
+- **i18n:** switch the language in place where addresses are shared ([016fc0b](https://github.com/kirchdev/duxt/commit/016fc0badec2e7c37e88e41352f5297a4603a902))
+- **prerender:** render each page once when links end in a slash ([c610f1e](https://github.com/kirchdev/duxt/commit/c610f1e44eee94b32779ef35283e9a315cd3d87d))
+
 # 0.29.0 (2026-12-24)
 
 ## Breaking changes

@@ -1,5 +1,13 @@
 # Changelog
 
+# 0.30.0 (2026-12-29)
+
+## Bug fixes
+
+- **search:** require duxt 0.29.0 or newer as a peer ([57127ec](https://github.com/kirchdev/duxt/commit/57127ec9fb5fe0c9435335101d60fb89c13f6514))
+
+**Before you upgrade to 0.30.0**, check the [upgrade guide](https://github.com/kirchDev/duxt/blob/main/skills/upgrade-duxt/upgrades/0.30.0.md). This package now requires `@kirchdev/duxt` 0.29.0 or newer.
+
 # 0.29.0 (2026-12-24)
 
 ## Features
