@@ -905,6 +905,7 @@ async function wikiNavigation(browser: Browser) {
       const history = page.locator('main nav a[href="#history"]');
       await history.focus();
       await page.keyboard.press('Enter');
+      await page.waitForURL((url) => url.hash === '#history');
       assert.equal(new URL(page.url()).hash, '#history');
       await page.setViewportSize({ width: 412, height: 900 });
       await page.locator('[data-duxt-outline-trigger]').click();
@@ -935,11 +936,13 @@ async function wikiNavigation(browser: Browser) {
       const arrival = page.locator('main nav a[href="#arrival"]');
       await arrival.focus();
       await page.keyboard.press('Enter');
+      await page.waitForURL((url) => url.hash === '#arrival');
       assert.equal(new URL(page.url()).hash, '#arrival');
     } else {
       await page
         .locator('[data-wiki-category] a[href="/wiki/crown-light"]')
         .click();
+      await page.waitForURL((url) => url.pathname === '/wiki/crown-light');
       await hydrated(page);
       await page.locator('[data-infobox]').waitFor();
       assert.equal(new URL(page.url()).pathname, '/wiki/crown-light');
