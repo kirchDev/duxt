@@ -23,6 +23,7 @@ import { checkDemoTree } from './demo-tree.ts';
 import { checkDocsPageInfo } from './docs-page-info.ts';
 import { checkDocsStructure } from './docs-structure.ts';
 import { checkHeaderVersion } from './header-version.ts';
+import { checkIconBundle } from './icon-bundle.ts';
 import { checkReleasePages } from './release-pages.ts';
 import { checkSinceBadges } from './since-badges.ts';
 import { checkPinnedNotice } from './pinned-notice.ts';
@@ -171,6 +172,7 @@ async function interfaceChecks(browser: Browser) {
     checkDemoMenu(browser, demoOrigin),
     checkDemoTheme(browser, demoOrigin),
     checkDemoTree(browser, demoOrigin),
+    checkIconBundle(browser, origin),
     checkLanding(browser),
     checkDemoLanding(browser),
     checkLandingTabGroup(browser),
