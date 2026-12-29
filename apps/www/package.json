@@ -7,7 +7,7 @@
   "type": "module",
   "scripts": {
     "dev": "nuxt dev",
-    "build": "DUXT_DOCS_CHECKOUT=1 NODE_OPTIONS=\"${NODE_OPTIONS:-} --max-old-space-size=8192\" NUXT_PUBLIC_I18N_BASE_URL=https://duxt.app NUXT_SITE_URL=https://duxt.app nuxt build",
+    "build": "DUXT_DOCS_CHECKOUT=1 NODE_OPTIONS=\"${NODE_OPTIONS:-} --max-old-space-size-percentage=70\" NUXT_PUBLIC_I18N_BASE_URL=https://duxt.app NUXT_SITE_URL=https://duxt.app nuxt build",
     "build:cf": "pnpm run build:cf:nitro && pnpm run check:routes && pnpm run check:seo:static",
     "build:cf:nitro": "env -u DUXT_DEPLOY_DETERMINISM_DIR NITRO_PRESET=cloudflare-module NODE_OPTIONS=\"${NODE_OPTIONS:-} --max-old-space-size=8192\" NUXT_PUBLIC_I18N_BASE_URL=https://duxt.app NUXT_SITE_URL=https://duxt.app nuxt build",
     "check:a11y": "node scripts/check-a11y.ts",

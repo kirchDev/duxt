@@ -19,7 +19,7 @@ import {
   checkInfoboxFixtures,
   checkInfoboxLayout
 } from './infobox-fixture.ts';
-import { stageContentPack } from './staged-content-pack.ts';
+import { packNodeOptions, stageContentPack } from './staged-content-pack.ts';
 
 const site = fileURLToPath(new URL('..', import.meta.url));
 const core = fileURLToPath(new URL('../../../packages/duxt', import.meta.url));
@@ -107,6 +107,7 @@ async function main() {
     const { stdout } = await execute(
       process.execPath,
       [
+        ...packNodeOptions,
         join(core, 'bin/duxt.mjs'),
         'content',
         'pack',

@@ -6,6 +6,10 @@ import { ensureFullHistory } from './full-history.ts';
 
 const execFileAsync = promisify(execFile);
 
+/** Node flags for `duxt content pack`. A promotion into `main` packs every
+ * edition, and that exceeds Node's default heap of 4 GiB. */
+export const packNodeOptions = ['--max-old-space-size=8192'];
+
 export function startContentPack(
   site: string,
   directory: string,
@@ -17,6 +21,7 @@ export function startContentPack(
   const result = execFileAsync(
     process.execPath,
     [
+      ...packNodeOptions,
       join(site, '../../packages/duxt/bin/duxt.mjs'),
       'content',
       'pack',
