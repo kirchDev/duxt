@@ -262,6 +262,9 @@ jobs:
           - name: Static export (split_slash)
             part-of: check:static-export
             part: split_slash
+          - name: Static export (split_prefix)
+            part-of: check:static-export
+            part: split_prefix
           - name: Static export (prefix_except_default)
             part-of: check:static-export
             part: prefix_except_default

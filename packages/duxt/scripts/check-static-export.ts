@@ -44,7 +44,8 @@ import { stageConsumerSite } from './consumer-site.ts';
  *
  * With `no_prefix` the feed links pages that no route list names, so the split
  * prerender has to write the same public files as the ordinary export, with
- * and without a trailing slash.
+ * and without a trailing slash. With `prefix` neither of them writes a start
+ * page at the root, where `404.html` picks the reader's language.
  *
  * And an export without a public URL fails naming the setting, unless the site
  * turned `nitro.prerender.failOnError` off: then the build is the site's call.
@@ -442,6 +443,7 @@ try {
         'no_prefix',
         'split',
         'split_slash',
+        'split_prefix',
         'prefix_except_default',
         'prefix_and_default',
         'unconfigured',
@@ -644,16 +646,17 @@ useHead({ meta: [{ key: 'custom-generator', name: 'generator', content: 'Consume
   }
   cpSync(join(site, 'app/fixture-config.ts'), join(site, 'app/app.config.ts'));
 
-  for (const [name, trailingSlash, parts] of [
-    ['split', false, 1],
-    ['split_slash', true, 2]
+  for (const [name, strategy, trailingSlash, parts] of [
+    ['split', 'no_prefix', false, 1],
+    ['split_slash', 'no_prefix', true, 2],
+    ['split_prefix', 'prefix', false, 2]
   ] as const) {
     if (part && part !== name) continue;
-    const setting = `${trailingSlash ? 'with' : 'without'} trailing slashes`;
-    config(", nitro: { preset: 'static' }", 'no_prefix', layers, trailingSlash);
+    const setting = `with \`${strategy}\`, ${trailingSlash ? 'with' : 'without'} trailing slashes`;
+    config(", nitro: { preset: 'static' }", strategy, layers, trailingSlash);
     // A link in the other spelling than the one the site sets.
     const rawLink = join(site, 'app/pages/raw-link.vue');
-    if (!trailingSlash)
+    if (name === 'split')
       writeFileSync(
         rawLink,
         `<template><div><h1>Raw link</h1><a href="/guide/install/">Install</a></div></template>\n`
@@ -678,12 +681,23 @@ useHead({ meta: [{ key: 'custom-generator', name: 'generator', content: 'Consume
       `${CHECK}: \`nuxt generate\` failed ${setting} (exit ${generated.status}).\n${generated.outputTail}`
     );
     const ordinary = pages();
-    for (const path of Object.keys(GERMAN_FEED))
+    const feed = strategy === 'prefix' ? PREFIXED_FEED : GERMAN_FEED;
+    for (const path of Object.keys(feed))
       for (const file of [`${path}/index.html`, `${path}.md`])
         assert.ok(
           ordinary.includes(file),
           `${CHECK}: the ordinary export has no ${file}`
         );
+    if (strategy === 'prefix') {
+      assert.ok(
+        ordinary.includes('/en-GB/index.html'),
+        `${CHECK}: the ordinary export has no /en-GB/index.html`
+      );
+      assert.ok(
+        !ordinary.includes('/index.html'),
+        `${CHECK}: the ordinary export has a start page at the root ${setting}.`
+      );
+    }
     checkSpelling('`nuxt generate`');
     rmSync(output, { recursive: true });
 
@@ -1006,6 +1020,7 @@ export default { duxt: { ...fixture.duxt, sources: [
         'no_prefix',
         'split',
         'split_slash',
+        'split_prefix',
         'prefix_except_default',
         'prefix_and_default',
         'unconfigured',
