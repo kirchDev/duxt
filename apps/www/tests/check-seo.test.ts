@@ -115,7 +115,7 @@ async function runCheck(mode: string) {
       if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
     }
   }
-  const watchdog = setTimeout(stopCheck, 8000);
+  const watchdog = setTimeout(stopCheck, 20000);
   try {
     const code = await new Promise<number | null>((done, reject) => {
       child.on('error', reject);
@@ -150,7 +150,7 @@ test('reports the HTTP failure received by the real SEO check instead of missing
   expect(result.output).toContain('text/html');
   expect(result.output).toContain('/getting-started/installation');
   expect(result.output).not.toContain('0 og:locale:alternate');
-}, 10000);
+});
 
 test('fails explicitly when its own child cannot bind the occupied port', async () => {
   const result = await runCheck('occupied');
@@ -158,7 +158,7 @@ test('fails explicitly when its own child cannot bind the occupied port', async 
   expect(result.output).toContain('EADDRINUSE');
   expect(result.output).toContain('server exited');
   expect(result.foreignAlive).toBe(true);
-}, 10000);
+});
 
 test.each(['stall', 'body-stall'])(
   'bounds response acquisition and body reading: %s',
@@ -167,21 +167,20 @@ test.each(['stall', 'body-stall'])(
     expect(result.code).toBe(1);
     expect(result.output).toContain('timed out');
     expect(result.output).toContain('/getting-started/installation');
-  },
-  10000
+  }
 );
 
 test('accepts valid HTML including the intentional 404 and six alternates', async () => {
   const result = await runCheck('valid');
   expect(result.code).toBe(0);
   expect(result.output).toContain('SEO check passed over 4 pages');
-}, 10000);
+});
 
 test('rejects a share image URL that responds with a 404', async () => {
   const result = await runCheck('missing-share-image');
   expect(result.code).toBe(1);
   expect(result.output).toContain('share image returned 404');
-}, 10000);
+});
 
 test('still rejects a valid page missing a locale alternate', async () => {
   const result = await runCheck('missing-alternate');
@@ -190,14 +189,14 @@ test('still rejects a valid page missing a locale alternate', async () => {
     '5 og:locale:alternate tags for 6 other locales'
   );
   expect(result.output).not.toContain('invalid HTML response');
-}, 10000);
+});
 
 test('rejects a documentation page missing its Markdown discovery links', async () => {
   const result = await runCheck('missing-machine-links');
   expect(result.code).toBe(1);
   expect(result.output).toContain('Markdown alternate');
   expect(result.output).toContain('llms.txt describedby');
-}, 10000);
+});
 
 test.each([
   ['redirect', 'HTTP 302'],
@@ -206,12 +205,8 @@ test.each([
   ['startup-exit', 'server exited prematurely (code 17'],
   ['premature-exit', 'server exited prematurely (code 18'],
   ['startup-stall', 'server startup timed out']
-])(
-  'diagnoses %s explicitly',
-  async (mode, diagnostic) => {
-    const result = await runCheck(mode!);
-    expect(result.code).toBe(1);
-    expect(result.output).toContain(diagnostic);
-  },
-  10000
-);
+])('diagnoses %s explicitly', async (mode, diagnostic) => {
+  const result = await runCheck(mode!);
+  expect(result.code).toBe(1);
+  expect(result.output).toContain(diagnostic);
+});

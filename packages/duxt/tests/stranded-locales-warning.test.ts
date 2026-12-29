@@ -88,7 +88,7 @@ describe('the warning about translations nobody can read', () => {
 
     expect(line).toMatch(/\bfr\b/);
     expect(line).not.toContain('zh-Hant');
-  }, 20_000);
+  });
 
   it('counts a fallback on a site without Chinese, for the warning alone', () => {
     const output = prepare({
@@ -99,7 +99,7 @@ describe('the warning about translations nobody can read', () => {
 
     expect(warning(output)).toBeUndefined();
     expect(output).toContain('runtime {}');
-  }, 20_000);
+  });
 
   it('says so where the fallback cannot be read, and builds on', () => {
     const line = warning(
@@ -112,7 +112,7 @@ describe('the warning about translations nobody can read', () => {
 
     expect(line).toMatch(/\bfr\b/);
     expect(line).toContain('fallbackLocale was not considered');
-  }, 20_000);
+  });
 
   it('runs no i18n config where every translation is read', () => {
     const output = prepare({
@@ -123,5 +123,5 @@ describe('the warning about translations nobody can read', () => {
 
     expect(warning(output)).toBeUndefined();
     expect(output).not.toContain('config was run');
-  }, 20_000);
+  });
 });

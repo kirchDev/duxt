@@ -591,7 +591,7 @@ it('refreshes real Content, media, redirects, MCP and caches without restarting'
         }
       }
     );
-    await within('reader worker ready', once(reader, 'message'), 10000);
+    await within('reader worker ready', once(reader, 'message'), 30000);
     try {
       const secondPayload = await parseBundle('BundleTwo');
       const admin = fetch(url + '/api/await-activation', {
@@ -600,7 +600,7 @@ it('refreshes real Content, media, redirects, MCP and caches without restarting'
       });
       await expect
         .poll(() => existsSync(join(root, 'admin-started')), {
-          timeout: 10000,
+          timeout: 30000,
           interval: 100
         })
         .toBe(true);
@@ -608,7 +608,7 @@ it('refreshes real Content, media, redirects, MCP and caches without restarting'
       const late = fetch(url + '/api/late-cache');
       await expect
         .poll(() => existsSync(join(root, 'cache-started')), {
-          timeout: 10000,
+          timeout: 30000,
           interval: 100
         })
         .toBe(true);
@@ -618,14 +618,14 @@ it('refreshes real Content, media, redirects, MCP and caches without restarting'
       });
       await expect
         .poll(() => existsSync(join(root, 'post-started')), {
-          timeout: 10000,
+          timeout: 30000,
           interval: 100
         })
         .toBe(true);
       const lateTool = tool('held_view', {});
       await expect
         .poll(() => existsSync(join(root, 'tool-started')), {
-          timeout: 10000,
+          timeout: 30000,
           interval: 100
         })
         .toBe(true);
@@ -634,7 +634,7 @@ it('refreshes real Content, media, redirects, MCP and caches without restarting'
       });
       await expect
         .poll(() => existsSync(join(root, 'get-started')), {
-          timeout: 10000,
+          timeout: 30000,
           interval: 100
         })
         .toBe(true);
@@ -738,7 +738,7 @@ it('refreshes real Content, media, redirects, MCP and caches without restarting'
       expect((await (await fetch(url + '/api/probe')).json()).dumps).toBe(0);
       const summary = once(reader, 'message');
       reader.postMessage('stop');
-      const [result] = await within('reader worker summary', summary, 10000);
+      const [result] = await within('reader worker summary', summary, 30000);
       expect(result.views).toBeGreaterThan(0);
       expect(result.mixed).toBe(false);
       expect(result.seen.sort()).toEqual(['BundleOne', 'BundleTwo']);
@@ -746,12 +746,12 @@ it('refreshes real Content, media, redirects, MCP and caches without restarting'
       // ended here rather than awaited. Waiting for it to exit on its own was
       // the hang behind #183: on CI the thread could stay alive after closing
       // its port, and `terminate()` settles whether it has exited or not.
-      await within('reader worker terminate', reader.terminate(), 10000);
+      await within('reader worker terminate', reader.terminate(), 30000);
       expect(
         (await fetch(url + '/mcp', { method: 'DELETE', headers: mcpHeaders }))
           .status
       ).toBe(200);
-      await within('MCP session stream end after DELETE', streamDone, 10000);
+      await within('MCP session stream end after DELETE', streamDone, 30000);
       await stop();
     } finally {
       streamController.abort();
@@ -760,7 +760,7 @@ it('refreshes real Content, media, redirects, MCP and caches without restarting'
       await within(
         'MCP session stream end after abort',
         streamDone,
-        10000
+        30000
       ).catch((error) => {
         output += `\n${String(error)}`;
       });

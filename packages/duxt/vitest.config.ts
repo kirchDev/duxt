@@ -37,6 +37,10 @@ export default defineConfig({
   },
   test: {
     include: ['tests/**/*.test.ts'],
-    environment: 'node'
+    environment: 'node',
+    // Many of these tests compile code or start processes. The default of five
+    // seconds measures how busy the machine is. This limit only ends a hang.
+    testTimeout: 30_000,
+    hookTimeout: 30_000
   }
 });
