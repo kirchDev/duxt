@@ -131,7 +131,7 @@ index b758f1b..3977eb4 100644
 +      const result = await compile(code, id, loader);
 +      staged.modules.set(id, { source: sourceHash(code), result });
 +    }, { concurrency: 2 });
-+    nitro.logger.info(`Staged Worker transforms: ${staged.modules.size} modules in ${Date.now() - started}ms`);
++    consola.info(`Staged Worker transforms: ${staged.modules.size} modules in ${Date.now() - started}ms`);
 +    if (exchange?.output) {
 +      await writeFile(exchange.output, JSON.stringify({
 +        identity,
