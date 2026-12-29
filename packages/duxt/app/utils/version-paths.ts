@@ -96,6 +96,35 @@ export function versionSwitchPath(
 }
 
 /**
+ * The hash of a switch that lost its page: the path the reader left, so the
+ * page they land on can name it and link back. A hash, because the server never
+ * sees one: the prerendered page and its canonical stay as they are.
+ */
+const VERSION_FROM = '#version-from=';
+
+/** `versionSwitchPath` as a link, which says so when the page is missing. */
+export function versionSwitchLink(
+  path: string,
+  from: string | undefined,
+  to: string,
+  missing: ReadonlySet<string>
+): string {
+  const target = versionSwitchPath(path, from, to, missing);
+
+  return missing.has(versionPath(path, from, to))
+    ? `${target}${VERSION_FROM}${encodeURIComponent(path)}`
+    : target;
+}
+
+/** The path in such a hash, which the router has already decoded. */
+export function versionSwitchedFrom(hash: string): string | undefined {
+  if (!hash.startsWith(VERSION_FROM)) return undefined;
+  const path = hash.slice(VERSION_FROM.length);
+
+  return /^\/(?!\/)/.test(path) ? path : undefined;
+}
+
+/**
  * Re-exported so the app can auto-import it.
  *
  * The function itself lives beside the resolver, because that is where the

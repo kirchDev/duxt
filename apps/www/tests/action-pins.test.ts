@@ -46,7 +46,10 @@ it('requires immutable Actions and reusable workflows with a readable version', 
     } else if (
       !FLOATING.has(`${name.replace(/^\.github\/workflows\//, '')}: ${target}`)
     ) {
-      expect(target).toMatch(/@[a-f0-9]{40}\s+#\s+v\d+(?:\.\d+)*$/);
+      const pin = target.startsWith('kirchDev/bumpthis@')
+        ? /@[a-f0-9]{40}\s+#\s+(?:bumpthis-)?v\d+(?:\.\d+)*$/
+        : /@[a-f0-9]{40}\s+#\s+v\d+(?:\.\d+)*$/;
+      expect(target).toMatch(pin);
     }
   }
 });

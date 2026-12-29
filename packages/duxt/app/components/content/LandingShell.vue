@@ -1,5 +1,11 @@
-<script lang="ts">
-import DuxtLandingShell from '../DuxtLandingShell.vue';
+<script setup lang="ts">
+defineProps<{ wide?: boolean; padBottom?: boolean }>();
 
-export default DuxtLandingShell;
+provide(DUXT_LANDING_IN_CONTENT, true);
 </script>
+
+<template>
+  <DuxtLandingShell :wide="wide" :pad-bottom="padBottom">
+    <slot />
+  </DuxtLandingShell>
+</template>

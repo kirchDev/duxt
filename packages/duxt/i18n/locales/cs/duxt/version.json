@@ -6,6 +6,8 @@
       "deprecated": "Prohlížíte si dokumentaci verze {version}, která je zastaralá a už se neaktualizuje. Zvažte přechod na {preferred}.",
       "eol": "Prohlížíte si dokumentaci verze {version}, jejíž životnost skončila a která už nedostává žádné změny.",
       "goToCurrent": "Přejít na {preferred}",
+      "missing": "Stránka {page} ve verzi {version} neexistuje. Tady tato verze začíná.",
+      "back": "Zpět na {page} v {version}",
       "status": {
         "upcoming": "připravovaná",
         "current": "aktuální",

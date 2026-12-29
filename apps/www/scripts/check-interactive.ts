@@ -1503,6 +1503,7 @@ async function navigation(browser: Browser) {
     'Below lg the API reference footer names the version'
   );
   await page.setViewportSize({ width: 1280, height: 800 });
+  await checkVersionNotice(page);
   console.log(
     'Sidebar (#239): sections fold as an accordion, one folder open per level below them, the current page lights its segment on the line, and the version sits at the foot.'
   );
@@ -1734,6 +1735,112 @@ async function navigation(browser: Browser) {
   assert.ok(fits, 'a long section label is shown whole, inside the head');
   console.log(
     'Sidebar head: search beside the tree, groups opening on arrival by link, back button, deep link and in-group navigation, the section picker, groups and folders that cannot fold, moving between folders, a single-page section in both modes and a long label passed.'
+  );
+}
+
+/**
+ * A switch to a version without the page lands at that version's start, which
+ * names the page and links back to it. Starts on the echo operation.
+ */
+async function checkVersionNotice(page: Page) {
+  const notice = page.locator('[data-duxt-version-notice]');
+  const choose = async (version: string) => {
+    await page
+      .locator('[data-duxt-version-trigger]')
+      .filter({ visible: true })
+      .first()
+      .click();
+    await page.getByRole('menuitem').filter({ hasText: version }).click();
+  };
+  const landed = (pathname: string, from: string) =>
+    page.waitForURL(
+      (url) =>
+        url.pathname === pathname &&
+        decodeURIComponent(url.hash) === `#version-from=${from}`
+    );
+
+  // Switched from the foot of the page: the notice still has to be in view.
+  const echo = '/openapi/demo/echoconsignment';
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  assert.ok(await page.evaluate(() => window.scrollY > 0));
+  await choose('v2.x');
+  await landed('/v2.x/openapi', echo);
+  await notice.waitFor();
+  assert.match(
+    await notice.innerText(),
+    /Book a demo consignment does not exist in v2\.x/
+  );
+  await page.waitForFunction(() => window.scrollY === 0);
+  await page.setViewportSize({ width: 320, height: 800 });
+  assert.ok(
+    await page.evaluate(() => document.documentElement.scrollWidth <= 320),
+    'The start page with the notice does not scroll sideways at 320px'
+  );
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await notice
+    .getByRole('link', { name: 'Back to Book a demo consignment in v3.x' })
+    .click();
+  await page.waitForURL(demoOrigin + echo);
+  await page
+    .getByRole('heading', { name: 'Book a demo consignment', level: 1 })
+    .waitFor();
+  assert.equal(await notice.count(), 0, 'The notice is gone on the way back');
+
+  // The banner's link is a switch too; the canonical it shares is not.
+  const shipments = '/v1.x/openapi/shipments/listshipments';
+  await page.goto(demoOrigin + shipments);
+  await hydrated(page);
+  assert.equal(
+    new URL((await page.locator('link[rel="canonical"]').getAttribute('href'))!)
+      .hash,
+    ''
+  );
+  await page.getByRole('link', { name: 'Go to v3.x', exact: true }).click();
+  await landed('/openapi', shipments);
+  await notice.waitFor();
+  assert.match(
+    await notice.innerText(),
+    /List shipments does not exist in v3\.x/
+  );
+
+  // A version that has the page keeps it, and says nothing.
+  await page.goto(`${demoOrigin}/docs/versions`);
+  await hydrated(page);
+  await choose('v2.x');
+  await page.waitForURL((url) => url.pathname === '/docs/v2.x/versions');
+  assert.equal(new URL(page.url()).hash, '');
+  assert.equal(await notice.count(), 0, 'A page that exists needs no notice');
+  // A hash alone decides nothing: the page has to exist, in this source.
+  const follow = (path: string) =>
+    page.evaluate((from) => {
+      location.hash = `version-from=${from}`;
+    }, path);
+  for (const path of ['/docs/nowhere', echo, '/docs/v2.x/versions', '%']) {
+    await follow('/docs/versions');
+    await notice.waitFor();
+    await follow(path);
+    await notice.waitFor({ state: 'detached' });
+    await page.waitForLoadState('networkidle');
+    assert.equal(await notice.count(), 0, `${path} draws no notice`);
+  }
+
+  // The default version of duxt.app starts on its landing page.
+  const release =
+    process.env.DUXT_DOCS_RELEASES === 'few' ? 'v0.15.0' : '0.15.x';
+  const branding = `/${release}/about/branding`;
+  await page.goto(origin + branding);
+  await hydrated(page);
+  const title = await page.getByRole('heading', { level: 1 }).innerText();
+  await choose('default');
+  await landed('/', branding);
+  await notice.waitFor();
+  assert.ok(
+    (await notice.innerText()).startsWith(`${title} does not exist in`)
+  );
+  await notice.getByRole('link').click();
+  await page.waitForURL(origin + branding);
+  console.log(
+    'Version switch (#684): a missing page is named with a way back, on an overview and on a landing page, and nowhere else.'
   );
 }
 
