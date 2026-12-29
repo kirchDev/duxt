@@ -641,6 +641,9 @@ jobs:
           - name: Interactive (documentation)
             part-of: check:interactive
             part: documentation
+          - name: Interactive (structure)
+            part-of: check:interactive
+            part: structure
           - name: Interactive (components)
             part-of: check:interactive
             part: components

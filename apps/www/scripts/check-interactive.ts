@@ -157,6 +157,16 @@ try {
       'documentation',
       () => timed(documentationChecks(activeBrowser, docsOrigin))
     ],
+    [
+      'structure',
+      async () => {
+        const page = await activeBrowser.newPage({
+          viewport: { width: 1280, height: 800 }
+        });
+        await checkDocsStructure(page, docsOrigin);
+        await page.close();
+      }
+    ],
     ['components', () => components(activeBrowser, apiOrigin)],
     ...interfaceParts(limitContexts(activeBrowser, INTERFACE_CONTEXTS))
   ]);
@@ -199,16 +209,16 @@ function interfaceParts(browser: Browser) {
       checkLandingShowcase: () => checkLandingShowcase(browser),
       checkComparisonLayout: () => checkComparisonLayout(browser, origin),
       checkDemoNotice: () => checkDemoNotice(browser),
-      checkIconBundle: () => checkIconBundle(browser, origin)
+      checkIconBundle: () => checkIconBundle(browser, origin),
+      checkAttributionTop: () => checkAttributionTop(browser, origin),
+      checkShortcutOverlay: () => checkShortcutOverlay(browser, origin)
     },
     consent: {
       checkConsentVideos: () => checkConsentVideos(browser, origin),
       checkConsentPreviews: () => checkConsentPreviews(browser, origin),
       checkConsentGerman: () => checkConsentGerman(browser, origin),
       checkConsentSignals: () => checkConsentSignals(browser, origin),
-      checkPostHog: () => checkPostHog(browser, origin),
-      checkAttributionTop: () => checkAttributionTop(browser, origin),
-      checkShortcutOverlay: () => checkShortcutOverlay(browser, origin)
+      checkPostHog: () => checkPostHog(browser, origin)
     },
     create: {
       checkCreatePage: () => checkCreatePage(browser, origin),
@@ -2754,8 +2764,6 @@ function documentationChecks(browser: Browser, origin: string): Checks {
         await checkArchivedDemoLinks(page, origin);
         await checkSectionRedirects(page, origin);
       }),
-    checkDocsStructure: () =>
-      within((page) => checkDocsStructure(page, origin)),
     checkReleasePages: () =>
       within((page) => checkReleasePages(page, origin, demoOrigin)),
     checkDemoPages: () =>

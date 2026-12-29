@@ -192,6 +192,7 @@ it('assigns every test, fixture and browser part exactly once', () => {
       'navigation',
       'wiki',
       'documentation',
+      'structure',
       'components',
       'landing',
       'consent',
