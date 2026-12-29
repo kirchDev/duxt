@@ -6,6 +6,8 @@
       "deprecated": "Anda sedang membaca dokumentasi {version}, yang sudah usang dan tidak lagi diperbarui. Pertimbangkan untuk beralih ke {preferred}.",
       "eol": "Anda sedang membaca dokumentasi {version}, yang masa pakainya telah berakhir dan tidak lagi menerima perubahan.",
       "goToCurrent": "Buka {preferred}",
+      "missing": "{page} tidak ada di {version}. Versi ini dimulai di sini.",
+      "back": "Kembali ke {page} di {version}",
       "status": {
         "upcoming": "mendatang",
         "current": "saat ini",

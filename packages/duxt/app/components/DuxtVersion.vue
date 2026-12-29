@@ -116,14 +116,21 @@ const { data: missing } = useAsyncData(
 
 /**
  * Same page, other version: swap the prefix rather than jumping to its root —
- * unless the target never published that page, in which case its own root.
+ * unless the target never published that page, in which case its own root,
+ * with the page named for `DuxtVersionNotice`. A configured entry that no source
+ * here serves has no page to draw that notice.
  */
-function pathIn(version: { to?: string }) {
+function pathIn(version: DuxtReadonlyLink) {
+  const to = version.to ?? '/';
+  const served =
+    versionServing(to, versions.value, duxt.resolvedSources ?? [])?.to ===
+    version.to;
+
   return localeLink(
-    versionSwitchPath(
+    (served ? versionSwitchLink : versionSwitchPath)(
       path.value,
       current.value?.to,
-      version.to ?? '/',
+      to,
       new Set(missing.value ?? [])
     )
   );

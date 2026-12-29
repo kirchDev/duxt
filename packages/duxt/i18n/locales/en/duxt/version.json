@@ -6,6 +6,8 @@
       "deprecated": "You're browsing the documentation for {version}, which is deprecated and no longer updated. Consider upgrading to {preferred}.",
       "eol": "You're browsing the documentation for {version}, which has reached the end of its life and receives no further changes.",
       "goToCurrent": "Go to {preferred}",
+      "missing": "{page} does not exist in {version}. This is where that version starts.",
+      "back": "Back to {page} in {version}",
       "status": {
         "upcoming": "upcoming",
         "current": "current",
