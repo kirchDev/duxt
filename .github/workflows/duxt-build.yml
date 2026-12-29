@@ -615,6 +615,11 @@ jobs:
           DUXT_PRERENDER_PAGE_CACHE: ${{ steps.pages.outputs.cache-hit == 'true' && format('{0}/duxt-pages', runner.temp) || '' }}
         run: |
           echo "started=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
+          # Bundling www after prerendering all editions exhausted 8 GiB.
+          # Leave 30% for native allocations, other processes and the OS.
+          if [ "$DUXT_WWW" = true ]; then
+            export NODE_OPTIONS=--max-old-space-size-percentage=70
+          fi
           pnpm exec duxt prerender assemble --plan "$RUNNER_TEMP/plan" \
             --shards "$RUNNER_TEMP/shards" --output .output
           finished=$(date +%s%3N)
