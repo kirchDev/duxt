@@ -6,6 +6,8 @@
       "deprecated": "您正在浏览 {version} 的文档。该版本已弃用，不再更新。建议升级到 {preferred}。",
       "eol": "您正在浏览 {version} 的文档。该版本已终止支持，不再接收任何更改。",
       "goToCurrent": "前往 {preferred}",
+      "missing": "{version} 中不存在 {page}。该版本从这里开始。",
+      "back": "返回 {version} 中的 {page}",
       "status": {
         "upcoming": "即将发布",
         "current": "当前",

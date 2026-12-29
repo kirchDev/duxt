@@ -268,6 +268,10 @@ export const ELSEWHERE: Record<string, { files: string[]; check: string }> = {
     ],
     check: 'packages/duxt/tests/edition-counterparts.test.ts'
   },
+  'title in the notice of a page missing from a version': {
+    files: ['duxt/app/components/DuxtVersionNotice.vue'],
+    check: 'checkVersionNotice in check-interactive.ts'
+  },
   'edit link and dates of the page on screen': {
     files: ['duxt/app/components/DuxtPageInfo.vue'],
     check: 'reads the collection the HTML page came from'

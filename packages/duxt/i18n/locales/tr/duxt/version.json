@@ -6,6 +6,8 @@
       "deprecated": "Kullanımdan kaldırılan ve artık güncellenmeyen {version} sürümünün belgelerine göz atıyorsunuz. {preferred} sürümüne yükseltmeyi düşünün.",
       "eol": "Kullanım ömrü sona eren ve artık değişiklik almayan {version} sürümünün belgelerine göz atıyorsunuz.",
       "goToCurrent": "{preferred} sürümüne git",
+      "missing": "{page} sayfası {version} sürümünde yok. Bu sürüm buradan başlar.",
+      "back": "Geri dön: {page} ({version})",
       "status": {
         "upcoming": "yakında",
         "current": "güncel",

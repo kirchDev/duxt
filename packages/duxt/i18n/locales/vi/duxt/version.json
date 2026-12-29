@@ -6,6 +6,8 @@
       "deprecated": "Bạn đang xem tài liệu của {version}, phiên bản không còn được khuyến nghị và không còn được cập nhật. Hãy cân nhắc nâng cấp lên {preferred}.",
       "eol": "Bạn đang xem tài liệu của {version}, phiên bản đã ngừng hỗ trợ và không nhận thêm thay đổi nào.",
       "goToCurrent": "Đi đến {preferred}",
+      "missing": "{page} không có trong {version}. Phiên bản này bắt đầu từ đây.",
+      "back": "Quay lại {page} trong {version}",
       "status": {
         "upcoming": "sắp ra mắt",
         "current": "hiện tại",
