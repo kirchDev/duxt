@@ -40,7 +40,9 @@ export function writeIconPage(site: string): string {
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M4 4h16v16H4z"/></svg>\n'
   );
   writeFileSync(join(site, `app/pages${PATH}.vue`), PAGE);
-  return `, icon: { iconifyApiEndpoint: '${API}', customCollections: [{ prefix: 'fixture', dir: './app/fixture-icons' }] }`;
+  // A render that takes longer than `fetchTimeout` writes the icon empty. The
+  // default of 1.5 s is too short for a busy machine, where that proves nothing.
+  return `, icon: { iconifyApiEndpoint: '${API}', fetchTimeout: 10_000, customCollections: [{ prefix: 'fixture', dir: './app/fixture-icons' }] }`;
 }
 
 export function removeIconPage(site: string) {
