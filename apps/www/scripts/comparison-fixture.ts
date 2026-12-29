@@ -22,6 +22,14 @@ export async function checkComparison(origin: string, page: Page) {
     'Support'
   ]);
 
+  // A jump within the page asks for nothing: a route guard that opened the
+  // collection for it would move focus and scroll only once that had loaded.
+  const opened: string[] = [];
+  page.on('request', (request) => {
+    if (/_payload\.json|__nuxt_content/.test(request.url()))
+      opened.push(request.url());
+  });
+
   // The sticky header and section band are visual copies. Each heading in
   // the fixture has one data table and the copies stay out of the role tree.
   assert.equal(await article.getByRole('table').count(), 2);
@@ -47,6 +55,11 @@ export async function checkComparison(origin: string, page: Page) {
     assert.ok(await bar.locator('thead').isVisible());
     assert.equal(await bar.getByRole('table').count(), 0);
   }
+  await page
+    .locator('h2#products:focus')
+    .waitFor({ timeout: 10_000 })
+    .catch(() => assert.fail('A jump focuses its heading'));
+  assert.deepEqual(opened, [], 'A jump within the page opens no collection');
   const table = products.getByRole('table');
   const supportTable = support.getByRole('table');
   assert.equal(await table.getByRole('columnheader').count(), 5);
@@ -216,11 +229,10 @@ export async function checkComparison(origin: string, page: Page) {
   );
   await page.keyboard.press('Escape');
   await dialog.waitFor({ state: 'detached' });
-  // The dialog hands the focus back in a task after it has left the page.
-  await explain
-    .and(page.locator(':focus'))
-    .waitFor({ timeout: 5_000 })
-    .catch(() => assert.fail('Escape returns the focus to the button'));
+  assert.ok(
+    await explain.evaluate((button) => button === document.activeElement),
+    'Escape returns the focus to the button'
+  );
   // Tabbing back must not leave a button under the sticky column.
   const button = table.getByRole('button', { name: 'Explain “Yes”' });
   await page.keyboard.press('Shift+Tab');
