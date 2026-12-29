@@ -217,9 +217,9 @@ const address = computed(() =>
 );
 
 /**
- * The address the HTML holds, printed until the page is hydrated. On `/` the
- * browser can already be on the reader's own language by then, whose path
- * differs.
+ * The address the HTML holds, printed until the page is hydrated. The layer
+ * changes to the reader's language only after that (`reader-locale.client.ts`).
+ * This keeps the bar right where a site's own code changes it earlier.
  */
 const served = useState(`duxt-live-window-${useId()}`, () => address.value);
 const hydrating = ref(useNuxtApp().isHydrating);
