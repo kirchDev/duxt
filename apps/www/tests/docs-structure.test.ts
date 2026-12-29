@@ -9,6 +9,9 @@ import before from './fixtures/docs-paths.json' with { type: 'json' };
  * page moved; and every URL an index page had redirects into its folder. The
  * decision log is the exception (#265): its folder is one entry, its `index.md`.
  *
+ * A language is read as the site serves it: the English tree with the
+ * translations laid over it.
+ *
  * `fixtures/docs-paths.json` is every page and folder path the English tree
  * serves since the feature-page rewrite, which broke the URLs before it on
  * purpose. A page may be added; one that leaves it has moved a URL, which is a
@@ -54,8 +57,11 @@ const redirectsOf = (yaml: string) =>
   ].map((match) => match[1]!.trim());
 
 describe.each(trees)('the documentation tree %s (#223)', (tree) => {
-  const root = join(docs, tree);
-  const files = walk(root);
+  const files = walk(docs);
+  const fileOf = (path: string) => {
+    const translated = join(docs, tree, path);
+    return existsSync(translated) ? translated : join(docs, path);
+  };
   const pages = files.filter((file) => file.endsWith('.md'));
   // Every folder on the way to a page, including one that holds only
   // folders (`6.composables/`).
@@ -79,7 +85,7 @@ describe.each(trees)('the documentation tree %s (#223)', (tree) => {
   const groups = folders.filter((folder) => folder !== '99.adr');
 
   it.each(groups)('titles %s with its .navigation.yml', (folder) => {
-    const file = join(root, folder, '.navigation.yml');
+    const file = fileOf(`${folder}/.navigation.yml`);
     expect(existsSync(file), `${folder}/.navigation.yml`).toBe(true);
     const title = titleOf(readFileSync(file, 'utf8'));
     expect(title, `${folder} has a title`).toBeTruthy();
@@ -87,13 +93,13 @@ describe.each(trees)('the documentation tree %s (#223)', (tree) => {
     // No entry in the group repeats the group's own title.
     const entries = pages
       .filter((file) => file.split('/').slice(0, -1).join('/') === folder)
-      .map((file) => titleOf(frontmatter(join(root, file))));
+      .map((file) => titleOf(frontmatter(fileOf(file))));
     expect(entries, `${folder} lists itself`).not.toContain(title);
   });
 
   const served = new Set(pages.map(urlOf));
   const claims = pages.flatMap((file) =>
-    redirectsOf(frontmatter(join(root, file))).map((from) => ({
+    redirectsOf(frontmatter(fileOf(file))).map((from) => ({
       from,
       to: urlOf(file)
     }))
@@ -129,12 +135,12 @@ describe.each(trees)('the documentation tree %s (#223)', (tree) => {
 
   it('leaves the decision log to the default (#265)', () => {
     // The log names its entry, and no record needs a setting of its own.
-    expect(existsSync(join(root, '99.adr/.navigation.yml'))).toBe(false);
+    expect(existsSync(fileOf('99.adr/.navigation.yml'))).toBe(false);
     expect(
       pages.filter(
         (file) =>
           file.startsWith('99.adr/') &&
-          /^navigation:/m.test(frontmatter(join(root, file)))
+          /^navigation:/m.test(frontmatter(fileOf(file)))
       )
     ).toEqual([]);
     expect(claims.filter((claim) => claim.to === '/adr')).toEqual([
@@ -152,7 +158,7 @@ describe.each(trees)('the documentation tree %s (#223)', (tree) => {
   ])('opens %s like every add-on page', (file, name, config) => {
     // One paragraph, then the layer (a sentence, the command, `extends`), then
     // the setup (a sentence, its config). Details come after.
-    const body = readFileSync(join(root, file), 'utf8').replace(
+    const body = readFileSync(fileOf(file), 'utf8').replace(
       /^---\n[\s\S]*?\n---\n/,
       ''
     );
@@ -172,11 +178,11 @@ describe.each(trees)('the documentation tree %s (#223)', (tree) => {
 
   it('writes what the site renders', () => {
     for (const file of pages) {
-      const source = readFileSync(join(root, file), 'utf8');
+      const source = readFileSync(fileOf(file), 'utf8');
       // GitHub's alert syntax prints as text here; the site has `::callout`.
       expect(source, file).not.toMatch(/^> \[!\w+\]/m);
       // YAML reads ` #` in a plain value as a comment and drops the rest.
-      expect(frontmatter(join(root, file)), file).not.toMatch(
+      expect(frontmatter(fileOf(file)), file).not.toMatch(
         /^(title|description): [^"'].* #/m
       );
     }
