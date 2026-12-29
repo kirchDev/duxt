@@ -1,18 +1,21 @@
 import { createRequire } from 'node:module';
 import { describe, expect, it } from 'vitest';
-import { highlightLangs } from '../build/content/highlight-langs';
+import {
+  highlightLangs,
+  loadableLangs,
+  shikiLangs
+} from '../build/content/highlight-langs';
 
 /**
  * Every language name the layer configures resolves to a grammar Content can
  * actually load.
  *
  * THE COUPLING THIS HOLDS. The names come from the layer's own `shiki`; the
- * grammars come from the `@shikijs/langs` that `@nuxt/content` resolves. Today
- * pnpm dedupes both to one 4.4.3, but they are two dependency edges, and the day
- * one moves ahead of the other an id exists on our side with no file on theirs.
- * Content imports the file eagerly for every configured language, so that day
- * ends in a build that throws — not a page that degrades. A test is cheap next
- * to that.
+ * grammars come from the `@shikijs/langs` that `@nuxt/content` resolves. Those
+ * are two dependency edges, and a lockfile can hold one behind the other: then an
+ * id exists on our side with no file on theirs. Content imports the file eagerly
+ * for every configured language, so passing that id on ends in a build that
+ * throws. In this workspace the two match, and no name may be missing.
  *
  * RESOLVED FROM CONTENT'S OWN ENTRY, not from this repo's root. `@shikijs/langs`
  * is not a direct dependency here, and with pnpm's isolated node-linker asking
@@ -25,8 +28,8 @@ const fromContent = createRequire(
 );
 
 describe('highlightLangs', () => {
-  it('resolves every configured name to a grammar', () => {
-    const missing = highlightLangs.filter((lang) => {
+  it('resolves every name Shiki has to a grammar in this workspace', () => {
+    const missing = shikiLangs.filter((lang) => {
       try {
         fromContent.resolve(`@shikijs/langs/${lang}`);
         return false;
@@ -36,6 +39,16 @@ describe('highlightLangs', () => {
     });
 
     expect(missing).toEqual([]);
+    expect(highlightLangs).toEqual(shikiLangs);
+  });
+
+  it('leaves out a name whose grammar an older @shikijs/langs lacks', () => {
+    const older = loadableLangs((id) => {
+      if (id === '@shikijs/langs/abnf') throw new Error('not exported');
+    });
+
+    expect(shikiLangs).toContain('abnf');
+    expect(older).toEqual(shikiLangs.filter((lang) => lang !== 'abnf'));
   });
 
   /**

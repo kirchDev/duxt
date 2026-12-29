@@ -1,7 +1,11 @@
 #!/usr/bin/env node
 
 import { appendFileSync, readFileSync } from 'node:fs';
-import { parsePrerenderLog, stripBuildLogAnsi } from './prerender-bench.ts';
+import {
+  durationMs,
+  parsePrerenderLog,
+  stripBuildLogAnsi
+} from './prerender-bench.ts';
 
 export interface Publication {
   sha: string;
@@ -95,6 +99,13 @@ export function deploymentSummary(publication: Publication): string {
 
 export function buildSummary(log: string): string {
   const plain = stripBuildLogAnsi(log);
+  const prerender = parsePrerenderLog(plain);
+  const bundle = (name: string) =>
+    durationMs(
+      new RegExp(`${name} \\(vite\\) built in (.+?)(?: · |$)`, 'm').exec(
+        plain
+      )?.[1] ?? ''
+    );
   const sources = plain.match(/Remote Content source preparation: (\d+)ms/);
   const content = plain.match(
     /Processed \d+ collections and \d+ files in ([\d.]+)ms \((\d+) cached, (\d+) parsed\)/
@@ -107,9 +118,9 @@ export function buildSummary(log: string): string {
       'Remaining Content processing',
       Number(content?.[1]) - Number(sources?.[1])
     ],
-    ['Vite client bundle', Number(plain.match(/Client built in (\d+)ms/)?.[1])],
-    ['Vite server bundle', Number(plain.match(/Server built in (\d+)ms/)?.[1])],
-    ['Prerender wall time', parsePrerenderLog(plain).prerenderMs ?? NaN],
+    ['Vite client bundle', bundle('Client')],
+    ['Vite server bundle', bundle('Server')],
+    ['Prerender wall time', prerender.prerenderMs ?? NaN],
     [
       'Staged Worker transforms',
       Number(
@@ -122,8 +133,8 @@ export function buildSummary(log: string): string {
     ]
   ] as const;
   const routes = new Map<string, { count: number; ms: number }>();
-  for (const match of plain.matchAll(/├─ (\/\S*) \((\d+)ms\)/g)) {
-    const segments = match[1]!.split('/').filter(Boolean);
+  for (const { route, ms } of prerender.rendered) {
+    const segments = route.split('/').filter(Boolean);
     const locale = /^[a-z]{2}-[A-Z]{2}$/.test(segments[0] ?? '')
       ? segments.shift()
       : 'default';
@@ -136,7 +147,7 @@ export function buildSummary(log: string): string {
     const key = `${locale} | ${site ? `${site}/` : ''}${edition}`;
     const group = routes.get(key) ?? { count: 0, ms: 0 };
     group.count++;
-    group.ms += Number(match[2]);
+    group.ms += ms;
     routes.set(key, group);
   }
   return [

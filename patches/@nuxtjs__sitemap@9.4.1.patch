@@ -1,5 +1,5 @@
 diff --git a/dist/module.mjs b/dist/module.mjs
-index 855c8ae959b812704554e7bd4b93c2ba472ecc1c..d4802faab04944fa26e733b2117884454a62ace9 100644
+index 0e3b870..8809fe5 100644
 --- a/dist/module.mjs
 +++ b/dist/module.mjs
 @@ -91,11 +91,19 @@ export async function readSourcesFromFilesystem(filename) {

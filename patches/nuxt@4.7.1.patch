@@ -1,0 +1,18 @@
+diff --git a/dist/runtime/server/renderer/index.js b/dist/runtime/server/renderer/index.js
+index c416d47..08bb3f3 100644
+--- a/dist/runtime/server/renderer/index.js
++++ b/dist/runtime/server/renderer/index.js
+@@ -213,6 +213,13 @@ async function renderRoute(instance, event, ssrError) {
+ 	}
+ 	for (const l of getPreloadLinks(preloadContext, rendererContext, dependencyOptions)) if (!excludeHrefs.has(l.href)) hints.push(l);
+ 	for (const l of getPrefetchLinks(preloadContext, rendererContext, dependencyOptions)) if (!excludeHrefs.has(l.href)) (DEFER_PREFETCH ? deferredHints : hints).push(l);
++	if (import.meta.prerender && process.env.NITRO_PRESET?.startsWith("cloudflare")) {
++		const entryHrefs = new Set(getPreloadLinks({}, rendererContext, dependencyOptions).map((link) => link.href));
++		const isRouteModule = (link) => link.rel === "modulepreload" && !entryHrefs.has(link.href);
++		const modules = hints.filter(isRouteModule).sort((a, b) => a.href < b.href ? -1 : a.href > b.href ? 1 : 0);
++		let index = 0;
++		for (let i = 0; i < hints.length; i++) if (isRouteModule(hints[i])) hints[i] = modules[index++];
++	}
+ 	if (hints.length) ssrContext.head.push({ link: hints });
+ 	if (!NO_SCRIPTS) pushPayloadScript(ssrContext, payloadInline, payloadURL, routeOptions);
+ 	if (!routeOptions.noScripts) pushEntryScripts(ssrContext, scripts, rendererContext, payloadExtraction && !payloadInline && !NUXT_JSON_PAYLOADS ? "bodyClose" : "head");
