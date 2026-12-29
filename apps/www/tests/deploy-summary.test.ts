@@ -128,14 +128,18 @@ it('distinguishes build wall time from summed locale and edition request times',
   const summary = buildSummary(`
 [@nuxt/content] ✔ Processed 2 collections and 9 files in 3200ms (7 cached, 2 parsed)
 Remote Content source preparation: 1200ms
-[nitro]   ├─ /de-DE/0.15.x/discovery/ai (700ms)
-[nitro]   ├─ /de-DE/0.15.x/discovery/ai/_payload.json (400ms)
-[nitro]   ├─ /en-US/main/getting-started (800ms)
-[nitro] ℹ Prerendered 3 routes in 0.9 seconds
+◆ Client (vite) built in 8.91s · 12.15 MB (4.24 MB gzip)
+  Server (vite) built in 950ms · 4.59 MB
+  Prerendered 3 routes in 900ms
+  /de-DE/0.15.x/discovery/ai                 700ms
+  /de-DE/0.15.x/discovery/ai/_payload.json   400ms
+  /en-US/main/getting-started                1.80s
 `);
   expect(summary).toContain('| Remote Content source preparation | 1200 ms |');
   expect(summary).toContain('| Remaining Content processing | 2000 ms |');
   expect(summary).toContain('| Prerender wall time | 900 ms |');
   expect(summary).toContain('| de-DE | 0.15.x | 2 | 1100 ms |');
-  expect(summary).toContain('| en-US | main | 1 | 800 ms |');
+  expect(summary).toContain('| en-US | main | 1 | 1800 ms |');
+  expect(summary).toContain('| Vite client bundle | 8910 ms |');
+  expect(summary).toContain('| Vite server bundle | 950 ms |');
 });

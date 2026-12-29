@@ -86,22 +86,25 @@ const statement = (row: string) => {
   return row.slice(0, match.index);
 };
 
-/** Content splits large values into literal appends guarded by the prior row hash. */
+/**
+ * Content splits large values into literal appends guarded by the prior row hash.
+ * It quotes the column since 3.17.1. A published bundle can have either form.
+ */
 function contentChunkUpdate(sql: string, table: string): boolean {
   const prefix = `UPDATE ${table} SET `;
   if (!sql.startsWith(prefix)) return false;
   const match =
-    /^([A-Za-z_][A-Za-z0-9_]*) = CONCAT\(\1, '(?:[^']|'')*'\), "__hash__" = '([A-Za-z0-9_-]+)' WHERE id = '(?:[^']|'')*' AND "__hash__" = '([A-Za-z0-9_-]+)-([0-9]+)';$/.exec(
+    /^("?)([A-Za-z_][A-Za-z0-9_]*)\1 = CONCAT\(\1\2\1, '(?:[^']|'')*'\), "__hash__" = '([A-Za-z0-9_-]+)' WHERE id = '(?:[^']|'')*' AND "__hash__" = '([A-Za-z0-9_-]+)-([0-9]+)';$/.exec(
       sql.slice(prefix.length)
     );
-  if (!match || ['id', '__hash__'].includes(match[1]!.toLowerCase()))
+  if (!match || ['id', '__hash__'].includes(match[2]!.toLowerCase()))
     return false;
-  const previousOffset = Number(match[4]);
+  const previousOffset = Number(match[5]);
   if (!Number.isSafeInteger(previousOffset) || previousOffset <= 0)
     return false;
-  if (match[2] === match[3]) return true;
-  if (!match[2]!.startsWith(match[3] + '-')) return false;
-  const nextOffset = match[2]!.slice(match[3]!.length + 1);
+  if (match[3] === match[4]) return true;
+  if (!match[3]!.startsWith(match[4] + '-')) return false;
+  const nextOffset = match[3]!.slice(match[4]!.length + 1);
   return (
     /^\d+$/.test(nextOffset) &&
     Number.isSafeInteger(Number(nextOffset)) &&

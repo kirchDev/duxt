@@ -89,7 +89,7 @@ it('activates genuine Content body and links chunks without losing Wiki targets'
     ) as string[];
     expect(
       wikiStatements.some((sql) =>
-        sql.startsWith('UPDATE _content_docs SET body = CONCAT(body, ')
+        sql.startsWith('UPDATE _content_docs SET "body" = CONCAT("body", ')
       )
     ).toBe(true);
     const statements = JSON.parse(
@@ -97,7 +97,9 @@ it('activates genuine Content body and links chunks without losing Wiki targets'
     ) as string[];
     expect(
       statements.some((sql) =>
-        sql.startsWith('UPDATE _content_link_chunks SET links = CONCAT(links, ')
+        sql.startsWith(
+          'UPDATE _content_link_chunks SET "links" = CONCAT("links", '
+        )
       )
     ).toBe(true);
     const checksums = JSON.parse(
@@ -121,7 +123,7 @@ it('activates genuine Content body and links chunks without losing Wiki targets'
     expect(runtime.status().lastRejection).toBeNull();
     expect(runtime.status().active?.id).toBe(id);
     const updates = statements.filter((sql) =>
-      sql.startsWith('UPDATE _content_link_chunks SET links = CONCAT(')
+      sql.startsWith('UPDATE _content_link_chunks SET "links" = CONCAT(')
     );
     expect(updates.length).toBeGreaterThan(1);
     const invalid: [string, (rows: string[]) => string[]][] = [
@@ -177,8 +179,8 @@ it('activates genuine Content body and links chunks without losing Wiki targets'
           rows.map((row) =>
             row === updates[0]
               ? row.replace(
-                  'SET links = CONCAT(links,',
-                  'SET missing_column = CONCAT(missing_column,'
+                  'SET "links" = CONCAT("links",',
+                  'SET "missing_column" = CONCAT("missing_column",'
                 )
               : row
           )
@@ -200,7 +202,10 @@ it('activates genuine Content body and links chunks without losing Wiki targets'
         (rows) =>
           rows.map((row) =>
             row === updates[0]
-              ? row.replace('SET links = CONCAT(links,', 'SET id = CONCAT(id,')
+              ? row.replace(
+                  'SET "links" = CONCAT("links",',
+                  'SET "id" = CONCAT("id",'
+                )
               : row
           )
       ],
@@ -209,7 +214,10 @@ it('activates genuine Content body and links chunks without losing Wiki targets'
         (rows) =>
           rows.map((row) =>
             row === updates[0]
-              ? row.replace('SET links = CONCAT(links,', 'SET ID = CONCAT(ID,')
+              ? row.replace(
+                  'SET "links" = CONCAT("links",',
+                  'SET "ID" = CONCAT("ID",'
+                )
               : row
           )
       ],
@@ -219,8 +227,8 @@ it('activates genuine Content body and links chunks without losing Wiki targets'
           rows.map((row) =>
             row === updates[0]
               ? row.replace(
-                  'SET links = CONCAT(links,',
-                  'SET __HASH__ = CONCAT(__HASH__,'
+                  'SET "links" = CONCAT("links",',
+                  'SET "__HASH__" = CONCAT("__HASH__",'
                 )
               : row
           )
@@ -230,7 +238,7 @@ it('activates genuine Content body and links chunks without losing Wiki targets'
         (rows) =>
           rows.map((row) =>
             row === updates[0]
-              ? row.replace('CONCAT(links,', 'CONCAT(body,')
+              ? row.replace('CONCAT("links",', 'CONCAT("body",')
               : row
           )
       ],

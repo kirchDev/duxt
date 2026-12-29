@@ -403,10 +403,7 @@ export default defineNuxtConfig({
           `/${page} renders the partial in its own language`
         );
       }
-      assert.match(
-        ordinary.output,
-        /\/catalog\/retired\.json[^\n]*\n[^\n]*404/
-      );
+      assert.match(ordinary.output, /\/catalog\/retired\.json \(404\b/);
       assert(!existsSync(join(output, 'public/catalog/retired.json')));
       assert(
         existsSync(join(output, 'public/catalog/linked.json')),

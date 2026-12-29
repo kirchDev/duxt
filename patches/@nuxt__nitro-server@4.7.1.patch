@@ -1,0 +1,39 @@
+diff --git a/dist/runtime/utils/cache.mjs b/dist/runtime/utils/cache.mjs
+index b857f00..d8d6f96 100644
+--- a/dist/runtime/utils/cache.mjs
++++ b/dist/runtime/utils/cache.mjs
+@@ -1,4 +1,5 @@
+ import { AsyncLocalStorage } from "node:async_hooks";
++import { parse, stringify } from "devalue";
+ import { useStorage } from "nitropack/runtime";
+ import { NUXT_SHARED_DATA } from "#internal/nuxt/nitro-config.mjs";
+ // src/runtime/utils/cache.ts
+@@ -13,13 +14,18 @@ const islandPropCache = import.meta.prerender ? useStorage("internal:nuxt:preren
+ const sharedPrerenderPromises = import.meta.prerender && NUXT_SHARED_DATA ? /* @__PURE__ */ new Map() : null;
+ const sharedPrerenderKeys = /* @__PURE__ */ new Set();
+ const sharedPrerenderChains = import.meta.prerender && NUXT_SHARED_DATA ? /* @__PURE__ */ new Map() : null;
++// Keep the Workers site's pending and stored prerender data interchangeable.
++const preserveSharedData = import.meta.prerender && process.env.NITRO_PRESET?.startsWith("cloudflare");
+ const sharedPrerenderCache = import.meta.prerender && NUXT_SHARED_DATA ? {
+ 	get(key) {
+ 		if (!sharedPrerenderKeys.has(key)) return;
+ 		const currentChain = prerenderRenderingURLs?.getStore();
+ 		const setChain = sharedPrerenderChains?.get(key);
+ 		if (currentChain?.length && setChain?.length && setChain.some((url) => currentChain.includes(url))) return;
+-		return sharedPrerenderPromises.get(key) ?? useStorage("internal:nuxt:prerender:shared").getItem(key);
++		const pending = sharedPrerenderPromises.get(key);
++		if (pending) return pending;
++		const stored = useStorage("internal:nuxt:prerender:shared").getItem(key);
++		return preserveSharedData ? stored.then((value) => value ? parse(value.data) : null) : stored;
+ 	},
+ 	async set(key, value) {
+ 		sharedPrerenderKeys.add(key);
+@@ -28,7 +34,7 @@ const sharedPrerenderCache = import.meta.prerender && NUXT_SHARED_DATA ? {
+ 		if (chain?.length) sharedPrerenderChains.set(key, chain);
+ 		try {
+ 			const resolved = await value;
+-			await useStorage("internal:nuxt:prerender:shared").setItem(key, resolved);
++			await useStorage("internal:nuxt:prerender:shared").setItem(key, preserveSharedData ? { data: stringify(resolved) } : resolved);
+ 		} catch {
+ 			sharedPrerenderKeys.delete(key);
+ 		} finally {

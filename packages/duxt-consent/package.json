@@ -37,7 +37,7 @@
   },
   "dependencies": {
     "@vueuse/core": "^15.1.0",
-    "reka-ui": "^2.12.0"
+    "reka-ui": "^2.13.0"
   },
   "devDependencies": {
     "@kirchdev/duxt": "workspace:*",

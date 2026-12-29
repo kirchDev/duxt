@@ -60,8 +60,8 @@ async function fixture(pollSeconds?: number) {
         'CREATE TABLE IF NOT EXISTS _content_info (id TEXT PRIMARY KEY, version TEXT, structureVersion TEXT, ready BOOLEAN); -- structure',
         `INSERT INTO _content_info VALUES ('checksum_${collection}', 'v3--${value}', 's', false); -- meta`,
         `DROP TABLE IF EXISTS _content_${collection}; -- structure`,
-        `CREATE TABLE IF NOT EXISTS _content_${collection} (id TEXT, __hash__ TEXT); -- structure`,
-        `INSERT INTO _content_${collection} VALUES ('${value}', 'row-4'); -- row-4`,
+        `CREATE TABLE IF NOT EXISTS _content_${collection} (id TEXT, "body" TEXT, "__hash__" TEXT); -- structure`,
+        `INSERT INTO _content_${collection} VALUES ('${value}', 'short', 'row-4'); -- row-4`,
         `UPDATE _content_info SET ready = true WHERE id = 'checksum_${collection}'; -- meta`
       ])
     ).toString('base64');
@@ -141,6 +141,78 @@ it('imports every collection and then publishes matching checksums and dump byte
   );
 });
 
+/** One long value in the pieces Content writes, in the form `name` quotes it. */
+function chunked(
+  dump: string,
+  name: (column: string) => string,
+  column = 'body'
+) {
+  const rows = JSON.parse(
+    gunzipSync(Buffer.from(dump, 'base64')).toString()
+  ) as string[];
+  const append = (text: string, from: string, to: string) =>
+    `UPDATE _content_docs SET ${name(column)} = CONCAT(${name(column)}, '${text}'), "__hash__" = '${to}' WHERE id = 'long' AND "__hash__" = '${from}'; -- row-9`;
+  return gzipSync(
+    JSON.stringify([
+      ...rows.slice(0, -1),
+      `INSERT INTO _content_docs VALUES ('long', 'a', 'row-9-2'); -- row-9`,
+      append("it''s ", 'row-9-2', 'row-9-7'),
+      append('long', 'row-9-7', 'row-9'),
+      rows.at(-1)
+    ])
+  ).toString('base64');
+}
+
+it.each([
+  ['bare, as up to Content 3.17.0', (column: string) => column],
+  ['quoted, as since Content 3.17.1', (column: string) => `"${column}"`]
+])('joins a long value whose column is %s', async (_form, name) => {
+  const { runtime, root, input, published, filename } = await fixture();
+  await runtime.activateCurrent();
+  expect(runtime.status().lastRejection).toBeNull();
+  const docs = chunked(input.dumps.docs, name);
+  const long = await writeContentBundle(
+    { ...input, dumps: { ...input.dumps, docs } },
+    root
+  );
+  await runtime.activateCurrent();
+  expect(runtime.status().lastRejection).toBeNull();
+  expect(runtime.status().active?.id).toBe(long.bundleId);
+  expect(long.bundleId).not.toBe(published.bundleId);
+  const db = new DatabaseSync(filename);
+  try {
+    expect(
+      db
+        .prepare(`SELECT body, __hash__ FROM _content_docs WHERE id = 'long'`)
+        .get()
+    ).toEqual({ body: "ait's long", __hash__: 'row-9' });
+  } finally {
+    db.close();
+  }
+});
+
+it.each([
+  ['an opening quote only', (column: string) => `"${column}`, 'body'],
+  ['a closing quote only', (column: string) => `${column}"`, 'body'],
+  ['the quoted id', (column: string) => `"${column}"`, 'ID'],
+  ['the quoted hash', (column: string) => `"${column}"`, '__HASH__']
+])('refuses to append to %s', async (_form, name, column) => {
+  const { runtime, root, input, published } = await fixture();
+  await runtime.activateCurrent();
+  await writeContentBundle(
+    {
+      ...input,
+      dumps: { ...input.dumps, docs: chunked(input.dumps.docs, name, column) }
+    },
+    root
+  );
+  await runtime.activateCurrent();
+  expect(runtime.status().lastRejection?.reason).toBe(
+    'Unexpected Content dump statement.'
+  );
+  expect(runtime.status().active?.id).toBe(published.bundleId);
+});
+
 it('rolls back earlier collections and keeps old checksums when the last collection fails', async () => {
   const { root, runtime, published, input, dump, checksums, view } =
     await fixture();
@@ -156,8 +228,8 @@ it('rolls back earlier collections and keeps old checksums when the last collect
           gunzipSync(Buffer.from(dump('notes', 'two'), 'base64'))
             .toString()
             .replace(
-              "VALUES ('two', 'row-4')",
-              "VALUES ('two', 'row-4', 'extra')"
+              "VALUES ('two', 'short', 'row-4')",
+              "VALUES ('two', 'short', 'row-4', 'extra')"
             )
         ).toString('base64')
       }

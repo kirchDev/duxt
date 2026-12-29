@@ -279,14 +279,14 @@ export const themeCodes: Record<
         'duxt-cm-string': '#0a3069',
         'duxt-cm-value': '#0550ae',
         'duxt-cm-keyword': '#cf222e',
-        'duxt-cm-comment': '#6e7781'
+        'duxt-cm-comment': '#59636e'
       },
       dark: {
         'duxt-cm-key': '#7ee787',
         'duxt-cm-string': '#a5d6ff',
         'duxt-cm-value': '#79c0ff',
         'duxt-cm-keyword': '#ff7b72',
-        'duxt-cm-comment': '#8b949e'
+        'duxt-cm-comment': '#9198a1'
       }
     }
   },
@@ -301,14 +301,14 @@ export const themeCodes: Record<
         'duxt-cm-string': '#032563',
         'duxt-cm-value': '#023b95',
         'duxt-cm-keyword': '#a0111f',
-        'duxt-cm-comment': '#66707b'
+        'duxt-cm-comment': '#59636e'
       },
       dark: {
         'duxt-cm-key': '#72f088',
         'duxt-cm-string': '#addcff',
         'duxt-cm-value': '#91cbff',
         'duxt-cm-keyword': '#ff9492',
-        'duxt-cm-comment': '#bdc4cc'
+        'duxt-cm-comment': '#9198a1'
       }
     }
   }

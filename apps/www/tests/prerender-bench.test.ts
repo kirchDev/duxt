@@ -7,6 +7,7 @@ import {
   formatPrerenderBenchReport,
   median,
   parseOgReport,
+  durationMs,
   parsePrerenderLog,
   prerenderBenchVerdict,
   prerenderConcurrency,
@@ -30,38 +31,30 @@ import {
 
 /** Wraps a line the way colorette does when it detects CI. */
 const gray = (text: string) => `[90m${text}[39m`;
-const yellow = (text: string) => `[33m${text}[39m`;
 
 /**
- * A prerender pass as nitropack 2.13 actually writes one.
+ * A prerender pass as Nuxt 4.7 writes one in CI, copied off a build log.
  *
- * THE `[nitro]` PREFIX IS THE POINT OF THIS FIXTURE. Nitro logs the crawl
- * through a TAGGED consola instance, so not one line of it starts where
- * `formatPrerenderRoute` suggests it does — a parser written from that function
- * alone matches a hand-typed example and finds zero routes in a real build.
- * This shape was copied off a `pnpm build:www` log, not reconstructed.
- *
- * The Vite row is here for the same reason: its bundle table is drawn with the
- * same `│` the error lines use, and a looser pattern reads it as a failure.
+ * The routes come after the closing line. The bundle lines, the skipped route
+ * and the pages that link to a dead route look alike, and none is a result.
  */
 const lines = (paint: (text: string) => string) =>
   [
-    'ℹ Building for Cloudflare Workers',
-    '.nuxt/dist/client/manifest.json    101.95 kB │ gzip:   9.81 kB',
-    paint('[nitro] ℹ Prerendering 1 initial routes with crawler'),
-    paint('[nitro]   ├─ / (245ms)'),
-    paint('[nitro]   ├─ /de (198ms)'),
-    paint(
-      `[nitro]   ├─ /demo/api/shipments (12ms)\n  │ └── ${yellow('[404] Page not found: /demo/api/shipments')}`
-    ),
-    paint(
-      `[nitro]   ├─ /de/demo/api/shipments (9ms)\n  │ ├── ${yellow('[404] Page not found: /de/demo/api/shipments')}\n  │ └── Linked from /de/demo`
-    ),
-    paint('[nitro]   ├─ /guides (150ms) (skipped)'),
+    '● Prerendering routes 0/258 (20.9s · total 42.5s)',
+    '● Prerendering routes 213/349 (26.0s · total 47.6s)',
+    '■ Failed to prerender 2 routes:',
+    `  /demo/api/shipments${paint(' (404 Page not found: /demo/api/shipments)')}`,
+    paint('    linked from /demo, /demo/api'),
+    `  /de/demo/api/shipments${paint(' (404 Page not found: /de/demo/api/shipments)')}`,
+    '● Bundling nitro',
     'ERROR renderer.createImage timeout',
     'ERROR renderer.createImage timeout',
-    paint('[nitro] ℹ Prerendered 1132 routes in 189.7 seconds'),
-    '✔ Nitro server built'
+    `◆ Client ${paint('(vite)')} built in 8.91s${paint(' · 12.15 MB (4.24 MB gzip)')}`,
+    '  Prerendered 1132 routes in 3m 09s',
+    `  /                                  ${paint('  245ms')}`,
+    `  /guides/_payload.json?_b=0409      ${paint('skipped')}`,
+    `  /0.26.x                            ${paint('  1.07s')}`,
+    `  Nitro ${paint('(rollup)')} built in 27.7s${paint(' · 7.66 MB')}`
   ].join('\n');
 
 /** What a local build writes: a pipe, so colorette leaves the colour off. */
@@ -100,11 +93,12 @@ describe('the prerender concurrency lever', () => {
 });
 
 describe('reading a prerender pass off the build log', () => {
-  it('takes the phase duration from Nitro rather than timing the build', () => {
+  it('takes the phase duration from Nuxt rather than timing the build', () => {
     const parsed = parsePrerenderLog(log);
 
     expect(parsed.routes).toBe(1132);
-    expect(parsed.prerenderMs).toBe(189_700);
+    expect(parsed.prerenderMs).toBe(189_000);
+    expect(parsed.seeded).toBe(258);
   });
 
   /**
@@ -115,39 +109,49 @@ describe('reading a prerender pass off the build log', () => {
     expect(parsePrerenderLog(plain)).toEqual(parsePrerenderLog(log));
   });
 
-  it('does not read Vite’s bundle table as a prerender failure', () => {
+  it('reads the time of every rendered route, and no other line', () => {
+    const rendered = [
+      { route: '/', ms: 245 },
+      { route: '/0.26.x', ms: 1070 }
+    ];
+
+    expect(parsePrerenderLog(log).rendered).toEqual(rendered);
     expect(
-      parsePrerenderLog('dist/manifest.json    101.95 kB │ gzip:   9.81 kB\n')
-        .errors
-    ).toEqual([]);
+      parsePrerenderLog(log.replaceAll(/^/gm, 'www:build: ')).rendered
+    ).toEqual(rendered);
   });
 
-  it('reports the routes that errored, and where they were linked from', () => {
+  it.each([
+    ['0.4ms', 0.4],
+    ['45ms', 45],
+    ['7.04s', 7040],
+    ['3m 09s', 189_000],
+    ['1h 02m 03s', 3_723_000]
+  ])('reads %s', (text, ms) => {
+    expect(durationMs(text)).toBe(ms);
+  });
+
+  it('reports the routes that errored', () => {
     const parsed = parsePrerenderLog(log);
 
     expect(parsed.errors).toEqual([
       {
         route: '/demo/api/shipments',
-        message: '[404] Page not found: /demo/api/shipments'
+        message: '404 Page not found: /demo/api/shipments'
       },
       {
         route: '/de/demo/api/shipments',
-        message: '[404] Page not found: /de/demo/api/shipments'
+        message: '404 Page not found: /de/demo/api/shipments'
       }
     ]);
   });
 
-  /**
-   * `Linked from` hangs off the SAME `│ └──` lead as the error message above
-   * it, so a parser matching the lead alone counts one dead link twice — and
-   * the routes that fail on this site are linked from up to 42 places.
-   */
-  it('does not mistake a "Linked from" line for a second error', () => {
+  it('does not mistake a page that links to a dead route for a second error', () => {
     expect(parsePrerenderLog(log).errors).toHaveLength(2);
   });
 
   it('says nothing rather than guessing when the pass never finished', () => {
-    const parsed = parsePrerenderLog('ℹ Prerendering 1 initial routes\n');
+    const parsed = parsePrerenderLog('● Prerendering routes 0/1\n');
 
     expect(parsed.routes).toBeUndefined();
     expect(parsed.prerenderMs).toBeUndefined();

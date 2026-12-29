@@ -100,41 +100,51 @@ export function stripBuildLogAnsi(line: string): string {
   return line.replaceAll(ANSI, '');
 }
 
-/** Nitro's closing line for the crawl, and the only timing this trusts. */
-const PRERENDERED = /Prerendered (\d+) routes in ([\d.]+) seconds/;
+/** A duration as the Nuxt CLI writes one: `45ms`, `7.04s`, `3m 09s`. */
+const DURATION = String.raw`(?:\d+h )?(?:\d+m )?[\d.]+m?s`;
 
-/** The opening line: how many routes seeded the crawl, not how many it found. */
-const PRERENDERING = /Prerendering (\d+) (?:initial )?routes/;
+/** A duration of the Nuxt CLI in milliseconds. */
+export function durationMs(text: string): number {
+  const match = /^(?:(\d+)h )?(?:(\d+)m )?([\d.]+)(ms|s)$/.exec(text);
+  if (!match) return NaN;
+  const [, hours = 0, minutes = 0, value, unit] = match;
+  if (unit === 'ms') return Number(value);
+  return Math.round(
+    (Number(hours) * 3600 + Number(minutes) * 60 + Number(value)) * 1000
+  );
+}
+
+/** The closing line of the crawl, and the only timing this trusts. */
+const PRERENDERED = new RegExp(`Prerendered (\\d+) routes? in (${DURATION})`);
 
 /**
- * One rendered route: `[nitro]   ├─ /guides (150ms)`.
+ * The progress line: `● Prerendering routes 0/258 (20.9s · total 42.5s)`.
  *
- * NOT ANCHORED TO THE START OF THE LINE, and that is not laziness. Nitro logs
- * the crawl through a TAGGED consola instance, so every line of it arrives as
- * `[nitro]   ├─ …` — a pattern anchored on the indent matches a hand-written
- * example perfectly and finds nothing whatsoever in a real build. The `├─` lead
- * is distinctive enough to search for on its own.
+ * It is repeated while the crawl finds more, so only the first one says how many
+ * routes seeded it.
  */
-const ROUTE = /├─ (\S+) \((\d+)ms\)/;
+const PRERENDERING = /Prerendering routes \d+\/(\d+)/;
 
 /**
- * The line an error hangs on under its route: `  │ └── [404] Page not found`.
- *
- * `Linked from` uses the SAME lead, so the message has to be excluded by its
- * text rather than by its shape. On this site that is not a nicety: the routes
- * that fail are linked from up to 42 places each, and counting those lines
- * would report 42 errors where there is one.
- *
- * The whole `│ └── ` lead has to be in the pattern, tag prefix or not: Vite
- * draws its bundle table with the same box character, and a looser match reads
- * `manifest.json  101.95 kB │ gzip: 9.81 kB` as a prerender failure.
+ * One rendered route: `  /guides   150ms`. A task runner can put its own prefix
+ * before the indent, `www:build:   /guides   150ms`. A skipped route has no time.
  */
-const ERROR_LINE = /│ (?:└──|├──) (.+)$/;
+const ROUTE = new RegExp(`^(?:\\S+: )? {2}(/\\S*) +(${DURATION})$`);
+
+/** The line above the routes the crawl could not render. */
+const FAILED = /Failed to prerender \d+ routes?:$/;
+
+/**
+ * One of them: `  /demo/api/shipments (404 Page not found)`. The pages that link
+ * to it follow on a line of their own, indented further.
+ */
+const FAILED_ROUTE = /^(?:\S+: )? {2}(\/\S*)(?: \((.+)\))?$/;
+const LINKED_FROM = /^(?:\S+: )? {4}linked from /;
 
 export interface PrerenderError {
   /** The route that failed. */
   route: string;
-  /** What Nitro said about it. */
+  /** The status and message Nuxt reports for it. */
   message: string;
 }
 
@@ -147,6 +157,8 @@ export interface ParsedPrerenderLog {
   prerenderMs?: number;
   /** Every route the crawl could not render, once each. */
   errors: PrerenderError[];
+  /** Every route the crawl rendered, with the time its request took. */
+  rendered: { route: string; ms: number }[];
 }
 
 /**
@@ -158,36 +170,42 @@ export interface ParsedPrerenderLog {
  * site is the most misleading value this file could produce.
  */
 export function parsePrerenderLog(log: string): ParsedPrerenderLog {
-  const parsed: ParsedPrerenderLog = { errors: [] };
-  let current: string | undefined;
+  const parsed: ParsedPrerenderLog = { errors: [], rendered: [] };
+  let failures = false;
 
   for (const raw of log.split('\n')) {
-    const line = stripBuildLogAnsi(raw);
+    const line = stripBuildLogAnsi(raw).trimEnd();
 
-    const route = ROUTE.exec(line);
-    if (route) {
-      current = route[1];
+    if (failures) {
+      if (LINKED_FROM.test(line)) continue;
+      const failure = FAILED_ROUTE.exec(line);
+      if (failure) {
+        parsed.errors.push({ route: failure[1]!, message: failure[2] ?? '' });
+        continue;
+      }
+      failures = false;
+    }
+
+    if (FAILED.test(line)) {
+      failures = true;
       continue;
     }
 
-    const failure = ERROR_LINE.exec(line);
-    if (failure && current && !failure[1]!.startsWith('Linked from')) {
-      parsed.errors.push({ route: current, message: failure[1]! });
-      // One error per route: a second `│ ├──` line under the same route is the
-      // link list, and the route is already recorded.
-      current = undefined;
+    const route = ROUTE.exec(line);
+    if (route) {
+      parsed.rendered.push({ route: route[1]!, ms: durationMs(route[2]!) });
       continue;
     }
 
     const done = PRERENDERED.exec(line);
     if (done) {
       parsed.routes = Number(done[1]);
-      parsed.prerenderMs = Math.round(Number(done[2]) * 1000);
+      parsed.prerenderMs = durationMs(done[2]!);
       continue;
     }
 
     const started = PRERENDERING.exec(line);
-    if (started) parsed.seeded = Number(started[1]);
+    if (started) parsed.seeded ??= Number(started[1]);
   }
 
   return parsed;
@@ -661,8 +679,8 @@ export function formatPrerenderBenchReport(
 
   lines.push(
     '',
-    '<sub>The prerender phase is Nitro’s own `Prerendered N routes in X',
-    'seconds`, not the whole build. Warm medians decide; cold builds are the',
+    '<sub>The prerender phase is Nuxt’s own `Prerendered N routes in X`,',
+    'not the whole build. Warm medians decide; cold builds are the',
     'ones exposed to render timeouts.</sub>',
     ''
   );

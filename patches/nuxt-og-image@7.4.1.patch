@@ -1,8 +1,8 @@
 diff --git a/dist/module.mjs b/dist/module.mjs
-index b6d2be3..53986d6 100644
+index 93089ca..03f1b6d 100644
 --- a/dist/module.mjs
 +++ b/dist/module.mjs
-@@ -2278,7 +2278,13 @@ function setupPrerenderHandler(options, resolve, getDetectedRenderers, nuxt = us
+@@ -2300,7 +2300,13 @@ function setupPrerenderHandler(options, resolve, getDetectedRenderers, nuxt = us
  			for (const file of files) {
  				if (file.startsWith(".")) continue;
  				const filePath = join(buildCacheDir, file);
@@ -78,10 +78,10 @@ index 6201706..3f177e4 100644
 +	}
  }
 diff --git a/dist/runtime/server/util/eventHandlers.js b/dist/runtime/server/util/eventHandlers.js
-index d7fefe1..f4bb5e6 100644
+index c779a69..85bc87e 100644
 --- a/dist/runtime/server/util/eventHandlers.js
 +++ b/dist/runtime/server/util/eventHandlers.js
-@@ -163,7 +163,7 @@ async function renderOgImage(e, ctx) {
+@@ -175,7 +175,7 @@ async function renderOgImage(e, ctx) {
  		});
  	}
  	// Check build cache first (CI persistence)
@@ -90,7 +90,7 @@ index d7fefe1..f4bb5e6 100644
  	if (buildCachedImage) {
  		timings.record("cache-hit", 0);
  		return buildCachedImage;
-@@ -246,7 +246,7 @@ async function renderOgImage(e, ctx) {
+@@ -266,7 +266,7 @@ async function renderOgImage(e, ctx) {
  		await cacheApi.update(image);
  		// Save to build cache for CI persistence
  		if (import.meta.prerender && ctx.options.cacheMaxAgeSeconds) {
