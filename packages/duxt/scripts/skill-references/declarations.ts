@@ -224,12 +224,23 @@ function inspectComponent(
   if (script && !scriptSetup) {
     const module = source(file, script.content);
     const exported = module.statements.find(ts.isExportAssignment)?.expression;
+    // A wrapper exports a copy: `const component = { ...X } as typeof X`.
+    const copy = collect(module, ts.isVariableDeclaration).find(
+      ({ name }) => name.getText() === exported?.getText()
+    )?.initializer;
+    const literal = copy && ts.isAsExpression(copy) ? copy.expression : copy;
+    const spread =
+      literal &&
+      ts.isObjectLiteralExpression(literal) &&
+      literal.properties.length === 1
+        ? literal.properties[0]
+        : undefined;
     const wrapped = module.statements.find(
       (statement): statement is ts.ImportDeclaration =>
         ts.isImportDeclaration(statement) &&
-        exported !== undefined &&
-        ts.isIdentifier(exported) &&
-        statement.importClause?.name?.text === exported.text
+        spread !== undefined &&
+        ts.isSpreadAssignment(spread) &&
+        statement.importClause?.name?.text === spread.expression.getText()
     );
     const specifier = wrapped?.moduleSpecifier;
     if (
