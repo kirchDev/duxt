@@ -8,9 +8,26 @@
  * current one. Either half alone leaves one audience wrong, so the head tags in
  * `[...slug].vue` and this banner ship together.
  */
+defineOptions({ inheritAttrs: false });
+
 const { current, kind, preferred, preferredPath, shouldWarn } =
   useDuxtVersion();
+const path = useDuxtPath();
 const localeLink = useDuxtLink();
+
+/** `preferredPath`, which the canonical reads too, as a switch of version. */
+const preferredLink = computed(() => {
+  const from = current.value?.prefix;
+  const to = preferred.value?.prefix || '/';
+  const same = versionPath(path.value, from, to);
+
+  return versionSwitchLink(
+    path.value,
+    from,
+    to,
+    new Set(preferredPath.value === same ? [] : [same])
+  );
+});
 
 const message = computed(() => `duxt.version.${kind.value}`);
 
@@ -73,6 +90,7 @@ const tone = computed(
        below, leaving the icon stranded above it. -->
   <UiAlert
     v-if="shouldWarn"
+    v-bind="$attrs"
     role="status"
     class="mb-6 flex items-start gap-2.5 rounded-md border border-s-2 bg-muted/30 px-3 py-2.5"
     :class="tone.rule"
@@ -98,7 +116,7 @@ const tone = computed(
 
         <NuxtLink
           v-if="offersUpgrade && preferred"
-          :to="localeLink(preferredPath)"
+          :to="localeLink(preferredLink)"
           class="font-medium text-foreground underline underline-offset-4"
         >
           {{ $t('duxt.version.goToCurrent', { preferred: preferred.version }) }}
@@ -106,4 +124,8 @@ const tone = computed(
       </UiAlertDescription>
     </div>
   </UiAlert>
+
+  <!-- Here, so that every page that draws this banner has it, and outside its
+       condition: the version switched to is often the one with no warning. -->
+  <DuxtVersionNotice />
 </template>

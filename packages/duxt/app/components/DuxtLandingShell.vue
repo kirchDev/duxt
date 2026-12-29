@@ -1,5 +1,7 @@
 <script setup lang="ts">
 defineProps<{ wide?: boolean; padBottom?: boolean }>();
+
+const inContent = inject(DUXT_LANDING_IN_CONTENT, false);
 </script>
 
 <template>
@@ -11,6 +13,11 @@ defineProps<{ wide?: boolean; padBottom?: boolean }>();
         padBottom
     }"
   >
+    <!-- A default version served at `/` starts on a landing. -->
+    <DuxtVersionNotice
+      v-if="!inContent"
+      class="mx-auto mt-8 mb-[calc(1.5rem-var(--duxt-landing-gap))] w-[calc(100%-2rem)] max-w-5xl self-start"
+    />
     <slot />
   </div>
 </template>

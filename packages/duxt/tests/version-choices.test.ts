@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   choicePrefix,
   versionChoices,
-  versionRoots
+  versionRoots,
+  versionServing
 } from '../app/utils/version-choices';
 import { resolveSources } from '../build/sources/sources-resolve';
 import { sourceForPath, versionPath } from '../app/utils/version-paths';
@@ -428,5 +429,37 @@ describe('a site that publishes a reference beside its documentation', () => {
       { label: '2.x', to: '/releases', description: 'default' },
       { label: '1.x', to: '/1.x/releases', description: undefined }
     ]);
+  });
+});
+
+describe('versionServing', () => {
+  const wiki = source({ repo: 'duxt', prefix: '/wiki' });
+  const manifest = [v2, v1, wiki];
+  const derived = versionChoices(manifest, v2, undefined);
+  const labelOf = (
+    path: string,
+    choices: readonly DuxtReadonlyLink[] = derived
+  ) => versionServing(path, choices, manifest)?.label;
+
+  it('names the version that serves a path', () => {
+    expect(labelOf('/1.x/guides')).toBe('1.x');
+    expect(labelOf('/guides')).toBe('2.x');
+  });
+
+  it('is no version of another source, though the default serves every path', () => {
+    expect(labelOf('/wiki/page')).toBeUndefined();
+  });
+
+  it('is no configured entry that no source of the site serves', () => {
+    const configured = [
+      { label: 'Two', to: '/' },
+      { label: 'Archive', to: '/archive' },
+      { label: 'Elsewhere', to: 'https://v0.example.com' }
+    ];
+
+    expect(labelOf('/', configured)).toBe('Two');
+    expect(labelOf('/archive', configured)).toBe('Two');
+    expect(labelOf('https://v0.example.com', configured)).toBe('Two');
+    expect(labelOf('/1.x/guides', configured)).toBeUndefined();
   });
 });

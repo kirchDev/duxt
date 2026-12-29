@@ -6,6 +6,8 @@
       "deprecated": "您正在瀏覽 {version} 的文件。此版本已淘汰，不再更新。建議升級至 {preferred}。",
       "eol": "您正在瀏覽 {version} 的文件。此版本已終止支援，不再有任何變更。",
       "goToCurrent": "前往 {preferred}",
+      "missing": "{version} 中沒有 {page}。該版本從這裡開始。",
+      "back": "返回 {version} 中的 {page}",
       "status": {
         "upcoming": "即將推出",
         "current": "目前",
