@@ -29,6 +29,7 @@ import { checkDemoTree } from './demo-tree.ts';
 import { checkDocsPageInfo } from './docs-page-info.ts';
 import { checkDocsStructure } from './docs-structure.ts';
 import { checkHeaderVersion } from './header-version.ts';
+import { checkIconBundle } from './icon-bundle.ts';
 import { checkReleasePages } from './release-pages.ts';
 import { checkSinceBadges } from './since-badges.ts';
 import { checkPinnedNotice } from './pinned-notice.ts';
@@ -197,7 +198,8 @@ function interfaceParts(browser: Browser) {
       checkLandingTabGroup: () => checkLandingTabGroup(browser),
       checkLandingShowcase: () => checkLandingShowcase(browser),
       checkComparisonLayout: () => checkComparisonLayout(browser, origin),
-      checkDemoNotice: () => checkDemoNotice(browser)
+      checkDemoNotice: () => checkDemoNotice(browser),
+      checkIconBundle: () => checkIconBundle(browser, origin)
     },
     consent: {
       checkConsentVideos: () => checkConsentVideos(browser, origin),

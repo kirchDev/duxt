@@ -139,6 +139,13 @@ async function assertTabInArticle(page: Page) {
   return { top, now };
 }
 
+/** The page at `path` is at its top: its title has focus, and Tab stays there. */
+async function assertTop(page: Page, path: string) {
+  await assertTitle(page, path);
+  const tab = await assertTabInArticle(page);
+  assert.deepEqual([tab.top, tab.now.top], [0, 0], 'Tab stays at the top');
+}
+
 /** Tab continues from the heading `id`, which stays where the jump put it. */
 async function assertContinues(page: Page, id: string) {
   await page.waitForURL((url) => decodeURIComponent(url.hash) === `#${id}`);
@@ -537,23 +544,14 @@ const CASES: Case[] = [
       await push(page, `${LONG}#${LATE}`);
       await assertContinues(page, LATE);
       await scrollTo(page, 0);
-      const assertTop = async () => {
-        await assertTitle(page, LONG);
-        const tab = await assertTabInArticle(page);
-        assert.deepEqual(
-          [tab.top, tab.now.top],
-          [0, 0],
-          'Tab stays at the top'
-        );
-      };
       await page.goBack();
       await assertTitle(page, '/docs/versions');
       await page.goForward();
-      await assertTop();
+      await assertTop(page, LONG);
       await push(page, '/docs/comparison');
       await assertTitle(page, '/docs/comparison');
       await page.goBack();
-      await assertTop();
+      await assertTop(page, LONG);
     }
   },
   {
@@ -569,6 +567,68 @@ const CASES: Case[] = [
       await assertRestored(page, LONG, 600);
       await page.goForward();
       await assertContinues(page, LATE);
+    }
+  },
+  {
+    name: 'Back and Forward to the top of the same page',
+    width: WIDE,
+    async run(page, origin) {
+      await open(page, origin + LONG);
+      const byContents = () => jump(page, contents(page), 'pointer');
+      const bySearch = async () => {
+        await search(page, 'wrapper', /^\s*A wrapper that/);
+        return LATE;
+      };
+      for (const follow of [byContents, bySearch]) {
+        const id = await follow();
+        await assertContinues(page, id);
+        await page.goBack();
+        await page.waitForURL((url) => !url.hash);
+        await assertTop(page, LONG);
+        await page.goForward();
+        await assertContinues(page, id);
+        await page.goBack();
+        await page.waitForURL((url) => !url.hash);
+        await assertTop(page, LONG);
+      }
+    }
+  },
+  {
+    name: 'Back to the top of the same page while the outline is open',
+    width: PHONE,
+    async run(page, origin) {
+      await open(page, origin + LONG);
+      await assertContinues(
+        page,
+        await jump(page, await openOutline(page), 'pointer')
+      );
+      await openOutline(page);
+      await page.goBack();
+      await page.waitForURL((url) => !url.hash);
+      await assertTop(page, LONG);
+    }
+  },
+  {
+    // The browser reports a followed `#heading` link as it reports Back.
+    name: 'a jump on a page without room to scroll',
+    width: WIDE,
+    async run(page, origin) {
+      await page.setViewportSize({ width: WIDE, height: 6000 });
+      await open(page, origin + LONG);
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollHeight <= innerHeight
+        ),
+        'the page has no room to scroll'
+      );
+      const id = await jump(page, contents(page), 'pointer');
+      await page.waitForURL((url) => decodeURIComponent(url.hash) === `#${id}`);
+      await settled(page);
+      assert.equal(
+        await page.evaluate(() => document.activeElement!.id),
+        id,
+        `#${id} has focus, not ${(await read(page)).active}`
+      );
     }
   },
   {
