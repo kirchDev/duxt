@@ -6,6 +6,8 @@
       "deprecated": "Luet version {version} dokumentaatiota. Versio on vanhentunut, eikä sitä enää päivitetä. Harkitse päivittämistä versioon {preferred}.",
       "eol": "Luet version {version} dokumentaatiota. Version elinkaari on päättynyt, eikä siihen enää tehdä muutoksia.",
       "goToCurrent": "Siirry versioon {preferred}",
+      "missing": "Sivua {page} ei ole versiossa {version}. Tämä versio alkaa tästä.",
+      "back": "Takaisin: {page} ({version})",
       "status": {
         "upcoming": "tuleva",
         "current": "nykyinen",
