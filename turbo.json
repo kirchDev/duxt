@@ -42,6 +42,7 @@
     },
     "www#test": {
       "outputs": [],
+      "env": ["GITHUB_BASE_REF"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/docs/**",
@@ -49,7 +50,10 @@
         "$TURBO_ROOT$/.github/workflows/**",
         "$TURBO_ROOT$/.github/actions/**",
         "$TURBO_ROOT$/package.json",
-        "$TURBO_ROOT$/packages/duxt/package.json",
+        "$TURBO_ROOT$/packages/*/package.json",
+        "$TURBO_ROOT$/bumpthis.toml",
+        "$TURBO_ROOT$/.changeset/**",
+        "$TURBO_ROOT$/skills/upgrade-duxt/upgrades/**",
         "$TURBO_ROOT$/packages/duxt-gallery/app/utils/gallery-filter.ts",
         "$TURBO_ROOT$/packages/duxt-gallery/build/website.ts"
       ]

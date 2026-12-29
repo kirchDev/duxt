@@ -222,3 +222,25 @@ patchedDependencies:
   # Work with parse5 8, which keeps pending text as a range of the input. Without
   # this, text between raw HTML nodes is lost. Drop it with the override above.
   'hast-util-raw@9.1.0': patches/hast-util-raw@9.1.0.patch
+
+permissions:
+  '@nuxtjs/robots':
+    skills: false
+  '@nuxtjs/sitemap':
+    skills: false
+  nuxt-link-checker:
+    skills: false
+  nuxt-og-image:
+    skills: false
+  nuxt-schema-org:
+    skills: false
+  nuxt-seo-utils:
+    skills: false
+  nuxt-site-config:
+    skills: false
+  nuxtseo-layer-devtools:
+    skills: false
+  posthog-js:
+    skills: false
+  taze:
+    skills: false

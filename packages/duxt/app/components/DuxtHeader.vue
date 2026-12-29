@@ -10,6 +10,7 @@ import { useSidebar } from './ui/sidebar/utils';
 const duxt = useDuxtConfig();
 const colorMode = useColorMode();
 const path = useDuxtPath();
+const paths = useDuxtMenuPaths();
 const localeLink = useDuxtLink();
 const landingOnly = duxt.deployment === 'landing';
 const docsLink = landingOnly ? useDuxtDocsLink() : undefined;
@@ -77,7 +78,9 @@ function linkTarget(link: DuxtReadonlyLink) {
 }
 
 function isActive(to?: string) {
-  return Boolean(to && to !== '/' && path.value.startsWith(to));
+  return Boolean(
+    to && to !== '/' && paths.value.some((path) => path.startsWith(to))
+  );
 }
 
 /**
@@ -142,46 +145,45 @@ const { links: outlineLinks, open: outlineOpen } = useDuxtOutline();
 
 // Shared, so a control outside the header can open the sheet.
 const { open: sheetOpen, atScope } = useDuxtSheet();
-const route = useRoute();
+const router = useRouter();
 
 watch(sheetOpen, (open) => {
   if (!open) atScope.value = false;
 });
 
-// Closed by navigating, the page takes focus; closed any other way, it goes
-// back to the burger that opened it — the sheet has no trigger of its own to
-// return it to, since the button sits outside the sidebar.
+// Closed by navigating, the page takes focus, or the heading an outline entry
+// jumped to; closed any other way, it goes back to the button that opened the
+// sheet — neither has a trigger of its own to return it to, since the buttons
+// sit outside the sidebars.
 let navigated = false;
+// The router's address, not `useRoute()`: that one belongs to the layout, and a
+// page in another layout replaces this header before it changes. `sync`, so the
+// shared state is closed before the next header reads it.
 watch(
-  () => route.fullPath,
+  () => router.currentRoute.value.fullPath,
   () => {
-    if (sheetOpen.value) navigated = true;
+    if (sheetOpen.value || outlineOpen.value) navigated = true;
     sheetOpen.value = false;
     outlineOpen.value = false;
-  }
+  },
+  { flush: 'sync' }
 );
 const menuButton = useTemplateRef<{ $el: HTMLElement }>('menuButton');
 const outlineButton = useTemplateRef<{ $el: HTMLElement }>('outlineButton');
-// The outline's links are anchors on this page: the route's hash changes and
-// the watcher above closes the sheet, and the heading jumped to is where the
-// reader is. Closed any other way, focus goes back to its button.
-watch(outlineOpen, (open) => {
-  if (open) return;
-  setTimeout(() => {
-    const active = document.activeElement;
-    if (!active || active === document.body) outlineButton.value?.$el?.focus();
+function returnFocus(open: Ref<boolean>, button: typeof menuButton) {
+  watch(open, (value) => {
+    if (value) return;
+    const skip = navigated;
+    navigated = false;
+    if (skip) return;
+    setTimeout(() => {
+      const active = document.activeElement;
+      if (!active || active === document.body) button.value?.$el?.focus();
+    });
   });
-});
-watch(sheetOpen, (open) => {
-  if (open) return;
-  const skip = navigated;
-  navigated = false;
-  if (skip) return;
-  setTimeout(() => {
-    const active = document.activeElement;
-    if (!active || active === document.body) menuButton.value?.$el?.focus();
-  });
-});
+}
+returnFocus(sheetOpen, menuButton);
+returnFocus(outlineOpen, outlineButton);
 
 // The menu is shadcn's sidebar in its sheet form: below `lg`, where the burger
 // is drawn and the desktop column and navbar are gone. Rendered only there —
@@ -230,7 +232,7 @@ const sheet = computed(() =>
 
 /** A group owns the page when any of its children does. */
 function groupActive(link: DuxtReadonlyLink) {
-  return menuOwns(link, path.value);
+  return menuOwns(link, ...paths.value);
 }
 
 const sheetLevels = useTemplateRef('sheetLevels');

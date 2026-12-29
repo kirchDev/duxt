@@ -144,6 +144,14 @@ const FIXTURES = {
 /** The dark twin, which shares the light file's alt and so needs its own handle. */
 const DARK_TWIN = 'img[srcset*="screenshot-dark"]';
 
+/** The demo's favicon, which three wiki articles also show in their infobox. */
+const FAVICON = '/favicon.svg';
+const FAVICON_ARTICLES = [
+  '/wiki/lumen-harbour',
+  '/wiki/crown-light',
+  '/wiki/reed-light'
+];
+
 async function main() {
   const executablePath = browserPath();
 
@@ -233,6 +241,9 @@ async function main() {
       failures.push(...responsive(found, dark!));
       failures.push(...passThrough(found));
       failures.push(...backdrop(found));
+      failures.push(
+        ...(await demoFavicon(browser, `http://localhost:${demoPort}`))
+      );
       for (const alt of Object.values(FIXTURES)) {
         if (
           window.document.querySelector(
@@ -276,6 +287,45 @@ async function main() {
     await browser.close();
     await Promise.all([server.stop(), demo.stop()]);
   }
+}
+
+/** The demo serves its favicon, links it, and draws it in the wiki. */
+async function demoFavicon(
+  browser: Browser,
+  origin: string
+): Promise<string[]> {
+  const failures: string[] = [];
+  const served = await fetch(origin + FAVICON);
+  const type = served.headers.get('content-type');
+  if (served.status !== 200 || !type?.startsWith('image/svg+xml'))
+    failures.push(
+      `the demo's ${FAVICON} is not served as an SVG (${served.status}, ${type})`
+    );
+
+  const start = await fetch(origin, { headers: { accept: 'text/html' } });
+  const { document } = new JSDOM(await start.text()).window;
+  if (!document.head.querySelector(`link[rel="icon"][href="${FAVICON}"]`))
+    failures.push(`the demo's start page does not link ${FAVICON}`);
+
+  const page = await browser.newPage();
+  try {
+    for (const route of FAVICON_ARTICLES) {
+      await page.goto(origin + route);
+      const loaded = await page
+        .locator(`[data-infobox] img[src="${FAVICON}"]`)
+        .evaluate(async (element) => {
+          const image = element as HTMLImageElement;
+          image.loading = 'eager';
+          await image.decode().catch(() => {});
+          return image.naturalWidth > 0;
+        });
+      if (!loaded) failures.push(`${route}: the infobox image did not load`);
+    }
+  } finally {
+    await page.close();
+  }
+
+  return failures;
 }
 
 /** The viewer's close control occupies its own surface, never the image. */

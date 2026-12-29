@@ -7,6 +7,7 @@ export type Context = Record<string, unknown>;
 type Functions = Record<string, (...args: unknown[]) => unknown>;
 
 export interface Job {
+  name?: string;
   needs?: string | string[];
   if?: string;
   steps: Step[];

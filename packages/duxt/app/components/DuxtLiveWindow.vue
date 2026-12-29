@@ -195,18 +195,40 @@ onMounted(() => {
 });
 
 /**
- * The origin comes from the REQUEST, which both halves can read: `window` on
- * the client, the incoming headers on the server. Every other source swaps the
- * printed string once — at the frame's first load, or at hydration — and that
- * swap is a flicker between two spellings of one page.
+ * The server picks the origin and hands it to the browser with the page. A
+ * prerendered page is requested by the prerenderer and read somewhere else, so
+ * it names the configured site, or none; reading `window` while hydrating would
+ * print another address than the HTML holds.
  */
-const requestUrl = useRequestURL({
-  xForwardedHost: true,
-  xForwardedProto: true
+const origin = useState('duxt-live-window-origin', () => {
+  const request = useRequestURL({
+    xForwardedHost: true,
+    xForwardedProto: true
+  });
+  if (!import.meta.prerender) return request.origin;
+  return duxtConfiguredOrigin(
+    useRequestEvent()?.context.siteConfig?.stack,
+    request
+  );
+});
+
+const address = computed(() =>
+  origin.value ? new URL(target.value, origin.value).href : target.value
+);
+
+/**
+ * The address the HTML holds, printed until the page is hydrated. On `/` the
+ * browser can already be on the reader's own language by then, whose path
+ * differs.
+ */
+const served = useState(`duxt-live-window-${useId()}`, () => address.value);
+const hydrating = ref(useNuxtApp().isHydrating);
+onMounted(() => {
+  hydrating.value = false;
 });
 
 const href = computed(
-  () => location.value?.href ?? new URL(target.value, requestUrl.origin).href
+  () => location.value?.href ?? (hydrating.value ? served.value : address.value)
 );
 
 /** The frame's current page, falling back to the one it was pointed at. */

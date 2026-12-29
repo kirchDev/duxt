@@ -59,6 +59,8 @@ export function checkConsumerPrerender(part?: string) {
     );
     for (const [folder, title] of [
       ['docs/de-DE', 'Anleitung'],
+      ['docs/pt-PT', 'Guia'],
+      ['docs/pt-BR', 'Guia'],
       ['legacy', 'Legacy guide'],
       ['legacy/de-DE', 'Ältere Anleitung']
     ]) {
@@ -80,8 +82,6 @@ export function checkConsumerPrerender(part?: string) {
     }
     mkdirSync(join(site, 'app/pages'), { recursive: true });
     if (checkLanding) {
-      mkdirSync(join(site, 'docs/pt-PT'));
-      mkdirSync(join(site, 'docs/pt-BR'));
       copyFileSync(
         new URL(
           '../../../apps/demo/fixtures/landing/index.mdc',
@@ -99,10 +99,6 @@ export function checkConsumerPrerender(part?: string) {
       writeFileSync(
         join(site, 'docs/pt-BR/index.draft.md'),
         '---\ntitle: Draft landing\nlayout: landing\n---\n\n# Draft landing\n'
-      );
-      writeFileSync(
-        join(site, 'docs/pt-BR/guide.md'),
-        '---\ntitle: Guia\ndescription: Guia para a tripulação.\n---\n'
       );
       writeFileSync(
         join(site, 'legacy/index.md'),
@@ -142,7 +138,7 @@ definePageMeta({ layout: false });
     );
     writeFileSync(
       join(site, 'app/app.config.ts'),
-      `const locales = ['en-GB', 'de-DE'${checkLanding ? ", 'pt-PT', 'pt-BR'" : ''}];
+      `const locales = ['en-GB', 'de-DE', 'pt-PT', 'pt-BR'];
 const origin = { repo: 'example/fixture' };
 export default defineAppConfig({ duxt: { locales, landing: { headline: 'Configured landing' }, sources: [
   { path: 'docs', version: 'main', origin, locales, history: false },
@@ -161,6 +157,8 @@ export default defineAppConfig({ duxt: { locales, landing: { headline: 'Configur
         "export default defineEventHandler((event) => { if (getRouterParam(event, 'id') === 'retired.json') throw createError({ statusCode: 404 }); return { value: 'Prerender-only entry' }; });\n"
       );
     }
+    // The first Portuguese landing page opens both Portuguese collections, which
+    // changes the key order of its payload. A split build starts with /pt-BR.
     writeFileSync(
       join(site, 'nuxt.config.ts'),
       `import { copyFileSync, cpSync, readFileSync, rmSync } from 'node:fs';
@@ -178,7 +176,7 @@ export default defineNuxtConfig({
   ogImage: { enabled: false },
   sitemap: { credits: false },
   ...(buildId ? { buildId, runtimeConfig: { app: { buildId } }, plugins: ['./pin-prerendered-at.server.ts'] } : {}),
-  nitro: { prerender: { concurrency: 1, crawlLinks: true, failOnError: false, routes: ['/', '/guide', '/sitemap.xml', '/v1/guide', '/de-DE/v1/guide', '/shared-intro', '/de-DE/shared-intro'${checkLanding ? ", '/de-DE', '/pt-PT', '/pt-BR', '/vue-landing'" : ''}] } },
+  nitro: { prerender: { concurrency: 1, crawlLinks: true, failOnError: false, routes: ['/', '/guide', '/sitemap.xml', '/v1/guide', '/de-DE/v1/guide', '/pt-PT/v1/guide', '/pt-BR/v1/guide', '/shared-intro', '/de-DE/shared-intro', '/de-DE', '/pt-BR', '/pt-PT'${checkLanding ? ", '/vue-landing'" : ''}] } },
   hooks: {
     'modules:done'() {
       // Use local copies of the branch and tag without downloading a remote.
@@ -215,6 +213,7 @@ export default defineNuxtConfig({
         }
       );
     const output = join(site, '.output');
+    const config = join(site, 'nuxt.config.ts');
     if (checkLanding) {
       const ordinary = consumer.nuxt(['build'], {
         NUXT_TELEMETRY_DISABLED: '1'
@@ -312,6 +311,20 @@ export default defineNuxtConfig({
       );
       rmSync(output, { recursive: true });
       if (part) return;
+      // Which landing page a process renders first shows in its payload, so the
+      // comparison below uses the same site as the separate parts.
+      for (const file of [
+        'app/pages/vue-landing.vue',
+        'docs/_partials/index.md',
+        'docs/pt-BR/index.draft.md',
+        'docs/pt-PT/index.md',
+        'legacy/index.md'
+      ])
+        rmSync(join(site, file));
+      writeFileSync(
+        config,
+        readFileSync(config, 'utf8').replace(", '/vue-landing'", '')
+      );
     }
     if (!part || part === 'undeclared') {
       const undeclared = join(site, '.data', 'undeclared');
@@ -339,7 +352,6 @@ export default defineNuxtConfig({
       );
       if (part) return;
     }
-    const config = join(site, 'nuxt.config.ts');
     writeFileSync(
       config,
       readFileSync(config, 'utf8').replace(
@@ -371,6 +383,18 @@ export default defineNuxtConfig({
         });
         assert.equal(seeded.status, 0, seeded.output);
         ordinarySite = snapshot(output);
+        // pt-PT is declared first but sorts last, so the pair reveals route order.
+        const sitemap = ordinarySite.get('__sitemap__/de-DE.xml')!.toString();
+        const guide = sitemap
+          .split('<url>')
+          .find((entry) =>
+            entry.includes('<loc>https://example.test/de-DE/guide</loc>')
+          );
+        for (const locale of ['pt-PT', 'pt-BR'])
+          assert(
+            guide?.includes(`hreflang="${locale}"`),
+            `the sitemap entry of /de-DE/guide lists the ${locale} alternate`
+          );
         if (part === 'seeded') return writeManifest(ordinarySite);
         rmSync(output, { recursive: true });
       }

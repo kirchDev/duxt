@@ -3,15 +3,9 @@
 // menu goes as deep as the configuration does.
 defineProps<{ items: readonly DuxtReadonlyLink[] }>();
 
-const path = useDuxtPath();
+const paths = useDuxtMenuPaths();
 const localeLink = useDuxtLink();
 const docsLink = useDuxtDocsLink();
-
-function current(to?: string) {
-  if (!to) return undefined;
-  if (path.value === to) return 'page';
-  return to !== '/' && isInside(path.value, to) ? 'true' : undefined;
-}
 </script>
 
 <template>
@@ -22,7 +16,7 @@ function current(to?: string) {
       <UiDropdownMenuSubTrigger
         class="gap-2.5"
         :class="
-          menuOwns(item, path) ? 'font-medium text-foreground' : undefined
+          menuOwns(item, ...paths) ? 'font-medium text-foreground' : undefined
         "
       >
         <Icon v-if="item.icon" :name="item.icon" class="size-4 shrink-0" />
@@ -41,10 +35,10 @@ function current(to?: string) {
       <NuxtLink
         :to="item.docs ? docsLink(item.to) : localeLink(item.to)"
         :target="item.external ? '_blank' : undefined"
-        :aria-current="current(item.to)"
+        :aria-current="menuCurrent(item.to, paths)"
         class="block"
         :class="[
-          current(item.to) ? 'bg-accent/60' : undefined,
+          menuCurrent(item.to, paths) ? 'bg-accent/60' : undefined,
           item.component || item.display === 'callout'
             ? 'h-full p-0!'
             : undefined

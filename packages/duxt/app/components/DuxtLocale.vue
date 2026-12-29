@@ -7,9 +7,14 @@
  * `switchLocalePath` rather than a link to the locale's root — switching
  * language on a page about deploying should land on that same page in the new
  * language, not throw the reader back to the front door.
+ *
+ * With `no_prefix` that is the address already open, for every language, and a
+ * link to it does nothing. There an entry is an action that switches in place.
  */
-const { locale, locales } = useI18n();
+const { locale, locales, strategy, differentDomains, setLocale } = useI18n();
 const switchLocalePath = useSwitchLocalePath();
+const nuxtLink = resolveComponent('NuxtLink');
+const inPlace = strategy === 'no_prefix' && !differentDomains;
 
 const available = computed(() =>
   locales.value.map((entry) => ({
@@ -72,9 +77,19 @@ function flagFor(code: string): string | null {
       align="end"
       class="max-h-[min(20rem,var(--reka-dropdown-menu-content-available-height))] w-48"
     >
-      <UiDropdownMenuItem v-for="entry in available" :key="entry.code" as-child>
-        <NuxtLink
-          :to="switchLocalePath(entry.code)"
+      <UiDropdownMenuItem
+        v-for="entry in available"
+        :key="entry.code"
+        as-child
+        @select="inPlace && setLocale(entry.code)"
+      >
+        <component
+          :is="inPlace ? 'div' : nuxtLink"
+          v-bind="
+            inPlace
+              ? { 'aria-current': entry.code === locale ? 'true' : undefined }
+              : { to: switchLocalePath(entry.code) }
+          "
           class="flex items-center gap-2"
         >
           <Icon
@@ -88,7 +103,7 @@ function flagFor(code: string): string | null {
             class="ms-auto size-3.5 shrink-0"
             :class="entry.code === locale ? '' : 'opacity-0'"
           />
-        </NuxtLink>
+        </component>
       </UiDropdownMenuItem>
     </UiDropdownMenuContent>
   </UiDropdownMenu>

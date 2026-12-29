@@ -63,12 +63,20 @@ export default defineNuxtConfig({
         plugins: [
           fileURLToPath(new URL('./fixtures/aside-links.ts', import.meta.url)),
           fileURLToPath(
+            new URL('./fixtures/outline-switch.ts', import.meta.url)
+          ),
+          fileURLToPath(
             new URL('../fixtures/container-width.ts', import.meta.url)
           )
         ]
       }
     : {}),
   css: ['~/assets/css/demo.css'],
+  app: {
+    head: {
+      link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }]
+    }
+  },
   // The theme preview imports both fonts itself.
   modules: [(_, nuxt) => publishFontLicenses(nuxt, ['inter', 'geist'])],
   compatibilityDate: '2026-09-02',

@@ -7,6 +7,7 @@ import {
   readdirSync,
   readFileSync,
   renameSync,
+  rmSync,
   statSync,
   writeFileSync
 } from 'node:fs';
@@ -41,8 +42,17 @@ import { stageConsumerSite } from './consumer-site.ts';
  *    these files names a FILE of the export. A host's HTML fallback answering
  *    200 would hide a missing one, so nothing here asks a server.
  *
+ * With `no_prefix` the feed links pages that no route list names, so the split
+ * prerender has to write the same public files as the ordinary export, with
+ * and without a trailing slash.
+ *
  * And an export without a public URL fails naming the setting, unless the site
  * turned `nitro.prerender.failOnError` off: then the build is the site's call.
+ *
+ * A live preview window prints an address into the HTML. An export knows only
+ * the configured URL, so the bar holds that one, or the path without one, and
+ * the browser has to hydrate it unchanged — also on `/`, which moves a reader
+ * to their own language first.
  */
 const CHECK = 'check:static-export';
 const ORIGIN = 'https://static-export.example';
@@ -125,10 +135,15 @@ function files(dir: string): string[] {
 const isFile = (url: string) =>
   statSync(join(exported, url), { throwIfNoEntry: false })?.isFile() ?? false;
 
-function config(options = '', strategy = 'prefix', layers: string[] = []) {
+function config(
+  options = '',
+  strategy = 'prefix',
+  layers: string[] = [],
+  trailingSlash = true
+) {
   writeFileSync(
     join(site, 'nuxt.config.ts'),
-    `export default defineNuxtConfig({ extends: ${JSON.stringify([consumer.layer, ...layers])}, i18n: { strategy: ${JSON.stringify(strategy)}, trailingSlash: true }${options} });\n`
+    `export default defineNuxtConfig({ extends: ${JSON.stringify([consumer.layer, ...layers])}, i18n: { strategy: ${JSON.stringify(strategy)}, trailingSlash: ${trailingSlash} }${options} });\n`
   );
 }
 
@@ -142,10 +157,13 @@ function writeLayer(dir: string, name?: string, config = '{}') {
     );
 }
 
-function setFixtureGenerator(generator: false | { packages: false }) {
+function setFixtureGenerator(
+  generator: false | { packages: false },
+  locales?: string[]
+) {
   writeFileSync(
     join(site, 'app/app.config.ts'),
-    `import fixture from './fixture-config';\nexport default { duxt: { ...fixture.duxt, generator: ${JSON.stringify(generator)} } };\n`
+    `import fixture from './fixture-config';\nexport default { duxt: { ...fixture.duxt, ...${JSON.stringify({ generator, locales })} } };\n`
   );
 }
 
@@ -245,6 +263,14 @@ function headingText(html: string): string | undefined {
   return JSDOM.fragment(html).querySelector('h1')?.textContent?.trim();
 }
 
+/** The address a page's live preview window was generated with. */
+function windowAddress(dir: string, path: string): string | undefined {
+  const html = readFileSync(join(dir, path, 'index.html'), 'utf8');
+  return JSDOM.fragment(html)
+    .querySelector('[data-duxt-window] span.truncate')
+    ?.textContent?.trim();
+}
+
 function headMeta(html: string, name: string) {
   const { window } = new JSDOM(html);
   try {
@@ -319,15 +345,19 @@ function checkFeed(
 
 async function checkHydratedPages(
   dir: string,
-  pages: Iterable<readonly [string, string, string?]>
+  pages: Iterable<readonly [string, string, string?]>,
+  locale = 'de-DE'
 ) {
   const executable = browserPath();
   assert.ok(executable, missingBrowser(CHECK));
   const browser = await launchBrowser(executable);
-  const locale = 'de-DE';
   try {
     for (const [path, title, destination] of pages) {
       const page = await browser.newPage({ locale });
+      const mismatches: string[] = [];
+      page.on('console', (message) => {
+        if (/hydration/i.test(message.text())) mismatches.push(message.text());
+      });
       await page.route('**/*', async (route) => {
         const url = new URL(route.request().url());
         if (url.origin !== ORIGIN) return route.abort();
@@ -347,6 +377,17 @@ async function checkHydratedPages(
         title,
         `${CHECK}: page ${path} after hydration in a ${locale} browser`
       );
+      if (path.endsWith('/live-window') || path === '/')
+        assert.deepEqual(
+          mismatches,
+          [],
+          `${CHECK}: ${path} hydrates cleanly in a browser set to ${locale}`
+        );
+      if (path === '/')
+        await page
+          .locator('[data-duxt-window] span.truncate')
+          .getByText(`${ORIGIN}/${locale}/guide/install/`, { exact: true })
+          .waitFor();
       const meta = (name: string) =>
         page
           .locator(`head meta[name="${name}"]`)
@@ -399,6 +440,8 @@ try {
       [
         'node',
         'no_prefix',
+        'split',
+        'split_slash',
         'prefix_except_default',
         'prefix_and_default',
         'unconfigured',
@@ -487,25 +530,44 @@ useHead({ meta: [{ key: 'custom-generator', name: 'generator', content: 'Consume
 <template><h1>Consumer page</h1></template>
 `
   );
+  const liveWindow = `<template>
+  <div>
+    <h1>Live window</h1>
+    <DuxtLiveWindow :tabs="[{ label: 'Guide', to: '/guide/install' }]" />
+  </div>
+</template>
+`;
+  writeFileSync(join(site, 'app/pages/live-window.vue'), liveWindow);
   cpSync(join(site, 'app/app.config.ts'), join(site, 'app/fixture-config.ts'));
 
   for (const [strategy, expected] of Object.entries({
     no_prefix: { ...ENGLISH_FEED, ...GERMAN_FEED },
-    prefix_except_default: { ...ENGLISH_FEED, ...GERMAN_FEED },
+    prefix_except_default: {
+      ...ENGLISH_FEED,
+      ...GERMAN_FEED,
+      '/en-US/news/first': 'First entry',
+      '/en-US/news/second': 'Second entry'
+    },
     prefix_and_default: PREFIXED_FEED
   })) {
     if (part && part !== strategy) continue;
-    if (strategy === 'prefix_except_default')
-      setFixtureGenerator({ packages: false });
+    if (strategy === 'prefix_except_default') {
+      setFixtureGenerator({ packages: false }, ['en-GB', 'en-US', 'de-DE']);
+      writeFileSync(join(site, 'app/pages/index.vue'), liveWindow);
+    }
     if (strategy === 'prefix_and_default') setFixtureGenerator(false);
     const options =
       strategy === 'no_prefix'
         ? ", nitro: { prerender: { routes: ['/generator-fixture'] } }"
         : strategy === 'prefix_and_default'
-          ? ", app: { head: { meta: [{ name: 'duxt-packages', content: 'Consumer' }] } }"
-          : '';
+          ? ", app: { head: { meta: [{ name: 'duxt-packages', content: 'Consumer' }] } }, nitro: { prerender: { routes: ['/de-DE/live-window'] } }"
+          : ", nitro: { prerender: { routes: ['/de-DE/live-window'] } }";
     config(options, strategy, layers);
-    const generated = nuxt(['generate']);
+    // One strategy names its URL the other documented way, in the build alone.
+    const generated = nuxt(
+      ['generate'],
+      strategy === 'prefix_and_default' ? { NUXT_SITE_URL: ORIGIN } : env
+    );
     assert.ok(
       generated.ok,
       `${CHECK}: \`nuxt generate\` failed with ${strategy} (exit ${generated.status}).\n${generated.outputTail}`
@@ -556,8 +618,112 @@ useHead({ meta: [{ key: 'custom-generator', name: 'generator', content: 'Consume
         `${CHECK}: ${strategy} RSS article Markdown`
       );
     }
+    // `no_prefix` sends this browser another language than the HTML holds.
+    if (strategy !== 'no_prefix') {
+      await checkHydratedPages(output, [['/de-DE/live-window', 'Live window']]);
+      assert.equal(
+        windowAddress(output, '/de-DE/live-window'),
+        `${ORIGIN}/de-DE/guide/install/`,
+        `${CHECK}: ${strategy} live window names the configured URL`
+      );
+    }
+    if (strategy === 'prefix_except_default') {
+      // `/` moves this reader to another language before the page hydrates.
+      assert.equal(
+        windowAddress(output, '/'),
+        `${ORIGIN}/guide/install/`,
+        `${CHECK}: ${strategy} live window on the start page`
+      );
+      await checkHydratedPages(
+        output,
+        [['/', 'Live window', '/en-US/']],
+        'en-US'
+      );
+      rmSync(join(site, 'app/pages/index.vue'));
+    }
   }
   cpSync(join(site, 'app/fixture-config.ts'), join(site, 'app/app.config.ts'));
+
+  for (const [name, trailingSlash, parts] of [
+    ['split', false, 1],
+    ['split_slash', true, 2]
+  ] as const) {
+    if (part && part !== name) continue;
+    const setting = `${trailingSlash ? 'with' : 'without'} trailing slashes`;
+    config(", nitro: { preset: 'static' }", 'no_prefix', layers, trailingSlash);
+    // A link in the other spelling than the one the site sets.
+    const rawLink = join(site, 'app/pages/raw-link.vue');
+    if (!trailingSlash)
+      writeFileSync(
+        rawLink,
+        `<template><div><h1>Raw link</h1><a href="/guide/install/">Install</a></div></template>\n`
+      );
+    const output = join(site, '.output');
+    const pages = () =>
+      files(join(output, 'public'))
+        .filter((url) => !url.startsWith('/_nuxt/'))
+        .toSorted();
+    // Only the spelling with the slash marks the page's own menu entry.
+    const checkSpelling = (build: string) => {
+      if (trailingSlash)
+        assert.match(
+          readFileSync(join(output, 'public/guide/install/index.html'), 'utf8'),
+          /router-link-exact-active/,
+          `${CHECK}: ${build} did not keep /guide/install/ as rendered with its slash.`
+        );
+    };
+    const generated = nuxt(['generate']);
+    assert.ok(
+      generated.ok,
+      `${CHECK}: \`nuxt generate\` failed ${setting} (exit ${generated.status}).\n${generated.outputTail}`
+    );
+    const ordinary = pages();
+    for (const path of Object.keys(GERMAN_FEED))
+      for (const file of [`${path}/index.html`, `${path}.md`])
+        assert.ok(
+          ordinary.includes(file),
+          `${CHECK}: the ordinary export has no ${file}`
+        );
+    checkSpelling('`nuxt generate`');
+    rmSync(output, { recursive: true });
+
+    const plan = join(site, '.data', name, 'plan');
+    const shards = join(site, '.data', name, 'shards');
+    mkdirSync(shards, { recursive: true });
+    const prerender = (...args: string[]) =>
+      consumer.run(
+        process.execPath,
+        [
+          join(site, 'node_modules', consumer.layer, 'bin/duxt.mjs'),
+          'prerender',
+          ...args,
+          '--plan',
+          plan
+        ],
+        site,
+        env
+      );
+    prerender('inventory', '--parts', String(parts));
+    for (let shard = 1; shard <= parts; shard++)
+      prerender(
+        'render',
+        '--shard',
+        `${shard}/${parts}`,
+        '--output',
+        join(shards, String(shard))
+      );
+    prerender('assemble', '--shards', shards, '--output', output);
+    assert.deepEqual(
+      pages(),
+      ordinary,
+      `${CHECK}: the split prerender writes other public files than \`nuxt generate\` ${setting}.`
+    );
+    checkSpelling('the split prerender');
+    rmSync(rawLink, { force: true });
+    console.log(
+      `${CHECK}: the split prerender writes the ${ordinary.length} public files of the ordinary export ${setting}.`
+    );
+  }
 
   // A static export needs the public URL its three root files are written
   // against. Without one the routes fail and name the setting: Nuxt's default
@@ -579,7 +745,7 @@ useHead({ meta: [{ key: 'custom-generator', name: 'generator', content: 'Consume
   }
   if (!part || part === 'tolerated') {
     config(
-      ', sitemap: { enabled: false }, nitro: { prerender: { failOnError: false } }'
+      ", sitemap: { enabled: false }, nitro: { prerender: { failOnError: false, routes: ['/en-GB/live-window'] } }"
     );
     const tolerated = nuxt(['generate'], {});
     assert.ok(
@@ -595,6 +761,13 @@ useHead({ meta: [{ key: 'custom-generator', name: 'generator', content: 'Consume
         !existsSync(join(site, '.output/public', url)),
         `${CHECK}: ${url} was written without a public URL to write into it.`
       );
+    const output = join(site, '.output/public');
+    assert.equal(
+      windowAddress(output, '/en-GB/live-window'),
+      '/en-GB/guide/install/',
+      `${CHECK}: without a public URL the live window prints the path alone`
+    );
+    await checkHydratedPages(output, [['/en-GB/live-window', 'Live window']]);
   }
   if (!part || part === 'compare') {
     const wikiLayer = fileURLToPath(
@@ -831,6 +1004,8 @@ export default { duxt: { ...fixture.duxt, sources: [
       [
         'node',
         'no_prefix',
+        'split',
+        'split_slash',
         'prefix_except_default',
         'prefix_and_default',
         'unconfigured',

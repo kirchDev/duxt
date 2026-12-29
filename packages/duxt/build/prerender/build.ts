@@ -19,9 +19,13 @@ import {
   duxtReaderPath,
   splitLocalePath
 } from '../../app/utils/locale-path';
-import { servesChinese } from '../../app/utils/locale-script';
+import { sameLanguage, servesChinese } from '../../app/utils/locale-script';
 import { duxtRedirectTables } from '../../modules/redirects';
 import { planningBuild } from '../../modules/search-records';
+import {
+  readDuxtBuildConfig,
+  type DuxtBuildConfig
+} from '../config/duxt-app-config';
 import { duxtFallbackLocale } from '../config/fallback-locale';
 import { servedLocaleCodes } from '../config/serve-locales';
 import { readContentCache, snapshotParseCache } from '../content/content-cache';
@@ -92,7 +96,7 @@ function prepareRoutes(
   frozen?: PrerenderPlan,
   pageInputs?: PageInputs,
   inputsId?: string
-): PrerenderPlan {
+): { plan: PrerenderPlan; slashed: ReadonlySet<string> } {
   const { static: isStatic, prerender } = nitro.options;
   const resolved = (
     nuxt.options.appConfig.duxt as
@@ -110,10 +114,14 @@ function prepareRoutes(
     strategy === 'no_prefix' || !codes.length ? [defaultLocale] : codes;
   const sectionTargets = duxtRedirectTables(nuxt).sectionTargets;
   const contentPaths = new Set<string>();
+  // Linked with a slash under `i18n.trailingSlash`, unlike feed permalinks.
+  const pagePaths = new Set<string>();
 
   if (prerender.crawlLinks) {
-    for (const route of staticPages(nuxt.apps.default?.pages ?? []))
+    for (const route of staticPages(nuxt.apps.default?.pages ?? [])) {
       seeds.add(route);
+      pagePaths.add(planRoute(route));
+    }
     const pages = readContentCache(
       nuxt,
       resolved.map(({ collection }) => collection)
@@ -159,8 +167,38 @@ function prepareRoutes(
           if (sectionTargets[spelling]) continue;
           seeds.add(spelling);
           contentPaths.add(spelling);
+          pagePaths.add(spelling);
           if (isStatic && collections.get(row.collection))
             seeds.add(duxtMarkdownPath(spelling));
+        }
+      }
+    }
+
+    // Without a prefix only the feed links a translation at an address of its
+    // own. The selection is that of `duxtFeedItems` in
+    // `server/utils/rss-pages.ts`: the export asks for exactly those pages.
+    const feed =
+      isStatic && strategy === 'no_prefix' ? feedPath(nuxt) : undefined;
+    if (feed) {
+      const latest = resolved.filter(({ isDefault }) => isDefault);
+      for (const [path, collections] of byPath) {
+        if (!path.startsWith(feed) || path === feed) continue;
+        if (servesChinese(codes) && sectionTargets[path]) continue;
+        for (const locale of codes) {
+          if (locale === defaultLocale) continue;
+          const row = sourcesForRoute(
+            path,
+            locale,
+            latest,
+            duxtFallbackLocale(nuxt)
+          ).find(({ collection }) => collections.has(collection));
+          const written = row && (row.locale ?? defaultLocale);
+          if (!written || !sameLanguage(written, locale)) continue;
+          const permalink = `/${locale}${path}`;
+          seeds.add(permalink);
+          contentPaths.add(permalink);
+          if (collections.get(row.collection))
+            seeds.add(duxtMarkdownPath(permalink));
         }
       }
     }
@@ -208,14 +246,38 @@ function prepareRoutes(
     }
   }
   return {
-    version: 1,
-    buildId,
-    ...(pageInputs && { inputsId }),
-    clientAssets,
-    preset: nitro.options.preset,
-    parts: frozen?.parts ?? 1,
-    routes
+    plan: {
+      version: 1,
+      buildId,
+      ...(pageInputs && { inputsId }),
+      clientAssets,
+      preset: nitro.options.preset,
+      parts: frozen?.parts ?? 1,
+      routes
+    },
+    slashed: new Set(
+      i18n?.trailingSlash
+        ? paths.filter(
+            (path) =>
+              path !== '/' &&
+              pagePaths.has(path) &&
+              !ignored(`${path}/`, prerender.ignore)
+          )
+        : []
+    )
   };
+}
+
+/** `feed.path` as the running site reads it: `app.config.ts` wins. */
+function feedPath(nuxt: Nuxt): string | undefined {
+  const config = readDuxtBuildConfig(
+    nuxt.options._layers.flatMap(({ config }) => [
+      config.rootDir,
+      config.srcDir
+    ])
+  );
+  const { feed } = nuxt.options.appConfig.duxt as Pick<DuxtBuildConfig, 'feed'>;
+  return config?.feed?.path ?? feed?.path;
 }
 
 function eligibleRoutes(nuxt: Nuxt, nitro: Nitro) {
@@ -427,7 +489,7 @@ export function setupSplitPrerender(
       const seeds = args.at(-1) as Set<string>;
       if (!clientAssets) throw new Error('Missing client asset snapshot.');
       eligible = eligibleRoutes(nuxt, nitro);
-      const actual = prepareRoutes(
+      const { plan: actual, slashed } = prepareRoutes(
         nuxt,
         nitro,
         seeds,
@@ -491,15 +553,20 @@ export function setupSplitPrerender(
               owner === command.part && !cached!.reuse.has(path)
           )
           .map(({ path }) => path);
-        const allowed = new Set(owned);
+        const requests = new Map(
+          owned.map((path) => [path, slashed.has(path) ? `${path}/` : path])
+        );
         const planned = new Set(plan.routes.map(({ path }) => path));
-        for (const route of owned) seeds.add(route);
+        for (const request of requests.values()) seeds.add(request);
         nitro.options.prerender.ignore.push((path) => {
           if ((!owned.length && path === marker) || path.includes('?'))
             return true;
           const route = planRoute(path);
+          // Both spellings of a page would write the same file.
+          const request = requests.get(route);
+          if (request !== undefined) return decodeURI(path) !== request;
           const page = payloadPage(route) ?? route;
-          if (allowed.has(page) || generatedAsset(route)) return false;
+          if (requests.has(page) || generatedAsset(route)) return false;
           if (planned.has(page) || !eligible(route)) return true;
           discovered.add(route);
           return false;

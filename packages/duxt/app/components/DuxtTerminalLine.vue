@@ -57,8 +57,7 @@ const classes = (span: TerminalSpan) => [
     <template v-else>
       <span v-if="line.prompt" class="text-muted-foreground select-none">{{
         `${line.prompt} `
-      }}</span
-      ><span>{{ line.command }}</span
+      }}</span><span>{{ line.command }}</span
       ><span
         v-if="cursor"
         aria-hidden="true"
