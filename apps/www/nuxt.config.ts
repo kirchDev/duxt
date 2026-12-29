@@ -549,10 +549,10 @@ export default ${JSON.stringify({
       if (nuxt.options.dev || nuxt.options._prepare) return;
       if (cloudflare) {
         if (!baseline && hasSourceSnapshot()) enableWwwPageReuse(nuxt);
-        if (clearBaseline) {
-          nuxt.hook('close', clearBaseline);
-          setupPrerenderHighlight(nuxt);
-        }
+        if (clearBaseline) nuxt.hook('close', clearBaseline);
+        // `duxt prerender` sets this up itself, and a second call would
+        // rename the parse database again.
+        if (baseline || !hasSourceSnapshot()) setupPrerenderHighlight(nuxt);
         process.env.DUXT_DEPLOY_SITEMAP_TIMESTAMP = new Date(
           workerSourceTimestamp(join(siteDir, '../..')) * 1000
         ).toISOString();
