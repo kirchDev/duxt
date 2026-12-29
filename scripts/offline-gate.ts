@@ -231,7 +231,8 @@ const siteChecks = {
     siteScript('check-infobox'),
     browser,
     infoboxFixture,
-    fullHistory
+    fullHistory,
+    stagedPack
   ]
 };
 const consumerPack = [
