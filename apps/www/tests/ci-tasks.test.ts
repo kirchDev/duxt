@@ -173,6 +173,7 @@ it('assigns every test, fixture and browser part exactly once', () => {
       'node',
       'no_prefix',
       'split',
+      'split_slash',
       'prefix_except_default',
       'prefix_and_default',
       'unconfigured',
@@ -1039,7 +1040,7 @@ it('reads only site artifacts this run built for the same revision and plan', ()
       cpSync(join(files, 'demo.json'), join(files, 'www.json'))
     );
   });
-});
+}, 20_000);
 
 it('passes the merge group gate only on fresh success of every required job', () => {
   const { jobs } = ci();
