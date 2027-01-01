@@ -57,7 +57,13 @@ class Renderer {
       cause = error as Error;
     });
     this.#worker.on('exit', (code) => {
-      if (this.#ended) return;
+      if (this.#ended) {
+        // Too late for the build to fail, not for the command. A plugin may
+        // also have set the code itself.
+        if (cause) console.error(cause);
+        if (code) process.exitCode ||= code;
+        return;
+      }
       const pending = [...this.#pending.values()];
       const routes = pending.flatMap(({ url }) => url ?? []).join(', ');
       this.#ended = new Error(

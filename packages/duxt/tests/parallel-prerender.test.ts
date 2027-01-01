@@ -80,6 +80,14 @@ const routes = {
     setTimeout(() => { throw new Error('thrown beside a request'); });
     return gate.promise;
   },
+  '/verdict': () => {
+    process.exitCode = 3;
+    return new Response();
+  },
+  '/crash-late': () => {
+    process.once('beforeExit', () => { throw new Error('thrown too late'); });
+    return new Response();
+  },
   '/talk': () => {
     console.warn('careful with %s', 'this');
     console.error(new Error('logged only'));
@@ -257,19 +265,39 @@ export const closePrerenderer = async () => {
     await vi.waitFor(() => expect(lines('written-late')).toHaveLength(1));
   });
 
-  it('holds the process only while it owes an answer', () => {
+  /** A build of its own, which ends when nothing holds its process any more. */
+  function build(steps: string) {
     writeFileSync(
       join(root, 'build.mjs'),
       `import { createRenderPool } from ${JSON.stringify(new URL('../build/prerender/render-pool.ts', import.meta.url).href)};
 const pool = createRenderPool(${JSON.stringify(entry)}, 2);
-console.log(await (await pool.localFetch('/later')).text());`
+${steps}`
     );
-    const { status, stdout, stderr } = spawnSync(
-      process.execPath,
-      [join(root, 'build.mjs')],
-      { encoding: 'utf8', timeout: 10_000 }
+    return spawnSync(process.execPath, [join(root, 'build.mjs')], {
+      encoding: 'utf8',
+      timeout: 10_000
+    });
+  }
+
+  it('holds the process only while it owes an answer', () => {
+    const { status, stdout, stderr } = build(
+      `console.log(await (await pool.localFetch('/later')).text());`
     );
     expect([status, stdout], stderr).toEqual([0, 'done\n']);
+  });
+
+  // The build is done by the time a thread ends.
+  it.each([
+    ['a plugin set an exit code', '/verdict', 3, ''],
+    ['the last task crashed', '/crash-late', 1, 'Error: thrown too late']
+  ])('fails the command when %s', (_case, url, code, message) => {
+    const { status, stderr } = build(
+      `await pool.localFetch(${JSON.stringify(url)});
+await pool.closePrerenderer();
+pool.end();`
+    );
+    expect(status, stderr).toBe(code);
+    expect(stderr).toContain(message);
   });
 
   it('logs on the console of the build', async () => {
@@ -356,8 +384,11 @@ export default eventHandler((event) => {
       `import { appendFileSync } from 'node:fs';
 import { threadId } from 'node:worker_threads';
 export default defineNitroPlugin(() => {
-  if (threadId) process.on('exit', () =>
-    appendFileSync(${JSON.stringify(join(root, `${name}.ended`))}, threadId + '\\n'));
+  const note = (name) =>
+    appendFileSync(${JSON.stringify(join(root, name))} + name, threadId + '\\n');
+  if (!threadId) return;
+  note('.started');
+  process.on('exit', () => note('.ended'));
 });`
     );
     vi.stubEnv('THREADS', join(root, `${name}.threads`));
@@ -411,6 +442,13 @@ export default defineNitroPlugin(() => {
       return { ...result, error: error as Error, files: {} };
     } finally {
       await nitro.close();
+      // No thread outlives a prerender that got to its end.
+      if (result.done)
+        await vi.waitFor(() =>
+          expect(lines(`${name}.ended`).toSorted()).toEqual(
+            lines(`${name}.started`).toSorted()
+          )
+        );
     }
     const { publicDir } = nitro.options.output;
     const files = Object.fromEntries(
@@ -444,11 +482,9 @@ export default defineNitroPlugin(() => {
     expect(new Set(lines('one.threads'))).toEqual(new Set(['0']));
     const threads = new Set(lines('pool.threads'));
     expect(threads.size).toBe(2);
-    // As many routes were open at once, and no thread outlives the prerender.
+    // As many routes were open at once.
     expect(pool.nitro.options.prerender.concurrency).toBe(4);
-    await vi.waitFor(() =>
-      expect(new Set(lines('pool.ended'))).toEqual(threads)
-    );
+    expect(new Set(lines('pool.ended'))).toEqual(threads);
 
     // `@nuxtjs/sitemap` imports the same file in a worker of its own.
     const sitemap = new Worker(
@@ -467,7 +503,7 @@ parentPort.postMessage(await (await localFetch('/status')).text());`,
 
   it('starts no thread that would never get a page', async () => {
     await prerender('few', { workers: '9', routes: ['/status'] });
-    await vi.waitFor(() => expect(lines('few.ended')).toHaveLength(4));
+    expect(lines('few.ended')).toHaveLength(4);
   });
 
   it('finds the renderer under the name a site gave it', async () => {
