@@ -150,8 +150,9 @@ async function render(
       write: () => {
         clock.mockReturnValue(95_000);
         mkdirSync(join(root, 'public'));
-        mkdirSync(join(root, 'staging'));
-        writeFileSync(join(root, 'staging/registered-routes.json'), '[]');
+        mkdirSync(join(root, 'staging/registered-routes'), { recursive: true });
+        writeFileSync(join(root, 'staging/registered-routes/renderers'), '0');
+        writeFileSync(join(root, 'staging/registered-routes/0.json'), '[]');
         const { routes } = readJson(join(planned, 'plan.json'));
         pagesWritten({
           name: 'prerender:done',

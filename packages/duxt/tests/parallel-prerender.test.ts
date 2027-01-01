@@ -1,4 +1,5 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import {
   existsSync,
   mkdirSync,
@@ -24,7 +25,6 @@ import {
   onTestFinished,
   vi
 } from 'vitest';
-import { setupSplitPrerender } from '../build/prerender/build';
 import { createRenderPool } from '../build/prerender/render-pool';
 import duxtParallelPrerender from '../modules/parallel-prerender';
 import { importNitropack } from '../modules/redirects';
@@ -121,6 +121,14 @@ const routes = {
   '/stray': () => {
     setTimeout(() => { throw new Error('thrown beside a request'); });
     return gate.promise;
+  },
+  '/busy': () => {
+    console.log('begun');
+    for (;;);
+  },
+  // In small pieces: at a large one, V8 on Node 24 may end the whole process.
+  '/heap': () => {
+    for (let kept; ; ) kept = [kept];
   },
   '/verdict': () => {
     process.exitCode = 3;
@@ -398,29 +406,34 @@ export const closePrerenderer = async () => {
     expect(process.exitCode).toBe(1);
   });
 
+  // As in `duxt prerender assemble`, where the link check asks afterwards.
   it('runs the close hooks when there was nothing to render', async () => {
     start(3);
     await pool.closePrerenderer();
-    pool.end();
-
     expect(lines('closed')).toHaveLength(1);
     expect(lines('closed')).not.toContain(String(threadId));
+    expect(lines('closed')).toContain(await text('/thread'));
+    pool.end();
+
     await vi.waitFor(() => expect(lines('written-late')).toHaveLength(1));
   });
 
   /** A build of its own, which ends when nothing holds its process any more. */
-  function build(steps: string) {
+  function script(steps: string) {
+    const file = join(root, 'build.mjs');
     writeFileSync(
-      join(root, 'build.mjs'),
+      file,
       `import { createRenderPool } from ${JSON.stringify(new URL('../build/prerender/render-pool.ts', import.meta.url).href)};
-const pool = createRenderPool(${JSON.stringify(entry)}, 2);
+const pool = createRenderPool(${JSON.stringify(entry)}, 2, () => {});
 ${steps}`
     );
-    return spawnSync(process.execPath, [join(root, 'build.mjs')], {
+    return file;
+  }
+  const build = (steps: string, ...flags: string[]) =>
+    spawnSync(process.execPath, [...flags, script(steps)], {
       encoding: 'utf8',
       timeout: 10_000
     });
-  }
 
   it('holds the process only while it owes an answer', () => {
     const { status, stdout, stderr } = build(
@@ -428,6 +441,34 @@ ${steps}`
     );
     expect([status, stdout], stderr).toEqual([0, 'done\n']);
   });
+
+  // The limit of the command holds for each thread on its own.
+  it('fails the build when a thread ran out of memory', () => {
+    const { status, stderr } = build(
+      `await pool.localFetch('/heap').catch(() => {});
+await pool.closePrerenderer();`,
+      '--max-old-space-size=64'
+    );
+    expect(status, stderr).toBe(1);
+    expect(stderr).toContain(
+      'Error: duxt: a prerender thread died (Worker terminated due to reaching memory limit: JS heap out of memory) while it rendered /heap.'
+    );
+  });
+
+  // A job that is cancelled, while a thread gets to nothing else any more.
+  it.each(['SIGINT', 'SIGTERM'] as const)(
+    'ends at once on %s',
+    async (signal) => {
+      const child = spawn(process.execPath, [
+        script(`pool.localFetch('/busy');`)
+      ]);
+      onTestFinished(() => void child.kill('SIGKILL'));
+      await once(child.stdout, 'data');
+
+      child.kill(signal);
+      expect(await once(child, 'exit')).toEqual([null, signal]);
+    }
+  );
 
   // The build is done by the time a thread ends.
   it.each([
@@ -773,26 +814,14 @@ parentPort.postMessage(await (await localFetch('/status')).text());`,
   });
 });
 
-it.each<[string, { workers?: string; dev?: boolean; split?: boolean }]>([
+it.each<[string, { workers?: string; dev?: boolean }]>([
   ['by default', {}],
   ['with one thread', { workers: '1' }],
-  ['on a dev server', { workers: '2', dev: true }],
-  ['in a split prerender', { workers: '2', split: true }]
-])('keeps the one renderer %s', (_case, { workers, dev = false, split }) => {
+  ['on a dev server', { workers: '2', dev: true }]
+])('keeps the one renderer %s', (_case, { workers, dev = false }) => {
   vi.stubEnv('DUXT_PRERENDER_WORKERS', workers);
   const hook = vi.fn();
   const nuxt = { options: { dev }, hook } as unknown as Nuxt;
-  if (split) {
-    setupSplitPrerender(
-      nuxt,
-      { operation: 'inventory', plan: join(root, 'plan'), parts: 1 },
-      undefined,
-      join(root, 'result'),
-      join(root, 'staging'),
-      new Error('stopped')
-    );
-    hook.mockClear();
-  }
 
   duxtParallelPrerender({}, nuxt);
   expect(hook).not.toHaveBeenCalled();
