@@ -2,6 +2,7 @@ import type { ContentNavigationItem } from '@nuxt/content';
 import sectionTargets from '#build/duxt-section-targets.mjs';
 import { otherChineseScript, titleSources } from '../utils/locale-script';
 import { orderedNavigation } from '../utils/navigation-order';
+import { oncePerRequest, sharedOnServer } from '../utils/once-per-request';
 import {
   isNavigationMeta,
   NAVIGATION_META_LIKE,
@@ -205,6 +206,15 @@ const handler = async (): Promise<ContentNavigationItem[]> => {
  * different trees.
  */
 export function useDuxtNavigation() {
+  return sharedOnServer(
+    useDuxtPath(),
+    'navigation',
+    duxtNavigation,
+    (navigation) => navigation
+  );
+}
+
+function duxtNavigation() {
   const duxt = useDuxtConfig();
   const {
     collection,

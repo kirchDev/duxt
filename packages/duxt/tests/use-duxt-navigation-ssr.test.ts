@@ -14,6 +14,7 @@ beforeEach(() => {
   const stubs = {
     computed,
     toRaw,
+    useDuxtPath: () => ref('/'),
     useDuxtConfig: () => ({ decisionLog }),
     useDuxtCollection: () => ({
       collection,

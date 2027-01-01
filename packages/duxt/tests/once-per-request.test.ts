@@ -55,6 +55,27 @@ describe('oncePerRequest', () => {
     expect([docs.calls, guides.calls]).toEqual([1, 1]);
   });
 
+  it('keeps an answer that is undefined', () => {
+    const request = {};
+    let calls = 0;
+    const find = () => void calls++;
+
+    oncePerRequest(request, 'docs', find);
+    oncePerRequest(request, 'docs', find);
+
+    expect(calls).toBe(1);
+  });
+
+  it('asks again after a caller that threw', () => {
+    const request = {};
+    const fail = () => {
+      throw new Error('no config');
+    };
+
+    expect(() => oncePerRequest(request, 'docs', fail)).toThrow('no config');
+    expect(oncePerRequest(request, 'docs', () => 'tree')).toBe('tree');
+  });
+
   it('hands every caller the failure of the one read', async () => {
     const request = {};
     let calls = 0;

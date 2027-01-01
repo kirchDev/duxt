@@ -31,6 +31,15 @@ export default defineConfig({
             'import.meta.env.PRERENDER'
           );
         }
+        if (
+          id.endsWith('/app/utils/once-per-request.ts') ||
+          id.endsWith('/app/composables/useDuxtNavigation.ts')
+        ) {
+          return code.replaceAll(
+            'import.meta.server',
+            'import.meta.env.SERVER'
+          );
+        }
       }
     }
   ],

@@ -1,6 +1,7 @@
 import { isReactive, type ComputedRef } from 'vue';
 import { copyDuxtConfig } from '../utils/duxt-config';
 import { createDuxtConfigCache } from '../utils/duxt-config-cache';
+import { sharedOnServer } from '../utils/once-per-request';
 
 /**
  * The layer's config, with the consumer's app.config merged over it and every
@@ -30,13 +31,18 @@ import { createDuxtConfigCache } from '../utils/duxt-config-cache';
  * `duxt-config-cache.ts` for what was measured.
  */
 export function useDuxtConfig(): DuxtConfigResolved {
+  // The reader's position, because a section resolved per version has one
+  // entry and it is the one for the version being read.
+  const path = useDuxtPath();
+
+  return sharedOnServer(path, 'config', () => configAt(path));
+}
+
+function configAt(path: ReturnType<typeof useDuxtPath>): DuxtConfigResolved {
   const nuxtApp = useNuxtApp() as ReturnType<typeof useNuxtApp> & {
     _duxtConfig?: DuxtSharedConfig;
   };
   const shared = (nuxtApp._duxtConfig ??= sharedConfig(nuxtApp));
-  // The reader's position, because a section resolved per version has one
-  // entry and it is the one for the version being read.
-  const path = useDuxtPath();
 
   const resolved = computed(() =>
     shared.cache.resolve(
