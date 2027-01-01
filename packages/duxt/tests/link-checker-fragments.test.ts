@@ -156,7 +156,19 @@ describe('LinkChecker fragments', () => {
     );
     expect(link).toBe('/de/guide#version-from=%2Fguide%2Fsetup');
     expect(check(link)).toEqual([]);
-    for (const other of ['version-from', 'version-from=guide', 'from=%2Fguide'])
+    // The rules before this one suggest another spelling for it.
+    expect(check('/de/guide#version-from=%2Fgranularität')).toEqual([]);
+    for (const other of [
+      'version-from',
+      'version-from=guide',
+      'version-from=%2fguide',
+      'from=%2Fguide',
+      'einrichtung#version-from=%2Fguide',
+      // A browser reads over these signs. The switch never writes them.
+      'version-\nfrom=%2Fguide',
+      'version-f\trom=%2Fguide',
+      'version-from=\r%2Fguide'
+    ])
       expect(check(`/de/guide#${other}`)).toHaveLength(1);
   });
 

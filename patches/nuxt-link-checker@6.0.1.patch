@@ -127,7 +127,7 @@ index 9056bc36d23fae6df65171b58221f7e5d060c65d..f27bcc25d041fead06fda60eba0f0d57
        redirect,
        signal: timeoutController.signal,
 diff --git a/dist/runtime/shared/inspect.js b/dist/runtime/shared/inspect.js
-index 444b21802a1b3fc70d9f3b2ba3d007beec3952a9..d50d3203fb001922d315d0199c481a5485a3a162 100644
+index 444b21802a1b3fc70d9f3b2ba3d007beec3952a9..8d76daeb14394ff63e43a8f1752a0fc120063024 100644
 --- a/dist/runtime/shared/inspect.js
 +++ b/dist/runtime/shared/inspect.js
 @@ -13,6 +13,7 @@ import RuleNoUnderscores from "./inspections/no-underscores.js";
@@ -148,19 +148,21 @@ index 444b21802a1b3fc70d9f3b2ba3d007beec3952a9..d50d3203fb001922d315d0199c481a54
    const validInspections = rules.filter(({ id }) => !(ctx.skipInspections || []).includes(id));
    let processing = true;
    for (const rule of validInspections) {
-@@ -53,6 +57,7 @@ export function inspect(ctx, rules) {
+@@ -52,7 +56,9 @@ export function inspect(ctx, rules) {
+     rule.test({
        ...ctx,
        link,
++      href: ctx.link,
        url,
 +      to,
        report(obj, stop) {
          if (stop) {
            processing = false;
 diff --git a/dist/runtime/shared/inspections/missing-hash.js b/dist/runtime/shared/inspections/missing-hash.js
-index 32d64ec9d1f932ef0ad2f2b74093385398034003..c3cc0f002e9b58d56944e7556a96717ef52da032 100644
+index 32d64ec9d1f932ef0ad2f2b74093385398034003..e083eb99486b97972914ed1a959ab513efd08128 100644
 --- a/dist/runtime/shared/inspections/missing-hash.js
 +++ b/dist/runtime/shared/inspections/missing-hash.js
-@@ -1,18 +1,28 @@
+@@ -1,18 +1,29 @@
  import Fuse from "fuse.js";
  import { fixSlashes } from "nuxt-site-config/urls";
 -import { defineRule } from "./util.js";
@@ -174,14 +176,15 @@ index 32d64ec9d1f932ef0ad2f2b74093385398034003..c3cc0f002e9b58d56944e7556a96717e
 +    // What the link resolves to says whether it leads into this site, so no
 +    // spelling of the host skips the rule.
 +    externalLinks: true,
-+    test({ link, to, report, ids, fromPath, pageIds }) {
++    test({ link, href, to, report, ids, fromPath, pageIds }) {
 +      const hash = to?.fragment;
 +      if (!hash || hash === "top" || hash.startsWith(":~:"))
          return;
 -      if (!link.includes("#") || link.endsWith("#top") || fixSlashes(false, path) !== fromPath)
 +      // duxt's version switch names the page it left. No page has it as an id,
-+      // and the search below would look for the closest one on every page.
-+      if (hash.startsWith("version-from=%2F"))
++      // and the search below would look for the closest one on every page. Only
++      // the spelling of the switch counts, which `to` no longer has.
++      if (/^[^#]*#version-from=%2F/.test(href))
          return;
 -      if (!hash || ids.includes(hash))
 +      // A prerender knows the ids of every page it wrote, so a fragment into

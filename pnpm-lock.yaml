@@ -197,7 +197,7 @@ patchedDependencies:
   '@rollup/plugin-inject@5.0.5': 7ae493250c82c6bea3036e8b1966c363ec397186a45a1024a7e0caf2868a2f2b
   hast-util-raw@9.1.0: 6c769c66895c0b7a93903837b0ea28ccd85b5e098ac9e7520011ea278579ec20
   nitropack@2.14.0: 43a8ab63b6c3d06ed443d5e45138c04ddf36d3ce8e5cdd5d58ff620e57918ad0
-  nuxt-link-checker@6.0.1: 5e7d522a54cea6aa0f7403a3fe590eed5b2979f64b79becd651d26df8cdd9f6c
+  nuxt-link-checker@6.0.1: 65440bca1c74b45f3674d4121b8546c786e7c32f473c1ba7f92a6c88582e05d9
   nuxt-og-image@7.4.1: 637f9adfad081b8b15d5a8c5d267562ee00789d8bb4ed79d86420fe0da659929
   nuxt@4.7.1: 587ed310042e87460d4d33dbc445e829ce713410d768c6023ed540920440b086
 
@@ -485,7 +485,7 @@ importers:
         version: 2.1.1
       nuxt-link-checker:
         specifier: ^6.0.1
-        version: 6.0.1(patch_hash=5e7d522a54cea6aa0f7403a3fe590eed5b2979f64b79becd651d26df8cdd9f6c)(@nuxt/schema@4.7.1)(confbox@0.3.2)(db0@0.4.2)(dotenv@17.4.2)(giget@3.3.1)(ioredis@5.11.1(supports-color@10.2.2))(jiti@2.7.0)(mlly@1.8.2)(nuxt@4.7.1(patch_hash=587ed310042e87460d4d33dbc445e829ce713410d768c6023ed540920440b086)(88e60c709d0ee788c15f0f63e3d8ff0a))(oxc-parser@0.163.0)(rolldown@1.4.0)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.71.1)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))(vue@3.5.48(typescript@6.0.3))(zod@4.6.7)
+        version: 6.0.1(patch_hash=65440bca1c74b45f3674d4121b8546c786e7c32f473c1ba7f92a6c88582e05d9)(@nuxt/schema@4.7.1)(confbox@0.3.2)(db0@0.4.2)(dotenv@17.4.2)(giget@3.3.1)(ioredis@5.11.1(supports-color@10.2.2))(jiti@2.7.0)(mlly@1.8.2)(nuxt@4.7.1(patch_hash=587ed310042e87460d4d33dbc445e829ce713410d768c6023ed540920440b086)(88e60c709d0ee788c15f0f63e3d8ff0a))(oxc-parser@0.163.0)(rolldown@1.4.0)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.71.1)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))(vue@3.5.48(typescript@6.0.3))(zod@4.6.7)
       nuxt-og-image:
         specifier: ^7.4.1
         version: 7.4.1(patch_hash=637f9adfad081b8b15d5a8c5d267562ee00789d8bb4ed79d86420fe0da659929)(@nuxt/schema@4.7.1)(@oxc-project/types@0.159.0)(@resvg/resvg-js@2.6.2)(@unhead/vue@3.5.5(@oxc-project/types@0.159.0)(esbuild@0.28.2)(lightningcss@1.33.0)(oxc-parser@0.163.0)(rolldown@1.4.0)(rollup@4.71.1)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(vue@3.5.48(typescript@6.0.3)))(confbox@0.3.2)(dotenv@17.4.2)(esbuild@0.28.2)(giget@3.3.1)(jiti@2.7.0)(mlly@1.8.2)(nuxt@4.7.1(patch_hash=587ed310042e87460d4d33dbc445e829ce713410d768c6023ed540920440b086)(88e60c709d0ee788c15f0f63e3d8ff0a))(playwright-core@1.66.1)(rolldown@1.4.0)(rollup@4.71.1)(satori@0.67.1)(sharp@0.35.5(@types/node@26.6.12))(tailwindcss@4.3.5)(unstorage@1.17.6(db0@0.4.2)(ioredis@5.11.1(supports-color@10.2.2)))(valibot@1.6.0(typescript@6.0.3))(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))(vue@3.5.48(typescript@6.0.3))(zod@4.6.7)
@@ -21034,7 +21034,7 @@ snapshots:
       - vite
       - webpack
 
-  nuxt-link-checker@6.0.1(patch_hash=5e7d522a54cea6aa0f7403a3fe590eed5b2979f64b79becd651d26df8cdd9f6c)(@nuxt/schema@4.7.1)(confbox@0.3.2)(db0@0.4.2)(dotenv@17.4.2)(giget@3.3.1)(ioredis@5.11.1(supports-color@10.2.2))(jiti@2.7.0)(mlly@1.8.2)(nuxt@4.7.1(patch_hash=587ed310042e87460d4d33dbc445e829ce713410d768c6023ed540920440b086)(88e60c709d0ee788c15f0f63e3d8ff0a))(oxc-parser@0.163.0)(rolldown@1.4.0)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.71.1)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))(vue@3.5.48(typescript@6.0.3))(zod@4.6.7):
+  nuxt-link-checker@6.0.1(patch_hash=65440bca1c74b45f3674d4121b8546c786e7c32f473c1ba7f92a6c88582e05d9)(@nuxt/schema@4.7.1)(confbox@0.3.2)(db0@0.4.2)(dotenv@17.4.2)(giget@3.3.1)(ioredis@5.11.1(supports-color@10.2.2))(jiti@2.7.0)(mlly@1.8.2)(nuxt@4.7.1(patch_hash=587ed310042e87460d4d33dbc445e829ce713410d768c6023ed540920440b086)(88e60c709d0ee788c15f0f63e3d8ff0a))(oxc-parser@0.163.0)(rolldown@1.4.0)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.71.1)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))(vue@3.5.48(typescript@6.0.3))(zod@4.6.7):
     dependencies:
       '@nuxt/kit': 4.6.2(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.3)(mlly@1.8.2)(oxc-parser@0.163.0)(rolldown@1.4.0)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.71.1)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
       '@vueuse/core': 15.1.0(vue@3.5.48(typescript@6.0.3))
