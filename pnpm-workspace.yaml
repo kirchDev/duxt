@@ -119,20 +119,27 @@ overrides:
   # calls tar in its install, package and testpackage commands, and tar 8 breaks
   # the streaming extract of install. Nothing here runs them: @vercel/nft only
   # loads node-pre-gyp's path helpers.
-  '@mapbox/node-pre-gyp>tar': 8.1.2
+  '@mapbox/node-pre-gyp>tar': 8.2.3
+  # @vercel/nft declares glob ^14, which has no fix for GHSA-ph72-6qx5-m2gq and
+  # GHSA-w4g8-mp59-hhc3. It only awaits glob() for lists of paths; glob 15
+  # removed the stream API and gives the same paths in another order.
+  '@vercel/nft>glob': 15.0.14
   # engine.io-client (socket.io-client under @nuxt/content's preview mode)
-  # declares ws ~8.21.0; 8.23.1 fixes GHSA-37g9-w4hg-h9qr within the same 8.x
+  # declares ws ~8.21.0 and miniflare (wrangler's local runtime) pins 8.23.1;
+  # 8.23.4 fixes GHSA-25qv-j4h4-x525 and GHSA-8862-65x6-997w within the same 8.x
   # line.
-  'engine.io-client>ws': 8.23.1
-  # minimatch 10 has no fix for GHSA-g3hv-75wg-m249 / GHSA-c859-jr93-m5j4;
-  # 11.0.10 also fixes GHSA-3924-r96c-gp9w.
+  'engine.io-client>ws': 8.23.4
+  'miniflare>ws': 8.23.4
+  # minimatch 10 has no fix for GHSA-g3hv-75wg-m249 / GHSA-c859-jr93-m5j4, and
+  # 11 has one for GHSA-p9q2-3w37-w9wr from 11.0.25 on. 11.0.27 is the release
+  # @nuxt/content resolves to, so the workspace holds one minimatch.
   # These parents only construct `Minimatch` and call `match()` /
   # `minimatch()` with options 11 still accepts; none uses the removed
   # makeRe(), regexp, AST or debug API.
-  'readdir-glob>minimatch': 11.0.10
-  'eslint>minimatch': 11.0.10
-  '@eslint/config-array>minimatch': 11.0.10
-  '@typescript-eslint/typescript-estree>minimatch': 11.0.10
+  'readdir-glob>minimatch': 11.0.27
+  'eslint>minimatch': 11.0.27
+  '@eslint/config-array>minimatch': 11.0.27
+  '@typescript-eslint/typescript-estree>minimatch': 11.0.27
   # agents uses both MCP generations; keep the v2 client/server/core aligned
   # and share the toolkit's v1 SDK so its legacy instanceof checks still work.
   'agents>@modelcontextprotocol/client': 2.3.1
