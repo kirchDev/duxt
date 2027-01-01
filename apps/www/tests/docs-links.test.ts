@@ -31,12 +31,15 @@ const servedAt = (original: string) =>
     .replace(/\/index$/, '') || '/';
 
 /**
- * The links of `docs/` that lead nowhere, by the layer's own rule.
+ * The links between pages of `docs/`, and to their headings, that lead nowhere,
+ * by the layer's own rule. External addresses, `~/` links and partials are not
+ * followed.
  *
  * A page written in English only opens in every other language too. There its
  * links lead to translated pages, whose headings have other ids, so the page is
- * checked once per language. `check:links` would find the same link, but it
- * reads the finished site, and only the deploy builds all of it.
+ * checked once per language. `check:links` covers these links and the rest of the
+ * site, released versions included. It reads the finished site, and only the
+ * deploy builds all of it.
  */
 async function brokenLinks(docs: Docs) {
   const sources: SourceRecord[] = [
@@ -72,11 +75,11 @@ async function brokenLinks(docs: Docs) {
   return linkWarnings(sources, pages);
 }
 
-test('every link of docs/ leads to a page and a heading in each language', async () => {
+test('the page links of docs/ lead to a page and a heading in each language', async () => {
   expect(await brokenLinks(readDocs())).toEqual([]);
 });
 
-test('a link without a target is reported in the language it breaks in', async () => {
+test('a page link without a target is reported in the language it breaks in', async () => {
   expect(
     await brokenLinks({
       '1.guide.md': '## Set it up',
@@ -91,7 +94,7 @@ test('a link without a target is reported in the language it breaks in', async (
   ]);
 });
 
-test('a link with a target passes', async () => {
+test('a page link with a target passes, and other links are left alone', async () => {
   expect(
     await brokenLinks({
       'index.md': '[Guide](/guide) [demo](~/demo) [web](https://duxt.app/#x)',
