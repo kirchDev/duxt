@@ -48,10 +48,16 @@ it('refreshes real Content, media, redirects, MCP and caches without restarting'
   });
   const fetch = async (input: string, init: RequestInit = {}) => {
     const label = `${init.method ?? 'GET'} ${input.replace(/^http:\/\/127\.0\.0\.1:\d+/, '')}`;
+    // The test stands still while it parses a bundle. By then the server may
+    // have ended a connection that waits for the next request, and a POST is
+    // not sent again. So every request gets a connection of its own.
+    const headers = new Headers(init.headers);
+    headers.set('connection', 'close');
     open.push(label);
     try {
       return await globalThis.fetch(input, {
         ...init,
+        headers,
         signal: init.signal ?? AbortSignal.timeout(60000)
       });
     } catch (error) {
