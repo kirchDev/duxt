@@ -1,5 +1,7 @@
 ---
 title: Released guide
+redirectFrom:
+  - /old-guide
 ---
 
 Available now.
