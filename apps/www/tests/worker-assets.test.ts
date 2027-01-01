@@ -164,24 +164,25 @@ it('bundles the names of the public files and answers as before', async () => {
 });
 
 it.each([
-  ['with a function of Nitro', "{ getAsset } from '%'", 'getAsset'],
-  ['directly', "assets from '%-data'", '(path) => assets[path]']
-])(
-  'stops a site that reads the table itself, %s',
-  async (_how, names, read) => {
-    const route = join(root, 'own.ts');
-    const from = names.replace('%', '#nitro-internal-virtual/public-assets');
-    writeFileSync(
-      route,
-      `import ${from};
-export default eventHandler(() => (${read})('/index.html').etag);
+  [
+    'with a function of Nitro',
+    `import { getAsset } from '#nitro-internal-virtual/public-assets';
+export default eventHandler(() => getAsset('/index.html').etag);
 `
-    );
-    await expect(buildWorker('own', true, route)).rejects.toThrow(
-      "own.ts reads Nitro's table of the public files."
-    );
-  }
-);
+  ],
+  [
+    'directly',
+    `import assets from '#nitro-internal-virtual/public-assets-data';
+export default eventHandler(() => assets['/index.html'].etag);
+`
+  ]
+])('stops a site that reads the table itself, %s', async (_how, source) => {
+  const route = join(root, 'own.ts');
+  writeFileSync(route, source);
+  await expect(buildWorker('own', true, route)).rejects.toThrow(
+    "own.ts reads Nitro's table of the public files."
+  );
+});
 
 it.each([
   ['another preset', { preset: 'node-server' }],
