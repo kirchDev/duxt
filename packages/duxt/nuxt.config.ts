@@ -110,6 +110,10 @@ export default defineNuxtConfig({
     // Prerenders on several threads where `DUXT_PRERENDER_WORKERS` asks for it.
     layer('./modules/parallel-prerender.ts'),
 
+    // A build that waits for something that never comes fails instead of ending
+    // as if it were done.
+    layer('./modules/unfinished-build.ts'),
+
     // The layer's one build-time extension point: every parsed page of every
     // source, version and language, handed to `duxt:search:records` so an
     // external search provider can be a layer rather than a fork. Builds
