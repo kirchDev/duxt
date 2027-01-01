@@ -20,6 +20,7 @@ import { importNitropack } from '../modules/redirects';
 
 // The site has no Content database and no client bundle.
 vi.mock('../build/content/content-cache', () => ({
+  shareContentCache: () => {},
   readContentCache: () => [],
   snapshotParseCache: () => {}
 }));

@@ -24,6 +24,7 @@ const cache = vi.hoisted(() => ({
   }[]
 }));
 vi.mock('../build/content/content-cache', () => ({
+  shareContentCache: () => {},
   snapshotParseCache: () => {},
   readContentCache: () => cache.pages
 }));

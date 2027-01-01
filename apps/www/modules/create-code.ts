@@ -31,7 +31,9 @@ export default function wwwCreateCode(_options: unknown, nuxt: Nuxt) {
       const blocks: CodeBlocks = new Map();
       const pages = nuxt.options._prepare
         ? []
-        : readContentCache(nuxt, contentCollections(nuxt));
+        : readContentCache(nuxt, contentCollections(nuxt), false, {
+            shared: true
+          });
       for (const { path, content } of pages ?? []) {
         const body = content.body as { value?: unknown } | undefined;
         if (path === CREATE_PAGE && Array.isArray(body?.value))

@@ -69,7 +69,9 @@ export async function emitDuxtSearchRecords(nuxt: Nuxt) {
 
   const cached = readContentCache(
     nuxt,
-    sources.map((source) => source.collection)
+    sources.map((source) => source.collection),
+    false,
+    { shared: true }
   );
 
   // No cache at all is not "an empty site": it is a run that parsed nothing.

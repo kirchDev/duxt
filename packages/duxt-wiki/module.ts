@@ -19,6 +19,15 @@ import {
   wantedTitleQueryPattern
 } from './wanted-routes';
 
+// Nothing here changes a page, so a split build may hand over the ones it has
+// parsed. A duxt without that option ignores it and reads them again.
+const readPages: (
+  nuxt: Nuxt,
+  collections: string[],
+  includeNavigation: boolean,
+  options: { shared: boolean }
+) => ReturnType<typeof readContentCache> = readContentCache;
+
 export default function duxtWiki(_options: unknown, nuxt: Nuxt) {
   const neededWantedPrefixes = new Set<string>();
   const manifest = () =>
@@ -137,9 +146,11 @@ export default function duxtWiki(_options: unknown, nuxt: Nuxt) {
   // Template preparation follows Content's modules:done parsing in builds and packs.
   nuxt.hook('app:templates', () => {
     const sources = manifest();
-    const cached = readContentCache(
+    const cached = readPages(
       nuxt,
-      sources.map((source) => source.collection)
+      sources.map((source) => source.collection),
+      false,
+      { shared: true }
     );
     const pages = (cached ?? []).flatMap((entry) => {
       const page = wikiPage(

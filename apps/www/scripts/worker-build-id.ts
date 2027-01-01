@@ -145,12 +145,14 @@ function readWorkerInput(file: string) {
   }
 }
 
-export function setWorkerBuildId(nuxt: Nuxt, preparedBuildId?: string | false) {
-  const { rootDir, runtimeConfig } = nuxt.options;
-  const root = git(rootDir, 'rev-parse', '--show-toplevel').trim();
+function workerInputHash(
+  root: string,
+  rootDir: string,
+  content: ContentManifest,
+  checkouts: string[],
+  timestamp: number
+) {
   const hash = createHash('sha256');
-  let timestamp = workerSourceTimestamp(root);
-
   const paths = git(root, 'ls-files', '-z', '-c', '-o', '--exclude-standard')
     .split('\0')
     .filter(Boolean);
@@ -162,25 +164,13 @@ export function setWorkerBuildId(nuxt: Nuxt, preparedBuildId?: string | false) {
     hash.update(bytes);
   }
 
-  // Content has resolved moving refs and parsed or restored every page by now.
-  const content = contentManifest(nuxt);
-  if (!content || !Object.keys(content.dump).length)
-    throw new Error('Nuxt Content did not produce its build manifest');
-  const revisions = new Map<string, string>();
-  for (const collection of content.collections) {
-    for (const source of collection.source ?? []) {
-      if (!source.repository || revisions.has(source.cwd)) continue;
-      revisions.set(source.cwd, git(source.cwd, 'rev-parse', 'HEAD').trim());
-      timestamp = Math.max(
-        timestamp,
-        Number(git(source.cwd, 'log', '-1', '--format=%ct').trim())
-      );
-    }
-  }
   hash.update(
     JSON.stringify(
-      [...revisions]
-        .map(([cwd, revision]) => [relative(rootDir, cwd), revision])
+      checkouts
+        .map((cwd) => [
+          relative(rootDir, cwd),
+          git(cwd, 'rev-parse', 'HEAD').trim()
+        ])
         .sort()
     )
   );
@@ -203,9 +193,32 @@ export function setWorkerBuildId(nuxt: Nuxt, preparedBuildId?: string | false) {
         .sort(([left], [right]) => left.localeCompare(right))
     ])
   );
+  return hash.digest('hex');
+}
+
+/** `false` leaves the id alone: a split build has one of its own. */
+export function setWorkerBuildId(nuxt: Nuxt, preparedBuildId?: string | false) {
+  const { rootDir, runtimeConfig } = nuxt.options;
+  const root = git(rootDir, 'rev-parse', '--show-toplevel').trim();
+  // Content has resolved moving refs and parsed or restored every page by now.
+  const content = contentManifest(nuxt);
+  if (!content || !Object.keys(content.dump).length)
+    throw new Error('Nuxt Content did not produce its build manifest');
+  const checkouts = new Set<string>();
+  for (const { source } of content.collections)
+    for (const { repository, cwd } of source ?? [])
+      if (repository) checkouts.add(cwd);
+  let timestamp = workerSourceTimestamp(root);
+  for (const cwd of checkouts)
+    timestamp = Math.max(
+      timestamp,
+      Number(git(cwd, 'log', '-1', '--format=%ct').trim())
+    );
 
   if (preparedBuildId !== false) {
-    const buildId = preparedBuildId ?? hash.digest('hex');
+    const buildId =
+      preparedBuildId ??
+      workerInputHash(root, rootDir, content, [...checkouts], timestamp);
     nuxt.options.buildId = buildId;
     runtimeConfig.app.buildId = buildId;
   }

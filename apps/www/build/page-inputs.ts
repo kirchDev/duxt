@@ -51,32 +51,31 @@ export function wwwPageInputs(
   const mainCollections = Object.keys(manifest.dump).filter((name) =>
     mainDocs.test(name)
   );
-  const pages = readContentCache(nuxt, mainCollections, true);
-  if (!pages) return { content: manifest.dump, byPath: new Map() };
+  const pages = readContentCache(nuxt, mainCollections, true, { shared: true });
+  if (!pages) return { content: null, byPath: new Map() };
 
   const editable = new Set(mainCollections);
   const byPath = new Map<string, string[]>();
   const sourceTrees = new Map<string, string>();
-  const content = {
-    dumps: Object.fromEntries(
-      Object.entries(manifest.dump).map(([name, dump]) => [
-        name,
-        editable.has(name)
-          ? dump.filter((row) => row.endsWith(' -- structure'))
-          : dump
-      ])
-    ),
-    pages: pages
-      .sort((a, b) => a.file.localeCompare(b.file))
-      .map(({ collection, path, file, content }) => {
-        const shared = path.includes('/_') ? content : sharedDocument(content);
-        const rows = byPath.get(path) ?? [];
-        rows.push(hashBytes(JSON.stringify([collection, file, content])));
-        byPath.set(path, rows);
-        return [collection, path, file, shared];
-      })
-  };
+  const dump = Object.fromEntries(
+    Object.entries(manifest.dump).map(([name, rows]) => [
+      name,
+      editable.has(name)
+        ? rows.filter((row) => row.endsWith(' -- structure'))
+        : rows
+    ])
+  );
+  const content = pages
+    .sort((a, b) => a.file.localeCompare(b.file))
+    .map(({ collection, path, file, content }) => {
+      const shared = path.includes('/_') ? content : sharedDocument(content);
+      const rows = byPath.get(path) ?? [];
+      rows.push(hashBytes(JSON.stringify([collection, file, content])));
+      byPath.set(path, rows);
+      return [collection, path, file, shared];
+    });
   return {
+    dump,
     content,
     byPath,
     ignoreWorkspaceFile: pageFile,

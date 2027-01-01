@@ -28,7 +28,12 @@ import {
 } from '../config/duxt-app-config';
 import { duxtFallbackLocale } from '../config/fallback-locale';
 import { servedLocaleCodes } from '../config/serve-locales';
-import { readContentCache, snapshotParseCache } from '../content/content-cache';
+import {
+  readContentCache,
+  shareContentCache,
+  snapshotParseCache
+} from '../content/content-cache';
+import { splitDiagrams, type SplitDiagrams } from '../mermaid/setup';
 import { routeMatches } from '../sources/editions';
 import {
   routePrefix,
@@ -36,6 +41,7 @@ import {
   type DuxtResolvedSource
 } from '../sources/sources-resolve';
 import type { DuxtPrerenderCommand } from '../cli/cli';
+import { captureDiagrams, restoreDiagrams } from './diagrams';
 import {
   captureClient,
   resolvedContent,
@@ -95,6 +101,7 @@ function prepareRoutes(
   seeds: Set<string>,
   buildId: string,
   clientAssets: string,
+  diagrams: string | undefined,
   eligible: (path: string) => boolean,
   frozen?: PrerenderPlan,
   pageInputs?: PageInputs,
@@ -127,7 +134,9 @@ function prepareRoutes(
     }
     const pages = readContentCache(
       nuxt,
-      resolved.map(({ collection }) => collection)
+      resolved.map(({ collection }) => collection),
+      false,
+      { shared: true }
     );
     if (!pages) throw new Error('No Content parse cache to inventory.');
 
@@ -254,6 +263,7 @@ function prepareRoutes(
       buildId,
       ...(pageInputs && { inputsId }),
       clientAssets,
+      ...(diagrams && { diagrams }),
       preset: nitro.options.preset,
       parts: frozen?.parts ?? 1,
       routes
@@ -399,6 +409,7 @@ export function setupSplitPrerender(
   let pageInputs: PageInputs | undefined;
   let parseDatabase: string | undefined;
   let clientAssets = plan?.clientAssets;
+  let diagrams = plan?.diagrams;
   // Split sites with the page analysis hooks can read links and sitemap
   // entries on the renderer. Only the complete assembly can inspect them.
   const collectLinks =
@@ -409,13 +420,21 @@ export function setupSplitPrerender(
   let buildMs: number | undefined;
   nuxt.hook('build:before', () => {
     buildStarted = performance.now();
+    // The bundlers need the memory, and the next reader comes after them.
+    shareContentCache(nuxt);
   });
+  const handover: SplitDiagrams = {};
   if (command.operation === 'inventory') {
     Object.assign(nuxt, { [planningBuild]: true });
     nuxt.hook('nitro:build:before', async () => {
       clientAssets = await captureClient(nuxt, result);
     });
-  }
+    handover.keep = (drawn) => {
+      diagrams = captureDiagrams(result, drawn);
+    };
+  } else if (diagrams)
+    handover.take = restoreDiagrams.bind(null, resolve(command.plan), diagrams);
+  Object.assign(nuxt, { [splitDiagrams]: handover });
   nuxt.hook('modules:before', async () => {
     await setStaticIconProvider(nuxt);
     parseDatabase = setupPrerenderHighlight(
@@ -438,6 +457,8 @@ export function setupSplitPrerender(
     nuxt.hooks.beforeEach(({ name }) => {
       if (name !== 'modules:done') return;
       nuxt.hooks.hookOnce('modules:done', () => {
+        // Content has just filled its cache, and nothing writes to it later.
+        shareContentCache(nuxt);
         const omit = [staging, resolve(command.plan)];
         if (command.operation !== 'inventory')
           omit.push(resolve(command.output));
@@ -454,6 +475,7 @@ export function setupSplitPrerender(
         inputsId = splitBuildId(nuxt, preset, omit);
         buildId = pageInputs
           ? splitBuildId(nuxt, preset, omit, {
+              dump: pageInputs.dump,
               content: pageInputs.content,
               ignoreWorkspaceFile:
                 pageInputs.ignoreWorkspaceFile ?? (() => false),
@@ -533,11 +555,14 @@ export function setupSplitPrerender(
         seeds,
         buildId,
         clientAssets,
+        diagrams,
         eligible,
         plan,
         pageInputs,
         inputsId
       );
+      // The last reader before the renderer is bundled and the pages render.
+      shareContentCache(nuxt, false);
       if (command.operation === 'inventory') {
         if (parseDatabase)
           snapshotParseCache(
