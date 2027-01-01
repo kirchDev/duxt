@@ -179,7 +179,12 @@ describe('on a Worker built by the installed Nuxt', () => {
         },
         routeRules
       })}`,
-      'modules/tables.ts': `export default (_options, nuxt) => { nuxt._duxtRedirectTables = ${JSON.stringify(tables)}; };`,
+      'tables.json': JSON.stringify(tables),
+      'modules/tables.ts': `import { readFileSync } from 'node:fs';
+        export default (_options, nuxt) => {
+          const tables = new URL('../tables.json', import.meta.url);
+          nuxt._duxtRedirectTables = JSON.parse(readFileSync(tables, 'utf8'));
+        };`,
       'app.vue': '<template><NuxtPage /></template>',
       'pages/new.vue': '<template><p>New</p></template>',
       'server/routes/probe/rules.get.ts':
