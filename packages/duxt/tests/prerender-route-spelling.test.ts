@@ -200,6 +200,7 @@ async function render(
       read: async (hook: (page: RenderedPage) => void) => {
         mkdirSync(join(root, 'public'));
         mkdirSync(join(root, 'staging/registered-routes'), { recursive: true });
+        writeFileSync(join(root, 'staging/registered-routes/renderers'), '0');
         writeFileSync(join(root, 'staging/registered-routes/0.json'), '[]');
         const pages: RenderedPage[] = [];
         for (const route of seeds) {
