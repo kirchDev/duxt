@@ -405,6 +405,11 @@ export function setupSplitPrerender(
   const pageCache = process.env.DUXT_PRERENDER_PAGE_CACHE || undefined;
   // The registered routes of a part are collected inside its renderer.
   Object.assign(nuxt, { [oneRenderer]: true });
+  let buildStarted: number | undefined;
+  let buildMs: number | undefined;
+  nuxt.hook('build:before', () => {
+    buildStarted = performance.now();
+  });
   if (command.operation === 'inventory') {
     Object.assign(nuxt, { [planningBuild]: true });
     nuxt.hook('nitro:build:before', async () => {
@@ -517,6 +522,8 @@ export function setupSplitPrerender(
     // This runs after the site's and Nuxt's route hooks, while the seed set is still mutable.
     nitro.hooks.afterEach(({ name, args }) => {
       if (name !== 'prerender:routes') return;
+      if (buildStarted !== undefined)
+        buildMs = Math.max(1, Math.round(performance.now() - buildStarted));
       const seeds = args.at(-1) as Set<string>;
       if (!clientAssets) throw new Error('Missing client asset snapshot.');
       eligible = eligibleRoutes(nuxt, nitro);
@@ -688,6 +695,7 @@ export function setupSplitPrerender(
           plan: planId(plan),
           part: command.part,
           clientAssets: plan.clientAssets,
+          ...(buildMs !== undefined && { buildMs }),
           routes: records
         });
         throw stopped;

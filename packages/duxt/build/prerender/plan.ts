@@ -66,6 +66,9 @@ const partSchema = z.object({
   plan: digest,
   part: count,
   clientAssets: digest,
+  // What the Nuxt build before the first page took. It is the same work on every
+  // shard, so it tells how fast the runner was that timed the routes below.
+  buildMs: count.optional(),
   linkHashes: z.record(z.string(), digest).optional(),
   routes: z.array(prerenderFileSchema)
 });
