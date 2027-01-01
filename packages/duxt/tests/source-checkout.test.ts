@@ -290,7 +290,9 @@ describe('the folders a CI run may keep', () => {
     expect(verified).toBe(true);
     expect(paths).toEqual(
       readdirSync(downloads())
-        .filter((name) => !/^contents|-other-/.test(name))
+        .filter(
+          (name) => !name.startsWith('contents') && !name.includes('-other-')
+        )
         .sort()
         .map((name) => join(downloads(), name))
     );
