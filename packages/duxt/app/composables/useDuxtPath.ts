@@ -1,4 +1,5 @@
 import sectionTargets from '#build/duxt-section-targets.mjs';
+import { sharedOnServer } from '../utils/once-per-request';
 
 /**
  * The path the DOCUMENTATION is at, as opposed to the one the browser shows.
@@ -8,11 +9,13 @@ import sectionTargets from '#build/duxt-section-targets.mjs';
  */
 export function useDuxtPath() {
   const route = useRoute();
-  const { locales } = useI18n();
 
-  const codes = computed(() => localeCodesOf(locales.value));
+  return sharedOnServer(route, 'path', () => {
+    const { locales } = useI18n();
+    const codes = computed(() => localeCodesOf(locales.value));
 
-  return computed(() => stripLocalePrefix(route.path, codes.value));
+    return computed(() => stripLocalePrefix(route.path, codes.value));
+  });
 }
 
 /**
@@ -45,6 +48,10 @@ export function useDuxtRouterPath() {
  * and the sidebar's internal ones without either side special-casing the other.
  */
 export function useDuxtLink() {
+  return sharedOnServer(useRoute(), 'link', duxtLink);
+}
+
+function duxtLink() {
   const localePath = useLocalePath();
   const router = useRouter();
   const route = useRoute();

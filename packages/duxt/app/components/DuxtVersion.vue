@@ -98,12 +98,7 @@ const { data: missing } = useAsyncData(
       targets,
       async (target) => {
         const owner = sourceForPath(target, sources);
-        if (!owner) return false;
-
-        return !!(await queryCollection(owner.collection as DuxtCollectionArg)
-          .path(target)
-          .select('path')
-          .first());
+        return !!owner && publishesPage(owner.collection, target);
       },
       import.meta.server
     );

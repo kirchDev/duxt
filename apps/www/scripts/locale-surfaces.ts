@@ -264,6 +264,7 @@ export const ELSEWHERE: Record<string, { files: string[]; check: string }> = {
       'duxt/app/components/DuxtVersion.vue',
       'duxt/app/composables/useDuxtEdition.ts',
       'duxt/app/composables/useDuxtVersion.ts',
+      'duxt/app/utils/published-page.ts',
       'duxt/modules/edition-counterparts.ts'
     ],
     check: 'packages/duxt/tests/edition-counterparts.test.ts'

@@ -9,7 +9,8 @@
  *
  *  - a page in Arabic or Hebrew runs right to left at phone and desktop width,
  *    while commands, paths and untranslated text keep their own direction;
- *  - languages and directions stay apart when pages and cards render at once;
+ *  - languages and directions stay apart when pages and cards render at once,
+ *    and a page rendered beside others is the one it is on its own;
  *  - an Arabic or Hebrew social card has letters rather than empty boxes;
  *  - the default search finds words in scripts that write without spaces;
  *  - neither Chinese script reaches a reader of the other one;
@@ -287,8 +288,8 @@ async function each<T>(
   );
 }
 
-const html = async (route: string) => {
-  const response = await fetch(origin + route);
+const html = async (route: string, cookie = '') => {
+  const response = await fetch(origin + route, { headers: { cookie } });
   return { status: response.status, body: await response.text() };
 };
 
@@ -333,16 +334,45 @@ async function checkRouting() {
     if (status !== 404) fail(`/${locale}/docs answered ${status}, not 404`);
   }
 
-  // Rendered at once, repeatedly: a language kept outside its request shows
-  // up as another page's.
-  const wanted = Array.from({ length: 4 }, () => served).flat();
+  // Rendered at once, repeatedly: what is kept outside its request shows up in
+  // another reader's page. One reader of each language has chosen a code sample,
+  // which the server takes from a cookie.
+  const sample = '/openapi/consignments/createconsignment';
+  const wanted = served.flatMap((locale) =>
+    [
+      ['/docs/untranslated', ''],
+      [sample, ''],
+      [sample, 'duxt-request-sample=fetch']
+    ].map(([route, cookie]) => ({
+      route: `${locale === 'en-GB' ? '' : `/${locale}`}${route}`,
+      cookie: cookie!,
+      language: `${locale} ${RTL.includes(locale) ? 'rtl' : 'ltr'}`
+    }))
+  );
+  const read = async ({ route, cookie }: (typeof wanted)[number]) =>
+    (await html(route, cookie)).body;
+  // The first page of a process to draw an icon has an empty entry for it in
+  // its data, and no later one has.
+  await Promise.all(wanted.map(read));
+  const alone = new Map<string, string>();
+  for (const page of wanted)
+    alone.set(page.route + page.cookie, await read(page));
+  for (const { route, cookie } of wanted)
+    if (cookie && alone.get(route + cookie) === alone.get(route))
+      fail(`${route} does not show the code sample its reader has chosen`);
   await Promise.all(
-    wanted.map(async (locale) => {
-      const route = `${locale === 'en-GB' ? '' : `/${locale}`}/docs/untranslated`;
-      const expected = `${locale} ${RTL.includes(locale) ? 'rtl' : 'ltr'}`;
-      const actual = languageOf((await html(route)).body);
-      if (actual !== expected)
-        fail(`${route} is "${actual}" beside other pages, not "${expected}"`);
+    [...wanted, ...wanted.toReversed()].map(async (page) => {
+      const { route, cookie, language } = page;
+      const body = await read(page);
+      const actual = languageOf(body);
+      if (actual !== language)
+        fail(`${route} is "${actual}" beside other pages, not "${language}"`);
+      const own = alone.get(route + cookie)!;
+      if (body === own) return;
+      let at = 0;
+      while (body[at] === own[at]) at++;
+      const part = (text: string) => JSON.stringify(text.slice(at, at + 80));
+      fail(`${route} has ${part(body)} beside other pages, not ${part(own)}`);
     })
   );
 }
