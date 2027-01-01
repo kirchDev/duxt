@@ -25,13 +25,28 @@ import {
  * `sources.ts` is: that file is read by the browser half of the layer, and
  * `node:child_process` cannot be bundled for it.
  *
- * Both halves of the build must agree on the answer — `sources.ts` declares the
+ * Every part of the build must agree on the answer — `sources.ts` declares the
  * collections, `modules/config.ts` resolves the manifest the theme reads — so
  * the answer is cached per repository for the life of the process. Two calls to
  * `git ls-remote` a second apart could otherwise straddle a release and leave
  * the site with a collection no route points at.
+ *
+ * On `globalThis`, because Nuxt loads each module through a loader of its own:
+ * a variable here exists once per module that imports this file, and a build
+ * asked git seven times.
  */
-const cache = new Map<string, RepoTags>();
+const cacheKey = Symbol.for('duxt.sourceTags');
+const shared = globalThis as typeof globalThis & {
+  [cacheKey]?: Map<string, RepoTags>;
+};
+
+/**
+ * Drop the answers of the run before this one. A dev server restarts Nuxt
+ * inside its process, and a restart is how it learns of a new release.
+ */
+export function forgetSourceTags(): void {
+  delete shared[cacheKey];
+}
 
 /**
  * What one repository's tags came back as.
@@ -101,6 +116,7 @@ function tagsOf(repo: string | undefined): RepoTags {
 }
 
 function readTags(repo: string | undefined): RepoTags {
+  const cache = (shared[cacheKey] ??= new Map());
   const key = repo ?? '.';
   const cached = cache.get(key);
   if (cached) return cached;

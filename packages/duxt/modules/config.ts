@@ -31,7 +31,10 @@ import {
   duxtSectionTypes
 } from '../build/sections/sections-resolve';
 import { readSectionReports } from '../build/sections/section-reports';
-import { resolveLatestRefs } from '../build/sources/sources-git';
+import {
+  forgetSourceTags,
+  resolveLatestRefs
+} from '../build/sources/sources-git';
 import { recordEditions, resolveEditions } from '../build/sources/editions';
 import {
   assertMovedIntegrationConfig,
@@ -64,6 +67,10 @@ export default async function duxtConfig(_options: unknown, nuxt: Nuxt) {
   // database is still closed — and the journal mode can only be changed then.
   // See `enableWriteAheadLog`.
   enableWriteAheadLog(nuxt);
+
+  // Also first: every later module and `content.config.ts` share the answers
+  // this run reads from here on.
+  forgetSourceTags();
 
   const layerDir = fileURLToPath(new URL('..', import.meta.url));
 
