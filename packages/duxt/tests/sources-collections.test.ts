@@ -184,6 +184,33 @@ it('uses a source’s custom draft and partial patterns', () => {
   }
 });
 
+// Content parses every page of a collection again when anything in its
+// definition changes, so a release must leave the older editions' alone.
+it('defines an edition the same way after another one is released', () => {
+  const editions = (...tags: string[]) =>
+    duxtSources([
+      {
+        repo: 'acme/docs',
+        path: 'docs',
+        locales: ['en', 'de', 'fr'],
+        refs: [
+          { branch: 'main', default: true },
+          ...tags.map((tag) => ({ tag }))
+        ]
+      }
+    ]);
+  const before = editions('v1.0.0');
+  const after = editions('v2.0.0', 'v1.0.0');
+
+  expect(after.docs_v2_0_0.source?.[0]?.exclude).toEqual(
+    expect.arrayContaining(['docs/de/**', 'docs/fr/**'])
+  );
+  const definition = (collection: unknown) =>
+    JSON.parse(JSON.stringify(collection));
+  for (const name of ['docs_v1_0_0', 'docs_de_v1_0_0'])
+    expect(definition(after[name])).toEqual(definition(before[name]));
+});
+
 // The exclusion glob and the partials collection's own `include` are derived
 // from ONE consumer setting, and conflating them is the regression the `*.md`
 // restriction has already been written once to prevent: the partials

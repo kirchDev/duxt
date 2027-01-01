@@ -301,18 +301,27 @@ export function duxtSources(
      * translated page a second time, under a path beginning with the locale,
      * and the sidebar would show both. So each folder a sibling language
      * occupies is excluded from the language that contains it.
+     *
+     * Once, however many versions have it. Content parses a collection again
+     * when its definition changes, and a list that grows with every release
+     * had the original language of every older version parsed again.
      */
-    const nested = expanded
-      .filter(
-        (other) =>
-          other.source === source &&
-          other.effective.repo === effective.repo &&
-          other.effective.path !== effective.path &&
-          other.effective.path.startsWith(`${effective.path}/`)
+    const nested = [
+      ...new Set(
+        expanded
+          .filter(
+            (other) =>
+              other.source === source &&
+              other.effective.repo === effective.repo &&
+              other.effective.path !== effective.path &&
+              other.effective.path.startsWith(`${effective.path}/`)
+          )
+          .map(
+            (other) =>
+              `${other.effective.path.slice(effective.path.length + 1)}/**`
+          )
       )
-      .map(
-        (other) => `${other.effective.path.slice(effective.path.length + 1)}/**`
-      );
+    ];
 
     if (landingOnly) nested.push('*/*');
 
