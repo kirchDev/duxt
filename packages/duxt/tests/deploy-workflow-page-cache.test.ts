@@ -160,6 +160,14 @@ describe('the page cache the inventory hands on', () => {
     ).toMatchObject({
       PAGE_CACHE_GENERATION: '${{ steps.reuse.outputs.key }}'
     });
+    for (const [job, step] of [
+      ['render', 'pages'],
+      ['build', 'pages'],
+      ['build', 'images']
+    ] as const)
+      expect(others[job]!.steps!.find(({ id }) => id === step)!.if).toContain(
+        "needs.inventory.outputs.page-cache-key != ''"
+      );
     // The report still names a generation that had nothing for this build.
     const report = others.build!.steps!.find(({ run }) =>
       run?.includes('split-deploy-report.ts')
