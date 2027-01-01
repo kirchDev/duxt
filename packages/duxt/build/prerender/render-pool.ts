@@ -93,9 +93,9 @@ class Renderer {
   }
 }
 
-/** The file name of a social card, which is the same under every base URL. */
-const cardName = (route: string) =>
-  route.includes('/_og/') ? route.slice(route.lastIndexOf('/') + 1) : '';
+/** A route, or the name of a social card, which is the same under every base URL. */
+const subject = (route: string) =>
+  route.includes('/_og/') ? route.slice(route.lastIndexOf('/') + 1) : route;
 
 /**
  * Nitro's prerenderer on several threads.
@@ -122,7 +122,7 @@ export function createRenderPool(
 ): Prerenderer & { end: () => void } {
   let renderers: Renderer[] | undefined;
   let ended = false;
-  const cards = new Map<string, Renderer>();
+  const homes = new Map<string, Renderer>();
 
   return {
     async localFetch(url, init) {
@@ -133,9 +133,12 @@ export function createRenderPool(
         { length: size },
         () => new Renderer(entry, onDeath)
       );
+      // Who rendered a page still has at hand what `nuxt-link-checker` asks
+      // about it after the prerender.
       const renderer =
-        cards.get(cardName(url)) ??
+        homes.get(subject(url)) ??
         renderers.toSorted((one, other) => one.open - other.open)[0]!;
+      homes.set(subject(url), renderer);
       const { body, ...answer } = await renderer.ask(url, {
         method: init?.method,
         headers: [...new Headers(init?.headers)]
@@ -145,10 +148,8 @@ export function createRenderPool(
       // A social card's URL names its options by a hash that only the renderer
       // of its page holds, so the card has to come from there.
       const found = response.headers.get('x-nitro-prerender') ?? '';
-      for (const route of found.split(',')) {
-        const name = cardName(route.trim());
-        if (name) cards.set(name, renderer);
-      }
+      for (const route of found.split(','))
+        if (route.includes('/_og/')) homes.set(subject(route.trim()), renderer);
 
       return response;
     },

@@ -43,7 +43,8 @@ const lines = (name: string) =>
 describe('the pool', () => {
   /**
    * Against a stand-in for the bundle Nitro builds, on real threads. `/thread`
-   * names the one it ran on, and `/slow` keeps one busy until `/open`.
+   * names the one it ran on, and `/slow` keeps one busy until `/open`. A query
+   * makes another address of the same route.
    */
   const RENDERER = `
 import { appendFileSync } from 'node:fs';
@@ -86,7 +87,7 @@ const routes = {
   }
 };
 export const localFetch = async (url, init) =>
-  (routes[url] ?? routes['/thread'])(init);
+  (routes[url.split('?')[0]] ?? routes['/thread'])(init);
 export const closePrerenderer = async () => {
   note('closed');
   setTimeout(() => note('written-late'), 50);
@@ -145,21 +146,25 @@ export const closePrerenderer = async () => {
   it('renders on another thread while one is busy', async () => {
     start(2);
 
-    const first = text('/slow');
-    const meanwhile = [await text('/thread'), await text('/thread')];
-    const second = text('/slow');
+    const first = text('/slow?1');
+    const meanwhile = [await text('/thread?1'), await text('/thread?2')];
+    const second = text('/slow?2');
     // Both are busy now, so each of them gets one of these.
-    await Promise.all([route('/open'), route('/open')]);
+    await Promise.all([route('/open?1'), route('/open?2')]);
 
     expect(meanwhile).toEqual([await second, await second]);
     expect(await first).not.toBe(await second);
+
+    // Asked again, a route goes to the thread that rendered it, free or not.
+    expect(await text('/slow?1')).toBe(await first);
+    expect(await text('/slow?2')).toBe(await second);
     pool.end();
   });
 
   it('draws a card where its page was rendered', async () => {
     start(2);
 
-    const pages = await Promise.all([route('/page'), route('/page')]);
+    const pages = await Promise.all([route('/page?1'), route('/page?2')]);
     const cards = pages.map((page) =>
       /o_(\d+)/.exec(page.headers.get('x-nitro-prerender')!)!
     );
