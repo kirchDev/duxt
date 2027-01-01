@@ -23,6 +23,7 @@ const layer = fileURLToPath(new URL('..', import.meta.url));
 const SITE: Record<string, string> = {
   'package.json': '{ "private": true, "type": "module" }',
   'nuxt.config.ts': `export default defineNuxtConfig({
+  buildId: 'links',
   compatibilityDate: '2026-01-01',
   modules: ['nuxt-link-checker', ${JSON.stringify(join(layer, 'modules/parallel-prerender.ts'))}],
   site: { url: 'https://links.example' },
@@ -40,6 +41,8 @@ const SITE: Record<string, string> = {
     <a href="/server/up">answered by the server alone</a>
     <a href="/server/missing">no such address on the server</a>
     <a href="/moved">a redirect</a>
+    <a href="/mobile">a redirect for the check alone</a>
+    <a href="/manual">a redirect that is not there for a HEAD</a>
   </main>
 </template>`,
   'app/pages/other.vue':
@@ -47,10 +50,31 @@ const SITE: Record<string, string> = {
   'server/routes/server/up.ts': `export default defineEventHandler(() => 'up');`,
   'server/routes/moved.ts': `export default defineEventHandler((event) =>
   sendRedirect(event, '/other', 301));`,
-  'server/middleware/thread.ts': `import { appendFileSync } from 'node:fs';
+  // Both are redirects in the export, so the check asks for them again. What it
+  // gets then is not what was rendered.
+  'server/routes/mobile.ts': `export default defineEventHandler((event) => {
+  setHeader(event, 'vary', 'user-agent');
+  return getHeader(event, 'user-agent') === 'Nuxt Link Checker'
+    ? sendRedirect(event, '/other', 302)
+    : '<meta http-equiv="refresh" content="0; url=/other">';
+});`,
+  'server/routes/manual.get.ts': `export default defineEventHandler((event) =>
+  sendRedirect(event, '/other', 301));`,
+  'server/routes/manual.head.ts': `export default defineEventHandler(() => {
+  throw createError({ statusCode: 404 });
+});`,
+  // What the site itself was asked and answered, and on which thread.
+  'server/plugins/answers.ts': `import { appendFileSync } from 'node:fs';
 import { threadId } from 'node:worker_threads';
-export default defineEventHandler(() =>
-  appendFileSync('threads', threadId + '\\n'));`
+export default defineNitroPlugin((nitro) => {
+  const { localFetch } = nitro;
+  nitro.localFetch = async (url, init) => {
+    const response = await localFetch(url, init);
+    const answer = [threadId, init?.method ?? 'GET', url, response.status];
+    appendFileSync('answers', answer.join(' ') + '\\n');
+    return response;
+  };
+});`
 };
 
 async function generate(workers?: string) {
@@ -92,11 +116,14 @@ async function generate(workers?: string) {
         throw new Error(`The build wrote no ${file}:\n${output}`);
       }
     };
+    const answers = read('answers').trim().split('\n');
     return {
       code,
       errors: output.split('\n').filter((line) => line.includes('ERROR')),
       report: read('.output/link-checker-report.json'),
-      threads: new Set(read('threads').trim().split('\n'))
+      // In no order of their own: the routes are rendered side by side.
+      answers: answers.map((line) => line.slice(line.indexOf(' ') + 1)).sort(),
+      threads: new Set(answers.map((line) => line.split(' ')[0]))
     };
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -105,15 +132,23 @@ async function generate(workers?: string) {
 
 it('leaves the link check its findings', async () => {
   const [{ threads, ...one }, { threads: several, ...pool }] =
-    await Promise.all([generate(), generate('2')]);
+    await Promise.all([generate(), generate('3')]);
 
   expect(pool).toEqual(one);
   // The threads are warm, and the bundle is never loaded on the main one.
   expect(threads).toEqual(new Set(['0']));
-  expect(several.size).toBe(2);
+  expect(several.size).toBe(3);
   expect(several).not.toContain('0');
+  expect(one.answers).toEqual(
+    expect.arrayContaining([
+      'GET /mobile 200',
+      'HEAD /mobile 302',
+      'GET /manual 301',
+      'HEAD /manual 404'
+    ])
+  );
 
-  // What both of them found: three broken links, and a redirect.
+  // What both of them found: three broken links, and two redirects.
   expect(one.code).toBe(1);
   expect(one.errors).toEqual([
     expect.stringContaining('found 3 errors, failing build')
@@ -136,6 +171,7 @@ it('leaves the link check its findings', async () => {
     ['/other#nowhere', 'missing-hash'],
     ['/missing', 'no-error-response'],
     ['/server/missing', 'no-error-response'],
-    ['/moved', 'redirects']
+    ['/moved', 'redirects'],
+    ['/mobile', 'redirects']
   ]);
 }, 120_000);

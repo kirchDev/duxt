@@ -442,9 +442,15 @@ export default defineNitroPlugin(() => {
       );
       renderer.hooks.hook('compiled', compiled);
     });
-    nitro.hooks.hook('prerender:route', ({ route, error }) =>
-      seen.push(error ? `${route} ${error.statusCode}` : route)
+    // A plugin may copy a route, and know it again in the next hook.
+    const copies = new WeakMap<object, { route: string }>();
+    nitro.hooks.hook('prerender:generate', (route) =>
+      copies.set(route, structuredClone(route))
     );
+    nitro.hooks.hook('prerender:route', (route) => {
+      const path = copies.get(route)?.route;
+      seen.push(route.error ? `${path} ${route.error.statusCode}` : `${path}`);
+    });
     nitro.hooks.hook('prerender:done', () => {
       result.done = true;
     });
