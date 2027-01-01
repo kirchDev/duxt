@@ -1,13 +1,10 @@
 import assert from 'node:assert/strict';
-import { ensureFullHistory } from './full-history.ts';
-import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
 import { gunzipSync } from 'node:zlib';
 import { DatabaseSync } from 'node:sqlite';
 import { chromium, type Browser } from 'playwright-core';
@@ -19,11 +16,9 @@ import {
   checkInfoboxFixtures,
   checkInfoboxLayout
 } from './infobox-fixture.ts';
-import { packNodeOptions, stageContentPack } from './staged-content-pack.ts';
+import { stageChangedContent } from './staged-content-pack.ts';
 
 const site = fileURLToPath(new URL('..', import.meta.url));
-const core = fileURLToPath(new URL('../../../packages/duxt', import.meta.url));
-const execute = promisify(execFile);
 
 async function imageHash(directory: string): Promise<string> {
   const hash = createHash('sha256');
@@ -99,40 +94,44 @@ async function main() {
     assert.equal(response.status, 200, path);
     return response.json();
   };
-  // Packing walks every release ref; on a promotion into main that can take
-  // well over three minutes, so the limit leaves room for the full history.
-  const timeout = 600_000;
-  const pack = async () => {
-    ensureFullHistory();
-    const { stdout } = await execute(
-      process.execPath,
-      [
-        ...packNodeOptions,
-        join(core, 'bin/duxt.mjs'),
-        'content',
-        'pack',
-        '--publish',
-        directory,
-        '--expect',
-        join(site, '.output/duxt-content-compat.json')
-      ],
-      { cwd: site, timeout, maxBuffer: 16 * 1024 * 1024 }
-    );
-    const id = (await readFile(join(directory, 'current'), 'utf8')).trim();
-    console.log(`Infobox content pack: ${id}\n${stdout.slice(-1000)}`);
-    return id;
-  };
-  // The first bundle has the content of the image, so it is packed while the
-  // image is read. Nothing activates it before `publish`.
-  const staged = stageContentPack(site, directory, process.env, timeout);
+  const current = async () =>
+    (await readFile(join(directory, 'current'), 'utf8')).trim();
+  // Both bundles are packed while the image is read, and nothing activates them
+  // before `publish`: one with its content, then one with two pages edited.
+  const staged = stageChangedContent(
+    site,
+    directory,
+    async () => {
+      await writeFile(
+        sprintFile,
+        sprint
+          .replace('type="mode"', 'type="season"')
+          .replace(
+            ':::infobox-group',
+            ':::infobox-row{label="Phase" key="phase"}\nExperimental\n:::\n:::infobox-group'
+          )
+      );
+      await writeFile(
+        catalogFile,
+        catalog.replace(
+          'type="mode" where="status=Available" columns="title,version,duration,release"',
+          'type="season" where="phase=Experimental" columns="title,phase"'
+        )
+      );
+    },
+    process.env,
+    // Packing walks every release ref; on a promotion into main that can take
+    // well over three minutes, so the limit leaves room for the full history.
+    600_000
+  );
   try {
     browser = await chromium.launch({ executablePath, args: ['--no-sandbox'] });
     await server.ready();
     await checkInfoboxFixtures(origin);
     await checkInfoboxLayout(browser, origin);
     const baseline = await get('/api/infobox-fixture');
-    await staged.publish();
-    const id = (await readFile(join(directory, 'current'), 'utf8')).trim();
+    await staged.publishBuilt();
+    const id = await current();
     const statements = JSON.parse(
       gunzipSync(
         Buffer.from(
@@ -167,23 +166,8 @@ async function main() {
       baseline,
       'the same facts survive bundle activation'
     );
-    await writeFile(
-      sprintFile,
-      sprint
-        .replace('type="mode"', 'type="season"')
-        .replace(
-          ':::infobox-group',
-          ':::infobox-row{label="Phase" key="phase"}\nExperimental\n:::\n:::infobox-group'
-        )
-    );
-    await writeFile(
-      catalogFile,
-      catalog.replace(
-        'type="mode" where="status=Available" columns="title,version,duration,release"',
-        'type="season" where="phase=Experimental" columns="title,phase"'
-      )
-    );
-    const updated = await pack();
+    await staged.publishChanged();
+    const updated = await current();
     assert.notEqual(updated, id, 'content-only edit creates a new bundle');
     await waitFor(
       () => get('/__duxt/content-bundle'),

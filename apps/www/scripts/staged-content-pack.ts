@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
-import { readFile, rename } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { cp, readFile, rename } from 'node:fs/promises';
+import { dirname, join, relative } from 'node:path';
 import { promisify } from 'node:util';
 import { ensureFullHistory } from './full-history.ts';
 
@@ -9,6 +10,23 @@ const execFileAsync = promisify(execFile);
 /** Node flags for `duxt content pack`. A promotion into `main` packs every
  * edition, and that exceeds Node's default heap of 4 GiB. */
 export const packNodeOptions = ['--max-old-space-size=8192'];
+
+/** What the wiki fixture wrote down with `DUXT_WIKI_TRACK_PARSE`: every file
+ * that Content had no row of, named from the folder of the fixture. */
+export const parsedFiles = (log: string) =>
+  readFileSync(log, 'utf8')
+    .split('\n')
+    .filter(Boolean)
+    .map((file) => relative(dirname(log), file));
+
+/** The same without the downloads. Their branches move on while CI runs. */
+export const parsedLocalFiles = (log: string) =>
+  parsedFiles(log).filter((file) => !file.includes('.data/content/'));
+
+/** Only the pages of the fixture, which have no date from Git. Another page is
+ * parsed again when an earlier run left it there with a date that has changed. */
+export const parsedFixturePages = (log: string) =>
+  parsedFiles(log).filter((file) => file.startsWith('docs/'));
 
 export function startContentPack(
   site: string,
@@ -53,17 +71,20 @@ export function startContentPack(
 
 /** Prepare a real bundle while checks still read the built image. Move the
  * pointer last so the running server only sees a complete bundle. */
-export function stageContentPack(
-  site: string,
+function stage(
   directory: string,
-  env = process.env,
-  timeout?: number
+  prepare: (staging: string) => {
+    result: Promise<unknown>;
+    stop?: () => Promise<void>;
+  }
 ) {
-  const staging = join(directory, 'pending');
-  const { result, stop } = startContentPack(site, staging, env, timeout);
+  const staging = mkdtempSync(join(directory, 'pending-'));
+  const { result, stop } = prepare(staging);
   // A failure is reported by publish even if the child exits before it is awaited.
   void result.catch(() => {});
   return {
+    /** The sources have been read and may change. */
+    packed: result,
     async publish() {
       await result;
       const pointer = join(staging, 'current');
@@ -71,6 +92,79 @@ export function stageContentPack(
       await rename(join(staging, id), join(directory, id));
       await rename(pointer, join(directory, 'current'));
     },
-    stop
+    async stop() {
+      await stop?.();
+    }
+  };
+}
+
+export function stageContentPack(
+  site: string,
+  directory: string,
+  env = process.env,
+  timeout?: number
+) {
+  return stage(directory, (staging) =>
+    startContentPack(site, staging, env, timeout)
+  );
+}
+
+/** Whether a bundle has the editions and the schema this site was built with. */
+function fits(site: string, bundle: string) {
+  const id = readFileSync(join(bundle, 'current'), 'utf8').trim();
+  const [packed, built] = [
+    join(bundle, id, 'bundle.json'),
+    join(site, '.output/duxt-content-compat.json')
+  ].map((file) => JSON.parse(readFileSync(file, 'utf8')).compatHash);
+  return packed === built;
+}
+
+/**
+ * The bundle of the content as it was built.
+ *
+ * `CI_PACK_BUNDLE` names the one `Build (pack)` has made: on a machine of its
+ * own, and without a parsed page to start from. Anywhere else it is packed here,
+ * and so it is when a release came out between the two builds.
+ */
+export function stageBuiltContent(
+  site: string,
+  directory: string,
+  env = process.env,
+  timeout?: number
+) {
+  const given = env.CI_PACK_BUNDLE;
+  if (given && fits(site, given))
+    return stage(directory, (staging) => ({
+      result: cp(given, staging, { recursive: true })
+    }));
+  if (given) console.log('The given bundle has other editions than the site.');
+  return stageContentPack(site, directory, env, timeout);
+}
+
+/** The bundle of the content as it was built, and the one after `change`. */
+export function stageChangedContent(
+  site: string,
+  directory: string,
+  change: () => void | Promise<void>,
+  env = process.env,
+  timeout?: number
+) {
+  const built = stageBuiltContent(site, directory, env, timeout);
+  const changed = built.packed.then(async () => {
+    await change();
+    return stageContentPack(site, directory, env, timeout);
+  });
+  void changed.catch(() => {});
+  return {
+    publishBuilt: built.publish,
+    async publishChanged() {
+      await (await changed).publish();
+    },
+    /** Afterwards nothing reads or changes the sources any more. */
+    async stop() {
+      await built.stop();
+      const pack = await changed.catch(() => undefined);
+      await pack?.stop();
+    }
   };
 }

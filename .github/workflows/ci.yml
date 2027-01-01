@@ -490,10 +490,12 @@ jobs:
           key: ci-content-parse-v1-${{ steps.content-parse.outputs.fingerprint }}${{ github.event_name != 'push' && format('-{0}', github.sha) || '' }}
           restore-keys: ci-content-parse-v1-${{ steps.content-parse.outputs.fingerprint }}
 
-      # Nuxt's packer and the site builder use different parse inputs.
-      # Prime only SQLite in parallel. The checks still pack again against
-      # the compatibility file and the build notes from this run's site.
-      - name: Prime the content packer's parser
+      # The bundle every packing check starts from, made beside the site. Each
+      # check activates it, and packs once more itself: against the compatibility
+      # file and the build notes of this run's site. The bundle travels with the
+      # rows it was made from, because two parses of a page can order the CSS
+      # rules of its code blocks differently.
+      - name: Pack the content
         if: matrix.app == 'pack' && env.RUN_BUILD == 'true'
         working-directory: apps/www
         env:
@@ -501,8 +503,8 @@ jobs:
         run: |
           export NUXT_APP_SECRET="ci-only-$GITHUB_SHA"
           # A cold parse of all editions exceeded the default 4 GiB heap at 18,958 files.
-          node --max-old-space-size=8192 ../../packages/duxt/bin/duxt.mjs content pack --publish "$RUNNER_TEMP/prime"
-          tar --zstd -cf "$RUNNER_TEMP/pack.tar.zst" .data/content/contents.sqlite*
+          node --max-old-space-size=8192 ../../packages/duxt/bin/duxt.mjs content pack --publish "$RUNNER_TEMP/bundle"
+          tar --zstd -cf "$RUNNER_TEMP/pack.tar.zst" .data/content/contents.sqlite* -C "$RUNNER_TEMP" bundle
 
       - name: Build the site
         if: matrix.app != 'pack' && env.RUN_BUILD == 'true' && (github.event_name != 'push' || (steps.content-parse.outputs.fingerprint != '' && steps.content-cache.outputs.cache-hit != 'true'))
@@ -660,8 +662,13 @@ jobs:
           - name: Extensions
             tasks: check:extensions
             content-data: true
-          - name: Wiki
+          - name: Wiki (unchanged)
             tasks: check:wiki
+            part: unchanged
+            content-data: true
+          - name: Wiki (renamed)
+            part-of: check:wiki
+            part: renamed
             content-data: true
           - name: Infobox
             tasks: check:infobox
@@ -752,13 +759,14 @@ jobs:
         if: env.RUN_CHECK == 'true' && matrix.content-data
         working-directory: apps/www
         run: |
+          tar --zstd -xf "$RUNNER_TEMP/site/pack.tar.zst" -C "$RUNNER_TEMP" bundle
+          echo "CI_PACK_BUNDLE=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
           if [[ '${{ matrix.tasks }}' == 'check:wikilinks' ]]; then
             # The report validates the builder's rows against its build notes.
             tar --zstd -xf "$RUNNER_TEMP/site/data.tar.zst"
-            echo "CI_PACK_CACHE=$RUNNER_TEMP/site/pack.tar.zst" >> "$GITHUB_ENV"
           else
             tar --zstd -xf "$RUNNER_TEMP/site/data.tar.zst" --exclude='.data/content/contents.sqlite*'
-            tar --zstd -xf "$RUNNER_TEMP/site/pack.tar.zst"
+            tar --zstd -xf "$RUNNER_TEMP/site/pack.tar.zst" .data
           fi
 
       - name: Run the checks
