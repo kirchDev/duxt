@@ -1,5 +1,16 @@
 # Changelog
 
+# 0.33.1 (2027-01-01)
+
+## Bug fixes
+
+- **content:** colour a block of code the same on every page ([53864df](https://github.com/kirchdev/duxt/commit/53864df0200492b13d9baa8c1b2cbfa785ba1d1d))
+- **content:** leave drafts out of published content bundles ([2bfccc3](https://github.com/kirchdev/duxt/commit/2bfccc3fc52a0c0d9cc717d00e0ba6472244aed2))
+
+## Performance
+
+- **content:** read each Markdown text once per build ([6595ba1](https://github.com/kirchdev/duxt/commit/6595ba18f80c63ade76efadf3e7566c94f6c726e))
+
 # 0.33.0 (2027-01-01)
 
 ## Breaking changes
