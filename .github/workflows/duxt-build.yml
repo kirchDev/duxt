@@ -93,7 +93,8 @@ jobs:
       started-at: ${{ steps.start.outputs.ms }}
       rendering-at: ${{ steps.plan.outputs.start }}
       shipped-at: ${{ steps.shipped.outputs.ms }}
-      page-cache-key: ${{ steps.reuse.outputs.key }}
+      page-cache-generation: ${{ steps.reuse.outputs.key }}
+      page-cache-key: ${{ steps.plan.outputs.page-cache-key }}
       public-sources: ${{ steps.public.outputs.cacheable }}
     steps:
       - name: Record inventory runner start
@@ -295,6 +296,7 @@ jobs:
           DUXT_PRERENDER_RENDER_HISTORY: ${{ runner.temp }}/render-history.json
           DUXT_PRERENDER_PAGE_CACHE: ${{ steps.reuse.outputs.key != '' && format('{0}/duxt-pages', runner.temp) || '' }}
           DUXT_PRERENDER_PAGE_CACHE_SEED: ${{ github.run_id }}-${{ github.run_attempt }}
+          PAGE_CACHE_GENERATION: ${{ steps.reuse.outputs.key }}
         run: |
           args=(--plan "$RUNNER_TEMP/plan" --parts "$PARTS")
           if [ -n "$MINUTES_PER_SHARD" ]; then args+=(--minutes-per-shard "$MINUTES_PER_SHARD"); fi
@@ -308,6 +310,12 @@ jobs:
             echo "artifact=duxt-inventory-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
             echo "matrix=$(jq -ce '[range(1; .parts + 1)]' "$RUNNER_TEMP/plan/plan.json")"
           } >> "$GITHUB_OUTPUT"
+          # Every shard and the assembly download the generation they are given,
+          # over a gigabyte each: only a plan that takes a page from it, or
+          # compares one with it, hands it on.
+          if jq -e 'any(.routes[]; .reuse or .sample)' "$RUNNER_TEMP/plan/plan.json" > /dev/null; then
+            echo "page-cache-key=$PAGE_CACHE_GENERATION" >> "$GITHUB_OUTPUT"
+          fi
           if [ -f "$DUXT_PRERENDER_RENDER_HISTORY" ]; then
             cp "$DUXT_PRERENDER_RENDER_HISTORY" "$RUNNER_TEMP/plan/render-history.json"
           fi
@@ -790,7 +798,7 @@ jobs:
           SEO_MS: ${{ steps.validate.outputs.seo-ms }}
           LINKS_MS: ${{ steps.validate.outputs.links-ms }}
           PACK_MS: ${{ steps.pack.outputs.ms }}
-          PAGE_CACHE_KEY: ${{ needs.inventory.outputs.page-cache-key }}
+          PAGE_CACHE_KEY: ${{ needs.inventory.outputs.page-cache-generation }}
           PAGE_CACHE_SEED: ${{ github.run_id }}-${{ github.run_attempt }}
           GH_TOKEN: ${{ github.token }}
         run: |
