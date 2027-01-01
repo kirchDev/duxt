@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type { Browser, BrowserContextOptions, Page } from 'playwright-core';
-import { hydrated } from './browser.ts';
+import { hydrated, withClipboard } from './browser.ts';
 
 const AGENTS = {
   macos:
@@ -107,9 +107,11 @@ export async function checkInstallChoice(browser: Browser, origin: string) {
   await page.keyboard.press('Enter');
   await page.getByRole('listbox').waitFor({ state: 'detached' });
   await assertShown(page, 'Install script', 'Picked by keyboard');
-  await group(page).getByRole('button', { name: 'Copy command' }).click();
-  await group(page).getByRole('button', { name: 'Copied' }).waitFor();
-  assert.equal(await copied(), COMMANDS['Install script']);
+  await withClipboard(async () => {
+    await group(page).getByRole('button', { name: 'Copy command' }).click();
+    await group(page).getByRole('button', { name: 'Copied' }).waitFor();
+    assert.equal(await copied(), COMMANDS['Install script']);
+  });
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   assert.ok(width <= 320, `The choice fits a phone: ${width}px`);
 
@@ -149,10 +151,12 @@ export async function checkInstallChoice(browser: Browser, origin: string) {
     0
   );
   const text = (await plain.locator('pre').innerText()).trim();
-  await plain.click();
-  await hero(page).getByRole('button', { name: 'Copied' }).waitFor();
-  assert.equal(text, 'npx acme init');
-  assert.equal(await copied(), text);
+  await withClipboard(async () => {
+    await plain.click();
+    await hero(page).getByRole('button', { name: 'Copied' }).waitFor();
+    assert.equal(text, 'npx acme init');
+    assert.equal(await copied(), text);
+  });
 
   // duxt.app's own: one per package manager, sharing the docs' pick.
   await page.goto(origin);

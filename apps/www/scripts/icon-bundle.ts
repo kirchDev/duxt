@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import type { Browser } from 'playwright-core';
-import { hydrated } from './browser.ts';
+import { hydrated, withClipboard } from './browser.ts';
 
 const ICONS = '/api/_nuxt_icon/';
 
@@ -67,8 +67,11 @@ export async function checkIconBundle(browser: Browser, origin: string) {
           .getByRole('button', { name, exact: true })
           .filter({ visible: true })
           .first();
-      await button(before).click();
-      const drawn = await button(after).locator('svg').innerHTML();
+      // The second one copies what it stands beside.
+      const drawn = await withClipboard(async () => {
+        await button(before).click();
+        return button(after).locator('svg').innerHTML();
+      });
       assert.ok(
         drawn.includes(drawing),
         `${path}: “${after}” draws lucide:${icon} at once, not “${drawn}”`

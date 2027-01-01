@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Browser, Page } from 'playwright-core';
-import { hydrated } from './browser.ts';
+import { hydrated, withClipboard } from './browser.ts';
 
 export const TERMINAL_ROUTE = '/page-types/terminal';
 export const TERMINAL_LANDING = '/?fixture-landing=terminal';
@@ -186,11 +186,13 @@ async function checkPlayback(browser: Browser, origin: string) {
   await reaches(page, 'gitignore-sync', 'ended');
   assert.equal(await playback.count(), 0, 'It ends on the finished session');
   assert.equal(await height(), before, 'The end has the same height');
-  await written.getByRole('button', { name: 'Copy command' }).click();
-  assert.equal(
-    await page.evaluate(() => navigator.clipboard.readText()),
-    'gitignore-sync init'
-  );
+  await withClipboard(async () => {
+    await written.getByRole('button', { name: 'Copy command' }).click();
+    assert.equal(
+      await page.evaluate(() => navigator.clipboard.readText()),
+      'gitignore-sync init'
+    );
+  });
   await bar.getByRole('button', { name: 'Replay' }).click();
   await reaches(page, 'gitignore-sync', 'playing');
 

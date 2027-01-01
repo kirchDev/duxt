@@ -9,7 +9,7 @@ import type {
 } from 'playwright-core';
 import { createLabels } from '../app/create/labels.ts';
 import { createMessages, fillMessage } from '../app/create/messages.ts';
-import { hydrated, type Page } from './browser.ts';
+import { hydrated, withClipboard, type Page } from './browser.ts';
 import { eventsIn, type Sent } from './posthog.ts';
 
 const axePath = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
@@ -669,15 +669,17 @@ async function checkSelection(browser: Browser, origin: string) {
     );
 
     // Copied as shown, and still there to select when the browser refuses.
-    await button(
-      page,
-      fillMessage(text.copy, { name: 'app/app.config.ts' })
-    ).click();
-    await page.waitForFunction(
-      async (entry) => (await navigator.clipboard.readText()) === entry,
-      await entry(page),
-      { timeout: TIMEOUT }
-    );
+    await withClipboard(async () => {
+      await button(
+        page,
+        fillMessage(text.copy, { name: 'app/app.config.ts' })
+      ).click();
+      await page.waitForFunction(
+        async (entry) => (await navigator.clipboard.readText()) === entry,
+        await entry(page),
+        { timeout: TIMEOUT }
+      );
+    });
     await page.evaluate(() => {
       navigator.clipboard.writeText = () =>
         Promise.reject(new Error('refused'));
