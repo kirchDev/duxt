@@ -23,6 +23,24 @@ describe('compareVersionTags', () => {
     expect(newestTag(['v2.0.0-rc.1', 'v2.0.0'])).toBe('v2.0.0');
   });
 
+  it('reads the numbers of a pre-release as numbers', () => {
+    const newestFirst = (tags: string[]) => [...tags].sort(compareVersionTags);
+
+    expect(
+      newestFirst(['v2.0.0-rc.9', 'v2.0.0-beta.11', 'v2.0.0-rc.10'])
+    ).toEqual(['v2.0.0-rc.10', 'v2.0.0-rc.9', 'v2.0.0-beta.11']);
+    // Not every project puts a dot in front of them.
+    expect(newestTag(['v1.0.0-rc9', 'v1.0.0-rc11'])).toBe('v1.0.0-rc11');
+  });
+
+  it('keeps a release candidate above a beta, however they are spelled', () => {
+    // Composer went from `alpha3` to `RC1`, Doctrine from `beta2`. SemVer's
+    // ASCII order ranks upper case below lower case and picks the older tag.
+    expect(newestTag(['2.0.0-alpha3', '2.0.0-RC2', '2.0.0-beta1'])).toBe(
+      '2.0.0-RC2'
+    );
+  });
+
   it('never lets a non-version tag win', () => {
     expect(newestTag(['nightly', 'v0.1.0'])).toBe('v0.1.0');
   });
@@ -210,6 +228,7 @@ describe('versionRelation', () => {
   it('says which of two releases is the newer', () => {
     expect(versionRelation('v1.0.0', 'v2.0.0')).toBe('older');
     expect(versionRelation('v3.0.0', 'v2.0.0')).toBe('newer');
+    expect(versionRelation('v2.0.0-rc.10', 'v2.0.0-rc.9')).toBe('newer');
   });
 
   it('refuses to compare a branch with a tag', () => {

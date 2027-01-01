@@ -1057,7 +1057,11 @@ export function compareVersionTags(a: string, b: string): number {
   // 1.0.0 outranks 1.0.0-rc.1; two pre-releases fall back to their own order.
   if (left.pre && !right.pre) return 1;
   if (right.pre && !left.pre) return -1;
-  if (left.pre && right.pre) return right.pre.localeCompare(left.pre);
+  if (left.pre && right.pre) {
+    // Numbers as numbers: rc.10 outranks rc.9. Not SemVer's ASCII order, which
+    // ranks `RC1` below `beta1` in a project that tags both.
+    return right.pre.localeCompare(left.pre, undefined, { numeric: true });
+  }
 
   return 0;
 }

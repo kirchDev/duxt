@@ -132,6 +132,16 @@ describe('resolveLatestRefs', () => {
     expect(resolveSources([source!])[0]!.version).toBe('v0.2.0');
   });
 
+  it('follows latest to the tenth candidate of a release', () => {
+    const tags = ['v1.2.0', 'v2.0.0-rc.9', 'v2.0.0-rc.10'];
+    const [source] = resolveLatestRefs(
+      [{ repo: 'acme/docs', refs: ['latest'] }],
+      () => ({ tags })
+    );
+
+    expect(source!.refs).toEqual([{ tag: 'v2.0.0-rc.10' }]);
+  });
+
   it('keeps an explicit release once latest moves past it', () => {
     const [source] = resolveLatestRefs([
       {
