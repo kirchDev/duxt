@@ -36,17 +36,17 @@ type Method = ((...input: never[]) => unknown) & { [undo]?: () => void };
  *
  * @returns Ends it. To be called again does no harm.
  */
-function standIn<Name extends string, Call extends Method>(
-  owner: { [name in Name]: Call },
+function standIn<Owner extends Record<Name, Method>, Name extends keyof Owner>(
+  owner: Owner,
   name: Name,
-  keeping: (original: Call) => Call
+  keeping: (original: Owner[Name]) => Owner[Name]
 ) {
   const before = Object.getOwnPropertyDescriptor(owner, name);
   const original = owner[name];
   let current = keeping(original);
   const method = function (this: unknown, ...input: never[]) {
     return current.apply(this, input);
-  } as Call;
+  } as Owner[Name];
   owner[name] = method;
 
   return () => {
