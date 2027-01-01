@@ -354,18 +354,20 @@ build(['/never'], { folder: 'one' });`);
     expect(code).toBe(1);
   });
 
-  // The threads come with a renderer of their own, which the first build had not.
-  it('takes the threads of a second build in one folder', async ({
-    expect
-  }) => {
-    const { code, stdout, stderr } =
-      await program(`for (const workers of ['', '2']) {
+  // Node imports a file only once. Threads start without what it remembers.
+  it.each([['2,2,2,2'], ['1,2,2'], ['2,1,2']])(
+    'renders what each build in one folder has on %s threads',
+    async (threads) => {
+      const { code, stdout, stderr } =
+        await program(`for (const [index, workers] of [${threads}].entries()) {
   process.env.DUXT_PRERENDER_WORKERS = workers;
-  const { file } = await build(['/text'], { folder: 'one', text: \`on <\${workers}>\` });
+  const { file } = await build(['/text'], { folder: 'one', text: \`build \${index}\` });
   console.log(file('text/index.html'), watching());
 }`);
-    expect([code, stdout, stderr]).toEqual([0, 'on <> 0\non <2> 0\n', '']);
-  });
+      const pages = threads.split(',').map((_, index) => `build ${index} 0\n`);
+      expect([code, stdout, stderr]).toEqual([0, pages.join(''), '']);
+    }
+  );
 
   it('is judged apart from the others in its process', async ({ expect }) => {
     const { code, stderr } = await program(`build(['/never']);
