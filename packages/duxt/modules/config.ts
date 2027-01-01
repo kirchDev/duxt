@@ -31,6 +31,7 @@ import {
   duxtSectionTypes
 } from '../build/sections/sections-resolve';
 import { readSectionReports } from '../build/sections/section-reports';
+import { rememberSourceTags } from '../build/cli/report-tags';
 import {
   forgetSourceTags,
   resolveLatestRefs
@@ -97,7 +98,10 @@ export default async function duxtConfig(_options: unknown, nuxt: Nuxt) {
   // Read here, and the reports travel with the manifest into `appConfig` — the
   // only route by which what an artefact said reaches the running server, and
   // therefore the Checks panel. See `readSectionReports`.
-  const sources = resolveLatestRefs(deploymentSources(config));
+  const declared = deploymentSources(config);
+  const sources = resolveLatestRefs(declared);
+  // `nuxt prepare` parses nothing, so the receipt of the last parse stands.
+  if (!nuxt.options._prepare) rememberSourceTags(nuxt, declared, sources);
   const deployment = config?.deployment;
   const landingOnly = deployment === 'landing';
   const searchPage = join(layerDir, 'app/components/DuxtSearchEntry.vue');

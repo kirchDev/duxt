@@ -212,7 +212,7 @@ function privateRemoteReason(repo: string): string | undefined {
  * artefact — so the one thing it must never repeat is the token that put the
  * source on the wrong side of this rule.
  */
-function redactRemote(repo: string): string {
+export function redactRemote(repo: string): string {
   if (repo.includes('://')) {
     try {
       const url = new URL(repo);

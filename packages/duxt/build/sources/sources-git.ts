@@ -48,6 +48,11 @@ export function forgetSourceTags(): void {
   delete shared[cacheKey];
 }
 
+/** What git has answered since then, by repository. */
+export function sourceTagsRead(): ReadonlyMap<string, RepoTags> {
+  return shared[cacheKey] ?? new Map();
+}
+
 /**
  * What one repository's tags came back as.
  *
@@ -58,6 +63,8 @@ export function forgetSourceTags(): void {
  */
 interface RepoTags {
   tags: string[];
+  /** Git's own lines: the object behind each tag as well as its name. */
+  listing?: string[];
   /** Git's own reason, where the command failed outright. */
   failure?: string;
 }
@@ -144,7 +151,8 @@ function readTags(repo: string | undefined): RepoTags {
         .split('\n')
         .map((line) => line.trim().split(/\s+/).pop() ?? '')
         .map((ref) => ref.replace(/^refs\/tags\//, ''))
-        .filter(Boolean)
+        .filter(Boolean),
+      listing: output.split('\n').filter(Boolean)
     };
   } catch (error) {
     // Reported by the caller, which knows which source asked.

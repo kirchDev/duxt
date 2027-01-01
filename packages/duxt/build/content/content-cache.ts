@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, lstatSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -57,6 +58,30 @@ export function readContentCache(
 /** Content's default location for that cache, for a reader with no Nuxt. */
 export const contentCacheFile = (rootDir: string) =>
   join(rootDir, '.data/content/contents.sqlite');
+
+/**
+ * One digest over every parsed row, or undefined without a cache to read.
+ *
+ * Content's checksum covers a file's text, its collection and the ref it was
+ * read at, so a cache with this digest holds the same pages.
+ */
+export function contentCacheIdentity(file: string): string | undefined {
+  if (!existsSync(file)) return undefined;
+
+  const digest = createHash('sha256');
+  const database = new DatabaseSync(file, { readOnly: true, timeout: 15_000 });
+  try {
+    for (const { id, checksum } of database
+      .prepare('SELECT id, checksum FROM _development_cache ORDER BY id')
+      .iterate())
+      digest.update(`${id}\0${checksum}\n`);
+    return digest.digest('hex');
+  } catch {
+    return undefined;
+  } finally {
+    database.close();
+  }
+}
 
 /**
  * The same read, addressed by FILE rather than by a Nuxt instance.
