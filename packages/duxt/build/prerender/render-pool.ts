@@ -26,7 +26,7 @@ interface Pending {
 
 type Message =
   | { level: 'debug' | 'info' | 'log' | 'warn' | 'error'; text: string }
-  | ({ level?: undefined; id: number; error?: string } & Answer);
+  | ({ level?: undefined; id?: number; error?: string } & Answer);
 
 /** One thread. It holds the process only while it owes an answer. */
 class Renderer {
@@ -40,9 +40,15 @@ class Renderer {
       workerData: { entry },
       env: SHARE_ENV
     });
+    let cause: Error | undefined;
     this.#worker.on('message', (message: Message) => {
       if (message.level) return console[message.level](message.text);
       const { id, error, ...answer } = message;
+      // Why the thread ends itself now.
+      if (id === undefined) {
+        cause = new Error(error);
+        return;
+      }
       const { resolve, reject } = this.#pending.get(id)!;
       this.#pending.delete(id);
       if (!this.#pending.size) this.#worker.unref();
@@ -52,7 +58,6 @@ class Renderer {
     // After the listener, which takes a hold of the port again.
     this.#worker.unref();
 
-    let cause: Error | undefined;
     this.#worker.on('error', (error) => {
       cause = error as Error;
     });
