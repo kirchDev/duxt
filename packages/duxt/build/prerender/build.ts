@@ -33,6 +33,7 @@ import {
   shareContentCache,
   snapshotParseCache
 } from '../content/content-cache';
+import { splitDiagrams, type SplitDiagrams } from '../mermaid/setup';
 import { routeMatches } from '../sources/editions';
 import {
   routePrefix,
@@ -40,6 +41,7 @@ import {
   type DuxtResolvedSource
 } from '../sources/sources-resolve';
 import type { DuxtPrerenderCommand } from '../cli/cli';
+import { captureDiagrams, restoreDiagrams } from './diagrams';
 import {
   captureClient,
   resolvedContent,
@@ -99,6 +101,7 @@ function prepareRoutes(
   seeds: Set<string>,
   buildId: string,
   clientAssets: string,
+  diagrams: string | undefined,
   eligible: (path: string) => boolean,
   frozen?: PrerenderPlan,
   pageInputs?: PageInputs,
@@ -260,6 +263,7 @@ function prepareRoutes(
       buildId,
       ...(pageInputs && { inputsId }),
       clientAssets,
+      ...(diagrams && { diagrams }),
       preset: nitro.options.preset,
       parts: frozen?.parts ?? 1,
       routes
@@ -405,6 +409,7 @@ export function setupSplitPrerender(
   let pageInputs: PageInputs | undefined;
   let parseDatabase: string | undefined;
   let clientAssets = plan?.clientAssets;
+  let diagrams = plan?.diagrams;
   // Split sites with the page analysis hooks can read links and sitemap
   // entries on the renderer. Only the complete assembly can inspect them.
   const collectLinks =
@@ -418,12 +423,18 @@ export function setupSplitPrerender(
     // The bundlers need the memory, and the next reader comes after them.
     shareContentCache(nuxt);
   });
+  const handover: SplitDiagrams = {};
   if (command.operation === 'inventory') {
     Object.assign(nuxt, { [planningBuild]: true });
     nuxt.hook('nitro:build:before', async () => {
       clientAssets = await captureClient(nuxt, result);
     });
-  }
+    handover.keep = (drawn) => {
+      diagrams = captureDiagrams(result, drawn);
+    };
+  } else if (diagrams)
+    handover.take = restoreDiagrams.bind(null, resolve(command.plan), diagrams);
+  Object.assign(nuxt, { [splitDiagrams]: handover });
   nuxt.hook('modules:before', async () => {
     await setStaticIconProvider(nuxt);
     parseDatabase = setupPrerenderHighlight(
@@ -544,6 +555,7 @@ export function setupSplitPrerender(
         seeds,
         buildId,
         clientAssets,
+        diagrams,
         eligible,
         plan,
         pageInputs,
