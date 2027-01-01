@@ -220,7 +220,11 @@ const siteChecks = {
     fullHistory,
     stagedPack
   ],
-  'check:wiki': [siteScript('check-wiki', 'wiki-assertions'), fullHistory],
+  'check:wiki': [
+    siteScript('check-wiki', 'wiki-assertions'),
+    fullHistory,
+    stagedPack
+  ],
   'check:wikilinks': [
     siteScript('check-wikilinks'),
     browser,

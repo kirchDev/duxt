@@ -424,6 +424,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env: &build-env
+      EXTRA_ARCHIVE: ${{ matrix.app == 'www' && 'data' || matrix.app == 'pack' && 'bundle' || '' }}
       RUN_BUILD: ${{ github.event_name == 'push' && 'true' || toJSON(fromJSON(needs.plan.outputs.selected || '{}')['build:app']) }}
     steps: &build-steps
       - name: Require a build decision
@@ -490,10 +491,10 @@ jobs:
           key: ci-content-parse-v1-${{ steps.content-parse.outputs.fingerprint }}${{ github.event_name != 'push' && format('-{0}', github.sha) || '' }}
           restore-keys: ci-content-parse-v1-${{ steps.content-parse.outputs.fingerprint }}
 
-      # Nuxt's packer and the site builder use different parse inputs.
-      # Prime only SQLite in parallel. The checks still pack again against
-      # the compatibility file and the build notes from this run's site.
-      - name: Prime the content packer's parser
+      # The checks that activate the original content can share this bundle.
+      # Keep the rows separate. Extensions needs only the rows, and Wikilinks
+      # needs only the bundle because its report reads the site builder's rows.
+      - name: Pack the content
         if: matrix.app == 'pack' && env.RUN_BUILD == 'true'
         working-directory: apps/www
         env:
@@ -501,8 +502,13 @@ jobs:
         run: |
           export NUXT_APP_SECRET="ci-only-$GITHUB_SHA"
           # A cold parse of all editions exceeded the default 4 GiB heap at 18,958 files.
-          node --max-old-space-size=8192 ../../packages/duxt/bin/duxt.mjs content pack --publish "$RUNNER_TEMP/prime"
-          tar --zstd -cf "$RUNNER_TEMP/pack.tar.zst" .data/content/contents.sqlite*
+          node --max-old-space-size=8192 ../../packages/duxt/bin/duxt.mjs content pack --publish "$RUNNER_TEMP/bundle"
+          tar -I 'zstd -1' -cf "$RUNNER_TEMP/pack.tar.zst" .data/content/contents.sqlite* &
+          rows=$!
+          status=0
+          tar -I 'zstd -1' -cf "$RUNNER_TEMP/bundle.tar.zst" -C "$RUNNER_TEMP" bundle || status=1
+          wait "$rows" || status=1
+          exit "$status"
 
       - name: Build the site
         if: matrix.app != 'pack' && env.RUN_BUILD == 'true' && (github.event_name != 'push' || (steps.content-parse.outputs.fingerprint != '' && steps.content-cache.outputs.cache-hit != 'true'))
@@ -546,7 +552,7 @@ jobs:
           BASE_SHA: ${{ github.event.merge_group.base_sha || github.event.pull_request.base.sha }}
           PLAN: ${{ needs.plan.outputs.fingerprint }}
         run: |
-          for artifact in ${{ matrix.app == 'www' && 'www data' || matrix.app }}; do
+          for artifact in ${{ matrix.app == 'www' && 'www data' || matrix.app == 'pack' && 'pack bundle' || 'demo' }}; do
             jq -n --arg artifact "$artifact" --arg head "$(git rev-parse HEAD)" '{
               artifact: $artifact, run: env.GITHUB_RUN_ID, attempt: env.GITHUB_RUN_ATTEMPT,
               base: env.BASE_SHA, head: $head, plan: env.PLAN, releases: env.DUXT_DOCS_RELEASES
@@ -570,13 +576,13 @@ jobs:
           retention-days: 1
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: matrix.app == 'www' && env.RUN_BUILD == 'true' && github.event_name != 'push'
+        if: env.EXTRA_ARCHIVE != '' && env.RUN_BUILD == 'true' && github.event_name != 'push'
         with:
-          name: ci-site-data
+          name: ci-site-${{ env.EXTRA_ARCHIVE }}
           overwrite: true
           path: |
-            ${{ runner.temp }}/data.tar.zst
-            ${{ runner.temp }}/data.json
+            ${{ runner.temp }}/${{ env.EXTRA_ARCHIVE }}.tar.zst
+            ${{ runner.temp }}/${{ env.EXTRA_ARCHIVE }}.json
           if-no-files-found: error
           compression-level: 0
           retention-days: 1
@@ -659,17 +665,24 @@ jobs:
             part: create
           - name: Extensions
             tasks: check:extensions
-            content-data: true
-          - name: Wiki
+            archives: '{www,data,pack}'
+          - name: Wiki (unchanged)
             tasks: check:wiki
-            content-data: true
+            part: unchanged
+            archives: '{www,data,pack,bundle}'
+          - name: Wiki (renamed)
+            part-of: check:wiki
+            part: renamed
+            archives: '{www,data,pack,bundle}'
           - name: Infobox
             tasks: check:infobox
-            content-data: true
+            archives: '{www,data,pack,bundle}'
           - name: Wikilinks
             tasks: check:wikilinks
-            content-data: true
-    env: &site-env
+            archives: '{www,data,bundle}'
+    env:
+      SITE_ARCHIVES: ${{ matrix.archives || '{www,demo}' }}
+      TASKS: ${{ matrix.tasks || matrix.part-of }}
       RUN_CHECK: ${{ toJSON(fromJSON(needs.plan.outputs.selected || '{}')[matrix.tasks || matrix.part-of]) }}
     steps: &site-steps
       - name: Require a site check decision
@@ -680,7 +693,7 @@ jobs:
 
       - name: Record that the plan left this job out
         if: env.RUN_CHECK == 'false'
-        run: 'echo "Not selected by the plan: ${{ matrix.tasks || matrix.part-of }}"'
+        run: 'echo "Not selected by the plan: $TASKS"'
 
       - name: Fetch this run’s site artifacts during setup
         id: site-files
@@ -688,7 +701,7 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: env.RUN_CHECK == 'true'
         with:
-          pattern: ${{ matrix.demo-only && 'ci-site-demo' || matrix.content-data && 'ci-site-{www,data,pack}' || 'ci-site-{www,demo}' }}
+          pattern: ci-site-${{ env.SITE_ARCHIVES }}
           merge-multiple: true
           path: ${{ runner.temp }}/site
 
@@ -696,7 +709,7 @@ jobs:
         if: env.RUN_CHECK == 'true'
         with:
           persist-credentials: false
-          fetch-depth: ${{ matrix.content-data && '0' || '1' }}
+          fetch-depth: ${{ contains(env.SITE_ARCHIVES, 'data') && '0' || '1' }}
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         if: env.RUN_CHECK == 'true'
@@ -721,7 +734,9 @@ jobs:
           BASE_SHA: ${{ github.event.merge_group.base_sha || github.event.pull_request.base.sha }}
           PLAN: ${{ needs.plan.outputs.fingerprint }}
         run: |
-          for artifact in ${{ matrix.demo-only && 'demo' || matrix.content-data && 'www data pack' || 'www demo' }}; do
+          # Use the same names for the download and the provenance check.
+          IFS=, read -ra artifacts <<< "$(tr -d '{}' <<< "${SITE_ARCHIVES:?}")"
+          for artifact in "${artifacts[@]}"; do
             if ! test -s "$RUNNER_TEMP/site/$artifact.tar.zst" || ! jq -e --arg artifact "$artifact" '
               .artifact == $artifact and .run == env.GITHUB_RUN_ID
               and .base == env.BASE_SHA and .head == env.GITHUB_SHA
@@ -732,39 +747,52 @@ jobs:
               exit 1
             fi
           done
+          # Each pair comes from a single job. On reruns the two jobs may
+          # have different attempts, but a pair must travel together.
+          same_attempt() {
+            if ! jq -es 'length == 2 and .[0].attempt == .[1].attempt' \
+              "$RUNNER_TEMP/site/$1.json" "$RUNNER_TEMP/site/$2.json" >/dev/null; then
+              echo "::error::The $1 and $2 artifacts came from different build attempts."
+              exit 1
+            fi
+          }
+          if [[ "$SITE_ARCHIVES" == *data* ]]; then same_attempt www data; fi
+          if [[ "$SITE_ARCHIVES" == *pack* && "$SITE_ARCHIVES" == *bundle* ]]; then same_attempt pack bundle; fi
 
       - name: Unpack the build
         if: env.RUN_CHECK == 'true'
         run: |
           site=
           status=0
-          if [[ '${{ matrix.demo-only }}' != 'true' ]]; then
+          if [[ "$SITE_ARCHIVES" == *www* ]]; then
             tar --zstd -xf "$RUNNER_TEMP/site/www.tar.zst" &
             site=$!
           fi
-          if [[ '${{ matrix.content-data }}' != 'true' ]]; then
+          if [[ "$SITE_ARCHIVES" == *demo* ]]; then
             tar --zstd -xf "$RUNNER_TEMP/site/demo.tar.zst" || status=1
           fi
           if [[ -n "$site" ]]; then wait "$site" || status=1; fi
           exit "$status"
 
       - name: Unpack content data
-        if: env.RUN_CHECK == 'true' && matrix.content-data
+        if: env.RUN_CHECK == 'true' && contains(env.SITE_ARCHIVES, 'data')
         working-directory: apps/www
         run: |
-          if [[ '${{ matrix.tasks }}' == 'check:wikilinks' ]]; then
+          if [[ "$SITE_ARCHIVES" != *pack* ]]; then
             # The report validates the builder's rows against its build notes.
             tar --zstd -xf "$RUNNER_TEMP/site/data.tar.zst"
-            echo "CI_PACK_CACHE=$RUNNER_TEMP/site/pack.tar.zst" >> "$GITHUB_ENV"
           else
             tar --zstd -xf "$RUNNER_TEMP/site/data.tar.zst" --exclude='.data/content/contents.sqlite*'
             tar --zstd -xf "$RUNNER_TEMP/site/pack.tar.zst"
+          fi
+          if [[ "$SITE_ARCHIVES" == *bundle* ]]; then
+            tar --zstd -xf "$RUNNER_TEMP/site/bundle.tar.zst" -C "$RUNNER_TEMP" bundle
+            echo "CI_PACK_BUNDLE=$RUNNER_TEMP/bundle" >> "$GITHUB_ENV"
           fi
 
       - name: Run the checks
         if: env.RUN_CHECK == 'true'
         env:
-          TASKS: ${{ matrix.tasks || matrix.part-of }}
           CI_CHECK_PART: ${{ matrix.part }}
         run: |
           export NUXT_APP_SECRET="ci-only-$GITHUB_SHA"
@@ -785,20 +813,19 @@ jobs:
           - name: Interactive (sidebar)
             part-of: check:interactive
             part: sidebar
-            demo-only: true
           - name: Interactive (focus)
             part-of: check:interactive
             part: focus
-            demo-only: true
           - name: Interactive (header)
             part-of: check:interactive
             part: header
-            demo-only: true
           - name: Interactive (menu)
             part-of: check:interactive
             part: menu
-            demo-only: true
-    env: *site-env
+    env:
+      SITE_ARCHIVES: demo
+      TASKS: ${{ matrix.part-of }}
+      RUN_CHECK: ${{ toJSON(fromJSON(needs.plan.outputs.selected || '{}')[matrix.part-of]) }}
     steps: *site-steps
 
   starter:

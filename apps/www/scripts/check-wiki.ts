@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { ensureFullHistory } from './full-history.ts';
 import {
   mkdtempSync,
   readFileSync,
@@ -10,11 +9,21 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawnSync } from 'node:child_process';
-import { afterBlocking, startBuiltServer } from './built-server.ts';
-import { packNodeOptions } from './staged-content-pack.ts';
+import { startBuiltServer } from './built-server.ts';
+import {
+  parsedFiles,
+  parsedLocalFiles,
+  stageBuiltContent,
+  startContentPack
+} from './staged-content-pack.ts';
 import { assertWikiFixture } from './wiki-assertions.ts';
 
+// Each part packs once, and CI gives each a runner. Without one both run here.
+const part = process.env.CI_CHECK_PART;
+assert.ok(
+  !part || part === 'unchanged' || part === 'renamed',
+  `unknown wiki check part: ${part}`
+);
 const site = fileURLToPath(new URL('..', import.meta.url));
 const fixture = join(site, 'fixtures/wiki-fixture');
 const original = join(fixture, 'docs/target.md');
@@ -34,33 +43,14 @@ const server = startBuiltServer({
     NUXT_DUXT_CONTENT_BUNDLES_STATUS_ROUTE: 'true'
   }
 });
+const packEnv = { ...process.env, DUXT_WIKI_TRACK_PARSE: '1' };
 const pack = async () => {
-  ensureFullHistory();
-  const packed = spawnSync(
-    process.execPath,
-    [
-      ...packNodeOptions,
-      join(site, '../../packages/duxt/bin/duxt.mjs'),
-      'content',
-      'pack',
-      '--publish',
-      bundles,
-      '--expect',
-      join(site, '.output/duxt-content-compat.json')
-    ],
-    {
-      cwd: site,
-      env: { ...process.env, DUXT_WIKI_TRACK_PARSE: '1' },
-      encoding: 'utf8',
-      timeout: 300_000,
-      maxBuffer: 32 * 1024 * 1024
-    }
-  );
-  assert.equal(packed.status, 0, packed.stdout + packed.stderr);
-  await afterBlocking();
+  writeFileSync(parsed, '');
+  await startContentPack(site, bundles, packEnv).result;
 };
+const current = () => readFileSync(join(bundles, 'current'), 'utf8').trim();
 const activated = async () => {
-  const expected = readFileSync(join(bundles, 'current'), 'utf8').trim();
+  const expected = current();
   const deadline = Date.now() + 60_000;
   let status: {
     active?: { id: string };
@@ -83,54 +73,61 @@ const activated = async () => {
 try {
   await server.ready();
   const initial = await assertWikiFixture(origin);
-  writeFileSync(parsed, '');
-  await pack();
+  await stageBuiltContent(site, bundles, packEnv).publish();
   await activated();
-  const primed = readFileSync(join(bundles, 'current'), 'utf8');
-  console.log(
-    `Wiki cache primed: ${readFileSync(parsed, 'utf8').split('\n').filter(Boolean).length} parse events.`
-  );
-  writeFileSync(parsed, '');
-  await pack();
-  assert.equal(
-    readFileSync(parsed, 'utf8'),
-    '',
-    'the unchanged second pack parses no files'
-  );
-  assert.equal(
-    readFileSync(join(bundles, 'current'), 'utf8'),
-    primed,
-    'the warm pack publishes identical data'
-  );
-  assert.deepEqual(await assertWikiFixture(origin), initial);
-  renameSync(original, renamed);
-  // A body no earlier run wrote. Content keeps a parse-cache row for every file
-  // it ever parsed, and a row for this path from a previous run — on a machine
-  // or a CI cache that kept `.data` — would let the pack skip the parse this
-  // check exists to observe.
-  writeFileSync(
-    renamed,
-    source.replace('title: Élite_%', 'title: Renamed') +
-      `\n<!-- check-wiki run ${process.pid}-${Date.now()} -->\n`
-  );
-  writeFileSync(parsed, '');
-  await pack();
-  const events = readFileSync(parsed, 'utf8');
-  assert.match(events, /wiki-fixture\/docs\/renamed\.md/);
-  assert.doesNotMatch(events, /wiki-fixture\/docs\/index\.md/);
-  await activated();
-  const deadline = Date.now() + 20_000;
-  while (true) {
-    try {
-      await assertWikiFixture(origin, true);
-      break;
-    } catch (error) {
-      if (Date.now() > deadline) throw error;
+  if (part !== 'renamed') {
+    let unchanged = current();
+    await pack();
+    if (current() !== unchanged) {
+      // A branch may have moved on after CI made the bundle.
+      console.log(
+        `The bundle no longer has the content packed here. Parsed: ${parsedFiles(parsed).join(', ') || 'nothing'}`
+      );
+      unchanged = current();
+      await pack();
     }
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.deepEqual(
+      parsedFiles(parsed),
+      [],
+      'an unchanged pack parses no files'
+    );
+    assert.equal(
+      current(),
+      unchanged,
+      'the warm pack publishes identical data'
+    );
+    await activated();
+    assert.deepEqual(await assertWikiFixture(origin), initial);
   }
-  // Last, with no pack after it: a pack blocks this process while the server
-  // drops the idle connection a request here would leave behind.
+  if (part !== 'unchanged') {
+    renameSync(original, renamed);
+    // A body no earlier run wrote. Content keeps a parse-cache row for every file
+    // it ever parsed, and a row for this path from a previous run — on a machine
+    // or a CI cache that kept `.data` — would let the pack skip the parse this
+    // check exists to observe.
+    writeFileSync(
+      renamed,
+      source.replace('title: Élite_%', 'title: Renamed') +
+        `\n<!-- check-wiki run ${process.pid}-${Date.now()} -->\n`
+    );
+    await pack();
+    assert.deepEqual(
+      parsedLocalFiles(parsed),
+      ['docs/renamed.md'],
+      'neither an unchanged page nor one that links to the renamed one is parsed again'
+    );
+    await activated();
+    const deadline = Date.now() + 20_000;
+    while (true) {
+      try {
+        await assertWikiFixture(origin, true);
+        break;
+      } catch (error) {
+        if (Date.now() > deadline) throw error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  }
   // A bundle computes its redirects without a prerender, so it names the
   // paths prerender-only handlers wrote in this build as edition redirects;
   // the files keep their URLs once it is active (#203, round 9).
@@ -156,7 +153,7 @@ try {
     );
   }
   console.log(
-    'Wiki check passed — real rows, batched title/alias/path/incoming queries, warm cache and renamed target through bundles without reparsing its linker.'
+    `Wiki check passed (${part ?? 'unchanged and renamed'}) — real rows, batched title/alias/path/incoming queries, warm cache and renamed target through bundles without reparsing its linker.`
   );
 } catch (error) {
   if (server.stderr().trim()) console.error(server.stderr());

@@ -12,11 +12,14 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { JSDOM } from 'jsdom';
 import { chromium, type Browser } from 'playwright-core';
 import { startBuiltServer } from './built-server.ts';
-import { stageContentPack, startContentPack } from './staged-content-pack.ts';
+import {
+  parsedFixturePages,
+  stageChangedContent
+} from './staged-content-pack.ts';
 import { browserPath, hydrated, missingBrowser } from './browser.ts';
 
 const site = fileURLToPath(new URL('..', import.meta.url));
@@ -455,7 +458,7 @@ async function outputs(changed = false) {
 }
 const bin = join(site, '../../packages/duxt/bin/duxt.mjs');
 const packEnv = { ...process.env, DUXT_WIKI_TRACK_PARSE: '1' };
-let primed: ReturnType<typeof stageContentPack> | undefined;
+let staged: ReturnType<typeof stageChangedContent> | undefined;
 async function activated() {
   const expected = readFileSync(join(bundles, 'current'), 'utf8').trim();
   const deadline = Date.now() + 60_000;
@@ -523,18 +526,23 @@ try {
       !wantedNotes.some((line) => line.includes(title)),
       `${title}: existing generated target is not wanted`
     );
-  // The report above needs the original build's database. Switch to the
-  // same run's pack cache only after that reader has exited.
-  if (process.env.CI_PACK_CACHE) {
-    for (const suffix of ['', '-journal', '-wal', '-shm']) {
-      const file = join(site, '.data/content/contents.sqlite' + suffix);
-      if (existsSync(file)) renameSync(file, file + '.build');
-    }
-    execFileSync('tar', ['--zstd', '-xf', process.env.CI_PACK_CACHE], {
-      cwd: site
-    });
-  }
-  primed = stageContentPack(site, bundles, packEnv);
+  // Not before the report above: it compares the pages Content has parsed with
+  // the ones this site was built from.
+  staged = stageChangedContent(
+    site,
+    bundles,
+    () => {
+      renameSync(original, renamed);
+      // A body no earlier run wrote, for the reason `check-wiki.ts` gives: a
+      // parse-cache row for this path from a previous run would skip the parse.
+      appendFileSync(
+        renamed,
+        `\n<!-- check-wikilinks run ${process.pid}-${Date.now()} -->\n`
+      );
+      writeFileSync(parsed, '');
+    },
+    packEnv
+  );
   const staticWanted = join(site, '.output/public/wiki/wanted/index.html');
   phase('static wanted');
   assert.ok(existsSync(staticWanted), 'one static wanted page exists');
@@ -768,32 +776,16 @@ try {
         `${prefix}: generated wanted excluded`
       );
   }
-  phase('prime bundle');
-  await primed.publish();
-  phase('activate primed bundle');
+  phase('built bundle');
+  await staged.publishBuilt();
+  phase('activate built bundle');
   await activated();
-  writeFileSync(parsed, '');
-  phase('warm bundle');
-  await startContentPack(site, bundles, packEnv).result;
-  assert.equal(
-    readFileSync(parsed, 'utf8'),
-    '',
-    'unchanged pack reparses no files'
-  );
-  renameSync(original, renamed);
-  // A body no earlier run wrote, for the reason `check-wiki.ts` gives: a
-  // parse-cache row for this path from a previous run would skip the parse.
-  appendFileSync(
-    renamed,
-    `\n<!-- check-wikilinks run ${process.pid}-${Date.now()} -->\n`
-  );
-  writeFileSync(parsed, '');
-  phase('rename bundle');
-  await startContentPack(site, bundles, packEnv).result;
-  assert.match(readFileSync(parsed, 'utf8'), /wikilink-target-moved\.md/);
-  assert.doesNotMatch(
-    readFileSync(parsed, 'utf8'),
-    /\/wikilinks\.md|\/wikilink-backlink-/
+  phase('renamed bundle');
+  await staged.publishChanged();
+  assert.deepEqual(
+    parsedFixturePages(parsed),
+    ['docs/wikilink-target-moved.md'],
+    'neither an unchanged page nor one that links to the renamed one is parsed again'
   );
   phase('activate renamed bundle');
   await activated();
@@ -815,7 +807,7 @@ try {
   throw error;
 } finally {
   stopping = true;
-  await primed?.stop();
+  await staged?.stop();
   rmSync(renamed, { force: true });
   writeFileSync(original, source);
   rmSync(parsed, { force: true });
