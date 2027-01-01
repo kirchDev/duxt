@@ -24,18 +24,19 @@ export function setupPrerenderHighlight(nuxt: Nuxt, cache?: string) {
       return grammar ? [grammar] : [];
     });
     // Embedded grammars must already exist when concurrent Markdown parses start.
-    context[key] = async (highlighter) => {
+    const setup = async (highlighter: HighlighterCore) => {
       await highlighter.loadLanguage(...new Set(languages));
       scanOnce(nuxt, highlighter);
       await prepareThemeOnce(nuxt);
     };
+    context[key] = setup;
     nuxt.hook('mdc:configSources', (configs) => {
       configs.push(
         fileURLToPath(new URL('./highlight.config.ts', import.meta.url))
       );
     });
     nuxt.hook('close', () => {
-      delete context[key];
+      if (context[key] === setup) delete context[key];
     });
   } else if (!cache) return;
 

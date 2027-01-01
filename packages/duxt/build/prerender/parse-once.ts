@@ -23,6 +23,42 @@ function release(nuxt: Nuxt, end: () => void) {
   nuxt.hook('close', end);
 }
 
+/** On a method that stood in for another: puts back what was there before. */
+const undo = Symbol.for('duxt.undo');
+type Method = ((...input: never[]) => unknown) & { [undo]?: () => void };
+
+/**
+ * Stand in for a method of a library, which belongs to the whole process.
+ *
+ * Builds may overlap, and a site may have put a method there as well, before or
+ * after. So only what is on top and done with is taken away. Below another
+ * method this one hands every call on.
+ *
+ * @returns Ends it. To be called again does no harm.
+ */
+function standIn<Name extends string, Call extends Method>(
+  owner: { [name in Name]: Call },
+  name: Name,
+  keeping: (original: Call) => Call
+) {
+  const before = Object.getOwnPropertyDescriptor(owner, name);
+  const original = owner[name];
+  let current = keeping(original);
+  const method = function (this: unknown, ...input: never[]) {
+    return current.apply(this, input);
+  } as Call;
+  owner[name] = method;
+
+  return () => {
+    current = original;
+    method[undo] = () => {
+      if (before) Object.defineProperty(owner, name, before);
+      else delete (owner as Partial<typeof owner>)[name];
+    };
+    while (owner[name][undo]) owner[name][undo]();
+  };
+}
+
 /** The copies that Content parses with, should the site have others as well. */
 function contentModules() {
   const layer = createRequire(import.meta.url);
@@ -52,23 +88,22 @@ export async function prepareThemeOnce(nuxt: Nuxt) {
   const { Theme } = await textmate();
   // An update of Shiki may move it. Then themes are prepared as before.
   if (!Theme?.createFromRawTheme) return;
-  const prepare = Theme.createFromRawTheme;
-  const themes = new Map<string, ReturnType<typeof prepare>>();
-  Theme.createFromRawTheme = function (this: typeof Theme, ...input) {
-    let key: string;
-    try {
-      key = JSON.stringify(input);
-    } catch {
-      // More than data, such as a theme that holds itself. Shiki takes it.
-      return prepare.apply(this, input);
-    }
-    let theme = themes.get(key);
-    if (!theme) themes.set(key, (theme = prepare.apply(this, input)));
-    return theme;
-  };
-  release(nuxt, () => {
-    Theme.createFromRawTheme = prepare;
+  const end = standIn(Theme, 'createFromRawTheme', (prepare) => {
+    const themes = new Map<string, ReturnType<typeof prepare>>();
+    return function (this: typeof Theme, ...input) {
+      let key: string;
+      try {
+        key = JSON.stringify(input);
+      } catch {
+        // More than data, such as a theme that holds itself. Shiki takes it.
+        return prepare.apply(this, input);
+      }
+      let theme = themes.get(key);
+      if (!theme) themes.set(key, (theme = prepare.apply(this, input)));
+      return theme;
+    };
   });
+  release(nuxt, end);
 }
 
 /**
@@ -90,30 +125,30 @@ export function scanOnce(nuxt: Nuxt, highlighter: HighlighterCore) {
       }
     })
   );
-  for (const grammar of grammars) {
-    const scan = grammar.tokenizeLine.bind(grammar);
+  const ends = Array.from(grammars, (grammar) => {
     const { themeProvider } = grammar as unknown as {
       themeProvider?: { getColorMap?(): string[] };
     };
-    const states = new Map<unknown, Map<string, ReturnType<typeof scan>>>();
-    grammar.tokenizeLine = (line, state, limit) => {
-      let lines = states.get(state);
-      if (!lines) states.set(state, (lines = new Map()));
-      // Shiki colours the tokens later, but a state carries colours already, for
-      // a transformer that goes on from the end of a block.
-      const key = `${themeProvider?.getColorMap?.()}\n${line}`;
-      const known = lines.get(key);
-      if (known) return known;
-      const result = scan(line, state, limit);
-      // Out of time: the rest of the line stays plain, and only on this page.
-      if (!result.stoppedEarly) lines.set(key, result);
-      return result;
-    };
-  }
+    return standIn(grammar, 'tokenizeLine', (scan) => {
+      const states = new Map<unknown, Map<string, ReturnType<typeof scan>>>();
+      return (line, state, limit) => {
+        let lines = states.get(state);
+        if (!lines) states.set(state, (lines = new Map()));
+        // Shiki colours the tokens later, but a state carries colours already,
+        // for a transformer that goes on from the end of a block.
+        const key = `${themeProvider?.getColorMap?.()}\n${line}`;
+        const known = lines.get(key);
+        if (known) return known;
+        const result = scan.call(grammar, line, state, limit);
+        // Out of time: the rest of the line stays plain, and only on this page.
+        if (!result.stoppedEarly) lines.set(key, result);
+        return result;
+      };
+    });
+  });
+  // Content keeps the highlighter.
   release(nuxt, () => {
-    // Uncovers the method of the class. Content keeps the highlighter.
-    for (const grammar of grammars)
-      delete (grammar as Partial<typeof grammar>).tokenizeLine;
+    for (const end of ends) end();
   });
 }
 
