@@ -33,6 +33,16 @@ describe('compareVersionTags', () => {
     expect(newestTag(['v1.0.0-rc9', 'v1.0.0-rc11'])).toBe('v1.0.0-rc11');
   });
 
+  it.each([
+    ['v1.0.0-rc.1', 'v1.0.0-rc.01'],
+    ['v1.0.0-rc1', 'v1.0.0-rc01'],
+    ['v1.0.0-next.1a', 'v1.0.0-next.001a']
+  ])('picks %s over %s from either end of the list', (plain, padded) => {
+    // Equal as numbers, so their text has to settle it.
+    expect(newestTag([plain, padded])).toBe(plain);
+    expect(newestTag([padded, plain])).toBe(plain);
+  });
+
   it('keeps a release candidate above a beta, however they are spelled', () => {
     // Composer went from `alpha3` to `RC1`, Doctrine from `beta2`. SemVer's
     // ASCII order ranks upper case below lower case and picks the older tag.
