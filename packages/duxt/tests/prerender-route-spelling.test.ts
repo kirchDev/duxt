@@ -12,7 +12,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { duxtRedirectTables } from '../modules/redirects';
 import type { PrerenderPlan } from '../build/prerender/plan';
 import { setupSplitPrerender } from '../build/prerender/build';
+import { pageInputPolicy } from '../build/prerender/page-cache';
 import { duxtManifest } from '../build/sections/sections-resolve';
+import { extractPayload, readSitemapEntry } from './fixtures/split-assembly';
 
 const cache = vi.hoisted(() => ({
   pages: [] as {
@@ -28,7 +30,12 @@ vi.mock('../build/content/content-cache', () => ({
 vi.mock('../build/prerender/inputs', async (original) => ({
   ...(await original<object>()),
   captureClient: async () => 'client',
-  restoreClient: () => {}
+  resolvedContent: () => ({}),
+  restoreClient: () => {},
+  splitBuildId: () => 'a'.repeat(64)
+}));
+vi.mock('../build/prerender/highlight', () => ({
+  setupPrerenderHighlight: () => undefined
 }));
 vi.mock('../build/prerender/source-snapshot', () => ({
   writeSourceSnapshotTags: () => {}
@@ -39,6 +46,13 @@ const sources = duxtManifest([{ path: 'docs', locales: ['en-GB', 'de-DE'] }], {
 });
 
 type Ignore = (path: string) => boolean;
+type RenderedPage = {
+  route: string;
+  fileName: string;
+  contentType: string;
+  contents: string;
+  duxtAnalysis?: Record<string, unknown>;
+};
 
 const readJson = (path: string) =>
   JSON.parse(readFileSync(path, 'utf8')) as PrerenderPlan;
@@ -75,7 +89,8 @@ afterEach(() => {
  */
 async function render(
   i18nOptions: { trailingSlash?: boolean },
-  siteIgnore: (string | RegExp)[] = []
+  siteIgnore: (string | RegExp)[] = [],
+  parts = 1
 ) {
   const i18n = {
     defaultLocale: 'en-GB',
@@ -94,18 +109,25 @@ async function render(
         rootDir: root,
         _layers: [{ config: { rootDir: root, srcDir: root, i18n } }],
         appConfig: { duxt: { resolvedSources: sources } },
-        runtimeConfig: {},
+        runtimeConfig: { app: {} },
         nitro: {},
+        plugins: [],
         i18n
       },
       apps: { default: { pages: [{ path: '/about' }] } },
-      hook: (name: string, handler: () => unknown) => hooks.set(name, handler)
+      hooks: {
+        beforeEach: (handler: (event: { name: string }) => void) =>
+          handler({ name: 'modules:done' }),
+        hookOnce: (_name: string, handler: () => void) => handler()
+      },
+      hook: (name: string, handler: () => unknown) => hooks.set(name, handler),
+      [pageInputPolicy]: () => ({ content: '', byPath: new Map() })
     } as unknown as Nuxt;
     duxtRedirectTables(nuxt).sectionTargets = { '/old': '/guide' };
     const command =
       operation === 'inventory'
-        ? { operation, plan: planned, parts: 1 }
-        : { operation, plan: planned, part: 1, parts: 1, output: root };
+        ? { operation, plan: planned, parts }
+        : { operation, plan: planned, part: 1, parts, output: root };
     setupSplitPrerender(
       nuxt,
       command as Parameters<typeof setupSplitPrerender>[1],
@@ -116,9 +138,14 @@ async function render(
       join(root, 'staging'),
       stopped
     );
+    // Names the inputs of the build, which several shards have to share.
+    if (parts > 1) await hooks.get('modules:before')!();
     await hooks.get('nitro:build:before')?.();
-    let routesAdded!: (event: { name: string; args: unknown[] }) => void;
-    let pagesWritten!: typeof routesAdded;
+    type Handler = (event: { name: string; args: unknown[] }) => void;
+    const before: Handler[] = [];
+    const after: Handler[] = [];
+    const call = (handlers: Handler[], name: string, ...args: unknown[]) =>
+      handlers.forEach((handler) => handler({ name, args }));
     const prerender = {
       crawlLinks: true,
       ignore: [...siteIgnore] as (string | RegExp | Ignore)[],
@@ -127,8 +154,8 @@ async function render(
     hooks.get('nitro:init')!({
       hooks: {
         hook: () => {},
-        beforeEach: (handler: typeof routesAdded) => (pagesWritten = handler),
-        afterEach: (handler: typeof routesAdded) => (routesAdded ??= handler)
+        beforeEach: (handler: Handler) => before.push(handler),
+        afterEach: (handler: Handler) => after.push(handler)
       },
       options: {
         static: true,
@@ -145,7 +172,7 @@ async function render(
         clock.mockReturnValue(1_000);
         hooks.get('build:before')!();
         clock.mockReturnValue(31_400.4);
-        routesAdded({ name: 'prerender:routes', args: [seeds] });
+        call(after, 'prerender:routes', seeds);
       },
       write: () => {
         clock.mockReturnValue(95_000);
@@ -154,22 +181,45 @@ async function render(
         writeFileSync(join(root, 'staging/registered-routes/renderers'), '0');
         writeFileSync(join(root, 'staging/registered-routes/0.json'), '[]');
         const { routes } = readJson(join(planned, 'plan.json'));
-        pagesWritten({
-          name: 'prerender:done',
-          args: [
-            {
-              prerenderedRoutes: routes.map(({ path }, index) => {
-                writeFileSync(join(root, 'public', `${index}.txt`), path);
-                return {
-                  route: path,
-                  fileName: `/${index}.txt`,
-                  contentType: 'text/plain',
-                  generateTimeMS: 7
-                };
-              }),
-              failedRoutes: []
-            }
-          ]
+        call(before, 'prerender:done', {
+          prerenderedRoutes: routes.map(({ path }, index) => {
+            writeFileSync(join(root, 'public', `${index}.txt`), path);
+            return {
+              route: path,
+              fileName: `/${index}.txt`,
+              contentType: 'text/plain',
+              generateTimeMS: 7
+            };
+          }),
+          failedRoutes: []
+        });
+      },
+      // Every request as Nitro makes it, with the site's own hooks between
+      // what the shard does before and after them.
+      read: async (hook: (page: RenderedPage) => void) => {
+        mkdirSync(join(root, 'public'));
+        mkdirSync(join(root, 'staging'));
+        writeFileSync(join(root, 'staging/registered-routes.json'), '[]');
+        const pages: RenderedPage[] = [];
+        for (const route of seeds) {
+          const page: RenderedPage = {
+            route,
+            fileName: `/${pages.length}.html`,
+            contentType: 'text/html',
+            contents: `<html><a href="/">Home</a>${route}</html>`
+          };
+          call(before, 'prerender:generate', page, {});
+          const known = page.duxtAnalysis;
+          if (known) known.links = await extractPayload(page.contents);
+          await readSitemapEntry(page);
+          hook(page);
+          call(after, 'prerender:generate', page, {});
+          writeFileSync(join(root, 'public', page.fileName), page.contents);
+          pages.push(page);
+        }
+        call(before, 'prerender:done', {
+          prerenderedRoutes: pages,
+          failedRoutes: []
         });
       },
       seeds,
@@ -187,6 +237,17 @@ async function render(
   return {
     requested: [...shard.seeds].toSorted(),
     follows: shard.follows,
+    analysis: async (hook: (page: RenderedPage) => void = () => {}) => {
+      await expect(shard.read(hook)).rejects.toThrow(stopped);
+      const file = join(root, 'result/.duxt-page-analysis.jsonl');
+      const lines = readFileSync(file, 'utf8').trim().split('\n');
+      return Object.fromEntries(
+        lines.map((line) => {
+          const [route, , value] = JSON.parse(line) as [string, string, object];
+          return [route, value];
+        })
+      ) as Record<string, object | undefined>;
+    },
     part: () => {
       expect(shard.write).toThrow(stopped);
       return JSON.parse(readFileSync(join(root, 'result/part.json'), 'utf8'));
@@ -277,4 +338,31 @@ it('writes down what the build before the first page took', async () => {
   const { buildMs, routes } = part();
   expect(buildMs).toBe(30_400);
   expect(routes[0].renderMs).toBe(7);
+});
+
+it.each([true, false])(
+  'hands assembly the sitemap entry of a page both name alike with trailingSlash %s',
+  async (trailingSlash) => {
+    const { analysis } = await render({ trailingSlash }, [], 2);
+    const pages = await analysis();
+
+    expect(pages['/']).toHaveProperty('sitemap', { loc: '/' });
+    expect(pages['/about']).toHaveProperty(['links', 'links', 0, 'link'], '/');
+    // The shard requested `/about/`, and assembly names the page `/about`.
+    if (trailingSlash) expect(pages['/about']).not.toHaveProperty('sitemap');
+    else expect(pages['/about']).toHaveProperty('sitemap', { loc: '/about' });
+  }
+);
+
+it('hands over no analysis of rewritten HTML or of what JSON would change', async () => {
+  const { analysis } = await render({}, [], 2);
+  const pages = await analysis((page) => {
+    if (page.route === '/guide') page.contents += '<!-- rewritten -->';
+    if (page.route === '/about')
+      page.duxtAnalysis!.sitemap = { loc: page.route, lastmod: new Date(0) };
+  });
+
+  expect(pages).toHaveProperty(['/', 'sitemap'], { loc: '/' });
+  expect(pages).not.toHaveProperty(['/guide']);
+  expect(pages).not.toHaveProperty(['/about']);
 });
