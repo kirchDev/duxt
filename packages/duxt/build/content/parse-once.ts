@@ -207,7 +207,11 @@ function copyOf(tree: object) {
  */
 export function readOnce(nuxt: Nuxt) {
   const trees = new Map<string, Buffer>();
-  release(nuxt, () => trees.clear());
+  let ended = false;
+  release(nuxt, () => {
+    ended = true;
+    trees.clear();
+  });
 
   let toHtml: Plugin | undefined;
   const known: Plugin[] = [first];
@@ -235,7 +239,8 @@ export function readOnce(nuxt: Nuxt) {
       // This one gets the finished tree, and MDC always gives it options.
       return plain || plugin === toHtml ? known.indexOf(plugin) : -1;
     });
-    if (end < 0 || !untouched.has(this) || plugins.includes(-1)) return;
+    if (ended || end < 0 || !untouched.has(this) || plugins.includes(-1))
+      return;
 
     const { parser } = this;
     const syntax = detach(this.data());

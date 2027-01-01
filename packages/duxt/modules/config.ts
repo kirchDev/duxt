@@ -18,6 +18,7 @@ import type { DuxtFallbackLocale } from '../app/utils/locale-script';
 import { setupTheme } from '../build/config/theme';
 import { setupMermaid } from '../build/mermaid/setup';
 import { setupHighlight } from '../build/content/highlight';
+import { readOnce } from '../build/content/parse-once';
 import { runtimeGrammars } from '../build/content/runtime-grammars';
 import {
   readFallbackLocale,
@@ -89,6 +90,7 @@ export default async function duxtConfig(_options: unknown, nuxt: Nuxt) {
   writeGeneratorMeta(nuxt, config?.generator);
   await setupTheme(nuxt, layerDir, config?.theme);
   setupMermaid(nuxt, config?.mermaid);
+  readOnce(nuxt);
   setupHighlight(nuxt);
   if (config?.math) {
     const { setupMarkdownMath } = await import('../build/math/setup-math');

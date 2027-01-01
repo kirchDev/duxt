@@ -1,9 +1,14 @@
 import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Nuxt } from '@nuxt/schema';
 import type { HighlighterCore } from 'shiki';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { prepareThemeOnce, scanOnce } from '../build/content/parse-once';
+import {
+  prepareThemeOnce,
+  readOnce,
+  scanOnce
+} from '../build/content/parse-once';
 
 /**
  * The steps that are kept stand in for methods that every build of a process
@@ -24,11 +29,12 @@ class Grammar {
   }
 }
 
+const content = createRequire(
+  createRequire(import.meta.url).resolve('@nuxt/content')
+);
+
 const methods: Record<string, () => Promise<Shared>> = {
   async 'a prepared theme'() {
-    const content = createRequire(
-      createRequire(import.meta.url).resolve('@nuxt/content')
-    );
     const mdc = createRequire(content.resolve('@nuxtjs/mdc'));
     const { Theme } = await import(
       /* @vite-ignore */ pathToFileURL(mdc.resolve('@shikijs/core/textmate'))
@@ -58,13 +64,13 @@ const methods: Record<string, () => Promise<Shared>> = {
 
 /** A build as far as its hooks go. */
 function build(options = {}) {
-  const hooks: Record<string, (() => unknown)[]> = {};
+  const hooks: Record<string, ((...input: unknown[]) => unknown)[]> = {};
   const nuxt = {
     options,
     hook: (name: string, run: () => unknown) => (hooks[name] ??= []).push(run)
   } as unknown as Nuxt;
-  const reach = async (name: string) => {
-    for (const run of hooks[name] ?? []) await run();
+  const reach = async (name: string, ...input: unknown[]) => {
+    for (const run of hooks[name] ?? []) await run(...input);
   };
   return { nuxt, reach };
 }
@@ -133,4 +139,40 @@ describe.each(Object.entries(methods))('%s', (_what, shared) => {
     expect(kept()).toBe(false);
     delete owner[name];
   });
+});
+
+it('reads a text once, and every time again when the build is ready', async () => {
+  const { parseMarkdown } = await import(
+    /* @vite-ignore */ pathToFileURL(
+      join(dirname(content.resolve('@nuxtjs/mdc')), 'runtime/index.js')
+    ).href
+  );
+  let reads = 0;
+  interface Processor {
+    parser: (...input: unknown[]) => unknown;
+  }
+  const count = Object.assign(
+    function (this: Processor) {
+      const { parser } = this;
+      this.parser = (...input) => {
+        reads++;
+        return parser(...input);
+      };
+    },
+    { textOnly: true }
+  );
+  const { nuxt, reach } = build();
+  readOnce(nuxt);
+  const markdown: { configs?: object[] } = {};
+  const read = async () => {
+    await reach('content:file:beforeParse', { parserOptions: { markdown } });
+    await parseMarkdown('# Text', {
+      configs: markdown.configs,
+      remark: { plugins: { count: { instance: count } } }
+    });
+    return reads;
+  };
+  expect([await read(), await read(), await read()]).toEqual([1, 1, 1]);
+  await reach('ready');
+  expect([await read(), await read()]).toEqual([2, 3]);
 });
