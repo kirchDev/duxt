@@ -157,10 +157,10 @@ index 444b21802a1b3fc70d9f3b2ba3d007beec3952a9..d50d3203fb001922d315d0199c481a54
          if (stop) {
            processing = false;
 diff --git a/dist/runtime/shared/inspections/missing-hash.js b/dist/runtime/shared/inspections/missing-hash.js
-index 32d64ec9d1f932ef0ad2f2b74093385398034003..707b1aaa537f333ea5059f2b1206fa74aa5d1a9b 100644
+index 32d64ec9d1f932ef0ad2f2b74093385398034003..c3cc0f002e9b58d56944e7556a96717ef52da032 100644
 --- a/dist/runtime/shared/inspections/missing-hash.js
 +++ b/dist/runtime/shared/inspections/missing-hash.js
-@@ -1,18 +1,24 @@
+@@ -1,18 +1,28 @@
  import Fuse from "fuse.js";
  import { fixSlashes } from "nuxt-site-config/urls";
 -import { defineRule } from "./util.js";
@@ -179,6 +179,11 @@ index 32d64ec9d1f932ef0ad2f2b74093385398034003..707b1aaa537f333ea5059f2b1206fa74
 +      if (!hash || hash === "top" || hash.startsWith(":~:"))
          return;
 -      if (!link.includes("#") || link.endsWith("#top") || fixSlashes(false, path) !== fromPath)
++      // duxt's version switch names the page it left. No page has it as an id,
++      // and the search below would look for the closest one on every page.
++      if (hash.startsWith("version-from=%2F"))
+         return;
+-      if (!hash || ids.includes(hash))
 +      // A prerender knows the ids of every page it wrote, so a fragment into
 +      // another page is held to that page's. An id is text as it stands,
 +      // while the link arrives percent-encoded.
@@ -186,8 +191,6 @@ index 32d64ec9d1f932ef0ad2f2b74093385398034003..707b1aaa537f333ea5059f2b1206fa74
 +      const known = target === fixSlashes(false, fromPath) ? ids : pageIds?.(target);
 +      if (!known || known.includes(hash) || known.includes(decoded(decodeURIComponent, hash)))
          return;
--      if (!hash || ids.includes(hash))
--        return;
 -      const fuse = new Fuse(ids, {
 +      const fuse = new Fuse(known, {
          threshold: 0.6

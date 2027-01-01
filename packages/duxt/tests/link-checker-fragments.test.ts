@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { versionSwitchLink } from '../app/utils/version-paths';
 import { linkCheckerSkipInspections } from '../build/config/link-checker';
 import { checkerSource, inspect } from './fixtures/split-assembly';
 
@@ -143,6 +144,20 @@ describe('LinkChecker fragments', () => {
     expect(check('guide#setup', '/de', true)).toHaveLength(1);
     expect(check('guide#einrichtung', '/de')).toHaveLength(1);
     expect(check('guide#setup', '/de')).toEqual([]);
+  });
+
+  it('takes the page a version switch left for no fragment', () => {
+    // As the switch writes it when the other version lacks the page.
+    const link = versionSwitchLink(
+      '/guide/setup',
+      '/guide',
+      '/de/guide',
+      new Set(['/de/guide/setup'])
+    );
+    expect(link).toBe('/de/guide#version-from=%2Fguide%2Fsetup');
+    expect(check(link)).toEqual([]);
+    for (const other of ['version-from', 'version-from=guide', 'from=%2Fguide'])
+      expect(check(`/de/guide#${other}`)).toHaveLength(1);
   });
 
   it('leaves a fragment alone where the prerender wrote no such page', () => {
