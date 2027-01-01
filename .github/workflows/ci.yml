@@ -356,7 +356,6 @@ jobs:
         with:
           path: ${{ steps.worker-sources.outputs.paths }}
           key: ${{ steps.worker-sources.outputs.key }}
-          restore-keys: duxt-content-v2-
 
       # A directory archive can contain SQLite files despite negative
       # globs. Never trust a parser cache restored with remote downloads.
@@ -474,8 +473,6 @@ jobs:
         with:
           path: ${{ steps.remote-sources.outputs.paths }}
           key: ${{ steps.remote-sources.outputs.key }}
-          # Content checks each downloaded ref against its current hash.
-          restore-keys: duxt-content-v2-
 
       - name: Fingerprint the Content parsers
         if: steps.remote-sources.outputs.cacheable == 'true'

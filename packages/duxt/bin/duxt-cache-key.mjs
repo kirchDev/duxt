@@ -12,7 +12,7 @@ import { resolve } from 'node:path';
  * Everything it decides is in `sources-cache.ts`, where it is typed and tested.
  * This file exists to have no logic in it.
  *
- * Written for a CI step that caches `.data/content` between runs:
+ * Written for a CI step that caches the downloads between runs:
  *
  *   duxt-cache-key --github >> "$GITHUB_OUTPUT"
  *
@@ -42,7 +42,7 @@ const { duxtSourcesCache, runDuxtSourcesCacheCli } = await jiti.import(
   '../build/sources/sources-cache'
 );
 
-const { readDuxtSiteBuildConfig } = await jiti.import(
+const { duxtSiteDirectories } = await jiti.import(
   '../build/config/duxt-app-config'
 );
 
@@ -50,12 +50,12 @@ try {
   const rootIndex = argv.indexOf('--root');
   const rootDir = rootIndex === -1 ? undefined : argv[rootIndex + 1];
 
-  const config = await readDuxtSiteBuildConfig(
+  const directories = await duxtSiteDirectories(
     resolve(rootDir ?? process.cwd())
   );
   const { output, exitCode } = runDuxtSourcesCacheCli(
     argv,
-    duxtSourcesCache({ rootDir }, config)
+    await duxtSourcesCache({ rootDir, directories })
   );
 
   console.log(output);
