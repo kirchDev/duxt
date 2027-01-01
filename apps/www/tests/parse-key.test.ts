@@ -238,10 +238,11 @@ describe('the step that records the key', () => {
       cwd: join(root, 'repository'),
       encoding: 'utf8'
     }).trim();
-  /** The key of every site, and of this one until it had a script. */
-  const full = () =>
+  const hash = (command: string) =>
+    inRepository(`${command} | sha256sum | cut -d' ' -f1`);
+  const commit = () =>
     inRepository(
-      `git ls-tree HEAD -- packages patches pnpm-lock.yaml apps/www | sha256sum | cut -d' ' -f1`
+      'git add -A && git -c user.name=Fixture -c user.email=fixture@example.org commit -q --no-gpg-sign --no-verify -m Site'
     );
   const script = (code: string) => {
     const file = join(root, 'repository/apps/www/scripts/parse-key.ts');
@@ -254,9 +255,8 @@ describe('the step that records the key', () => {
     mkdirSync(join(root, 'repository/apps/www'), { recursive: true });
     for (const file of ['pnpm-lock.yaml', 'apps/www/package.json'])
       writeFileSync(join(root, 'repository', file), '{}');
-    inRepository(
-      'git init -q && git add . && git -c user.name=Fixture -c user.email=fixture@example.org commit -q --no-gpg-sign --no-verify -m Site'
-    );
+    inRepository('git init -q');
+    commit();
   });
   afterEach(() => rmSync(root, { force: true, recursive: true }));
 
@@ -264,7 +264,7 @@ describe('the step that records the key', () => {
     script('console.log("fewer");');
     expect(run({ DUXT_WWW: 'false' })).toMatchObject({
       status: 0,
-      key: full()
+      key: hash('git ls-tree HEAD -- packages patches pnpm-lock.yaml apps/www')
     });
   });
 
@@ -272,18 +272,35 @@ describe('the step that records the key', () => {
     script('console.log("fewer");');
     expect(run({ DUXT_WWW: 'true' })).toMatchObject({
       status: 0,
-      key: inRepository(`echo fewer | sha256sum | cut -d' ' -f1`)
+      key: hash('echo fewer')
     });
   });
 
-  it('covers everything again when the script fails or is not there yet', () => {
-    const missing = run({ DUXT_WWW: 'true' });
-    expect(missing).toMatchObject({ status: 0, key: full() });
-    expect(missing.stdout).not.toContain('::warning::');
-    script('console.log("half of it"); process.exit(1);');
-    const failed = run({ DUXT_WWW: 'true' });
-    expect(failed).toMatchObject({ status: 0, key: full() });
-    expect(failed.stdout).toContain('::warning::parse-key.ts failed.');
+  it.each([
+    ['is missing', undefined],
+    ['fails', 'console.log("half of it"); process.exit(1);'],
+    ['names nothing', 'export const unused = 1;']
+  ])('covers the whole repository when the script %s', (_, code) => {
+    if (code) script(code);
+    const keys = new Set<string | undefined>();
+    // Neither in the site nor in a package, but the build reads the first three.
+    const files = [
+      'scripts/git-dir-guard.ts',
+      'pnpm-workspace.yaml',
+      '.nvmrc',
+      'README.md'
+    ];
+    for (const file of files) {
+      mkdirSync(join(root, 'repository', dirname(file)), { recursive: true });
+      writeFileSync(join(root, 'repository', file), 'changed');
+      commit();
+      const { status, stdout, key } = run({ DUXT_WWW: 'true' });
+      expect(status).toBe(0);
+      expect(stdout).toContain('::warning::parse-key.ts named no files.');
+      expect(key).toBe(hash("git rev-parse 'HEAD^{tree}'"));
+      keys.add(key);
+    }
+    expect(keys.size).toBe(files.length);
   });
 
   it('stops without a key when git cannot list the files', () => {

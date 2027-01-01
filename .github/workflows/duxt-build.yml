@@ -185,15 +185,13 @@ jobs:
           # What a parsed page depends on besides its text. Read on its own
           # line: a command that fails inside `echo` goes unnoticed, and every
           # commit would then share one key.
-          inputs=$(git ls-tree HEAD -- packages patches pnpm-lock.yaml "$SITE")
+          if [ "$DUXT_WWW" != true ]; then
+            inputs=$(git ls-tree HEAD -- packages patches pnpm-lock.yaml "$SITE")
           # This repository holds the layer as well, and knows which of it runs
-          # before the pages are parsed.
-          if [ "$DUXT_WWW" = true ] && [ -f "$SITE/scripts/parse-key.ts" ]; then
-            if fewer=$(node "$SITE/scripts/parse-key.ts"); then
-              inputs=$fewer
-            else
-              echo '::warning::parse-key.ts failed. The key covers the whole site and every package instead.'
-            fi
+          # before the pages are parsed. Without that list, every file counts.
+          elif ! inputs=$(node "$SITE/scripts/parse-key.ts") || [ -z "$inputs" ]; then
+            echo '::warning::parse-key.ts named no files. The key covers the whole repository instead.'
+            inputs=$(git rev-parse 'HEAD^{tree}')
           fi
           {
             echo "committed-at=$(git log -1 --format=%cI)"
