@@ -101,6 +101,10 @@ export default defineNuxtConfig({
     // Content's internal query requests reuse the process's runtime config
     // instead of each cloning it again for @nuxtjs/i18n.
     layer('./modules/shared-runtime-config.ts'),
+
+    // A prerendered page waits for its icons instead of going without.
+    layer('./modules/prerender-icons.ts'),
+
     layer('./modules/worker-startup.ts'),
 
     // Prerenders on several threads where `DUXT_PRERENDER_WORKERS` asks for it.
