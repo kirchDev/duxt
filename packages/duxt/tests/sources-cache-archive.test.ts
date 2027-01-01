@@ -87,7 +87,7 @@ function matched(list: string[]) {
       throw new Error(`This test has no rule for the glob ${line}`);
     }
     const name = new RegExp(
-      `^${basename(glob).replaceAll('.', '\\.').replace('*', '.*')}$`
+      `^${basename(glob).replaceAll('.', '\\.').replaceAll('*', '.*')}$`
     );
     for (const entry of readdirSync(join(workspace, dirname(glob)))) {
       if (!name.test(entry)) continue;

@@ -18,7 +18,9 @@ it('adds nothing but syntax, as it vouches to the parser', () => {
 
   const parser = () => {};
   const processor = { data: () => ({}), parser };
-  expect(duxtRemarkMath.call(processor)).toBeUndefined();
+  // What a plugin returns is a transformer, which may look at the file.
+  const transformer: unknown = Reflect.apply(duxtRemarkMath, processor, []);
+  expect(transformer).toBeUndefined();
   expect(processor.parser).toBe(parser);
 });
 
