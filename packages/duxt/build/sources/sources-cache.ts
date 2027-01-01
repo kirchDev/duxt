@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { join, relative, resolve } from 'node:path';
 import { readDuxtBuildConfig } from '../config/duxt-app-config';
 import type { DuxtBuildConfig } from '../config/duxt-app-config';
-import { resolveLatestRefs } from './sources-git';
+import { redactRemote, resolveLatestRefs } from './sources-git';
 import type { DuxtSource, DuxtSourcesOptions } from './sources-resolve';
 import {
   expandSources,
@@ -203,28 +203,6 @@ function privateRemoteReason(repo: string): string | undefined {
   return url.username || url.password
     ? `remote source ${named} carries credentials, so its checkout is not public`
     : undefined;
-}
-
-/**
- * A remote named without whatever made it private.
- *
- * The reason is printed into a CI log, which on a public repository is a public
- * artefact — so the one thing it must never repeat is the token that put the
- * source on the wrong side of this rule.
- */
-function redactRemote(repo: string): string {
-  if (repo.includes('://')) {
-    try {
-      const url = new URL(repo);
-      url.username = '';
-      url.password = '';
-      return url.toString();
-    } catch {
-      return repo.replace(/\/\/[^/@]*@/, '//');
-    }
-  }
-
-  return repo.replace(/^[^/]+@/, '');
 }
 
 /**

@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
+const asked = vi.hoisted(() => [] as string[]);
+
 vi.mock('node:child_process', () => ({
   execFileSync: (_command: string, args: string[]) => {
     const url = args.at(-1) ?? '';
+    asked.push(url);
 
     // An unreachable remote: git exits non-zero and says why on stderr.
     if (url.endsWith('/offline')) {
@@ -78,6 +81,28 @@ import { resolveLatestRefs } from '../build/sources/sources-git';
 import { resolveSources } from '../build/sources/sources-resolve';
 
 describe('resolveLatestRefs', () => {
+  it('asks git once for every module of a build, and again after a restart', async () => {
+    // Nuxt gives each module its own copy of this file.
+    const copies: (typeof import('../build/sources/sources-git'))[] = [];
+    for (let module = 0; module < 3; module++) {
+      vi.resetModules();
+      copies.push(await import('../build/sources/sources-git'));
+    }
+    expect(new Set(copies.map((copy) => copy.resolveLatestRefs)).size).toBe(3);
+    const read = () =>
+      copies.map((copy) =>
+        copy.resolveLatestRefs([{ repo: 'acme/once', refs: ['latest'] }])
+      );
+
+    asked.length = 0;
+    expect(new Set(read().map((found) => JSON.stringify(found))).size).toBe(1);
+    expect(asked).toHaveLength(1);
+
+    copies[0]!.forgetSourceTags();
+    read();
+    expect(asked).toHaveLength(2);
+  });
+
   it('keeps a latest ref default and labels it with its concrete tag', () => {
     const [source] = resolveLatestRefs([
       {
