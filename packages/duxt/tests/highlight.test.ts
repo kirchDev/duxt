@@ -130,7 +130,14 @@ describe('a block of code', () => {
       ['html-derivative', '@if (open) {\n  <p>Open</p>\n}'],
       'angular-html'
     ],
-    ['a language by its other name', ['c++', 'int one = 1;'], 'cpp']
+    ['C++', ['c++', 'int one = 1;'], 'cpp'],
+    [
+      'C#',
+      ['c#', 'class Hello { static void Main() { int x = 4; } }'],
+      'csharp'
+    ],
+    ['F#', ['f#', 'let printNumber x = printfn "%d" x'], 'fsharp'],
+    ['Wenyan', ['文言', '吾有一數。曰三。名之曰「甲」。書之。'], 'wenyan']
   ])(
     'has all its colours on the first page: %s',
     async (_what, block, later) => {
