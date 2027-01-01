@@ -1,5 +1,29 @@
 # Changelog
 
+# 0.33.0 (2027-01-01)
+
+## Breaking changes
+
+- **sources:** cache only the folders of public sources ([694d5f6](https://github.com/kirchdev/duxt/commit/694d5f62211b34609e055d277c67be80cbf2a15f))
+
+## Features
+
+- **prerender:** render a shard on several threads ([ee34809](https://github.com/kirchdev/duxt/commit/ee348092705af07b29d96e442c1d4cf705cccce0))
+
+## Bug fixes
+
+- **prerender:** fail a build that ends before it is done ([3f2986d](https://github.com/kirchdev/duxt/commit/3f2986df48603b184ff43249da024efa9b30822b))
+- **prerender:** render every build of a process on its own threads ([d9141d1](https://github.com/kirchdev/duxt/commit/d9141d14621b7e7d588b96d2bbf65e4fb84d1aba))
+- **deploy:** parse only pages that changed, and each text once ([543fdc6](https://github.com/kirchdev/duxt/commit/543fdc6b40994a24715cf1af1d5f59ac0d972585))
+- **redirects:** answer a Worker's redirects from a table ([fd3a92d](https://github.com/kirchdev/duxt/commit/fd3a92dd502d433a759c5ae68a3d3cb72caf6791))
+
+## Performance
+
+- **prerender:** stop the assembly from repeating what the shards did ([2da0c9a](https://github.com/kirchdev/duxt/commit/2da0c9ac8a0d1521888b3368bb2bf34be4abeb4c))
+- **prerender:** do the work before the first page of a split build once ([6b09ebb](https://github.com/kirchdev/duxt/commit/6b09ebb07a6f799a6df9c13e661538455c593d59))
+
+**Before you upgrade to 0.33.0**, check the [upgrade guide](https://github.com/kirchDev/duxt/blob/main/skills/upgrade-duxt/upgrades/0.33.0.md) if a workflow in your repository runs `duxt-cache-key`, itself or through `duxt-build.yml`, or if your code imports `@kirchdev/duxt/sources-cache`. Only the folders of public sources listed in `app.config.ts` are cached now, and nothing reads the cache entries of earlier versions any more.
+
 # 0.32.1 (2027-01-01)
 
 ## Bug fixes
