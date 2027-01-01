@@ -133,12 +133,7 @@ export function useDuxtVersion() {
         own.prefix,
         target.prefix || '/'
       );
-      const hit = await queryCollection(target.collection as DuxtCollectionArg)
-        .path(candidate)
-        .select('path')
-        .first();
-
-      return !hit;
+      return !(await publishesPage(target.collection, candidate));
     },
     // The key follows the path; a watcher would refetch past the payload.
     { default: () => false }
