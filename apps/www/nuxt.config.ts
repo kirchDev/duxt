@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
 import { defineNuxtConfig } from 'nuxt/config';
@@ -424,7 +424,11 @@ export default defineNuxtConfig({
     },
     gallery: showcaseGallery
   },
-  ...(devCi ? { sourcemap: { client: false, server: false } } : {}),
+  // Nobody reads the maps of a deploy: they are not uploaded, and a Worker
+  // reports its own lines without them.
+  ...(cloudflare || devCi
+    ? { sourcemap: { client: false, server: false } }
+    : {}),
 
   /**
    * The origin, stated once.
@@ -580,25 +584,6 @@ export default ${JSON.stringify({
       if (nitro.options.preset !== 'cloudflare-module') return;
       if (baseline && baselineDir)
         restoreClient(useNuxt(), baselineDir, baseline.clientAssets);
-      const dir = join(nitro.options.buildDir, 'dist/server');
-      const assetName =
-        /^(?:import\.meta\.ROLLDOWN_FILE_URL_|preview_default(?:\$\d+)?$)/;
-      for (const path of readdirSync(dir, {
-        recursive: true,
-        encoding: 'utf8'
-      })) {
-        if (!/\.map(?:\.json)?$/.test(path)) continue;
-        const file = join(dir, path);
-        const map = JSON.parse(readFileSync(file, 'utf8')) as {
-          names?: string[];
-        };
-        // Rolldown assigns these asset references in module completion order.
-        if (!map.names?.some((name) => assetName.test(name))) continue;
-        map.names = map.names.map((name) =>
-          assetName.test(name) ? 'asset' : name
-        );
-        writeFileSync(file, JSON.stringify(map));
-      }
     },
     'nitro:build:public-assets'(nitro) {
       if (nitro.options.preset !== 'cloudflare-module' || !workerBuildDate)
