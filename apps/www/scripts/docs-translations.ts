@@ -28,7 +28,7 @@ const isTranslation = (path: string) =>
 const originalOf = (path: string) => path.slice(path.indexOf('/') + 1);
 
 /** Contributors read English; the group's name in the sidebar is translated. */
-const isEnglishOnly = (original: string) =>
+export const isEnglishOnly = (original: string) =>
   /^(11\.contributing|99\.adr)\//.test(original) &&
   !original.endsWith('/.navigation.yml');
 
