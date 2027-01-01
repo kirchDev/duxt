@@ -42,7 +42,7 @@ describe('what the parsed pages depend on', () => {
       'packages/duxt/build/git/git-contributors.ts'
     ],
     ['a Markdown plugin', 'packages/duxt-wiki/remark-wikilinks.ts'],
-    ['the Shiki setup', 'packages/duxt/build/prerender/highlight.config.ts'],
+    ['the Shiki setup', 'packages/duxt/build/content/highlight.config.ts'],
     ['how the collections are made', 'packages/duxt/build/sources/sources.ts'],
     ['a layer’s configuration', 'packages/duxt/nuxt.config.ts'],
     ['the site’s configuration', 'apps/www/nuxt.config.ts'],

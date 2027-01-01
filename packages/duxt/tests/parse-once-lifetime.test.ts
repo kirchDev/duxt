@@ -3,8 +3,7 @@ import { pathToFileURL } from 'node:url';
 import type { Nuxt } from '@nuxt/schema';
 import type { HighlighterCore } from 'shiki';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { setupPrerenderHighlight } from '../build/prerender/highlight';
-import { prepareThemeOnce, scanOnce } from '../build/prerender/parse-once';
+import { prepareThemeOnce, scanOnce } from '../build/content/parse-once';
 
 /**
  * The steps that are kept stand in for methods that every build of a process
@@ -134,22 +133,4 @@ describe.each(Object.entries(methods))('%s', (_what, shared) => {
     expect(kept()).toBe(false);
     delete owner[name];
   });
-});
-
-it('leaves the highlighter to a build that began later', async () => {
-  const key = Symbol.for('duxt.prerender.setupShiki');
-  const shared = globalThis as unknown as Record<symbol, unknown>;
-  const options = () => ({
-    rootDir: import.meta.dirname,
-    content: { build: { markdown: { highlight: { langs: ['ts'] } } } }
-  });
-  const [first, second] = [build(options()), build(options())];
-
-  setupPrerenderHighlight(first.nuxt);
-  setupPrerenderHighlight(second.nuxt);
-  const setup = shared[key];
-  await first.reach('close');
-  expect(shared[key]).toBe(setup);
-  await second.reach('close');
-  expect(shared).not.toHaveProperty([key]);
 });

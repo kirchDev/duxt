@@ -46,6 +46,30 @@ function git(root: string, ...args: string[]): string {
   return result.stdout.trim();
 }
 
+/** The code on a page, each line in the pieces that have a colour of their own. */
+function colouredLines(root: string, file: string): string[][] {
+  const db = new DatabaseSync(join(root, '.data/content/contents.sqlite'), {
+    readOnly: true
+  });
+  const row = db
+    .prepare('SELECT value FROM _development_cache WHERE id LIKE ?')
+    .get(`%/${file}`);
+  db.close();
+  type Node = string | [tag: string, props: object, ...children: Node[]];
+  const text = (node: Node): string =>
+    typeof node === 'string'
+      ? node
+      : (node.slice(2) as Node[]).map(text).join('');
+  const lines = (node: Node): string[][] => {
+    if (typeof node === 'string') return [];
+    const [tag, props, ...children] = node;
+    return tag === 'span' && 'line' in props
+      ? [children.map(text)]
+      : children.flatMap(lines);
+  };
+  return (JSON.parse(String(row!.value)).body.value as Node[]).flatMap(lines);
+}
+
 it('packs a real consumer without a Nuxt bundle, preserving Content dumps and redirects', () => {
   const root = mkdtempSync(join(layer, '.content-pack-test-'));
   try {
@@ -88,6 +112,10 @@ export default defineNuxtConfig({
       join(root, 'docs/1.introduction.md'),
       readFileSync(join(root, 'docs/1.introduction.md'), 'utf8') +
         '\n![Example](./_assets/example.svg)\n'
+    );
+    writeFileSync(
+      join(root, 'docs/2.example.md'),
+      '# Example\n\n````md\n---\ntitle: Deploy\n---\n\n```php\necho 1;\n```\n````\n'
     );
     const result = spawnSync(
       process.execPath,
@@ -138,6 +166,10 @@ export default defineNuxtConfig({
       contentModule
     )![1]!;
     expect(bundle.compat.databaseVersion).toBe(databaseVersion);
+    // No block of the site is in either language, so none has loaded it.
+    const coloured = colouredLines(root, '2.example.md');
+    expect(coloured).toContainEqual(['title', ': ', 'Deploy\n']);
+    expect(coloured).toContainEqual(['echo', ' 1', ';\n']);
     const checksums = JSON.parse(
       readFileSync(join(published, id, 'checksums'), 'utf8')
     );

@@ -7,31 +7,17 @@
  * test cannot load either. This half is data, so `tests/highlight-langs.test.ts`
  * can check the same array the build uses rather than a copy of it.
  *
- * A documentation layer does not know what its consumers document, and the
- * choice is not symmetric: `langs` is merged with defu across layers, so a
- * consumer can only ADD to this list, never remove from it. Too short a list
- * costs somebody a config change they will not discover; too long a list costs
- * them 0.3 s of build time.
- *
- * NO GRAMMAR REACHES A BROWSER. Content highlights fences at build time inside
- * rehype, so a grammar is a build-time cost and never a client byte — measured
- * at 358 ms and 39 MB of heap for the whole set, once per build, because
- * Content caches the highlighter on a hash of these options. That is why the
- * "load it on demand" rule that governs `mermaid` and CodeMirror does not apply
- * here, and why `app/utils/code-highlight.ts` — which DOES run in the browser —
- * still carries a hand-picked handful.
+ * A documentation site can show code in any language. Content merges the
+ * site's list with the layer's and loads the grammars at build time. The
+ * browser highlighter in `app/utils/code-highlight.ts` has its own, shorter list.
  *
  * The NAMES do reach it. `@nuxtjs/mdc` copies these options into
  * `runtimeConfig.public.mdc.highlight` for its runtime highlighter, so the list
  * is part of the public config inlined into every page — about 2.8 kB of a
  * docs page's HTML on duxt.app — and of the config Nitro copies per request.
  *
- * THE ALIASES ARE LISTED BECAUSE THE LOOKUP IS AN EXACT KEY ACCESS.
- * `@nuxtjs/mdc` resolves a fence's language against the record built from this
- * very list, and learns a grammar's own aliases only after loading it. So
- * ```javascript``` used to colour only when a ```js``` fence happened to come
- * first in the same build — a fault that moved with file order, and fell back to
- * plain text silently, because the warning behind it is `process.dev` only.
+ * MDC looks up a language by its exact name. Include the aliases it can
+ * import. Once a grammar has loaded, Shiki also knows its other names.
  *
  * Read from `shiki` rather than typed out: a hand-written list goes stale at the
  * next release. The ids come from the layer's `shiki`, the grammars from the
@@ -54,10 +40,8 @@ import { type BundledLanguage, bundledLanguagesInfo } from 'shiki/langs';
  * fence that degrades but a BUILD THAT THROWS, because Content imports every
  * configured language eagerly when it creates the highlighter.
  *
- * A ```c++``` fence therefore colours only once `cpp` has loaded in the same
- * build, which is the order-dependence the alias list exists to remove. It
- * cannot be closed from here: Content keys its record by the string it was
- * given, and these four strings have no module to give it.
+ * A ```c++``` fence colours all the same. `highlight.ts` loads every grammar
+ * before the first block, and a loaded grammar brings its aliases with it.
  */
 const subpathSafe = /^[a-z0-9][a-z0-9._-]*$/;
 

@@ -10,6 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import type { Nuxt } from '@nuxt/schema';
 import { describe, expect, it, vi } from 'vitest';
 import {
   assembleParts,
@@ -28,6 +29,7 @@ import {
 } from '../build/prerender/page-cache';
 import {
   restoreParseCache,
+  separateParseCache,
   snapshotParseCache
 } from '../build/content/content-cache';
 import {
@@ -924,6 +926,66 @@ describe('split prerender performance', () => {
       expect(() => readFileSync(join(root, 'unused'))).toThrow(/ENOENT/);
     } finally {
       database.close();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('parses a split build into a database of its own, and on from a snapshot', () => {
+    const root = mkdtempSync(join(tmpdir(), 'duxt-parse-cache-'));
+    const ordinary = join(root, '.data/content/contents.sqlite');
+    const write = (path: string, parser: string) => {
+      mkdirSync(dirname(path), { recursive: true });
+      const database = new DatabaseSync(path);
+      database.exec(
+        `CREATE TABLE _development_cache (id TEXT, value TEXT); INSERT INTO _development_cache VALUES ('docs/guide.md', '{"parser":"${parser}"}')`
+      );
+      database.close();
+    };
+    const parser = (path: string) => {
+      const database = new DatabaseSync(path, { readOnly: true });
+      const row = database
+        .prepare(
+          "SELECT json_extract(value, '$.parser') AS parser FROM _development_cache"
+        )
+        .get();
+      database.close();
+      return row?.parser;
+    };
+    const split = (
+      localDatabase?: object,
+      snapshot = join(root, 'snapshot')
+    ) => {
+      const content = { _localDatabase: localDatabase };
+      const path = separateParseCache(
+        { options: { rootDir: root, content } } as unknown as Nuxt,
+        snapshot
+      );
+      return { path, content };
+    };
+    try {
+      write(ordinary, 'ordinary');
+      write(join(root, 'snapshot'), 'split');
+      const { path, content } = split();
+      expect(path).toBe(`${ordinary}.prerender`);
+      expect(content._localDatabase).toEqual({
+        type: 'sqlite',
+        filename: path
+      });
+      expect(parser(path!)).toBe('split');
+      expect(parser(ordinary)).toBe('ordinary');
+
+      // Without a snapshot it goes on with what the last split build left.
+      expect(split(undefined, join(root, 'missing')).path).toBe(path);
+      expect(parser(path!)).toBe('split');
+
+      const named = { type: 'sqlite', filename: 'own.sqlite' };
+      expect(split(named).path).toBe(join(root, 'own.sqlite.prerender'));
+      const memory = { type: 'sqlite', filename: ':memory:' };
+      expect(split(memory)).toEqual({
+        path: undefined,
+        content: { _localDatabase: memory }
+      });
+    } finally {
       rmSync(root, { recursive: true, force: true });
     }
   });
