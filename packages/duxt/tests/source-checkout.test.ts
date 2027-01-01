@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   symlinkSync,
   writeFileSync
@@ -13,6 +14,9 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { defineCollection } from '@nuxt/content';
+import { loadNuxt } from 'nuxt/kit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { beginSourceSnapshot } from '../build/prerender/source-snapshot';
 import { prepareTogether } from '../build/sources/source-checkout';
@@ -55,6 +59,9 @@ let url: string;
 /** What reached the remote, and a gate a test may put in front of it. */
 let requests: string[];
 let gate: () => Promise<void>;
+/** A repository that wants a token, and how often it was asked without one. */
+let closed: string | undefined;
+let refused: number;
 
 const git = (...args: string[]) =>
   execFileSync('git', ['-C', remote, ...args], { env, encoding: 'utf8' });
@@ -78,6 +85,11 @@ function serve(): Server {
     const { pathname, search } = new URL(request.url!, 'http://localhost');
     requests.push(pathname);
     await gate();
+    if (pathname.startsWith(`/${closed}/`) && !request.headers.authorization) {
+      refused++;
+      response.writeHead(401).end();
+      return;
+    }
     const child = spawn('git', ['http-backend'], {
       env: {
         ...env,
@@ -118,6 +130,8 @@ beforeEach(async () => {
 
   requests = [];
   gate = async () => {};
+  closed = undefined;
+  refused = 0;
   server = serve();
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/owner/project`;
@@ -229,10 +243,12 @@ describe('several checkouts of one site', () => {
   const read = (source: { cwd: string }) =>
     readFileSync(join(source.cwd, 'docs/index.md'), 'utf8');
   /** One build's sources in the order Content reads them. */
-  const sourcesOf = (...input: Parameters<typeof duxtSources>) =>
-    Object.values(prepareTogether(duxtSources(...input))).flatMap(
-      ({ source }) => source!
-    );
+  const sourcesOf = (...input: Parameters<typeof duxtSources>) => {
+    const collections = duxtSources(...input);
+    const sources = Object.values(collections).flatMap(({ source }) => source!);
+    prepareTogether(collections, () => sources);
+    return sources;
+  };
 
   /** The most requests that are ever open at the same time. */
   const overlap = () => {
@@ -298,39 +314,114 @@ describe('several checkouts of one site', () => {
     }
   });
 
-  it('does so for the collections the layer hands to Content', async () => {
+  it('asks nothing for a collection that Content does not read', async () => {
     tag('v1.0.0');
-    const rootDir = site().rootDir;
-    mkdirSync(rootDir);
+    tag('v2.0.0');
+    const collections = duxtSources([
+      {
+        repo: url,
+        path: 'docs',
+        refs: [{ branch: 'main' }, { tag: 'v1.0.0' }, { tag: 'v2.0.0' }]
+      }
+    ]);
+    const sources = Object.values(collections).flatMap(({ source }) => source!);
+    const of = (name: string) =>
+      sources.filter(({ repository }) => Object(repository).tag === name);
+    expect(of('v1.0.0')).toHaveLength(1);
+    const used = sources.filter((source) => !of('v1.0.0').includes(source));
+    prepareTogether(collections, () => used);
+
+    for (const source of used) await source.prepare!(site());
+    expect(readdirSync(join(root, 'site/.data/content'))).toEqual([
+      expect.stringMatching(/-main$/),
+      expect.stringMatching(/-tag-v2\.0\.0$/)
+    ]);
+
+    // One that Content reads after all still gets its pages.
+    await of('v1.0.0')[0]!.prepare!(site());
+    expect(read(of('v1.0.0')[0]!)).toBe('# v1.0.0');
+  });
+
+  it("keeps Content's order where a site reads the same directory", async () => {
+    tag('v1.0.0');
+    const own = defineCollection({
+      type: 'page',
+      source: {
+        repository: { url, branch: 'main', auth: { token: 'x' } },
+        include: 'docs/**'
+      }
+    }).source![0]!;
+    // Downloaded with the token before, so no other address can refresh it.
+    await own.prepare!(site());
+    moveMain();
+
+    const collections = duxtSources([
+      { repo: url, path: 'docs', refs: [{ tag: 'v1.0.0' }] }
+    ]);
+    const [pages, partials] = Object.values(collections).flatMap(
+      ({ source }) => source!
+    );
+    const used = [pages!, own, partials!];
+    prepareTogether(collections, () => used);
+
+    for (const source of used) await source.prepare!(site());
+    expect(read(pages!)).toBe('# v1.0.0');
+    expect(read(partials!)).toBe('# Second');
+  });
+
+  it('leaves a repository to the collection a site declares for it', async () => {
+    // In a real build, for the layer learns from Content what it reads.
+    tag('v1.0.0');
+    cpSync(remote, join(root, 'remotes/owner/open'), { recursive: true });
+    closed = 'owner/project';
+    const layer = fileURLToPath(new URL('..', import.meta.url));
+    const cwd = site().rootDir;
+    mkdirSync(join(cwd, 'app'), { recursive: true });
+    symlinkSync(join(layer, 'node_modules'), join(cwd, 'node_modules'));
     writeFileSync(
-      join(rootDir, 'app.config.ts'),
+      join(cwd, 'nuxt.config.ts'),
+      `export default ${JSON.stringify({ extends: [layer], telemetry: false })}`
+    );
+    const refs = [{ branch: 'main' }];
+    writeFileSync(
+      join(cwd, 'app/app.config.ts'),
       `export default ${JSON.stringify({
         duxt: {
           sources: [
             {
-              repo: url,
+              repo: url.replace('project', 'open'),
               path: 'docs',
-              refs: [{ branch: 'main' }, { tag: 'v1.0.0' }]
-            }
+              refs: [...refs, { tag: 'v1.0.0' }]
+            },
+            { repo: url, path: 'docs', slug: 'closed', refs }
           ]
         }
       })}`
     );
-    const from = vi.spyOn(process, 'cwd').mockReturnValue(rootDir);
-    try {
-      const { default: config } = await import('../content.config');
-      const sources = Object.values(config.collections).flatMap(
-        ({ source }) => source ?? []
-      );
-      await sources[0]!.prepare!(site());
+    writeFileSync(
+      join(cwd, 'content.config.ts'),
+      `import { defineCollection, defineContentConfig } from '@nuxt/content';
+      const repository = { url: '${url}', branch: 'main', auth: { token: 'x' } };
+      const collection = (source) => defineCollection({ type: 'page', source });
+      export default defineContentConfig({
+        collections: {
+          docs_closed: collection({ repository, include: 'docs/**' }),
+          // The layer's reads every repository, this one without its token.
+          duxt_partials: collection({ include: 'none/**' })
+        }
+      });`
+    );
+    const build = async () => {
+      const nuxt = await loadNuxt({ cwd, overrides: { logLevel: 'silent' } });
+      await nuxt.close();
+    };
 
-      const asked = requests.length;
-      for (const source of sources) await source.prepare!(site());
-      expect(sources.map(read)).toEqual(sources.map(() => '# v1.0.0'));
-      expect(requests).toHaveLength(asked);
-    } finally {
-      from.mockRestore();
-    }
+    const most = overlap();
+    await build();
+    expect(most()).toBeGreaterThan(1);
+    moveMain();
+    await build();
+    expect(refused).toBe(0);
   });
 
   it('fails at the source that names a missing tag, and at no other', async () => {
