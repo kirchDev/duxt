@@ -91,11 +91,47 @@ function remoteUrl(repo: string): string {
   const url = repoUrl(repo);
 
   if (!REMOTE_URL.test(url)) {
-    throw new Error(`duxt: refusing to read tags from ${JSON.stringify(url)}`);
+    throw new Error(
+      `duxt: refusing to read tags from ${JSON.stringify(redactRemote(url))}`
+    );
   }
 
   return url;
 }
+
+/** The tags in git's own lines, which name the object as well for a remote. */
+export function tagNames(listing: readonly string[]): string[] {
+  return listing
+    .map((line) => line.trim().split(/\s+/).pop() ?? '')
+    .map((ref) => ref.replace(/^refs\/tags\//, ''))
+    .filter(Boolean);
+}
+
+/**
+ * A remote named without whatever made it private.
+ *
+ * It is printed into a CI log, which on a public repository is a public
+ * artefact — so the one thing it must never repeat is the token that lets the
+ * build in.
+ */
+export function redactRemote(repo: string): string {
+  if (repo.includes('://')) {
+    try {
+      const url = new URL(repo);
+      url.username = '';
+      url.password = '';
+      return url.toString();
+    } catch {
+      return repo.replace(/\/\/[^/@]*@/, '//');
+    }
+  }
+
+  return repo.replace(/^[^/]+@/, '');
+}
+
+/** How a message names the source it is about. */
+export const sourceName = ({ repo }: DuxtSource) =>
+  repo ? redactRemote(repo) : 'this repository';
 
 /** Git's own account of why it failed, as one line. */
 function gitFailure(error: unknown): string {
@@ -117,6 +153,9 @@ function gitFailure(error: unknown): string {
       .at(-1) ?? 'git produced no output'
   );
 }
+
+/** Where a repository's tags come from, which is git unless a caller knows. */
+type TagReader = (repo: string | undefined) => RepoTags;
 
 function tagsOf(repo: string | undefined): RepoTags {
   return useSnapshotTags(repo, () => readTags(repo));
@@ -146,14 +185,8 @@ function readTags(repo: string | undefined): RepoTags {
       { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
     );
 
-    found = {
-      tags: output
-        .split('\n')
-        .map((line) => line.trim().split(/\s+/).pop() ?? '')
-        .map((ref) => ref.replace(/^refs\/tags\//, ''))
-        .filter(Boolean),
-      listing: output.split('\n').filter(Boolean)
-    };
+    const listing = output.split('\n').filter(Boolean);
+    found = { tags: tagNames(listing), listing };
   } catch (error) {
     // Reported by the caller, which knows which source asked.
     found = { tags: [], failure: gitFailure(error) };
@@ -172,12 +205,12 @@ function readTags(repo: string | undefined): RepoTags {
  * unreachable remote in both, and neither sends a maintainer to edit a source
  * that was never wrong.
  */
-function tagsFor(source: DuxtSource, what: string): string[] {
-  const found = tagsOf(source.repo);
+function tagsFor(source: DuxtSource, what: string, read: TagReader): string[] {
+  const found = read(source.repo);
 
   if (found.failure) {
     throw new Error(
-      `duxt: ${what} on ${source.repo ?? 'this repository'} could not read ` +
+      `duxt: ${what} on ${sourceName(source)} could not read ` +
         `its tags — git failed: ${found.failure}`
     );
   }
@@ -294,13 +327,13 @@ function lineLabel(
  * Add release-discovered tags to explicit refs without giving discovery control
  * over a tag a maintainer has written out by hand.
  */
-function resolveReleaseRefs(source: DuxtSource): DuxtSource {
+function resolveReleaseRefs(source: DuxtSource, read: TagReader): DuxtSource {
   const { releases } = source;
   if (!releases) return source;
 
   if (releases.select === 'all' && releases.label) {
     throw new Error(
-      `duxt: releases on ${source.repo ?? 'this repository'} name a \`label\` ` +
+      `duxt: releases on ${sourceName(source)} name a \`label\` ` +
         "with `select: 'all'`, which publishes every release on its own and " +
         'has no line to name. Drop the label, or select `line`, `minor` or `major`.'
     );
@@ -309,20 +342,20 @@ function resolveReleaseRefs(source: DuxtSource): DuxtSource {
   const { min } = releases;
   if (min !== undefined && (typeof min !== 'string' || !parseVersionTag(min))) {
     throw new Error(
-      `duxt: releases.min on ${source.repo ?? 'this repository'} must be ` +
+      `duxt: releases.min on ${sourceName(source)} must be ` +
         'a SemVer version such as "v0.10.0".'
     );
   }
 
   const selected = releaseTags(
-    tagsFor(source, `releases selection "${releases.select}"`),
+    tagsFor(source, `releases selection "${releases.select}"`, read),
     releases,
     source.tagComponent
   );
   if (!selected.length) {
     throw new Error(
       `duxt: releases selection "${releases.select}" on ` +
-        `${source.repo ?? 'this repository'} found no SemVer tags to publish` +
+        `${sourceName(source)} found no SemVer tags to publish` +
         componentClause(source) +
         (min === undefined ? '.' : ` at or above releases.min "${min}".`)
     );
@@ -373,14 +406,17 @@ function resolveReleaseRefs(source: DuxtSource): DuxtSource {
  * Called before `resolveSources` by both build-time entry points, so the
  * resolver itself stays pure and testable — it never learns that git exists.
  */
-export function resolveLatestRefs(sources: DuxtSource[]): DuxtSource[] {
+export function resolveLatestRefs(
+  sources: DuxtSource[],
+  read: TagReader = tagsOf
+): DuxtSource[] {
   // Reject local refs before a missing tag can hide the configuration error.
-  const discovered = sources.map(resolveReleaseRefs);
+  const discovered = sources.map((source) => resolveReleaseRefs(source, read));
   expandSources(discovered);
   return discovered.map((source) => {
     if (!source.refs?.some(isLatestRef)) return source;
 
-    const tags = tagsFor(source, "refs: ['latest']");
+    const tags = tagsFor(source, "refs: ['latest']", read);
 
     // Restricted only when a component is named: an unrestricted source keeps
     // choosing among every tag, exactly as before component tags existed.
@@ -392,7 +428,7 @@ export function resolveLatestRefs(sources: DuxtSource[]): DuxtSource[] {
 
     if (!newest) {
       throw new Error(
-        `duxt: refs: ['latest'] on ${source.repo ?? 'this repository'} found ` +
+        `duxt: refs: ['latest'] on ${sourceName(source)} found ` +
           `no tags to choose from${componentClause(source)}. Name a tag ` +
           'explicitly, or drop the entry.'
       );

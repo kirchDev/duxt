@@ -44,10 +44,20 @@ function serve(address: string) {
   vi.stubEnv('GIT_CONFIG_VALUE_0', address);
 }
 
-function configure(source: Record<string, unknown> = {}, directory = site) {
+function configureSources(
+  sources: Record<string, unknown>[],
+  directory = site
+) {
   mkdirSync(join(directory, 'app'), { recursive: true });
-  const config = {
-    sources: [
+  const config = { sources, sourceOptions: { defaultRef: 'latest' } };
+  writeFileSync(
+    join(directory, 'app/app.config.ts'),
+    `export default defineAppConfig({ duxt: ${JSON.stringify(config)} });\n`
+  );
+}
+const configure = (source: Record<string, unknown> = {}, directory = site) =>
+  configureSources(
+    [
       {
         repo: 'acme/docs',
         releases: { select: 'line' },
@@ -55,13 +65,8 @@ function configure(source: Record<string, unknown> = {}, directory = site) {
         ...source
       }
     ],
-    sourceOptions: { defaultRef: 'latest' }
-  };
-  writeFileSync(
-    join(directory, 'app/app.config.ts'),
-    `export default defineAppConfig({ duxt: ${JSON.stringify(config)} });\n`
+    directory
   );
-}
 
 /** One Nuxt run of the real first module, before Content has parsed. */
 async function start(options: Record<string, unknown> = {}, directory = site) {
@@ -138,6 +143,21 @@ async function reported(directory = site) {
   return { ...findings, exitCode, refs };
 }
 
+/** Change what the build wrote down, as a damaged or cut file would. */
+function rewrite(
+  change: (written: { tags: Record<string, string[]> }) => void
+) {
+  const written = JSON.parse(readFileSync(receipt(), 'utf8'));
+  change(written);
+  writeFileSync(receipt(), JSON.stringify(written));
+}
+
+const lose = (tag: string) =>
+  rewrite(({ tags }) => {
+    for (const repo in tags)
+      tags[repo] = tags[repo]!.filter((line) => !line.endsWith(tag));
+  });
+
 const noPages = (collection: string) =>
   expect.stringMatching(`"${collection}".*contains no pages`);
 const buildAgain = (to: string, from: string, repo = 'acme/docs') =>
@@ -175,6 +195,25 @@ it('checks the releases that were built and warns of a newer one', async () => {
 
   expect(await reported()).toMatchObject({
     refs: ['v0.29.0', 'v0.30.0'],
+    errors: [],
+    warnings: [buildAgain('v0.31.0', 'v0.30.0')],
+    exitCode: 0
+  });
+});
+
+it('warns once for a repository among sources without a release', async () => {
+  const branch = { repo: 'acme/docs', refs: [{ branch: 'main' }] };
+  const releases = { repo: 'acme/docs', releases: { select: 'line' } };
+  configureSources([
+    releases,
+    { ...releases, slug: 'again', path: 'guides' },
+    { ...branch, slug: 'next' },
+    { path: 'notes', slug: 'notes' }
+  ]);
+  await build();
+  publish('v0.31.0');
+
+  expect(await reported()).toMatchObject({
     errors: [],
     warnings: [buildAgain('v0.31.0', 'v0.30.0')],
     exitCode: 0
@@ -237,11 +276,28 @@ it.each<[string, () => unknown]>([
   ['the receipt cannot be read', () => writeFileSync(receipt(), '{')],
   [
     'the receipt says nothing about the repository',
+    () =>
+      rewrite((written) => {
+        written.tags = {};
+      })
+  ],
+  [
+    'the receipt lists no tag of the repository',
+    () =>
+      rewrite(({ tags }) => {
+        for (const repo in tags) tags[repo] = [];
+      })
+  ],
+  ['the receipt has lost a release', () => lose('v0.29.0')],
+  [
+    'the receipt has lost a release that was withdrawn since',
     () => {
-      const written = JSON.parse(readFileSync(receipt(), 'utf8'));
-      writeFileSync(receipt(), JSON.stringify({ ...written, tags: {} }));
+      withdraw('v0.29.0');
+      lose('v0.29.0');
     }
-  ]
+  ],
+  ['an older release was published as well', () => publish('v0.28.0')],
+  ['a built version got a newer patch as well', () => publish('v0.29.1')]
 ])('excuses nothing where %s', async (_reason, change) => {
   parse(['docs', 'docs_0_29_x'], site, 'earlier');
   copyFileSync(cache(), join(root, 'earlier.sqlite'));
@@ -252,29 +308,78 @@ it.each<[string, () => unknown]>([
   await change();
 
   expect(await reported()).toMatchObject({
-    errors: [noPages('docs_0_30_x')],
+    errors: expect.arrayContaining([noPages('docs_0_30_x')]),
     warnings: [],
     exitCode: 1
   });
 });
 
-it('excuses no older release that was published since', async () => {
+it.each([
+  ['line', 'docs_0_28_x'],
+  ['all', 'docs_v0_28_0']
+])(
+  'excuses no older release that was published since under "%s"',
+  async (select, collection) => {
+    configure({ releases: { select } });
+    await build();
+    publish('v0.28.0');
+    const alone = await reported();
+    publish('v0.31.0');
+
+    expect(alone).toMatchObject({
+      errors: [noPages(collection)],
+      warnings: [],
+      exitCode: 1
+    });
+    expect(await reported()).toMatchObject({ warnings: [], exitCode: 1 });
+  }
+);
+
+it('excuses no change to the releases that lead to a built version', async () => {
+  publish('v0.30.2');
   await build();
-  publish('v0.28.0');
-
-  expect(await reported()).toMatchObject({
-    errors: [noPages('docs_0_28_x')],
-    warnings: [],
-    exitCode: 1
-  });
-
-  // Along with a newer one, building again is the answer to both.
   publish('v0.31.0');
+  expect((await reported()).exitCode).toBe(0);
+
+  // v0.30.0 and now v0.30.1 redirect to the version v0.30.2 is published as.
+  publish('v0.30.1');
+
+  expect(await reported()).toMatchObject({ warnings: [], exitCode: 1 });
+
+  withdraw('v0.30.1');
+  withdraw('v0.30.0');
+  lose('v0.30.0');
+
+  expect(await reported()).toMatchObject({ warnings: [], exitCode: 1 });
+});
+
+it('takes no notice of tags the source does not publish', async () => {
+  configure({
+    releases: { select: 'line', min: 'v0.29.0' },
+    tagComponent: 'docs'
+  });
+  publish('docs@v0.29.0');
+  publish('docs@v0.30.0');
+  await build();
+  publish('docs@v0.31.0');
+  for (const tag of ['docs@v0.1.0', 'docs@v0.30.1-rc.1', 'cli@v0.30.5', 'next'])
+    publish(tag);
 
   expect(await reported()).toMatchObject({
-    warnings: [buildAgain('v0.31.0', 'v0.30.0')],
+    refs: ['docs@v0.29.0', 'docs@v0.30.0'],
+    warnings: [buildAgain('docs@v0.31.0', 'docs@v0.30.0')],
     exitCode: 0
   });
+});
+
+it("excuses nothing for the site's own tags, which name no commit", async () => {
+  vi.stubEnv('GIT_DIR', join(remote, '.git'));
+  configure({ repo: undefined, locales: [{ code: 'en', repo: 'acme/docs' }] });
+  await build();
+  expect((await reported()).exitCode).toBe(0);
+  publish('v0.31.0');
+
+  expect(await reported()).toMatchObject({ warnings: [], exitCode: 1 });
 });
 
 it('still fails when the repository cannot be read', async () => {
@@ -344,4 +449,16 @@ it('prints and stores no credential of a source', async () => {
   const written = readFileSync(receipt(), 'utf8');
   expect(written).toContain('v0.30.0');
   expect(written).not.toMatch(/reader|s3cret|acme/);
+
+  const data = await duxtReport({ rootDir: site });
+  for (const format of ['markdown', 'json'] as const) {
+    const { output } = duxtReportOutput(data, format);
+    expect(output).toContain('https://git.example.com/acme/docs');
+    expect(output).not.toMatch(/reader|s3cret/);
+  }
+
+  rmSync(remote, { recursive: true });
+  const { message } = await reported().catch((error: Error) => error);
+  expect(message).toContain('https://git.example.com/acme/docs could not read');
+  expect(message).not.toMatch(/reader|s3cret/);
 });

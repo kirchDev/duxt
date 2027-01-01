@@ -10,6 +10,7 @@ import { readSectionReports } from '../sections/section-reports';
 import { redirectRules } from '../../modules/redirects';
 import type { Collected, PageRecord } from './validate-report';
 import { report, walk } from './validate-report';
+import { redactRemote } from '../sources/sources-git';
 import type { DuxtResolvedSource } from '../sources/sources-resolve';
 import { readReportNotes, type DuxtReportNotes } from './report-notes';
 import { parsedSources } from './report-tags';
@@ -63,10 +64,15 @@ export async function duxtReport(
 
   const parsed = parsedSources(rootDir, config?.sources ?? [{ path: 'docs' }]);
 
+  // Nothing below reads a repository, and all of it may be printed.
   const sources = readSectionReports(
     duxtManifest(parsed.sources, config?.sourceOptions ?? {}, types),
     types
-  );
+  ).map((source) => ({
+    ...source,
+    repository: source.repository && redactRemote(source.repository),
+    repositoryUrl: source.repositoryUrl && redactRemote(source.repositoryUrl)
+  }));
 
   const locales = [
     ...new Set(

@@ -12,8 +12,12 @@ import {
   contentCacheFile,
   contentCacheIdentity
 } from '../content/content-cache';
-import { redactRemote } from '../sources/sources-cache';
-import { resolveLatestRefs, sourceTagsRead } from '../sources/sources-git';
+import {
+  resolveLatestRefs,
+  sourceName,
+  sourceTagsRead,
+  tagNames
+} from '../sources/sources-git';
 import {
   compareVersionTags,
   newestTag,
@@ -22,23 +26,23 @@ import {
   type DuxtSource
 } from '../sources/sources-resolve';
 
-type Selection = Pick<DuxtSource, 'refs' | 'releaseAliases'>;
-
 interface Receipt {
   /** The source list as the site declares it. */
   sources: string;
+  /** What the run made of it: the refs of each source and their redirects. */
+  selection: string;
   /** The parse cache the run left behind. */
   pages: string;
   /** Every tag of each repository with the object behind it. */
   tags: Record<string, string[]>;
-  /** What the run published of them, source by source. */
-  selected: Selection[];
 }
 
 const receiptFile = (root: string) => join(root, '.data/duxt/source-tags.json');
 /** A digest, because a repository URL may carry a credential. */
 const digest = (value: unknown) =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex');
+const selection = (sources: DuxtSource[]) =>
+  digest(sources.map(({ refs, releaseAliases }) => [refs, releaseAliases]));
 
 /**
  * Record which releases a run published, for `duxt report`.
@@ -70,14 +74,11 @@ export function rememberSourceTags(
 
     const receipt: Receipt = {
       sources: digest(declared),
+      selection: selection(resolved),
       pages,
       tags: Object.fromEntries(
         [...read].map(([repo, { listing = [] }]) => [digest(repo), listing])
-      ),
-      selected: resolved.map(({ refs, releaseAliases }) => ({
-        refs,
-        releaseAliases
-      }))
+      )
     };
     mkdirSync(dirname(file), { recursive: true });
     const temporary = `${file}.${process.pid}.${randomUUID()}.tmp`;
@@ -86,16 +87,20 @@ export function rememberSourceTags(
   });
 }
 
-const newest = ({ refs = [] }: Selection) =>
+const newest = ({ refs = [] }: DuxtSource) =>
   newestTag(refs.filter(refIsTag).map(refName));
 
 /**
  * The releases the pages were parsed from and a warning for each newer one,
  * where that is all that happened since.
  *
- * Undefined in every other case. The receipt has to belong to this source list
- * and these pages, every tag it lists has to name the same object still, and
- * the newest release of a source has to have moved forward.
+ * Undefined in every other case, and the receipt is not taken at its word. It
+ * has to belong to this source list and these pages, and every tag it lists has
+ * to name the same object still. What the build published is then worked out
+ * twice: from those tags, and from the tags there are now without the releases
+ * that came after it. Both have to give what the build recorded. So a list that
+ * lost a tag vouches for nothing, and neither does one that gained an older
+ * release, which would add to a version that is already built.
  */
 function publishedSince(
   root: string,
@@ -112,33 +117,44 @@ function publishedSince(
     )
       return undefined;
 
-    for (const [repo, { listing }] of sourceTagsRead()) {
+    const tags = sourceTagsRead();
+    const recorded = (repo = '.') => receipt.tags[digest(repo)]!;
+    for (const [repo, { listing }] of tags) {
       const current = new Set(listing);
-      if (!receipt.tags[digest(repo)]!.every((line) => current.has(line)))
+      // A tag of the site's own checkout is listed without its object.
+      if (repo === '.' || !recorded(repo).every((line) => current.has(line)))
         return undefined;
     }
 
+    const sources = resolveLatestRefs(declared, (repo) => ({
+      tags: tagNames(recorded(repo))
+    }));
+    const withoutNewer = declared.flatMap((source, index) =>
+      resolveLatestRefs([source], (repo = '.') => ({
+        tags: tags
+          .get(repo)!
+          .tags.filter(
+            (tag) => compareVersionTags(tag, newest(sources[index]!)!) >= 0
+          )
+      }))
+    );
+    if (
+      selection(sources) !== receipt.selection ||
+      selection(withoutNewer) !== receipt.selection
+    )
+      return undefined;
+
     const warnings = new Set<string>();
     for (const [index, source] of now.entries()) {
-      const parsed = receipt.selected[index]!;
-      if (JSON.stringify(parsed.refs) === JSON.stringify(source.refs)) continue;
-
-      const from = newest(parsed)!;
-      const to = newest(source)!;
-      if (compareVersionTags(to, from) >= 0) return undefined;
+      const from = newest(sources[index]!);
+      const to = newest(source);
+      if (!from || !to || compareVersionTags(to, from) >= 0) continue;
       warnings.add(
-        `${redactRemote(source.repo!)} has published ${to} since this site ` +
+        `${sourceName(source)} has published ${to} since this site ` +
           `was built from ${from}. Build the site again to include it.`
       );
     }
-
-    return {
-      sources: declared.map((source, index) => ({
-        ...source,
-        ...receipt.selected[index]
-      })),
-      warnings: [...warnings]
-    };
+    return { sources, warnings: [...warnings] };
   } catch {
     // No receipt, or one that makes no sense: it vouches for nothing.
     return undefined;
