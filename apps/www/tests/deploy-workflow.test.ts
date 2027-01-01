@@ -372,6 +372,43 @@ describe('deploy build supersession', () => {
     expect(resolves(dispatch('5'))).toBe(true);
   });
 
+  it('leaves a running release alone when only the starters follow it', () => {
+    expect(workflow.on.push).toEqual({
+      branches: ['main'],
+      'paths-ignore': ['starters/**']
+    });
+
+    // Only while neither site reads them: what the sites and the layers name is
+    // their address on GitHub.
+    const mentions = execFileSync(
+      'git',
+      [
+        'grep',
+        '--no-color',
+        '-hoIE',
+        '[^ ]*starters/[^ ]*',
+        '--',
+        'apps',
+        'packages',
+        ':!**/tests/**',
+        ':!**/scripts/**'
+      ],
+      {
+        cwd: fileURLToPath(new URL('../../../', import.meta.url)),
+        encoding: 'utf8'
+      }
+    )
+      .trim()
+      .split('\n');
+    expect(mentions).not.toEqual([]);
+    expect(
+      mentions.filter(
+        (mention) =>
+          !/kirchDev\/duxt\/(?:tree\/main\/)?starters\//.test(mention)
+      )
+    ).toEqual([]);
+  });
+
   it('starts one build for the four component releases of 0.26.0', () => {
     const published = [
       'duxt-api-reference',
