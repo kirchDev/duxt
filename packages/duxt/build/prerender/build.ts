@@ -44,7 +44,7 @@ import {
   type PageInputPolicy,
   type PageInputs
 } from './inputs';
-import { readRegularFile } from './files';
+import { readRegularFile, readShared } from './files';
 import { setupPrerenderHighlight } from './highlight';
 import {
   cacheSource,
@@ -898,7 +898,7 @@ export function capturePart(
       route,
       fileName,
       contentType: written.contentType,
-      hash: hashBytes(readFileSync(source)),
+      hash: hashBytes(readShared(source)),
       ...(written.duxtLinks && {
         assets: [
           ...new Set(
@@ -1017,7 +1017,7 @@ export function assembleParts(
       const source = record.origin
         ? cacheSource(pageCache!, record.fileName)
         : join(directory, 'public', record.fileName);
-      const data = source ? readRegularFile(source) : undefined;
+      const data = source ? readRegularFile(source, readShared) : undefined;
       if (!source || !data || hashBytes(data) !== record.hash)
         throw new Error(
           `Missing or modified output in shard ${index}: ${record.fileName}`
