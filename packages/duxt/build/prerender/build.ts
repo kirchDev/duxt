@@ -34,7 +34,6 @@ import {
   shareContentCache,
   snapshotParseCache
 } from '../content/content-cache';
-import { readOnce } from '../content/parse-once';
 import { splitDiagrams, type SplitDiagrams } from '../mermaid/setup';
 import { routeMatches } from '../sources/editions';
 import {
@@ -438,7 +437,6 @@ export function setupSplitPrerender(
   Object.assign(nuxt, { [splitDiagrams]: handover });
   nuxt.hook('modules:before', async () => {
     await setStaticIconProvider(nuxt);
-    readOnce(nuxt);
     parseDatabase = separateParseCache(
       nuxt,
       plan
