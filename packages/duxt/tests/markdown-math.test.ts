@@ -13,6 +13,15 @@ const { parseMarkdown } = await import(
   ).href
 );
 
+it('adds nothing but syntax, as it vouches to the parser', () => {
+  expect(duxtRemarkMath.textOnly).toBe(true);
+
+  const parser = () => {};
+  const processor = { data: () => ({}), parser };
+  expect(duxtRemarkMath.call(processor)).toBeUndefined();
+  expect(processor.parser).toBe(parser);
+});
+
 it('keeps authored math in a heading label and uses the existing slug rules', async () => {
   const markdown = String.raw`## Ratio $\frac{numerator}{denominator}$`;
   const parsed = await parseMarkdown(markdown, {
