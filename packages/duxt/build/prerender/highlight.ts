@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import type { HighlighterCore, LanguageInput } from 'shiki';
 import { bundledLanguages, type BundledLanguage } from 'shiki/langs';
 import { restoreParseCache } from '../content/content-cache';
-import { readOnce, scanOnce } from './parse-once';
+import { prepareThemeOnce, readOnce, scanOnce } from './parse-once';
 
 const key = Symbol.for('duxt.prerender.setupShiki');
 const context = globalThis as typeof globalThis & {
@@ -27,6 +27,7 @@ export function setupPrerenderHighlight(nuxt: Nuxt, cache?: string) {
     context[key] = async (highlighter) => {
       await highlighter.loadLanguage(...new Set(languages));
       scanOnce(nuxt, highlighter);
+      await prepareThemeOnce(nuxt);
     };
     nuxt.hook('mdc:configSources', (configs) => {
       configs.push(

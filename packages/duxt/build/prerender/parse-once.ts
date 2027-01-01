@@ -11,16 +11,64 @@ import type { HighlighterCore } from 'shiki';
  *
  * Every version is a collection of its own, and most pages do not change
  * between two releases, yet Content parses every copy anew. More than half of
- * that time goes into reading Markdown and scanning lines of code. These are
- * library functions that see nothing of the page around their input, so their
- * results are kept. All the rest runs for every page as before: every hook,
- * plugin and transformer, on a result of its own.
+ * that time goes into reading Markdown, scanning lines of code and preparing
+ * themes. These are library functions that see nothing of the page around
+ * their input, so their results are kept. All the rest runs for every page as
+ * before: every hook, plugin and transformer, on a result of its own.
  */
 
 /** Before the rest of the build, which needs the memory, or a failed start. */
 function release(nuxt: Nuxt, end: () => void) {
   nuxt.hook('ready', end);
   nuxt.hook('close', end);
+}
+
+/** The copies that Content parses with, should the site have others as well. */
+function contentModules() {
+  const layer = createRequire(import.meta.url);
+  const content = createRequire(layer.resolve('@nuxt/content'));
+  const mdc = createRequire(content.resolve('@nuxtjs/mdc'));
+  const load = (path: string) => import(pathToFileURL(path).href);
+  return { content, mdc, load };
+}
+
+async function textmate(): Promise<Partial<typeof import('shiki/textmate')>> {
+  try {
+    const { mdc, load } = contentModules();
+    return await load(mdc.resolve('@shikijs/core/textmate'));
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Prepare a theme once.
+ *
+ * Shiki knows a theme again by its name or by an object of its own making.
+ * Content hands it the plain theme, so it sorts all the rules for every block.
+ * The whole theme is the key, because a hook may change a colour in place.
+ */
+export async function prepareThemeOnce(nuxt: Nuxt) {
+  const { Theme } = await textmate();
+  // An update of Shiki may move it. Then themes are prepared as before.
+  if (!Theme?.createFromRawTheme) return;
+  const prepare = Theme.createFromRawTheme;
+  const themes = new Map<string, ReturnType<typeof prepare>>();
+  Theme.createFromRawTheme = function (this: typeof Theme, ...input) {
+    let key: string;
+    try {
+      key = JSON.stringify(input);
+    } catch {
+      // More than data, such as a theme that holds itself. Shiki takes it.
+      return prepare.apply(this, input);
+    }
+    let theme = themes.get(key);
+    if (!theme) themes.set(key, (theme = prepare.apply(this, input)));
+    return theme;
+  };
+  release(nuxt, () => {
+    Theme.createFromRawTheme = prepare;
+  });
 }
 
 /**
@@ -83,10 +131,7 @@ interface Processor {
 
 /** The plugins Content and MDC read Markdown with if a site names none. */
 async function builtIn() {
-  const layer = createRequire(import.meta.url);
-  const content = createRequire(layer.resolve('@nuxt/content'));
-  const mdc = createRequire(content.resolve('@nuxtjs/mdc'));
-  const load = (path: string) => import(pathToFileURL(path).href);
+  const { content, mdc, load } = contentModules();
   const [{ createParseProcessor }, { default: emoji }, { default: toHtml }] =
     await Promise.all([
       load(join(dirname(content.resolve('@nuxtjs/mdc')), 'runtime/index.js')),

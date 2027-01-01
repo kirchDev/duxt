@@ -44,6 +44,8 @@ interface Run {
   /** Texts that remark read, and lines that a grammar scanned. */
   texts: number;
   lines: number;
+  /** Themes whose rules were sorted, one of them for the new highlighter. */
+  themes: number;
   /** The most configs for MDC that a page was given. */
   configs: number;
   /** Pages the hooks around the parse saw. */
@@ -57,6 +59,7 @@ interface Run {
     highlighter: string;
     callHook: boolean;
     grammars: boolean;
+    themes: string;
   };
 }
 
@@ -78,6 +81,11 @@ const places = [
     '/vscode-textmate/dist/index.js',
     'tokenizeLine(lineText, prevState, timeLimit = 0) {',
     'globalThis.run.lines++;'
+  ],
+  [
+    '/vscode-textmate/dist/index.js',
+    'static createFromRawTheme(source, colorMap) {',
+    'globalThis.run.themes++; globalThis.Theme = this;'
   ],
   // Content keeps one highlighter for every site of a process.
   [
@@ -123,7 +131,7 @@ for (const [site, mode, sameHighlighter] of JSON.parse(process.argv[2])) {
     globalThis.shiki = plugin = undefined;
   }
   const run = globalThis.run = {
-    mode, parses: 0, texts: 0, lines: 0, configs: 0, highlights: [], hooks: [], warnings: [], held: {},
+    mode, parses: 0, texts: 0, lines: 0, themes: 0, configs: 0, highlights: [], hooks: [], warnings: [], held: {},
     // Waits for somebody who calls it, and only the first time.
     hold: (name) => name in run.held || new Promise((resolve) => { run.held[name] = resolve; }),
     async highlight(code) {
@@ -163,7 +171,8 @@ for (const [site, mode, sameHighlighter] of JSON.parse(process.argv[2])) {
     transformers: nuxt.options.content.build.transformers,
     highlighter: String(highlight.options.highlighter),
     callHook: nuxt.callHook === callHook,
-    grammars: !!shiki?.getLoadedLanguages().some(covered)
+    grammars: !!shiki?.getLoadedLanguages().some(covered),
+    themes: String(globalThis.Theme.createFromRawTheme)
   };
   Object.assign(highlight, copyOf(plugin));
   if (!failed) await nuxt.close();
@@ -516,16 +525,24 @@ stop(${ms});
     expect([once!.texts, once!.lines]).toEqual([1, 3]);
   });
 
-  it.each<[string, Update]>([
+  it.each<[string, Update, work: number[]]>([
     [
       'MDC that no longer lists its plugins',
-      ['/mdc/dist/runtime/index.js', 'createParseProcessor', ' as moved']
+      ['/mdc/dist/runtime/index.js', 'createParseProcessor', ' as moved'],
+      [3, 3, 3]
     ],
     [
       'unified that keeps its plugins elsewhere',
-      ['/unified/lib/index.js', 'this.attachers', 'Elsewhere']
+      ['/unified/lib/index.js', 'this.attachers', 'Elsewhere'],
+      [3, 3, 3]
+    ],
+    [
+      'Shiki that prepares its themes elsewhere',
+      ['/@shikijs/core/dist/textmate.mjs', 'export *', ' as moved'],
+      [1, 3, 19]
     ]
-  ])('reads every page after an update of %s', async (name, update) => {
+  ])('leaves the work to Content after an update of %s', async (...row) => {
+    const [name, update, work] = row;
     const site = write(name, {
       pages: { 'v1/same.md': same, 'v2/same.md': same, 'v3/same.md': same }
     });
@@ -539,8 +556,8 @@ stop(${ms});
 
     expect(once!.rows).toEqual(without.rows);
     expect(once!.warnings).toEqual(without.warnings);
-    expect([without.texts, without.lines]).toEqual([3, 9]);
-    expect([once!.texts, once!.lines]).toEqual([3, 3]);
+    expect([without.texts, without.lines, without.themes]).toEqual([3, 9, 19]);
+    expect([once!.texts, once!.lines, once!.themes]).toEqual(work);
   });
 });
 
@@ -619,10 +636,11 @@ describe('a site with something that may not depend on the text alone', () => {
   type Page = Record<'title' | 'description' | 'body', unknown>;
   interface Case extends Site {
     /**
-     * The texts that remark still reads, and the lines that a grammar still
-     * scans. Without the module that is every page, and three lines a copy.
+     * The texts that remark still reads, the lines that a grammar still scans,
+     * and the themes that are still prepared where a case is about them.
+     * Without the module that is every page, and three lines a copy.
      */
-    work: [texts: number, lines: number];
+    work: [texts: number, lines: number, themes?: number];
     /** Pages with the same text come out the same without the module. */
     alike?: boolean;
   }
@@ -631,7 +649,7 @@ describe('a site with something that may not depend on the text alone', () => {
       pages: copies(
         () => `${same}\n\\u0061 [[Other|Link]], café and 日本語 :tada:\n`
       ),
-      work: [1, 3],
+      work: [1, 3, 3],
       alike: true
     },
     'the same line in two languages': {
@@ -993,7 +1011,7 @@ describe('a site with something that may not depend on the text alone', () => {
           `if (late) highlight.options.theme.default = (await import('shiki/themes/nord.mjs')).default;`
         )
       },
-      work: [1, 8]
+      work: [1, 8, 4]
     },
     'a Shiki transformer': {
       pages,
@@ -1118,7 +1136,45 @@ describe('a site with something that may not depend on the text alone', () => {
       files: hook(`if (late)
         for (const { scope, settings } of highlight.options.theme.default.tokenColors)
           if (scope?.includes('comment')) settings.foreground = '#123456';`),
-      work: [1, 6]
+      work: [1, 6, 4]
+    },
+    'a theme of the same name with a colour of its own': {
+      pages,
+      files: hook(`const { theme } = highlight.options;
+      const { default: { tokenColors, ...other } } = theme;
+      if (late) theme.default = { ...other, tokenColors: tokenColors.map((rule) => ({
+        ...rule, settings: { ...rule.settings, foreground: '#123456' }
+      })) };`),
+      work: [1, 6, 4]
+    },
+    'a theme that holds itself': {
+      pages,
+      files: hook(`const { default: own } = highlight.options.theme;
+      if (late) {
+        own.self = own;
+        for (const { scope, settings } of own.tokenColors)
+          if (scope?.includes('comment')) settings.foreground = '#123456';
+      }`),
+      // Prepared anew for each of its six blocks, and the dark one is not.
+      work: [1, 6, 9]
+    },
+    'a theme with three colours': {
+      pages,
+      highlight: `theme: { default: 'github-light', dark: 'github-dark', sepia: 'monokai' }`,
+      work: [1, 3, 4],
+      alike: true
+    },
+    'a theme of its own': {
+      pages,
+      // No colour for all the text, and names of colours in place of numbers.
+      highlight: `theme: { dark: 'github-dark', default: {
+        name: 'own',
+        type: 'light',
+        colors: { 'editor.foreground': 'tomato', 'editor.background': 'white' },
+        tokenColors: [{ scope: 'comment', settings: { foreground: 'green' } }]
+      } }`,
+      work: [1, 3, 3],
+      alike: true
     },
     'a theme a hook changes behind a wrapped highlighter': {
       pages,
@@ -1152,7 +1208,7 @@ describe('a site with something that may not depend on the text alone', () => {
         comment.settings.foreground = file.id.startsWith('v4') ? '#123456' : colour;`,
         'let original, colour;'
       ),
-      work: [1, 6]
+      work: [1, 6, 4]
     },
     'a theme that another page changes once others are past their hooks': {
       pages: {
@@ -1296,6 +1352,7 @@ describe('a site with something that may not depend on the text alone', () => {
     expect(once.left).toEqual(without.left);
     expect(once.parses).toBe(without.parses);
     expect(once.highlights.toSorted()).toEqual(without.highlights.toSorted());
-    expect([once.texts, once.lines]).toEqual(work);
+    const { texts, lines, themes } = once;
+    expect([texts, lines, themes].slice(0, work.length)).toEqual(work);
   });
 });
