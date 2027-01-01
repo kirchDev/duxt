@@ -1,7 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DuxtSource } from '../build/sources/sources-resolve';
 import {
   duxtRemoteCacheEntries,
+  duxtSourcesCache,
   duxtSourcesCacheKey,
   duxtSourcesCachePaths,
   runDuxtSourcesCacheCli
@@ -152,7 +163,7 @@ describe('what may be cached at all', () => {
 
     expect(result.cacheable).toBe(true);
     expect(result.reason).toBeUndefined();
-    expect(result.key).toMatch(/^duxt-content-v1-[0-9a-f]{64}$/);
+    expect(result.key).toMatch(/^duxt-content-v3-[0-9a-f]{64}$/);
   });
 
   it('declines an SSH remote, which is an authenticated one', () => {
@@ -230,26 +241,168 @@ describe('what may be cached at all', () => {
 });
 
 describe('what the cache is allowed to hold', () => {
-  it('keeps the parse cache out of it', () => {
-    // `contents.sqlite` sits in the same directory as the downloads and is the
-    // OUTPUT of the parse, not an input to it. Carrying one between runs hides
-    // content changes rather than merely re-downloading them, which is why the
-    // download cache is the one worth having and this one is not.
-    const { paths } = duxtSourcesCachePaths('www/.data/content');
+  it('names one folder per download, and never the directory they are in', () => {
+    // `source-checkout.test.ts` holds these names against Content's own.
+    const { paths } = duxtSourcesCacheKey([
+      {
+        repo: 'kirchDev/duxt',
+        path: 'docs',
+        refs: [{ tag: 'v0.5.0' }, { branch: 'main' }],
+        locales: ['en-GB', 'de']
+      },
+      { repo: 'https://gitlab.com/acme/handbook.git', path: 'docs' }
+    ]);
 
-    expect(paths[0]).toBe('www/.data/content');
-    expect(paths).toContain('!www/.data/content/contents.sqlite');
-    expect(paths.some((glob) => glob.includes('contents.sqlite-'))).toBe(true);
-    expect(paths).toContain('!www/.data/content/contents.sqlite.prerender*');
+    expect(paths).toEqual([
+      '.data/content/github.com-kirchDev-duxt-main',
+      '.data/content/github.com-kirchDev-duxt-tag-v0.5.0',
+      '.data/content/gitlab.com-acme-handbook-main'
+    ]);
+  });
+
+  it('names nothing for a list it was not given, or with one in doubt', () => {
+    expect(duxtSourcesCachePaths('www/.data/content').paths).toEqual([]);
+    expect(
+      duxtSourcesCacheKey([
+        { repo: 'acme/docs', path: 'docs' },
+        { repo: 'https://gitlab.com/acme/team/docs', path: 'docs' }
+      ]).paths
+    ).toEqual([]);
+  });
+});
+
+describe('duxtSourcesCache', () => {
+  const sources: DuxtSource[] = [
+    { repo: 'acme/docs', path: 'docs', refs: [{ tag: 'v1' }, { tag: 'v2' }] },
+    { repo: 'https://gitlab.com/acme/handbook', path: 'docs' }
+  ];
+  const git = 'application/x-git-upload-pack-advertisement';
+  const refs = (type = git, status = 200) =>
+    new Response('refs', { status, headers: { 'content-type': type } });
+  const asked = (answer: (url: string) => Promise<Response>) => {
+    const fetch = vi.fn((url: string, _options?: RequestInit) => answer(url));
+    vi.stubGlobal('fetch', fetch);
+    return fetch;
+  };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('asks each repository once, without a sign-in, and says that it did', async () => {
+    const fetch = asked(async () => refs());
+
+    expect(await duxtSourcesCache({}, { sources })).toEqual({
+      ...duxtSourcesCacheKey(sources),
+      verified: true
+    });
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      'https://github.com/acme/docs/info/refs?service=git-upload-pack',
+      'https://gitlab.com/acme/handbook/info/refs?service=git-upload-pack'
+    ]);
+    for (const [, options] of fetch.mock.calls) {
+      expect(Object.keys(options!)).toEqual(['signal']);
+    }
+  });
+
+  it.each([
+    ['asks for a sign-in', async () => refs(git, 401)],
+    ['answers with a page', async () => refs('text/html')],
+    ['does not answer', () => Promise.reject(new TypeError('fetch failed'))]
+  ])('keeps nothing when one repository %s', async (_, answer) => {
+    asked(async (url) => (url.includes('gitlab') ? answer() : refs()));
+    const result = await duxtSourcesCache({}, { sources });
+
+    expect(result).toMatchObject({ cacheable: false, key: '', paths: [] });
+    expect(result.verified).toBeUndefined();
+    expect(result.reason).toBe(
+      'remote source https://gitlab.com/acme/handbook could not be read without signing in'
+    );
+  });
+
+  describe('in doubt about a folder of public sources', () => {
+    let root: string;
+    beforeEach(() => {
+      root = mkdtempSync(join(tmpdir(), 'duxt-sources-cache-'));
+      asked(async () => refs());
+    });
+    afterEach(() => rmSync(root, { recursive: true }));
+    const nothing = {
+      cacheable: false,
+      verified: true,
+      key: '',
+      paths: []
+    };
+
+    // Content names these in ways of its own, or like another repository's.
+    it.each([
+      'https://gitlab.com/acme/team/docs',
+      'https://git.example.com/acme/docs',
+      'https://example.com:8443/acme/docs',
+      'https://example.com/acme/docs?ref=main',
+      'http://example.com/acme/docs'
+    ])('keeps nothing for an address like %s', async (repo) => {
+      const list = [...sources, { repo, path: 'docs', slug: 'doubt' }];
+      const result = await duxtSourcesCache({}, { sources: list });
+
+      expect(result).toMatchObject(nothing);
+      expect(result.reason).toContain(`${repo} is not written as`);
+    });
+
+    it.each([
+      'content.config.ts',
+      'content.config/index.mjs',
+      '.config/content.ts',
+      '.config/content.config.json',
+      '.contentrc'
+    ])('keeps nothing for a site with its own %s', async (name) => {
+      const layer = join(root, 'layer');
+      const file = join(layer, name);
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, '');
+
+      for (const options of [
+        { rootDir: layer },
+        { rootDir: root, directories: [root, join(root, 'app'), layer] }
+      ]) {
+        const result = await duxtSourcesCache(options, { sources });
+        expect(result).toMatchObject(nothing);
+        expect(result.reason).toMatch(
+          /content.* declares collections of its own/
+        );
+      }
+    });
+
+    it("does not take Duxt's own collections for the site's", async () => {
+      const installed = join(root, 'installed');
+      symlinkSync(fileURLToPath(new URL('..', import.meta.url)), installed);
+
+      expect(
+        await duxtSourcesCache(
+          { rootDir: root, directories: [root, installed] },
+          { sources }
+        )
+      ).toMatchObject({ cacheable: true, verified: true });
+    });
+  });
+
+  it('asks nobody about a list that is declined already', async () => {
+    const fetch = asked(async () => refs());
+    const [, handbook] = sources;
+    const list = [handbook!, { repo: 'git@github.com:o/r.git', path: 'docs' }];
+
+    expect((await duxtSourcesCache({}, { sources: list })).cacheable).toBe(
+      false
+    );
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
 
 describe('runDuxtSourcesCacheCli', () => {
+  const listed = duxtSourcesCacheKey([
+    { repo: 'o/r', path: 'docs', refs: [{ branch: 'main' }, { tag: 'v1' }] }
+  ]);
   const cacheable = {
-    ...duxtSourcesCacheKey([
-      { repo: 'o/r', path: 'docs', refs: [{ branch: 'main' }] }
-    ]),
-    ...duxtSourcesCachePaths('www/.data/content')
+    ...listed,
+    verified: true,
+    ...duxtSourcesCachePaths('www/.data/content', listed.entries)
   };
 
   it('writes the step outputs a workflow reads', () => {
@@ -260,6 +413,7 @@ describe('runDuxtSourcesCacheCli', () => {
 
     expect(exitCode).toBe(0);
     expect(output).toContain('cacheable=true');
+    expect(output).toContain('verified=true');
     expect(output).toContain('path=www/.data/content');
     expect(output).toContain(`key=${cacheable.key}`);
   });
@@ -272,6 +426,7 @@ describe('runDuxtSourcesCacheCli', () => {
     const delimiter = lines[start]!.slice('paths<<'.length);
 
     expect(start).toBeGreaterThanOrEqual(0);
+    expect(cacheable.paths).toHaveLength(2);
     expect(lines.slice(start + 1, lines.indexOf(delimiter, start + 1))).toEqual(
       cacheable.paths
     );
@@ -290,6 +445,7 @@ describe('runDuxtSourcesCacheCli', () => {
 
     expect(exitCode).toBe(0);
     expect(output).toContain('cacheable=false');
+    expect(output).toContain('verified=false');
     expect(output).toContain('key=');
     expect(output).toMatch(/reason=.*remote source/i);
   });
@@ -320,5 +476,8 @@ describe('runDuxtSourcesCacheCli', () => {
     expect(output).toContain('https://github.com/o/r');
     expect(output).toContain('branch:main');
     expect(output).toContain(cacheable.key);
+    for (const path of cacheable.paths) {
+      expect(output).toContain(`path   ${path}\n`);
+    }
   });
 });

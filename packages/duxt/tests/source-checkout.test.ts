@@ -10,7 +10,8 @@ import {
   symlinkSync,
   writeFileSync
 } from 'node:fs';
-import { createServer, type Server } from 'node:http';
+import { createServer, request, type Server } from 'node:http';
+import https from 'node:https';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,6 +22,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { beginSourceSnapshot } from '../build/prerender/source-snapshot';
 import { prepareTogether } from '../build/sources/source-checkout';
 import { duxtSources } from '../build/sources/sources';
+import { duxtSourcesCache } from '../build/sources/sources-cache';
 
 /**
  * Against a real remote and Content's own download, because the defect is in
@@ -231,6 +233,80 @@ it('keeps an unchanged branch and an annotated tag without downloading again', a
     await build(ref);
     expect(existsSync(marker), JSON.stringify(ref)).toBe(true);
   }
+});
+
+describe('the folders a CI run may keep', () => {
+  // Content names a folder after the address, so it has to read a real one.
+  const repo = 'https://example.com/owner/project';
+  const site = () => join(root, 'site');
+  const downloads = () => join(site(), '.data/content');
+  const refs = [
+    { branch: 'main' },
+    { branch: 'docs/next' },
+    { tag: 'v1.0.0' },
+    { tag: 'project@v2.0.0' }
+  ];
+
+  beforeEach(() => {
+    const { port } = server.address() as AddressInfo;
+    const here = { protocol: 'http:', hostname: '127.0.0.1', port };
+    vi.spyOn(https, 'request').mockImplementation(((
+      options: https.RequestOptions,
+      done: Parameters<typeof request>[1]
+    ) => request({ ...options, ...here, agent: undefined }, done)) as never);
+    const ask = fetch;
+    vi.stubGlobal('fetch', (address: string, options?: RequestInit) =>
+      ask(
+        address.replace('https://example.com', `http://127.0.0.1:${port}`),
+        options
+      )
+    );
+    git('branch', 'docs/next');
+    git('tag', 'v1.0.0');
+    git('tag', 'project@v2.0.0');
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ['every ref', { repo, path: 'docs', refs }],
+    ['no ref', { repo, path: 'docs' }],
+    ['a suffix', { repo: `${repo}.git`, path: 'docs', refs: [refs[2]!] }]
+  ])('are the ones Content fills for %s', async (_, source) => {
+    if (source.repo.endsWith('.git')) symlinkSync(remote, `${remote}.git`);
+    const collections = duxtSources([source]);
+    for (const { source: inputs } of Object.values(collections)) {
+      for (const input of inputs!) await input.prepare!({ rootDir: site() });
+    }
+    writeFileSync(join(downloads(), 'contents.sqlite'), '');
+    mkdirSync(join(downloads(), 'example.com-owner-other-main'));
+
+    const { verified, paths } = await duxtSourcesCache(
+      { rootDir: site() },
+      { sources: [source] }
+    );
+    expect(verified).toBe(true);
+    expect(paths).toEqual(
+      readdirSync(downloads())
+        .filter(
+          (name) => !name.startsWith('contents') && !name.includes('-other-')
+        )
+        .sort()
+        .map((name) => join(downloads(), name))
+    );
+  });
+
+  it('are none while the repository wants a sign-in', async () => {
+    closed = 'owner/project';
+    const { cacheable, paths } = await duxtSourcesCache(
+      { rootDir: site() },
+      { sources: [{ repo, path: 'docs', refs: [refs[2]!] }] }
+    );
+    expect(refused).toBe(1);
+    expect({ cacheable, paths }).toEqual({ cacheable: false, paths: [] });
+  });
 });
 
 describe('several checkouts of one site', () => {

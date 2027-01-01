@@ -277,3 +277,5 @@ function tokenize(
     return ok;
   }
 }
+
+remarkWikilinks.textOnly = true;

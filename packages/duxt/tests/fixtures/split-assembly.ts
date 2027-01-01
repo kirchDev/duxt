@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { parseHtmlExtractSitemapMeta } from '@nuxtjs/sitemap/utils';
 import {
   linkCheckerExcludeLinks,
   linkCheckerSkipInspections
@@ -48,6 +49,50 @@ export const extractPayload = new Function(
 )(htmlParser.parse, htmlParser.walkSync, htmlParser.ELEMENT_NODE) as (
   html: string
 ) => Promise<LinkPayload>;
+
+export type SitemapEntry = { loc: string; [name: string]: unknown };
+export type SitemapHook = (page: SitemapContext) => void;
+type SitemapContext = {
+  route: string;
+  fileName?: string;
+  contents?: string;
+  duxtAnalysis?: Record<string, unknown>;
+  _sitemap?: SitemapEntry;
+};
+
+const sitemapEntry = join(
+  dirname(require.resolve('@nuxtjs/sitemap/utils')),
+  'module.mjs'
+);
+const { defu } = (await import(
+  pathToFileURL(createRequire(sitemapEntry).resolve('defu')).href
+)) as { defu: (...values: object[]) => object };
+
+/** The installed sitemap module's own hook, patch included. */
+let sitemapParses = 0;
+const sitemapSource = readFileSync(sitemapEntry, 'utf8');
+const sitemapHook = sitemapSource.slice(
+  sitemapSource.indexOf(
+    'async (route) =>',
+    sitemapSource.indexOf('nitro.hooks.hook("prerender:generate"')
+  )
+);
+export const readSitemapEntry = new Function(
+  'parseHtmlExtractSitemapMeta',
+  'defu',
+  'withSiteUrl',
+  'options',
+  `${/^const NuxtRedirectHtmlRegex = .*$/m.exec(sitemapSource)![0]}
+  return ${sitemapHook.slice(0, sitemapHook.indexOf(');\n\t\tnitro.hooks.hook('))};`
+)(
+  (...input: Parameters<typeof parseHtmlExtractSitemapMeta>) => {
+    sitemapParses += 1;
+    return parseHtmlExtractSitemapMeta(...input);
+  },
+  defu,
+  (path: string) => `https://docs.example${path}`,
+  { discoverImages: true, discoverVideos: true, sitemaps: {} }
+) as (page: SitemapContext) => Promise<void>;
 
 type LinkReport = {
   link: string;
@@ -251,15 +296,17 @@ export function renderWithCache(
 export type Checked = { payload: LinkPayload; reused: boolean };
 
 /**
- * Runs the assembly's own hook over a shard set, with the link checker's
- * `prerender:generate` hook behind it as the patch to the checker reads.
+ * Runs the assembly's own hook over a shard set, with the link checker's and
+ * the sitemap's `prerender:generate` hooks behind it as their patches read. A
+ * site may have hooks of its own around the sitemap's.
  */
 export async function assemble(
   root: string,
   result: string,
   plan: PrerenderPlan,
   shards: string,
-  cache?: string
+  cache?: string,
+  site: Partial<Record<'before' | 'after', SitemapHook>> = {}
 ) {
   type Handler = (...args: never[]) => unknown;
   const nuxtHooks = new Map<string, Handler>();
@@ -319,6 +366,19 @@ export async function assemble(
     if (known) known.links = payload;
   }) as Handler);
 
+  const sitemap = new Map<string, { entry: SitemapEntry; reused: boolean }>();
+  nitro.hooks.hook('prerender:generate', (async (context: SitemapContext) => {
+    site.before?.(context);
+    const parses = sitemapParses;
+    await readSitemapEntry(context);
+    if (context._sitemap)
+      sitemap.set(context.route, {
+        entry: context._sitemap,
+        reused: parses === sitemapParses
+      });
+    site.after?.(context);
+  }) as Handler);
+
   let compiled: (() => Promise<void>) | undefined;
   for (const init of nitroHooks.get('prerender:init') ?? [])
     (init as (renderer: unknown) => void)({
@@ -332,6 +392,7 @@ export async function assemble(
   await compiled!();
   return {
     checked,
+    sitemap,
     written: nitro._prerenderedRoutes.map((r) => r.route),
     root
   };

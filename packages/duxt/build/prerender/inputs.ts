@@ -12,7 +12,7 @@ import {
 import { join, relative, resolve } from 'node:path';
 import type { Nuxt } from '@nuxt/schema';
 import type { ContentManifest } from '../content/content-statements';
-import { readRegularFile } from './files';
+import { readRegularFile, readShared } from './files';
 
 const excluded = new Set([
   'node_modules',
@@ -76,6 +76,8 @@ export type ResolvedManifest = ContentManifest & {
 };
 
 export interface PageInputs {
+  /** The rows of Content's dump that every page depends on, or all of them. */
+  dump?: ContentManifest['dump'];
   content: unknown;
   byPath: ReadonlyMap<string, readonly string[]>;
   ignoreWorkspaceFile?: (path: string) => boolean;
@@ -104,6 +106,7 @@ export function splitBuildId(
   preset: string | undefined,
   ignored: readonly string[],
   shared?: {
+    dump?: ContentManifest['dump'];
     content: unknown;
     ignoreWorkspaceFile: (path: string) => boolean;
     remoteIdentity: (collection: string, cwd: string) => string | undefined;
@@ -133,7 +136,7 @@ export function splitBuildId(
       const path = join(dir, file);
       if (skip.some((entry) => path === entry || path.startsWith(`${entry}/`)))
         continue;
-      const data = readRegularFile(path);
+      const data = readRegularFile(path, readShared);
       if (data) add(`${label}/${file}`, data);
     }
   }
@@ -156,19 +159,32 @@ export function splitBuildId(
       continue;
     if (dir !== root) addFiles(`layer/${index}`, dir, files(dir));
   }
+  // The collections of a repository share its checkout: on duxt.app 172 of them
+  // have 34, and starting Git from a build of 3 GB takes 10 to 20 ms each time.
+  const heads = new Map<string, string>();
+  const head = (cwd: string) => {
+    if (!heads.has(cwd)) heads.set(cwd, git(cwd, 'rev-parse', 'HEAD'));
+    return heads.get(cwd);
+  };
   for (const collection of manifest.collections ?? []) {
     for (const [index, source] of (collection.source ?? []).entries()) {
       if (!source.repository) continue;
       const label = `${collection.name}/${index}`;
       const revision =
-        shared?.remoteIdentity(collection.name, source.cwd) ??
-        git(source.cwd, 'rev-parse', 'HEAD');
+        shared?.remoteIdentity(collection.name, source.cwd) ?? head(source.cwd);
       if (!revision)
         throw new Error(`Cannot identify the resolved revision of ${label}.`);
       add(label, revision);
     }
   }
-  add('content', JSON.stringify(shared?.content ?? manifest.dump));
+  // Row by row: as one JSON text the dump of a large site takes four times as
+  // long, most of it for escaping. Not as UTF-8 either, which makes the same
+  // character of every lone surrogate.
+  for (const [name, rows] of Object.entries(shared?.dump ?? manifest.dump)) {
+    add(`dump/${name}`, String(rows.length));
+    for (const row of rows) add('row', Buffer.from(row, 'utf16le'));
+  }
+  if (shared) add('content', JSON.stringify(shared.content));
   const runtime = {
     ...nuxt.options.runtimeConfig,
     app: { ...nuxt.options.runtimeConfig.app, buildId: undefined }
@@ -195,6 +211,7 @@ export function splitBuildId(
               key !== 'DUXT_DEPLOY_OG_WITNESS' &&
               key !== 'DUXT_PRERENDER_CONTENT_CACHE' &&
               key !== 'DUXT_PRERENDER_RENDER_HISTORY' &&
+              key !== 'DUXT_PRERENDER_WORKERS' &&
               !key.startsWith('DUXT_PRERENDER_PAGE_CACHE') &&
               (!shared || key !== 'DUXT_DEPLOY_SITEMAP_TIMESTAMP') &&
               key !== 'NUXT_TELEMETRY_DISABLED'

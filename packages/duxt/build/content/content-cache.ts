@@ -1,5 +1,11 @@
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, lstatSync, mkdirSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  rmSync
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Nuxt } from '@nuxt/schema';
@@ -47,12 +53,50 @@ function cacheFile(nuxt: Nuxt): string {
     : join(nuxt.options.rootDir, '.data/content/contents.sqlite');
 }
 
+const sharedPages = Symbol.for('duxt.sharedContentPages');
+type Sharing = Nuxt & { [sharedPages]?: Map<string, CachedPage[]> };
+
+/**
+ * Keep the pages for the readers that ask to share them.
+ *
+ * Every step of a split build runs the whole build up to its first page. On
+ * duxt.app that reads this cache nine times, about two seconds each with the
+ * garbage collection. Its 19,000 pages take 800 MB of heap, so each call lets
+ * go of what was read so far, and `false` ends the sharing.
+ */
+export function shareContentCache(nuxt: Nuxt, share = true) {
+  (nuxt as Sharing)[sharedPages] = share ? new Map() : undefined;
+}
+
+/**
+ * The pages of these collections, as objects of the caller's own.
+ *
+ * A caller that leaves them as they are can say `shared`. While
+ * `shareContentCache` is on, it gets the objects an earlier reader parsed.
+ */
 export function readContentCache(
   nuxt: Nuxt,
   collections: Iterable<string>,
-  includeNavigation = false
+  includeNavigation = false,
+  { shared = false } = {}
 ): CachedPage[] | undefined {
-  return readContentCacheAt(cacheFile(nuxt), collections, includeNavigation);
+  const file = cacheFile(nuxt);
+  const pages = shared ? (nuxt as Sharing)[sharedPages] : undefined;
+  if (!pages) return readContentCacheAt(file, collections, includeNavigation);
+
+  const names = new Set(collections);
+  const missing = [...names].filter((name) => !pages.has(name));
+  if (missing.length) {
+    const read = readContentCacheAt(file, missing, true, true);
+    if (!read) return undefined;
+    for (const name of missing) pages.set(name, []);
+    for (const page of read) pages.get(page.collection)!.push(page);
+  }
+  // In the order of the ids, as one read of all these collections has them.
+  return [...names]
+    .sort((a, b) => (`${a}/` < `${b}/` ? -1 : 1))
+    .flatMap((name) => pages.get(name)!)
+    .filter(({ path }) => includeNavigation || !isNavigationMeta(path));
 }
 
 /** Content's default location for that cache, for a reader with no Nuxt. */
@@ -89,11 +133,15 @@ export function contentCacheIdentity(file: string): string | undefined {
  * Split out for `report.ts`, which runs as a command beside the build rather
  * than inside it and has no `nuxt` to be handed. Everything below was already
  * a function of the path alone; only the path was not reachable.
+ *
+ * Most callers want nearly every row. A shared read asks for the collections it
+ * lacks, often a single one, and has the database leave out all other rows.
  */
 export function readContentCacheAt(
   file: string,
   collections: Iterable<string>,
-  includeNavigation = false
+  includeNavigation = false,
+  onlyTheirRows = false
 ): CachedPage[] | undefined {
   if (!existsSync(file)) return undefined;
 
@@ -158,9 +206,20 @@ export function readContentCacheAt(
   try {
     // Content stores a page when its parse ends, so every build leaves the rows
     // in another order. Where two pages claim one address, the first has it.
-    const rows = database
-      .prepare('SELECT id, value FROM _development_cache ORDER BY id')
-      .all() as { id: string; value: string }[];
+    const rows = (
+      onlyTheirRows
+        ? database
+            .prepare(
+              `SELECT id, value FROM _development_cache
+               WHERE substr(id, 1, instr(id || '/', '/') - 1)
+                 IN (SELECT value FROM json_each(?))
+               ORDER BY id`
+            )
+            .all(JSON.stringify([...names]))
+        : database
+            .prepare('SELECT id, value FROM _development_cache ORDER BY id')
+            .all()
+    ) as { id: string; value: string }[];
 
     for (const row of rows) {
       const collection = row.id.split('/')[0] ?? '';
@@ -285,9 +344,20 @@ export function enableWriteAheadLog(nuxt: Nuxt): 'wal' | 'skipped' {
   }
 }
 
+/**
+ * Parse on from a snapshot, in place of whatever database is there.
+ *
+ * The caller names the snapshot because it knows which parser wrote it. A
+ * database that arrived some other way, out of a CI cache of the downloads
+ * say, must not outrank it.
+ */
 export function restoreParseCache(from: string, to: string) {
-  if (existsSync(to) || !validParseCache(from)) return;
+  if (!validParseCache(from)) return;
   mkdirSync(dirname(to), { recursive: true });
+  // SQLite would replay what an interrupted build left beside the old database
+  // onto the new one: the rollback journal as well as the write-ahead log.
+  for (const sidecar of ['-journal', '-wal', '-shm'])
+    rmSync(to + sidecar, { force: true });
   copyFileSync(from, to);
 }
 

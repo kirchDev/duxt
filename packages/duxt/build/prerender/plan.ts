@@ -33,6 +33,8 @@ const planSchema = z.object({
   buildId: digest,
   inputsId: digest.optional(),
   clientAssets: digest,
+  // The Mermaid diagrams next to the plan, where the inventory drew them.
+  diagrams: digest.optional(),
   preset: z.string().min(1),
   parts: count,
   routes: z.array(

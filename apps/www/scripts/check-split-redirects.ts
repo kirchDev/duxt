@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import {
   cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync
@@ -12,6 +13,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 
 const repo = fileURLToPath(new URL('../../../', import.meta.url));
 const cli = join(repo, 'packages/duxt/bin/duxt.mjs');
@@ -65,6 +67,40 @@ async function prerender(
   }
 }
 
+/** Status and target the built Worker answers each path with, without a server. */
+async function askWorker(entry: string, paths: string[]) {
+  const { stdout } = await promisify(execFile)(process.execPath, [
+    '--input-type=module',
+    '--eval',
+    `
+      import { registerHooks } from 'node:module';
+      const workers = 'export const env = {}, exports = {}; export class DurableObject {} export class RpcTarget {}';
+      registerHooks({
+        resolve: (specifier, context, next) =>
+          specifier === 'cloudflare:workers'
+            ? { url: 'data:text/javascript,' + workers, shortCircuit: true }
+            : next(specifier, context)
+      });
+      const [entry, ...paths] = process.argv.slice(1);
+      const { default: worker } = await import(entry);
+      const answers = [];
+      for (const path of paths) {
+        const response = await worker.fetch(
+          new Request('https://example.test' + path),
+          {},
+          { waitUntil() {}, passThroughOnException() {} }
+        );
+        answers.push(response.status + ' ' + response.headers.get('location'));
+      }
+      console.log(JSON.stringify(answers));
+      process.exit();
+    `,
+    entry,
+    ...paths
+  ]);
+  return JSON.parse(stdout) as string[];
+}
+
 try {
   for (const cwd of [site, discoverySite]) {
     cpSync(join(repo, 'apps/fixtures/unreleased-pages'), cwd, {
@@ -111,7 +147,7 @@ try {
   assert.ok(!existsSync(rejected), 'An incomplete shard must leave no output');
 
   const publicDir = join(output, 'public');
-  for (const prefix of [
+  const prefixes = [
     '',
     '/en-US',
     '/de-DE',
@@ -119,7 +155,8 @@ try {
     '/fr-FR',
     '/pt-PT',
     '/pt-BR'
-  ]) {
+  ];
+  for (const prefix of prefixes) {
     const destination = join(publicDir, `${prefix}/main/coming-soon`);
     assert.match(
       readFileSync(join(destination, 'index.html'), 'utf8'),
@@ -138,8 +175,32 @@ try {
       `Unexpected asset at ${prefix}/coming-soon`
     );
   }
+  const server = join(output, 'server');
+  assert.deepEqual(
+    await askWorker(
+      join(server, 'index.mjs'),
+      prefixes.flatMap((prefix) => [
+        `${prefix}/coming-soon`,
+        `${prefix}/old-guide`
+      ])
+    ),
+    prefixes.flatMap((prefix) => [
+      `302 ${prefix}/main/coming-soon`,
+      `301 ${prefix}/guide`
+    ])
+  );
+  assert.ok(
+    readdirSync(server, { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.mjs'))
+      .some((file) =>
+        readFileSync(join(server, file), 'utf8')
+          .replaceAll('\\', '')
+          .includes('"/de-de/old-guide":"/de-DE/guide"')
+      ),
+    'A permanent redirect must be in the table of the Worker, not in the runtime config it copies for each request'
+  );
   console.log(
-    'Split Workers output includes the upcoming HTML and payload in every locale and leaves the redirect sources to the Worker.'
+    'Split Workers output includes the upcoming HTML and payload in every locale, and its Worker answers the redirects.'
   );
 } finally {
   rmSync(root, { force: true, recursive: true });

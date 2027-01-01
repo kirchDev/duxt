@@ -3,7 +3,7 @@ import { promisify } from 'node:util';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { collectWikiMetadata } from '../metadata';
 import { formatWikiMarkdown, renderWikiBody } from '../wikilinks';
 import remarkWikilinks from '../remark-wikilinks';
@@ -40,6 +40,30 @@ async function render(rawbody: string) {
   expect(page.rawbody).toBe(rawbody);
   return { page, body, rendered, text: JSON.stringify(rendered) };
 }
+
+it('reads a page by nothing but its text, as it vouches to the layer', () => {
+  expect(remarkWikilinks.textOnly).toBe(true);
+
+  const native = vi.fn<(text: string) => object>(() => ({ type: 'root' }));
+  const processor = { data: () => ({}), parser: native };
+  remarkWikilinks.call(processor);
+  const file = new Proxy(
+    {},
+    {
+      get(_, key) {
+        throw new Error(`reads ${String(key)}`);
+      }
+    }
+  );
+  const parser: (text: string, file: unknown) => unknown = processor.parser;
+  for (const text of ['Plain.', 'See [[Target]].']) parser(text, file);
+  // Once more for a page with links, to see what else holds them.
+  expect(native.mock.calls).toEqual([
+    ['Plain.'],
+    ['See [[Target]].'],
+    ['See [[Target]].']
+  ]);
+});
 
 it('keeps image alt twins and escaped occurrences literal', async () => {
   const { page, text } = await render(

@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import type { HighlighterCore, LanguageInput } from 'shiki';
 import { bundledLanguages, type BundledLanguage } from 'shiki/langs';
 import { restoreParseCache } from '../content/content-cache';
+import { prepareThemeOnce, readOnce, scanOnce } from './parse-once';
 
 const key = Symbol.for('duxt.prerender.setupShiki');
 const context = globalThis as typeof globalThis & {
@@ -13,6 +14,7 @@ const context = globalThis as typeof globalThis & {
 export function setupPrerenderHighlight(nuxt: Nuxt, cache?: string) {
   const content = nuxt.options.content;
   if (!content) return;
+  readOnce(nuxt);
   const highlight = content.build?.markdown?.highlight;
 
   if (highlight && highlight.langs?.length) {
@@ -22,15 +24,19 @@ export function setupPrerenderHighlight(nuxt: Nuxt, cache?: string) {
       return grammar ? [grammar] : [];
     });
     // Embedded grammars must already exist when concurrent Markdown parses start.
-    context[key] = (highlighter) =>
-      highlighter.loadLanguage(...new Set(languages));
+    const setup = async (highlighter: HighlighterCore) => {
+      await highlighter.loadLanguage(...new Set(languages));
+      scanOnce(nuxt, highlighter);
+      await prepareThemeOnce(nuxt);
+    };
+    context[key] = setup;
     nuxt.hook('mdc:configSources', (configs) => {
       configs.push(
         fileURLToPath(new URL('./highlight.config.ts', import.meta.url))
       );
     });
     nuxt.hook('close', () => {
-      delete context[key];
+      if (context[key] === setup) delete context[key];
     });
   } else if (!cache) return;
 

@@ -209,7 +209,8 @@ export default function duxtRedirects(_options: unknown, nuxt: Nuxt) {
     const cached = readContentCache(
       nuxt,
       sources.map((source) => source.collection),
-      true
+      true,
+      { shared: true }
     );
     const pages = cached?.filter((page) => !isNavigationMeta(page.path));
 

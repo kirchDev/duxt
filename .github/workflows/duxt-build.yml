@@ -27,6 +27,10 @@ on:
       max-parts:
         description: Maximum automatic shard count (1–256)
         type: string
+      render-workers:
+        description: Threads that render the pages of a shard
+        type: string
+        default: '1'
       posthog-key:
         description: Optional public PostHog project key exposed to the site build as DUXT_POSTHOG_KEY
         type: string
@@ -164,6 +168,7 @@ jobs:
         working-directory: ${{ inputs.site }}
         env:
           DUXT_REPOSITORY: ${{ github.repository }}
+          RENDER_WORKERS: ${{ inputs.render-workers }}
         run: |
           node --input-type=module <<'JS'
           import { existsSync, readFileSync } from 'node:fs';
@@ -177,15 +182,30 @@ jobs:
               !existsSync(new URL('./build/cli/prerender.ts', layer)))) {
             throw new Error('Install @kirchdev/duxt 0.26.0 or later with split prerender support before using the deploy workflow.');
           }
+          if (!['', '1'].includes(process.env.RENDER_WORKERS) &&
+              !existsSync(new URL('./build/prerender/registered-routes.mjs', layer))) {
+            throw new Error(`@kirchdev/duxt ${version} renders a shard on one thread only. Update it or remove render-workers.`);
+          }
           JS
 
       - name: Record the source commit
         id: source
         run: |
+          # What a parsed page depends on besides its text. Read on its own
+          # line: a command that fails inside `echo` goes unnoticed, and every
+          # commit would then share one key.
+          if [ "$DUXT_WWW" != true ]; then
+            inputs=$(git ls-tree HEAD -- packages patches pnpm-lock.yaml "$SITE")
+          # This repository holds the layer as well, and knows which of it runs
+          # before the pages are parsed. Without that list, every file counts.
+          elif ! inputs=$(node "$SITE/scripts/parse-key.ts") || [ -z "$inputs" ]; then
+            echo '::warning::parse-key.ts named no files. The key covers the whole repository instead.'
+            inputs=$(git rev-parse 'HEAD^{tree}')
+          fi
           {
             echo "committed-at=$(git log -1 --format=%cI)"
             echo "sha=$(git rev-parse HEAD)"
-            echo "parse-key=$(git ls-tree HEAD -- packages patches pnpm-lock.yaml "$SITE" | sha256sum | cut -d' ' -f1)"
+            echo "parse-key=$(sha256sum <<< "$inputs" | cut -d' ' -f1)"
           } >> "$GITHUB_OUTPUT"
 
       - &og-key
@@ -202,15 +222,25 @@ jobs:
 
       - name: Check whether site caches can cross runs
         id: public
-        if: github.event.repository.private == false && (steps.sources.outputs.cacheable == 'true' || startsWith(steps.sources.outputs.reason, 'no remote sources'))
+        if: github.event.repository.private == false && (steps.sources.outputs.cacheable == 'true' || steps.sources.outputs.verified == 'true' || startsWith(steps.sources.outputs.reason, 'no remote sources'))
         run: echo 'cacheable=true' >> "$GITHUB_OUTPUT"
 
+      # A layer before 0.33 names the whole directory, and calls it cacheable
+      # without asking whether the repositories are public. It does not say
+      # `verified`, so its downloads are not kept.
       - name: Cache downloaded sources
-        if: steps.public.outputs.cacheable == 'true' && steps.sources.outputs.cacheable == 'true'
+        id: downloads
+        if: steps.public.outputs.cacheable == 'true' && steps.sources.outputs.cacheable == 'true' && steps.sources.outputs.verified == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.sources.outputs.paths }}
           key: ${{ steps.sources.outputs.key }}
+
+      - name: Say why downloaded sources are not cached
+        if: steps.downloads.conclusion == 'skipped' && github.event.repository.private == false && !startsWith(steps.sources.outputs.reason, 'no remote sources')
+        env:
+          REASON: ${{ steps.sources.outputs.reason || 'update @kirchdev/duxt to 0.33.0 or later, which checks that they are public' }}
+        run: echo "::notice title=Downloaded sources are not cached::$REASON"
 
       # Each restore writes a separate file outside the checkout.
       - name: Restore parsed Content
@@ -220,8 +250,8 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/parsed-content.sqlite
-          key: duxt-parse-v2-${{ steps.source.outputs.parse-key }}-${{ steps.source.outputs.sha }}
-          restore-keys: duxt-parse-v2-${{ steps.source.outputs.parse-key }}-
+          key: duxt-parse-v3-${{ steps.source.outputs.parse-key }}-${{ steps.source.outputs.sha }}
+          restore-keys: duxt-parse-v3-${{ steps.source.outputs.parse-key }}-
 
       - name: Restore route render timings
         id: timings
@@ -441,6 +471,7 @@ jobs:
         working-directory: ${{ inputs.site }}
         env:
           PART: ${{ matrix.part }}
+          RENDER_WORKERS: ${{ inputs.render-workers }}
           DUXT_DEPLOY_OG_WITNESS: ${{ env.DUXT_WWW == 'true' && format('{0}/www-og-usage.jsonl', runner.temp) || '' }}
           DUXT_POSTHOG_KEY: ${{ inputs.posthog-key }}
           DUXT_PRERENDER_PAGE_CACHE: ${{ steps.pages.outputs.cache-hit == 'true' && format('{0}/duxt-pages', runner.temp) || '' }}
@@ -449,6 +480,12 @@ jobs:
           started=$(date +%s%3N)
           echo "started=$started" >> "$GITHUB_OUTPUT"
           parts=$(jq -er .parts "$RUNNER_TEMP/plan/plan.json")
+          # To a layer older than this input every DUXT_ variable, even an empty
+          # one, is part of the build: it refuses a shard that has one more than
+          # its inventory.
+          if [ "${RENDER_WORKERS:-1}" != 1 ]; then
+            export DUXT_PRERENDER_WORKERS="$RENDER_WORKERS"
+          fi
           pnpm exec duxt prerender render --plan "$RUNNER_TEMP/plan" \
             --shard "$PART/$parts" --output "$RUNNER_TEMP/part" | tee "$RUNNER_TEMP/render.log"
           echo "finished=$(date +%s%3N)" >> "$GITHUB_OUTPUT"

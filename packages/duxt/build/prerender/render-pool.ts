@@ -1,7 +1,7 @@
 import { SHARE_ENV, Worker } from 'node:worker_threads';
 
 /** What Nitro imports from a finished prerenderer. */
-export interface Prerenderer {
+interface Prerenderer {
   localFetch: (url: string, init?: RequestInit) => Promise<Response>;
   closePrerenderer: () => Promise<void>;
 }
@@ -9,6 +9,7 @@ export interface Prerenderer {
 interface Request {
   method?: string;
   headers: [string, string][];
+  body?: ArrayBuffer | null;
 }
 
 interface Answer {
@@ -32,21 +33,26 @@ type Message =
 class Renderer {
   readonly #worker: Worker;
   readonly #pending = new Map<number, Pending>();
+  readonly #exit: Promise<void>;
   #next = 0;
-  #ended?: Error;
+  #ending = false;
+  #cause?: Error;
+  #death?: Error;
 
   constructor(entry: string, onDeath: () => void) {
     this.#worker = new Worker(new URL('./render-worker.mjs', import.meta.url), {
       workerData: { entry },
       env: SHARE_ENV
     });
-    let cause: Error | undefined;
+    this.#exit = new Promise((resolve) => {
+      this.#worker.once('exit', () => resolve());
+    });
     this.#worker.on('message', (message: Message) => {
       if (message.level) return console[message.level](message.text);
       const { id, error, ...answer } = message;
       // Why the thread ends itself now.
       if (id === undefined) {
-        cause = new Error(error);
+        this.#cause = new Error(error);
         return;
       }
       const { resolve, reject } = this.#pending.get(id)!;
@@ -59,10 +65,11 @@ class Renderer {
     this.#worker.unref();
 
     this.#worker.on('error', (error) => {
-      cause = error as Error;
+      this.#cause = error as Error;
     });
     this.#worker.on('exit', (code) => {
-      if (this.#ended) {
+      const cause = this.#cause;
+      if (this.#ending) {
         // Too late for the build to fail, not for the command. A plugin may
         // also have set the code itself.
         if (cause) console.error(cause);
@@ -71,11 +78,11 @@ class Renderer {
       }
       const pending = [...this.#pending.values()];
       const routes = pending.flatMap(({ url }) => url ?? []).join(', ');
-      this.#ended = new Error(
+      this.#death = new Error(
         `duxt: a prerender thread died (${cause?.message ?? `exit code ${code}`})${routes && ` while it rendered ${routes}`}.`,
         { cause }
       );
-      for (const { reject } of pending) reject(this.#ended);
+      for (const { reject } of pending) reject(this.#death);
       onDeath();
     });
   }
@@ -87,7 +94,7 @@ class Renderer {
   /** Without a URL it runs the close hooks, as Nitro does after the last route. */
   ask(url?: string, init?: Request): Promise<Answer> {
     return new Promise((resolve, reject) => {
-      if (this.#ended) return reject(this.#ended);
+      if (this.#death) return reject(this.#death);
       const id = this.#next++;
       this.#worker.postMessage({ id, url, init });
       this.#worker.ref();
@@ -95,14 +102,39 @@ class Renderer {
     });
   }
 
-  /** The process waits for what the thread still writes, as it does without. */
+  /**
+   * The process waits for what the thread still writes, as it does without.
+   *
+   * @returns Why the thread died, if it did.
+   */
   end() {
-    if (this.#ended) throw this.#ended;
-    this.#ended = new Error('duxt: this prerender thread has ended.');
+    if (this.#death) return this.#death;
+    this.#ending = true;
     this.#worker.ref();
     this.#worker.postMessage({});
   }
+
+  /**
+   * Resolves when the thread is gone, once it was told to end. What a plugin
+   * left on it may never come to an end, so the thread is stopped after a minute.
+   */
+  async gone() {
+    const limit = setTimeout(() => {
+      this.#cause = new Error(
+        'duxt: a prerender thread was still at work a minute after its build and was stopped. In its `close` hook, a Nitro plugin has to end its timers and return the promise of what it still does.'
+      );
+      void this.#worker.terminate();
+    }, 60_000);
+    await this.#exit;
+    clearTimeout(limit);
+  }
 }
+
+/** What h3 would read from a body. No thread can read the stream of another. */
+const bytes = (body: BodyInit) =>
+  new Response(
+    body.constructor === Object ? JSON.stringify(body) : body
+  ).arrayBuffer();
 
 /**
  * Nitro's prerenderer on several threads.
@@ -114,43 +146,59 @@ class Renderer {
  * thread: what is written, and which route fails the build, is decided where
  * it always was.
  *
+ * The main thread never imports the bundle. Node keeps a module for as long as
+ * its thread lives, so a second build in the same folder would get the pages of
+ * the first.
+ *
  * A thread that died fails the build in `closePrerenderer`. Nitro would only
  * log the routes it took along.
  *
  * @param entry The URL of the bundle Nitro built.
- * @param load Imports that bundle on this thread.
  * @param onDeath Called when a thread died.
  */
 export function createRenderPool(
   entry: string,
   size: number,
-  load: () => Promise<Prerenderer>,
   onDeath: () => void
-): Prerenderer & { end: () => void } {
+): Prerenderer & { end: () => void; close: () => Promise<void> } {
   let renderers: Renderer[] | undefined;
-  let ended = false;
   const homes = new Map<string, Renderer>();
+  /** Until they are gone, so also those that were told to end. */
+  const running = new Set<Renderer>();
+
+  function start() {
+    const renderer = new Renderer(entry, onDeath);
+    running.add(renderer);
+    return renderer;
+  }
+
+  /** Ends every thread and returns why one died, if one did. */
+  function release() {
+    const deaths = renderers?.map((renderer) => renderer.end());
+    // Node never forgets a module, and the one Nitro imported holds this pool.
+    renderers = undefined;
+    homes.clear();
+    onDeath = () => {};
+    return deaths?.find(Boolean);
+  }
 
   return {
     async localFetch(url, init) {
-      // A body may be a stream, which stays on the thread that made it.
-      if (ended || init?.body) return (await load()).localFetch(url, init);
+      const body = init?.body ? await bytes(init.body) : undefined;
 
-      renderers ??= Array.from(
-        { length: size },
-        () => new Renderer(entry, onDeath)
-      );
+      renderers ??= Array.from({ length: size }, start);
       // Who rendered a page still has at hand what `nuxt-link-checker` asks
       // about it after the prerender.
       const renderer =
         homes.get(url) ??
         renderers.toSorted((one, other) => one.open - other.open)[0]!;
       homes.set(url, renderer);
-      const { body, ...answer } = await renderer.ask(url, {
+      const { body: content, ...answer } = await renderer.ask(url, {
         method: init?.method,
-        headers: [...new Headers(init?.headers)]
+        headers: [...new Headers(init?.headers)],
+        body
       });
-      const response = new Response(body, answer);
+      const response = new Response(content, answer);
 
       // A social card's URL names its options by a hash that only the renderer
       // of its page holds, so the card has to come from there.
@@ -162,18 +210,32 @@ export function createRenderPool(
     },
     async closePrerenderer() {
       // Without a page to render, the plugins still start and end once.
-      if (!renderers) return (await load()).closePrerenderer();
-
+      renderers ??= [start()];
       const closed = await Promise.allSettled(
         renderers.map((renderer) => renderer.ask())
       );
       for (const result of closed)
-        if (result.status === 'rejected') throw result.reason;
+        if (result.status === 'rejected') {
+          // Nitro stops here, and nobody else ends the others.
+          release();
+          throw result.reason;
+        }
     },
-    /** Nobody asks the threads any more. */
+    /** The last one has asked. Whoever still does starts new threads. */
     end() {
-      ended = true;
-      for (const renderer of renderers ?? []) renderer.end();
+      const death = release();
+      if (death) throw death;
+    },
+    /** Ends them, and waits until nothing of theirs is written any more. */
+    async close() {
+      const death = release();
+      await Promise.all(
+        Array.from(running, async (renderer) => {
+          await renderer.gone();
+          running.delete(renderer);
+        })
+      );
+      if (death) throw death;
     }
   };
 }

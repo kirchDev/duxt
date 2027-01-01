@@ -231,3 +231,5 @@ export default function duxtRemarkMath(this: { data(): MarkdownData }) {
   (data.micromarkExtensions ??= []).push(syntax);
   (data.fromMarkdownExtensions ??= []).push(fromMarkdown);
 }
+
+duxtRemarkMath.textOnly = true;

@@ -768,6 +768,19 @@ export async function verifyWorkerRequest(
         throw new Error(
           'The docs Worker did not preserve the legacy echo request when redirecting.'
         );
+
+      // `redirectFrom` of the deployment page. Tens of thousands of these old
+      // addresses leave the runtime config of a Worker for a table of its own.
+      for (const locale of ['', '/de-DE']) {
+        const from = `${locale}/guides/deploy-a-site?probe=${probe}`;
+        const to = `${locale}/operations/deployment?probe=${probe}`;
+        const moved = await server.fetch(from, { redirect: 'manual' });
+        const location = moved.headers.get('location');
+        if (moved.status !== 301 || location !== to)
+          throw new Error(
+            `The docs Worker answered ${from} with HTTP ${moved.status} to ${location}, not with a 301 to ${to}.`
+          );
+      }
       return;
     }
 

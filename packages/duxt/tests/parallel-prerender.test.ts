@@ -1,4 +1,5 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import {
   existsSync,
   mkdirSync,
@@ -11,14 +12,20 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { threadId, Worker } from 'node:worker_threads';
 import type { Nuxt } from '@nuxt/schema';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setupSplitPrerender } from '../build/prerender/build';
 import {
-  createRenderPool,
-  type Prerenderer
-} from '../build/prerender/render-pool';
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest';
+import { createRenderPool } from '../build/prerender/render-pool';
 import duxtParallelPrerender from '../modules/parallel-prerender';
 import { importNitropack } from '../modules/redirects';
 
@@ -52,6 +59,7 @@ import { threadId } from 'node:worker_threads';
 
 const note = (name) =>
   appendFileSync(new URL('./' + name, import.meta.url), threadId + '\\n');
+process.on('exit', () => note('ended'));
 const gate = Promise.withResolvers();
 // A minute passes in less than a second.
 const { setTimeout: wait } = globalThis;
@@ -73,8 +81,20 @@ const routes = {
   '/later': () => new Promise((resolve) => setTimeout(resolve, 200))
     .then(() => new Response('done')),
   '/never': hurry,
+  '/held': () => {
+    setInterval(() => {}, 1000);
+    return new Response();
+  },
+  '/lingers': () => {
+    setTimeout(() => note('lingered'), 300);
+    return new Response();
+  },
   '/never-closed': () => {
     closing = hurry;
+    return new Response();
+  },
+  '/fails-to-close': () => {
+    closing = () => { throw new Error('close failed'); };
     return new Response();
   },
   '/unheld': () => {
@@ -86,8 +106,13 @@ const routes = {
   '/moved': () => new Response(null, { status: 308, headers: { location: '/page' } }),
   '/empty': () => new Response(null, { status: 204 }),
   '/missing': () => new Response('gone', { status: 404, statusText: 'Not Found' }),
-  '/asked': ({ method = 'GET', headers }) => new Response(
-    [threadId, method, new Headers(headers).get('accept')].join(' ')
+  '/asked': async ({ method = 'GET', headers, body }) => new Response(
+    [
+      threadId,
+      method,
+      new Headers(headers).get('accept'),
+      await new Response(body).text()
+    ].join(' ')
   ),
   '/broken': () => {
     throw new Error('render failed', { cause: { request() {} } });
@@ -96,6 +121,14 @@ const routes = {
   '/stray': () => {
     setTimeout(() => { throw new Error('thrown beside a request'); });
     return gate.promise;
+  },
+  '/busy': () => {
+    console.log('begun');
+    for (;;);
+  },
+  // In small pieces: at a large one, V8 on Node 24 may end the whole process.
+  '/heap': () => {
+    for (let kept; ; ) kept = [kept];
   },
   '/verdict': () => {
     process.exitCode = 3;
@@ -124,19 +157,19 @@ export const closePrerenderer = async () => {
   let pool: ReturnType<typeof createRenderPool>;
   let died: ReturnType<typeof vi.fn<() => void>>;
 
-  /** `load` is what the file does that Nitro imports: a native import. */
   function start(size: number) {
     died = vi.fn();
-    pool = createRenderPool(
-      entry,
-      size,
-      () => import(/* @vite-ignore */ entry) as Promise<Prerenderer>,
-      died
-    );
+    pool = createRenderPool(entry, size, died);
   }
   beforeEach(() => {
     writeFileSync(join(root, 'index.mjs'), RENDERER);
     entry = pathToFileURL(join(root, 'index.mjs')).href;
+  });
+  // After a test that failed as well: what a thread still writes must not meet
+  // its folder being removed.
+  afterEach(async () => {
+    vi.useRealTimers();
+    await pool?.close().catch(() => {});
   });
 
   /** What Nitro asks for a route. */
@@ -239,9 +272,20 @@ export const closePrerenderer = async () => {
     await expect(fatal).rejects.toThrow(message);
     expect(died).toHaveBeenCalledOnce();
 
-    // The other thread finishes what it began.
+    // The other thread finishes what it began, and ends as well.
     expect(await other).toBe('done');
     await expect(pool.closePrerenderer()).rejects.toThrow(message);
+    await vi.waitFor(() => expect(new Set(lines('ended')).size).toBe(2));
+    expect(lines('written-late')).toHaveLength(1);
+    // The build has its error by now.
+    expect(() => pool.end()).not.toThrow();
+  });
+
+  it('ends every thread when a close hook failed', async () => {
+    start(2);
+    await route('/fails-to-close');
+    await expect(pool.closePrerenderer()).rejects.toThrow('close failed');
+    await vi.waitFor(() => expect(new Set(lines('ended')).size).toBe(2));
   });
 
   it('fails the build when a close hook never finishes', async () => {
@@ -271,7 +315,7 @@ export const closePrerenderer = async () => {
 
   // `nuxt-link-checker` asks once Nitro has closed the renderers. What it hands
   // over, a `Headers` and a signal, cannot be sent to another thread.
-  it('answers others too, until the last of them has asked', async () => {
+  it('answers others too, and after its end', async () => {
     start(2);
     const ask = async (init?: RequestInit) => {
       const response = await pool.localFetch('/asked', {
@@ -285,24 +329,35 @@ export const closePrerenderer = async () => {
 
     await route('/thread');
     await pool.closePrerenderer();
-    expect(await ask()).toMatch(/^\d+ HEAD text\/html$/);
-    expect(await ask()).not.toBe(`${threadId} HEAD text/html`);
-    expect(await ask({ method: 'POST', body: new Blob(['a']).stream() })).toBe(
-      `${threadId} POST text/html`
+    expect(await ask()).toMatch(/^\d+ HEAD text\/html $/);
+    expect(
+      await ask({ method: 'POST', body: new Blob(['a body']).stream() })
+    ).toMatch(/^\d+ POST text\/html a body$/);
+    // No `BodyInit`, but h3 reads a plain object as JSON.
+    expect(await ask({ method: 'POST', body: { a: 1 } as never })).toMatch(
+      /^\d+ POST text\/html {"a":1}$/
     );
 
     pool.end();
-    expect(await ask()).toBe(`${threadId} HEAD text/html`);
+    await vi.waitFor(() => expect(lines('ended')).toHaveLength(2));
+    const [late] = (await ask()).split(' ');
+    expect([...lines('ended'), String(threadId)]).not.toContain(late);
+
+    pool.end();
+    await vi.waitFor(() => expect(lines('ended')).toContain(late));
   });
 
-  it('fails the build when a thread died after the last route', async () => {
-    start(2);
-    await route('/thread');
-    await pool.closePrerenderer();
+  it.each(['end', 'close'] as const)(
+    'fails the build in its `%s` when a thread died after the last route',
+    async (step) => {
+      start(2);
+      await route('/thread');
+      await pool.closePrerenderer();
 
-    await expect(route('/exit')).rejects.toThrow('exit code 7');
-    expect(() => pool.end()).toThrow('exit code 7');
-  });
+      await expect(route('/exit')).rejects.toThrow('exit code 7');
+      await expect(async () => pool[step]()).rejects.toThrow('exit code 7');
+    }
+  );
 
   it('closes every renderer and lets it finish what it writes', async () => {
     start(3);
@@ -314,28 +369,71 @@ export const closePrerenderer = async () => {
     await vi.waitFor(() => expect(lines('written-late')).toHaveLength(3));
   });
 
+  // The next build may use the same folder from then on.
+  it('is closed once nothing is written any more', async () => {
+    start(2);
+    // The first thread has most left to do.
+    await route('/lingers');
+    await pool.closePrerenderer();
+    pool.end();
+    await pool.close();
+
+    expect(lines('written-late')).toHaveLength(2);
+    expect(lines('lingered')).toHaveLength(1);
+    expect(lines('ended')).toHaveLength(2);
+  });
+
+  it('stops a thread that a plugin never lets go of', async () => {
+    const { exitCode } = process;
+    onTestFinished(() => void (process.exitCode = exitCode));
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    start(1);
+    await route('/held');
+    await pool.closePrerenderer();
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const closed = pool.close();
+    vi.advanceTimersByTime(59_999);
+    expect(vi.getTimerCount()).toBe(1);
+    vi.advanceTimersByTime(1);
+    await closed;
+
+    expect(logged.mock.calls.flat().map(String)).toEqual([
+      expect.stringContaining(
+        'a prerender thread was still at work a minute after its build'
+      )
+    ]);
+    expect(process.exitCode).toBe(1);
+  });
+
+  // As in `duxt prerender assemble`, where the link check asks afterwards.
   it('runs the close hooks when there was nothing to render', async () => {
     start(3);
     await pool.closePrerenderer();
+    expect(lines('closed')).toHaveLength(1);
+    expect(lines('closed')).not.toContain(String(threadId));
+    expect(lines('closed')).toContain(await text('/thread'));
     pool.end();
 
-    expect(lines('closed')).toEqual([String(threadId)]);
     await vi.waitFor(() => expect(lines('written-late')).toHaveLength(1));
   });
 
   /** A build of its own, which ends when nothing holds its process any more. */
-  function build(steps: string) {
+  function script(steps: string) {
+    const file = join(root, 'build.mjs');
     writeFileSync(
-      join(root, 'build.mjs'),
+      file,
       `import { createRenderPool } from ${JSON.stringify(new URL('../build/prerender/render-pool.ts', import.meta.url).href)};
-const pool = createRenderPool(${JSON.stringify(entry)}, 2);
+const pool = createRenderPool(${JSON.stringify(entry)}, 2, () => {});
 ${steps}`
     );
-    return spawnSync(process.execPath, [join(root, 'build.mjs')], {
+    return file;
+  }
+  const build = (steps: string, ...flags: string[]) =>
+    spawnSync(process.execPath, [...flags, script(steps)], {
       encoding: 'utf8',
       timeout: 10_000
     });
-  }
 
   it('holds the process only while it owes an answer', () => {
     const { status, stdout, stderr } = build(
@@ -343,6 +441,34 @@ ${steps}`
     );
     expect([status, stdout], stderr).toEqual([0, 'done\n']);
   });
+
+  // The limit of the command holds for each thread on its own.
+  it('fails the build when a thread ran out of memory', () => {
+    const { status, stderr } = build(
+      `await pool.localFetch('/heap').catch(() => {});
+await pool.closePrerenderer();`,
+      '--max-old-space-size=64'
+    );
+    expect(status, stderr).toBe(1);
+    expect(stderr).toContain(
+      'Error: duxt: a prerender thread died (Worker terminated due to reaching memory limit: JS heap out of memory) while it rendered /heap.'
+    );
+  });
+
+  // A job that is cancelled, while a thread gets to nothing else any more.
+  it.each(['SIGINT', 'SIGTERM'] as const)(
+    'ends at once on %s',
+    async (signal) => {
+      const child = spawn(process.execPath, [
+        script(`pool.localFetch('/busy');`)
+      ]);
+      onTestFinished(() => void child.kill('SIGKILL'));
+      await once(child.stdout, 'data');
+
+      child.kill(signal);
+      expect(await once(child, 'exit')).toEqual([null, signal]);
+    }
+  );
 
   // The build is done by the time a thread ends.
   it.each([
@@ -391,7 +517,7 @@ describe('a prerender', () => {
     'missing.ts': `throw createError({ statusCode: 404, statusMessage: 'Nothing here' });`,
     'exit.ts': `process.exit(7);`,
     'slow/[id].ts': `return new Promise((resolve) => setTimeout(resolve, 50, 'ok'));`,
-    'status.ts': `return 'up in $NAME';`
+    'status.ts': `return '$TEXT';`
   };
 
   interface Nitro {
@@ -409,18 +535,26 @@ describe('a prerender', () => {
   async function prerender(
     name: string,
     {
+      text = `up in ${name}`,
       workers,
       routes = ['/'],
       failOnError = false,
       entryFileNames,
-      compiled = () => {}
+      compiled = () => {},
+      done
     }: {
+      /** What `/status` says. */
+      text?: string;
       workers?: string;
       routes?: string[];
       failOnError?: boolean;
       entryFileNames?: string;
       /** Runs when the renderer is built and not imported yet. */
       compiled?: () => unknown;
+      /** Runs when Nitro has written everything, with what it imported. */
+      done?: (renderer: {
+        localFetch: (url: string) => Promise<Response>;
+      }) => unknown;
     } = {}
   ) {
     const dir = join(root, name);
@@ -431,12 +565,12 @@ describe('a prerender', () => {
         `import { appendFileSync } from 'node:fs';
 import { threadId } from 'node:worker_threads';
 export default eventHandler((event) => {
-  ${handler.replace('$NAME', name)}
+  ${handler.replace('$TEXT', text)}
 });
 `
       );
     }
-    mkdirSync(join(dir, 'plugins'));
+    mkdirSync(join(dir, 'plugins'), { recursive: true });
     writeFileSync(
       join(dir, 'plugins/end.ts'),
       `import { appendFileSync } from 'node:fs';
@@ -478,13 +612,15 @@ export default defineNitroPlugin(() => {
     } as unknown as Nuxt);
 
     const seen: string[] = [];
-    const result = { nitro, seen, done: false, entry: '' };
-    nitro.hooks.hook('prerender:init', (renderer) => {
-      result.entry = join(
-        renderer.options.output.serverDir,
-        'duxt-prerenderer.mjs'
-      );
-      renderer.hooks.hook('compiled', compiled);
+    const result = { nitro, seen, done: false, entry: () => '' };
+    nitro.hooks.hook('prerender:init', ({ options, hooks }) => {
+      // As `@nuxtjs/sitemap` finds it.
+      result.entry = () =>
+        join(
+          options.output.serverDir,
+          options.rollupConfig.output.entryFileNames
+        );
+      hooks.hook('compiled', compiled);
     });
     // A plugin may copy a route, and know it again in the next hook.
     const copies = new WeakMap<object, { route: string }>();
@@ -495,8 +631,11 @@ export default defineNitroPlugin(() => {
       const path = copies.get(route)?.route;
       seen.push(route.error ? `${path} ${route.error.statusCode}` : `${path}`);
     });
-    nitro.hooks.hook('prerender:done', () => {
+    nitro.hooks.hook('prerender:done', async () => {
       result.done = true;
+      if (!done) return;
+      const entry = pathToFileURL(result.entry()).href;
+      await done(await import(/* @vite-ignore */ entry));
     });
 
     await prepare(nitro);
@@ -506,13 +645,10 @@ export default defineNitroPlugin(() => {
       return { ...result, error: error as Error, files: {} };
     } finally {
       await nitro.close();
-      // No thread outlives a prerender that got to its end.
-      if (result.done)
-        await vi.waitFor(() =>
-          expect(lines(`${name}.ended`).toSorted()).toEqual(
-            lines(`${name}.started`).toSorted()
-          )
-        );
+      // No thread outlives its build.
+      expect(lines(`${name}.ended`).toSorted()).toEqual(
+        lines(`${name}.started`).toSorted()
+      );
     }
     const { publicDir } = nitro.options.output;
     const files = Object.fromEntries(
@@ -553,7 +689,7 @@ export default defineNitroPlugin(() => {
     // `@nuxtjs/sitemap` imports the same file in a worker of its own.
     const sitemap = new Worker(
       `import { parentPort } from 'node:worker_threads';
-const { localFetch } = await import(${JSON.stringify(pathToFileURL(pool.entry).href)});
+const { localFetch } = await import(${JSON.stringify(pathToFileURL(pool.entry()).href)});
 parentPort.postMessage(await (await localFetch('/status')).text());`,
       { eval: true }
     );
@@ -592,6 +728,53 @@ parentPort.postMessage(await (await localFetch('/status')).text());`,
     expect(files).toEqual({ 'status/index.html': 'up in outer' });
   });
 
+  // Node imports a file only once, and would give each of them the first pool.
+  it('writes what each build in a folder renders', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const build = (text: string, route = '/status') =>
+      prerender('again', { text, workers: '2', routes: [route] });
+
+    for (const text of ['first', 'second', 'third'])
+      expect((await build(text)).files).toEqual({ 'status/index.html': text });
+
+    // Nor is anything left of one that a thread has failed.
+    expect((await build('failed', '/exit')).error?.message).toContain(
+      'a prerender thread died (exit code 7)'
+    );
+    expect((await build('last')).files).toEqual({
+      'status/index.html': 'last'
+    });
+  });
+
+  it.each([
+    ['done', '/status'],
+    ['failed', '/exit']
+  ])('leaves nothing in the process once it %s', async (name, route) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { done } = await prerender(name, { workers: '2', routes: [route] });
+
+    expect(done).toBe(name === 'done');
+    expect(
+      Object.getOwnPropertySymbols(globalThis).filter(({ description }) =>
+        description?.startsWith('duxt.')
+      )
+    ).toEqual([]);
+  });
+
+  it('lets go of a build once it is closed', async () => {
+    setFlagsFromString('--expose-gc');
+    const collect = runInNewContext('gc') as () => void;
+    const build = async () =>
+      new WeakRef((await prerender('gone', { workers: '2' })).nitro);
+
+    const nitro = await build();
+    await vi.waitFor(() => {
+      collect();
+      // An assertion on the build itself would hold it.
+      expect(!nitro.deref()).toBe(true);
+    });
+  });
+
   it('fails the build when a thread died, whatever the site tolerates', async () => {
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     const later = Array.from({ length: 40 }, (_, index) => `/slow/${index}`);
@@ -608,6 +791,18 @@ parentPort.postMessage(await (await localFetch('/status')).text());`,
     expect(logged.mock.calls.length).toBeLessThanOrEqual(4);
   });
 
+  // `nuxt-link-checker` asks in the same hook as the pool ends.
+  it('fails the build when a thread died after the last route', async () => {
+    const { error } = await prerender('late', {
+      workers: '2',
+      routes: ['/status'],
+      done: ({ localFetch }) => localFetch('/exit').catch(() => {})
+    });
+    expect(error?.message).toBe(
+      'duxt: a prerender thread died (exit code 7) while it rendered /exit.'
+    );
+  });
+
   it('fails the build for a failed route where one renderer does', async () => {
     const { error, seen } = await prerender('failed', {
       workers: '2',
@@ -619,26 +814,14 @@ parentPort.postMessage(await (await localFetch('/status')).text());`,
   });
 });
 
-it.each<[string, { workers?: string; dev?: boolean; split?: boolean }]>([
+it.each<[string, { workers?: string; dev?: boolean }]>([
   ['by default', {}],
   ['with one thread', { workers: '1' }],
-  ['on a dev server', { workers: '2', dev: true }],
-  ['in a split prerender', { workers: '2', split: true }]
-])('keeps the one renderer %s', (_case, { workers, dev = false, split }) => {
+  ['on a dev server', { workers: '2', dev: true }]
+])('keeps the one renderer %s', (_case, { workers, dev = false }) => {
   vi.stubEnv('DUXT_PRERENDER_WORKERS', workers);
   const hook = vi.fn();
   const nuxt = { options: { dev }, hook } as unknown as Nuxt;
-  if (split) {
-    setupSplitPrerender(
-      nuxt,
-      { operation: 'inventory', plan: join(root, 'plan'), parts: 1 },
-      undefined,
-      join(root, 'result'),
-      join(root, 'staging'),
-      new Error('stopped')
-    );
-    hook.mockClear();
-  }
 
   duxtParallelPrerender({}, nuxt);
   expect(hook).not.toHaveBeenCalled();

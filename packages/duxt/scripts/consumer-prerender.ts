@@ -319,7 +319,10 @@ export default defineNuxtConfig({
         ],
         root,
         {
-          NUXT_TELEMETRY_DISABLED: '1'
+          NUXT_TELEMETRY_DISABLED: '1',
+          // Of two shards the first renders on a thread. A published layer
+          // starts it from `node_modules`, where Node strips no types.
+          DUXT_PRERENDER_WORKERS: args.includes('1/2') ? '2' : ''
         }
       );
     const output = join(site, '.output');

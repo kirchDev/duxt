@@ -129,13 +129,15 @@ it('takes the hash of a version switch for no fragment', async () => {
   const root = workspace();
   const lost = '/v1.x/target';
   const to = versionSwitchLink(lost, '/v1.x', '/', new Set(['/target']));
+  // Not as the switch writes it: the checker does look at this page.
+  const near = to.replace('=%2F', '=/');
   const { report } = await rendered(root, [
-    page(lost, `<a href="${to}">Latest</a>`, 'a'),
+    page(lost, `<a href="${to}">Latest</a><a href="${near}">Near</a>`, 'a'),
     page('/', '<h1 id="heading">Start</h1>', 'b')
   ]);
-  // The checker itself reports it, so the exemption is what passes.
-  expect(JSON.stringify(report)).toContain(to);
-  expect(check(root, report, []).failures).toEqual([]);
+  const finding = { route: lost, link: near, rule: 'missing-hash' };
+  expect(check(root, report, []).failures).toContain(JSON.stringify(finding));
+  expect(check(root, report, [finding]).failures).toEqual([]);
 });
 
 it('still fails on a version switch that leads to no page', async () => {

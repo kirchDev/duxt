@@ -1,4 +1,6 @@
 import {
+  copyFileSync,
+  existsSync,
   mkdtempSync,
   mkdirSync,
   readFileSync,
@@ -40,8 +42,11 @@ import {
   checkerSource,
   extractPayload,
   planOf,
+  readSitemapEntry,
   renderEverything,
   renderWithCache,
+  type SitemapEntry,
+  type SitemapHook,
   type SitePage
 } from './fixtures/split-assembly';
 
@@ -77,6 +82,44 @@ function cachedSite(root: string) {
   });
   writePageCacheReceipt(output, plan, files);
   return { output, cache, plan, files };
+}
+
+type AnalysedPage = [
+  route: string,
+  hash: string,
+  value: { links: unknown; sitemap?: SitemapEntry }
+];
+
+const extraImage = { loc: 'https://docs.example/extra.png' };
+
+/** What the installed sitemap module reads from a page on its own. */
+async function sitemapEntry(route: string, contents: string) {
+  const page: Parameters<typeof readSitemapEntry>[0] = {
+    route,
+    contents,
+    fileName: '/index.html'
+  };
+  await readSitemapEntry(page);
+  return page._sitemap!;
+}
+
+/** Hands the analysis of its pages to the one shard, as `part.json` names it. */
+function stageAnalysis(
+  shards: string,
+  lines: AnalysedPage[],
+  damaged: string | false = false
+) {
+  const part = join(shards, '1');
+  const hashes = writePageAnalysis(part, lines);
+  if (damaged) hashes.set(damaged, '0'.repeat(64));
+  const path = join(part, 'part.json');
+  writeFileSync(
+    path,
+    JSON.stringify({
+      ...(JSON.parse(readFileSync(path, 'utf8')) as object),
+      linkHashes: Object.fromEntries(hashes)
+    })
+  );
 }
 
 type AnalysisLine = [
@@ -126,8 +169,14 @@ async function analysedGeneration(root: string) {
 }
 
 describe('split prerender performance', () => {
-  it('changes the shared cache fingerprint when the deployment adds or rotates the PostHog key', () => {
-    const root = mkdtempSync(join(tmpdir(), 'duxt-posthog-input-'));
+  /**
+   * What a build of an empty site is identified by, in this environment: all
+   * of its inputs, or the ones the pages of a cache share.
+   */
+  function withFingerprint(
+    check: (fingerprint: (kind?: 'all' | 'shared') => string) => void
+  ) {
+    const root = mkdtempSync(join(tmpdir(), 'duxt-build-inputs-'));
     try {
       const nuxt = {
         options: {
@@ -146,13 +195,28 @@ describe('split prerender performance', () => {
           }
         }
       } as unknown as Parameters<typeof splitBuildId>[0];
-      const fingerprint = () =>
-        splitBuildId(nuxt, 'cloudflare-module', [], {
-          content: [],
-          ignoreWorkspaceFile: () => false,
-          remoteIdentity: () => undefined
-        });
+      check((kind = 'shared') =>
+        splitBuildId(
+          nuxt,
+          'cloudflare-module',
+          [],
+          kind === 'shared'
+            ? {
+                content: [],
+                ignoreWorkspaceFile: () => false,
+                remoteIdentity: () => undefined
+              }
+            : undefined
+        )
+      );
+    } finally {
+      vi.unstubAllEnvs();
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
 
+  it('changes the shared cache fingerprint when the deployment adds or rotates the PostHog key', () => {
+    withFingerprint((fingerprint) => {
       vi.stubEnv('DUXT_POSTHOG_KEY', '');
       const withoutAnalytics = fingerprint();
       vi.stubEnv('DUXT_POSTHOG_KEY', 'phc_test_first');
@@ -160,10 +224,18 @@ describe('split prerender performance', () => {
       expect(firstKey).not.toBe(withoutAnalytics);
       vi.stubEnv('DUXT_POSTHOG_KEY', 'phc_test_rotated');
       expect(fingerprint()).not.toBe(firstKey);
-    } finally {
-      vi.unstubAllEnvs();
-      rmSync(root, { recursive: true, force: true });
-    }
+    });
+  });
+
+  it('plans the same build for a shard that renders on several threads', () => {
+    withFingerprint((fingerprint) => {
+      for (const kind of ['all', 'shared'] as const) {
+        vi.stubEnv('DUXT_PRERENDER_WORKERS', undefined);
+        const one = fingerprint(kind);
+        vi.stubEnv('DUXT_PRERENDER_WORKERS', '3');
+        expect(fingerprint(kind)).toBe(one);
+      }
+    });
   });
 
   it('counts the restore and verification of reused pages when it sizes the shards', () => {
@@ -384,7 +456,8 @@ describe('split prerender performance', () => {
             title: '',
             ids: [],
             links: [{ role: '', link: '/target', textContent: 'Target' }]
-          }
+          },
+          sitemap: { loc: '/source' }
         }
       });
       expect(
@@ -490,63 +563,219 @@ describe('split prerender performance', () => {
           readPageAnalysis(planOf(pages), join(root, 'next-cache')).get(
             '/source'
           )!.value
-        ).toEqual({ links: { title: '', ids: [], links: [target] } });
+        ).toEqual({
+          links: { title: '', ids: [], links: [target] },
+          sitemap: { loc: '/source' }
+        });
       } finally {
         rmSync(root, { recursive: true, force: true });
       }
     }
   );
 
-  it.each(['valid', 'changed bytes', 'bad sample', 'damaged line'] as const)(
-    'checks shard analysis against fresh HTML and retains every link with %s',
+  it.each([
+    'valid',
+    'changed bytes',
+    'bad links in the sample',
+    'bad sitemap entry in the sample',
+    'damaged line'
+  ] as const)(
+    'checks shard analysis against fresh HTML and retains every link and sitemap entry with %s',
     async (scenario) => {
       const root = mkdtempSync(join(tmpdir(), 'duxt-shard-analysis-'));
       try {
-        const { pages } = await analysedGeneration(root);
+        const pages = (await analysedGeneration(root)).pages.map((page) => ({
+          ...page,
+          html: page.html.replace('</html>', `<img src="${page.path}.png">$&`)
+        }));
         const plan = planOf(pages);
         const shards = join(root, 'shards');
-        const part = join(shards, '1');
         renderEverything(shards, plan, pages);
-        const lines: [string, string, { links: unknown }][] = [];
+        const lines: AnalysedPage[] = [];
         for (const { path, html } of pages) {
           const stale = scenario === 'changed bytes' && path === '/source';
-          const bad = scenario === 'bad sample' && path !== '/target';
+          const bad = path !== '/target' && scenario;
+          const empty = '<html></html>';
           lines.push([
             path,
             hashBytes(stale ? 'old' : html),
             {
-              links: await extractPayload(stale || bad ? '<html></html>' : html)
+              links: await extractPayload(
+                stale || bad === 'bad links in the sample' ? empty : html
+              ),
+              sitemap: await sitemapEntry(
+                path,
+                stale || bad === 'bad sitemap entry in the sample'
+                  ? empty
+                  : html
+              )
             }
           ]);
         }
-        const hashes = writePageAnalysis(part, lines);
-        if (scenario === 'damaged line') hashes.set('/source', '0'.repeat(64));
-        const path = join(part, 'part.json');
-        const manifest = JSON.parse(readFileSync(path, 'utf8')) as Record<
-          string,
-          unknown
-        >;
-        writeFileSync(
-          path,
-          JSON.stringify({
-            ...manifest,
-            linkHashes: Object.fromEntries(hashes)
-          })
-        );
-        const { checked, written } = await assemble(
+        stageAnalysis(shards, lines, scenario === 'damaged line' && '/source');
+        const { checked, sitemap, written } = await assemble(
           root,
           join(root, 'result'),
           plan,
           shards
         );
         expect(written).toEqual(['/other', '/source', '/target']);
-        expect(checked.get('/other')?.reused).toBe(false);
-        expect(checked.get('/target')?.reused).toBe(scenario !== 'bad sample');
-        expect(checked.get('/source')?.reused).toBe(scenario === 'valid');
-        for (const { path, html } of pages)
-          expect(checked.get(path)?.payload).toEqual(
-            await extractPayload(html)
+        const sampled = scenario.endsWith('in the sample');
+        const reused = {
+          '/other': false,
+          '/source': scenario === 'valid',
+          '/target': !sampled
+        };
+        for (const { path, html } of pages) {
+          const wanted = reused[path as keyof typeof reused];
+          expect(checked.get(path)).toEqual({
+            reused: wanted,
+            payload: await extractPayload(html)
+          });
+          expect(sitemap.get(path)).toEqual({
+            reused: wanted,
+            entry: {
+              loc: path,
+              images: [{ loc: `https://docs.example${path}.png` }]
+            }
+          });
+        }
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    }
+  );
+
+  it('compares a sitemap entry in a group whose first page hands over links alone', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'duxt-shard-analysis-'));
+    try {
+      const { pages } = await analysedGeneration(root);
+      const plan = planOf(pages);
+      const shards = join(root, 'shards');
+      renderEverything(shards, plan, pages);
+      const lines: AnalysedPage[] = [];
+      for (const { path, html } of pages)
+        lines.push([
+          path,
+          hashBytes(html),
+          {
+            links: await extractPayload(html),
+            ...(path !== '/other' && { sitemap: { loc: '/elsewhere' } })
+          }
+        ]);
+      stageAnalysis(shards, lines);
+      const { sitemap } = await assemble(
+        root,
+        join(root, 'result'),
+        plan,
+        shards
+      );
+      expect(Object.fromEntries(sitemap)).toEqual({
+        '/other': { reused: false, entry: { loc: '/other' } },
+        '/source': { reused: false, entry: { loc: '/source' } },
+        '/target': { reused: false, entry: { loc: '/target' } }
+      });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    [
+      'after',
+      (page) => {
+        ((page._sitemap!.images ??= []) as object[]).push(extraImage);
+      }
+    ],
+    [
+      'before',
+      (page) => {
+        // Nothing could copy the function.
+        const images = [extraImage];
+        page._sitemap = { loc: page.route, images, later: () => images };
+      }
+    ]
+  ] satisfies ['before' | 'after', SitemapHook][])(
+    'adds to a sitemap entry once in every build, with a hook %s the module',
+    async (place, add) => {
+      const root = mkdtempSync(join(tmpdir(), 'duxt-page-analysis-'));
+      try {
+        const pages = (await analysedGeneration(root)).pages.map((page) => ({
+          ...page,
+          html: page.html.replace('</html>', `<img src="${page.path}.png">$&`)
+        }));
+        // Every build compares this page, and nothing there tells of the hook.
+        const sample = '/other';
+        const hooks = {
+          [place]: (page) => {
+            if (page.route !== sample) add(page);
+          }
+        } as Record<typeof place, SitemapHook>;
+        let cache: string | undefined;
+        for (const name of ['first', 'second', 'third']) {
+          const build = join(root, name);
+          const shards = join(build, 'shards');
+          const plan = planOf(pages);
+          if (cache)
+            renderWithCache(build, shards, plan, pages, cache, [sample]);
+          else {
+            renderEverything(shards, plan, pages);
+            const lines: AnalysedPage[] = [];
+            for (const { path, html } of pages)
+              // The first build reads the third page itself.
+              if (path !== '/source')
+                lines.push([
+                  path,
+                  hashBytes(html),
+                  {
+                    links: await extractPayload(html),
+                    sitemap: await sitemapEntry(path, html)
+                  }
+                ]);
+            stageAnalysis(shards, lines);
+          }
+          const result = join(build, 'result');
+          const { sitemap } = await assemble(
+            build,
+            result,
+            plan,
+            shards,
+            cache,
+            hooks
           );
+          const own = (path: string) => ({
+            loc: `https://docs.example${path}.png`
+          });
+          const added = {
+            ...(place === 'before' && { later: expect.any(Function) })
+          };
+          // What another hook has begun does not come from these bytes alone.
+          const kept = place === 'after';
+          expect(Object.fromEntries(sitemap), name).toEqual({
+            [sample]: {
+              reused: false,
+              entry: { loc: sample, images: [own(sample)] }
+            },
+            '/source': {
+              reused: kept && Boolean(cache),
+              entry: {
+                loc: '/source',
+                images: [own('/source'), extraImage],
+                ...added
+              }
+            },
+            '/target': {
+              reused: kept,
+              entry: {
+                loc: '/target',
+                images: [own('/target'), extraImage],
+                ...added
+              }
+            }
+          });
+          cache = join(build, 'cache');
+          stagePageCache(result, cache);
+        }
       } finally {
         rmSync(root, { recursive: true, force: true });
       }
@@ -698,6 +927,87 @@ describe('split prerender performance', () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+
+  it.each(['wal', 'delete'])(
+    'puts a named parse snapshot over the database of a build killed in journal mode %s, and a damaged one over nothing',
+    (mode) => {
+      const root = mkdtempSync(join(tmpdir(), 'duxt-parse-cache-'));
+      const beside = ['', '-journal', '-wal', '-shm'];
+      const write = (path: string, parser: string) => {
+        const database = new DatabaseSync(path);
+        // A small page cache: a long write reaches the file before its commit.
+        database.exec(
+          `PRAGMA journal_mode = ${mode}; PRAGMA cache_size = 8; CREATE TABLE _development_cache (id TEXT, value TEXT);`
+        );
+        const insert = database.prepare(
+          'INSERT INTO _development_cache VALUES (?, ?)'
+        );
+        for (let page = 0; page < 200; page++)
+          insert.run(
+            `docs/${page}.md`,
+            JSON.stringify({ parser, text: 'x'.repeat(2_000) })
+          );
+        return database;
+      };
+      /** How many pages of which parser a build finds in this database. */
+      const parsers = (path: string) => {
+        const database = new DatabaseSync(path);
+        try {
+          return Object.fromEntries(
+            database
+              .prepare(
+                "SELECT json_extract(value, '$.parser') AS parser, count(*) AS pages FROM _development_cache GROUP BY 1"
+              )
+              .all()
+              .map(({ parser, pages }) => [parser, pages])
+          );
+        } finally {
+          database.close();
+        }
+      };
+      try {
+        const snapshot = join(root, 'snapshot');
+        const named = write(join(root, 'named'), 'named');
+        named.close();
+        snapshotParseCache(join(root, 'named'), snapshot);
+        const bytes = readFileSync(snapshot);
+
+        // Copied in the middle of a write, which is what a killed build leaves.
+        const killed = join(root, 'killed');
+        const writing = write(killed, 'older');
+        writing.exec(
+          `BEGIN; UPDATE _development_cache SET value = replace(value, 'older', 'half')`
+        );
+        const arrive = (name: string) => {
+          const path = join(root, name);
+          for (const suffix of beside)
+            if (existsSync(killed + suffix))
+              copyFileSync(killed + suffix, path + suffix);
+          return path;
+        };
+        const untouched = arrive('untouched');
+        const merelyCopied = arrive('merely-copied');
+        const target = arrive('target');
+        writing.exec('ROLLBACK');
+        writing.close();
+
+        writeFileSync(join(root, 'damaged'), 'not SQLite');
+        for (const unusable of ['damaged', 'missing'])
+          restoreParseCache(join(root, unusable), untouched);
+        expect(parsers(untouched)).toEqual({ older: 200 });
+
+        // SQLite replays what lies beside a database, whoever wrote the file.
+        copyFileSync(snapshot, merelyCopied);
+        expect(parsers(merelyCopied)).toHaveProperty('older');
+
+        restoreParseCache(snapshot, target);
+        expect(parsers(target)).toEqual({ named: 200 });
+        expect(readFileSync(snapshot).equals(bytes)).toBe(true);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    }
+  );
 
   it('reuses unchanged pages, requires a fresh sample per group, and rejects changed sample bytes', () => {
     const root = mkdtempSync(join(tmpdir(), 'duxt-page-cache-'));

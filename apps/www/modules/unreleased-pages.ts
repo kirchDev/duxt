@@ -53,11 +53,16 @@ export default function wwwUnreleasedPages(_options: unknown, nuxt: Nuxt) {
   // The same moment the layer adds its own redirects: Content has filled its
   // cache, and Nitro has not read the route rules yet.
   nuxt.hook('nitro:config', (nitro) => {
-    const pages = readContentCache(nuxt, [
-      'docs',
-      'docs_releases',
-      ...UPCOMING.map(({ collection }) => collection)
-    ]);
+    const pages = readContentCache(
+      nuxt,
+      [
+        'docs',
+        'docs_releases',
+        ...UPCOMING.map(({ collection }) => collection)
+      ],
+      false,
+      { shared: true }
+    );
     // Without the release there is nothing to compare with.
     if (!pages?.some((page) => page.collection === 'docs')) return;
 
