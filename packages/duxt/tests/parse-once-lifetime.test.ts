@@ -141,38 +141,52 @@ describe.each(Object.entries(methods))('%s', (_what, shared) => {
   });
 });
 
-it('reads a text once, and every time again when the build is ready', async () => {
-  const { parseMarkdown } = await import(
-    /* @vite-ignore */ pathToFileURL(
-      join(dirname(content.resolve('@nuxtjs/mdc')), 'runtime/index.js')
-    ).href
-  );
-  let reads = 0;
-  interface Processor {
-    parser: (...input: unknown[]) => unknown;
+it.each([
+  ['ready', false],
+  ['ready', true],
+  ['close', false],
+  ['close', true]
+] as const)(
+  'reads the text again after %s (keep the processor: %s)',
+  async (hook, keep) => {
+    const { createParseProcessor } = await import(
+      /* @vite-ignore */ pathToFileURL(
+        join(dirname(content.resolve('@nuxtjs/mdc')), 'runtime/index.js')
+      ).href
+    );
+    let reads = 0;
+    interface Processor {
+      parser: (...input: unknown[]) => unknown;
+    }
+    const count = Object.assign(
+      function (this: Processor) {
+        const { parser } = this;
+        this.parser = (...input) => {
+          reads++;
+          return parser(...input);
+        };
+      },
+      { textOnly: true }
+    );
+    const { nuxt, reach } = build();
+    readOnce(nuxt);
+    const markdown: { configs?: object[] } = {};
+    let processor: { parse: (text: string) => unknown } | undefined;
+    const read = async () => {
+      if (!keep || !processor) {
+        await reach('content:file:beforeParse', {
+          parserOptions: { markdown }
+        });
+        processor = await createParseProcessor({
+          configs: markdown.configs,
+          remark: { plugins: { count: { instance: count } } }
+        });
+      }
+      processor!.parse('# Text');
+      return reads;
+    };
+    expect([await read(), await read(), await read()]).toEqual([1, 1, 1]);
+    await reach(hook);
+    expect([await read(), await read()]).toEqual([2, 3]);
   }
-  const count = Object.assign(
-    function (this: Processor) {
-      const { parser } = this;
-      this.parser = (...input) => {
-        reads++;
-        return parser(...input);
-      };
-    },
-    { textOnly: true }
-  );
-  const { nuxt, reach } = build();
-  readOnce(nuxt);
-  const markdown: { configs?: object[] } = {};
-  const read = async () => {
-    await reach('content:file:beforeParse', { parserOptions: { markdown } });
-    await parseMarkdown('# Text', {
-      configs: markdown.configs,
-      remark: { plugins: { count: { instance: count } } }
-    });
-    return reads;
-  };
-  expect([await read(), await read(), await read()]).toEqual([1, 1, 1]);
-  await reach('ready');
-  expect([await read(), await read()]).toEqual([2, 3]);
-});
+);

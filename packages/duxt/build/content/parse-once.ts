@@ -206,11 +206,9 @@ function copyOf(tree: object) {
  * of the processor that reads the page, whoever put a plugin there.
  */
 export function readOnce(nuxt: Nuxt) {
-  const trees = new Map<string, Buffer>();
-  let ended = false;
+  let trees: Map<string, Buffer> | undefined = new Map();
   release(nuxt, () => {
-    ended = true;
-    trees.clear();
+    trees = undefined;
   });
 
   let toHtml: Plugin | undefined;
@@ -229,6 +227,7 @@ export function readOnce(nuxt: Nuxt) {
     if (!Object.keys(this.data()).length) untouched.add(this);
   }
   function last(this: Processor) {
+    if (!trees) return;
     const attachers = this.attachers ?? [];
     const end = attachers.findIndex(([plugin]) => plugin === last);
     const plugins = attachers.slice(0, end).map(([plugin, ...options]) => {
@@ -239,14 +238,14 @@ export function readOnce(nuxt: Nuxt) {
       // This one gets the finished tree, and MDC always gives it options.
       return plain || plugin === toHtml ? known.indexOf(plugin) : -1;
     });
-    if (ended || end < 0 || !untouched.has(this) || plugins.includes(-1))
-      return;
+    if (end < 0 || !untouched.has(this) || plugins.includes(-1)) return;
 
     const { parser } = this;
     const syntax = detach(this.data());
     this.parser = (text, file) => {
-      // A plugin behind this one may have changed it.
-      if (!isDeepStrictEqual(this.data(), syntax)) return parser(text, file);
+      // A processor can outlive the build or have its syntax changed by a later plugin.
+      if (!trees || !isDeepStrictEqual(this.data(), syntax))
+        return parser(text, file);
       const key = `${plugins}\n${text}`;
       const kept = trees.get(key);
       if (kept) return deserialize(kept);
@@ -264,6 +263,7 @@ export function readOnce(nuxt: Nuxt) {
     }
   };
   nuxt.hook('content:file:beforeParse', async ({ parserOptions }) => {
+    if (!trees) return;
     await (loading ??= load().catch(() => {}));
     const markdown = parserOptions?.markdown as
       | { configs?: unknown[] }
