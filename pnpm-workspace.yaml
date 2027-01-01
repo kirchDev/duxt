@@ -206,7 +206,8 @@ patchedDependencies:
   '@nuxt/icon@2.6.5': patches/@nuxt__icon@2.6.5.patch
   # Let the Workers site set the sitemap header date from its inputs. Take a
   # page's sitemap entry from a split build that already holds it for the same
-  # bytes, and hand it the entry a page was parsed for.
+  # bytes, and hand it the entry a page was parsed for. Both are copies, for a
+  # later hook may change the entry of the page.
   '@nuxtjs/sitemap@9.4.1': patches/@nuxtjs__sitemap@9.4.1.patch
   # Write the Workers site's preload hints for a route's modules in one order.
   nuxt@4.7.1: patches/nuxt@4.7.1.patch

@@ -44,7 +44,7 @@ import {
   type PageInputPolicy,
   type PageInputs
 } from './inputs';
-import { readRegularFile } from './files';
+import { readRegularFile, readShared } from './files';
 import { setupPrerenderHighlight } from './highlight';
 import {
   cacheSource,
@@ -399,11 +399,11 @@ export function setupSplitPrerender(
   let pageInputs: PageInputs | undefined;
   let parseDatabase: string | undefined;
   let clientAssets = plan?.clientAssets;
-  // Split sites with the page analysis hooks can extract links on the
-  // renderer. Only the complete assembly can inspect their destinations.
+  // Split sites with the page analysis hooks can read links and sitemap
+  // entries on the renderer. Only the complete assembly can inspect them.
   const collectLinks =
     command.operation === 'render' && plan?.inputsId && plan.parts > 1;
-  const rendered = new Map<string, { hash: string; links: unknown }>();
+  const rendered = new Map<string, { hash: string; analysis?: PageAnalysis }>();
   const pageCache = process.env.DUXT_PRERENDER_PAGE_CACHE || undefined;
   let buildStarted: number | undefined;
   let buildMs: number | undefined;
@@ -625,8 +625,7 @@ export function setupSplitPrerender(
           if (!page.fileName?.endsWith('.html') || !page.contents) return;
           page.duxtAnalysis = {};
           rendered.set(planRoute(page.route), {
-            hash: hashBytes(page.contents),
-            links: undefined
+            hash: hashBytes(page.contents)
           });
         });
       }
@@ -635,8 +634,13 @@ export function setupSplitPrerender(
         const generated = args.at(-2) as WrittenRoute;
         const route = planRoute(generated.route);
         const page = rendered.get(route);
-        if (page && generated.duxtAnalysis?.links)
-          page.links = generated.duxtAnalysis.links;
+        // A sitemap entry holds the route as it was written, and assembly
+        // names a page by its planned route: another spelling is read again.
+        if (page && generated.duxtAnalysis)
+          page.analysis =
+            generated.route === route
+              ? generated.duxtAnalysis
+              : { links: generated.duxtAnalysis.links };
         if (!discovered.has(route)) return;
         // A successful probe would have produced a file in the ordinary crawl.
         if (generated.error || generated.skip) unavailable.add(route);
@@ -682,15 +686,15 @@ export function setupSplitPrerender(
         );
         // A hook may have rewritten the HTML. Carry analysis only for
         // fresh, unchanged bytes. Cache samples always get a fresh parse.
-        const links: [string, string, PageAnalysis][] = [];
+        const analyses: [string, string, PageAnalysis][] = [];
         for (const { route, hash, cache } of records) {
           const page = rendered.get(route);
-          if (!cache && page?.links && page.hash === hash)
-            links.push([route, hash, { links: page.links }]);
+          const stored = page?.hash === hash && storable(page.analysis);
+          if (!cache && stored) analyses.push([route, hash, stored]);
         }
         writeJson(join(result, 'part.json'), {
-          ...(links.length && {
-            linkHashes: Object.fromEntries(writePageAnalysis(result, links))
+          ...(analyses.length && {
+            linkHashes: Object.fromEntries(writePageAnalysis(result, analyses))
           }),
           version: 1,
           plan: planId(plan),
@@ -709,7 +713,7 @@ export function setupSplitPrerender(
       nitro.hooks.hook('prerender:init', (renderer) => {
         renderer.hooks.hook('compiled', async () => {
           const assembledAt = performance.now();
-          const extracted = new Map<string, unknown>();
+          const extracted = new Map<string, PageAnalysis>();
           const records = assembleParts(
             plan,
             resolve(command.shards),
@@ -732,7 +736,7 @@ export function setupSplitPrerender(
           const generate = async (
             record: PrerenderFile,
             reuse: boolean,
-            links?: unknown
+            staged?: PageAnalysis
           ) => {
             const html = record.contentType.includes('html');
             const contents = html
@@ -745,8 +749,8 @@ export function setupSplitPrerender(
             const analysis: PageAnalysis | undefined =
               html && known ? (cached ? before.value : {}) : undefined;
             if (analysis) counts[cached ? 'reused' : 'parsed']++;
-            if (analysis && !cached && links) {
-              analysis.links = links;
+            if (analysis && !cached && staged) {
+              Object.assign(analysis, staged);
               fromShards++;
             }
             const route = {
@@ -759,14 +763,9 @@ export function setupSplitPrerender(
             route.contents = undefined;
             delete route.duxtAnalysis;
             routes.set(record, route);
-            if (analysis && Object.keys(analysis).length) {
-              // Only what survives the file unchanged may come back from it.
-              const stored = cached
-                ? analysis
-                : (JSON.parse(JSON.stringify(analysis)) as PageAnalysis);
-              if (isDeepStrictEqual(stored, analysis))
-                analysed.set(record, stored);
-            }
+            const stored = cached ? analysis : storable(analysis);
+            if (stored && Object.keys(stored).length)
+              analysed.set(record, stored);
             return analysis;
           };
           // A page rendered again to the bytes of its cached copy shows whether
@@ -787,29 +786,33 @@ export function setupSplitPrerender(
             console.warn(
               `The cached analysis of ${differing} sampled pages differs from a fresh one: every page is analysed again.`
             );
-          // Check a fresh page per shard and group through the assembly
-          // hooks. A disagreement discards all staged link payloads. Always
-          // run the hooks for every page, including redirects and sitemaps.
-          const groups = new Map(
-            plan.routes.map(({ path, owner, group }) => [
-              path,
-              JSON.stringify([owner, group])
-            ])
-          );
+          // Check a fresh page per shard, group and kind of analysis through
+          // the assembly hooks. A disagreement discards all staged analyses.
+          // Always run the hooks for every page, including redirects.
+          const groups = new Map<string, string>();
+          for (const { path, owner, group } of plan.routes) {
+            const staged = extracted.get(path);
+            if (staged)
+              groups.set(
+                path,
+                JSON.stringify([owner, group, Object.keys(staged).sort()])
+              );
+          }
           const checked = new Set<string>();
           let mismatch = false;
           for (const record of records) {
             const group = groups.get(record.route);
-            if (!group || !extracted.has(record.route) || checked.has(group))
-              continue;
+            if (!group || checked.has(group)) continue;
             const actual = await generate(record, false);
-            if (!isDeepStrictEqual(actual?.links, extracted.get(record.route)))
-              mismatch = true;
+            for (const [name, value] of Object.entries(
+              extracted.get(record.route)!
+            ))
+              if (!isDeepStrictEqual(actual?.[name], value)) mismatch = true;
             checked.add(group);
           }
           if (mismatch)
             console.warn(
-              'Shard link analysis differs. Re-extracting links in assembly.'
+              'Shard page analysis differs. Analysing every page again in assembly.'
             );
           for (const record of records) {
             if (routes.has(record)) continue;
@@ -822,7 +825,7 @@ export function setupSplitPrerender(
           }
           if (checked.size)
             console.log(
-              `Link extraction: ${fromShards} pages from shards, ${checked.size} groups compared.`
+              `Shard page analysis: ${fromShards} pages, ${checked.size} groups compared.`
             );
           for (const record of records) {
             const route = routes.get(record)!;
@@ -860,6 +863,13 @@ export function setupSplitPrerender(
   });
 }
 
+/** Only what survives the file unchanged may come back from it. */
+function storable(analysis: PageAnalysis | undefined) {
+  if (!analysis || !Object.keys(analysis).length) return;
+  const stored = JSON.parse(JSON.stringify(analysis)) as PageAnalysis;
+  return isDeepStrictEqual(stored, analysis) ? stored : undefined;
+}
+
 export function capturePart(
   plan: PrerenderPlan,
   part: number,
@@ -888,7 +898,7 @@ export function capturePart(
       route,
       fileName,
       contentType: written.contentType,
-      hash: hashBytes(readFileSync(source)),
+      hash: hashBytes(readShared(source)),
       ...(written.duxtLinks && {
         assets: [
           ...new Set(
@@ -971,7 +981,7 @@ export function assembleParts(
   publicDir: string,
   client: string,
   pageCache?: string,
-  extracted?: Map<string, unknown>
+  extracted?: Map<string, PageAnalysis>
 ) {
   const owners = new Map(plan.routes.map(({ path, owner }) => [path, owner]));
   const records = new Map<string, PrerenderFile>();
@@ -1007,7 +1017,7 @@ export function assembleParts(
       const source = record.origin
         ? cacheSource(pageCache!, record.fileName)
         : join(directory, 'public', record.fileName);
-      const data = source ? readRegularFile(source) : undefined;
+      const data = source ? readRegularFile(source, readShared) : undefined;
       if (!source || !data || hashBytes(data) !== record.hash)
         throw new Error(
           `Missing or modified output in shard ${index}: ${record.fileName}`
@@ -1028,13 +1038,8 @@ export function assembleParts(
       paths.set(record.fileName, record.route);
       records.set(record.route, record);
       const page = analysis?.get(record.route);
-      if (
-        page?.hash === record.hash &&
-        !record.origin &&
-        !record.cache &&
-        page.value.links
-      )
-        extracted?.set(record.route, page.value.links);
+      if (page?.hash === record.hash && !record.origin && !record.cache)
+        extracted?.set(record.route, page.value);
       const destination = join(publicDir, record.fileName);
       mkdirSync(dirname(destination), { recursive: true });
       try {

@@ -13,6 +13,7 @@ import {
 } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { z } from 'zod';
+import { readShared } from './files.ts';
 import {
   hashBytes,
   payloadPage,
@@ -119,7 +120,7 @@ function cacheFileHashes(directory: string) {
     if (!hashes.has(fileName)) {
       try {
         const source = cacheSource(directory, fileName);
-        hashes.set(fileName, source && hashBytes(readFileSync(source)));
+        hashes.set(fileName, source && hashBytes(readShared(source)));
       } catch {
         hashes.set(fileName, undefined);
       }
