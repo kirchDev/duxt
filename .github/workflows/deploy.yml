@@ -118,6 +118,7 @@ jobs:
       sha: ${{ needs.resolve.outputs.sha }}
       site: apps/www
       max-parts: '12'
+      render-workers: '2'
       posthog-key: ${{ vars.POSTHOG_PROJECT_TOKEN }}
       mermaid-browser: true
 
