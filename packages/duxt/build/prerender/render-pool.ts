@@ -99,10 +99,6 @@ class Renderer {
   }
 }
 
-/** A route, or the name of a social card, which is the same under every base URL. */
-const subject = (route: string) =>
-  route.includes('/_og/') ? route.slice(route.lastIndexOf('/') + 1) : route;
-
 /**
  * Nitro's prerenderer on several threads.
  *
@@ -142,9 +138,9 @@ export function createRenderPool(
       // Who rendered a page still has at hand what `nuxt-link-checker` asks
       // about it after the prerender.
       const renderer =
-        homes.get(subject(url)) ??
+        homes.get(url) ??
         renderers.toSorted((one, other) => one.open - other.open)[0]!;
-      homes.set(subject(url), renderer);
+      homes.set(url, renderer);
       const { body, ...answer } = await renderer.ask(url, {
         method: init?.method,
         headers: [...new Headers(init?.headers)]
@@ -155,7 +151,7 @@ export function createRenderPool(
       // of its page holds, so the card has to come from there.
       const found = response.headers.get('x-nitro-prerender') ?? '';
       for (const route of found.split(','))
-        if (route.includes('/_og/')) homes.set(subject(route.trim()), renderer);
+        if (route.includes('/_og/')) homes.set(route.trim(), renderer);
 
       return response;
     },

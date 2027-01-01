@@ -59,7 +59,7 @@ const routes = {
     ['content-type', 'text/html'],
     ['set-cookie', 'a=1'],
     ['set-cookie', 'b=2'],
-    ['x-nitro-prerender', '/docs/_og/s/o_' + threadId + '.png, %2Fdocs%2Fnext']
+    ['x-nitro-prerender', '/docs/_og/s/o_' + threadId + '.png, /thread?next']
   ] }),
   '/slow': () => gate.promise.then(() => new Response(String(threadId))),
   '/open': () => (gate.resolve(), new Response()),
@@ -179,6 +179,20 @@ export const closePrerenderer = async () => {
     expect(new Set(cards.map(([, thread]) => thread)).size).toBe(2);
     for (const [name, thread] of cards)
       expect(await text(`/docs/_og/s/${name}.png`)).toBe(thread);
+    pool.end();
+  });
+
+  it('renders what else a page registers on any thread', async () => {
+    start(2);
+
+    const page = await route('/page');
+    const [, home] = /o_(\d+)/.exec(page.headers.get('x-nitro-prerender')!)!;
+    const [first, next] = await Promise.all([
+      text('/thread'),
+      text('/thread?next')
+    ]);
+    expect(first).toBe(home);
+    expect(next).not.toBe(home);
     pool.end();
   });
 
