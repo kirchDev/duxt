@@ -193,7 +193,7 @@ overrides:
 patchedDependencies:
   '@nuxt/icon@2.6.5': 35551eb3f5c5b7f3bce4a274ff4b17f21d8cd63da8068398a8efea99b0cf3294
   '@nuxt/nitro-server@4.7.1': b9e7ae5a1867604a6ea91982c393b008fca1ae9c6c8a2cdeb9db88007d2a9e98
-  '@nuxtjs/sitemap@9.4.1': 92f9df1fb5c2c9ca4cc0a03e67a067104a8d7452f2447d1b800a5f99bd8f1d61
+  '@nuxtjs/sitemap@9.4.1': 62a7cb9d757f84e497e1d2cd26254a42514ee8f45c3849e9a921099ce52db8aa
   '@rollup/plugin-inject@5.0.5': 7ae493250c82c6bea3036e8b1966c363ec397186a45a1024a7e0caf2868a2f2b
   hast-util-raw@9.1.0: 6c769c66895c0b7a93903837b0ea28ccd85b5e098ac9e7520011ea278579ec20
   nitropack@2.14.0: 43a8ab63b6c3d06ed443d5e45138c04ddf36d3ce8e5cdd5d58ff620e57918ad0
@@ -443,7 +443,7 @@ importers:
         version: 7.3.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.3)(mlly@1.8.2)(nuxt@4.7.1(patch_hash=587ed310042e87460d4d33dbc445e829ce713410d768c6023ed540920440b086)(88e60c709d0ee788c15f0f63e3d8ff0a))(oxc-parser@0.163.0)(rolldown@1.4.0)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.71.1)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))(valibot@1.6.0(typescript@6.0.3))(vue@3.5.48(typescript@6.0.3))(zod@4.6.7)
       '@nuxtjs/sitemap':
         specifier: ^9.4.1
-        version: 9.4.1(patch_hash=92f9df1fb5c2c9ca4cc0a03e67a067104a8d7452f2447d1b800a5f99bd8f1d61)(@nuxt/schema@4.7.1)(@oxc-project/types@0.159.0)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.3)(mlly@1.8.2)(nuxt@4.7.1(patch_hash=587ed310042e87460d4d33dbc445e829ce713410d768c6023ed540920440b086)(88e60c709d0ee788c15f0f63e3d8ff0a))(rolldown@1.4.0)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.71.1)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))(valibot@1.6.0(typescript@6.0.3))(vue@3.5.48(typescript@6.0.3))(zod@4.6.7)
+        version: 9.4.1(patch_hash=62a7cb9d757f84e497e1d2cd26254a42514ee8f45c3849e9a921099ce52db8aa)(@nuxt/schema@4.7.1)(@oxc-project/types@0.159.0)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.3)(mlly@1.8.2)(nuxt@4.7.1(patch_hash=587ed310042e87460d4d33dbc445e829ce713410d768c6023ed540920440b086)(88e60c709d0ee788c15f0f63e3d8ff0a))(rolldown@1.4.0)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.71.1)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))(valibot@1.6.0(typescript@6.0.3))(vue@3.5.48(typescript@6.0.3))(zod@4.6.7)
       '@resvg/resvg-js':
         specifier: ^2.6.2
         version: 2.6.2
@@ -15718,7 +15718,7 @@ snapshots:
       - unplugin
       - vue
 
-  '@nuxtjs/sitemap@9.4.1(patch_hash=92f9df1fb5c2c9ca4cc0a03e67a067104a8d7452f2447d1b800a5f99bd8f1d61)(@nuxt/schema@4.7.1)(@oxc-project/types@0.159.0)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.3)(mlly@1.8.2)(nuxt@4.7.1(patch_hash=587ed310042e87460d4d33dbc445e829ce713410d768c6023ed540920440b086)(88e60c709d0ee788c15f0f63e3d8ff0a))(rolldown@1.4.0)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.71.1)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))(valibot@1.6.0(typescript@6.0.3))(vue@3.5.48(typescript@6.0.3))(zod@4.6.7)':
+  '@nuxtjs/sitemap@9.4.1(patch_hash=62a7cb9d757f84e497e1d2cd26254a42514ee8f45c3849e9a921099ce52db8aa)(@nuxt/schema@4.7.1)(@oxc-project/types@0.159.0)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.3)(mlly@1.8.2)(nuxt@4.7.1(patch_hash=587ed310042e87460d4d33dbc445e829ce713410d768c6023ed540920440b086)(88e60c709d0ee788c15f0f63e3d8ff0a))(rolldown@1.4.0)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.71.1)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))(valibot@1.6.0(typescript@6.0.3))(vue@3.5.48(typescript@6.0.3))(zod@4.6.7)':
     dependencies:
       '@nuxt/kit': 4.7.1(@nuxt/schema@4.7.1)(confbox@0.3.2)(dotenv@17.4.2)(giget@3.3.1)(jiti@2.7.0)(magic-string@1.4.3)(mlly@1.8.2)(oxc-parser@0.161.0)(rolldown@1.4.0)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.4.0)(rollup@4.71.1)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
       consola: 3.4.2

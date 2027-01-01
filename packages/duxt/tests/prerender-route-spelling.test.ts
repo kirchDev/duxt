@@ -52,6 +52,7 @@ type RenderedPage = {
   contentType: string;
   contents: string;
   duxtAnalysis?: Record<string, unknown>;
+  _sitemap?: { loc: string };
 };
 
 const readJson = (path: string) =>
@@ -198,8 +199,8 @@ async function render(
       // what the shard does before and after them.
       read: async (hook: (page: RenderedPage) => void) => {
         mkdirSync(join(root, 'public'));
-        mkdirSync(join(root, 'staging'));
-        writeFileSync(join(root, 'staging/registered-routes.json'), '[]');
+        mkdirSync(join(root, 'staging/registered-routes'), { recursive: true });
+        writeFileSync(join(root, 'staging/registered-routes/0.json'), '[]');
         const pages: RenderedPage[] = [];
         for (const route of seeds) {
           const page: RenderedPage = {
@@ -360,6 +361,8 @@ it('hands over no analysis of rewritten HTML or of what JSON would change', asyn
     if (page.route === '/guide') page.contents += '<!-- rewritten -->';
     if (page.route === '/about')
       page.duxtAnalysis!.sitemap = { loc: page.route, lastmod: new Date(0) };
+    // The hook runs in assembly as well, on an entry of its own.
+    if (page.route === '/') page._sitemap!.loc = '/home';
   });
 
   expect(pages).toHaveProperty(['/', 'sitemap'], { loc: '/' });

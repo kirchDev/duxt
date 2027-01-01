@@ -1,16 +1,17 @@
 diff --git a/dist/module.mjs b/dist/module.mjs
-index 0e3b870..8809fe5 100644
+index 0e3b870..2c361e0 100644
 --- a/dist/module.mjs
 +++ b/dist/module.mjs
-@@ -91,11 +91,19 @@ export async function readSourcesFromFilesystem(filename) {
+@@ -91,11 +91,20 @@ export async function readSourcesFromFilesystem(filename) {
  		nitro.hooks.hook("prerender:generate", async (route) => {
  			const html = route.contents;
  			if (!route.fileName?.endsWith(".html") || !html || ["/200.html", "/404.html"].includes(route.route)) return;
 +			// A split build hands back what these bytes yielded before, and takes
-+			// what a first parse yields.
-+			const known = route.duxtAnalysis;
++			// what a first parse yields. That is a copy, for a later hook may change
++			// the entry. One that another hook has begun holds more than these bytes.
++			const known = route._sitemap ? void 0 : route.duxtAnalysis;
 +			if (known?.sitemap) {
-+				route._sitemap = known.sitemap;
++				route._sitemap = structuredClone(known.sitemap);
 +				return;
 +			}
  			if (NuxtRedirectHtmlRegex.test(html)) {
@@ -18,27 +19,27 @@ index 0e3b870..8809fe5 100644
  					loc: route.route,
  					_sitemap: false
  				};
-+				if (known) known.sitemap = route._sitemap;
++				if (known) known.sitemap = structuredClone(route._sitemap);
  				return;
  			}
  			const extractedMeta = parseHtmlExtractSitemapMeta(html, {
-@@ -112,6 +120,7 @@ export async function readSourcesFromFilesystem(filename) {
+@@ -112,6 +121,7 @@ export async function readSourcesFromFilesystem(filename) {
  					loc: route.route,
  					_sitemap: false
  				};
-+				if (known) known.sitemap = route._sitemap;
++				if (known) known.sitemap = structuredClone(route._sitemap);
  				return;
  			}
  			route._sitemap = defu(route._sitemap, { loc: route.route });
-@@ -124,6 +133,7 @@ export async function readSourcesFromFilesystem(filename) {
+@@ -124,6 +134,7 @@ export async function readSourcesFromFilesystem(filename) {
  				}
  			}
  			route._sitemap = defu(extractedMeta, route._sitemap);
-+			if (known) known.sitemap = route._sitemap;
++			if (known) known.sitemap = structuredClone(route._sitemap);
  		});
  		nitro.hooks.hook("prerender:done", async () => {
  			if (!prerenderSitemap) return;
-@@ -1046,7 +1056,7 @@ var module_default = defineNuxtModule({
+@@ -1046,7 +1057,7 @@ var module_default = defineNuxtModule({
  		if (prerenderSitemap) routeRules.headers = {
  			"Content-Type": "text/xml; charset=UTF-8",
  			"Cache-Control": config.cacheMaxAgeSeconds ? `public, max-age=${config.cacheMaxAgeSeconds}, must-revalidate` : "no-cache, no-store",

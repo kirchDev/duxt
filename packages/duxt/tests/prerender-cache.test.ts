@@ -46,6 +46,7 @@ import {
   renderEverything,
   renderWithCache,
   type SitemapEntry,
+  type SitemapHook,
   type SitePage
 } from './fixtures/split-assembly';
 
@@ -88,6 +89,8 @@ type AnalysedPage = [
   hash: string,
   value: { links: unknown; sitemap?: SitemapEntry }
 ];
+
+const extraImage = { loc: 'https://docs.example/extra.png' };
 
 /** What the installed sitemap module reads from a page on its own. */
 async function sitemapEntry(route: string, contents: string) {
@@ -676,6 +679,108 @@ describe('split prerender performance', () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+
+  it.each([
+    [
+      'after',
+      (page) => {
+        ((page._sitemap!.images ??= []) as object[]).push(extraImage);
+      }
+    ],
+    [
+      'before',
+      (page) => {
+        // Nothing could copy the function.
+        const images = [extraImage];
+        page._sitemap = { loc: page.route, images, later: () => images };
+      }
+    ]
+  ] satisfies ['before' | 'after', SitemapHook][])(
+    'adds to a sitemap entry once in every build, with a hook %s the module',
+    async (place, add) => {
+      const root = mkdtempSync(join(tmpdir(), 'duxt-page-analysis-'));
+      try {
+        const pages = (await analysedGeneration(root)).pages.map((page) => ({
+          ...page,
+          html: page.html.replace('</html>', `<img src="${page.path}.png">$&`)
+        }));
+        // Every build compares this page, and nothing there tells of the hook.
+        const sample = '/other';
+        const hooks = {
+          [place]: (page) => {
+            if (page.route !== sample) add(page);
+          }
+        } as Record<typeof place, SitemapHook>;
+        let cache: string | undefined;
+        for (const name of ['first', 'second', 'third']) {
+          const build = join(root, name);
+          const shards = join(build, 'shards');
+          const plan = planOf(pages);
+          if (cache)
+            renderWithCache(build, shards, plan, pages, cache, [sample]);
+          else {
+            renderEverything(shards, plan, pages);
+            const lines: AnalysedPage[] = [];
+            for (const { path, html } of pages)
+              // The first build reads the third page itself.
+              if (path !== '/source')
+                lines.push([
+                  path,
+                  hashBytes(html),
+                  {
+                    links: await extractPayload(html),
+                    sitemap: await sitemapEntry(path, html)
+                  }
+                ]);
+            stageAnalysis(shards, lines);
+          }
+          const result = join(build, 'result');
+          const { sitemap } = await assemble(
+            build,
+            result,
+            plan,
+            shards,
+            cache,
+            hooks
+          );
+          const own = (path: string) => ({
+            loc: `https://docs.example${path}.png`
+          });
+          const added = {
+            ...(place === 'before' && { later: expect.any(Function) })
+          };
+          // What another hook has begun does not come from these bytes alone.
+          const kept = place === 'after';
+          expect(Object.fromEntries(sitemap), name).toEqual({
+            [sample]: {
+              reused: false,
+              entry: { loc: sample, images: [own(sample)] }
+            },
+            '/source': {
+              reused: kept && Boolean(cache),
+              entry: {
+                loc: '/source',
+                images: [own('/source'), extraImage],
+                ...added
+              }
+            },
+            '/target': {
+              reused: kept,
+              entry: {
+                loc: '/target',
+                images: [own('/target'), extraImage],
+                ...added
+              }
+            }
+          });
+          cache = join(build, 'cache');
+          stagePageCache(result, cache);
+        }
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    }
+  );
 
   it('reuses the stored analysis of an unchanged page and nothing without a sample', async () => {
     const root = mkdtempSync(join(tmpdir(), 'duxt-page-analysis-'));

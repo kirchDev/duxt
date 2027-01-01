@@ -51,6 +51,7 @@ export const extractPayload = new Function(
 ) => Promise<LinkPayload>;
 
 export type SitemapEntry = { loc: string; [name: string]: unknown };
+export type SitemapHook = (page: SitemapContext) => void;
 type SitemapContext = {
   route: string;
   fileName?: string;
@@ -68,6 +69,7 @@ const { defu } = (await import(
 )) as { defu: (...values: object[]) => object };
 
 /** The installed sitemap module's own hook, patch included. */
+let sitemapParses = 0;
 const sitemapSource = readFileSync(sitemapEntry, 'utf8');
 const sitemapHook = sitemapSource.slice(
   sitemapSource.indexOf(
@@ -83,7 +85,10 @@ export const readSitemapEntry = new Function(
   `${/^const NuxtRedirectHtmlRegex = .*$/m.exec(sitemapSource)![0]}
   return ${sitemapHook.slice(0, sitemapHook.indexOf(');\n\t\tnitro.hooks.hook('))};`
 )(
-  parseHtmlExtractSitemapMeta,
+  (...input: Parameters<typeof parseHtmlExtractSitemapMeta>) => {
+    sitemapParses += 1;
+    return parseHtmlExtractSitemapMeta(...input);
+  },
   defu,
   (path: string) => `https://docs.example${path}`,
   { discoverImages: true, discoverVideos: true, sitemaps: {} }
@@ -292,14 +297,16 @@ export type Checked = { payload: LinkPayload; reused: boolean };
 
 /**
  * Runs the assembly's own hook over a shard set, with the link checker's and
- * the sitemap's `prerender:generate` hooks behind it as their patches read.
+ * the sitemap's `prerender:generate` hooks behind it as their patches read. A
+ * site may have hooks of its own around the sitemap's.
  */
 export async function assemble(
   root: string,
   result: string,
   plan: PrerenderPlan,
   shards: string,
-  cache?: string
+  cache?: string,
+  site: Partial<Record<'before' | 'after', SitemapHook>> = {}
 ) {
   type Handler = (...args: never[]) => unknown;
   const nuxtHooks = new Map<string, Handler>();
@@ -361,10 +368,15 @@ export async function assemble(
 
   const sitemap = new Map<string, { entry: SitemapEntry; reused: boolean }>();
   nitro.hooks.hook('prerender:generate', (async (context: SitemapContext) => {
-    const reused = Boolean(context.duxtAnalysis?.sitemap);
+    site.before?.(context);
+    const parses = sitemapParses;
     await readSitemapEntry(context);
     if (context._sitemap)
-      sitemap.set(context.route, { entry: context._sitemap, reused });
+      sitemap.set(context.route, {
+        entry: context._sitemap,
+        reused: parses === sitemapParses
+      });
+    site.after?.(context);
   }) as Handler);
 
   let compiled: (() => Promise<void>) | undefined;
