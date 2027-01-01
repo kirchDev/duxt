@@ -156,6 +156,32 @@ it('reads the new pages of a branch that moved since the last download', async (
   expect(readFileSync(join(cwd, 'docs/index.md'), 'utf8')).toBe('# Second');
 });
 
+it.each([
+  ['a tag', []],
+  ['an annotated tag', ['-a', '-m', 'Release']]
+])('reads the new pages of %s that moved', async (_, options) => {
+  const tag = () =>
+    git(
+      '-c',
+      'user.name=Test',
+      '-c',
+      'user.email=test@example.com',
+      'tag',
+      '-f',
+      ...options,
+      'v1'
+    );
+  tag();
+  await build({ tag: 'v1' });
+
+  moveMain();
+  tag();
+
+  const { cwd, keys } = await build({ tag: 'v1' });
+  expect(keys).toEqual(['added.md', 'index.md']);
+  expect(readFileSync(join(cwd, 'docs/index.md'), 'utf8')).toBe('# Second');
+});
+
 it('repairs a download that already records the commit it does not hold', async () => {
   const { cwd } = await build({ branch: 'main' });
   moveMain();
