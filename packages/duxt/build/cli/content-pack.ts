@@ -61,8 +61,11 @@ export async function duxtContentPack(
 ): Promise<ContentPackResult> {
   const root = process.cwd();
   const buildDir = await mkdtemp(join(root, '.nuxt-pack-'));
+  const nodeEnv = process.env.NODE_ENV;
   let nuxt: Awaited<ReturnType<typeof loadNuxt>> | undefined;
   try {
+    // As `nuxt build` does. Anything else shows drafts, and a bundle goes live.
+    process.env.NODE_ENV = 'production';
     nuxt = await loadNuxt({ cwd: root, dev: false, overrides: { buildDir } });
     nuxt.options._prepare = true;
     await buildNuxt(nuxt);
@@ -194,6 +197,8 @@ export async function duxtContentPack(
     try {
       await nuxt?.close();
     } finally {
+      if (nodeEnv === undefined) delete process.env.NODE_ENV;
+      else process.env.NODE_ENV = nodeEnv;
       await rm(buildDir, { recursive: true, force: true });
     }
   }

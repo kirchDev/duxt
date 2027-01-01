@@ -1,10 +1,13 @@
 import { spawnSync } from 'node:child_process';
 import {
+  chmodSync,
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   writeFileSync
 } from 'node:fs';
@@ -197,12 +200,13 @@ it('assigns every test, fixture and browser part exactly once', () => {
       'components',
       'landing',
       'consent',
-      'create',
-      'sidebar',
-      'focus',
-      'header',
-      'menu'
-    ].map((part) => ['check:interactive', part])
+      'create'
+    ].map((part) => ['check:interactive', part]),
+    ...['unchanged', 'renamed'].map((part) => ['check:wiki', part]),
+    ...['sidebar', 'focus', 'header', 'menu'].map((part) => [
+      'check:interactive',
+      part
+    ])
   ]);
 });
 
@@ -410,6 +414,11 @@ it('passes only selected tasks from an independent matrix row and rejects a miss
   expect(missing.stderr).toContain('Missing or invalid flag for format');
 });
 
+const siteArchives = (job: Job, matrix: Context) =>
+  render((job as Job & { env: { SITE_ARCHIVES: string } }).env.SITE_ARCHIVES, {
+    matrix
+  });
+
 it('reuses the same run’s build when only the failed jobs are rerun', () => {
   interface Step {
     uses?: string;
@@ -431,7 +440,13 @@ it('reuses the same run’s build when only the failed jobs are rerun', () => {
       site: {
         steps: Step[];
         strategy: {
-          matrix: { include: { tasks: string; 'content-data'?: boolean }[] };
+          matrix: {
+            include: {
+              tasks?: string;
+              'part-of'?: string;
+              archives?: string;
+            }[];
+          };
         };
       };
     };
@@ -445,7 +460,7 @@ it('reuses the same run’s build when only the failed jobs are rerun', () => {
 
   expect(uploads.map((step) => step.with?.name)).toEqual([
     'ci-site-${{ matrix.app }}',
-    'ci-site-data'
+    'ci-site-${{ env.EXTRA_ARCHIVE }}'
   ]);
   expect(download?.background).toBe(true);
   const steps = jobs.site.steps;
@@ -458,19 +473,36 @@ it('reuses the same run’s build when only the failed jobs are rerun', () => {
   expect(wait).toBeLessThan(
     steps.findIndex((step) => step.name === 'Unpack the build')
   );
-  expect(download?.with?.pattern).toBe(
-    "${{ matrix.demo-only && 'ci-site-demo' || matrix.content-data && 'ci-site-{www,data,pack}' || 'ci-site-{www,demo}' }}"
-  );
+  const { site, 'demo-site': demo } = ci().jobs;
+  const pattern = (job: Job, matrix: Context) =>
+    render(download!.with!.pattern!, {
+      matrix,
+      env: { SITE_ARCHIVES: siteArchives(job, matrix) }
+    });
+  expect(pattern(demo!, {})).toBe('ci-site-demo');
+  for (const matrix of jobs.site.strategy.matrix.include) {
+    const task = matrix.tasks ?? matrix['part-of'];
+    const expected =
+      task === 'check:extensions'
+        ? 'www,data,pack'
+        : task === 'check:wikilinks'
+          ? 'www,data,bundle'
+          : ['check:wiki', 'check:infobox'].includes(task ?? '')
+            ? 'www,data,pack,bundle'
+            : 'www,demo';
+    expect(pattern(site!, matrix), task).toBe(`ci-site-{${expected}}`);
+  }
   expect(download?.with?.['merge-multiple']).toBe(true);
   expect(download?.with?.['run-id']).toBeUndefined();
   for (const step of uploads) expect(step.with?.overwrite).toBe(true);
 
   const packTasks = jobs.site.strategy.matrix.include
-    .filter((job) => job['content-data'])
-    .map((job) => job.tasks);
+    .filter((job) => job.archives)
+    .map((job) => job.tasks ?? job['part-of']);
   expect(packTasks.toSorted()).toEqual([
     'check:extensions',
     'check:infobox',
+    'check:wiki',
     'check:wiki',
     'check:wikilinks'
   ]);
@@ -763,7 +795,7 @@ it('builds, packs and uploads the site for a merge group as for a PR', () => {
   const state = (context: Context) => ({
     ...context,
     matrix: { app: 'www' },
-    env: { RUN_BUILD: 'true' },
+    env: { RUN_BUILD: 'true', EXTRA_ARCHIVE: 'data' },
     steps: {
       'content-parse': { outputs: { fingerprint: 'rows' } },
       'content-cache': { outputs: { 'cache-hit': 'true' } }
@@ -774,6 +806,124 @@ it('builds, packs and uploads the site for a merge group as for a PR', () => {
     expect(applies(step.if, state(pull())), step.name).toBe(true);
     // A dev push only warms the parse cache.
     expect(applies(step.if, state(push)), step.name).toBe(false);
+  }
+});
+
+it('uploads each data archive alongside the job that produced it', () => {
+  const { build } = ci().jobs;
+  const { env } = build as Job & { env: Record<string, string> };
+  for (const [app, names] of [
+    ['www', ['www', 'data']],
+    ['pack', ['pack', 'bundle']],
+    ['demo', ['demo']]
+  ] as const) {
+    const matrix = { app };
+    const context = {
+      ...pull(),
+      matrix,
+      runner: { temp: '/temp' },
+      env: {
+        RUN_BUILD: 'true',
+        EXTRA_ARCHIVE: render(env.EXTRA_ARCHIVE!, { matrix })
+      }
+    };
+    const uploads = used(build!, 'upload-artifact').filter((step) =>
+      applies(step.if, context)
+    );
+    expect(uploads.map((step) => render(step.with!.name!, context))).toEqual(
+      names.map((name) => `ci-site-${name}`)
+    );
+    for (const [index, name] of names.entries()) {
+      expect(
+        render(uploads[index]!.with!.path!, context).trim().split('\n')
+      ).toEqual([`/temp/${name}.tar.zst`, `/temp/${name}.json`]);
+    }
+  }
+});
+
+it('hands each packing check just the archives it reads', () => {
+  const { build, site } = ci().jobs;
+  const root = mkdtempSync(join(tmpdir(), 'duxt-ci-pack-'));
+  const write = (path: string, text: string) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  };
+  const run = (step: Step, matrix: Context, cwd: string) => {
+    const result = bash(
+      render(step.run, { ...pull({ base: 'main' }), matrix }),
+      join(root, cwd),
+      {
+        PATH: `${join(root, 'bin')}:${process.env.PATH}`,
+        RUNNER_TEMP: join(root, 'temp'),
+        GITHUB_ENV: join(root, 'env'),
+        SITE_ARCHIVES: siteArchives(site!, matrix)
+      }
+    );
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+  };
+  try {
+    const rows = 'apps/www/.data/content/contents.sqlite';
+    // The packer: it parses on its own, and knows nothing of the site's build.
+    write(
+      'bin/node',
+      `#!/bin/sh
+for directory; do :; done
+mkdir -p "$directory/id" .data/content
+echo bundle > "$directory/id/page"
+echo id > "$directory/current"
+echo 'rows of the packer' > .data/content/contents.sqlite
+`
+    );
+    chmodSync(join(root, 'bin/node'), 0o755);
+    mkdirSync(join(root, 'temp/site'), { recursive: true });
+    mkdirSync(join(root, 'apps/www'), { recursive: true });
+    run(named(build!, 'Pack the content'), { app: 'pack' }, 'apps/www');
+    // The archives the jobs pass on.
+    rmSync(join(root, 'apps'), { recursive: true });
+    rmSync(join(root, 'temp/bundle'), { recursive: true });
+    write(rows, 'rows of the site');
+    write('apps/www/.data/content/source/page.md', 'source');
+    write('apps/www/.data/duxt/report-notes.json', 'notes');
+    write('apps/www/.output/server.mjs', 'server');
+    run(named(build!, 'Pack the build'), { app: 'www' }, '.');
+    for (const archive of ['www', 'data', 'pack', 'bundle'])
+      renameSync(
+        join(root, `temp/${archive}.tar.zst`),
+        join(root, `temp/site/${archive}.tar.zst`)
+      );
+
+    const { include } = (
+      site as Job & { strategy: { matrix: { include: Context[] } } }
+    ).strategy.matrix;
+    const checks = include.filter((row) => row.archives);
+    expect(checks.length).toBeGreaterThan(3);
+    for (const matrix of checks) {
+      for (const path of ['apps', 'env', 'temp/bundle'])
+        rmSync(join(root, path), { recursive: true, force: true });
+      mkdirSync(join(root, 'apps/www'), { recursive: true });
+      run(named(site!, 'Unpack content data'), matrix, 'apps/www');
+      const file = (path: string) => readFileSync(join(root, path), 'utf8');
+      const name = String(matrix.name);
+      if (matrix.tasks === 'check:extensions') {
+        expect(existsSync(join(root, 'temp/bundle')), name).toBe(false);
+        expect(existsSync(join(root, 'env')), name).toBe(false);
+      } else {
+        const bundle = /^CI_PACK_BUNDLE=(.+)$/m.exec(file('env'))?.[1];
+        expect(bundle, name).toBe(join(root, 'temp/bundle'));
+        expect(readFileSync(join(bundle!, 'current'), 'utf8')).toBe('id\n');
+        expect(readFileSync(join(bundle!, 'id/page'), 'utf8')).toBe('bundle\n');
+      }
+      // Its report compares the rows with the notes of the site's build.
+      expect(file(rows).trim(), name).toBe(
+        matrix.tasks === 'check:wikilinks'
+          ? 'rows of the site'
+          : 'rows of the packer'
+      );
+      expect(file('apps/www/.data/content/source/page.md')).toBe('source');
+      expect(file('apps/www/.data/duxt/report-notes.json')).toBe('notes');
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });
 
@@ -1014,22 +1164,42 @@ it('reads only site artifacts this run built for the same revision and plan', ()
         variables(record, revision, matrix, env)
       );
       expect(result.status, result.stderr).toBe(0);
-      for (const artifact of app === 'www' ? ['www', 'data'] : [app]) {
+      for (const artifact of app === 'www'
+        ? ['www', 'data']
+        : app === 'pack'
+          ? ['pack', 'bundle']
+          : [app]) {
         writeFileSync(join(files, `${artifact}.tar.zst`), artifact);
         cpSync(join(temp, `${artifact}.json`), join(files, `${artifact}.json`));
       }
     };
     const consume = (
-      row: 'content-data' | 'demo-only' | '',
+      row: 'pack' | 'bundle' | 'both' | 'demo-only' | '',
       env: Record<string, string> = {}
     ) => {
-      const matrix = { [row]: true };
-      const selected = { ...context(head, matrix), env: { RUN_CHECK: 'true' } };
+      const job = row === 'demo-only' ? ci().jobs['demo-site']! : site!;
+      const tasks = {
+        pack: 'check:extensions',
+        bundle: 'check:wikilinks',
+        both: 'check:wiki',
+        'demo-only': 'check:interactive',
+        '': 'check:seo'
+      };
+      const matrix = (
+        job as Job & { strategy: { matrix: { include: Context[] } } }
+      ).strategy.matrix.include.find(
+        (entry) => (entry.tasks ?? entry['part-of']) === tasks[row]
+      )!;
+      const SITE_ARCHIVES = siteArchives(job, matrix);
+      const selected = {
+        ...context(head, matrix),
+        env: { RUN_CHECK: 'true', SITE_ARCHIVES }
+      };
       expect(applies(verify.if, selected)).toBe(true);
       return bash(
         render(verify.run, context(head, matrix)),
         root,
-        variables(verify, head, matrix, env)
+        variables(verify, head, matrix, { SITE_ARCHIVES, ...env })
       );
     };
     const reset = () => {
@@ -1040,11 +1210,33 @@ it('reads only site artifacts this run built for the same revision and plan', ()
 
     reset();
     expect(consume('').status).toBe(0);
-    expect(consume('content-data').status).toBe(0);
+    expect(consume('both').status).toBe(0);
     // Rerunning only the failed site jobs keeps the build of the first attempt.
-    expect(consume('content-data', { GITHUB_RUN_ATTEMPT: '2' }).status).toBe(0);
+    expect(consume('both', { GITHUB_RUN_ATTEMPT: '2' }).status).toBe(0);
+    // A rerun of Build (pack) need not rerun Build (www).
+    produce('pack', head, { GITHUB_RUN_ATTEMPT: '2' });
+    const retry = { GITHUB_RUN_ATTEMPT: '2' };
+    expect(consume('both', retry).status).toBe(0);
+    for (const name of ['data', 'bundle']) {
+      reset();
+      const recordFile = join(files, `${name}.json`);
+      const old = JSON.parse(readFileSync(recordFile, 'utf8'));
+      writeFileSync(recordFile, JSON.stringify({ ...old, attempt: '2' }));
+      const split = consume('both', retry);
+      expect(split.status, name).toBe(1);
+      expect(split.stdout, name).toContain('different build attempts');
+    }
+    reset();
+    rmSync(join(files, 'bundle.tar.zst'));
+    expect(consume('pack').status).toBe(0);
+    expect(consume('bundle').status).toBe(1);
+    reset();
+    rmSync(join(files, 'pack.tar.zst'));
+    expect(consume('bundle').status).toBe(0);
+    expect(consume('pack').status).toBe(1);
+    reset();
     // The jobs of the demo start before duxt.app is built.
-    for (const artifact of ['www', 'data', 'pack'])
+    for (const artifact of ['www', 'data', 'pack', 'bundle'])
       rmSync(join(files, `${artifact}.tar.zst`));
     expect(consume('demo-only').status).toBe(0);
     rmSync(join(files, 'demo.tar.zst'));
@@ -1063,16 +1255,13 @@ it('reads only site artifacts this run built for the same revision and plan', ()
     };
     rejects('missing archive', () => rmSync(join(files, 'demo.tar.zst')));
     rejects('missing record', () => rmSync(join(files, 'www.json')));
+    rejects('missing pack', () => rmSync(join(files, 'pack.tar.zst')), 'both');
     rejects(
-      'missing pack',
-      () => rmSync(join(files, 'pack.tar.zst')),
-      'content-data'
+      'missing bundle',
+      () => rmSync(join(files, 'bundle.tar.zst')),
+      'both'
     );
-    rejects(
-      'missing data',
-      () => rmSync(join(files, 'data.json')),
-      'content-data'
-    );
+    rejects('missing data', () => rmSync(join(files, 'data.json')), 'both');
     rejects('member alone', () =>
       produce('www', member, { PLAN: `plan-${head}` })
     );

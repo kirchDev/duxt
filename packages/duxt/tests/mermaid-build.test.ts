@@ -22,6 +22,7 @@ vi.mock('nuxt/kit', () => ({ addTemplate: vi.fn() }));
 vi.mock('../build/browser', () => ({ browserPath: vi.fn(() => null) }));
 vi.mock('../build/content/content-cache', () => ({
   readContentCache: vi.fn(),
+  separateParseCache: () => undefined,
   shareContentCache: () => {}
 }));
 vi.mock('../build/mermaid/render', () => ({ renderMermaidSources: vi.fn() }));

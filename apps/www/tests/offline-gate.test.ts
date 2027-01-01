@@ -145,7 +145,13 @@ it.each([
   [
     'shared site check helper',
     ['apps/www/scripts/staged-content-pack.ts'],
-    ['build:app', 'check:extensions', 'check:infobox', 'check:wikilinks']
+    [
+      'build:app',
+      'check:extensions',
+      'check:infobox',
+      'check:wiki',
+      'check:wikilinks'
+    ]
   ],
   [
     'consumer prerender fixture',

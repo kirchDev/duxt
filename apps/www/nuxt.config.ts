@@ -13,7 +13,6 @@ import {
 } from '../../packages/duxt/build/prerender/source-snapshot';
 import { readPlan } from '../../packages/duxt/build/prerender/plan';
 import { restoreClient } from '../../packages/duxt/build/prerender/inputs';
-import { setupPrerenderHighlight } from '../../packages/duxt/build/prerender/highlight';
 import { publishFontLicenses } from '../../packages/duxt/build/config/theme';
 import { enableWwwPageReuse } from './build/page-inputs';
 import { refuseGitDirectory } from '../../scripts/git-dir-guard.ts';
@@ -554,9 +553,6 @@ export default ${JSON.stringify({
       if (cloudflare) {
         if (!baseline && hasSourceSnapshot()) enableWwwPageReuse(nuxt);
         if (clearBaseline) nuxt.hook('close', clearBaseline);
-        // `duxt prerender` sets this up itself, and a second call would
-        // rename the parse database again.
-        if (baseline || !hasSourceSnapshot()) setupPrerenderHighlight(nuxt);
         process.env.DUXT_DEPLOY_SITEMAP_TIMESTAMP = new Date(
           workerSourceTimestamp(join(siteDir, '../..')) * 1000
         ).toISOString();

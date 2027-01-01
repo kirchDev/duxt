@@ -177,8 +177,7 @@ for (const [site, mode, sameHighlighter] of JSON.parse(process.argv[2])) {
   Object.assign(highlight, copyOf(plugin));
   if (!failed) await nuxt.close();
 
-  // A deploy has a database of its own.
-  const database = new DatabaseSync(mode === 'with' ? filename + '.prerender' : filename, { readOnly: true });
+  const database = new DatabaseSync(filename, { readOnly: true });
   const tables = database.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all();
   run.rows = Object.fromEntries(tables.map(({ name }) => [
     name, database.prepare('SELECT * FROM "' + name + '" ORDER BY id').all()
@@ -245,13 +244,18 @@ function write(
       if (JSON.stringify(tree).includes('%fail%')) throw new Error('cannot parse');
     }, { textOnly: true });`,
     'deploy.ts': `
-      import { setupPrerenderHighlight } from ${JSON.stringify(join(linked, 'build/prerender/highlight'))};
+      import { setupHighlight } from ${JSON.stringify(join(linked, 'build/content/highlight'))};
+      import { readOnce } from ${JSON.stringify(join(linked, 'build/content/parse-once'))};
       export default (_, nuxt) => {
         const { mode } = globalThis.run;
         nuxt.hook('mdc:configSources', (paths) => {
           paths.push(import.meta.dirname + '/' + mode + '.mjs');
         });
-        if (mode === 'with') setupPrerenderHighlight(nuxt);
+        if (mode === 'with') {
+          readOnce(nuxt);
+          setupHighlight(nuxt);
+          // Content stores a hash of these options with every row.
+        } else nuxt.options.content.build.markdown.duxtLanguages = 1;
       };`,
     'with.mjs': `export default { shiki: { setup(highlighter) { globalThis.shiki = highlighter; } } };`,
     // All that a deploy does without the two steps: it loads the grammars first.
@@ -466,7 +470,7 @@ echo "nested"
     expect([without.texts, without.lines]).toEqual([21, 51]);
     expect([once.texts, once.lines]).toEqual([7, 14]);
     // All pages of a collection have one list of configs, which must not grow.
-    expect([without.configs, once.configs]).toEqual([0, 1]);
+    expect([without.configs, once.configs]).toEqual([0, 2]);
   });
 
   it('hands out no line that Shiki gave up on', async () => {

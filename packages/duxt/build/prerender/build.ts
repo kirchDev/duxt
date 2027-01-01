@@ -30,6 +30,7 @@ import { duxtFallbackLocale } from '../config/fallback-locale';
 import { servedLocaleCodes } from '../config/serve-locales';
 import {
   readContentCache,
+  separateParseCache,
   shareContentCache,
   snapshotParseCache
 } from '../content/content-cache';
@@ -51,7 +52,6 @@ import {
   type PageInputs
 } from './inputs';
 import { readRegularFile, readShared } from './files';
-import { setupPrerenderHighlight } from './highlight';
 import {
   cacheSource,
   generatedAsset,
@@ -437,7 +437,7 @@ export function setupSplitPrerender(
   Object.assign(nuxt, { [splitDiagrams]: handover });
   nuxt.hook('modules:before', async () => {
     await setStaticIconProvider(nuxt);
-    parseDatabase = setupPrerenderHighlight(
+    parseDatabase = separateParseCache(
       nuxt,
       plan
         ? join(resolve(command.plan), 'parsed-content.sqlite')

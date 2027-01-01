@@ -46,6 +46,47 @@ function git(root: string, ...args: string[]): string {
   return result.stdout.trim();
 }
 
+/** The code on a page, each line in the pieces that have a colour of their own. */
+function colouredLines(root: string, file: string): string[][] {
+  const db = new DatabaseSync(join(root, '.data/content/contents.sqlite'), {
+    readOnly: true
+  });
+  const row = db
+    .prepare('SELECT value FROM _development_cache WHERE id LIKE ?')
+    .get(`%/${file}`);
+  db.close();
+  type Node = string | [tag: string, props: object, ...children: Node[]];
+  const text = (node: Node): string =>
+    typeof node === 'string'
+      ? node
+      : (node.slice(2) as Node[]).map(text).join('');
+  const lines = (node: Node): string[][] => {
+    if (typeof node === 'string') return [];
+    const [tag, props, ...children] = node;
+    return tag === 'span' && 'line' in props
+      ? [children.map(text)]
+      : children.flatMap(lines);
+  };
+  return (JSON.parse(String(row!.value)).body.value as Node[]).flatMap(lines);
+}
+
+/** What Content compares before it takes a parsed page from its cache. */
+function parsedPages(root: string): Record<string, string> {
+  const db = new DatabaseSync(join(root, '.data/content/contents.sqlite'), {
+    readOnly: true
+  });
+  try {
+    return Object.fromEntries(
+      db
+        .prepare('SELECT id, checksum FROM _development_cache')
+        .all()
+        .map(({ id, checksum }) => [String(id), String(checksum)])
+    );
+  } finally {
+    db.close();
+  }
+}
+
 it('packs a real consumer without a Nuxt bundle, preserving Content dumps and redirects', () => {
   const root = mkdtempSync(join(layer, '.content-pack-test-'));
   try {
@@ -88,6 +129,14 @@ export default defineNuxtConfig({
       join(root, 'docs/1.introduction.md'),
       readFileSync(join(root, 'docs/1.introduction.md'), 'utf8') +
         '\n![Example](./_assets/example.svg)\n'
+    );
+    writeFileSync(
+      join(root, 'docs/2.example.md'),
+      '# Example\n\n````md\n---\ntitle: Deploy\n---\n\n```php\necho 1;\n```\n````\n'
+    );
+    writeFileSync(
+      join(root, 'docs/3.plans.draft.md'),
+      '---\ntitle: Plans\ndescription: A draft.\n---\n\nNot for readers yet.\n'
     );
     const result = spawnSync(
       process.execPath,
@@ -138,6 +187,10 @@ export default defineNuxtConfig({
       contentModule
     )![1]!;
     expect(bundle.compat.databaseVersion).toBe(databaseVersion);
+    // No block of the site is in either language, so none has loaded it.
+    const coloured = colouredLines(root, '2.example.md');
+    expect(coloured).toContainEqual(['title', ': ', 'Deploy\n']);
+    expect(coloured).toContainEqual(['echo', ' 1', ';\n']);
     const checksums = JSON.parse(
       readFileSync(join(published, id, 'checksums'), 'utf8')
     );
@@ -162,7 +215,13 @@ export default defineNuxtConfig({
       );
       expect(dump.some((line) => line.endsWith(' -- structure'))).toBe(true);
       expect(dump.some((line) => / -- [A-Za-z0-9_-]+$/.test(line))).toBe(true);
+      // A bundle goes live like a build, and a build leaves drafts out.
+      expect(dump.join('\n')).not.toContain('Not for readers yet.');
     }
+    const parsed = parsedPages(root);
+    expect(Object.keys(parsed).some((id) => id.includes('introduction'))).toBe(
+      true
+    );
     expect(bundle.usedComponents).toContain('Callout');
     expect(
       JSON.parse(readFileSync(join(published, id, 'redirects.json'), 'utf8'))
@@ -176,6 +235,8 @@ export default defineNuxtConfig({
       timeout: 300000
     });
     expect(built.status, built.stdout + built.stderr).toBe(0);
+    // Content parses a page again when it is read under other settings.
+    expect(parsedPages(root)).toEqual(parsed);
     const artifactPath = join(root, '.output/duxt-content-compat.json');
     const artifact = JSON.parse(readFileSync(artifactPath, 'utf8'));
     expect(artifact.compatHash).toBe(bundle.compatHash);
