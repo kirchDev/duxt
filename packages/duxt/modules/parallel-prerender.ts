@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { Nuxt } from '@nuxt/schema';
@@ -10,22 +10,8 @@ import {
 /** Set on a build whose renderer has to keep what it saw in one process. */
 export const oneRenderer = Symbol.for('duxt.oneRenderer');
 
-const ENTRY = 'duxt-prerenderer.mjs';
-
-/**
- * The file Nitro imports instead of its prerenderer.
- *
- * `@nuxtjs/sitemap` imports it as well, in a worker of its own. The pool
- * belongs to this process, so there it is the renderer itself.
- */
-function source(bundle: string) {
-  return `const load = () => import(${JSON.stringify(bundle)});
-const pool = globalThis[Symbol.for(${JSON.stringify(poolKey(bundle))})]?.(load);
-export const { localFetch, closePrerenderer } = pool ?? (await load());
-`;
-}
-
-const poolKey = (bundle: string) => `duxt.prerenderPool:${bundle}`;
+/** `build/prerender/render-entry.mjs` under the name Nitro gets. */
+const ENTRY = 'duxt-prerenderer';
 
 /** An environment variable, because it describes the machine and not the site. */
 function configuredWorkers(): number {
@@ -57,15 +43,25 @@ export default function duxtParallelPrerender(_options: unknown, nuxt: Nuxt) {
         const bundle = pathToFileURL(
           join(serverDir, typeof name === 'string' ? name : 'index.mjs')
         ).href;
-        writeFileSync(join(serverDir, ENTRY), source(bundle));
+        const key = `duxt.prerenderPool:${bundle}`;
+        writeFileSync(
+          join(serverDir, `${ENTRY}.mjs`),
+          readFileSync(
+            new URL('../build/prerender/render-entry.mjs', import.meta.url)
+          )
+        );
+        writeFileSync(
+          join(serverDir, `${ENTRY}.json`),
+          JSON.stringify({ bundle, key })
+        );
         // Nitro asks this option which file to import once the build is done.
         renderer.options.rollupConfig = {
           ...renderer.options.rollupConfig,
-          output: { ...output, entryFileNames: ENTRY }
+          output: { ...output, entryFileNames: `${ENTRY}.mjs` }
         } as typeof renderer.options.rollupConfig;
 
         Object.assign(globalThis, {
-          [Symbol.for(poolKey(bundle))]: (load: () => Promise<Prerenderer>) => {
+          [Symbol.for(key)]: (load: () => Promise<Prerenderer>) => {
             // A thread more than there are pages at once would never get one.
             const threads = Math.min(size, prerender.concurrency);
             const pool = createRenderPool(bundle, threads, load, () => {
