@@ -6,7 +6,7 @@ import {
   mkdirSync,
   rmSync
 } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Nuxt } from '@nuxt/schema';
 import { isNavigationMeta } from './navigation-meta';
@@ -342,6 +342,25 @@ export function enableWriteAheadLog(nuxt: Nuxt): 'wal' | 'skipped' {
     // reader is what this improves upon, not what it replaces.
     return 'skipped';
   }
+}
+
+/**
+ * Give a split build a parse cache of its own, so that a snapshot of it never
+ * replaces the one of the ordinary builds beside it.
+ *
+ * @returns Its path, or nothing for a cache that is no file.
+ */
+export function separateParseCache(nuxt: Nuxt, snapshot: string) {
+  const content = nuxt.options.content;
+  if (!content) return;
+  const database = content._localDatabase ?? { type: 'sqlite' as const };
+  if (database.type !== 'sqlite') return;
+  const filename = database.filename ?? '.data/content/contents.sqlite';
+  if (filename === ':memory:') return;
+  const path = resolve(nuxt.options.rootDir, `${filename}.prerender`);
+  content._localDatabase = { ...database, filename: path };
+  restoreParseCache(snapshot, path);
+  return path;
 }
 
 /**

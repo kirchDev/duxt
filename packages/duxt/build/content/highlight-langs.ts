@@ -54,10 +54,8 @@ import { type BundledLanguage, bundledLanguagesInfo } from 'shiki/langs';
  * fence that degrades but a BUILD THAT THROWS, because Content imports every
  * configured language eagerly when it creates the highlighter.
  *
- * A ```c++``` fence therefore colours only once `cpp` has loaded in the same
- * build, which is the order-dependence the alias list exists to remove. It
- * cannot be closed from here: Content keys its record by the string it was
- * given, and these four strings have no module to give it.
+ * A ```c++``` fence colours all the same. `highlight.ts` loads every grammar
+ * before the first block, and a loaded grammar brings its aliases with it.
  */
 const subpathSafe = /^[a-z0-9][a-z0-9._-]*$/;
 

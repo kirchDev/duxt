@@ -24,6 +24,7 @@ const cache = vi.hoisted(() => ({
   }[]
 }));
 vi.mock('../build/content/content-cache', () => ({
+  separateParseCache: () => undefined,
   shareContentCache: () => {},
   snapshotParseCache: () => {},
   readContentCache: () => cache.pages
@@ -34,9 +35,6 @@ vi.mock('../build/prerender/inputs', async (original) => ({
   resolvedContent: () => ({}),
   restoreClient: () => {},
   splitBuildId: () => 'a'.repeat(64)
-}));
-vi.mock('../build/prerender/highlight', () => ({
-  setupPrerenderHighlight: () => undefined
 }));
 vi.mock('../build/prerender/source-snapshot', () => ({
   writeSourceSnapshotTags: () => {}
