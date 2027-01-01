@@ -21,6 +21,7 @@ const ROUTES = {
   never: `new Promise(() => {})`,
   asks: `$fetch('/never')`,
   broken: `Promise.reject(createError({ statusCode: 500 }))`,
+  text: `'__TEXT__'`,
   streamed: `stream((body) => body.close())`,
   open: `stream(() => {})`,
   cut: `stream((body) => body.error(new Error('foreign')))`,
@@ -113,6 +114,7 @@ async function build(routes, options = {}) {
     logLevel: 0,
     compatibilityDate: '2026-01-01',
     rollupConfig: { output: { entryFileNames: options.name ?? 'index.mjs' } },
+    replace: { __TEXT__: options.text ?? '' },
     prerender: { routes, crawlLinks: true, concurrency: 4, failOnError: true }
   });
   await hooks.callHook('nitro:init', nitro);
@@ -350,6 +352,19 @@ build(['/never']);`);
 build(['/never'], { folder: 'one' });`);
     expect(stderr).toBe(`${STOPPED} while it rendered /never.\n`);
     expect(code).toBe(1);
+  });
+
+  // The threads come with a renderer of their own, which the first build had not.
+  it('takes the threads of a second build in one folder', async ({
+    expect
+  }) => {
+    const { code, stdout, stderr } =
+      await program(`for (const workers of ['', '2']) {
+  process.env.DUXT_PRERENDER_WORKERS = workers;
+  const { file } = await build(['/text'], { folder: 'one', text: \`on <\${workers}>\` });
+  console.log(file('text/index.html'), watching());
+}`);
+    expect([code, stdout, stderr]).toEqual([0, 'on <> 0\non <2> 0\n', '']);
   });
 
   it('is judged apart from the others in its process', async ({ expect }) => {
