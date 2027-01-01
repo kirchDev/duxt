@@ -53,6 +53,13 @@ import { threadId } from 'node:worker_threads';
 const note = (name) =>
   appendFileSync(new URL('./' + name, import.meta.url), threadId + '\\n');
 const gate = Promise.withResolvers();
+// A minute passes in less than a second.
+const { setTimeout: wait } = globalThis;
+const hurry = () => {
+  globalThis.setTimeout = (task, ms) => wait(task, ms / 100);
+  return new Promise(() => {});
+};
+let closing;
 const routes = {
   '/thread': () => new Response(String(threadId)),
   '/page': () => new Response('<p>é</p>', { headers: [
@@ -65,6 +72,16 @@ const routes = {
   '/open': () => (gate.resolve(), new Response()),
   '/later': () => new Promise((resolve) => setTimeout(resolve, 200))
     .then(() => new Response('done')),
+  '/never': hurry,
+  '/never-closed': () => {
+    closing = hurry;
+    return new Response();
+  },
+  '/unheld': () => {
+    hurry();
+    return new Promise((resolve) => setTimeout(resolve, 40_000).unref())
+      .then(() => new Response('done'));
+  },
   '/image': () => new Response(new Uint8Array([0, 255, 128])),
   '/moved': () => new Response(null, { status: 308, headers: { location: '/page' } }),
   '/empty': () => new Response(null, { status: 204 }),
@@ -97,6 +114,7 @@ const routes = {
 export const localFetch = async (url, init) =>
   (routes[url.split('?')[0]] ?? routes['/thread'])(init);
 export const closePrerenderer = async () => {
+  await closing?.();
   note('closed');
   setTimeout(() => note('written-late'), 50);
 };
@@ -210,7 +228,8 @@ export const closePrerenderer = async () => {
   // Nitro logs a route that got no answer and goes on, so closing reports it.
   it.each([
     ['/exit', 'exit code 7'],
-    ['/stray', 'thrown beside a request']
+    ['/stray', 'thrown beside a request'],
+    ['/never', 'it waited for something that never came']
   ])('fails the build when %s ended a thread', async (url, reason) => {
     start(2);
 
@@ -223,6 +242,31 @@ export const closePrerenderer = async () => {
     // The other thread finishes what it began.
     expect(await other).toBe('done');
     await expect(pool.closePrerenderer()).rejects.toThrow(message);
+  });
+
+  it('fails the build when a close hook never finishes', async () => {
+    start(1);
+    await route('/never-closed');
+    await expect(pool.closePrerenderer()).rejects.toThrow(
+      'duxt: a prerender thread died (it waited for something that never came).'
+    );
+  });
+
+  // A page that is done must not make the thread wait for the next one.
+  it('fails the build when a page beside others never finishes', async () => {
+    start(1);
+    const fatal = route('/never');
+    expect(await text('/later')).toBe('done');
+    await expect(fatal).rejects.toThrow('while it rendered /never.');
+  });
+
+  // As one renderer does, as long as the build has other work. Forty seconds
+  // are fine for each page, however many wait like that.
+  it('waits for a page that holds no thread', async () => {
+    start(1);
+    expect(await text('/unheld?1')).toBe('done');
+    expect(await text('/unheld?2')).toBe('done');
+    pool.end();
   });
 
   // `nuxt-link-checker` asks once Nitro has closed the renderers. What it hands
