@@ -140,25 +140,20 @@ function collectMathTagUsage(
     collectMathTagUsage(child, tags, scope);
 }
 
-function hasComponentNode(node: unknown, name: string): boolean {
-  const named = (tag: unknown) =>
-    typeof tag === 'string' && componentKey(tag) === componentKey(name);
+/** Every name a node of the tree carries, as the page wrote it. */
+function collectNodeTags(node: unknown, tags: Set<string>): void {
+  if (!node || typeof node !== 'object') return;
   if (Array.isArray(node)) {
+    const [tag, props] = node;
     if (
-      named(node[0]) &&
-      node[1] &&
-      typeof node[1] === 'object' &&
-      !Array.isArray(node[1])
+      typeof tag === 'string' &&
+      props &&
+      typeof props === 'object' &&
+      !Array.isArray(props)
     )
-      return true;
-    return node.some((child) => hasComponentNode(child, name));
-  }
-  if (!node || typeof node !== 'object') return false;
-  const value = node as Record<string, unknown>;
-  return (
-    named(value.tag) ||
-    Object.values(value).some((child) => hasComponentNode(child, name))
-  );
+      tags.add(tag);
+  } else if ('tag' in node && typeof node.tag === 'string') tags.add(node.tag);
+  for (const child of Object.values(node)) collectNodeTags(child, tags);
 }
 
 function mappingReferences(value: unknown, name: string): boolean {
@@ -263,15 +258,17 @@ export async function contentCompatibility(nuxt: Nuxt): Promise<{
           mdcMappings((content.meta as { mdc?: unknown } | undefined)?.mdc)
         ])
       ].filter(Boolean);
-      for (const name of fragments) {
-        if (
-          mappings.some((mapping) => mappingReferences(mapping, name)) ||
-          cachedPages.some(({ content }) =>
-            hasComponentNode(content.body, name)
-          )
-        )
-          continue;
-        used.delete(name);
+      const unmapped = fragments.filter(
+        (name) => !mappings.some((mapping) => mappingReferences(mapping, name))
+      );
+      if (unmapped.length) {
+        // One walk over every page answers for all of them.
+        const tags = new Set<string>();
+        for (const { content } of cachedPages)
+          collectNodeTags(content.body, tags);
+        const keys = new Set([...tags].map(componentKey));
+        for (const name of unmapped)
+          if (!keys.has(componentKey(name))) used.delete(name);
       }
       if (markdownMath) {
         const tags = { native: new Set<string>(), authored: new Set<string>() };

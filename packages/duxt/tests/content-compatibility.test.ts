@@ -332,6 +332,26 @@ it('retains compiled local MDC components while distinguishing native spans from
           compiledSpan.artifact
         )
       ).toThrow(fragment);
+      // Every name is judged on its own, however the page spells it. A text,
+      // and a list that only starts with the name, are no component.
+      const spelled = 'Other[Part';
+      required.push(spelled);
+      for (const tree of [
+        [['p', {}, ['other[-part', {}, 'x']]],
+        [{ type: 'element', tag: 'other[_part' }],
+        { child: { tag: 'OTHER[PART' } }
+      ]) {
+        page('p', '', {
+          body: {
+            type: 'minimark',
+            value: [['p', {}, fragment], [fragment, ['x']], tree]
+          }
+        });
+        const { usedComponents } = await contentCompatibility(nuxt);
+        expect(usedComponents).toContain(spelled);
+        expect(usedComponents).not.toContain(fragment);
+      }
+      required.pop();
       for (const settings of [
         { mdc: { components: { map: { span: fragment } } } },
         { meta: { mdc: { components: { map: { span: fragment } } } } }
