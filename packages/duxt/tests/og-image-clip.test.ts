@@ -260,19 +260,32 @@ describe('the social card', () => {
       '48x48', // the grid
       '48x48',
       '1200x48', // the fade
-      '640x640' // the glow
+      '440x380' // the glow
     ]);
   });
 
-  it.each([['fade', 1, { backgroundSize: '100% 100%' }]])(
-    'draws the whole %s',
-    async (_, at, style) => {
-      const props = { title: 'Install the tool', accent: '#fb923c' };
-      const drawn = await card(props);
-      const whole = await card(props);
-      Object.assign(whole.props.children[at]!.props.style, style);
+  it.each([
+    ['fade', 1, { backgroundSize: '100% 100%' }],
+    ['glow', 2, { width: '1200px', height: '600px' }]
+  ])('draws the whole %s', async (_, at, style) => {
+    const props = { title: 'Install the tool', accent: '#fb923c' };
+    const drawn = await card(props);
+    const whole = await card(props);
+    Object.assign(whole.props.children[at]!.props.style, style);
 
-      expect((await pixels(drawn)).equals(await pixels(whole))).toBe(true);
-    }
-  );
+    expect((await pixels(drawn)).equals(await pixels(whole))).toBe(true);
+  });
+
+  it('mirrors the glow on a right-to-left card', async () => {
+    const bare = { site: '', title: '', accent: '#fb923c' };
+    const ltr = await pixels(await card(bare));
+    const rtl = await pixels(await card({ ...bare, dir: 'rtl' }));
+    // Through the middle of the glow, from the edge to where it has run out.
+    const row = Array.from({ length: 45 }, (_, step) => 10 * step);
+
+    expect(row.map((x) => colour(rtl, 1199 - x, 60))).toEqual(
+      row.map((x) => colour(ltr, x, 60))
+    );
+    expect(colour(ltr, 120, 60)[0]).toBeGreaterThan(colour(ltr, 440, 60)[0]!);
+  });
 });

@@ -149,7 +149,8 @@ const look = computed(() => {
     muted: dark ? '#a1a1aa' : '#52525b',
     grid: dark ? 'rgba(255, 255, 255, 0.13)' : 'rgba(0, 0, 0, 0.08)',
     fade: `linear-gradient(to ${rtl.value ? 'left' : 'right'}, rgb(${ground}) 25%, rgba(${ground}, 0.55) 65%, rgba(${ground}, 0.15))`,
-    glow: `radial-gradient(circle, rgba(${accent}, ${dark ? 0.38 : 0.2}) 0%, rgba(${accent}, 0) 70%)`,
+    // Centred 120px in and 60px down, in a box that ends where the glow does.
+    glow: `radial-gradient(circle 316.8px at ${rtl.value ? 320 : 120}px 60px, rgba(${accent}, ${dark ? 0.38 : 0.2}), rgba(${accent}, 0))`,
     edge: `rgb(${accent})`,
     pillBorder: `rgba(${accent}, 0.45)`,
     pillGround: `rgba(${accent}, 0.12)`,
@@ -205,11 +206,10 @@ const look = computed(() => {
     <div
       :style="{
         position: 'absolute',
-        [start]: '-200px',
-        top: '-260px',
-        width: '640px',
-        height: '640px',
-        borderRadius: '9999px',
+        [start]: 0,
+        top: 0,
+        width: '440px',
+        height: '380px',
         backgroundImage: look.glow
       }"
     />
