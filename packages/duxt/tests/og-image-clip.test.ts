@@ -246,4 +246,33 @@ describe('the social card', () => {
 
     expect((await pixels(drawn)).equals(await pixels(clipped))).toBe(true);
   });
+
+  /** satori draws a background once, as a tile, and fills its box with that. */
+  it('draws no more of its background than it needs', async () => {
+    const svg = await draw(await card({ title: 'Install the tool' }));
+    const tiles = svg.matchAll(
+      /<pattern.*?<rect[^>]* width="(\d+)" height="(\d+)"/g
+    );
+
+    expect(
+      Array.from(tiles, ([, width, height]) => `${width}x${height}`)
+    ).toEqual([
+      '48x48', // the grid
+      '48x48',
+      '1200x48', // the fade
+      '640x640' // the glow
+    ]);
+  });
+
+  it.each([['fade', 1, { backgroundSize: '100% 100%' }]])(
+    'draws the whole %s',
+    async (_, at, style) => {
+      const props = { title: 'Install the tool', accent: '#fb923c' };
+      const drawn = await card(props);
+      const whole = await card(props);
+      Object.assign(whole.props.children[at]!.props.style, style);
+
+      expect((await pixels(drawn)).equals(await pixels(whole))).toBe(true);
+    }
+  );
 });
