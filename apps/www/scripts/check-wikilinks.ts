@@ -526,7 +526,7 @@ try {
   // The report above needs the original build's database. Switch to the
   // same run's pack cache only after that reader has exited.
   if (process.env.CI_PACK_CACHE) {
-    for (const suffix of ['', '-wal', '-shm']) {
+    for (const suffix of ['', '-journal', '-wal', '-shm']) {
       const file = join(site, '.data/content/contents.sqlite' + suffix);
       if (existsSync(file)) renameSync(file, file + '.build');
     }

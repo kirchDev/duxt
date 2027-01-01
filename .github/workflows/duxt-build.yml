@@ -182,10 +182,21 @@ jobs:
       - name: Record the source commit
         id: source
         run: |
+          # What a parsed page depends on besides its text. Read on its own
+          # line: a command that fails inside `echo` goes unnoticed, and every
+          # commit would then share one key.
+          if [ "$DUXT_WWW" != true ]; then
+            inputs=$(git ls-tree HEAD -- packages patches pnpm-lock.yaml "$SITE")
+          # This repository holds the layer as well, and knows which of it runs
+          # before the pages are parsed. Without that list, every file counts.
+          elif ! inputs=$(node "$SITE/scripts/parse-key.ts") || [ -z "$inputs" ]; then
+            echo '::warning::parse-key.ts named no files. The key covers the whole repository instead.'
+            inputs=$(git rev-parse 'HEAD^{tree}')
+          fi
           {
             echo "committed-at=$(git log -1 --format=%cI)"
             echo "sha=$(git rev-parse HEAD)"
-            echo "parse-key=$(git ls-tree HEAD -- packages patches pnpm-lock.yaml "$SITE" | sha256sum | cut -d' ' -f1)"
+            echo "parse-key=$(sha256sum <<< "$inputs" | cut -d' ' -f1)"
           } >> "$GITHUB_OUTPUT"
 
       - &og-key
@@ -212,6 +223,20 @@ jobs:
           path: ${{ steps.sources.outputs.paths }}
           key: ${{ steps.sources.outputs.key }}
 
+      # The downloads are keyed by the refs they name and by nothing about the
+      # parser, so rows left among them would outlive the parser that wrote
+      # them. An older installed layer lists the whole folder, rows included:
+      # set them aside before the parse, and again before the action saves.
+      - &keep-rows-apart
+        name: Keep parsed rows apart from the downloads
+        if: steps.public.outputs.cacheable == 'true' && steps.sources.outputs.cacheable == 'true'
+        run: |
+          shopt -s nullglob
+          rows=("$SITE"/.data/content/contents.sqlite*)
+          if (( ${#rows[@]} )); then
+            mv -- "${rows[@]}" "$(mktemp -d "$RUNNER_TEMP/duxt-rows.XXXXXX")/"
+          fi
+
       # Each restore writes a separate file outside the checkout.
       - name: Restore parsed Content
         id: parsed-content
@@ -220,8 +245,8 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/parsed-content.sqlite
-          key: duxt-parse-v2-${{ steps.source.outputs.parse-key }}-${{ steps.source.outputs.sha }}
-          restore-keys: duxt-parse-v2-${{ steps.source.outputs.parse-key }}-
+          key: duxt-parse-v3-${{ steps.source.outputs.parse-key }}-${{ steps.source.outputs.sha }}
+          restore-keys: duxt-parse-v3-${{ steps.source.outputs.parse-key }}-
 
       - name: Restore route render timings
         id: timings
@@ -348,6 +373,8 @@ jobs:
         with:
           path: ${{ runner.temp }}/parsed-content.sqlite
           key: ${{ steps.parsed-content.outputs.cache-primary-key }}
+
+      - *keep-rows-apart
 
   render:
     name: Render shard ${{ matrix.part }}

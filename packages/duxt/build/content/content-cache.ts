@@ -1,5 +1,11 @@
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, lstatSync, mkdirSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  rmSync
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { Nuxt } from '@nuxt/schema';
@@ -285,9 +291,20 @@ export function enableWriteAheadLog(nuxt: Nuxt): 'wal' | 'skipped' {
   }
 }
 
+/**
+ * Parse on from a snapshot, in place of whatever database is there.
+ *
+ * The caller names the snapshot because it knows which parser wrote it. A
+ * database that arrived some other way, out of a CI cache of the downloads
+ * say, must not outrank it.
+ */
 export function restoreParseCache(from: string, to: string) {
-  if (existsSync(to) || !validParseCache(from)) return;
+  if (!validParseCache(from)) return;
   mkdirSync(dirname(to), { recursive: true });
+  // SQLite would replay what an interrupted build left beside the old database
+  // onto the new one: the rollback journal as well as the write-ahead log.
+  for (const sidecar of ['-journal', '-wal', '-shm'])
+    rmSync(to + sidecar, { force: true });
   copyFileSync(from, to);
 }
 

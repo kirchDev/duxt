@@ -1,4 +1,6 @@
 import {
+  copyFileSync,
+  existsSync,
   mkdtempSync,
   mkdirSync,
   readFileSync,
@@ -698,6 +700,87 @@ describe('split prerender performance', () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+
+  it.each(['wal', 'delete'])(
+    'puts a named parse snapshot over the database of a build killed in journal mode %s, and a damaged one over nothing',
+    (mode) => {
+      const root = mkdtempSync(join(tmpdir(), 'duxt-parse-cache-'));
+      const beside = ['', '-journal', '-wal', '-shm'];
+      const write = (path: string, parser: string) => {
+        const database = new DatabaseSync(path);
+        // A small page cache: a long write reaches the file before its commit.
+        database.exec(
+          `PRAGMA journal_mode = ${mode}; PRAGMA cache_size = 8; CREATE TABLE _development_cache (id TEXT, value TEXT);`
+        );
+        const insert = database.prepare(
+          'INSERT INTO _development_cache VALUES (?, ?)'
+        );
+        for (let page = 0; page < 200; page++)
+          insert.run(
+            `docs/${page}.md`,
+            JSON.stringify({ parser, text: 'x'.repeat(2_000) })
+          );
+        return database;
+      };
+      /** How many pages of which parser a build finds in this database. */
+      const parsers = (path: string) => {
+        const database = new DatabaseSync(path);
+        try {
+          return Object.fromEntries(
+            database
+              .prepare(
+                "SELECT json_extract(value, '$.parser') AS parser, count(*) AS pages FROM _development_cache GROUP BY 1"
+              )
+              .all()
+              .map(({ parser, pages }) => [parser, pages])
+          );
+        } finally {
+          database.close();
+        }
+      };
+      try {
+        const snapshot = join(root, 'snapshot');
+        const named = write(join(root, 'named'), 'named');
+        named.close();
+        snapshotParseCache(join(root, 'named'), snapshot);
+        const bytes = readFileSync(snapshot);
+
+        // Copied in the middle of a write, which is what a killed build leaves.
+        const killed = join(root, 'killed');
+        const writing = write(killed, 'older');
+        writing.exec(
+          `BEGIN; UPDATE _development_cache SET value = replace(value, 'older', 'half')`
+        );
+        const arrive = (name: string) => {
+          const path = join(root, name);
+          for (const suffix of beside)
+            if (existsSync(killed + suffix))
+              copyFileSync(killed + suffix, path + suffix);
+          return path;
+        };
+        const untouched = arrive('untouched');
+        const merelyCopied = arrive('merely-copied');
+        const target = arrive('target');
+        writing.exec('ROLLBACK');
+        writing.close();
+
+        writeFileSync(join(root, 'damaged'), 'not SQLite');
+        for (const unusable of ['damaged', 'missing'])
+          restoreParseCache(join(root, unusable), untouched);
+        expect(parsers(untouched)).toEqual({ older: 200 });
+
+        // SQLite replays what lies beside a database, whoever wrote the file.
+        copyFileSync(snapshot, merelyCopied);
+        expect(parsers(merelyCopied)).toHaveProperty('older');
+
+        restoreParseCache(snapshot, target);
+        expect(parsers(target)).toEqual({ named: 200 });
+        expect(readFileSync(snapshot).equals(bytes)).toBe(true);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    }
+  );
 
   it('reuses unchanged pages, requires a fresh sample per group, and rejects changed sample bytes', () => {
     const root = mkdtempSync(join(tmpdir(), 'duxt-page-cache-'));

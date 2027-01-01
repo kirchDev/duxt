@@ -152,7 +152,7 @@ describe('what may be cached at all', () => {
 
     expect(result.cacheable).toBe(true);
     expect(result.reason).toBeUndefined();
-    expect(result.key).toMatch(/^duxt-content-v1-[0-9a-f]{64}$/);
+    expect(result.key).toMatch(/^duxt-content-v2-[0-9a-f]{64}$/);
   });
 
   it('declines an SSH remote, which is an authenticated one', () => {
@@ -237,10 +237,12 @@ describe('what the cache is allowed to hold', () => {
     // download cache is the one worth having and this one is not.
     const { paths } = duxtSourcesCachePaths('www/.data/content');
 
-    expect(paths[0]).toBe('www/.data/content');
-    expect(paths).toContain('!www/.data/content/contents.sqlite');
-    expect(paths.some((glob) => glob.includes('contents.sqlite-'))).toBe(true);
-    expect(paths).toContain('!www/.data/content/contents.sqlite.prerender*');
+    // The children, not the directory: a matched directory is packed whole, and
+    // no exclusion reaches inside it (`sources-cache-archive.test.ts`).
+    expect(paths).toEqual([
+      'www/.data/content/*',
+      '!www/.data/content/contents.sqlite*'
+    ]);
   });
 });
 
