@@ -21,6 +21,12 @@ import { foreignDirection } from '@duxt/utils/text-direction';
  * keep the direction of their own language, which on an untranslated page is not
  * the card's. satori knows no logical property, so each side is chosen here.
  *
+ * The edge of the image cuts off what reaches past the card. An
+ * `overflow: hidden` for it would only cost time: satori turns one into a clip
+ * path and a mask on every element inside, and resvg draws each of them as a
+ * layer of its own. A card inside another template does need it, to end at the
+ * box it is in.
+ *
  * The `.satori` in the file name is not decoration: nuxt-og-image reads the
  * renderer out of it and ignores a template that does not name one.
  *
@@ -56,6 +62,13 @@ const props = withDefaults(
     dir: 'ltr'
   }
 );
+
+// Whether the card is the whole image, not a part of another template. Nuxt
+// renders it as an island for nuxt-og-image, so its parent is then the island
+// renderer, with Vue's wrapper of an async component in between.
+let parent = getCurrentInstance()?.parent;
+if (parent?.type.name === 'AsyncComponentWrapper') parent = parent.parent;
+const alone = parent?.type.name === 'IslandRenderer';
 
 const HEX = /^#?([0-9a-f]{6})$/i;
 
@@ -151,7 +164,7 @@ const look = computed(() => {
       display: 'flex',
       width: '100%',
       height: '100%',
-      overflow: 'hidden',
+      ...(alone ? {} : { overflow: 'hidden' }),
       background: look.ground,
       color: look.text,
       fontFamily: 'sans-serif',
