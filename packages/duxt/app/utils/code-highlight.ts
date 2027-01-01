@@ -100,6 +100,9 @@ export function duxtCodeLang(lang?: string): string | undefined {
   return resolved in grammars ? resolved : undefined;
 }
 
+/** The languages whose grammar is compiled. */
+const compiled = new Set<string>();
+
 export async function highlightCode(
   code: string,
   lang = 'bash'
@@ -109,10 +112,17 @@ export async function highlightCode(
   highlighter ??= load();
 
   const shiki = await highlighter;
+  const options = { lang, themes: names, defaultColor: false };
 
-  return shiki.codeToHtml(code, {
-    lang,
-    themes: names,
-    defaultColor: false
-  });
+  // Shiki gives a line half a second. After that it leaves the rest of the line
+  // plain and says nothing. The first line of a language also pays for most of
+  // its grammar being compiled, which can use up that time on a busy machine.
+  // So the first line is one that nobody sees.
+  if (!compiled.has(lang)) {
+    // Throws for a language that has no grammar, so no such name is kept.
+    shiki.codeToHtml('echo duxt', options);
+    compiled.add(lang);
+  }
+
+  return shiki.codeToHtml(code, options);
 }
