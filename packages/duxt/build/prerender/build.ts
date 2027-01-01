@@ -20,6 +20,7 @@ import {
   splitLocalePath
 } from '../../app/utils/locale-path';
 import { sameLanguage, servesChinese } from '../../app/utils/locale-script';
+import { oneRenderer } from '../../modules/parallel-prerender';
 import { duxtRedirectTables, resolvedNitro } from '../../modules/redirects';
 import { planningBuild } from '../../modules/search-records';
 import {
@@ -402,6 +403,8 @@ export function setupSplitPrerender(
     command.operation === 'render' && plan?.inputsId && plan.parts > 1;
   const rendered = new Map<string, { hash: string; links: unknown }>();
   const pageCache = process.env.DUXT_PRERENDER_PAGE_CACHE || undefined;
+  // The registered routes of a part are collected inside its renderer.
+  Object.assign(nuxt, { [oneRenderer]: true });
   if (command.operation === 'inventory') {
     Object.assign(nuxt, { [planningBuild]: true });
     nuxt.hook('nitro:build:before', async () => {

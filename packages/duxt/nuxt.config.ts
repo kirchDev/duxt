@@ -103,6 +103,9 @@ export default defineNuxtConfig({
     layer('./modules/shared-runtime-config.ts'),
     layer('./modules/worker-startup.ts'),
 
+    // Prerenders on several threads where `DUXT_PRERENDER_WORKERS` asks for it.
+    layer('./modules/parallel-prerender.ts'),
+
     // The layer's one build-time extension point: every parsed page of every
     // source, version and language, handed to `duxt:search:records` so an
     // external search provider can be a layer rather than a fork. Builds
