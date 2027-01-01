@@ -24,6 +24,19 @@ export async function hydrated(page: Page | Frame) {
   );
 }
 
+let clipboard: Promise<unknown> = Promise.resolve();
+
+/**
+ * All contexts of a browser share one clipboard, and the checks run side by
+ * side. Copying and reading it back take turns here, and nothing else does.
+ */
+export function withClipboard<T>(use: () => Promise<T>): Promise<T> {
+  const turn = clipboard.then(use);
+  // A failed turn is reported by its own check and holds up no other.
+  clipboard = turn.catch(() => {});
+  return turn;
+}
+
 /** Probe the executable with the same launch options as the browser checks. */
 export async function probeBrowser(executablePath: string): Promise<void> {
   const browser = await launchBrowser(executablePath);
