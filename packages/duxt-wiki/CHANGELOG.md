@@ -1,5 +1,15 @@
 # Changelog
 
+# 0.33.0 (2027-01-01)
+
+## Bug fixes
+
+- **deploy:** parse only pages that changed, and each text once ([543fdc6](https://github.com/kirchdev/duxt/commit/543fdc6b40994a24715cf1af1d5f59ac0d972585))
+
+## Performance
+
+- **prerender:** do the work before the first page of a split build once ([6b09ebb](https://github.com/kirchdev/duxt/commit/6b09ebb07a6f799a6df9c13e661538455c593d59))
+
 # 0.31.0 (2026-12-29)
 
 ## Bug fixes
