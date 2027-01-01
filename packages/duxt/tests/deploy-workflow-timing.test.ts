@@ -184,9 +184,14 @@ describe('the page times for the next plan', () => {
     expect(history.get('/least')).toBe(1);
   });
 
-  it('stay as they are where a shard does not know its build time', () => {
+  // A site pins this workflow and its duxt version separately, so the shards
+  // can come from a version that does not write the build time.
+  it.each([
+    ['one shard does not know', 10_000],
+    ['no shard knows', undefined]
+  ])('stay as they are where %s its build time', (_, buildMs) => {
     const history = recorded([
-      { buildMs: 10_000, routes: pages(50, '/a') },
+      { buildMs, routes: pages(50, '/a') },
       { routes: pages(150, '/b') }
     ]);
 
