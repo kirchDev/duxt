@@ -27,6 +27,10 @@ on:
       max-parts:
         description: Maximum automatic shard count (1–256)
         type: string
+      render-workers:
+        description: Threads that render the pages of a shard
+        type: string
+        default: '1'
       posthog-key:
         description: Optional public PostHog project key exposed to the site build as DUXT_POSTHOG_KEY
         type: string
@@ -164,6 +168,7 @@ jobs:
         working-directory: ${{ inputs.site }}
         env:
           DUXT_REPOSITORY: ${{ github.repository }}
+          RENDER_WORKERS: ${{ inputs.render-workers }}
         run: |
           node --input-type=module <<'JS'
           import { existsSync, readFileSync } from 'node:fs';
@@ -176,6 +181,10 @@ jobs:
           if (!ownWorkspace && (!(Number(major) > 0 || (major === "0" && Number(minor) >= 26)) ||
               !existsSync(new URL('./build/cli/prerender.ts', layer)))) {
             throw new Error('Install @kirchdev/duxt 0.26.0 or later with split prerender support before using the deploy workflow.');
+          }
+          if (!['', '1'].includes(process.env.RENDER_WORKERS) &&
+              !existsSync(new URL('./build/prerender/registered-routes.mjs', layer))) {
+            throw new Error(`@kirchdev/duxt ${version} renders a shard on one thread only. Update it or remove render-workers.`);
           }
           JS
 
@@ -468,6 +477,7 @@ jobs:
         working-directory: ${{ inputs.site }}
         env:
           PART: ${{ matrix.part }}
+          RENDER_WORKERS: ${{ inputs.render-workers }}
           DUXT_DEPLOY_OG_WITNESS: ${{ env.DUXT_WWW == 'true' && format('{0}/www-og-usage.jsonl', runner.temp) || '' }}
           DUXT_POSTHOG_KEY: ${{ inputs.posthog-key }}
           DUXT_PRERENDER_PAGE_CACHE: ${{ steps.pages.outputs.cache-hit == 'true' && format('{0}/duxt-pages', runner.temp) || '' }}
@@ -476,6 +486,12 @@ jobs:
           started=$(date +%s%3N)
           echo "started=$started" >> "$GITHUB_OUTPUT"
           parts=$(jq -er .parts "$RUNNER_TEMP/plan/plan.json")
+          # To a layer older than this input every DUXT_ variable, even an empty
+          # one, is part of the build: it refuses a shard that has one more than
+          # its inventory.
+          if [ "${RENDER_WORKERS:-1}" != 1 ]; then
+            export DUXT_PRERENDER_WORKERS="$RENDER_WORKERS"
+          fi
           pnpm exec duxt prerender render --plan "$RUNNER_TEMP/plan" \
             --shard "$PART/$parts" --output "$RUNNER_TEMP/part" | tee "$RUNNER_TEMP/render.log"
           echo "finished=$(date +%s%3N)" >> "$GITHUB_OUTPUT"

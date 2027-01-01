@@ -5,9 +5,6 @@ import { pathToFileURL } from 'node:url';
 import type { Nuxt } from '@nuxt/schema';
 import { createRenderPool } from '../build/prerender/render-pool';
 
-/** Set on a build whose renderer has to keep what it saw in one process. */
-export const oneRenderer = Symbol.for('duxt.oneRenderer');
-
 /** An environment variable, because it describes the machine and not the site. */
 function configuredWorkers(): number {
   const value = process.env.DUXT_PRERENDER_WORKERS || '1';
@@ -21,12 +18,7 @@ function configuredWorkers(): number {
 /** Prerender on several threads where `DUXT_PRERENDER_WORKERS` asks for it. */
 export default function duxtParallelPrerender(_options: unknown, nuxt: Nuxt) {
   const size = configuredWorkers();
-  if (
-    size === 1 ||
-    nuxt.options.dev ||
-    (nuxt as Nuxt & { [oneRenderer]?: boolean })[oneRenderer]
-  )
-    return;
+  if (size === 1 || nuxt.options.dev) return;
 
   nuxt.hook('nitro:init', (nitro) => {
     nitro.hooks.hook('prerender:init', (renderer) => {
@@ -74,8 +66,9 @@ export default function duxtParallelPrerender(_options: unknown, nuxt: Nuxt) {
           delete pools[Symbol.for(key)];
           pool.end();
         });
-        // A build that fails does not get there. Once this one is closed, the
-        // next may use its folder, and must not meet what a thread still writes.
+        // A build that fails does not get there, nor does `duxt prerender render`.
+        // Once this one is closed, the next may use its folder, and must not meet
+        // what a thread still writes.
         nitro.hooks.hook('close', () => {
           delete pools[Symbol.for(key)];
           return pool.close();

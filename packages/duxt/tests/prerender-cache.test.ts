@@ -128,8 +128,14 @@ async function analysedGeneration(root: string) {
 }
 
 describe('split prerender performance', () => {
-  it('changes the shared cache fingerprint when the deployment adds or rotates the PostHog key', () => {
-    const root = mkdtempSync(join(tmpdir(), 'duxt-posthog-input-'));
+  /**
+   * What a build of an empty site is identified by, in this environment: all
+   * of its inputs, or the ones the pages of a cache share.
+   */
+  function withFingerprint(
+    check: (fingerprint: (kind?: 'all' | 'shared') => string) => void
+  ) {
+    const root = mkdtempSync(join(tmpdir(), 'duxt-build-inputs-'));
     try {
       const nuxt = {
         options: {
@@ -148,13 +154,28 @@ describe('split prerender performance', () => {
           }
         }
       } as unknown as Parameters<typeof splitBuildId>[0];
-      const fingerprint = () =>
-        splitBuildId(nuxt, 'cloudflare-module', [], {
-          content: [],
-          ignoreWorkspaceFile: () => false,
-          remoteIdentity: () => undefined
-        });
+      check((kind = 'shared') =>
+        splitBuildId(
+          nuxt,
+          'cloudflare-module',
+          [],
+          kind === 'shared'
+            ? {
+                content: [],
+                ignoreWorkspaceFile: () => false,
+                remoteIdentity: () => undefined
+              }
+            : undefined
+        )
+      );
+    } finally {
+      vi.unstubAllEnvs();
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
 
+  it('changes the shared cache fingerprint when the deployment adds or rotates the PostHog key', () => {
+    withFingerprint((fingerprint) => {
       vi.stubEnv('DUXT_POSTHOG_KEY', '');
       const withoutAnalytics = fingerprint();
       vi.stubEnv('DUXT_POSTHOG_KEY', 'phc_test_first');
@@ -162,10 +183,18 @@ describe('split prerender performance', () => {
       expect(firstKey).not.toBe(withoutAnalytics);
       vi.stubEnv('DUXT_POSTHOG_KEY', 'phc_test_rotated');
       expect(fingerprint()).not.toBe(firstKey);
-    } finally {
-      vi.unstubAllEnvs();
-      rmSync(root, { recursive: true, force: true });
-    }
+    });
+  });
+
+  it('plans the same build for a shard that renders on several threads', () => {
+    withFingerprint((fingerprint) => {
+      for (const kind of ['all', 'shared'] as const) {
+        vi.stubEnv('DUXT_PRERENDER_WORKERS', undefined);
+        const one = fingerprint(kind);
+        vi.stubEnv('DUXT_PRERENDER_WORKERS', '3');
+        expect(fingerprint(kind)).toBe(one);
+      }
+    });
   });
 
   it('counts the restore and verification of reused pages when it sizes the shards', () => {

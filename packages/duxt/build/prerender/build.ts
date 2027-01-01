@@ -20,7 +20,6 @@ import {
   splitLocalePath
 } from '../../app/utils/locale-path';
 import { sameLanguage, servesChinese } from '../../app/utils/locale-script';
-import { oneRenderer } from '../../modules/parallel-prerender';
 import { duxtRedirectTables, resolvedNitro } from '../../modules/redirects';
 import { planningBuild } from '../../modules/search-records';
 import {
@@ -85,6 +84,9 @@ const marker = '/__duxt_internal_prerender__';
 const workerTransforms = Symbol.for('duxt.workerTransformExchange');
 const stageName = fileURLToPath(
   new URL('./prerender-payload.server.ts', import.meta.url)
+);
+const registrationPlugin = fileURLToPath(
+  new URL('./registered-routes.mjs', import.meta.url)
 );
 
 function prepareRoutes(
@@ -403,8 +405,6 @@ export function setupSplitPrerender(
     command.operation === 'render' && plan?.inputsId && plan.parts > 1;
   const rendered = new Map<string, { hash: string; links: unknown }>();
   const pageCache = process.env.DUXT_PRERENDER_PAGE_CACHE || undefined;
-  // The registered routes of a part are collected inside its renderer.
-  Object.assign(nuxt, { [oneRenderer]: true });
   let buildStarted: number | undefined;
   let buildMs: number | undefined;
   nuxt.hook('build:before', () => {
@@ -513,7 +513,7 @@ export function setupSplitPrerender(
     }
     const snapshot = plan ? resolve(command.plan) : result;
     const publicDir = nitro.options.output.publicDir;
-    const registrations = join(staging, 'registered-routes.json');
+    const registrations = join(staging, 'registered-routes');
     const discovered = new Set<string>();
     const unavailable = new Set<string>();
     const missing = new Set<string>();
@@ -645,7 +645,8 @@ export function setupSplitPrerender(
       });
       nitro.hooks.hook('prerender:config', (config) => {
         const plugin = join(staging, 'registered-routes.mjs');
-        writeFileSync(plugin, registrationPlugin(registrations));
+        copyFileSync(registrationPlugin, plugin);
+        writeFileSync(`${registrations}.json`, JSON.stringify(registrations));
         config.plugins = [...(config.plugins ?? []), plugin];
       });
       nitro.hooks.beforeEach(({ name, args }) => {
@@ -1100,36 +1101,39 @@ function validatePayload(
     throw new Error(`Missing Nuxt payload for ${route}`);
 }
 
-function registrationPlugin(receipt: string) {
-  return `
-import { writeFileSync } from 'node:fs';
-
-export default function (nitro) {
-  const routes = new Set();
-  nitro.hooks.hook('afterResponse', (event) => {
-    const header = event.node.res.getHeader('x-nitro-prerender');
-    const type = String(event.node.res.getHeader('content-type'));
-    if (!header || !type.includes('html') || event.node.res.statusCode !== 200) return;
-    for (const route of String(header).split(',')) routes.add(route.trim());
-  });
-  nitro.hooks.hook('close', () => {
-    writeFileSync(${JSON.stringify(receipt)}, JSON.stringify([...routes]));
-  });
-}`;
+/** What the pages registered. A renderer that left no list fails the shard. */
+function registeredRoutes(receipts: string) {
+  try {
+    const read = (name: string) => readFileSync(join(receipts, name), 'utf8');
+    const renderers = new Set(read('renderers').trim().split('\n'));
+    const routes = [...renderers].flatMap((id) => {
+      const list: unknown = JSON.parse(read(`${id}.json`));
+      if (!Array.isArray(list) || list.some((item) => typeof item !== 'string'))
+        throw new TypeError(`${id}.json is not a list of routes`);
+      return list as string[];
+    });
+    if (readdirSync(receipts).length > renderers.size + 1)
+      throw new Error('a renderer left one without signing up');
+    return routes;
+  } catch (cause) {
+    throw new Error(
+      `Cannot tell which routes the pages of this shard register: ${(cause as Error).message}.`,
+      { cause }
+    );
+  }
 }
 
 function checkDiscoveredRoutes(
   plan: PrerenderPlan,
   records: PrerenderFile[],
-  receipt: string,
+  receipts: string,
   eligible: (path: string) => boolean,
   missing: Set<string>,
   unavailable: ReadonlySet<string>
 ) {
   const written = new Set(records.map(({ route }) => route));
   const planned = new Set(plan.routes.map(({ path }) => path));
-  const registered = JSON.parse(readFileSync(receipt, 'utf8')) as string[];
-  for (const encoded of registered) {
+  for (const encoded of registeredRoutes(receipts)) {
     const path = decodeURIComponent(encoded);
     if (!path.startsWith('/') || path.startsWith('//') || path.includes('?'))
       continue;

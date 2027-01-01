@@ -195,6 +195,7 @@ export function splitBuildId(
               key !== 'DUXT_DEPLOY_OG_WITNESS' &&
               key !== 'DUXT_PRERENDER_CONTENT_CACHE' &&
               key !== 'DUXT_PRERENDER_RENDER_HISTORY' &&
+              key !== 'DUXT_PRERENDER_WORKERS' &&
               !key.startsWith('DUXT_PRERENDER_PAGE_CACHE') &&
               (!shared || key !== 'DUXT_DEPLOY_SITEMAP_TIMESTAMP') &&
               key !== 'NUXT_TELEMETRY_DISABLED'
