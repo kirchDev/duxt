@@ -212,6 +212,20 @@ jobs:
           path: ${{ steps.sources.outputs.paths }}
           key: ${{ steps.sources.outputs.key }}
 
+      # The downloads are keyed by the refs they name and by nothing about the
+      # parser, so rows left among them would outlive the parser that wrote
+      # them. An older installed layer lists the whole folder, rows included:
+      # set them aside before the parse, and again before the action saves.
+      - &keep-rows-apart
+        name: Keep parsed rows apart from the downloads
+        if: steps.public.outputs.cacheable == 'true' && steps.sources.outputs.cacheable == 'true'
+        run: |
+          shopt -s nullglob
+          rows=("$SITE"/.data/content/contents.sqlite*)
+          if (( ${#rows[@]} )); then
+            mv -- "${rows[@]}" "$(mktemp -d "$RUNNER_TEMP/duxt-rows.XXXXXX")/"
+          fi
+
       # Each restore writes a separate file outside the checkout.
       - name: Restore parsed Content
         id: parsed-content
@@ -348,6 +362,8 @@ jobs:
         with:
           path: ${{ runner.temp }}/parsed-content.sqlite
           key: ${{ steps.parsed-content.outputs.cache-primary-key }}
+
+      - *keep-rows-apart
 
   render:
     name: Render shard ${{ matrix.part }}

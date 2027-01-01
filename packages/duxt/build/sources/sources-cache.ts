@@ -58,7 +58,7 @@ export const DUXT_CONTENT_CACHE_DIR = '.data/content';
  * longer understands, and a restored one of those is worse than no cache. The
  * marker makes that a miss instead of a puzzle.
  */
-const KEY_VERSION = 'v1';
+const KEY_VERSION = 'v2';
 
 /** The heredoc marker `--github` wraps its one multi-line value in. */
 const OUTPUT_DELIMITER = '__DUXT_CACHE__';
@@ -87,18 +87,23 @@ export interface DuxtSourcesCacheKey {
 }
 
 /**
- * The directory a cache action should carry, and the part of it it must not.
+ * The downloads a cache action should carry, and the files it must not.
  *
  * `contents.sqlite` sits INSIDE `.data/content`, so caching the directory whole
  * carries the parse cache along with the downloads — and the parse cache is the
  * one thing this must not keep. It is the OUTPUT of reading the Markdown rather
- * than an input to it, so a restored one answers for a tree that has since
+ * than an input to it, so a restored one answers for a parser that has since
  * changed: the failure mode is a page that silently does not update, where a
- * missed download costs only a download. The layer's own `enableWriteAheadLog`
- * leaves its two sidecar files beside it, so all three are excluded by name.
+ * missed download costs only a download. SQLite keeps files of its own beside
+ * it (`-wal`, `-shm`, and a `-journal` after an interrupted build), and the
+ * split prerender has a second database there, so every name that starts with
+ * `contents.sqlite` stays out.
  *
  * A `!` glob is `@actions/glob`'s exclusion syntax, which `actions/cache` reads
- * for its `path:` — the reason this is a LIST rather than a directory.
+ * for its `path:`. It only takes back what another glob has matched, and a
+ * matched directory goes into the archive with everything below it. So the list
+ * names the CHILDREN: naming the directory itself, as `v1` did, put the parse
+ * cache into every archive however often it was excluded.
  */
 export function duxtSourcesCachePaths(path: string): {
   path: string;
@@ -106,13 +111,7 @@ export function duxtSourcesCachePaths(path: string): {
 } {
   return {
     path,
-    paths: [
-      path,
-      `!${path}/contents.sqlite`,
-      `!${path}/contents.sqlite-wal`,
-      `!${path}/contents.sqlite-shm`,
-      `!${path}/contents.sqlite.prerender*`
-    ]
+    paths: [`${path}/*`, `!${path}/contents.sqlite*`]
   };
 }
 
