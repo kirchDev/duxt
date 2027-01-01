@@ -65,7 +65,9 @@ export function setupMermaid(nuxt: Nuxt, options?: MermaidOptions) {
     if (checksums) {
       for (const { content } of readContentCache(
         nuxt,
-        Object.keys(checksums)
+        Object.keys(checksums),
+        false,
+        { shared: true }
       ) ?? []) {
         for (const body of [content.body, content.excerpt]) {
           const tree = body as { type?: string; value?: unknown[] } | undefined;

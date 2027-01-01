@@ -55,7 +55,9 @@ export default function duxtEditionCounterparts(_options: unknown, nuxt: Nuxt) {
           editions.length > 1
             ? readContentCache(
                 nuxt,
-                sources.map((source) => source.collection)
+                sources.map((source) => source.collection),
+                false,
+                { shared: true }
               )
             : undefined;
         const targets = sectionTargetsByCollection(

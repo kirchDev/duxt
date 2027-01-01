@@ -28,7 +28,11 @@ import {
 } from '../config/duxt-app-config';
 import { duxtFallbackLocale } from '../config/fallback-locale';
 import { servedLocaleCodes } from '../config/serve-locales';
-import { readContentCache, snapshotParseCache } from '../content/content-cache';
+import {
+  readContentCache,
+  shareContentCache,
+  snapshotParseCache
+} from '../content/content-cache';
 import { routeMatches } from '../sources/editions';
 import {
   routePrefix,
@@ -127,7 +131,9 @@ function prepareRoutes(
     }
     const pages = readContentCache(
       nuxt,
-      resolved.map(({ collection }) => collection)
+      resolved.map(({ collection }) => collection),
+      false,
+      { shared: true }
     );
     if (!pages) throw new Error('No Content parse cache to inventory.');
 
@@ -409,6 +415,8 @@ export function setupSplitPrerender(
   let buildMs: number | undefined;
   nuxt.hook('build:before', () => {
     buildStarted = performance.now();
+    // The bundlers need the memory, and the next reader comes after them.
+    shareContentCache(nuxt);
   });
   if (command.operation === 'inventory') {
     Object.assign(nuxt, { [planningBuild]: true });
@@ -438,6 +446,8 @@ export function setupSplitPrerender(
     nuxt.hooks.beforeEach(({ name }) => {
       if (name !== 'modules:done') return;
       nuxt.hooks.hookOnce('modules:done', () => {
+        // Content has just filled its cache, and nothing writes to it later.
+        shareContentCache(nuxt);
         const omit = [staging, resolve(command.plan)];
         if (command.operation !== 'inventory')
           omit.push(resolve(command.output));
@@ -454,6 +464,7 @@ export function setupSplitPrerender(
         inputsId = splitBuildId(nuxt, preset, omit);
         buildId = pageInputs
           ? splitBuildId(nuxt, preset, omit, {
+              dump: pageInputs.dump,
               content: pageInputs.content,
               ignoreWorkspaceFile:
                 pageInputs.ignoreWorkspaceFile ?? (() => false),
@@ -538,6 +549,8 @@ export function setupSplitPrerender(
         pageInputs,
         inputsId
       );
+      // The last reader before the renderer is bundled and the pages render.
+      shareContentCache(nuxt, false);
       if (command.operation === 'inventory') {
         if (parseDatabase)
           snapshotParseCache(

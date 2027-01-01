@@ -64,7 +64,9 @@ export default function duxtValidate(_options: unknown, nuxt: Nuxt) {
   nuxt.hook('build:done', () => {
     const cached = readContentCache(
       nuxt,
-      sources.map((source) => source.collection)
+      sources.map((source) => source.collection),
+      false,
+      { shared: true }
     );
 
     if (!cached) return;
