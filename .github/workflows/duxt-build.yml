@@ -703,9 +703,20 @@ jobs:
           ' "$previous" >/dev/null 2>&1; then
             printf '{"routes":[]}\n' > "$previous"
           fi
+          # The next plan gives every shard pages of the same total cost. Taken as
+          # they are, pages timed on a fast runner would pass for cheap ones and
+          # pile up on one shard. Every shard runs the same build before its first
+          # page, so that build's duration takes the runner out of the figures.
           jq -s --arg preset "$preset" '
             .[0].routes as $previous |
-            (.[1:] | [.[] | .routes[] | select(.cache != "hit" and .renderMs != null) | [.route,.renderMs]]) as $current |
+            .[1:] as $shards |
+            [$shards[].buildMs // empty] as $builds |
+            (if ($builds | length) == ($shards | length) then ($builds | add / length) else null end) as $usual |
+            [$shards[] |
+              (if $usual then $usual / .buildMs else 1 end) as $speed |
+              .routes[] | select(.cache != "hit" and .renderMs != null) |
+              [.route, ([.renderMs * $speed | round, 1] | max)]
+            ] as $current |
             (reduce ($previous + $current)[] as [$path,$cost] ({}; .[$path] = $cost)) as $timings |
             {preset:$preset,routes:[$timings | to_entries[] | [.key,.value]]}
           ' "$previous" "$RUNNER_TEMP"/shards/*/part.json > "$RUNNER_TEMP/render-history.json"
