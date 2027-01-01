@@ -2,6 +2,7 @@ import type { ContentNavigationItem } from '@nuxt/content';
 import sectionTargets from '#build/duxt-section-targets.mjs';
 import { otherChineseScript, titleSources } from '../utils/locale-script';
 import { orderedNavigation } from '../utils/navigation-order';
+import { oncePerRequest, sharedOnServer } from '../utils/once-per-request';
 import {
   isNavigationMeta,
   NAVIGATION_META_LIKE,
@@ -38,6 +39,16 @@ const useNavigationSource = () =>
     localePrefix: '',
     decisionLog: undefined as DuxtDecisionLog | false | undefined
   }));
+
+type NavigationSource = ReturnType<typeof useNavigationSource>['value'];
+
+const sameNavigationSource = (a: NavigationSource, b: NavigationSource) =>
+  a.base === b.base &&
+  a.translations.join() === b.translations.join() &&
+  a.otherScript === b.otherScript &&
+  a.prefix === b.prefix &&
+  a.localePrefix === b.localePrefix &&
+  toRaw(a.decisionLog) === toRaw(b.decisionLog);
 
 /**
  * The tree of the default language, wearing the translated titles.
@@ -195,6 +206,15 @@ const handler = async (): Promise<ContentNavigationItem[]> => {
  * different trees.
  */
 export function useDuxtNavigation() {
+  return sharedOnServer(
+    useDuxtPath(),
+    'navigation',
+    duxtNavigation,
+    (navigation) => navigation
+  );
+}
+
+function duxtNavigation() {
   const duxt = useDuxtConfig();
   const {
     collection,
@@ -228,7 +248,7 @@ export function useDuxtNavigation() {
       // Written with the key, not in an effect beside it: Nuxt runs the handler
       // as soon as the key changes, before an effect has caught up, and would
       // store the tree of the previous language under the new key.
-      source.value = {
+      const next = {
         base: baseCollection.value,
         translations: translations.value,
         otherScript: otherScript.value,
@@ -236,6 +256,10 @@ export function useDuxtNavigation() {
         localePrefix: localePrefix.value,
         decisionLog: duxt.decisionLog
       };
+      // Only where it changed: in a server render every write, to whatever ref,
+      // makes Vue evaluate every computed again, the ones above included.
+      if (import.meta.client || !sameNavigationSource(source.value, next))
+        source.value = next;
       return `duxt-navigation-${baseCollection.value}-${translations.value.join('+')}-${localePrefix.value}${otherScript.value ? '-script' : ''}`;
     },
     handler,

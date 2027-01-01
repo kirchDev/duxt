@@ -1042,6 +1042,11 @@ export function tagBelongsTo(
  * minor would otherwise become "latest" and move the whole site back a version.
  * A `v` prefix is optional, a pre-release sorts below the release it precedes,
  * and anything that is not a version at all sorts last so it can never win.
+ *
+ * Two pre-releases of one version sort as text with its numbers read as
+ * numbers: `rc.10` outranks `rc.9`. That is not semver's ASCII order, which
+ * ranks `RC1` below `beta1` in a project that tags both. The names are all it
+ * knows, so of two commit hashes either may win.
  */
 export function compareVersionTags(a: string, b: string): number {
   const left = parseVersionTag(a);
@@ -1057,7 +1062,13 @@ export function compareVersionTags(a: string, b: string): number {
   // 1.0.0 outranks 1.0.0-rc.1; two pre-releases fall back to their own order.
   if (left.pre && !right.pre) return 1;
   if (right.pre && !left.pre) return -1;
-  if (left.pre && right.pre) return right.pre.localeCompare(left.pre);
+  if (left.pre && right.pre) {
+    return (
+      right.pre.localeCompare(left.pre, undefined, { numeric: true }) ||
+      // `rc.1` and `rc.01` are equal as numbers, and the list must not decide.
+      right.pre.localeCompare(left.pre)
+    );
+  }
 
   return 0;
 }

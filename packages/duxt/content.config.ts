@@ -7,6 +7,7 @@ import {
 } from './build/config/duxt-app-config';
 import { duxtSectionTypes } from './build/sections/sections-resolve';
 import { duxtGeneratedCollections } from './build/sections/sections';
+import { prepareTogether } from './build/sources/source-checkout';
 import { duxtSources, pageSchema } from './build/sources/sources';
 
 /**
@@ -37,11 +38,11 @@ const types = duxtSectionTypes(config?.sectionTypes);
 const schema = pageSchema.extend(config?.pageSchema?.(z) ?? {});
 
 export default defineContentConfig({
-  collections: {
+  collections: prepareTogether({
     ...duxtSources(sources, options, schema, landingOnly),
     // Off until a source declares one, so a site that generates nothing gets
     // exactly the collections it always got, under the names it always had.
     ...(!landingOnly &&
       duxtGeneratedCollections(sources, options, types, schema))
-  }
+  })
 });

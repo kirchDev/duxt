@@ -1,3 +1,5 @@
+import { sharedOnServer } from '../utils/once-per-request';
+
 /**
  * What the reader needs to be told about the version they are in.
  *
@@ -9,6 +11,15 @@
  * it without a prefix, and what the config says each is worth.
  */
 export function useDuxtVersion() {
+  return sharedOnServer(
+    useDuxtPath(),
+    'version',
+    duxtVersion,
+    ({ lookup }) => lookup
+  ).version;
+}
+
+function duxtVersion() {
   const duxt = useDuxtConfig();
   const path = useDuxtPath();
   const routerPath = useDuxtRouterPath();
@@ -108,7 +119,7 @@ export function useDuxtVersion() {
    * prerendered HTML is already right. Keyed per path, so the banner and the
    * page share one lookup. Nothing after the `await` touches a composable.
    */
-  const { data: preferredMissing } = useAsyncData(
+  const lookup = useAsyncData(
     () => `duxt-preferred-missing-${path.value}`,
     async () => {
       // The page being left, asked for by a layout a tick late — see
@@ -133,16 +144,12 @@ export function useDuxtVersion() {
         own.prefix,
         target.prefix || '/'
       );
-      const hit = await queryCollection(target.collection as DuxtCollectionArg)
-        .path(candidate)
-        .select('path')
-        .first();
-
-      return !hit;
+      return !(await publishesPage(target.collection, candidate));
     },
     // The key follows the path; a watcher would refetch past the payload.
     { default: () => false }
   );
+  const { data: preferredMissing } = lookup;
 
   /**
    * The same page in the preferred version, for the banner and the canonical —
@@ -170,16 +177,19 @@ export function useDuxtVersion() {
   );
 
   return {
-    sources,
-    choices,
-    switchable,
-    current,
-    preferred,
-    isPreferred,
-    status,
-    kind,
-    shouldIndex,
-    shouldWarn,
-    preferredPath
+    lookup,
+    version: {
+      sources,
+      choices,
+      switchable,
+      current,
+      preferred,
+      isPreferred,
+      status,
+      kind,
+      shouldIndex,
+      shouldWarn,
+      preferredPath
+    }
   };
 }

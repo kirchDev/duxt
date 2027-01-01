@@ -12,6 +12,11 @@ on:
   push:
     branches:
       - main
+    # After a stable duxt release, `release.yml` merges one more pull request
+    # into main that raises the range in the starters. Neither site reads them,
+    # and the push would cancel the release's own deploy to build it again.
+    paths-ignore:
+      - 'starters/**'
   # One component release starts the deploy after its tag exists.
   release:
     types:

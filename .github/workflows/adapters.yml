@@ -139,8 +139,20 @@ jobs:
       # Content's local parse cache rather than the deployed one. It is here to
       # prove that choosing an adapter did not move that cache — if it ever
       # does, this step is where it shows.
+      #
+      # With the sources www's `build` reads. Without this checkout as an
+      # edition the report lists other collections than were parsed and calls
+      # the notes this build has just written stale, which hides the wiki ones.
       - name: Run duxt report
-        run: pnpm report
+        env:
+          DUXT_DOCS_CHECKOUT: '1'
+        run: |
+          set -o pipefail
+          pnpm report | tee "$RUNNER_TEMP/duxt-report.md"
+          if grep -F 'Report notes are stale' "$RUNNER_TEMP/duxt-report.md"; then
+            echo '::error::The report does not recognise the pages this build parsed.'
+            exit 1
+          fi
 
       - name: Wait for the runtime endpoints
         wait: probe

@@ -21,6 +21,19 @@ import { foreignDirection } from '@duxt/utils/text-direction';
  * keep the direction of their own language, which on an untranslated page is not
  * the card's. satori knows no logical property, so each side is chosen here.
  *
+ * The edge of the image cuts off what reaches past the card. An
+ * `overflow: hidden` for it would only cost time: satori turns one into a clip
+ * path and a mask on every element inside, and resvg draws each of them as a
+ * layer of its own. A card inside another template does need it, to end at the
+ * box it is in.
+ *
+ * nuxt-og-image lays the card into a frame that has one as well. A card with
+ * `position: fixed` is placed in the image instead, out of the frame's reach.
+ * Only the box around the text clips, and text is cheap to clip: without one,
+ * resvg smooths a letter that crosses the edge of the image differently. It is
+ * `clip`, because `hidden` also takes part in the layout and shrinks a logo
+ * wider than the card.
+ *
  * The `.satori` in the file name is not decoration: nuxt-og-image reads the
  * renderer out of it and ignores a template that does not name one.
  *
@@ -56,6 +69,13 @@ const props = withDefaults(
     dir: 'ltr'
   }
 );
+
+// Whether the card is the whole image, not a part of another template. Nuxt
+// renders it as an island for nuxt-og-image, so its parent is then the island
+// renderer, with Vue's wrapper of an async component in between.
+let parent = getCurrentInstance()?.parent;
+if (parent?.type.name === 'AsyncComponentWrapper') parent = parent.parent;
+const alone = parent?.type.name === 'IslandRenderer';
 
 const HEX = /^#?([0-9a-f]{6})$/i;
 
@@ -129,7 +149,8 @@ const look = computed(() => {
     muted: dark ? '#a1a1aa' : '#52525b',
     grid: dark ? 'rgba(255, 255, 255, 0.13)' : 'rgba(0, 0, 0, 0.08)',
     fade: `linear-gradient(to ${rtl.value ? 'left' : 'right'}, rgb(${ground}) 25%, rgba(${ground}, 0.55) 65%, rgba(${ground}, 0.15))`,
-    glow: `radial-gradient(circle, rgba(${accent}, ${dark ? 0.38 : 0.2}) 0%, rgba(${accent}, 0) 70%)`,
+    // Centred 120px in and 60px down, in a box that ends where the glow does.
+    glow: `radial-gradient(circle 316.8px at ${rtl.value ? 320 : 120}px 60px, rgba(${accent}, ${dark ? 0.38 : 0.2}), rgba(${accent}, 0))`,
     edge: `rgb(${accent})`,
     pillBorder: `rgba(${accent}, 0.45)`,
     pillGround: `rgba(${accent}, 0.12)`,
@@ -147,11 +168,12 @@ const look = computed(() => {
 <template>
   <div
     :style="{
-      position: 'relative',
+      ...(alone
+        ? { position: 'fixed', top: 0, left: 0 }
+        : { position: 'relative', overflow: 'hidden' }),
       display: 'flex',
       width: '100%',
       height: '100%',
-      overflow: 'hidden',
       background: look.ground,
       color: look.text,
       fontFamily: 'sans-serif',
@@ -176,17 +198,18 @@ const look = computed(() => {
         left: 0,
         width: '100%',
         height: '100%',
-        backgroundImage: look.fade
+        backgroundImage: look.fade,
+        // Every row is the same: one tile of them is worked out and repeated.
+        backgroundSize: '100% 48px'
       }"
     />
     <div
       :style="{
         position: 'absolute',
-        [start]: '-200px',
-        top: '-260px',
-        width: '640px',
-        height: '640px',
-        borderRadius: '9999px',
+        [start]: 0,
+        top: 0,
+        width: '440px',
+        height: '380px',
         backgroundImage: look.glow
       }"
     />
@@ -202,14 +225,15 @@ const look = computed(() => {
     />
 
     <div
-      style="
-        position: relative;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        width: 100%;
-        padding: 72px 90px;
-      "
+      :style="{
+        position: 'relative',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        width: '100%',
+        padding: '72px 90px',
+        ...(alone ? { overflow: 'clip' } : {})
+      }"
     >
       <div style="display: flex; align-items: center">
         <img v-if="logo" :src="logo" height="44" :alt="site" />

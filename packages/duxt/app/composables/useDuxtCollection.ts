@@ -1,4 +1,5 @@
 import type { DuxtFallbackLocale } from '../utils/locale-script';
+import { sharedOnServer } from '../utils/once-per-request';
 import { sourcesForRoute } from '../../build/sources/sources-resolve';
 
 /**
@@ -21,6 +22,10 @@ import { sourcesForRoute } from '../../build/sources/sources-resolve';
  * come from one call site; see the Sources reference.
  */
 export function useDuxtCollection() {
+  return sharedOnServer(useDuxtPath(), 'collection', duxtCollection);
+}
+
+function duxtCollection() {
   const duxt = useDuxtConfig();
   const path = useDuxtPath();
   const { locale, fallbackLocale } = useI18n();

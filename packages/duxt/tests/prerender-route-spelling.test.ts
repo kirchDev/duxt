@@ -40,6 +40,9 @@ const sources = duxtManifest([{ path: 'docs', locales: ['en-GB', 'de-DE'] }], {
 
 type Ignore = (path: string) => boolean;
 
+const readJson = (path: string) =>
+  JSON.parse(readFileSync(path, 'utf8')) as PrerenderPlan;
+
 let root: string;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'duxt-route-spelling-'));
@@ -61,9 +64,15 @@ beforeEach(() => {
     content: { rawbody: 'Text.' }
   }));
 });
-afterEach(() => rmSync(root, { recursive: true, force: true }));
+afterEach(() => {
+  vi.restoreAllMocks();
+  rmSync(root, { recursive: true, force: true });
+});
 
-/** What the single shard of the site asks Nitro for, and which links it takes. */
+/**
+ * What the single shard of the site asks Nitro for, which links it takes, and
+ * what it writes down once its pages are there.
+ */
 async function render(
   i18nOptions: { trailingSlash?: boolean },
   siteIgnore: (string | RegExp)[] = []
@@ -76,6 +85,7 @@ async function render(
   };
   const planned = join(root, 'plan');
   mkdirSync(planned);
+  const clock = vi.spyOn(performance, 'now');
 
   const start = async (operation: 'inventory' | 'render') => {
     const hooks = new Map<string, (argument?: unknown) => unknown>();
@@ -101,15 +111,14 @@ async function render(
       command as Parameters<typeof setupSplitPrerender>[1],
       operation === 'inventory'
         ? undefined
-        : (JSON.parse(
-            readFileSync(join(planned, 'plan.json'), 'utf8')
-          ) as PrerenderPlan),
+        : readJson(join(planned, 'plan.json')),
       operation === 'inventory' ? planned : join(root, 'result'),
       join(root, 'staging'),
       stopped
     );
     await hooks.get('nitro:build:before')?.();
     let routesAdded!: (event: { name: string; args: unknown[] }) => void;
+    let pagesWritten!: typeof routesAdded;
     const prerender = {
       crawlLinks: true,
       ignore: [...siteIgnore] as (string | RegExp | Ignore)[],
@@ -118,7 +127,7 @@ async function render(
     hooks.get('nitro:init')!({
       hooks: {
         hook: () => {},
-        beforeEach: () => {},
+        beforeEach: (handler: typeof routesAdded) => (pagesWritten = handler),
         afterEach: (handler: typeof routesAdded) => (routesAdded ??= handler)
       },
       options: {
@@ -132,7 +141,36 @@ async function render(
     });
     const seeds = new Set(['/llms.txt', '/rss.xml', '/old', '/declared']);
     return {
-      add: () => routesAdded({ name: 'prerender:routes', args: [seeds] }),
+      add: () => {
+        clock.mockReturnValue(1_000);
+        hooks.get('build:before')!();
+        clock.mockReturnValue(31_400.4);
+        routesAdded({ name: 'prerender:routes', args: [seeds] });
+      },
+      write: () => {
+        clock.mockReturnValue(95_000);
+        mkdirSync(join(root, 'public'));
+        mkdirSync(join(root, 'staging'));
+        writeFileSync(join(root, 'staging/registered-routes.json'), '[]');
+        const { routes } = readJson(join(planned, 'plan.json'));
+        pagesWritten({
+          name: 'prerender:done',
+          args: [
+            {
+              prerenderedRoutes: routes.map(({ path }, index) => {
+                writeFileSync(join(root, 'public', `${index}.txt`), path);
+                return {
+                  route: path,
+                  fileName: `/${index}.txt`,
+                  contentType: 'text/plain',
+                  generateTimeMS: 7
+                };
+              }),
+              failedRoutes: []
+            }
+          ]
+        });
+      },
       seeds,
       follows: (path: string) =>
         !prerender.ignore.some(
@@ -145,7 +183,14 @@ async function render(
   expect((await start('inventory')).add).toThrow(stopped);
   const shard = await start('render');
   shard.add();
-  return { requested: [...shard.seeds].toSorted(), follows: shard.follows };
+  return {
+    requested: [...shard.seeds].toSorted(),
+    follows: shard.follows,
+    part: () => {
+      expect(shard.write).toThrow(stopped);
+      return JSON.parse(readFileSync(join(root, 'result/part.json'), 'utf8'));
+    }
+  };
 }
 
 const files = [
@@ -223,4 +268,12 @@ it('requests a page without a slash where the site ignores the other spelling', 
   expect(requested).toContain('/guide');
   expect(requested).not.toContain('/guide/');
   expect(requested).toContain('/about/');
+});
+
+it('writes down what the build before the first page took', async () => {
+  const { part } = await render({});
+
+  const { buildMs, routes } = part();
+  expect(buildMs).toBe(30_400);
+  expect(routes[0].renderMs).toBe(7);
 });

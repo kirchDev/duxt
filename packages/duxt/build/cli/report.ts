@@ -7,12 +7,13 @@ import {
 import { readDuxtSiteBuildConfig } from '../config/duxt-app-config';
 import { duxtManifest, duxtSectionTypes } from '../sections/sections-resolve';
 import { readSectionReports } from '../sections/section-reports';
-import { resolveLatestRefs } from '../sources/sources-git';
 import { redirectRules } from '../../modules/redirects';
 import type { Collected, PageRecord } from './validate-report';
 import { report, walk } from './validate-report';
+import { redactRemote } from '../sources/sources-git';
 import type { DuxtResolvedSource } from '../sources/sources-resolve';
 import { readReportNotes, type DuxtReportNotes } from './report-notes';
+import { parsedSources } from './report-tags';
 
 /**
  * The devtools tab's answers, as text a terminal — or a model — can read.
@@ -61,14 +62,17 @@ export async function duxtReport(
   const config = await readDuxtSiteBuildConfig(rootDir, { prepared: true });
   const types = duxtSectionTypes(config?.sectionTypes);
 
+  const parsed = parsedSources(rootDir, config?.sources ?? [{ path: 'docs' }]);
+
+  // Nothing below reads a repository, and all of it may be printed.
   const sources = readSectionReports(
-    duxtManifest(
-      resolveLatestRefs(config?.sources ?? [{ path: 'docs' }]),
-      config?.sourceOptions ?? {},
-      types
-    ),
+    duxtManifest(parsed.sources, config?.sourceOptions ?? {}, types),
     types
-  );
+  ).map((source) => ({
+    ...source,
+    repository: source.repository && redactRemote(source.repository),
+    repositoryUrl: source.repositoryUrl && redactRemote(source.repositoryUrl)
+  }));
 
   const locales = [
     ...new Set(
@@ -141,7 +145,10 @@ export async function duxtReport(
         (collection) => sectionTargets.get(collection) ?? {}
       )
     : { errors: [], warnings: [], notes: [] };
-  findings.warnings.push(...(additionalNotes?.warnings ?? []));
+  findings.warnings.push(
+    ...parsed.warnings,
+    ...(additionalNotes?.warnings ?? [])
+  );
   return {
     rootDir,
     sources,

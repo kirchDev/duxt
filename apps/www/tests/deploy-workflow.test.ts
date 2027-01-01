@@ -372,6 +372,43 @@ describe('deploy build supersession', () => {
     expect(resolves(dispatch('5'))).toBe(true);
   });
 
+  it('leaves a running release alone when only the starters follow it', () => {
+    expect(workflow.on.push).toEqual({
+      branches: ['main'],
+      'paths-ignore': ['starters/**']
+    });
+
+    // Only while neither site reads them: what the sites and the layers name is
+    // their address on GitHub.
+    const mentions = execFileSync(
+      'git',
+      [
+        'grep',
+        '--no-color',
+        '-hoIE',
+        '[^ ]*starters/[^ ]*',
+        '--',
+        'apps',
+        'packages',
+        ':!**/tests/**',
+        ':!**/scripts/**'
+      ],
+      {
+        cwd: fileURLToPath(new URL('../../../', import.meta.url)),
+        encoding: 'utf8'
+      }
+    )
+      .trim()
+      .split('\n');
+    expect(mentions).not.toEqual([]);
+    expect(
+      mentions.filter(
+        (mention) =>
+          !/kirchDev\/duxt\/(?:tree\/main\/)?starters\//.test(mention)
+      )
+    ).toEqual([]);
+  });
+
   it('starts one build for the four component releases of 0.26.0', () => {
     const published = [
       'duxt-api-reference',
@@ -486,6 +523,229 @@ describe('deploy build supersession', () => {
     expect(interpolate(group, release('9', 'eee'))).toBe(
       interpolate(group, release('11', 'fff'))
     );
+  });
+});
+
+/** What main receives. A release is its merge and, once the tag exists, an event. */
+type Arrival = 'site' | 'starters' | 'both' | 'merge' | 'release';
+const ARRIVALS: Arrival[] = ['site', 'starters', 'both', 'merge', 'release'];
+
+const CHANGED: Record<Exclude<Arrival, 'release'>, string[]> = {
+  site: ['docs/01.getting-started/1.installation.md'],
+  starters: ['starters/default/package.json'],
+  both: ['starters/default/package.json', 'apps/www/app/app.config.ts'],
+  merge: ['packages/duxt/CHANGELOG.md', 'packages/duxt/package.json']
+};
+
+interface Policy {
+  ignored: string[];
+  build: NonNullable<Job['concurrency']>;
+  publish: NonNullable<Job['concurrency']>;
+}
+
+const policy = (suffix = ''): Policy => ({
+  ignored:
+    (workflow.on.push as { 'paths-ignore'?: string[] })['paths-ignore'] ?? [],
+  build: workflow.jobs[`build${suffix}`]!.concurrency!,
+  publish: workflow.jobs[`publish${suffix}`]!.concurrency!
+});
+
+/** GitHub skips a push only when every changed file matches `paths-ignore`. */
+function startsDeploy(arrival: Arrival, ignored: string[]): boolean {
+  if (arrival === 'release') return true;
+
+  const directories = ignored.map((pattern) => {
+    const directory = /^([\w-]+\/)\*\*$/.exec(pattern)?.[1];
+    if (!directory)
+      throw new Error(
+        `deploy.yml uses a filter this test cannot read: ${pattern}`
+      );
+    return directory;
+  });
+  const github = push('aaa', '1');
+  if (arrival === 'merge')
+    github.head_commit_message = 'chore: release main (#1)';
+  return (
+    resolves(github) &&
+    !CHANGED[arrival].every((file) =>
+      directories.some((directory) => file.startsWith(directory))
+    )
+  );
+}
+
+/**
+ * Plays a burst through in every order its runs can progress, with GitHub's
+ * rules for a concurrency group: one job runs, one waits, and a newer one
+ * replaces the waiting one, or both under `cancel-in-progress`. Returns what
+ * went wrong in any of those orders.
+ */
+function faults(burst: Arrival[], rules: Policy): string[] {
+  interface Run {
+    github: RunContext;
+    commit: number;
+    job: 'resolve' | 'build' | 'publish' | 'ended';
+    waits?: boolean;
+    /** What the build will publish, and how much had arrived when it started. */
+    site?: string;
+    since?: number;
+  }
+  interface State {
+    arrived: number;
+    commit: number;
+    tags: number;
+    live: string;
+    runs: Run[];
+  }
+  const found = new Set<string>();
+  const seen = new Set<string>();
+
+  const peers = (state: State, run: Run, job: 'build' | 'publish') => {
+    const group = (other: Run) => interpolate(rules[job].group, other.github);
+    return state.runs.filter(
+      (other) =>
+        other !== run && other.job === job && group(other) === group(run)
+    );
+  };
+  const enter = (state: State, run: Run, job: 'build' | 'publish') => {
+    for (const other of peers(state, run, job)) {
+      if (!other.waits && !rules[job]['cancel-in-progress']) continue;
+      if (job === 'publish' && !other.waits)
+        found.add('a running publication was cancelled');
+      if (other.site === run.site && Number(run.github.run_id) > other.since!)
+        found.add('a build was thrown away for the same site');
+      other.job = 'ended';
+    }
+    run.waits = peers(state, run, job).length > 0;
+    run.job = job;
+  };
+
+  const visit = (state: State) => {
+    const key = JSON.stringify(state);
+    if (seen.has(key)) return;
+    seen.add(key);
+
+    const next = (change: (after: State) => void) => {
+      const after = structuredClone(state);
+      change(after);
+      visit(after);
+    };
+    const arrival = burst[state.arrived];
+    if (arrival)
+      next((after) => {
+        after.arrived++;
+        if (arrival === 'release') after.tags++;
+        else if (arrival !== 'starters') after.commit++;
+        if (!startsDeploy(arrival, rules.ignored)) return;
+        const id = String(after.arrived);
+        after.runs.push({
+          github: arrival === 'release' ? release(id) : push('aaa', id),
+          commit: after.commit,
+          job: 'resolve'
+        });
+      });
+    // Runs resolve in the order they started in. A release takes the head that
+    // main has by then, and a build sees the tags that exist when it starts.
+    const resolving = state.runs.findIndex(({ job }) => job === 'resolve');
+    if (resolving >= 0)
+      next((after) => {
+        const run = after.runs[resolving]!;
+        if (run.github.event_name === 'release') run.commit = after.commit;
+        run.site = `commit ${run.commit}, ${after.tags} tags`;
+        run.since = after.arrived;
+        enter(after, run, 'build');
+      });
+    for (const [index, { job, waits }] of state.runs.entries()) {
+      if (waits || (job !== 'build' && job !== 'publish')) continue;
+      next((after) => {
+        const run = after.runs[index]!;
+        const follower = peers(after, run, job).find((other) => other.waits);
+        if (follower) follower.waits = false;
+        if (job === 'build') return enter(after, run, 'publish');
+        after.live = run.site!;
+        run.job = 'ended';
+      });
+    }
+
+    if (
+      !arrival &&
+      state.runs.every(({ job }) => job === 'ended') &&
+      state.live !== `commit ${state.commit}, ${state.tags} tags`
+    )
+      found.add('the newest site is not live');
+  };
+  visit({
+    arrived: 0,
+    commit: 0,
+    tags: 0,
+    live: 'commit 0, 0 tags',
+    runs: []
+  });
+  return [...found].sort();
+}
+
+/** Every burst of that length in which each release follows a merge of its own. */
+function bursts(length: number): Arrival[][] {
+  let all: Arrival[][] = [[]];
+  for (let position = 0; position < length; position++)
+    all = all.flatMap((burst) => ARRIVALS.map((next) => [...burst, next]));
+  return all.filter((burst) => {
+    let open = 0;
+    for (const arrival of burst) {
+      if (arrival === 'merge') open++;
+      if (arrival === 'release' && --open < 0) return false;
+    }
+    return open === 0;
+  });
+}
+
+describe('bursts of pushes and releases', () => {
+  it('starts a deploy for the starters only together with other files', () => {
+    const started = (...burst: Arrival[]) =>
+      burst.filter((arrival) => startsDeploy(arrival, policy().ignored));
+
+    expect(started('both')).toEqual(['both']);
+    expect(started('site', 'starters')).toEqual(['site']);
+    expect(started('merge', 'starters', 'release')).toEqual(['release']);
+
+    // GitHub compares no more than the first 300 files of a push with the
+    // filter, so that many starter files could hide a change to the site.
+    const starters = execFileSync('git', ['ls-files', 'starters'], {
+      cwd: fileURLToPath(new URL('../../../', import.meta.url)),
+      encoding: 'utf8'
+    })
+      .trim()
+      .split('\n');
+    expect(starters).toContain('starters/default/package.json');
+    expect(starters.length).toBeLessThan(300);
+  });
+
+  it.each([
+    ['www', ''],
+    ['demo', '-demo']
+  ])('leave the newest %s live and no publication cancelled', (_, suffix) => {
+    const broken = [1, 2, 3, 4]
+      .flatMap(bursts)
+      .map((burst) => [burst.join(' → '), ...faults(burst, policy(suffix))])
+      .filter(([, ...found]) => found.length > 0);
+
+    expect(broken).toEqual([]);
+  });
+
+  it('fail under rules that would lose or repeat a deploy', () => {
+    const rules = policy();
+
+    expect(
+      faults(['merge', 'release', 'starters'], { ...rules, ignored: [] })
+    ).toEqual(['a build was thrown away for the same site']);
+    expect(faults(['site'], { ...rules, ignored: ['docs/**'] })).toEqual([
+      'the newest site is not live'
+    ]);
+    expect(
+      faults(['site', 'site'], {
+        ...rules,
+        publish: { ...rules.publish, 'cancel-in-progress': true }
+      })
+    ).toEqual(['a running publication was cancelled']);
   });
 });
 
