@@ -169,19 +169,25 @@ const colour = (image: Buffer, x: number, y: number) => [
   ...image.subarray((y * 1200 + x) * 4, (y * 1200 + x) * 4 + 3)
 ];
 
+/** A wordmark wider than the card once it is as high as the card draws it. */
+const wideLogo = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="44"><circle cx="1000" cy="22" r="20"/></svg>'
+)}`;
+
 describe('the social card', () => {
   /**
    * satori puts the clip path and the mask of an `overflow: hidden` on every
-   * element inside it, and resvg draws each of them as a layer of its own.
+   * element inside it, and resvg draws each of them as a layer of its own. The
+   * grid, the fade and the glow are as large as the image.
    */
-  it.each(['ltr', 'rtl'])('adds no clip to its frame (%s)', async (dir) => {
+  it.each(['ltr', 'rtl'])('clips nothing but its text (%s)', async (dir) => {
     const svg = await draw(
       await card({ title: 'Install the tool', dir, theme: 'dark' })
     );
     const layers = svg.match(/url\(#satori_(?:cp|om)-[^)]*\)/g);
 
     expect(new Set(layers)).toEqual(
-      new Set(['url(#satori_cp-id)', 'url(#satori_om-id)'])
+      new Set(['url(#satori_cp-id-0-4)', 'url(#satori_om-id-0-4)'])
     );
   });
 
@@ -220,5 +226,24 @@ describe('the social card', () => {
 
     expect(outside).toEqual(new Set(['0,0,255']));
     expect(colour(image, 105, 300)).toEqual([251, 146, 60]);
+  });
+
+  it.each([
+    ['a title that fits', { title: 'Install the tool' }],
+    ['a word past the side', { title: 'o'.repeat(60) }],
+    ['a word past the side, mirrored', { title: 'o'.repeat(60), dir: 'rtl' }],
+    [
+      'lines past the bottom',
+      { title: 'baggage '.repeat(30), section: 'Guide' }
+    ],
+    ['a logo past the side', { title: 'Logo', logo: wideLogo, version: '1.x' }]
+  ])('is the image its frame would clip: %s', async (_, props) => {
+    const drawn = await card({ accent: '#fb923c', theme: 'dark', ...props });
+    const clipped = await card({ accent: '#fb923c', theme: 'dark', ...props });
+    clipped.props.style.position = 'relative';
+    for (const box of clipped.props.children)
+      box.props.style.overflow = 'visible';
+
+    expect((await pixels(drawn)).equals(await pixels(clipped))).toBe(true);
   });
 });

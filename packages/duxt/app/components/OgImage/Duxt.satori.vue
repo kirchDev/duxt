@@ -27,6 +27,13 @@ import { foreignDirection } from '@duxt/utils/text-direction';
  * layer of its own. A card inside another template does need it, to end at the
  * box it is in.
  *
+ * nuxt-og-image lays the card into a frame that has one as well. A card with
+ * `position: fixed` is placed in the image instead, out of the frame's reach.
+ * Only the box around the text clips, and text is cheap to clip: without one,
+ * resvg smooths a letter that crosses the edge of the image differently. It is
+ * `clip`, because `hidden` also takes part in the layout and shrinks a logo
+ * wider than the card.
+ *
  * The `.satori` in the file name is not decoration: nuxt-og-image reads the
  * renderer out of it and ignores a template that does not name one.
  *
@@ -160,11 +167,12 @@ const look = computed(() => {
 <template>
   <div
     :style="{
-      position: 'relative',
+      ...(alone
+        ? { position: 'fixed', top: 0, left: 0 }
+        : { position: 'relative', overflow: 'hidden' }),
       display: 'flex',
       width: '100%',
       height: '100%',
-      ...(alone ? {} : { overflow: 'hidden' }),
       background: look.ground,
       color: look.text,
       fontFamily: 'sans-serif',
@@ -215,14 +223,15 @@ const look = computed(() => {
     />
 
     <div
-      style="
-        position: relative;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        width: 100%;
-        padding: 72px 90px;
-      "
+      :style="{
+        position: 'relative',
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
+        width: '100%',
+        padding: '72px 90px',
+        ...(alone ? { overflow: 'clip' } : {})
+      }"
     >
       <div style="display: flex; align-items: center">
         <img v-if="logo" :src="logo" height="44" :alt="site" />
