@@ -15,7 +15,15 @@ import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import { threadId, Worker } from 'node:worker_threads';
 import type { Nuxt } from '@nuxt/schema';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi
+} from 'vitest';
 import { setupSplitPrerender } from '../build/prerender/build';
 import { createRenderPool } from '../build/prerender/render-pool';
 import duxtParallelPrerender from '../modules/parallel-prerender';
@@ -73,6 +81,14 @@ const routes = {
   '/later': () => new Promise((resolve) => setTimeout(resolve, 200))
     .then(() => new Response('done')),
   '/never': hurry,
+  '/held': () => {
+    setInterval(() => {}, 1000);
+    return new Response();
+  },
+  '/lingers': () => {
+    setTimeout(() => note('lingered'), 300);
+    return new Response();
+  },
   '/never-closed': () => {
     closing = hurry;
     return new Response();
@@ -140,6 +156,12 @@ export const closePrerenderer = async () => {
   beforeEach(() => {
     writeFileSync(join(root, 'index.mjs'), RENDERER);
     entry = pathToFileURL(join(root, 'index.mjs')).href;
+  });
+  // After a test that failed as well: what a thread still writes must not meet
+  // its folder being removed.
+  afterEach(async () => {
+    vi.useRealTimers();
+    await pool?.close().catch(() => {});
   });
 
   /** What Nitro asks for a route. */
@@ -303,6 +325,10 @@ export const closePrerenderer = async () => {
     expect(
       await ask({ method: 'POST', body: new Blob(['a body']).stream() })
     ).toMatch(/^\d+ POST text\/html a body$/);
+    // No `BodyInit`, but h3 reads a plain object as JSON.
+    expect(await ask({ method: 'POST', body: { a: 1 } as never })).toMatch(
+      /^\d+ POST text\/html {"a":1}$/
+    );
 
     pool.end();
     await vi.waitFor(() => expect(lines('ended')).toHaveLength(2));
@@ -313,14 +339,17 @@ export const closePrerenderer = async () => {
     await vi.waitFor(() => expect(lines('ended')).toContain(late));
   });
 
-  it('fails the build when a thread died after the last route', async () => {
-    start(2);
-    await route('/thread');
-    await pool.closePrerenderer();
+  it.each(['end', 'close'] as const)(
+    'fails the build in its `%s` when a thread died after the last route',
+    async (step) => {
+      start(2);
+      await route('/thread');
+      await pool.closePrerenderer();
 
-    await expect(route('/exit')).rejects.toThrow('exit code 7');
-    expect(() => pool.end()).toThrow('exit code 7');
-  });
+      await expect(route('/exit')).rejects.toThrow('exit code 7');
+      await expect(async () => pool[step]()).rejects.toThrow('exit code 7');
+    }
+  );
 
   it('closes every renderer and lets it finish what it writes', async () => {
     start(3);
@@ -330,6 +359,43 @@ export const closePrerenderer = async () => {
 
     expect(new Set(lines('closed')).size).toBe(3);
     await vi.waitFor(() => expect(lines('written-late')).toHaveLength(3));
+  });
+
+  // The next build may use the same folder from then on.
+  it('is closed once nothing is written any more', async () => {
+    start(2);
+    // The first thread has most left to do.
+    await route('/lingers');
+    await pool.closePrerenderer();
+    pool.end();
+    await pool.close();
+
+    expect(lines('written-late')).toHaveLength(2);
+    expect(lines('lingered')).toHaveLength(1);
+    expect(lines('ended')).toHaveLength(2);
+  });
+
+  it('stops a thread that a plugin never lets go of', async () => {
+    const { exitCode } = process;
+    onTestFinished(() => void (process.exitCode = exitCode));
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    start(1);
+    await route('/held');
+    await pool.closePrerenderer();
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const closed = pool.close();
+    vi.advanceTimersByTime(59_999);
+    expect(vi.getTimerCount()).toBe(1);
+    vi.advanceTimersByTime(1);
+    await closed;
+
+    expect(logged.mock.calls.flat().map(String)).toEqual([
+      expect.stringContaining(
+        'a prerender thread was still at work a minute after its build'
+      )
+    ]);
+    expect(process.exitCode).toBe(1);
   });
 
   it('runs the close hooks when there was nothing to render', async () => {
@@ -539,10 +605,8 @@ export default defineNitroPlugin(() => {
     } finally {
       await nitro.close();
       // No thread outlives its build.
-      await vi.waitFor(() =>
-        expect(lines(`${name}.ended`).toSorted()).toEqual(
-          lines(`${name}.started`).toSorted()
-        )
+      expect(lines(`${name}.ended`).toSorted()).toEqual(
+        lines(`${name}.started`).toSorted()
       );
     }
     const { publicDir } = nitro.options.output;

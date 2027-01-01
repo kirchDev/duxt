@@ -68,15 +68,18 @@ export default function duxtParallelPrerender(_options: unknown, nuxt: Nuxt) {
 
         const pools = globalThis as unknown as Record<symbol, unknown>;
         pools[Symbol.for(key)] = pool;
-        const end = () => {
-          delete pools[Symbol.for(key)];
-          pool.end();
-        };
         // Behind every module's own: `nuxt-link-checker` looks at the links in
         // this hook and asks the renderers for what was not prerendered.
-        nitro.hooks.hook('prerender:done', end);
-        // A build that fails does not get there.
-        nitro.hooks.hook('close', end);
+        nitro.hooks.hook('prerender:done', () => {
+          delete pools[Symbol.for(key)];
+          pool.end();
+        });
+        // A build that fails does not get there. Once this one is closed, the
+        // next may use its folder, and must not meet what a thread still writes.
+        nitro.hooks.hook('close', () => {
+          delete pools[Symbol.for(key)];
+          return pool.close();
+        });
       });
     });
   });
