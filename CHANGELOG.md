@@ -1,5 +1,27 @@
 # Changelog
 
+# 0.32.0 (2027-01-01)
+
+## Features
+
+- **prerender:** render an export on several threads ([e1e1e8a](https://github.com/kirchdev/duxt/commit/e1e1e8ae558a7421f60da20e0e96974ccd0a173a))
+
+## Bug fixes
+
+- **report:** check the releases the site was built from ([6acf0e3](https://github.com/kirchdev/duxt/commit/6acf0e3b9f722d106073129238ba66634095cba2))
+- **render:** keep icons and code colours on a busy machine ([d80d49d](https://github.com/kirchdev/duxt/commit/d80d49d2b1554e411bccbb34f01fbfc088af99fa))
+- **content:** read the parsed pages in one order ([e47c20d](https://github.com/kirchdev/duxt/commit/e47c20dc0a2f55507fc95ef084bde098a3c6037e))
+- **sources:** prepare only the sources Content reads ([104c3c4](https://github.com/kirchdev/duxt/commit/104c3c43ab367525fed034921391ead62de122a3))
+- **sources:** read the numbers of a pre-release tag as numbers ([4a9bc76](https://github.com/kirchdev/duxt/commit/4a9bc76497fb4b912bcf138786db44fa6cbbe47a))
+- **deploy:** even out the shards and keep a running release build ([97d79a6](https://github.com/kirchdev/duxt/commit/97d79a68842d0faf7e2b80bbf8886bff988b5292))
+- **i18n:** keep a language chosen while a live window starts ([8e90efd](https://github.com/kirchdev/duxt/commit/8e90efdd5c1a0a49bc7529bea63a5bbf3665bb02))
+
+## Performance
+
+- **og-image:** draw the social card in a sixth of the time ([05ec53d](https://github.com/kirchdev/duxt/commit/05ec53d74451426abb0e9a219c79a6a996796278))
+- **render:** share the state of a page among its components ([31123ff](https://github.com/kirchdev/duxt/commit/31123ff449b6a890687c7fb7409ac083b7191c33))
+- **sources:** prepare checkouts together and follow moved tags ([0fec2f0](https://github.com/kirchdev/duxt/commit/0fec2f0d41ac4a8177ad8887222b8e26448aae16))
+
 # 0.31.0 (2026-12-29)
 
 ## Features
