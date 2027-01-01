@@ -156,8 +156,10 @@ export function readContentCacheAt(
   };
 
   try {
+    // Content stores a page when its parse ends, so every build leaves the rows
+    // in another order. Where two pages claim one address, the first has it.
     const rows = database
-      .prepare('SELECT id, value FROM _development_cache')
+      .prepare('SELECT id, value FROM _development_cache ORDER BY id')
       .all() as { id: string; value: string }[];
 
     for (const row of rows) {
