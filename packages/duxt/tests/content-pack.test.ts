@@ -70,6 +70,23 @@ function colouredLines(root: string, file: string): string[][] {
   return (JSON.parse(String(row!.value)).body.value as Node[]).flatMap(lines);
 }
 
+/** What Content compares before it takes a parsed page from its cache. */
+function parsedPages(root: string): Record<string, string> {
+  const db = new DatabaseSync(join(root, '.data/content/contents.sqlite'), {
+    readOnly: true
+  });
+  try {
+    return Object.fromEntries(
+      db
+        .prepare('SELECT id, checksum FROM _development_cache')
+        .all()
+        .map(({ id, checksum }) => [String(id), String(checksum)])
+    );
+  } finally {
+    db.close();
+  }
+}
+
 it('packs a real consumer without a Nuxt bundle, preserving Content dumps and redirects', () => {
   const root = mkdtempSync(join(layer, '.content-pack-test-'));
   try {
@@ -116,6 +133,10 @@ export default defineNuxtConfig({
     writeFileSync(
       join(root, 'docs/2.example.md'),
       '# Example\n\n````md\n---\ntitle: Deploy\n---\n\n```php\necho 1;\n```\n````\n'
+    );
+    writeFileSync(
+      join(root, 'docs/3.plans.draft.md'),
+      '---\ntitle: Plans\ndescription: A draft.\n---\n\nNot for readers yet.\n'
     );
     const result = spawnSync(
       process.execPath,
@@ -194,7 +215,13 @@ export default defineNuxtConfig({
       );
       expect(dump.some((line) => line.endsWith(' -- structure'))).toBe(true);
       expect(dump.some((line) => / -- [A-Za-z0-9_-]+$/.test(line))).toBe(true);
+      // A bundle goes live like a build, and a build leaves drafts out.
+      expect(dump.join('\n')).not.toContain('Not for readers yet.');
     }
+    const parsed = parsedPages(root);
+    expect(Object.keys(parsed).some((id) => id.includes('introduction'))).toBe(
+      true
+    );
     expect(bundle.usedComponents).toContain('Callout');
     expect(
       JSON.parse(readFileSync(join(published, id, 'redirects.json'), 'utf8'))
@@ -208,6 +235,8 @@ export default defineNuxtConfig({
       timeout: 300000
     });
     expect(built.status, built.stdout + built.stderr).toBe(0);
+    // Content parses a page again when it is read under other settings.
+    expect(parsedPages(root)).toEqual(parsed);
     const artifactPath = join(root, '.output/duxt-content-compat.json');
     const artifact = JSON.parse(readFileSync(artifactPath, 'utf8'));
     expect(artifact.compatHash).toBe(bundle.compatHash);
