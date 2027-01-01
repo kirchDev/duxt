@@ -1,6 +1,8 @@
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import type { defineCollection } from '@nuxt/content';
+import { tryUseNuxt } from 'nuxt/kit';
+import { resolvedContent } from '../prerender/inputs';
 import { prepareSnapshotSource } from '../prerender/source-snapshot';
 
 type Collection = ReturnType<typeof defineCollection>;
@@ -92,6 +94,19 @@ function refreshMovedBranch(source: ContentSource) {
 const AT_ONCE = 6;
 
 /**
+ * The sources of every collection Content reads, a site's own included.
+ *
+ * Content merges the collections of all layers by name, so the ones that a
+ * site replaces are not among them. Without this list, nothing is prepared
+ * ahead and each source downloads in its turn.
+ */
+function contentSources(): ContentSource[] {
+  const nuxt = tryUseNuxt();
+  const collections = (nuxt && resolvedContent(nuxt)?.collections) ?? [];
+  return collections.flatMap(({ source }) => (source ?? []) as ContentSource[]);
+}
+
+/**
  * Prepare every checkout when Content asks for the first, and each only once.
  *
  * Content prepares a source right before it reads it. So a site waits for its
@@ -100,47 +115,55 @@ const AT_ONCE = 6;
  * before, so `nuxt prepare` stays offline, and nothing is written once Content
  * reads. What fails still fails at the source it belongs to.
  *
+ * A directory that a site's own collection reads too keeps Content's order.
+ * That source may carry a token the layer's lacks, and a refused clone deletes
+ * the `.git` of the checkout.
+ *
  * A source learns its directory only when it is asked itself. Content hashes
  * the collection just before, directory included, and its parse cache would
  * miss wherever that path differs, as it does in every split build.
  */
 export function prepareTogether<T extends Record<string, Collection>>(
-  collections: T
+  collections: T,
+  used = contentSources
 ): T {
-  const directories = Map.groupBy(
-    Object.values(collections).flatMap(({ source }) => source ?? []),
-    directoryOf
-  );
-  // Local sources, and the ones left to Content.
-  directories.delete(undefined);
+  const checkouts = new Map<string, Promise<string>>();
+  const turns = new Map<
+    ContentSource,
+    (options: PrepareOptions) => Promise<string>
+  >();
 
   let all: Promise<unknown> | undefined;
-  const jobs = [...directories.values()].map((sources) => {
-    const checkouts = new Map<string, Promise<string>>();
-    const turns = sources.map((source) => {
+  for (const { source: sources } of Object.values(collections)) {
+    for (const source of sources ?? []) {
+      // Local sources, and the ones left to Content.
+      if (!directoryOf(source)) continue;
+
       const prepare = source.prepare!;
       const repository = JSON.stringify(source.repository);
+      const turn = (options: PrepareOptions) => {
+        if (!checkouts.has(repository))
+          checkouts.set(repository, checkOut(source, prepare, options));
+        return checkouts.get(repository)!;
+      };
+      turns.set(source, turn);
       source.prepare = async (options) => {
         await (all ??= prepareAll(options));
-        source.cwd = await checkouts.get(repository)!;
+        source.cwd = await turn(options);
       };
-      return async (options: PrepareOptions) => {
-        if (checkouts.has(repository)) return;
-        const checkout = checkOut(source, prepare, options);
-        checkouts.set(repository, checkout);
-        // The sources that read it report it.
-        await checkout.catch(() => {});
-      };
-    });
-    return async (options: PrepareOptions) => {
-      for (const turn of turns) await turn(options);
-    };
-  });
+    }
+  }
   const prepareAll = (options: PrepareOptions) => {
-    const waiting = jobs.values();
+    const waiting = Map.groupBy(used(), directoryOf).values();
     return Promise.all(
       Array.from({ length: AT_ONCE }, async () => {
-        for (const job of waiting) await job(options);
+        for (const sources of waiting) {
+          if (!sources.every((source) => turns.has(source))) continue;
+          for (const source of sources) {
+            // The sources that read it report what fails.
+            await turns.get(source)!(options).catch(() => {});
+          }
+        }
       })
     );
   };
