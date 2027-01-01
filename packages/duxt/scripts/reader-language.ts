@@ -156,10 +156,15 @@ async function checkReaders(
 
 /**
  * A page that focuses its title, scrolls, and has an async setup. With
- * `duxtHold` on the window it stays unhydrated until `duxtRelease()`.
+ * `duxtHold` on the window it stays unhydrated until `duxtRelease()`, and with
+ * `duxtChangeTo` its site replaces the language of the automatic change.
  */
 export const readerPage = (title: string, more = '') => `<script setup>
 const heading = useDuxtPageFocus();
+if (import.meta.client && window.duxtChangeTo)
+  useNuxtApp().hook('i18n:beforeLocaleSwitch', (change) => {
+    change.newLocale = window.duxtChangeTo;
+  });
 const held = import.meta.client && useNuxtApp().isHydrating && window.duxtHold;
 if (held) await new Promise((resolve) => (window.duxtRelease = resolve));
 </script>
@@ -183,18 +188,21 @@ const inApp = (page: Page, code: string) =>
 /**
  * A German reader acts before the page has changed to their language: while it
  * hydrates, or once it is hydrated and the German strings are on their way.
+ * `framed` is the latter with the page in the live window waiting for its
+ * strings as well.
  */
 async function actBefore(
   browser: Browser,
   origin: string,
   host: Host,
-  moment: 'hydrated' | 'changed',
+  moment: 'hydrated' | 'changed' | 'framed',
   opens: string,
   act: (page: Page) => Promise<unknown>,
   { fails = false } = {}
 ) {
   const asked = Promise.withResolvers<void>();
   const answered = Promise.withResolvers<void>();
+  let missing = moment === 'framed' ? 2 : 1;
   const { page } = await openSite(
     browser,
     origin,
@@ -204,7 +212,7 @@ async function actBefore(
         return answer;
       const text = 'path' in answer ? readFileSync(answer.path) : answer.body;
       if (!text.includes(GERMAN)) return answer;
-      asked.resolve();
+      if (--missing === 0) asked.resolve();
       await answered.promise;
       return fails ? undefined : answer;
     },
@@ -479,6 +487,50 @@ export async function checkSharedAddressLanguage(origin: string, dir: string) {
           await follow(page, '/news', 'Nachrichtenübersicht', 'de-DE');
         await page.close();
       }
+    },
+
+    // The page in a live window changes by itself as well. It does not undo what
+    // the reader chose on the page around it in the meantime.
+    async (browser: Browser) => {
+      const page = await actBefore(
+        browser,
+        origin,
+        host,
+        'framed',
+        '/live-window',
+        (page) => inApp(page, "$i18n.setLocale('en-GB')")
+      );
+      await page
+        .frameLocator('iframe')
+        .locator('html[lang="de-DE"]')
+        .waitFor({ state: 'attached' });
+      await sees(
+        page,
+        { lang: 'en-GB', at: '/live-window', stored: 'en-GB' },
+        `${CHECK}: a language chosen while the live window starts`
+      );
+      await page.close();
+    },
+
+    // A site can replace the language of the change, which is stored then. The
+    // live window stays empty: its page would store a language of its own.
+    async (browser: Browser) => {
+      const { page } = await openSite(
+        browser,
+        origin,
+        async (url, headers) =>
+          url.pathname.startsWith('/guide/') ? undefined : host(url, headers),
+        'de-DE'
+      );
+      await page.addInitScript("window.duxtChangeTo = 'en-GB'");
+      await page.goto(`${origin}/live-window`);
+      await settled(page);
+      await sees(
+        page,
+        { lang: 'en-GB', at: '/live-window', stored: 'en-GB' },
+        `${CHECK}: the automatic change, replaced by the site`
+      );
+      await page.close();
     }
   ];
   await withBrowser(async (browser) => {

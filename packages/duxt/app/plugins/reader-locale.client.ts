@@ -85,7 +85,12 @@ export default defineNuxtPlugin({
         // Not `setLocale`, which loads the strings once more: whatever the
         // reader does in that time would be overwritten when they arrive.
         i18n.locale.value = locale;
-        i18n.setLocaleCookie(locale);
+        // Without prefixes the detected language is stored since the start.
+        // Another one by now is a choice made on another page of the site, such
+        // as the one around a live window, and stays.
+        const stored = i18n.getLocaleCookie();
+        if (prefixed || !stored || stored === detected)
+          i18n.setLocaleCookie(locale);
         reader.changing = true;
         await nuxtApp.callHook('i18n:localeSwitched', change);
         reader.changing = false;
