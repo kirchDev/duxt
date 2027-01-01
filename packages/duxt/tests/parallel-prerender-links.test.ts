@@ -119,7 +119,10 @@ async function generate(workers?: string) {
     const answers = read('answers').trim().split('\n');
     return {
       code,
-      errors: output.split('\n').filter((line) => line.includes('ERROR')),
+      // `[nitro] ERROR …`, or `[error] [nitro] …` where `CI` is set.
+      errors: output
+        .split('\n')
+        .filter((line) => /\bERROR\b|\[error\]/.test(line)),
       report: read('.output/link-checker-report.json'),
       // In no order of their own: the routes are rendered side by side.
       answers: answers.map((line) => line.slice(line.indexOf(' ') + 1)).sort(),
