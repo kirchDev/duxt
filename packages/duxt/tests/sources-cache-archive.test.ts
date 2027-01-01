@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import {
   chmodSync,
+  existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -10,43 +11,50 @@ import {
   writeFileSync
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import {
   duxtSourcesCacheKey,
-  duxtSourcesCachePaths
+  duxtSourcesCachePaths,
+  runDuxtSourcesCacheCli
 } from '../build/sources/sources-cache';
 
 /**
- * What the cache action makes of the list: it resolves the globs and hands the
- * matches to tar, which takes a directory with everything below it.
+ * What the cache action makes of the list: it hands every path that exists to
+ * tar, which takes a directory with everything below it.
  */
 const site = 'apps/www';
 const content = `${site}/.data/content`;
-/** The list every layer up to 0.31 prints, and its workflow saves under. */
-const listedBefore = [
-  content,
-  `!${content}/contents.sqlite`,
-  `!${content}/contents.sqlite-wal`,
-  `!${content}/contents.sqlite-shm`,
-  `!${content}/contents.sqlite.prerender*`
-];
+const listed = duxtSourcesCacheKey([
+  {
+    repo: 'acme/docs',
+    path: 'docs',
+    refs: [{ tag: 'v1.0.0' }, { tag: 'docs@v2.0.0' }]
+  }
+]);
+const { paths } = duxtSourcesCachePaths(content, listed.entries);
 
 const downloads = {
-  'acme-docs-v1.0.0/docs/guide.md': 0o644,
-  'acme-docs-v1.0.0/.content.cache.json': 0o644,
+  'github.com-acme-docs-tag-v1.0.0/docs/guide.md': 0o644,
+  'github.com-acme-docs-tag-v1.0.0/.content.cache.json': 0o644,
   // Git writes its objects read-only.
-  'acme-docs-v1.0.0/.git/objects/pack/pack-1.pack': 0o444,
+  'github.com-acme-docs-tag-v1.0.0/.git/objects/pack/pack-1.pack': 0o444,
   // A repository may publish a file of this name.
-  'acme-docs-v1.0.0/fixtures/contents.sqlite': 0o644,
-  'acme-docs-main/docs/première page.md': 0o644,
-  '.marker': 0o644
+  'github.com-acme-docs-tag-v1.0.0/fixtures/contents.sqlite': 0o644,
+  'github.com-acme-docs-main/docs/première page.md': 0o644
 };
-const rows = ['contents.sqlite', 'contents.sqlite.prerender'].flatMap((file) =>
-  ['', '-journal', '-wal', '-shm'].map((suffix) => file + suffix)
-);
+/** What else lies there: Content's rows, and folders the list does not name. */
+const others = [
+  ...['contents.sqlite', 'contents.sqlite.prerender'].flatMap((file) =>
+    ['', '-journal', '-wal', '-shm'].map((suffix) => file + suffix)
+  ),
+  'github.com-acme-docs-tag-v1.0.0-rc.1/docs/guide.md',
+  'github.com-acme-docs-maintenance-main/docs/guide.md',
+  'github.com-acme-handbook-main/docs/guide.md',
+  '.marker'
+];
 
 let root: string;
 let workspace: string;
@@ -73,36 +81,14 @@ const downloaded = Object.fromEntries(
   Object.entries(downloads).map(([name, mode]) => [name, [name, mode]])
 );
 
-/**
- * The paths `actions/cache` takes for a list, by the rules the list uses: a
- * plain path is that path, one `*` is any text within the last name, leading
- * dots included, and `!` takes back what a line above it matched. Any other
- * sign fails, because a guess could hide what the action packs.
- */
-function matched(list: string[]) {
-  const taken = new Set<string>();
-  for (const line of list) {
-    const glob = line.replace(/^!/, '');
-    if (!/^[\w./-]+\/[\w.-]*\*?[\w.-]*$/.test(glob)) {
-      throw new Error(`This test has no rule for the glob ${line}`);
-    }
-    const name = new RegExp(
-      `^${basename(glob).replaceAll('.', '\\.').replaceAll('*', '.*')}$`
-    );
-    for (const entry of readdirSync(join(workspace, dirname(glob)))) {
-      if (!name.test(entry)) continue;
-      const path = join(dirname(glob), entry);
-      if (glob === line) taken.add(path);
-      else taken.delete(path);
-    }
-  }
-  return [...taken];
-}
-
 /** Save and restore as `actions/cache` does, into a fresh checkout. */
 function roundTrip(list: string[]) {
+  // The action reads a line as a pattern. Only these signs stand for themselves.
+  for (const path of list) expect(path).toMatch(/^[\w./-]+$/);
+
   const manifest = join(root, 'manifest.txt');
-  writeFileSync(manifest, matched(list).join('\n'));
+  const found = list.filter((path) => existsSync(join(workspace, path)));
+  writeFileSync(manifest, found.join('\n'));
   const archive = join(root, 'cache.tar');
   execFileSync('tar', ['-cf', archive, '-P', '-C', workspace, '-T', manifest]);
 
@@ -111,102 +97,151 @@ function roundTrip(list: string[]) {
   return fresh;
 }
 
-const workflow = (name: string) =>
-  readFileSync(
-    fileURLToPath(
-      new URL(`../../../.github/workflows/${name}`, import.meta.url)
-    ),
-    'utf8'
-  );
-interface Step {
-  name?: string;
-  run?: string;
-}
-const { steps } = (
-  parse(workflow('duxt-build.yml')) as {
-    jobs: { inventory: { steps: Step[] } };
-  }
-).jobs.inventory;
-const aside = 'Keep parsed rows apart from the downloads';
-
-/** The workflow's own step, run in a checkout. */
-function setRowsAside(directory: string) {
-  const { run } = steps.find(({ name }) => name === aside)!;
-  execFileSync(
-    'bash',
-    ['--noprofile', '--norc', '-eo', 'pipefail', '-c', run!],
-    {
-      cwd: directory,
-      env: { ...process.env, SITE: site, RUNNER_TEMP: root }
-    }
-  );
-}
-
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), 'duxt-sources-archive-'));
   workspace = join(root, 'workspace');
   for (const [file, mode] of Object.entries(downloads)) write(file, mode);
-  for (const file of rows) write(file);
+  for (const file of others) write(file);
 });
 
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
-describe('the archive of downloaded sources', () => {
-  it('holds every download as it was, and no parsed row', () => {
-    const restored = roundTrip(duxtSourcesCachePaths(content).paths);
+it('holds the folders of the listed sources as they were, and nothing else', () => {
+  // A tag that is not there yet is no reason to leave the others out.
+  expect(paths).toHaveLength(3);
+  expect(files(roundTrip(paths))).toEqual(downloaded);
+});
 
-    expect(files(restored)).toEqual(downloaded);
+const workflows = fileURLToPath(
+  new URL('../../../.github/workflows/', import.meta.url)
+);
+const workflow = (name: string) => readFileSync(join(workflows, name), 'utf8');
+
+describe('the build workflow', () => {
+  interface Step {
+    name?: string;
+    if?: string;
+    env?: Record<string, string>;
+    run?: string;
+  }
+  const { steps } = (
+    parse(workflow('duxt-build.yml')) as {
+      jobs: { inventory: { steps: Step[] } };
+    }
+  ).jobs.inventory;
+  const step = (name: string) => steps.find((step) => step.name === name)!;
+  const explain = step('Say why downloaded sources are not cached');
+
+  /** A step's condition, as far as the ones below use the language. */
+  const holds = (condition: string, values: Record<string, string>) =>
+    condition.split(' && ').every((part) =>
+      part
+        .replace(/^\((.*)\)$/, '$1')
+        .split(' || ')
+        .some((term) => {
+          const [, not, text, start] =
+            /^(!?)startsWith\((\S+), '(.+)'\)$/.exec(term) ?? [];
+          if (text) return (values[text] ?? '').startsWith(start!) !== !!not;
+          const [, name, value] = /^(\S+) == '?(\w+)'?$/.exec(term) ?? [];
+          if (!name) throw new Error(`This test has no rule for ${term}`);
+          return (values[name] ?? '') === value;
+        })
+    );
+
+  /** What the workflow does with a command's `$GITHUB_OUTPUT`. */
+  function run(printed: string, isPrivate = false) {
+    const outputs = Object.fromEntries(
+      [...printed.matchAll(/^(\w+)(?:=(.*)|<<(\w+)\n([\s\S]*?)^\3$)/gm)].map(
+        ([, name, line, , lines]) => [name, line ?? lines!.trimEnd()]
+      )
+    ) as Record<string, string>;
+    const values = Object.fromEntries(
+      Object.entries(outputs).map(([name, value]) => [
+        `steps.sources.outputs.${name}`,
+        value
+      ])
+    );
+    values['github.event.repository.private'] = String(isPrivate);
+
+    const others = step('Check whether site caches can cross runs').if!;
+    values['steps.public.outputs.cacheable'] = String(holds(others, values));
+    const downloads = holds(step('Cache downloaded sources').if!, values);
+    values['steps.downloads.conclusion'] = downloads ? 'success' : 'skipped';
+    return {
+      outputs,
+      others: values['steps.public.outputs.cacheable'] === 'true',
+      downloads,
+      explains: holds(explain.if!, values)
+    };
+  }
+
+  const print = (data: Parameters<typeof runDuxtSourcesCacheCli>[1]) =>
+    runDuxtSourcesCacheCli(['--github'], data).output;
+  const verified = { ...listed, verified: true, path: content, paths };
+  const declined = (repo?: string) =>
+    print(duxtSourcesCacheKey([{ repo, path: 'docs' }]));
+  /** As 0.32.1 prints it. */
+  const older = [
+    'cacheable=true',
+    `path=${content}`,
+    'key=duxt-content-v1-0123',
+    'paths<<__DUXT_CACHE__',
+    content,
+    `!${content}/contents.sqlite`,
+    '__DUXT_CACHE__'
+  ].join('\n');
+
+  it('keeps what the installed layer has verified', () => {
+    const { outputs, ...does } = run(print(verified));
+
+    expect(does).toEqual({ others: true, downloads: true, explains: false });
+    expect(outputs.paths!.split('\n')).toEqual(paths);
+    // A caller from before reads these and nothing else.
+    expect(outputs).toMatchObject({ cacheable: 'true', key: listed.key });
   });
 
-  it('held the rows under the list of an older layer, which the workflow sets aside', () => {
-    const before = roundTrip(listedBefore);
-    expect(Object.keys(files(before))).toEqual(expect.arrayContaining(rows));
+  it.each([
+    ['of a layer that has not asked', older, true],
+    [
+      'whose folders are in doubt',
+      print({ ...verified, cacheable: false, paths: [], reason: 'in doubt' }),
+      true
+    ],
+    ['that are not public', declined('git@github.com:acme/docs.git'), false]
+  ])('leaves out the downloads %s, and says so', (_, printed, others) => {
+    const { outputs: _outputs, ...does } = run(printed);
 
-    // An archive saved like that reaches a job: gone before the parse.
-    setRowsAside(before);
-    expect(files(before)).toEqual(downloaded);
-
-    // A job with that layer parses and saves: gone before the action packs.
-    setRowsAside(workspace);
-    expect(files(roundTrip(listedBefore))).toEqual(downloaded);
+    expect(does).toEqual({ others, downloads: false, explains: true });
   });
 
-  it.each(['**', '?', '[ab]', '*/*'])('is not guessed for %s', (glob) => {
-    expect(() => roundTrip([`${content}/${glob}`])).toThrow('no rule for');
+  it('says nothing where there is nothing to keep', () => {
+    const nothing = { downloads: false, explains: false };
+
+    expect(run(declined())).toMatchObject({ others: true, ...nothing });
+    for (const printed of [print(verified), older]) {
+      expect(run(printed, true)).toMatchObject({ others: false, ...nothing });
+    }
   });
 
-  it('has nothing to set aside in a job without rows', () => {
-    for (const file of rows) rmSync(join(workspace, content, file));
-    setRowsAside(workspace);
-
-    expect(files(workspace)).toEqual(downloaded);
+  it('names the reason of the layer, or the update that gives one', () => {
+    expect(explain.env!.REASON).toMatch(
+      /^\$\{\{ steps\.sources\.outputs\.reason \|\| 'update @kirchdev\/duxt to /
+    );
+    const notice = execFileSync('bash', ['-ec', explain.run!], {
+      env: { ...process.env, REASON: 'update it' },
+      encoding: 'utf8'
+    });
+    expect(notice).toBe(
+      '::notice title=Downloaded sources are not cached::update it\n'
+    );
   });
 });
 
-it('sets rows aside between the restore and the parse, and last in the job', () => {
-  const at = (found: (step: Step) => boolean) => steps.findIndex(found);
-  const [first, ...rest] = steps.flatMap(({ name }, index) =>
-    name === aside ? [index] : []
-  );
-
-  expect(first).toBeGreaterThan(
-    at(({ name }) => name === 'Cache downloaded sources')
-  );
-  expect(first).toBeLessThan(
-    at(({ run }) => Boolean(run?.includes('duxt prerender inventory')))
-  );
-  // The cache action saves after the last step.
-  expect(rest).toEqual([steps.length - 1]);
-});
-
-it('lets CI fall back to the downloads of the current format', () => {
-  const { key } = duxtSourcesCacheKey([
-    { repo: 'acme/docs', path: 'docs', refs: [{ branch: 'main' }] }
+it('restores downloads under the whole key in every workflow', () => {
+  // A prefix would find what another list saved.
+  const restored = readdirSync(workflows).flatMap((name) => [
+    ...workflow(name).matchAll(/restore-keys:.*(?:duxt-content|sources).*/g)
   ]);
-  const prefixes = [
-    ...workflow('ci.yml').matchAll(/restore-keys: (duxt-content-\S+)/g)
-  ].map(([, prefix]) => prefix);
 
-  expect(prefixes).toHaveLength(2);
-  for (const prefix of prefixes) expect(key.startsWith(prefix!)).toBe(true);
+  expect(restored).toEqual([]);
 });

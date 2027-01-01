@@ -267,24 +267,33 @@ function preparedDirectories(rootDir: string): string[] | undefined {
   }
 }
 
-/** Reports use their prepared cache; fresh cache-key discovery uses Nuxt itself. */
-export async function readDuxtSiteBuildConfig(
+/**
+ * The directories of a site and of the layers it extends.
+ *
+ * Reports use their prepared cache; fresh cache-key discovery uses Nuxt itself.
+ */
+export async function duxtSiteDirectories(
   rootDir: string,
   options: { prepared?: boolean } = {}
-): Promise<DuxtBuildConfig | undefined> {
+): Promise<string[]> {
   const active = tryUseNuxt();
   if (active?.options.rootDir === rootDir)
-    return readDuxtBuildConfig(duxtBuildDirectories([rootDir]));
+    return duxtBuildDirectories([rootDir]);
   const prepared = preparedDirectories(rootDir);
-  if (prepared) return readDuxtBuildConfig(prepared);
+  if (prepared) return prepared;
   if (options.prepared)
     throw new Error(
       `duxt: build-layer metadata is missing or stale for ${rootDir}. Run pnpm exec nuxt prepare or build this site before running duxt report.`
     );
   const nuxt = await loadNuxtConfig({ cwd: rootDir });
-  return readDuxtBuildConfig(
-    nuxt._layers
-      .flatMap((entry) => [entry.config.rootDir, entry.config.srcDir])
-      .filter(Boolean) as string[]
-  );
+  return nuxt._layers
+    .flatMap((entry) => [entry.config.rootDir, entry.config.srcDir])
+    .filter(Boolean) as string[];
+}
+
+export async function readDuxtSiteBuildConfig(
+  rootDir: string,
+  options: { prepared?: boolean } = {}
+): Promise<DuxtBuildConfig | undefined> {
+  return readDuxtBuildConfig(await duxtSiteDirectories(rootDir, options));
 }

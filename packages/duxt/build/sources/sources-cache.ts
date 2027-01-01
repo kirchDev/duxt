@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto';
+import { existsSync, globSync, realpathSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { readDuxtBuildConfig } from '../config/duxt-app-config';
 import type { DuxtBuildConfig } from '../config/duxt-app-config';
+import { duxtLayerDirectory } from '../config/duxt-contributions';
 import { redactRemote, resolveLatestRefs } from './sources-git';
 import type { DuxtSource, DuxtSourcesOptions } from './sources-resolve';
 import {
@@ -35,9 +37,12 @@ import {
  * THE CACHE HOLDS PUBLIC SOURCES ONLY. A GitHub Actions cache written on a
  * branch is readable by every pull request against it, forks included, so a
  * private checkout put there is a private repository handed to anyone who can
- * open a pull request. A list with one authenticated remote in it therefore
- * disables the cache entirely — never partially, which would expose the
- * checkout AND still download it.
+ * open a pull request. So the list names the folder of each source and nothing
+ * else in `.data/content`, and every repository in it has to answer without a
+ * sign-in. One that does not, or whose folder is in doubt, disables the cache
+ * entirely — never partially, which would expose the checkout AND still
+ * download it. So does a `content.config` of the site's own, because nothing here
+ * knows what its collections download, or with which sign-in.
  *
  * WHAT THIS DOES NOT HAVE TO GUARD IS STALENESS. `downloadGitRepository` in
  * `@nuxt/content` asks the remote for the ref's hash on every build and
@@ -57,8 +62,10 @@ export const DUXT_CONTENT_CACHE_DIR = '.data/content';
  * A cache entry written by an older layer may hold directories a newer one no
  * longer understands, and a restored one of those is worse than no cache. The
  * marker makes that a miss instead of a puzzle.
+ *
+ * Entries up to `v2` hold the whole directory. No key from here on finds one.
  */
-const KEY_VERSION = 'v2';
+const KEY_VERSION = 'v3';
 
 /** The heredoc marker `--github` wraps its one multi-line value in. */
 const OUTPUT_DELIMITER = '__DUXT_CACHE__';
@@ -72,8 +79,10 @@ export interface DuxtRemoteCacheEntry {
 }
 
 export interface DuxtSourcesCacheKey {
-  /** Whether `.data/content` may be carried between runs at all. */
+  /** Whether the downloads may be carried between runs at all. */
   cacheable: boolean;
+  /** Whether anyone can read every repository. Absent if none was asked. */
+  verified?: boolean;
   /** Why it may not be, in one line fit for a CI log. Absent when it may. */
   reason?: string;
   /** The cache key, or `''` when there is nothing to cache. */
@@ -82,36 +91,67 @@ export interface DuxtSourcesCacheKey {
   entries: DuxtRemoteCacheEntry[];
   /** The directory the downloads land in, relative to where the command ran. */
   path: string;
-  /** `path` and its exclusions, as the glob list a cache action takes. */
+  /** The folders in `path` a cache action may take. None if one is in doubt. */
   paths: string[];
 }
 
 /**
- * The downloads a cache action should carry, and the files it must not.
+ * The folder Content clones a repository and ref into, or undefined in doubt.
  *
- * `contents.sqlite` sits INSIDE `.data/content`, so caching the directory whole
- * carries the parse cache along with the downloads — and the parse cache is the
- * one thing this must not keep. It is the OUTPUT of reading the Markdown rather
- * than an input to it, so a restored one answers for a parser that has since
- * changed: the failure mode is a page that silently does not update, where a
- * missed download costs only a download. SQLite keeps files of its own beside
- * it (`-wal`, `-shm`, and a `-journal` after an interrupted build), and the
- * split prerender has a second database there, so every name that starts with
- * `contents.sqlite` stays out.
- *
- * A `!` glob is `@actions/glob`'s exclusion syntax, which `actions/cache` reads
- * for its `path:`. It only takes back what another glob has matched, and a
- * matched directory goes into the archive with everything below it. So the list
- * names the CHILDREN: naming the directory itself, as `v1` did, put the parse
- * cache into every archive however often it was excluded.
+ * Only for a plain `https://host.tld/owner/name`. Content reads a longer path in
+ * ways of its own, and it leaves a subdomain and a port out of the name, so two
+ * repositories can share such a folder. Nothing here can say which one is in it.
  */
-export function duxtSourcesCachePaths(path: string): {
+function downloadFolder(url: string, ref: string): string | undefined {
+  const [, host, owner, name] =
+    /^https:\/\/([\w-]+\.[\w-]+)\/([\w.-]+)\/([\w.-]+)$/i.exec(url) ?? [];
+  if (!host || !owner || !name) return undefined;
+
+  // `main` is what Content writes for a source without a ref.
+  const named = ref === 'default' ? 'main' : ref.slice(ref.indexOf(':') + 1);
+  const short = createHash('sha256').update(`'${named}'`).digest('base64url');
+  const folder = /^[\w.-]+$/.test(named)
+    ? named
+    : `${named.replace(/[^\w.-]+/g, '-')}-${short.slice(0, 8)}`;
+
+  return [
+    host.toLowerCase(),
+    owner,
+    name.replace(/\.git$/, ''),
+    ref.startsWith('tag:') ? `tag-${folder}` : folder
+  ].join('-');
+}
+
+/**
+ * The folders a cache action should carry, one per download in the list.
+ *
+ * NAMED ONE BY ONE, never as the directory they are in. That one also holds
+ * `contents.sqlite`, the OUTPUT of reading the Markdown: a restored one answers
+ * for a parser that has since changed, and the page silently does not update.
+ * And it holds the downloads of the collections a site declares itself, about
+ * which a source list says nothing.
+ *
+ * Each repository is there once more at its default HEAD, for `_partials/`.
+ *
+ * All or none: a list with a doubtful folder is empty.
+ */
+export function duxtSourcesCachePaths(
+  path: string,
+  entries: DuxtRemoteCacheEntry[] = []
+): {
   path: string;
   paths: string[];
 } {
+  const folders = entries.flatMap(({ url, ref }) => [
+    downloadFolder(url, ref),
+    downloadFolder(url, 'default')
+  ]);
+
   return {
     path,
-    paths: [`${path}/*`, `!${path}/contents.sqlite*`]
+    paths: folders.includes(undefined)
+      ? []
+      : [...new Set(folders)].sort().map((folder) => `${path}/${folder}`)
   };
 }
 
@@ -204,29 +244,34 @@ function privateRemoteReason(repo: string): string | undefined {
     : undefined;
 }
 
+/** No cache at all, so no folder is named either. */
+function declined(
+  reason: string,
+  entries: DuxtRemoteCacheEntry[],
+  path = DUXT_CONTENT_CACHE_DIR
+): DuxtSourcesCacheKey {
+  return { cacheable: false, reason, key: '', entries, path, paths: [] };
+}
+
 /**
  * The cache key for a resolved source list, or the reason there is none.
  *
  * Pure, and takes the list a caller has already run through `resolveLatestRefs`
  * — the same split `sources.ts` and `sources-git.ts` keep, so the rule is
- * testable without git and without a network.
+ * testable without git and without a network. It judges by the addresses alone:
+ * `duxtSourcesCache` asks whether they are public and what the folders hold.
  */
 export function duxtSourcesCacheKey(
   sources: DuxtSource[],
   options: DuxtSourcesOptions = {}
 ): DuxtSourcesCacheKey {
   const entries = duxtRemoteCacheEntries(sources, options);
-  const where = duxtSourcesCachePaths(DUXT_CONTENT_CACHE_DIR);
 
   if (!entries.length) {
-    return {
-      cacheable: false,
-      reason:
-        'no remote sources — nothing is downloaded, so there is nothing to cache',
-      key: '',
-      entries,
-      ...where
-    };
+    return declined(
+      'no remote sources — nothing is downloaded, so there is nothing to cache',
+      entries
+    );
   }
 
   // Over the SAME expansion the entries came from, so every repository that is
@@ -237,7 +282,7 @@ export function duxtSourcesCacheKey(
     const reason = effective.repo
       ? privateRemoteReason(effective.repo)
       : undefined;
-    if (reason) return { cacheable: false, reason, key: '', entries, ...where };
+    if (reason) return declined(reason, entries);
   }
 
   // A SPACE AND A NEWLINE are enough to separate the fields unambiguously: git
@@ -252,34 +297,85 @@ export function duxtSourcesCacheKey(
     cacheable: true,
     key: `duxt-content-${KEY_VERSION}-${digest}`,
     entries,
-    ...where
+    ...duxtSourcesCachePaths(DUXT_CONTENT_CACHE_DIR, entries)
   };
+}
+
+/**
+ * Whether anyone can read a repository. Asked as Content asks before it
+ * downloads, but with no credentials. No answer is a no.
+ */
+async function readableByAnyone(url: string): Promise<boolean> {
+  try {
+    const response = await fetch(`${url}/info/refs?service=git-upload-pack`, {
+      signal: AbortSignal.timeout(10_000)
+    });
+    await response.body?.cancel();
+    return (
+      response.ok &&
+      response.headers.get('content-type') ===
+        'application/x-git-upload-pack-advertisement'
+    );
+  } catch {
+    return false;
+  }
+}
+
+/** Why it is not certain what the folders of public sources hold, if it is not. */
+function folderDoubt(
+  entries: DuxtRemoteCacheEntry[],
+  directories: string[]
+): string | undefined {
+  const entry = entries.find(({ url, ref }) => !downloadFolder(url, ref));
+  if (entry) {
+    return `remote source ${redactRemote(entry.url)} is not written as https://host.tld/owner/name, so its folder is not known here`;
+  }
+
+  const duxt = realpathSync(duxtLayerDirectory);
+  for (const cwd of directories) {
+    if (!existsSync(cwd) || realpathSync(cwd) === duxt) continue;
+    // Every place Content's loader looks in.
+    const [file] = globSync(
+      ['content.config*', '.config/content*', '.contentrc'],
+      { cwd }
+    );
+    if (file) {
+      return `${relative(process.cwd(), join(cwd, file))} declares collections of its own, and what they download is not known here`;
+    }
+  }
 }
 
 export interface DuxtSourcesCacheOptions {
   /** The site being keyed — where `app.config.ts` and `.data/` live. */
   rootDir?: string;
+  /** The site's directories and those of the layers it extends. */
+  directories?: string[];
 }
 
 /**
- * The synchronous key helper retains its original direct-config behavior.
- * The CLI supplies the full Nuxt-resolved build config after async discovery.
+ * The cache key for a site, once every repository in it was read.
+ *
+ * An address does not say whether a repository is public, so each is asked, and
+ * only an answer without a sign-in lets the downloads be kept.
  *
  * The one impure function here, and the only one that needs git — `latest` is a
  * tag the remote has to be asked about, and asking is exactly what makes the
  * key describe what will be downloaded rather than what was written down.
+ *
+ * The command supplies the directories Nuxt resolved after async discovery.
+ * Without them, only the site's own are read.
  */
-export function duxtSourcesCache(
+export async function duxtSourcesCache(
   options: DuxtSourcesCacheOptions = {},
   buildConfig?: DuxtBuildConfig
-): DuxtSourcesCacheKey {
+): Promise<DuxtSourcesCacheKey> {
   // ABSOLUTE, always. `readDuxtBuildConfig` hands the path to a module loader,
   // which resolves a bare `apps/www/app/app.config.ts` as a PACKAGE specifier and
   // reports a missing module — a site whose config was found reads identically
   // to one whose sources are all local, and the cache silently never fires.
   const rootDir = resolve(options.rootDir ?? process.cwd());
-  const config =
-    buildConfig ?? readDuxtBuildConfig([rootDir, join(rootDir, 'app')]);
+  const directories = options.directories ?? [rootDir, join(rootDir, 'app')];
+  const config = buildConfig ?? readDuxtBuildConfig(directories);
 
   const result = duxtSourcesCacheKey(
     resolveLatestRefs(config?.sources ?? [{ path: 'docs' }]),
@@ -291,11 +387,25 @@ export function duxtSourcesCache(
   // and whose site usually sits in a subdirectory of it.
   const absolute = join(rootDir, DUXT_CONTENT_CACHE_DIR);
   const here = relative(process.cwd(), absolute);
+  const path = here && !here.startsWith('..') ? here : absolute;
+  if (!result.cacheable) return { ...result, path };
 
-  return {
-    ...result,
-    ...duxtSourcesCachePaths(here && !here.startsWith('..') ? here : absolute)
-  };
+  const { entries } = result;
+  const urls = [...new Set(entries.map(({ url }) => url))];
+  const readable = await Promise.all(urls.map(readableByAnyone));
+  const closed = urls[readable.indexOf(false)];
+  if (closed) {
+    return declined(
+      `remote source ${redactRemote(closed)} could not be read without signing in`,
+      entries,
+      path
+    );
+  }
+
+  const doubt = folderDoubt(entries, directories);
+  return doubt
+    ? { ...declined(doubt, entries, path), verified: true }
+    : { ...result, verified: true, ...duxtSourcesCachePaths(path, entries) };
 }
 
 /**
@@ -315,12 +425,15 @@ export function runDuxtSourcesCacheCli(
   if (argv.includes('--github')) {
     const lines = [
       `cacheable=${data.cacheable}`,
+      // Apart from `cacheable`, which a command before 0.33 also prints for
+      // repositories nobody has asked about.
+      `verified=${Boolean(data.verified)}`,
       `path=${data.path}`,
       `key=${data.key}`,
       // `paths` is several lines, and `$GITHUB_OUTPUT` takes a multi-line value
       // only as a heredoc. The delimiter is fixed rather than generated because
-      // every value here is a glob this file built out of a filesystem path:
-      // none of them can contain a line of its own, let alone this one.
+      // every value here is a folder name this file built: none of them can
+      // contain a line of its own, let alone this one.
       `paths<<${OUTPUT_DELIMITER}`,
       ...data.paths,
       OUTPUT_DELIMITER
@@ -334,10 +447,7 @@ export function runDuxtSourcesCacheCli(
   const lines = data.cacheable
     ? [
         `key    ${data.key}`,
-        `path   ${data.path}`,
-        ...data.paths
-          .filter((glob) => glob.startsWith('!'))
-          .map((glob) => `skip   ${glob.slice(1)}`),
+        ...data.paths.map((path) => `path   ${path}`),
         '',
         'Keyed over:'
       ]

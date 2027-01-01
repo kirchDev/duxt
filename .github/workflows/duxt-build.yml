@@ -222,29 +222,25 @@ jobs:
 
       - name: Check whether site caches can cross runs
         id: public
-        if: github.event.repository.private == false && (steps.sources.outputs.cacheable == 'true' || startsWith(steps.sources.outputs.reason, 'no remote sources'))
+        if: github.event.repository.private == false && (steps.sources.outputs.cacheable == 'true' || steps.sources.outputs.verified == 'true' || startsWith(steps.sources.outputs.reason, 'no remote sources'))
         run: echo 'cacheable=true' >> "$GITHUB_OUTPUT"
 
+      # A layer before 0.33 names the whole directory, and calls it cacheable
+      # without asking whether the repositories are public. It does not say
+      # `verified`, so its downloads are not kept.
       - name: Cache downloaded sources
-        if: steps.public.outputs.cacheable == 'true' && steps.sources.outputs.cacheable == 'true'
+        id: downloads
+        if: steps.public.outputs.cacheable == 'true' && steps.sources.outputs.cacheable == 'true' && steps.sources.outputs.verified == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.sources.outputs.paths }}
           key: ${{ steps.sources.outputs.key }}
 
-      # The downloads are keyed by the refs they name and by nothing about the
-      # parser, so rows left among them would outlive the parser that wrote
-      # them. An older installed layer lists the whole folder, rows included:
-      # set them aside before the parse, and again before the action saves.
-      - &keep-rows-apart
-        name: Keep parsed rows apart from the downloads
-        if: steps.public.outputs.cacheable == 'true' && steps.sources.outputs.cacheable == 'true'
-        run: |
-          shopt -s nullglob
-          rows=("$SITE"/.data/content/contents.sqlite*)
-          if (( ${#rows[@]} )); then
-            mv -- "${rows[@]}" "$(mktemp -d "$RUNNER_TEMP/duxt-rows.XXXXXX")/"
-          fi
+      - name: Say why downloaded sources are not cached
+        if: steps.downloads.conclusion == 'skipped' && github.event.repository.private == false && !startsWith(steps.sources.outputs.reason, 'no remote sources')
+        env:
+          REASON: ${{ steps.sources.outputs.reason || 'update @kirchdev/duxt to 0.33.0 or later, which checks that they are public' }}
+        run: echo "::notice title=Downloaded sources are not cached::$REASON"
 
       # Each restore writes a separate file outside the checkout.
       - name: Restore parsed Content
@@ -382,8 +378,6 @@ jobs:
         with:
           path: ${{ runner.temp }}/parsed-content.sqlite
           key: ${{ steps.parsed-content.outputs.cache-primary-key }}
-
-      - *keep-rows-apart
 
   render:
     name: Render shard ${{ matrix.part }}
