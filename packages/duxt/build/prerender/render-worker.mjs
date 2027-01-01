@@ -16,11 +16,22 @@ for (const level of ['debug', 'info', 'log', 'warn', 'error'])
 
 const { localFetch, closePrerenderer } = await import(workerData.entry);
 
+let open = 0;
+let idleSeconds = 0;
+let ended = false;
+
 parentPort.on('message', async ({ id, url, init }) => {
+  // While an answer is open, only the work on it holds the thread.
+  parentPort.unref();
   // Nothing is asked after this, so the thread ends with its last task: whatever
   // a plugin still writes in the background gets written.
-  if (id === undefined) return parentPort.unref();
+  if (id === undefined) {
+    ended = true;
+    return;
+  }
 
+  open++;
+  idleSeconds = 0;
   try {
     if (!url) {
       await closePrerenderer();
@@ -43,5 +54,22 @@ parentPort.on('message', async ({ id, url, init }) => {
     // As text, which can always be sent. An error caused by something that holds
     // a function cannot, and would take every open route of this thread with it.
     parentPort.postMessage({ id, error: String(error?.stack ?? error) });
+  } finally {
+    idleSeconds = 0;
+    if (!--open && !ended) parentPort.ref();
   }
+});
+
+// Nothing on this thread works on its open answers any more. Without threads
+// Node would end the process after the other pages, and here the build would
+// wait for good. What a page waits for may hold no thread, so it gets a minute.
+process.on('beforeExit', () => {
+  if (ended) return;
+  if (++idleSeconds > 60) {
+    parentPort.postMessage({
+      error: 'it waited for something that never came'
+    });
+    process.exit(13);
+  }
+  setTimeout(() => {}, 1000);
 });
