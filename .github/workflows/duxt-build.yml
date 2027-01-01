@@ -182,10 +182,23 @@ jobs:
       - name: Record the source commit
         id: source
         run: |
+          # What a parsed page depends on besides its text. Read on its own
+          # line: a command that fails inside `echo` goes unnoticed, and every
+          # commit would then share one key.
+          inputs=$(git ls-tree HEAD -- packages patches pnpm-lock.yaml "$SITE")
+          # This repository holds the layer as well, and knows which of it runs
+          # before the pages are parsed.
+          if [ "$DUXT_WWW" = true ] && [ -f "$SITE/scripts/parse-key.ts" ]; then
+            if fewer=$(node "$SITE/scripts/parse-key.ts"); then
+              inputs=$fewer
+            else
+              echo '::warning::parse-key.ts failed. The key covers the whole site and every package instead.'
+            fi
+          fi
           {
             echo "committed-at=$(git log -1 --format=%cI)"
             echo "sha=$(git rev-parse HEAD)"
-            echo "parse-key=$(git ls-tree HEAD -- packages patches pnpm-lock.yaml "$SITE" | sha256sum | cut -d' ' -f1)"
+            echo "parse-key=$(sha256sum <<< "$inputs" | cut -d' ' -f1)"
           } >> "$GITHUB_OUTPUT"
 
       - &og-key
@@ -234,8 +247,8 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/parsed-content.sqlite
-          key: duxt-parse-v2-${{ steps.source.outputs.parse-key }}-${{ steps.source.outputs.sha }}
-          restore-keys: duxt-parse-v2-${{ steps.source.outputs.parse-key }}-
+          key: duxt-parse-v3-${{ steps.source.outputs.parse-key }}-${{ steps.source.outputs.sha }}
+          restore-keys: duxt-parse-v3-${{ steps.source.outputs.parse-key }}-
 
       - name: Restore route render timings
         id: timings
