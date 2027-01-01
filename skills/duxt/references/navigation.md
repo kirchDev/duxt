@@ -2,7 +2,7 @@
 
 <!-- BEGIN GENERATED DUXT REFERENCE -->
 
-Source version `duxt@v0.32.0`. <!-- duxt-release -->
+Source version `duxt@v0.32.1`. <!-- duxt-release -->
 
 The matching Duxt release tag identifies the published reference set. Copies from development commits are unpublished snapshots.
 

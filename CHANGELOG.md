@@ -1,5 +1,11 @@
 # Changelog
 
+# 0.32.1 (2027-01-01)
+
+## Bug fixes
+
+- **prerender:** end a thread whose page never finishes ([2223472](https://github.com/kirchdev/duxt/commit/22234721672a34ef1aab8713d46ddc7c96e105eb))
+
 # 0.32.0 (2027-01-01)
 
 ## Features
