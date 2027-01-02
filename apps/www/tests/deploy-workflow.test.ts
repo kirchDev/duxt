@@ -1631,17 +1631,29 @@ describe('deploy source ref', () => {
   });
   it('reserves the wider automatic plan for releases and fresh measurements', () => {
     expect(resolveDeploy().outputs?.['release-sizing']).toBe(
-      "${{ github.event_name == 'release' && github.run_attempt == '1' || inputs.measure && inputs.fresh }}"
+      "${{ github.event_name == 'release' || inputs.measure && inputs.fresh }}"
     );
-    expect(build().with).toMatchObject({
-      'max-parts':
-        "${{ needs.resolve.outputs.release-sizing == 'true' && '24' || '12' }}",
-      'minutes-per-shard':
-        "${{ needs.resolve.outputs.release-sizing == 'true' && '4' || '' }}",
-      'pages-per-shard':
-        "${{ needs.resolve.outputs.release-sizing == 'true' && '1050' || '' }}",
-      'render-workers': '2'
-    });
+    expect(build().with?.['render-workers']).toBe('2');
+  });
+  it('uses the current attempt even when a rerun keeps the release output', () => {
+    function sizes(release: string, attempt: string) {
+      return ['max-parts', 'minutes-per-shard', 'pages-per-shard'].map(
+        (key) => {
+          const expression = String(build().with?.[key]);
+          const match =
+            /^\$\{\{ needs\.resolve\.outputs\.release-sizing == '(\w+)' && github\.run_attempt == '(\d+)' && '(\d+)' \|\| '(\d*)' \}\}$/.exec(
+              expression
+            );
+          if (!match)
+            throw new Error(`Unknown shard sizing rule: ${expression}`);
+          const [, requested, first, wide, ordinary] = match;
+          return release === requested && attempt === first ? wide : ordinary;
+        }
+      );
+    }
+    expect(sizes('true', '1')).toEqual(['24', '4', '1050']);
+    expect(sizes('false', '1')).toEqual(['12', '', '']);
+    expect(sizes('true', '2')).toEqual(['12', '', '']);
   });
 });
 

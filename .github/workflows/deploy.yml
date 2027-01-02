@@ -78,7 +78,7 @@ jobs:
       sha: ${{ steps.source.outputs.sha }}
       # A version change normally invalidates the entire site. Avoid the
       # extra inventory and page downloads on ordinary warm builds.
-      release-sizing: ${{ github.event_name == 'release' && github.run_attempt == '1' || inputs.measure && inputs.fresh }}
+      release-sizing: ${{ github.event_name == 'release' || inputs.measure && inputs.fresh }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: github.event_name == 'release'
@@ -120,9 +120,10 @@ jobs:
     with:
       sha: ${{ needs.resolve.outputs.sha }}
       site: apps/www
-      max-parts: ${{ needs.resolve.outputs.release-sizing == 'true' && '24' || '12' }}
-      minutes-per-shard: ${{ needs.resolve.outputs.release-sizing == 'true' && '4' || '' }}
-      pages-per-shard: ${{ needs.resolve.outputs.release-sizing == 'true' && '1050' || '' }}
+      # A partial rerun can retain the original resolve job's outputs.
+      max-parts: ${{ needs.resolve.outputs.release-sizing == 'true' && github.run_attempt == '1' && '24' || '12' }}
+      minutes-per-shard: ${{ needs.resolve.outputs.release-sizing == 'true' && github.run_attempt == '1' && '4' || '' }}
+      pages-per-shard: ${{ needs.resolve.outputs.release-sizing == 'true' && github.run_attempt == '1' && '1050' || '' }}
       render-workers: '2'
       posthog-key: ${{ vars.POSTHOG_PROJECT_TOKEN }}
       mermaid-browser: true
