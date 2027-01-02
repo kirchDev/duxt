@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import type { Nuxt } from '@nuxt/schema';
 import type { HighlighterCore, LanguageRegistration } from 'shiki';
 import { bundledLanguages, type BundledLanguage } from 'shiki/langs';
+import { consoleTabs } from './console-tabs';
 import { prepareThemeOnce, scanOnce } from './parse-once';
 
 type Setup = (highlighter: HighlighterCore) => Promise<void>;
@@ -49,10 +50,24 @@ export function setupHighlight(nuxt: Nuxt) {
 
   const content = nuxt.options.content || undefined;
   const markdown = content?.build?.markdown;
-  if (!markdown?.highlight) return;
-  // Content keys its parse cache on these options. Older entries lack the
-  // console output markers from highlight.config.ts.
+  if (!markdown) return;
+  // Content keys its parse cache on these options. Old entries lack the
+  // output markers and can have tabs expanded even with highlighting off.
   Object.assign(markdown, { duxtLanguages: 2 });
+
+  nuxt.hook('content:file:beforeParse', (context) => {
+    const { file, parserOptions } = context;
+    if (!file.body.includes('\t') || !file.body.includes('console')) return;
+    const page = parserOptions.markdown;
+    const configs = (page.configs as object[] | undefined) ?? [];
+    // Content shares its options across a collection. Only this file needs
+    // the two extra walks through its trees.
+    context.parserOptions = {
+      ...parserOptions,
+      markdown: { ...page, configs: [...configs, consoleTabs] }
+    };
+  });
+  if (!markdown.highlight) return;
 
   // From then on `nuxt dev` parses one page at a time, as its author saves it.
   let ready = false;
