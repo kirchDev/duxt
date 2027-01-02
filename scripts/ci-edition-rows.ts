@@ -17,9 +17,17 @@ const version = '__DATABASE_VERSION__';
 const edition =
   /^docs(?:_(?:de|es|fr|pt))?_(\d+)_(\d+)_x\/\1\.\2\.x\/.+\.(?:md|yml)$/;
 
-function check(
-  fields: unknown
-): asserts fields is [string, string, string, string] {
+// The documentation media hook resolves image URLs against files in the
+// checkout. A moved tag can change those files without changing the Markdown.
+function images(node: unknown): boolean {
+  if (Array.isArray(node))
+    return (
+      ['img', 'prose-img', 'ProseImg'].includes(node[0]) || node.some(images)
+    );
+  return !!node && typeof node === 'object' && Object.values(node).some(images);
+}
+
+function eligible(fields: unknown): fields is [string, string, string, string] {
   if (
     !Array.isArray(fields) ||
     fields.length !== 4 ||
@@ -28,16 +36,19 @@ function check(
     throw new Error('Invalid Content row');
   const [id, checksum, value, hash] = fields;
   if (!/^[\w-]{43}$/.test(hash)) throw new Error('Invalid Content hash');
-  if (id === version && value === 'v3.5.0' && checksum === value) return;
+  if (id === version && value === 'v3.5.0' && checksum === value) return true;
   if (
     !edition.test(id) ||
     id.includes('..') ||
-    !/^[a-f0-9]{32}$/.test(checksum) ||
-    value.includes('duxtHistory') ||
-    JSON.parse(value).id !== id
-  ) {
-    throw new Error('Not a historical documentation row');
-  }
+    !/^[a-f0-9]{32}$/.test(checksum)
+  )
+    return false;
+  const record = JSON.parse(value);
+  return (
+    record.id === id &&
+    !Object.hasOwn(record.__metadata ?? {}, 'duxtHistory') &&
+    !images(record.body)
+  );
 }
 
 // No database pages, checkout paths, Git history, other collections or generated SQL
@@ -62,7 +73,7 @@ export function save(db: string, file: string, source: string) {
       if (id === version) metadata = true;
       else if (typeof id !== 'string' || !edition.test(id)) continue;
       const fields = [id, checksum, value, __hash__];
-      check(fields);
+      if (!eligible(fields)) continue;
       const line = JSON.stringify(fields) + '\n';
       writeFileSync(out, line);
       digest.update(line);
@@ -102,7 +113,8 @@ export async function restore(db: string, file: string, source: string) {
           if (complete) throw new Error('Unexpected trailing data');
           const fields = JSON.parse(line);
           if (Array.isArray(fields)) {
-            check(fields);
+            if (!eligible(fields))
+              throw new Error('Not a historical documentation row');
             if (fields[0] === version) metadata = true;
             insert.run(...fields);
             digest.update(line + '\n');
@@ -133,6 +145,36 @@ export async function restore(db: string, file: string, source: string) {
   }
 }
 
+// Content computes version from the statements for the entire collection,
+// after its hooks. Compare the website with the independent, cold pack.
+export function versions(db: string) {
+  const input = new DatabaseSync(db, { readOnly: true });
+  try {
+    input.exec('PRAGMA trusted_schema = OFF');
+    const records = input
+      .prepare(
+        'SELECT id, version, structureVersion, ready FROM _content_info ORDER BY id'
+      )
+      .all()
+      .filter(
+        (row) =>
+          typeof row.id === 'string' &&
+          /^checksum_docs(?:_(?:de|es|fr|pt))?_\d+_\d+_x$/.test(row.id)
+      );
+    if (
+      !records.length ||
+      records.some(
+        (row) => row.ready !== 1 || !row.version || !row.structureVersion
+      )
+    ) {
+      throw new Error('Missing historical Content versions');
+    }
+    return createHash('sha256').update(JSON.stringify(records)).digest('hex');
+  } finally {
+    input.close();
+  }
+}
+
 if (import.meta.main) {
   const db = 'apps/www/.data/content/contents.sqlite';
   const file = join(process.env.RUNNER_TEMP!, 'editions.jsonl');
@@ -140,7 +182,8 @@ if (import.meta.main) {
   if (!source || !/^\d+-\d+-[a-f0-9]{40}$/.test(source))
     throw new Error('Unknown source run');
   const mode = process.argv[2];
-  if (mode === 'save')
+  if (mode === 'versions') console.log(versions(db));
+  else if (mode === 'save')
     console.log('Saved public edition rows', save(db, file, source));
   else if (mode === 'restore')
     console.log(

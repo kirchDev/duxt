@@ -86,6 +86,7 @@ jobs:
       starters: ${{ steps.starters.outputs.paths }}
       fingerprint: ${{ steps.plan.outputs.fingerprint }}
       editions: ${{ steps.relay.outcome == 'success' && steps.editions.outputs.source || '' }}
+      relay: ${{ steps.relay.outcome == 'success' && format('ci-editions-relay-{0}', github.run_attempt) || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -159,10 +160,12 @@ jobs:
       - name: Find a compatible public dev push
         id: editions
         if: >-
-          github.event_name == 'pull_request' && env.DUXT_DOCS_RELEASES == 'all' &&
-          github.repository == 'kirchDev/duxt' && !github.event.repository.private &&
-          !github.event.repository.fork && github.event.pull_request.head.repo.id == github.event.repository.id &&
-          fromJSON(steps.plan.outputs.selected)['build:app']
+          github.event_name == 'pull_request' && github.run_attempt == 1 && env.DUXT_DOCS_RELEASES == 'all' &&
+          github.repository == 'kirchDev/duxt' && github.event.repository.id &&
+          github.event.repository.id == github.repository_id &&
+          toJSON(github.event.repository.private) == 'false' && toJSON(github.event.repository.fork) == 'false' &&
+          github.event.pull_request.head.repo.id == github.event.repository.id &&
+          fromJSON(steps.plan.outputs.selected)['build:app'] && fromJSON(steps.plan.outputs.selected)['check:extensions']
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
@@ -454,7 +457,9 @@ jobs:
         app: >-
           ${{ fromJSON(github.event_name == 'push' &&
           (github.repository == 'kirchDev/duxt' && github.ref == 'refs/heads/dev' &&
-           !github.event.repository.private && !github.event.repository.fork && '["www","pack"]' || '["www"]') ||
+           github.event.repository.id && github.event.repository.id == github.repository_id &&
+           toJSON(github.event.repository.private) == 'false' && toJSON(github.event.repository.fork) == 'false' &&
+           '["www","pack"]' || '["www"]') ||
           (fromJSON(needs.plan.outputs.selected)['check:extensions'] ||
            fromJSON(needs.plan.outputs.selected)['check:wiki'] ||
            fromJSON(needs.plan.outputs.selected)['check:wikilinks'] ||
@@ -539,13 +544,14 @@ jobs:
         id: editions
         if: >-
           matrix.app == 'www' && env.RUN_BUILD == 'true' && env.DUXT_DOCS_RELEASES == 'all' &&
-          needs.plan.outputs.editions != '' && steps.remote-sources.outputs.verified == 'true' &&
+          needs.plan.outputs.editions != '' && needs.plan.outputs.relay != '' &&
+          steps.remote-sources.outputs.verified == 'true' &&
           steps.remote-sources.outputs.cacheable == 'true' && steps.content-parse.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 1
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: ci-editions-relay-${{ github.run_attempt }}
+          name: ${{ needs.plan.outputs.relay }}
           path: ${{ runner.temp }}/editions
           digest-mismatch: error
 
@@ -645,11 +651,16 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.merge_group.base_sha || github.event.pull_request.base.sha }}
           PLAN: ${{ needs.plan.outputs.fingerprint }}
+          EDITION_SOURCE: ${{ matrix.app != 'demo' && needs.plan.outputs.editions || '' }}
         run: |
+          editions=''
+          if [[ -n "$EDITION_SOURCE" ]]; then
+            editions=$(node scripts/ci-edition-rows.ts versions)
+          fi
           for artifact in ${{ matrix.app == 'www' && 'www data' || matrix.app == 'pack' && 'pack bundle' || 'demo' }}; do
-            jq -n --arg artifact "$artifact" --arg head "$(git rev-parse HEAD)" '{
+            jq -n --arg artifact "$artifact" --arg head "$(git rev-parse HEAD)" --arg editions "$editions" '{
               artifact: $artifact, run: env.GITHUB_RUN_ID, attempt: env.GITHUB_RUN_ATTEMPT,
-              base: env.BASE_SHA, head: $head, plan: env.PLAN, releases: env.DUXT_DOCS_RELEASES
+              base: env.BASE_SHA, head: $head, plan: env.PLAN, releases: env.DUXT_DOCS_RELEASES, editions: $editions
             }' > "$RUNNER_TEMP/$artifact.json"
           done
 
@@ -827,6 +838,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.merge_group.base_sha || github.event.pull_request.base.sha }}
           PLAN: ${{ needs.plan.outputs.fingerprint }}
+          EDITION_SOURCE: ${{ needs.plan.outputs.editions }}
         run: |
           # Use the same names for the download and the provenance check.
           IFS=, read -ra artifacts <<< "$(tr -d '{}' <<< "${SITE_ARCHIVES:?}")"
@@ -852,6 +864,13 @@ jobs:
           }
           if [[ "$SITE_ARCHIVES" == *data* ]]; then same_attempt www data; fi
           if [[ "$SITE_ARCHIVES" == *pack* && "$SITE_ARCHIVES" == *bundle* ]]; then same_attempt pack bundle; fi
+          if [[ -n "$EDITION_SOURCE" && "$SITE_ARCHIVES" == *pack* ]]; then
+            jq -es 'length == 2 and (.[0].editions | test("^[a-f0-9]{64}$")) and .[0].editions == .[1].editions' \
+              "$RUNNER_TEMP/site/data.json" "$RUNNER_TEMP/site/pack.json" || {
+                echo '::error::Historical editions differ from the cold pack. Rerun all jobs to build cold.'
+                exit 1
+              }
+          fi
 
       - name: Unpack the build
         if: env.RUN_CHECK == 'true'

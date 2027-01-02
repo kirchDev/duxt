@@ -60,7 +60,42 @@ export function compatible(push: string, head: string) {
   return true;
 }
 
-export function select(runs: Run[], repo: number, head: string) {
+const source = (run: Run) => `${run.id}-${run.run_attempt}-${run.head_sha}`;
+
+interface Artifact {
+  name: string;
+  expired: boolean;
+  digest: string;
+  workflow_run: {
+    id: number;
+    head_sha: string;
+    head_repository_id: number;
+    repository_id: number;
+  };
+}
+
+function api(path: string) {
+  return JSON.parse(
+    execFileSync(
+      'gh',
+      [
+        'api',
+        '--hostname',
+        'github.com',
+        'repos/kirchDev/duxt/actions/' + path
+      ],
+      { encoding: 'utf8', timeout: 5000 }
+    )
+  );
+}
+
+export function select(
+  runs: Run[],
+  repo: number,
+  head: string,
+  artifacts: (run: Run) => Artifact[]
+) {
+  if (!Number.isSafeInteger(repo) || repo <= 0) return;
   for (const run of runs) {
     if (
       run.repository?.id !== repo ||
@@ -82,7 +117,22 @@ export function select(runs: Run[], repo: number, head: string) {
         'refs/remotes/origin/dev'
       );
       git('merge-base', '--is-ancestor', run.head_sha, head);
-      if (compatible(run.head_sha, head)) return run;
+      if (!compatible(run.head_sha, head)) continue;
+      // Some successful pushes could not establish public sources. A job
+      // rerun can also leave only artifacts of an earlier attempt.
+      if (
+        artifacts(run).some(
+          (a) =>
+            a.name === 'ci-editions-' + source(run) &&
+            a.expired === false &&
+            /^sha256:[a-f0-9]{64}$/.test(a.digest) &&
+            a.workflow_run?.id === run.id &&
+            a.workflow_run.head_sha === run.head_sha &&
+            a.workflow_run.repository_id === repo &&
+            a.workflow_run.head_repository_id === repo
+        )
+      )
+        return run;
     } catch {
       // Rewritten history or an unavailable object is a cache miss.
     }
@@ -99,24 +149,16 @@ if (import.meta.main) {
   ) {
     throw new Error('Cannot identify the CI checkout');
   }
-  const response = execFileSync(
-    'gh',
-    [
-      'api',
-      '--hostname',
-      'github.com',
-      'repos/kirchDev/duxt/actions/workflows/ci.yml/runs?branch=dev&event=push&status=success&per_page=6'
-    ],
-    { encoding: 'utf8', timeout: 10_000 }
-  );
   const run = select(
-    JSON.parse(response).workflow_runs,
+    api('workflows/ci.yml/runs?branch=dev&event=push&status=success&per_page=6')
+      .workflow_runs,
     Number(GITHUB_REPOSITORY_ID),
-    GITHUB_SHA
+    GITHUB_SHA,
+    (run) =>
+      api(`runs/${run.id}/artifacts?name=ci-editions-${source(run)}`).artifacts
   );
   if (run) {
-    const source = `${run.id}-${run.run_attempt}-${run.head_sha}`;
-    console.log(`Looking for public editions from ${source}`);
-    appendFileSync(GITHUB_OUTPUT, `run=${run.id}\nsource=${source}\n`);
+    console.log(`Looking for public editions from ${source(run)}`);
+    appendFileSync(GITHUB_OUTPUT, `run=${run.id}\nsource=${source(run)}\n`);
   }
 }

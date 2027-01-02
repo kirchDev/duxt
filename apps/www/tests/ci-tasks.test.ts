@@ -821,6 +821,7 @@ it('keeps the all-edition producer on public dev pushes and PR packs cold', () =
   const trusted = {
     ...(push.github as Context),
     repository: 'kirchDev/duxt',
+    repository_id: '33',
     event: { repository }
   };
   const matrix = (build as Job & { strategy: { matrix: { app: string } } })
@@ -834,6 +835,10 @@ it('keeps the all-edition producer on public dev pushes and PR packs cold', () =
   for (const change of [
     { event: { repository: { ...repository, private: true } } },
     { event: { repository: { ...repository, fork: true } } },
+    { event: { repository: { id: 33, fork: false } } },
+    { event: { repository: { id: 33, private: false } } },
+    { event: { repository: { private: false, fork: false } } },
+    { repository_id: '88' },
     { ref: 'refs/heads/main' },
     { repository: 'other/duxt' }
   ])
@@ -850,7 +855,9 @@ it('keeps the all-edition producer on public dev pushes and PR packs cold', () =
     github: trusted,
     matrix: { app },
     env: { RUN_BUILD: 'true', DUXT_DOCS_RELEASES: 'all' },
-    needs: { plan: { outputs: { editions: source } } },
+    needs: {
+      plan: { outputs: { editions: source, relay: 'ci-editions-relay-1' } }
+    },
     steps: {
       'remote-sources': { outputs: { cacheable, verified } },
       'content-parse': { outcome: 'success' }
@@ -872,18 +879,41 @@ it('keeps the all-edition producer on public dev pushes and PR packs cold', () =
     }
   }
   expect(applies(fetch.if, state('www', 'true', 'true', ''))).toBe(false);
+  expect(
+    render(fetch.with?.name, {
+      ...state('www', 'true', 'true'),
+      github: { ...trusted, run_attempt: 2 }
+    })
+  ).toBe('ci-editions-relay-1');
   const find = named(planner!, 'Find a compatible public dev push');
-  const allowed = (id: number, releases: string) =>
+  const allowed = (
+    id: number,
+    releases: string,
+    attempt = 1,
+    independent = true
+  ) =>
     applies(find.if, {
       github: {
         ...trusted,
+        run_attempt: attempt,
         event_name: 'pull_request',
         event: { repository, pull_request: { head: { repo: { id } } } }
       },
       env: { DUXT_DOCS_RELEASES: releases },
-      steps: { plan: { outputs: { selected: plan } } }
+      steps: {
+        plan: {
+          outputs: {
+            selected: JSON.stringify({
+              'build:app': true,
+              'check:extensions': independent
+            })
+          }
+        }
+      }
     });
   expect(allowed(33, 'all')).toBe(true);
+  expect(allowed(33, 'all', 2)).toBe(false);
+  expect(allowed(33, 'all', 1, false)).toBe(false);
   expect(allowed(33, 'few')).toBe(false);
   expect(allowed(35, 'all')).toBe(false);
   expect(fetch.with?.['github-token']).toBeUndefined();
@@ -1295,6 +1325,27 @@ it('reads only site artifacts this run built for the same revision and plan', ()
     reset();
     expect(consume('').status).toBe(0);
     expect(consume('both').status).toBe(0);
+    const source = { EDITION_SOURCE: '100-1-' + sha('a') };
+    const version = (name: string, digest: string) => {
+      const path = join(files, name + '.json');
+      writeFileSync(
+        path,
+        JSON.stringify({
+          ...JSON.parse(readFileSync(path, 'utf8')),
+          editions: digest
+        })
+      );
+    };
+    expect(consume('pack', source).status).toBe(1);
+    version('pack', 'b'.repeat(64));
+    version('data', 'c'.repeat(64));
+    const mismatch = consume('pack', source);
+    expect(mismatch.status).toBe(1);
+    expect(mismatch.stdout).toContain('differ from the cold pack');
+    expect(consume('both', source).status).toBe(1);
+    version('data', 'b'.repeat(64));
+    expect(consume('pack', source).status).toBe(0);
+    reset();
     // Rerunning only the failed site jobs keeps the build of the first attempt.
     expect(consume('both', { GITHUB_RUN_ATTEMPT: '2' }).status).toBe(0);
     // A rerun of Build (pack) need not rerun Build (www).

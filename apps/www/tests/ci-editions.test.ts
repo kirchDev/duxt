@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { afterEach, expect, it } from 'vitest';
-import { save, restore } from '../../../scripts/ci-edition-rows.ts';
+import { save, restore, versions } from '../../../scripts/ci-edition-rows.ts';
 
 const temporary: string[] = [];
 function directory() {
@@ -36,6 +36,33 @@ const page = (id: string, key = 'b') => [
   key.repeat(43)
 ];
 const old = page('docs_de_0_1_x/0.1.x/1.start.md');
+
+it('compares collection content even when the structure version stays equal', () => {
+  const path = join(directory(), 'site');
+  const db = new DatabaseSync(path);
+  db.exec(
+    'CREATE TABLE _content_info(id TEXT, ready INTEGER, version TEXT, structureVersion TEXT)'
+  );
+  db.exec(
+    "INSERT INTO _content_info VALUES('checksum_docs_main',1,'initial','schema')"
+  );
+  expect(() => versions(path)).toThrow(/Missing/);
+  db.exec(
+    "INSERT INTO _content_info VALUES('checksum_docs_de_0_1_x',1,'original','schema')"
+  );
+  const original = versions(path);
+  db.exec(
+    "UPDATE _content_info SET version='changed' WHERE id='checksum_docs_main'"
+  );
+  expect(versions(path)).toBe(original);
+  db.exec(
+    "UPDATE _content_info SET version='changed' WHERE id='checksum_docs_de_0_1_x'"
+  );
+  expect(versions(path)).not.toBe(original);
+  db.exec('UPDATE _content_info SET ready=0');
+  db.close();
+  expect(() => versions(path)).toThrow(/Missing/);
+});
 const origin = '100-1-' + 'a'.repeat(40);
 
 function fixture(rows: string[][]) {
@@ -80,6 +107,53 @@ it('round trips original checksums but no checkout, live or additional collectio
   await expect(restore(dest, text, origin)).rejects.toThrow(/EEXIST/);
 });
 
+function archive(...rows: string[][]) {
+  const data = rows.map((r) => JSON.stringify(r) + '\n').join('');
+  return (
+    data +
+    JSON.stringify({
+      source: origin,
+      rows: rows.length,
+      sha256: createHash('sha256').update(data).digest('hex')
+    })
+  );
+}
+
+for (const tag of ['img', 'ProseImg', 'prose-img']) {
+  it(`reparses ${tag} with or without a matching asset at the remote tag`, async () => {
+    for (const url of ['../_assets/a.svg', '/_duxt/media/abc/_assets/a.svg']) {
+      const file = page('docs_0_1_x/0.1.x/media.md', 'z');
+      file[2] = JSON.stringify({
+        id: file[0],
+        body: { value: [['p', {}, [tag, { src: url }]]] }
+      });
+      const { source, text, dest } = fixture([version, old, file]);
+      expect(save(source, text, origin)).toBe(1);
+      writeFileSync(text, archive(version, old, file));
+      await expect(restore(dest, text, origin)).rejects.toThrow(/historical/);
+      expect(existsSync(dest)).toBe(false);
+    }
+  });
+}
+
+it('allows prose about duxtHistory and skips actual history metadata', async () => {
+  const literal = page('docs_0_1_x/0.1.x/literal.md', 'c');
+  literal[2] = JSON.stringify({
+    id: literal[0],
+    rawbody: 'What is duxtHistory?'
+  });
+  const metadata = page('docs_0_1_x/0.1.x/history.md', 'd');
+  metadata[2] = JSON.stringify({
+    id: metadata[0],
+    __metadata: { duxtHistory: {} }
+  });
+  const { source, text, dest } = fixture([version, literal, metadata]);
+  expect(save(source, text, origin)).toBe(1);
+  expect(readFileSync(text, 'utf8')).toContain('literal.md');
+  writeFileSync(text, archive(version, metadata));
+  await expect(restore(dest, text, origin)).rejects.toThrow(/historical/);
+});
+
 it('leaves no database or staging directory on any incomplete or incompatible restore', async () => {
   const { root, source, text, dest } = fixture([version, old]);
   save(source, text, origin);
@@ -96,7 +170,14 @@ it('leaves no database or staging directory on any incomplete or incompatible re
     good.replace('edition', 'version'),
     good.replace('docs_de_0_1_x/', 'local/'),
     good.replace('v3.5.0', 'v4.0.0'),
-    good.replace('An edition', 'duxtHistory'),
+    archive(version, page('custom/0.1.x/1.md')),
+    archive(version, [
+      old[0]!,
+      old[1]!,
+      JSON.stringify({ id: 'other' }),
+      old[3]!
+    ]),
+    archive(version, [old[0]!, 'bad', old[2]!, old[3]!]),
     good.replace('1'.repeat(32), 'not-a-key'),
     lines[1] + '\n' + good
   ]) {
@@ -106,16 +187,7 @@ it('leaves no database or staging directory on any incomplete or incompatible re
     expect(readdirSync(root).sort()).toEqual(['rows', 'source']);
   }
   // Even an internally consistent archive without the DB version is unusable.
-  const line = JSON.stringify(old) + '\n';
-  writeFileSync(
-    text,
-    line +
-      JSON.stringify({
-        source: origin,
-        rows: 1,
-        sha256: createHash('sha256').update(line).digest('hex')
-      })
-  );
+  writeFileSync(text, archive(old, page('docs_0_2_x/0.2.x/2.md', 'y')));
   await expect(restore(dest, text, origin)).rejects.toThrow(/Incomplete/);
   expect(existsSync(dest)).toBe(false);
 });
@@ -156,17 +228,24 @@ it('selects only successful pushes on both dev and the checked-out history', () 
     repository: { id: 5 },
     head_repository: { id: 5 }
   };
-  const select = (runs: object[]) =>
+  const select = (runs: object[], head = git('rev-parse', 'HEAD')) =>
     JSON.parse(
       execFileSync(
         process.execPath,
         [
           '--input-type=module',
           '-e',
-          'const {select}=await import(process.argv[1]);console.log(JSON.stringify(select(JSON.parse(process.argv[2]),5,process.argv[3])?.id || null))',
+          `const {select}=await import(process.argv[1])
+          const artifacts = r => r.missing ? [] : [{
+            name: 'ci-editions-'+r.id+'-'+(r.attempt ?? r.run_attempt)+'-'+r.head_sha,
+            expired:false, digest:'sha256:'+'1'.repeat(64),
+            workflow_run:{id:r.id,head_sha:r.head_sha,head_repository_id:5,repository_id:5},
+            ...r.artifact
+          }]
+          console.log(JSON.stringify(select(JSON.parse(process.argv[2]),5,process.argv[3],artifacts)?.id || null))`,
           script,
           JSON.stringify(runs),
-          git('rev-parse', 'HEAD')
+          head
         ],
         { cwd, encoding: 'utf8' }
       )
@@ -177,6 +256,20 @@ it('selects only successful pushes on both dev and the checked-out history', () 
     { repository: { id: 6 } },
     { head_repository: { id: 6 } },
     { run_attempt: 0 },
+    { missing: true },
+    { run_attempt: 2, attempt: 1 },
+    { artifact: { expired: true } },
+    { artifact: { digest: null } },
+    {
+      artifact: {
+        workflow_run: {
+          id: 100,
+          head_sha: push,
+          head_repository_id: 4,
+          repository_id: 5
+        }
+      }
+    },
     { event: 'pull_request' },
     { status: 'queued' },
     { conclusion: 'failure' },
@@ -184,6 +277,9 @@ it('selects only successful pushes on both dev and the checked-out history', () 
   ].map((fields, i) => ({ ...run, ...fields, id: i + 1 }));
   expect(select(wrong)).toBeNull();
   expect(select([...wrong, run])).toBe(100);
+  git('update-ref', 'refs/remotes/origin/dev', release);
+  expect(select([{ ...run, head_sha: release }], push)).toBeNull();
+  expect(select([{ ...run, head_sha: release }])).toBe(100);
   symlinkSync('a.md', join(cwd, 'docs/b.md'));
   commit();
   expect(select([run])).toBeNull();

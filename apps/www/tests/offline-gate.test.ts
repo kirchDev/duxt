@@ -59,6 +59,8 @@ it.each([
   '.github/workflows/ci.yml',
   'scripts/ci-tasks.sh',
   'scripts/ci-content-key.sh',
+  'scripts/ci-editions.ts',
+  'scripts/ci-edition-rows.ts',
   'scripts/ci-manifest.ts',
   'scripts/offline-gate.ts',
   'scripts/ci-plan.ts'
