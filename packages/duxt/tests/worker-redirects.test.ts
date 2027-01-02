@@ -1,16 +1,11 @@
 import { execFile } from 'node:child_process';
-import {
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync
-} from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { linkFixtureDependencies } from './fixtures/dependencies';
 import duxtWorkerRedirects, {
   takeRedirects
 } from '../modules/worker-redirects';
@@ -161,7 +156,7 @@ describe('on a Worker built by the installed Nuxt', () => {
     mkdirSync(join(site, 'server/routes/probe'), { recursive: true });
     mkdirSync(join(site, 'pages'));
     mkdirSync(join(site, 'modules'));
-    symlinkSync(join(packageDir, 'node_modules'), join(site, 'node_modules'));
+    linkFixtureDependencies(site);
     const files = {
       'package.json': JSON.stringify({ name, private: true, type: 'module' }),
       'nuxt.config.ts': `export default ${JSON.stringify({
