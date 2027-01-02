@@ -79,7 +79,10 @@ useHead(() => ({
   <article
     data-wiki-article
     class="mx-auto min-w-0 flex-1 py-8"
-    :class="!duxt.fullWidth && 'max-w-3xl'"
+    :class="
+      !duxt.fullWidth &&
+      'max-w-[var(--duxt-reading-width,var(--container-3xl))]'
+    "
   >
     <header class="mb-8 border-b pb-8">
       <NuxtLink

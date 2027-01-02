@@ -140,7 +140,9 @@ withDefaults(
 
       <!-- The article: breadcrumb, title with the copy control beside it, the
            lead, the rule under the header, then prose and a code card. -->
-      <div class="flex min-w-0 max-w-3xl flex-1 flex-col py-8">
+      <div
+        class="flex min-w-0 max-w-[var(--duxt-reading-width,var(--container-3xl))] flex-1 flex-col py-8"
+      >
         <div class="h-2.5 w-16 rounded bg-muted/60" />
 
         <div class="mt-3 flex items-start justify-between gap-4">

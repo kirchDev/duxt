@@ -198,7 +198,7 @@ onBeforeUnmount(() => cancelAnimationFrame(pending));
       <div
         v-if="table"
         data-duxt-comparison-group
-        class="relative mx-auto mt-10 w-full max-w-[max(var(--container-3xl),calc(15rem+var(--duxt-comparison-products)*9rem))]"
+        class="relative mx-auto mt-10 w-full max-w-[max(var(--duxt-reading-width,var(--container-3xl)),calc(15rem+var(--duxt-comparison-products)*9rem))]"
         :style="{ '--duxt-comparison-products': table.head.length - 1 }"
       >
         <!-- The header the reader sees. Inert, so that its links are not a

@@ -28,9 +28,13 @@ export type ThemeAccent =
   | 'violet';
 export type ThemeRadius = 'none' | 'sm' | 'md' | 'lg';
 export type ThemeFont = 'system' | 'inter' | 'geist';
+export type ThemeCodeFont = 'system' | 'geist-mono' | 'jetbrains-mono';
+export type ThemeReadingWidth = 'narrow' | 'normal' | 'wide';
+export type ThemeDensity = 'compact' | 'normal' | 'relaxed';
+export type ThemeActiveItem = 'bar' | 'background';
 export type ThemeCode = 'github' | 'github-default' | 'github-high-contrast';
 
-/** `duxt.theme`: five independent choices. A missing one keeps the default. */
+/** The independent choices of `duxt.theme`. A missing one keeps the default. */
 export interface DuxtTheme {
   /** The greys of page, card, text and border. Defaults to `neutral`. */
   base?: ThemeBase;
@@ -43,8 +47,16 @@ export interface DuxtTheme {
   radius?: ThemeRadius;
   /** One font for text and headings, or one for each. Defaults to `system`. */
   font?: ThemeFont | { body?: ThemeFont; heading?: ThemeFont };
+  /** The monospace family for code, independent of highlighting. */
+  codeFont?: ThemeCodeFont;
   /** The colours of highlighted code. Defaults to `github`. */
   code?: ThemeCode;
+  /** The article measure. Pages with `fullWidth` keep the available width. */
+  readingWidth?: ThemeReadingWidth;
+  /** Spacing in navigation, prose, tables and cards. */
+  density?: ThemeDensity;
+  /** How the sidebar marks the current page. */
+  activeItem?: ThemeActiveItem;
 }
 
 /** What a missing choice stands for. No accent is a choice of its own. */
@@ -53,7 +65,11 @@ export const themeDefaults = {
   accent: undefined,
   radius: 'md',
   font: 'system',
-  code: 'github'
+  code: 'github',
+  codeFont: 'system',
+  readingWidth: 'normal',
+  density: 'normal',
+  activeItem: 'bar'
 } as const satisfies DuxtTheme;
 
 const LIGHT_BORDER = 'oklch(1 0 0 / 10%)';
@@ -235,6 +251,28 @@ export const themeRadii: Record<ThemeRadius, ThemeTokens> = {
   lg: { radius: '0.875rem' }
 };
 
+/** A two-column reference also reserves space for the example beside the text. */
+export const themeReadingWidths: Record<ThemeReadingWidth, ThemeTokens> = {
+  narrow: { 'duxt-reading-width': '40rem', 'duxt-example-width': '20rem' },
+  normal: {},
+  wide: { 'duxt-reading-width': '64rem', 'duxt-example-width': '36rem' }
+};
+
+/** Scale only selected gaps and insets. Keep text, icons and controls at their size. */
+export const themeDensities: Record<ThemeDensity, ThemeTokens> = {
+  compact: { 'duxt-density': '0.75' },
+  normal: {},
+  relaxed: { 'duxt-density': '1.25' }
+};
+
+export const themeActiveItems: Record<ThemeActiveItem, ThemeTokens> = {
+  bar: {},
+  background: {
+    'duxt-active-fill': 'var(--primary)',
+    'duxt-active-ink': 'var(--primary-foreground)'
+  }
+};
+
 /** Tailwind's own default stack, which the layer uses without a font. */
 const SYSTEM_FONTS =
   "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', 'Noto Sans', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji'";
@@ -258,6 +296,29 @@ export const themeFonts: Record<ThemeFont, { stack: string; files: string[] }> =
       ]
     }
   };
+
+const SYSTEM_MONO =
+  'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace';
+export const themeCodeFonts: Record<
+  ThemeCodeFont,
+  { stack: string; files: string[] }
+> = {
+  system: { stack: SYSTEM_MONO, files: [] },
+  'geist-mono': {
+    stack: `'Geist Mono Variable', ${SYSTEM_MONO}`,
+    files: [
+      '@fontsource-variable/geist-mono/wght.css',
+      '@fontsource-variable/geist-mono/wght-italic.css'
+    ]
+  },
+  'jetbrains-mono': {
+    stack: `'JetBrains Mono Variable', ${SYSTEM_MONO}`,
+    files: [
+      '@fontsource-variable/jetbrains-mono/wght.css',
+      '@fontsource-variable/jetbrains-mono/wght-italic.css'
+    ]
+  }
+};
 
 /**
  * A pair of Shiki themes, and the colours the CodeMirror editor takes from
@@ -336,7 +397,8 @@ function fontTokens(font: DuxtTheme['font']): ThemeTokens {
 
 /** Every token a selection sets, by mode. Expects a valid selection. */
 export function themeTokens(theme: DuxtTheme): ThemeModes<ThemeTokens> {
-  const { accent = themeDefaults.accent } = theme;
+  const { accent = themeDefaults.accent, codeFont = themeDefaults.codeFont } =
+    theme;
   const colors = typeof accent === 'string' ? themeAccents[accent] : accent;
   const mode = (name: 'light' | 'dark'): ThemeTokens => ({
     ...themeBases[theme.base ?? themeDefaults.base][name],
@@ -351,7 +413,13 @@ export function themeTokens(theme: DuxtTheme): ThemeModes<ThemeTokens> {
         }
       : {}),
     ...themeRadii[theme.radius ?? themeDefaults.radius],
+    ...themeReadingWidths[theme.readingWidth ?? themeDefaults.readingWidth],
+    ...themeDensities[theme.density ?? themeDefaults.density],
+    ...themeActiveItems[theme.activeItem ?? themeDefaults.activeItem],
     ...fontTokens(theme.font),
+    ...(codeFont === 'system'
+      ? {}
+      : { 'font-mono': themeCodeFonts[codeFont].stack }),
     ...themeCodes[theme.code ?? themeDefaults.code].editor[name]
   });
   return { light: mode('light'), dark: mode('dark') };

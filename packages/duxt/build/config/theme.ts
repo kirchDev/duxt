@@ -6,18 +6,23 @@ import type { Nuxt } from '@nuxt/schema';
 import type { ThemeRegistrationAny } from 'shiki';
 import type {
   DuxtTheme,
+  ThemeCodeFont,
   ThemeFont,
   ThemeModes,
   ThemeTokens
 } from '../../app/lib/theme-presets';
 import {
   themeAccents,
+  themeActiveItems,
   themeBases,
+  themeCodeFonts,
   themeCodes,
   themeDefaults,
+  themeDensities,
   themeFontPair,
   themeFonts,
   themeRadii,
+  themeReadingWidths,
   themeTokens
 } from '../../app/lib/theme-presets';
 import { parseThemeColor } from '../../app/lib/theme-color';
@@ -35,10 +40,16 @@ const MODES = ['light', 'dark'] as const;
  * every other one as `--duxt-preset-<name>`.
  */
 const DIRECT_TOKENS = new Set([
+  'duxt-active-fill',
+  'duxt-active-ink',
   'duxt-comparison-fill',
+  'duxt-density',
+  'duxt-example-width',
   'duxt-heading-font',
   'duxt-radius-step',
+  'duxt-reading-width',
   'font-heading',
+  'font-mono',
   'font-sans'
 ]);
 
@@ -81,11 +92,15 @@ export function resolveTheme(input: unknown): DuxtTheme {
   if (input === undefined) return {};
   if (!isRecord(input))
     refuse('duxt.theme', input, 'Use an object such as { base: "zinc" }.');
-  assertKeys('duxt.theme', input, ['base', 'accent', 'radius', 'font', 'code']);
+  assertKeys('duxt.theme', input, Object.keys(themeDefaults));
 
   assertName('duxt.theme.base', input.base, themeBases);
   assertName('duxt.theme.radius', input.radius, themeRadii);
   assertName('duxt.theme.code', input.code, themeCodes);
+  assertName('duxt.theme.codeFont', input.codeFont, themeCodeFonts);
+  assertName('duxt.theme.readingWidth', input.readingWidth, themeReadingWidths);
+  assertName('duxt.theme.density', input.density, themeDensities);
+  assertName('duxt.theme.activeItem', input.activeItem, themeActiveItems);
 
   const { accent, font } = input;
   if (isRecord(accent)) {
@@ -290,11 +305,16 @@ function codeThemesModule(pair: ThemeModes<CodeTheme>) {
   ].join('\n');
 }
 
+const fontFamilies = { ...themeFonts, ...themeCodeFonts };
+
 /** Puts the licence of each font beside a build that ships the font. */
-export function publishFontLicenses(nuxt: Nuxt, fonts: readonly ThemeFont[]) {
+export function publishFontLicenses(
+  nuxt: Nuxt,
+  fonts: readonly (ThemeFont | ThemeCodeFont)[]
+) {
   nuxt.hook('nitro:build:public-assets', (nitro) => {
     for (const name of fonts) {
-      const [file] = themeFonts[name].files;
+      const [file] = fontFamilies[name].files;
       if (file)
         cpSync(
           require_.resolve(join(dirname(file), 'LICENSE')),
@@ -325,11 +345,13 @@ export async function setupTheme(nuxt: Nuxt, layerDir: string, input: unknown) {
       getContents: () => css
     });
     const { body, heading } = themeFontPair(theme.font);
-    const fonts = [...new Set([body, heading])];
+    const fonts = [
+      ...new Set([body, heading, theme.codeFont ?? themeDefaults.codeFont])
+    ];
     publishFontLicenses(nuxt, fonts);
     // Resolved from the layer, whose dependencies the font packages are.
     const files = fonts
-      .flatMap((name) => themeFonts[name].files)
+      .flatMap((name) => fontFamilies[name].files)
       .map((file) => require_.resolve(file));
     nuxt.options.css.push(...files, join(nuxt.options.buildDir, filename));
     // A package manager may keep the packages outside the project, where

@@ -39,7 +39,8 @@ const { content, layout } = useOpenApiDirection();
        them should not feel the column move. -->
   <div
     v-bind="layout"
-    class="grid gap-8 xl:grid-cols-[minmax(0,1fr)_23rem] 2xl:grid-cols-[minmax(0,1fr)_30rem]"
+    data-duxt-example-columns
+    class="grid gap-8 xl:grid-cols-[minmax(0,1fr)_min(50%,var(--duxt-example-width,23rem))] 2xl:grid-cols-[minmax(0,1fr)_min(50%,var(--duxt-example-width,30rem))]"
   >
     <div class="min-w-0">
       <div class="not-typeset flex flex-wrap items-center gap-2">

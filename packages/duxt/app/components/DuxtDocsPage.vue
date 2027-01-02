@@ -48,7 +48,9 @@ const detailsOnly = computed(
   () => outline.value.length === 0 && !asideLinks.value
 );
 const measure = computed(() =>
-  controls.value.fullWidth ? undefined : 'max-w-3xl'
+  controls.value.fullWidth
+    ? undefined
+    : 'max-w-[var(--duxt-reading-width,var(--container-3xl))]'
 );
 </script>
 

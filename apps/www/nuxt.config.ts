@@ -467,8 +467,16 @@ export default defineNuxtConfig({
   // overrides need — same specificity, later wins.
   css: ['~/assets/css/brand.css'],
 
-  // The page `/create` frames imports both fonts itself.
-  modules: [(_, nuxt) => publishFontLicenses(nuxt, ['inter', 'geist'])],
+  // The previews in /create import their text and code fonts directly.
+  modules: [
+    (_, nuxt) =>
+      publishFontLicenses(nuxt, [
+        'inter',
+        'geist',
+        'geist-mono',
+        'jetbrains-mono'
+      ])
+  ],
 
   // The site favicon follows the browser colour scheme.
   app: {
