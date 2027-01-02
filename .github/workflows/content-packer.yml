@@ -216,9 +216,10 @@ jobs:
           PRELOADED: 'false'
         run: |
           test "$(git -C .duxt-integration rev-parse HEAD)" = "$GITHUB_SHA"
-          if [ "$BUILD_ARTIFACT" != "duxt-output-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" ] ||
-             [ "$(git rev-parse HEAD)" != "$BUILD_SHA" ]; then
-            echo '::error::Check out the exact built SHA and rerun all jobs to use this attempt’s validated artifact.'
+          if [[ "$BUILD_ARTIFACT" != "duxt-output-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" ||
+                ! "$BUILD_SHA" =~ ^[0-9a-f]{40}$ ]] ||
+             ! checkout=$(git rev-parse --verify HEAD) || [ "$checkout" != "$BUILD_SHA" ]; then
+            echo '::error::Check out the exact built SHA and rerun all jobs to use the validated artifact for this attempt.'
             exit 1
           fi
           root=$(realpath -e -- "$SITE")
@@ -337,9 +338,10 @@ jobs:
           PRELOADED: 'true'
         run: |
           test "$(git -C .duxt-integration rev-parse HEAD)" = "$GITHUB_SHA"
-          if [ "$BUILD_ARTIFACT" != "duxt-output-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" ] ||
-             [ "$(git rev-parse HEAD)" != "$BUILD_SHA" ]; then
-            echo '::error::Check out the exact built SHA and rerun all jobs to use this attempt’s validated artifact.'
+          if [[ "$BUILD_ARTIFACT" != "duxt-output-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" ||
+                ! "$BUILD_SHA" =~ ^[0-9a-f]{40}$ ]] ||
+             ! checkout=$(git rev-parse --verify HEAD) || [ "$checkout" != "$BUILD_SHA" ]; then
+            echo '::error::Check out the exact built SHA and rerun all jobs to use the validated artifact for this attempt.'
             exit 1
           fi
           root=$(realpath -e -- "$SITE")
