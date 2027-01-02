@@ -1,4 +1,8 @@
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { expect, it } from 'vitest';
+import { parse } from 'yaml';
+import { ciGatePlan } from '../../../scripts/offline-gate.ts';
+import { render, runJobs, type Context, type Job } from './workflow-run';
 import { findDraftVerification } from '../../../scripts/ci-draft.ts';
 
 const candidate = {
@@ -10,7 +14,11 @@ const candidate = {
   merge: 'merge',
   fingerprint: 'inputs'
 };
-const plan = { lint: true, 'check:security': true, 'build:app': false };
+const plan: Record<string, boolean> = {
+  lint: true,
+  'check:security': true,
+  'build:app': false
+};
 const pull = {
   number: 23,
   base: { ref: 'dev', sha: 'base', repo: { id: 91 } },
@@ -90,6 +98,78 @@ it('reuses completed verification when the draft-only plan skips the readiness c
     }
   ];
   await expect(check({ priorJobs }).result).resolves.toBe(123);
+});
+
+it('reuses the full starter draft job inventory and rejects any unexpected skip', async () => {
+  const root = new URL('../../../', import.meta.url);
+  const { jobs: workflow } = parse(
+    readFileSync(new URL('.github/workflows/ci.yml', root), 'utf8')
+  );
+  const selected = ciGatePlan(['starters/default/package.json']);
+  const context = {
+    vars: {},
+    github: {
+      event_name: 'pull_request',
+      base_ref: 'dev',
+      event: { action: 'synchronize', pull_request: { ...pull, draft: true } }
+    }
+  };
+  const outputs = { selected: JSON.stringify(selected) };
+  const pack = render(workflow.plan.outputs.pack, {
+    steps: { plan: { outputs } }
+  });
+  const needs = runJobs(workflow, context, {
+    plan: { ...outputs, pack, 'draft-run': '' }
+  });
+  const starters = readdirSync(new URL('starters/', root))
+    .filter((name) =>
+      existsSync(new URL(`starters/${name}/package.json`, root))
+    )
+    .map((name) => ({ path: `starters/${name}` }));
+  type Matrix = { include?: Context[]; app?: string[] };
+  const priorJobs = Object.entries(
+    workflow as Record<string, Job & { strategy?: { matrix: Matrix } }>
+  ).flatMap(([id, job]) => {
+    const conclusion = needs[id]!.result;
+    const entry = (name: string) => ({
+      name,
+      status: 'completed',
+      conclusion,
+      steps: id === 'plan' ? jobs[0]!.steps : []
+    });
+    if (conclusion === 'skipped') return [entry(job.name!)];
+    const matrix = job.strategy?.matrix;
+    const rows =
+      id === 'starter'
+        ? starters
+        : (matrix?.include ?? matrix?.app?.map((app) => ({ app })) ?? [{}]);
+    return rows.map((row) =>
+      entry(render(job.name, { ...context, needs, matrix: row }))
+    );
+  });
+  expect(
+    priorJobs.some((job) => job.name === 'CI / Starter (starters/default)')
+  ).toBe(true);
+  expect(
+    priorJobs
+      .filter((job) => job.conclusion === 'skipped')
+      .map((job) => job.name)
+  ).toEqual([
+    'CI / Supersede draft',
+    'CI / Build (pack)',
+    'CI / Prepare ${{ matrix.name }}'
+  ]);
+  await expect(check({ priorJobs, selected }).result).resolves.toBe(123);
+  for (const job of priorJobs) {
+    const conclusion = job.conclusion === 'skipped' ? 'failure' : 'skipped';
+    const changed = priorJobs.map((row) =>
+      row === job ? { ...row, conclusion } : row
+    );
+    await expect(
+      check({ priorJobs: changed, selected }).result,
+      job.name
+    ).resolves.toBeUndefined();
+  }
 });
 
 it('waits for matching draft verification to finish within the wait budget', async () => {

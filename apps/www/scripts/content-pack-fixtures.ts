@@ -9,7 +9,6 @@ import { join } from 'node:path';
 
 export type ContentFixture =
   | 'extensions'
-  | 'infobox'
   | 'wiki-unchanged'
   | 'wiki-renamed'
   | 'wikilinks';
@@ -56,21 +55,6 @@ export function contentFixture(site: string, name: ContentFixture) {
         writeFileSync(
           added,
           '---\ntitle: Bundled article\ncategories: [Modes, Fresh group]\n---\nNew content without an image rebuild.\n'
-        );
-      } else if (name === 'infobox') {
-        edit(join(wiki, 'infobox-sprint.md'), (text) =>
-          text
-            .replace('type="mode"', 'type="season"')
-            .replace(
-              ':::infobox-group',
-              ':::infobox-row{label="Phase" key="phase"}\nExperimental\n:::\n:::infobox-group'
-            )
-        );
-        edit(join(wiki, 'infobox-catalog.md'), (text) =>
-          text.replace(
-            'type="mode" where="status=Available" columns="title,version,duration,release"',
-            'type="season" where="phase=Experimental" columns="title,phase"'
-          )
         );
       } else {
         const links = name === 'wikilinks';

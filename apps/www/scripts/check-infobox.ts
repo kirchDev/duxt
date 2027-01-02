@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,7 +10,6 @@ import { DatabaseSync } from 'node:sqlite';
 import { chromium, type Browser } from 'playwright-core';
 import { JSDOM } from 'jsdom';
 import { browserPath, missingBrowser } from './browser.ts';
-import { contentFixture } from './content-pack-fixtures.ts';
 import { startBuiltServer } from './built-server.ts';
 import {
   INFOBOX_ROUTES,
@@ -64,7 +63,15 @@ async function main() {
   const executablePath = browserPath();
   assert.ok(executablePath, missingBrowser('Infobox check'));
   const directory = await mkdtemp(join(tmpdir(), 'duxt-infobox-bundles-'));
-  const changes = contentFixture(site, 'infobox');
+  const sprintFile = join(site, 'fixtures/wiki-fixture/docs/infobox-sprint.md');
+  const catalogFile = join(
+    site,
+    'fixtures/wiki-fixture/docs/infobox-catalog.md'
+  );
+  const [sprint, catalog] = await Promise.all([
+    readFile(sprintFile, 'utf8'),
+    readFile(catalogFile, 'utf8')
+  ]);
   const before = await imageHash(join(site, '.output'));
   const port = Number(process.env.INFOBOX_CHECK_PORT ?? 3132);
   const origin = `http://127.0.0.1:${port}`;
@@ -94,7 +101,24 @@ async function main() {
   const staged = stageChangedContent(
     site,
     directory,
-    changes.change,
+    async () => {
+      await writeFile(
+        sprintFile,
+        sprint
+          .replace('type="mode"', 'type="season"')
+          .replace(
+            ':::infobox-group',
+            ':::infobox-row{label="Phase" key="phase"}\nExperimental\n:::\n:::infobox-group'
+          )
+      );
+      await writeFile(
+        catalogFile,
+        catalog.replace(
+          'type="mode" where="status=Available" columns="title,version,duration,release"',
+          'type="season" where="phase=Experimental" columns="title,phase"'
+        )
+      );
+    },
     process.env,
     // Packing walks every release ref; on a promotion into main that can take
     // well over three minutes, so the limit leaves room for the full history.
@@ -204,7 +228,10 @@ async function main() {
     throw new Error(`${String(error)}\n${server.stderr()}`, { cause: error });
   } finally {
     await staged.stop();
-    changes.restore();
+    await Promise.all([
+      writeFile(sprintFile, sprint),
+      writeFile(catalogFile, catalog)
+    ]);
     await browser?.close();
     await server.stop();
     await rm(directory, { recursive: true, force: true });

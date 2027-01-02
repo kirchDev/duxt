@@ -59,6 +59,14 @@ const reusable = new Set([
   'check:security'
 ]);
 
+// A reusable plan never builds the site or packs content. Actions leaves
+// skipped matrix job names unexpanded in the jobs API.
+const skippedInDraft = new Set([
+  'CI / Supersede draft',
+  'CI / Build (pack)',
+  'CI / Prepare ${{ matrix.name }}'
+]);
+
 /** An inner layer of a native stack lands on the stack's trunk, not its base. */
 const landsOnDev = (pull: Pull) =>
   (pull.stack?.base.ref ?? pull.base.ref) === 'dev';
@@ -135,8 +143,7 @@ export async function findDraftVerification(
       !jobs.every(
         (job) =>
           successful(job) ||
-          // The coordinator is only applicable to fresh runs on ready PRs.
-          (job.name === 'CI / Supersede draft' &&
+          (skippedInDraft.has(job.name) &&
             job.status === 'completed' &&
             job.conclusion === 'skipped')
       ) ||

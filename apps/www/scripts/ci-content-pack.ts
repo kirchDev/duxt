@@ -44,7 +44,7 @@ async function prepare(site: string, temp: string, name: ContentFixture) {
       site,
       target,
       { ...process.env, ...(track && { DUXT_WIKI_TRACK_PARSE: '1' }) },
-      name === 'infobox' ? 600_000 : 300_000,
+      300_000,
       null
     ).result;
     console.log(`Prepared ${name} bundle ${current(target)}.`);
@@ -101,7 +101,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [command, name] = process.argv.slice(2);
   if (
     name !== 'extensions' &&
-    name !== 'infobox' &&
     name !== 'wikilinks' &&
     name !== 'wiki-unchanged' &&
     name !== 'wiki-renamed'

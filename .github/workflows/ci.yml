@@ -620,7 +620,7 @@ jobs:
   # The warm packs need the cold rows, but no server. Start them while the
   # all-editions site is still building. The small dev builds keep one handoff.
   pack:
-    name: CI / Build (${{ matrix.app }})
+    name: CI / Build (pack)
     needs: plan
     if: >-
       needs.plan.outputs.draft-run == '' && needs.plan.outputs.pack == 'true'
@@ -912,33 +912,32 @@ jobs:
     if: needs.pack.outputs.prepare == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy: &content-checks
+    strategy:
       fail-fast: false
       matrix:
         include:
-          - name: Extensions
+          - &extensions
+            name: Extensions
             fixture: extensions
             early: 'www'
             tasks: check:extensions
             archives: '{www,data,pack}'
-          - name: Wiki (unchanged)
+          - &wiki-unchanged
+            name: Wiki (unchanged)
             fixture: wiki-unchanged
             early: '{www,bundle}'
             tasks: check:wiki
             part: unchanged
             archives: '{www,data,pack,bundle}'
-          - name: Wiki (renamed)
+          - &wiki-renamed
+            name: Wiki (renamed)
             fixture: wiki-renamed
             early: '{www,bundle}'
             part-of: check:wiki
             part: renamed
             archives: '{www,data,pack,bundle}'
-          - name: Infobox
-            fixture: infobox
-            early: '{www,bundle}'
-            tasks: check:infobox
-            archives: '{www,data,pack,bundle}'
-          - name: Wikilinks
+          - &wikilinks
+            name: Wikilinks
             fixture: wikilinks
             early: '{www,data,bundle}'
             tasks: check:wikilinks
@@ -992,12 +991,23 @@ jobs:
       || (needs.plan.outputs.pack == 'false' && needs.pack.result == 'skipped')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy: *content-checks
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - *extensions
+          - *wiki-unchanged
+          - *wiki-renamed
+          # Infobox hashes the real image around the warm --expect CLI.
+          - name: Infobox
+            tasks: check:infobox
+            archives: '{www,data,pack,bundle}'
+          - *wikilinks
     env:
       SITE_ARCHIVES: ${{ matrix.archives }}
       ORIGINAL_ARCHIVES: ${{ matrix.archives }}
       EARLY_ARCHIVES: ${{ matrix.early }}
-      EARLY: ${{ needs.pack.outputs.prepare == 'true' }}
+      EARLY: ${{ matrix.fixture != '' && needs.pack.outputs.prepare == 'true' }}
       PACK_ATTEMPT: ${{ needs.pack.outputs.attempt }}
       FIXTURE: ${{ matrix.fixture }}
       TASKS: ${{ matrix.tasks || matrix.part-of }}

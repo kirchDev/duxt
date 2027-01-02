@@ -552,8 +552,29 @@ it('starts only the all-editions warm packs on the verified public source paths'
   expect(publicPaths('few', 'true', 'true')).toBe('');
 
   const context = pull({ base: 'main' });
-  const fixtures = jobs['content-site'].strategy.matrix.include;
-  expect(jobs.prepare.strategy.matrix.include).toEqual(fixtures);
+  const site = jobs['content-site'];
+  const fixtures = jobs.prepare.strategy.matrix.include;
+  expect(fixtures).toEqual(
+    site.strategy.matrix.include.filter((row: Context) => row.fixture)
+  );
+  expect(fixtures.map((row: Context) => row.fixture)).toEqual([
+    'extensions',
+    'wiki-unchanged',
+    'wiki-renamed',
+    'wikilinks'
+  ]);
+  const early = (matrix: Context) =>
+    render(site.env.EARLY, {
+      matrix,
+      needs: { pack: { outputs: { prepare: 'true' } } }
+    });
+  // Only a local --expect invocation between the Infobox image hashes
+  // can catch the CLI writing to the image instead of its --publish path.
+  const infobox = site.strategy.matrix.include.find(
+    (row: Context) => row.tasks === 'check:infobox'
+  );
+  expect(early(infobox)).toBe('false');
+  expect(siteArchives(site, infobox)).toBe('{www,data,pack,bundle}');
   const planFor = (task: string) => {
     const selected = Object.fromEntries(
       [
@@ -568,7 +589,9 @@ it('starts only the all-editions warm packs on the verified public source paths'
     });
   };
   expect(planFor('check:images')).toBe('false');
+  expect(planFor('check:infobox')).toBe('true');
   for (const matrix of fixtures) {
+    expect(early(matrix)).toBe('true');
     expect(planFor(matrix.tasks ?? matrix['part-of'])).toBe('true');
     const prep = render(jobs.prepare.env.SITE_ARCHIVES, { matrix });
     expect(prep).toBe(

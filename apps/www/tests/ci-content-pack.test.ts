@@ -112,7 +112,6 @@ it('requires the original editions, input parse keys and the exact unchanged bun
   expect(fitsImage(site, temp, 'wikilinks')).toBe(false);
   expect(fitsImage(site, temp, 'wiki-unchanged')).toBe(false);
   expect(fitsImage(site, temp, 'wiki-renamed')).toBe(true);
-  expect(fitsImage(site, temp, 'infobox')).toBe(true);
   await writeContentBundle(
     {
       ...manifest,
@@ -121,7 +120,7 @@ it('requires the original editions, input parse keys and the exact unchanged bun
     },
     original
   );
-  expect(fitsImage(site, temp, 'infobox')).toBe(false);
+  expect(fitsImage(site, temp, 'wiki-renamed')).toBe(false);
   expect(() =>
     stageBuiltContent(site, active, {
       CI_PACK_BUNDLE: original,
