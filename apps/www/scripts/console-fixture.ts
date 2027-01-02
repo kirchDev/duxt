@@ -32,9 +32,9 @@ export async function checkConsoleFences(browser: Browser, origin: string) {
     const muted = await standalone
       .locator('.duxt-code-header')
       .evaluate((header) => getComputedStyle(header).color);
-    const mutedLines = (block: Locator) =>
+    const mutedLines = (block: Locator, language = 'console') =>
       block
-        .locator('pre.language-console .line')
+        .locator(`pre.language-${language} .line`)
         .evaluateAll(
           (lines, colour) =>
             lines.map(
@@ -52,6 +52,11 @@ export async function checkConsoleFences(browser: Browser, origin: string) {
       false,
       true
     ]);
+
+    // MDC lowercases the language for Shiki. Only literal console opts in.
+    await group.getByRole('tab', { name: 'Transcript' }).click();
+    assert.equal(await copy(group), '$ pwd\n/home/reader\n');
+    assert.deepEqual(await mutedLines(group, 'Console'), [false, false]);
 
     const preview = page
       .getByRole('tablist', { name: 'Example and source' })

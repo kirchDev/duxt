@@ -24,6 +24,11 @@ $ pwd
 /home/reader
 ```
 
+```Console [Transcript]
+$ pwd
+/home/reader
+```
+
 ::
 
 ::preview

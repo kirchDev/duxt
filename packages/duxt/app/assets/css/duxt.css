@@ -738,9 +738,9 @@ pre.shiki,
   }
 }
 
-/* The output tokens have their own Shiki colours in each mode. */
-pre.shiki .line.duxt-console-output,
-pre.shiki .line.duxt-console-output span {
+/* Shiki folds language names to lowercase. The fence keeps its spelling. */
+pre.shiki.language-console .line.duxt-console-output,
+pre.shiki.language-console .line.duxt-console-output span {
   color: var(--color-muted-foreground);
 }
 
