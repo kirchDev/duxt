@@ -38,8 +38,11 @@ const commands = computed(() =>
   )
 );
 
+// Nuxt shares this result across prerendered pages. A block offering fewer
+// managers must not decide which commands get colours in the next block.
+// Encode the tuple because the backing store normalises paths and strips queries.
 const { data: highlighted } = await useAsyncData(
-  `package-managers-${props.command}`,
+  `package-managers-${encodeURIComponent(JSON.stringify([props.command, managers.value]))}`,
   async () => {
     const entries = await Promise.all(
       Object.entries(commands.value).map(
