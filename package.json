@@ -22,7 +22,8 @@
   },
   "dependencies": {
     "@kirchdev/duxt": "0.33.1",
-    "nuxt": "^4.7.1"
+    "nuxt": "^4.7.1",
+    "@resvg/resvg-wasm": "2.6.2"
   },
   "config": {
     "smokeRoute": "/getting-started"
@@ -30,5 +31,8 @@
   "engines": {
     "node": ">=24.15.0"
   },
-  "packageManager": "pnpm@12.27.0"
+  "packageManager": "pnpm@12.27.0",
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
 }
