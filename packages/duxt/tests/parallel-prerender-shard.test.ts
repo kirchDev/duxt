@@ -13,6 +13,8 @@ import { fileURLToPath } from 'node:url';
 import type { Nuxt } from '@nuxt/schema';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { setupSplitPrerender } from '../build/prerender/build';
+import type { PageInputPolicy } from '../build/prerender/inputs';
+import { pageInputPolicy } from '../build/prerender/page-cache';
 import { hashBytes, type PrerenderPlan } from '../build/prerender/plan';
 import { duxtManifest } from '../build/sections/sections-resolve';
 import duxtParallelPrerender from '../modules/parallel-prerender';
@@ -20,6 +22,7 @@ import { importNitropack } from '../modules/redirects';
 
 // The site has no Content database and no client bundle.
 vi.mock('../build/content/content-cache', () => ({
+  separateParseCache: () => undefined,
   shareContentCache: () => {},
   readContentCache: () => [],
   snapshotParseCache: () => {}
@@ -27,6 +30,8 @@ vi.mock('../build/content/content-cache', () => ({
 vi.mock('../build/prerender/inputs', async (original) => ({
   ...(await original<object>()),
   captureClient: async () => 'client',
+  resolvedContent: () => ({}),
+  splitBuildId: () => 'a'.repeat(64),
   restoreClient: () => {}
 }));
 vi.mock('../build/prerender/source-snapshot', () => ({
@@ -52,7 +57,8 @@ const SITE: Record<string, string> = {
   'routes/_og/s/[card].ts': `export default eventHandler((event) => {
   const id = /o_(.*)\\.png/.exec(getRouterParam(event, 'card')!)![1];
   const card = (globalThis as any).cards?.[id];
-  if (!card) throw createError({ statusCode: 404 });
+  if (!card || process.env.OMIT_CARD === id) throw createError({ statusCode: 404 });
+  setHeader(event, 'content-type', 'image/png');
   return Buffer.from(card);
 });`,
   // Nitro reads the routes a page registers, and not those of a request the
@@ -75,7 +81,9 @@ export default defineNitroPlugin((nitro) => {
 };
 
 let root: string;
+let policy: PageInputPolicy | undefined;
 beforeEach(() => {
+  policy = undefined;
   root = mkdtempSync(join(tmpdir(), 'duxt-shard-threads-'));
   for (const [file, content] of Object.entries(SITE)) {
     mkdirSync(dirname(join(root, 'site', file)), { recursive: true });
@@ -131,11 +139,19 @@ async function run(
           )
         }
       },
-      runtimeConfig: {},
+      runtimeConfig: { app: {} },
+      plugins: [],
+      icon: { provider: 'server' },
       nitro: {},
       i18n
     },
     apps: {},
+    [pageInputPolicy]: policy,
+    hooks: {
+      beforeEach: (handler: (event: { name: string }) => void) =>
+        handler({ name: 'modules:done' }),
+      hookOnce: (_name: string, handler: () => void) => handler()
+    },
     hook: (...hook: (typeof hooks)[number]) => hooks.push(hook)
   } as unknown as Nuxt;
   const call = async (event: string, argument?: unknown) => {
@@ -157,6 +173,7 @@ async function run(
     stopped
   );
   duxtParallelPrerender({}, nuxt);
+  if (policy) await call('modules:before');
   await call('nitro:build:before');
 
   const { createNitro, prepare, prerender } = (await importNitropack({
@@ -315,6 +332,21 @@ it('refuses a shard when what a renderer registered is lost', async () => {
   }
   const one = cases['every list'];
   expect(await run('one', 'render', '1', 1, one)).toMatch(/0\.json/);
+});
+
+it('refuses a missing static image registered by a page on the website', async () => {
+  policy = () => ({ content: '', byPath: new Map(), groupTranslations: true });
+  mkdirSync(join(root, 'plan'));
+  expect(await run('inventory', 'inventory')).toBe('done');
+  expect(await run('intact', 'render', '2')).toBe('done');
+  expect(
+    shard('intact').part.routes.find(({ route }) => route === '/page/3')
+  ).toMatchObject({ assets: ['/_og/s/o_3.png'] });
+  vi.stubEnv('OMIT_CARD', '3');
+  expect(await run('incomplete', 'render', '2')).toContain(
+    'missing the static Open Graph image /_og/s/o_3.png for /page/3'
+  );
+  expect(existsSync(join(root, 'incomplete/part.json'))).toBe(false);
 });
 
 it('leaves no part behind when a thread died', async () => {

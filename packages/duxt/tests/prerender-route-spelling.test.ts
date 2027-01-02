@@ -306,6 +306,9 @@ it.each([false, true])(
     expect(markdown).toBeGreaterThan(0);
     expect(routes.indexOf(translated)).toBeGreaterThan(markdown);
     expect(requested.includes('/de-DE')).toBe(groupTranslations);
+    expect(requested).toContain('/guide');
+    expect(requested.includes('/de-DE/guide')).toBe(groupTranslations);
+    expect(requested.includes('/de-DE/guide.md')).toBe(groupTranslations);
   }
 );
 
