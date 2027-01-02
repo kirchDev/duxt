@@ -16,6 +16,44 @@ afterEach(() =>
     .splice(0)
     .forEach((root) => rmSync(root, { recursive: true, force: true }))
 );
+it('finds a second canonical and a bad origin beyond the first read', () => {
+  const root = site(
+    '<link rel="canonical" href="https://duxt.app">' +
+      `<title>${'文'.repeat(12_000)}</title>` +
+      "<LINK HREF='https://wrong.example/page' REL = 'canonical'>"
+  );
+  expect(checkStaticSeo(root, 'https://duxt.app')).toEqual({
+    pages: 1,
+    urls: 2,
+    failures: [
+      'index.html: expected one canonical, found 2',
+      'index.html: unexpected SEO origin: https://wrong.example/page'
+    ]
+  });
+});
+it('recognises a late refresh and ignores unrelated preloads', () => {
+  const root = site(
+    '<link rel="preload" href="https://elsewhere.example/canonical">' +
+      `<title>${'a'.repeat(32_768)}</title>` +
+      "<META content='0;url=/new' HTTP-EQUIV = 'refresh'>"
+  );
+  expect(checkStaticSeo(root, 'https://duxt.app')).toEqual({
+    pages: 0,
+    urls: 0,
+    failures: []
+  });
+});
+it('never completes a truncated head with bytes from another page', () => {
+  const html = '<head><link rel="canonical" href="https://duxt.app"></head>';
+  const root = site('');
+  writeFileSync(join(root, 'index.html'), html);
+  writeFileSync(join(root, 'other.html'), html.slice(0, -7));
+  expect(checkStaticSeo(root, 'https://duxt.app')).toEqual({
+    pages: 2,
+    urls: 1,
+    failures: ['other.html: expected one canonical, found 0']
+  });
+});
 it('requires effective no-store rules for both root and nested split payloads', () => {
   const root = site('<link rel="canonical" href="https://duxt.app">');
   const check = () =>

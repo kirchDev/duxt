@@ -1,4 +1,10 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import {
+  closeSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  readSync
+} from 'node:fs';
 import { join, relative } from 'node:path';
 
 /** Read the deployed artefacts themselves; runtime URL overrides hide bad builds. */
@@ -19,6 +25,21 @@ export function checkStaticSeo(
     } catch {
       failures.push(`${relative(root, file)}: unexpected SEO origin: ${value}`);
     }
+  }
+  // Usually the head fits in the first read. Keep checking arbitrary
+  // documents, including a partial read or a long head, with the same rule.
+  const buffer = Buffer.alloc(24 * 1024);
+  function readHead(file: string) {
+    const pattern = /<head\b[^>]*>([\s\S]*?)<\/head>/i;
+    const fd = openSync(file, 'r');
+    try {
+      const bytes = readSync(fd, buffer);
+      const head = pattern.exec(buffer.toString('utf8', 0, bytes));
+      if (head) return head[1]!;
+    } finally {
+      closeSync(fd);
+    }
+    return pattern.exec(readFileSync(file, 'utf8'))?.[1] ?? '';
   }
   function walk(directory: string) {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -44,13 +65,14 @@ export function checkStaticSeo(
       // rendered by this site's documentation routes.
       if (relative(root, file).replaceAll('\\', '/').startsWith('devtools/'))
         continue;
-      const head =
-        readFileSync(file, 'utf8').match(
-          /<head\b[^>]*>([\s\S]*?)<\/head>/i
-        )?.[1] ?? '';
-      const tags = [...head.matchAll(/<(?:link|meta)\b[^>]*>/gi)].map((tag) =>
-        attributes(tag[0])
-      );
+      const head = readHead(file);
+      // Every tag we inspect below contains one of these literal values.
+      // Skip unrelated preloads, icons and metadata before parsing attributes.
+      const tags: Record<string, string>[] = [];
+      for (const tag of head.matchAll(/<(?:link|meta)\b[^>]*>/gi)) {
+        if (/canonical|alternate|refresh|og:url/.test(tag[0]))
+          tags.push(attributes(tag[0]));
+      }
       if (tags.some((tag) => tag['http-equiv'] === 'refresh')) continue;
       pages++;
       const canonicals = tags.filter((tag) => tag.rel === 'canonical');
