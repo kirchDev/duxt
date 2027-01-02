@@ -78,7 +78,7 @@ export function wwwPageInputs(
     dump,
     content,
     byPath,
-    groupTranslations: true,
+    groupTranslations: process.env.W3_GROUP === 'true',
     ignoreWorkspaceFile: pageFile,
     remoteIdentity(collection, cwd) {
       if (!editable.has(collection)) return;

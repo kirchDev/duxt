@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Nuxt } from '@nuxt/schema';
 
 /**
@@ -115,9 +118,35 @@ export default function workerRouteRules(_options: unknown, nuxt: Nuxt) {
       ...template,
       async getContents(context) {
         const source = await original.call(template, context);
-        const packed = compactRouteRules(source);
-        if (source.length > 200_000 && packed === source)
-          console.warn('[www] Keeping the original Nuxt route-rules table.');
+        const flag = process.env.DUXT_W3_LITERAL_ROUTES;
+        if (flag !== 'true' && flag !== 'false')
+          throw new Error('Missing route encoding decision');
+        const packed = flag === 'true' ? source : compactRouteRules(source);
+        if (
+          source.length < 1_000_000 ||
+          (flag === 'false' && packed === source)
+        )
+          throw new Error('Missing complete website route table');
+        if (process.env.W3_ROUTE_SOURCE === '1') {
+          if (!process.env.RUNNER_TEMP)
+            throw new Error('Missing runner directory');
+          writeFileSync(
+            join(process.env.RUNNER_TEMP, 'w3-route-source.mjs'),
+            source,
+            { mode: 0o600 }
+          );
+        }
+        const sum = (s: string) => createHash('sha256').update(s).digest('hex');
+        console.log(
+          'W3_RULES ' +
+            JSON.stringify({
+              literal: flag === 'true',
+              before: source.length,
+              after: packed.length,
+              source: sum(source),
+              result: sum(packed)
+            })
+        );
         return packed;
       }
     };

@@ -77,6 +77,7 @@ defaults:
 env:
   NITRO_PRESET: cloudflare-module
   DUXT_MERMAID_REQUIRE_BROWSER: '1'
+  DUXT_W3_LITERAL_ROUTES: ${{ github.event.inputs.literal }}
   SITE: ${{ inputs.site }}
   DUXT_WWW: ${{ github.repository == 'kirchDev/duxt' && inputs.site == 'apps/www' }}
   # All editions of www exceed 8 GiB. The other 30% of the runner is for native
@@ -232,7 +233,7 @@ jobs:
       - name: Cache downloaded sources
         id: downloads
         if: steps.public.outputs.cacheable == 'true' && steps.sources.outputs.cacheable == 'true' && steps.sources.outputs.verified == 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.sources.outputs.paths }}
           key: ${{ steps.sources.outputs.key }}
@@ -318,6 +319,8 @@ jobs:
         id: plan
         working-directory: ${{ inputs.site }}
         env:
+          W3_ROUTE_SOURCE: '1'
+          W3_GROUP: ${{ github.event.inputs.grouped }}
           PARTS: ${{ inputs.parts }}
           MINUTES_PER_SHARD: ${{ inputs.minutes-per-shard }}
           PAGES_PER_SHARD: ${{ inputs.pages-per-shard }}
@@ -330,11 +333,107 @@ jobs:
           PAGE_CACHE_GENERATION: ${{ steps.reuse.outputs.key }}
         run: |
           args=(--plan "$RUNNER_TEMP/plan" --parts "$PARTS")
+          printf 'W3_SIZE max=%s min=%s pages=%s\n' "$MAX_PARTS" "$MINUTES_PER_SHARD" "$PAGES_PER_SHARD"
           if [ -n "$MINUTES_PER_SHARD" ]; then args+=(--minutes-per-shard "$MINUTES_PER_SHARD"); fi
           if [ -n "$PAGES_PER_SHARD" ]; then args+=(--pages-per-shard "$PAGES_PER_SHARD"); fi
           if [ -n "$MAX_PARTS" ]; then args+=(--max-parts "$MAX_PARTS"); fi
           start=$(date +%s%3N)
-          pnpm exec duxt prerender inventory "${args[@]}"
+          /usr/bin/time -v pnpm exec duxt prerender inventory "${args[@]}"
+          node --input-type=module - "$RUNNER_TEMP/plan/plan.json" <<'W3_PROOF'
+          // Measurement only. Independently reconstruct owners and check actual shard receipts.
+          import { readFileSync } from 'node:fs'
+          import { createHash } from 'node:crypto'
+          import assert from 'node:assert/strict'
+          const [path, partPath] = process.argv.slice(2)
+          const plan = JSON.parse(readFileSync(path, 'utf8'))
+          const {buildId, clientAssets, inputsId, routes, parts} = plan
+          const digest = data => createHash('sha256').update(JSON.stringify(data)).digest('hex')
+          const cmp = (a,b) => a<b ? -1 : a>b ? 1 : 0
+          for (const value of [buildId, clientAssets, inputsId]) assert.match(value, /^[0-9a-f]{64}$/)
+          assert.equal(routes.length,new Set(routes.map(r=>r.path)).size)
+          assert(routes.length > parts)
+          assert(routes.every(r=>!r.reuse && !r.sample && r.group && r.input && r.owner>=1 && r.owner<=parts))
+          if (!partPath) {
+            const flag = process.env.W3_GROUP
+            assert(['true','false'].includes(flag))
+            const grouped = flag==='true'
+            const keys = r => {
+              const at = r.group.indexOf('/')
+              assert(at>0)
+              const lang = r.group.slice(0,at)
+              if(lang!=='default')assert(r.path==='/'+lang || r.path.startsWith('/'+lang+'/'))
+              const path = lang==='default'?r.path:r.path.slice(1+lang.length)||'/'
+              const edition = r.group.slice(at+1)
+              return [edition,path.replace(/\.md$/,'')||'/',r.path].join('\0')
+            }
+            const byPage = routes.map(r=>[keys(r),r]).sort((a,b)=>cmp(a[0],b[0])).map(([k,r])=>r)
+            const weighted = routes.some(r=>r.cost!==undefined)
+            const weight = r => weighted?r.cost:1
+            const total = routes.reduce((s,r)=>s+weight(r),0)
+            assert(Number.isSafeInteger(total) && total>=routes.length)
+            function check(list) {
+              let count=0,sum=0
+              for(const row of list){
+                const midpoint=sum+(weighted?weight(row)/2:0)
+                const owner=1+Math.floor(midpoint*parts/total)
+                sum+=weight(row)
+                if(owner!==row.owner)count++
+              }
+              return count
+            }
+            assert.notEqual(buildId,inputsId)
+            const kinds={build:0,inputs:0,page:0}
+            const typed = routes.map(r=>{
+              assert.match(r.input, /^[0-9a-f]{64}$/)
+              if(r.input===buildId){kinds.build++;return [r.path,r.group,'buildId']}
+              if(r.input===inputsId){kinds.inputs++;return [r.path,r.group,'inputsId']}
+              kinds.page++
+              return [r.path,r.group,'page',r.input]
+            })
+            const matches = check(grouped?byPage:routes)
+            const changed = check(grouped?routes:byPage)
+            assert.equal(matches,0)
+            assert(changed>0)
+            console.log('W3_PLAN '+JSON.stringify({
+              buildId, clientAssets, inputsId, parts, grouped, changed, total, weighted,
+              count:routes.length, kinds, typedRoutes:digest(typed),
+              routes:digest(routes.map(r=>[r.path,r.group,r.input])),
+              costs:digest(routes.map(r=>r.cost)),
+              owners:digest(routes.map(r=>r.owner))
+            }))
+          } else {
+            const {part,routes:files,clientAssets:key}=JSON.parse(readFileSync(partPath,'utf8'))
+            assert.equal(Number(process.env.PART),part)
+            assert.equal(key,clientAssets)
+            const byPath=new Map(files.map(r=>[r.route,r]))
+            const pictures=new Set()
+            assert.equal(files.length,byPath.size)
+            const wanted=routes.filter(r=>r.owner===part)
+            assert(wanted.every(r=>byPath.has(r.path)))
+            let imageRefs=0,html=0
+            for(const entry of files){
+              assert(entry.origin!=='cache' && /^[a-f0-9]{64}$/.test(entry.hash))
+              if(entry.contentType.startsWith('text/html')){
+                html++
+                const payload=byPath.get((entry.route==='/'?'':entry.route)+'/_payload.json')
+                assert(payload && payload.contentType.startsWith('application/json'))
+                assert(Array.isArray(entry.assets))
+                for(const path of entry.assets){
+                  const asset=byPath.get(path)
+                  assert(asset && asset.fileName===path.slice(1))
+                  if(path.startsWith('/_og/s/')){
+                    assert(asset.contentType.startsWith('image/'))
+                    pictures.add(path)
+                    imageRefs++
+                  }
+                }
+              }
+            }
+            assert.equal(files.filter(f=>f.route.startsWith('/_og/s/')).length,pictures.size)
+            console.log('W3_PART '+JSON.stringify({part,planned:wanted.length,html,images:pictures.size,imageRefs,files:files.length}))
+          }
+
+          W3_PROOF
           {
             echo "start=$start"
             echo "attempt=$GITHUB_RUN_ATTEMPT"
@@ -357,7 +456,10 @@ jobs:
           if [ -f "$DUXT_PRERENDER_RENDER_HISTORY" ]; then
             cp "$DUXT_PRERENDER_RENDER_HISTORY" "$RUNNER_TEMP/plan/render-history.json"
           fi
-          tar -I 'zstd -T0 -1' -cf "$RUNNER_TEMP/inventory.tar.zst" -C "$RUNNER_TEMP" plan
+          test -s "$RUNNER_TEMP/w3-route-source.mjs"
+          test ! -L "$RUNNER_TEMP/w3-route-source.mjs"
+          test "$(stat -c %s "$RUNNER_TEMP/w3-route-source.mjs")" -lt 20000000
+          tar -I 'zstd -T0 -1' -cf "$RUNNER_TEMP/inventory.tar.zst" -C "$RUNNER_TEMP" plan w3-route-source.mjs
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -497,9 +599,104 @@ jobs:
           if [ "${RENDER_WORKERS:-1}" != 1 ]; then
             export DUXT_PRERENDER_WORKERS="$RENDER_WORKERS"
           fi
-          pnpm exec duxt prerender render --plan "$RUNNER_TEMP/plan" \
+          /usr/bin/time -v pnpm exec duxt prerender render --plan "$RUNNER_TEMP/plan" \
             --shard "$PART/$parts" --output "$RUNNER_TEMP/part" | tee "$RUNNER_TEMP/render.log"
           echo "finished=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
+          node --input-type=module - "$RUNNER_TEMP/plan/plan.json" "$RUNNER_TEMP/part/part.json" <<'W3_PROOF'
+          // Measurement only. Independently reconstruct owners and check actual shard receipts.
+          import { readFileSync } from 'node:fs'
+          import { createHash } from 'node:crypto'
+          import assert from 'node:assert/strict'
+          const [path, partPath] = process.argv.slice(2)
+          const plan = JSON.parse(readFileSync(path, 'utf8'))
+          const {buildId, clientAssets, inputsId, routes, parts} = plan
+          const digest = data => createHash('sha256').update(JSON.stringify(data)).digest('hex')
+          const cmp = (a,b) => a<b ? -1 : a>b ? 1 : 0
+          for (const value of [buildId, clientAssets, inputsId]) assert.match(value, /^[0-9a-f]{64}$/)
+          assert.equal(routes.length,new Set(routes.map(r=>r.path)).size)
+          assert(routes.length > parts)
+          assert(routes.every(r=>!r.reuse && !r.sample && r.group && r.input && r.owner>=1 && r.owner<=parts))
+          if (!partPath) {
+            const flag = process.env.W3_GROUP
+            assert(['true','false'].includes(flag))
+            const grouped = flag==='true'
+            const keys = r => {
+              const at = r.group.indexOf('/')
+              assert(at>0)
+              const lang = r.group.slice(0,at)
+              if(lang!=='default')assert(r.path==='/'+lang || r.path.startsWith('/'+lang+'/'))
+              const path = lang==='default'?r.path:r.path.slice(1+lang.length)||'/'
+              const edition = r.group.slice(at+1)
+              return [edition,path.replace(/\.md$/,'')||'/',r.path].join('\0')
+            }
+            const byPage = routes.map(r=>[keys(r),r]).sort((a,b)=>cmp(a[0],b[0])).map(([k,r])=>r)
+            const weighted = routes.some(r=>r.cost!==undefined)
+            const weight = r => weighted?r.cost:1
+            const total = routes.reduce((s,r)=>s+weight(r),0)
+            assert(Number.isSafeInteger(total) && total>=routes.length)
+            function check(list) {
+              let count=0,sum=0
+              for(const row of list){
+                const midpoint=sum+(weighted?weight(row)/2:0)
+                const owner=1+Math.floor(midpoint*parts/total)
+                sum+=weight(row)
+                if(owner!==row.owner)count++
+              }
+              return count
+            }
+            assert.notEqual(buildId,inputsId)
+            const kinds={build:0,inputs:0,page:0}
+            const typed = routes.map(r=>{
+              assert.match(r.input, /^[0-9a-f]{64}$/)
+              if(r.input===buildId){kinds.build++;return [r.path,r.group,'buildId']}
+              if(r.input===inputsId){kinds.inputs++;return [r.path,r.group,'inputsId']}
+              kinds.page++
+              return [r.path,r.group,'page',r.input]
+            })
+            const matches = check(grouped?byPage:routes)
+            const changed = check(grouped?routes:byPage)
+            assert.equal(matches,0)
+            assert(changed>0)
+            console.log('W3_PLAN '+JSON.stringify({
+              buildId, clientAssets, inputsId, parts, grouped, changed, total, weighted,
+              count:routes.length, kinds, typedRoutes:digest(typed),
+              routes:digest(routes.map(r=>[r.path,r.group,r.input])),
+              costs:digest(routes.map(r=>r.cost)),
+              owners:digest(routes.map(r=>r.owner))
+            }))
+          } else {
+            const {part,routes:files,clientAssets:key}=JSON.parse(readFileSync(partPath,'utf8'))
+            assert.equal(Number(process.env.PART),part)
+            assert.equal(key,clientAssets)
+            const byPath=new Map(files.map(r=>[r.route,r]))
+            const pictures=new Set()
+            assert.equal(files.length,byPath.size)
+            const wanted=routes.filter(r=>r.owner===part)
+            assert(wanted.every(r=>byPath.has(r.path)))
+            let imageRefs=0,html=0
+            for(const entry of files){
+              assert(entry.origin!=='cache' && /^[a-f0-9]{64}$/.test(entry.hash))
+              if(entry.contentType.startsWith('text/html')){
+                html++
+                const payload=byPath.get((entry.route==='/'?'':entry.route)+'/_payload.json')
+                assert(payload && payload.contentType.startsWith('application/json'))
+                assert(Array.isArray(entry.assets))
+                for(const path of entry.assets){
+                  const asset=byPath.get(path)
+                  assert(asset && asset.fileName===path.slice(1))
+                  if(path.startsWith('/_og/s/')){
+                    assert(asset.contentType.startsWith('image/'))
+                    pictures.add(path)
+                    imageRefs++
+                  }
+                }
+              }
+            }
+            assert.equal(files.filter(f=>f.route.startsWith('/_og/s/')).length,pictures.size)
+            console.log('W3_PART '+JSON.stringify({part,planned:wanted.length,html,images:pictures.size,imageRefs,files:files.length}))
+          }
+
+          W3_PROOF
 
       - name: Check for a cache sample difference
         if: failure() && steps.render.outcome == 'failure'
@@ -528,8 +725,9 @@ jobs:
           fi
 
       - name: Collect witnessed OG cache entries
+        env:
+          STARTED: ${{ steps.render.outputs.started }}
         if: env.DUXT_WWW == 'true'
-        continue-on-error: true
         run: |
           touch "$RUNNER_TEMP/www-og-usage.jsonl"
           if [ -f "$RUNNER_TEMP/duxt-pages/.duxt-og-witness.jsonl" ]; then
@@ -542,6 +740,15 @@ jobs:
             node apps/www/scripts/deploy-og-cache.ts apps/www "$RUNNER_TEMP/www-og-usage.jsonl" \
               "$RUNNER_TEMP/part/public" "$RUNNER_TEMP/part/og-cache"
             mv "$RUNNER_TEMP/part/og-cache/witness.jsonl" "$RUNNER_TEMP/part/og-witness.jsonl"
+            stamp=$(sha256sum "$RUNNER_TEMP/part/og-cache/.duxt-fingerprint" | cut -d' ' -f1)
+            totals=$(jq -er -s --argjson start "$STARTED" '
+              length as $n |
+              select($n > 0 and (map(.path) | unique | length) == $n and (map(.key) | unique | length) == $n) |
+              [$n, (map(select(.createdAt < $start)) | length)] | @tsv
+            ' "$RUNNER_TEMP/part/og-witness.jsonl")
+            echo "W3_OG_PART $stamp $totals"
+          else
+            echo "W3_OG_PART none 0 0"
           fi
 
       - name: Pack shard and timing
@@ -569,13 +776,8 @@ jobs:
 
   build:
     name: Assemble and package site
-    needs: [inventory, render, overlap]
-    # An external site, a rerun or a deferred preparation uses the original
-    # dependency. Never repeat a failed or partially assembled build.
-    if: >-
-      ${{ !cancelled() && needs.inventory.result == 'success' && needs.render.result == 'success'
-          && (needs.overlap.result == 'skipped' || (needs.overlap.result == 'success'
-              && needs.overlap.outputs.deferred == 'true')) }}
+    needs: [inventory, render]
+    if: needs.inventory.result == 'success' && needs.render.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     outputs: &assembly-outputs
@@ -676,7 +878,8 @@ jobs:
             args+=(--wait-for-shards 5400)
           fi
           echo "started=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
-          "${launch[@]}" pnpm exec duxt prerender assemble --plan "$RUNNER_TEMP/plan" \
+          echo "W3_ASSEMBLY_BEGIN $(date +%s%3N)"
+          /usr/bin/time -v "${launch[@]}" pnpm exec duxt prerender assemble --plan "$RUNNER_TEMP/plan" \
             --shards "$RUNNER_TEMP/shards" --output .output "${args[@]}"
           if [ "${PREPARE_DURING_RENDER:-}" = true ] && [ -f "$RUNNER_TEMP/duxt-defer-assembly" ]; then
             test ! -e "$RUNNER_TEMP/shards"
@@ -740,7 +943,6 @@ jobs:
 
       - name: Collect the shard OG caches for assembly
         if: env.DUXT_WWW == 'true' && steps.assemble.outputs.deferred != 'true'
-        continue-on-error: true
         run: |
           mkdir -p "$SITE/.cache/og-image"
           touch "$RUNNER_TEMP/www-og-usage.jsonl"
@@ -779,9 +981,28 @@ jobs:
             "$@" || return
             echo "$key-ms=$(($(since_boot) - started))" >> "$GITHUB_OUTPUT"
           }
+          # Each control reads the verified, unchanged output from this job.
+          test -d "$SITE/.output/public"
+          stage="$RUNNER_TEMP/seo-compare"
+          mkdir -p "$stage/scripts"
+          cp "$SITE/scripts/check-static-seo.ts" "$stage/scripts/"
+          ln -s "$GITHUB_WORKSPACE/$SITE/.output" "$stage/.output"
+          case "$GITHUB_JOB" in
+            build|overlap)
+              git show 0427d0d05ffb31d52ac78badc4866de1f6f66363:apps/www/scripts/static-seo.ts > "$stage/scripts/static-seo.ts"
+              expected=928d9444ad55d7cec8bb87fc767c844a61f1a79713d4ff49f2a9e994efb8a724
+              ;;
+            checkhead|transport)
+              cp "$SITE/scripts/static-seo.ts" "$stage/scripts/"
+              expected=211734e10b6ee8933ab97aeb3698392e587597ec51a87167a93a33821a81ad85
+              ;;
+            *) exit 5 ;;
+          esac
+          printf '%s  %s\n' "$expected" "$stage/scripts/static-seo.ts" | sha256sum --strict -c
+          echo "W3_CHECK $GITHUB_JOB $expected"
           check routes pnpm --filter www run check:routes &
           routes=$!
-          check seo pnpm --filter www run check:seo:static --split &
+          check seo /usr/bin/time -f 'W3_SEO rss_kib=%M read_blocks=%I cpu=%U,%S seconds=%e' pnpm --filter www exec node "$stage/scripts/check-static-seo.ts" --split &
           seo=$!
           check links pnpm --filter www run check:links &
           links=$!
@@ -793,11 +1014,15 @@ jobs:
 
       - name: Save pruned OG images
         if: ${{ !cancelled() && env.DUXT_WWW == 'true' && needs.inventory.outputs.public-sources == 'true' && steps.assemble.outcome == 'success' && steps.assemble.outputs.deferred != 'true' }}
-        continue-on-error: true
-        uses: ./.github/actions/save-deploy-og-cache
-        with:
-          path: ${{ steps.og.outputs.path }}
-          key: ${{ steps.og.outputs.key }}
+        run: |
+          node apps/www/scripts/deploy-og-cache.ts apps/www "$RUNNER_TEMP/www-og-usage.jsonl"
+          tar --zstd -cf "$RUNNER_TEMP/og-local.tar.zst" -C "$SITE/.cache" og-image
+          test -s "$RUNNER_TEMP/og-local.tar.zst"
+          stamp=$(sha256sum "$SITE/.cache/og-image/.duxt-fingerprint" | cut -d' ' -f1)
+          held=$(wc -l < "$RUNNER_TEMP/www-og-usage.jsonl")
+          entries=$(find "$SITE/.cache/og-image" -maxdepth 1 -type f ! -name '.*' -printf '.' | wc -c)
+          test "$held" -gt 0 && test "$held" = "$entries" || exit 1
+          echo "W3_OG_FINAL $stamp $held $entries $(stat -c %s "$RUNNER_TEMP/og-local.tar.zst")"
 
       - name: Gather the consumer OG cache
         if: env.DUXT_WWW != 'true'
@@ -849,13 +1074,6 @@ jobs:
             {preset:$preset,routes:[$timings | to_entries[] | [.key,.value]]}
           ' "$previous" "$RUNNER_TEMP"/shards/*/part.json > "$RUNNER_TEMP/render-history.json"
 
-      - name: Save successful route timings
-        if: needs.inventory.outputs.public-sources == 'true' && steps.assemble.outputs.deferred != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/render-history.json
-          key: duxt-route-times-v1-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.run_id }}-${{ github.run_attempt }}
-
       - name: Wait for site validation
         wait: validate
 
@@ -873,36 +1091,27 @@ jobs:
           fi
           node apps/www/scripts/stage-page-cache.ts "$SITE/.output" "$RUNNER_TEMP/duxt-pages"
 
-      # Before the pages: an inventory that finds them finds their receipt.
-      - name: Save the receipt of the validated pages
-        if: steps.cache.outcome == 'success'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/duxt-pages/.duxt-page-cache.json
-          key: receipt-duxt-pages-v1-${{ github.run_id }}-${{ github.run_attempt }}
-
-      # Staging has finished moving the analysis out of .output. Both
-      # archives now only read the validated files, including hard links.
-      - name: Save validated rendered pages
+      - name: Pack validated rendered pages locally
         id: save-pages
         background: true
         if: steps.cache.outcome == 'success'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/duxt-pages
-          key: duxt-pages-v1-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          tar --zstd -cf "$RUNNER_TEMP/local-pages.tar.zst" -C "$RUNNER_TEMP" duxt-pages
+          du -sb "$RUNNER_TEMP/local-pages.tar.zst"
+          test -s "$RUNNER_TEMP/local-pages.tar.zst"
+          echo "W3_PAGES $(stat -c %s "$RUNNER_TEMP/local-pages.tar.zst")"
 
       - name: Pack the build
         if: steps.assemble.outputs.deferred != 'true'
         id: pack
         run: |
           started=$(date +%s%3N)
-          tar -I 'zstd -T0 -1' -cf "$RUNNER_TEMP/duxt-output.tar.zst" -C "$SITE" .output
+          /usr/bin/time -v tar -I 'zstd -T0 -1' -cf "$RUNNER_TEMP/duxt-output.tar.zst" -C "$SITE" .output
           finished=$(date +%s%3N)
           {
             echo "ms=$((finished - started))"
             echo "finished=$finished"
-            echo "artifact=duxt-output-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            echo "artifact=duxt-output-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT-$GITHUB_JOB"
             echo "sha256=$(sha256sum "$RUNNER_TEMP/duxt-output.tar.zst" | cut -d' ' -f1)"
           } >> "$GITHUB_OUTPUT"
 
@@ -948,6 +1157,7 @@ jobs:
             "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
             > "$RUNNER_TEMP/jobs.json"
           node apps/www/scripts/split-deploy-report.ts >> "$GITHUB_STEP_SUMMARY"
+          echo "W3_REPORT_OK"
 
       - name: Test the Wrangler deployment
         if: env.DUXT_WWW == 'true' && steps.assemble.outputs.deferred != 'true' && github.event.inputs.measure == 'true'
@@ -980,13 +1190,24 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: env.DUXT_WWW == 'true' && steps.assemble.outputs.deferred != 'true' && github.event.inputs.measure == 'true'
         with:
-          name: duxt-site-files-${{ github.run_id }}-${{ github.run_attempt }}
+          name: duxt-site-files-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.job }}
           path: ${{ runner.temp }}/duxt-site-files.txt
           retention-days: 1
           if-no-files-found: error
 
   overlap:
     name: Prepare and assemble www
+    needs: inventory
+    if: needs.inventory.outputs.overlap == 'true'
+    env:
+      PREPARE_DURING_RENDER: 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs: *assembly-outputs
+    steps: *assembly-steps
+
+  checkhead:
+    name: Measure validation on www
     needs: inventory
     if: needs.inventory.outputs.overlap == 'true'
     env:
