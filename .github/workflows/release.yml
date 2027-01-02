@@ -376,7 +376,7 @@ jobs:
         with:
           node-version: 26
 
-      - uses: kirchDev/bumpthis@b806109ffb50784e5f1289496152751d6006de77 # bumpthis-v0.13.0
+      - uses: kirchDev/bumpthis@3b1af2c628e6a3e866888f04c92463b825495399 # bumpthis-v0.13.0
         if: ${{ !matrix.package.available }}
         with:
           version: bumpthis-v0.13.0
@@ -511,7 +511,7 @@ jobs:
       - name: Wait for the package archive
         wait: tarball
 
-      - uses: kirchDev/bumpthis@b806109ffb50784e5f1289496152751d6006de77 # bumpthis-v0.13.0
+      - uses: kirchDev/bumpthis@3b1af2c628e6a3e866888f04c92463b825495399 # bumpthis-v0.13.0
         with:
           version: bumpthis-v0.13.0
           command: --version
