@@ -5,21 +5,18 @@
 // keeps its class and loses its colour, which reads as "highlighting is off".
 defineOptions({ inheritAttrs: false });
 
-const props = defineProps<{
-  code?: string;
-  language?: string;
-  filename?: string;
-  highlights?: number[];
-  meta?: string;
-  /**
-   * The block's own header bar. Passed through rather than left to fall into
-   * `$attrs`, which `inheritAttrs: false` binds to the <pre> — where it would
-   * become an HTML attribute nobody reads instead of a prop.
-   *
-   * `::code-group` switches it off: the tab already names the file.
-   */
-  header?: boolean;
-}>();
+const props = withDefaults(
+  defineProps<{
+    code?: string;
+    language?: string;
+    filename?: string;
+    highlights?: number[];
+    meta?: string;
+    /** CodeGroup sets this to false because it owns the header and copy button. */
+    header?: boolean;
+  }>(),
+  { header: true }
+);
 
 /**
  * Line numbers are opt-in per fence, written in its meta:
@@ -47,7 +44,7 @@ const lineNumbers = computed(() =>
     :code="code"
     :language="language"
     :filename="filename"
-    :header="header ?? true"
+    :header="header"
   >
     <pre
       v-bind="$attrs"
