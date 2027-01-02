@@ -25,7 +25,7 @@ export async function duxtPrerender(command: DuxtPrerenderCommand) {
     throw new Error(
       `The inventory calls for ${plan?.parts} shards, received ${command.parts}.`
     );
-  if (command.operation === 'assemble' && plan)
+  if (command.operation === 'assemble' && plan && !command.waitForShards)
     verifyShardSet(plan, resolve(command.shards));
 
   const output =
