@@ -9,55 +9,20 @@
 name: Deploy
 
 on:
-  push:
-    branches:
-      - main
-    # After a stable duxt release, `release.yml` merges one more pull request
-    # into main that raises the range in the starters. Neither site reads them,
-    # and the push would cancel the release's own deploy to build it again.
-    paths-ignore:
-      - 'starters/**'
-  # One component release starts the deploy after its tag exists.
-  release:
-    types:
-      - published
-  # First run, a rotated token, or a redeploy after `infrastructure` has applied
-  # the hostname — none of which is a commit.
   workflow_dispatch:
     inputs:
       measure:
         description: Build and validate the selected ref, then run Wrangler without publishing
         type: boolean
         default: false
+      expanded:
+        type: boolean
+        description: Compare the sixteen-shard cap
+        default: false
       fresh:
         description: Render every page for a measurement, even when output is cached
         type: boolean
         default: false
-
-# ON EVERY ORDINARY PUSH TO MAIN, AND ONCE PER RELEASE MERGE. `apps/www/` reads
-# `docs/` off the CHECKOUT — `origin.ref` in its `app.config.ts` names the
-# repository for the edit links and downloads nothing — so a documentation fix
-# does not wait for a release. A release merge is the exception: its push
-# arrives before the tags and stands down for the selected release event.
-# Otherwise both builds may publish in either order, and the tag-blind push can
-# overwrite the release build that resolved `latest` correctly.
-#
-# The consequence, stated rather than hidden: the version badge comes from
-# `package.json`, which bumpthis bumps, so between a promotion and its
-# release the site shows the last released number while documenting what is
-# already on main. main only moves when the promotion PR merges, so that window
-# is short — but it is real, and it is the price of this trigger.
-#
-# ── WHY THERE IS NO WORKFLOW-LEVEL `concurrency` ──────────────────────────────
-#
-# There was one — `deploy-www`, `cancel-in-progress: false` — and it serialized
-# whole RUNS. A build for the newest commit could not even start while an older
-# publication was still uploading, so a burst of pushes to main delivered the
-# newest state one full build-and-upload late, every time.
-#
-# A newer automatic build supersedes an older automatic build. A publication
-# that has started runs to completion. The two jobs enforce those policies
-# independently.
 
 permissions:
   contents: read
@@ -66,43 +31,13 @@ permissions:
 jobs:
   resolve:
     name: Resolve deployment
-    # Keep both release merge title prefixes for the push that precedes the tags.
-    if: >-
-      ${{
-        github.event_name != 'push'
-        || !startsWith(github.event.head_commit.message, 'chore(main): release')
-        && !startsWith(github.event.head_commit.message, 'chore: release')
-      }}
+    if: github.event_name == 'workflow_dispatch' && inputs.measure && inputs.fresh
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ steps.source.outputs.sha }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: github.event_name == 'release'
-        with:
-          ref: ${{ github.sha }}
-          fetch-depth: 2
-          persist-credentials: false
-
-      - name: Select the release that deploys
-        id: release
-        if: github.event_name == 'release'
-        env:
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
-        run: python3 scripts/select-deploy-release.py "$GITHUB_SHA" "$RELEASE_TAG" >> "$GITHUB_OUTPUT"
-
       - id: source
-        if: github.event_name != 'release' || steps.release.outputs.deploy == 'true'
-        env:
-          USE_SELECTED_SHA: ${{ inputs.measure || github.event_name == 'push' }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ "$USE_SELECTED_SHA" = true ]; then
-            sha=$GITHUB_SHA
-          else
-            sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
-          fi
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+        run: echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build www
@@ -117,220 +52,9 @@ jobs:
     with:
       sha: ${{ needs.resolve.outputs.sha }}
       site: apps/www
-      max-parts: '12'
+      max-parts: ${{ inputs.expanded && '16' || '12' }}
+      minutes-per-shard: ${{ inputs.expanded && '6' || '' }}
+      pages-per-shard: ${{ inputs.expanded && '1600' || '' }}
       render-workers: '2'
       posthog-key: ${{ vars.POSTHOG_PROJECT_TOKEN }}
       mermaid-browser: true
-
-  publish:
-    name: Publish www
-    # Give the demo its first chance to go live. The www publish command checks
-    # the live demo before it uploads the redirects.
-    needs: [resolve, build, publish-demo]
-    if: ${{ !cancelled() && !inputs.measure && needs.build.result == 'success' }}
-    runs-on: ubuntu-latest
-    # An upload that hangs holds the publish group for every newer build.
-    timeout-minutes: &www-publish-timeout 30
-    environment:
-      name: docs
-    # NOT DISPOSABLE. One publication at a time, and an upload that has started
-    # runs to completion — a newer successful build publishes after it, never
-    # over it. GitHub keeps a single pending job per group, so when two builds
-    # finish behind one upload it is the newer one that gets to go next.
-    #
-    # A manual build can finish after a push and publish its earlier checkout
-    # of `main` after the push's artefact.
-    concurrency:
-      group: deploy-www-publish
-      cancel-in-progress: false
-    steps:
-      - name: Record publication runner start
-        id: publish-start
-        run: echo "ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
-
-      # wrangler, `apps/www/wrangler.jsonc` and the workspace it resolves from. The
-      # site itself is not rebuilt here; it arrives as the artefact below, so
-      # this checkout is the build's exact COMMIT rather than `main` resolved a
-      # second time — `main` can move while the build runs, and wrangler would
-      # then deploy one commit's artefact with another commit's configuration.
-      - &checkout-deploy-source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ (inputs.measure || github.event_name == 'push') && github.sha || 'refs/heads/main' }}
-          fetch-depth: ${{ (inputs.measure || github.event_name == 'push') && 1 || 0 }}
-          persist-credentials: false
-
-      - name: Select the pinned build commit
-        env:
-          BUILD_SHA: ${{ needs.resolve.outputs.sha }}
-        run: &select-deploy-source |
-          if [[ ! "$BUILD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
-            echo '::error::The build must have a full Git commit SHA.'
-            exit 1
-          fi
-          if [ "$BUILD_SHA" != "$(git rev-parse HEAD)" ]; then
-            # A release or redeploy can continue with its original main commit after main advances.
-            if ! git merge-base --is-ancestor "$BUILD_SHA" refs/remotes/origin/main; then
-              echo '::error::The build commit must match the checkout or be reachable from main.'
-              exit 1
-            fi
-            git checkout --detach "$BUILD_SHA"
-          fi
-
-      - &setup-pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - &setup-node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - &install-dependencies
-        name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          path: .duxt-integration
-          persist-credentials: false
-
-      - name: Verify the live demo
-        run: node apps/www/scripts/verify-demo.ts
-
-      # The `docs` and `demo` environments each supply their own Cloudflare
-      # credentials. The token needs `Workers Scripts: Edit` to publish the artifact.
-      #
-      # No `Workers Routes: Edit`: the route is tofu's, not wrangler's — see the
-      # header of `apps/www/wrangler.jsonc`.
-      - name: Publish to Cloudflare
-        id: publish
-        uses: ./.duxt-integration/packages/duxt/actions/deploy
-        env: &cloudflare
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          # The token cannot look the account up.
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        with:
-          site: apps/www
-          sha: ${{ needs.resolve.outputs.sha }}
-          artifact: ${{ needs.build.outputs.artifact }}
-          archive-sha256: ${{ needs.build.outputs.archive-sha256 }}
-
-      # Give sequential restores time to warm while reserving the last minute
-      # of the publish job for the summary and runner cleanup.
-      - name: Warm Content collections
-        id: warmup
-        if: ${{ !cancelled() && steps.publish.outcome == 'success' }}
-        continue-on-error: true
-        env:
-          PUBLISH_STARTED_MS: ${{ steps.publish-start.outputs.ms }}
-          PUBLISH_TIMEOUT_MINUTES: *www-publish-timeout
-        run: |
-          started=$(date +%s%3N)
-          elapsed=$(((started - PUBLISH_STARTED_MS + 999) / 1000))
-          budget=$((PUBLISH_TIMEOUT_MINUTES * 60 - 60 - elapsed))
-          if (( budget <= 0 )); then
-            echo '::warning::Content warm-up skipped because the publish job is near its deadline.'
-          else
-            if (( budget > 300 )); then budget=300; fi
-            status=0
-            timeout --kill-after=5s "${budget}s" node apps/www/scripts/warm-content.ts https://duxt.app || status=$?
-            case "$status" in
-              0) ;;
-              124|137) echo "::warning::Content warm-up timed out after ${budget}s. Remaining collections will restore on demand." ;;
-              *) echo "::warning::Content warm-up failed with exit status $status." ;;
-            esac
-          fi
-          echo "ms=$(($(date +%s%3N) - started))" >> "$GITHUB_OUTPUT"
-
-      - name: Deployment summary
-        if: ${{ !cancelled() && steps.publish.outcome == 'success' }}
-        continue-on-error: true
-        env:
-          DEPLOY_SHA: ${{ needs.resolve.outputs.sha }}
-          DEPLOY_COMMITTED_AT: ${{ needs.build.outputs.committed-at }}
-          DEPLOY_PUBLISHED_AT: ${{ steps.publish.outputs.finished }}
-          DEPLOY_BUILD_STARTED_AT: ${{ needs.build.outputs.started-at }}
-          DEPLOY_RENDERING_AT: ${{ needs.build.outputs.rendering-at }}
-          DEPLOY_BUILD_MS: ${{ needs.build.outputs.build-ms }}
-          DEPLOY_ROUTES_MS: ${{ needs.build.outputs.routes-ms }}
-          DEPLOY_SEO_MS: ${{ needs.build.outputs.seo-ms }}
-          DEPLOY_PACK_MS: ${{ needs.build.outputs.pack-ms }}
-          DEPLOY_PACKED_AT: ${{ needs.build.outputs.packed-at }}
-          DEPLOY_SHIPPED_AT: ${{ needs.build.outputs.shipped-at }}
-          DEPLOY_PUBLISH_STARTED_AT: ${{ steps.publish-start.outputs.ms }}
-          DEPLOY_DOWNLOAD_STARTED_AT: ${{ steps.publish.outputs.download-started }}
-          DEPLOY_UNPACK_STARTED_AT: ${{ steps.publish.outputs.unpack-started }}
-          DEPLOY_UNPACK_MS: ${{ steps.publish.outputs.unpack-ms }}
-          DEPLOY_PUBLISH_MS: ${{ steps.publish.outputs.publish-ms }}
-          DEPLOY_WARMUP_MS: ${{ steps.warmup.outputs.ms }}
-          DEPLOY_TRIGGER: ${{ github.event_name }}
-          DEPLOY_WORKER: duxt-www
-        run: node apps/www/scripts/deploy-summary.ts
-
-  build-demo:
-    name: Build demo
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    needs: resolve
-    if: ${{ !inputs.measure && needs.resolve.outputs.sha != '' }}
-    concurrency:
-      group: deploy-demo-build-${{ github.event_name == 'workflow_dispatch' && github.run_id || 'main' }}
-      cancel-in-progress: true
-    outputs:
-      sha: ${{ steps.source.outputs.sha }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event_name == 'push' && github.sha || 'refs/heads/main' }}
-          fetch-depth: 0
-          persist-credentials: false
-
-      - name: Record the source commit
-        id: source
-        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
-      - *setup-pnpm
-      - *setup-node
-      - *install-dependencies
-
-      - name: Build demo for Workers
-        env:
-          DUXT_POSTHOG_KEY: ${{ vars.POSTHOG_PROJECT_TOKEN }}
-        run: pnpm --filter demo build:cf
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: demo-output
-          path: apps/demo/.output
-          retention-days: 1
-          include-hidden-files: true
-          if-no-files-found: error
-
-  publish-demo:
-    name: Publish demo
-    needs: build-demo
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    environment:
-      name: demo
-    concurrency:
-      group: deploy-demo-publish
-      cancel-in-progress: false
-    steps:
-      - *checkout-deploy-source
-      - name: Select the pinned demo build commit
-        env:
-          BUILD_SHA: ${{ needs.build-demo.outputs.sha }}
-        run: *select-deploy-source
-      - *setup-pnpm
-      - *setup-node
-      - *install-dependencies
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: demo-output
-          path: apps/demo/.output
-
-      - name: Publish demo to Cloudflare
-        env: *cloudflare
-        run: pnpm --filter demo publish:cf
