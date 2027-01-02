@@ -67,6 +67,7 @@ import {
 } from './page-cache';
 import { writeSourceSnapshotTags } from './source-snapshot';
 import {
+  awaitShardSet,
   hashBytes,
   partFileName,
   planShards,
@@ -523,7 +524,13 @@ export function setupSplitPrerender(
         Object.assign(nitro, {
           [Symbol.for('duxt.capturePrerenderLinks')]: true
         });
-    } else if (command.operation === 'assemble' && plan) {
+    } else if (
+      command.operation === 'assemble' &&
+      plan &&
+      !command.waitForShards
+    ) {
+      // When the shards are still in flight, prepare any Worker transforms
+      // from this runner's own compiled modules during prerenderer setup.
       exchange.inputs = Array.from({ length: plan.parts }, (_, index) =>
         join(
           resolve(command.shards),
@@ -737,6 +744,17 @@ export function setupSplitPrerender(
       // exist: its asset manifest would otherwise read every page once more.
       nitro.hooks.hook('prerender:init', (renderer) => {
         renderer.hooks.hook('compiled', async () => {
+          if (command.waitForShards) {
+            const started = performance.now();
+            await awaitShardSet(
+              plan,
+              resolve(command.shards),
+              command.waitForShards
+            );
+            console.log(
+              `Waited for and verified all ${plan.parts} shards in ${Math.round(performance.now() - started)} ms.`
+            );
+          }
           const assembledAt = performance.now();
           const extracted = new Map<string, PageAnalysis>();
           const records = assembleParts(
