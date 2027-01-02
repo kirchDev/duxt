@@ -52,6 +52,7 @@ interface Step {
 }
 
 interface Job {
+  env?: Record<string, string>;
   if?: string;
   needs?: string | string[];
   outputs?: Record<string, string>;
@@ -66,6 +67,7 @@ interface Job {
 interface Workflow {
   on: Record<string, unknown> & {
     workflow_call?: {
+      outputs: Record<string, { value: string }>;
       inputs: Record<
         string,
         { type: string; required?: boolean; default?: string | boolean }
@@ -772,12 +774,115 @@ describe('deploy publication', () => {
     expect(demo?.env?.DUXT_POSTHOG_KEY).toBe(repositoryVariable);
   });
 
+  it('enables early preparation only for the matching www caller on its first attempt', () => {
+    const inventory = split.jobs.inventory!;
+    expect(inventory.outputs?.overlap).toBe(
+      '${{ steps.plan.outputs.overlap }}'
+    );
+    const script = inventory.steps.find((step) => step.id === 'plan')!.run!;
+    const deploy = 'kirchDev/duxt/.github/workflows/deploy.yml@refs/heads/main';
+    for (const [www, attempt, caller, scripts, expected] of [
+      ['true', '1', deploy, true, true],
+      ['true', '2', deploy, true, false],
+      ['true', '1', deploy, false, false],
+      ['false', '1', deploy, true, false],
+      ['true', '1', deploy.replace('deploy.yml', 'other.yml'), true, false]
+    ] as const) {
+      const root = mkdtempSync(join(tmpdir(), 'duxt-choose-build-'));
+      try {
+        mkdirSync(join(root, 'plan'));
+        writeFileSync(
+          join(root, 'plan/plan.json'),
+          JSON.stringify({ parts: 2, routes: [] })
+        );
+        if (scripts) {
+          mkdirSync(join(root, 'scripts'));
+          for (const name of ['prepare-assembly', 'wait-for-render'])
+            writeFileSync(join(root, 'scripts', name + '.ts'), '');
+        }
+        const output = join(root, 'chosen');
+        execFileSync(
+          'bash',
+          ['-eo', 'pipefail', '-c', 'pnpm() { return 0; }\n' + script],
+          {
+            cwd: root,
+            env: {
+              PATH: process.env.PATH,
+              RUNNER_TEMP: root,
+              PARTS: '2',
+              GITHUB_REPOSITORY: 'kirchDev/duxt',
+              GITHUB_OUTPUT: output,
+              GITHUB_WORKFLOW_REF: caller,
+              GITHUB_RUN_ATTEMPT: attempt,
+              GITHUB_RUN_ID: '21',
+              DUXT_WWW: www
+            }
+          }
+        );
+        const lines = readFileSync(output, 'utf8').split('\n');
+        expect(lines).toContain('matrix=[1,2]');
+        expect(lines.includes('overlap=true')).toBe(expected);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    }
+  });
+
+  it('returns the result of the active assembly and cannot publish a deferred one', () => {
+    const values = split.on.workflow_call!.outputs;
+    for (const key of [
+      'artifact',
+      'archive-sha256',
+      'build-ms',
+      'routes-ms',
+      'seo-ms',
+      'pack-ms',
+      'packed-at',
+      'shipped-at'
+    ]) {
+      expect(assembly().outputs?.[key]).toBeTruthy();
+      expect(values[key]?.value).toBe(
+        '${{ jobs.build.outputs.' +
+          key +
+          ' || jobs.overlap.outputs.' +
+          key +
+          ' }}'
+      );
+    }
+    const steps = split.jobs.overlap!.steps;
+    expect(steps.find((step) => step.id === 'assemble')?.run).toContain(
+      'echo "deferred=true"'
+    );
+    for (const name of [
+      'Collect successful route timings',
+      'Save successful route timings',
+      'Save pruned OG images',
+      'Validate the site assets',
+      'Stage validated rendered pages',
+      'Pack the build',
+      'Upload the validated assembly',
+      'Record artifact upload completion',
+      'Test the Wrangler deployment'
+    ]) {
+      expect(steps.find((step) => step.name === name)?.if, name).toContain(
+        "steps.assemble.outputs.deferred != 'true'"
+      );
+    }
+  });
+
   it('gates the overlapping build on every render job and the assembly result', () => {
     const early = split.jobs.overlap!;
     const enabled = "needs.inventory.outputs.overlap == 'true'";
     expect(early.needs).toBe('inventory');
     expect(early.if).toBe(enabled);
-    expect(assembly().if).toBe("needs.inventory.outputs.overlap != 'true'");
+    expect(early.env?.DUXT_OVERLAP).toBe('true');
+    expect(assembly().env?.DUXT_OVERLAP).toBeUndefined();
+    expect(assembly().if?.replace(/\s+/g, ' ')).toBe(
+      "${{ !cancelled() && needs.inventory.result == 'success' && needs.render.result == 'success' && (needs.overlap.result == 'skipped' || (needs.overlap.result == 'success' && needs.overlap.outputs.deferred == 'true')) }}"
+    );
+    expect(early.outputs?.deferred).toBe(
+      '${{ steps.assemble.outputs.deferred }}'
+    );
     expect(early.steps).toEqual(assembly().steps);
     expect(early.outputs).toEqual(assembly().outputs);
     expect(early['timeout-minutes']).toBe(assembly()['timeout-minutes']);
@@ -810,15 +915,26 @@ describe('deploy publication', () => {
     expect(steps[batch]?.run).toBe(
       'node apps/www/scripts/wait-for-render.ts --first'
     );
-    for (const step of [batch, barrier, receive, handover])
-      expect(steps[step]?.if).toBe(enabled);
+    expect(steps[batch]?.if).toBe("env.DUXT_OVERLAP == 'true'");
+    expect(steps[barrier]?.if).toBe(
+      "env.DUXT_OVERLAP == 'true' && steps.batch.outputs.deferred != 'true'"
+    );
+    expect(steps[barrier]?.id).toBe('barrier');
+    expect(steps[barrier]?.env?.ASSEMBLY_RUNNER).toBe(
+      '${{ steps.start.outputs.ms }}'
+    );
+    for (const step of [receive, handover])
+      expect(steps[step]?.if).toBe("steps.barrier.outputs.ready == 'true'");
     for (const step of [first, partial])
       expect(steps[step]?.if).toBe("steps.batch.outputs.first != ''");
     expect(steps[handover]?.env?.PRELOADED).toBe(
       '${{ steps.batch.outputs.first }}'
     );
     const normal = steps.find((step) => step.id === 'archives')!;
-    expect(normal.if).toBe(assembly().if);
+    expect(normal.if).toBe("env.DUXT_OVERLAP != 'true'");
+    expect(
+      steps.find((step) => step.name === 'Unpack numbered shards')?.if
+    ).toBe(normal.if);
     const prefix = 'duxt-shard-${{ github.run_id }}-${{ github.run_attempt }}-';
     expect(normal.with?.pattern).toBe(prefix + '*');
     for (const [step, pattern] of [
@@ -914,7 +1030,7 @@ describe('deploy publication', () => {
   it('requires the complete render matrix before assembling and validating www', () => {
     expect(build().uses).toBe('./.github/workflows/duxt-build.yml');
     expect(split.jobs.render?.needs).toBe('inventory');
-    expect(assembly().needs).toEqual(['inventory', 'render']);
+    expect(assembly().needs).toEqual(['inventory', 'render', 'overlap']);
     const steps = assembly().steps;
     const assemble = steps.findIndex((step) =>
       step.run?.includes('duxt prerender assemble')
@@ -929,7 +1045,9 @@ describe('deploy publication', () => {
     const save = steps.findIndex(
       (step) => step.name === 'Save validated rendered pages'
     );
-    expect(steps[validate]?.if).toBe("env.DUXT_WWW == 'true'");
+    expect(steps[validate]?.if).toBe(
+      "env.DUXT_WWW == 'true' && steps.assemble.outputs.deferred != 'true'"
+    );
     expect(steps[validate]?.run).toContain('check:routes');
     expect(steps[validate]?.run).toContain('check:seo:static --split');
     expect(steps[validate]?.run).toContain('check:links');
@@ -1017,7 +1135,7 @@ describe('deploy publication', () => {
       step.uses?.startsWith('actions/upload-artifact@')
     );
     expect(steps[control]?.if).toBe(
-      "env.DUXT_WWW == 'true' && github.event.inputs.measure == 'true'"
+      "env.DUXT_WWW == 'true' && steps.assemble.outputs.deferred != 'true' && github.event.inputs.measure == 'true'"
     );
     expect(control).toBeGreaterThan(upload);
     expect(

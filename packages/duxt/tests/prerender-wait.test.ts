@@ -8,7 +8,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { setupSplitPrerender } from '../build/prerender/build';
 import {
   awaitShardSet,
@@ -63,6 +63,19 @@ it('stops at the deadline if no producer finishes', async () => {
   await expect(awaitShardSet(plan, fixture().shards, 0.01)).rejects.toThrow(
     'Timed out'
   );
+});
+
+it('rejects a complete directory first observed after the deadline', async () => {
+  const { incoming, shards } = fixture();
+  const clock = vi.spyOn(performance, 'now').mockReturnValue(0);
+  try {
+    const ready = awaitShardSet(plan, shards, 0.01);
+    clock.mockReturnValue(11);
+    renameSync(incoming, shards);
+    await expect(ready).rejects.toThrow('Timed out');
+  } finally {
+    clock.mockRestore();
+  }
 });
 
 it.each([true, false])(

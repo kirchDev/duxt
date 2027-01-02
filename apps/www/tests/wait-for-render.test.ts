@@ -1,9 +1,14 @@
-import { matchesGlob } from 'node:path';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, matchesGlob } from 'node:path';
 import { expect, it } from 'vitest';
+import { prepareAssembly } from '../scripts/prepare-assembly';
 import {
   completedShards,
   downloadBatches,
-  renderMatrix
+  pollSchedule,
+  renderMatrix,
+  waitForRender
 } from '../scripts/wait-for-render';
 
 const job = (part: number) => ({
@@ -76,5 +81,102 @@ it('matches each shard exactly once across single and double digit numbers', () 
     expect(matchesGlob(name, 'duxt-shard-42-1-' + rest)).toBe(
       !done.includes(part)
     );
+  }
+});
+
+it('backs off after progress stops, even for the final shard', () => {
+  const schedule = pollSchedule();
+  const first = schedule(1);
+  let queries = 1;
+  for (let ms = first; ms < 3600_000; ms += schedule(1)) queries++;
+  expect(first).toBeLessThanOrEqual(5000);
+  expect(queries).toBeLessThan(400);
+  const resumed = pollSchedule();
+  resumed(2);
+  resumed(2);
+  expect(resumed(1)).toBe(first);
+});
+
+it('hands a slow matrix back without accepting a late result', async () => {
+  let now = 0;
+  let calls = 0;
+  const result = await waitForRender({
+    parts: [1, 2],
+    run: 123,
+    attempt: 2,
+    first: false,
+    list: () => {
+      calls++;
+      if (calls === 2) {
+        now += 60_000;
+        return [job(1), job(2)];
+      }
+      return [job(1)];
+    },
+    remaining: () => 30_000 - now,
+    sleep: async (ms) => {
+      now += ms;
+    }
+  });
+  expect(calls).toBe(2);
+  expect(result).toBeUndefined();
+});
+
+it('retries temporary API errors but hands off on a sustained outage', async () => {
+  let now = 0;
+  let attempts = 0;
+  const settings = {
+    parts: [1, 2],
+    run: 123,
+    attempt: 2,
+    first: true,
+    remaining: () => 120_000 - now,
+    sleep: async (ms: number) => {
+      now += ms;
+    }
+  };
+  const batch = await waitForRender({
+    ...settings,
+    list() {
+      if (++attempts < 3) throw new Error('API unavailable');
+      return [job(1)];
+    }
+  });
+  expect(batch).toEqual({ first: '@(1)', rest: '!(1)' });
+  expect(now).toBeGreaterThanOrEqual(15_000);
+  const unavailable = await waitForRender({
+    ...settings,
+    list() {
+      throw new Error('API unavailable');
+    }
+  });
+  expect(unavailable).toBeUndefined();
+  expect(now).toBeLessThanOrEqual(120_000);
+  await expect(
+    waitForRender({
+      ...settings,
+      remaining: () => 30_000,
+      list: () => [{ ...job(1), conclusion: 'failure' }]
+    })
+  ).rejects.toThrow('failure');
+});
+
+it('stops only speculative work when the matrix takes over', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'duxt-prepare-'));
+  const deploy = (code: string) =>
+    prepareAssembly(root, process.execPath, ['-e', code]);
+  const marker = join(root, 'duxt-defer-assembly');
+  try {
+    await expect(deploy('process.exit(1)')).rejects.toThrow('stopped');
+    await expect(deploy('process.exit(0)')).rejects.toThrow('stopped');
+    writeFileSync(marker, '');
+    await deploy('setTimeout(()=>process.exit(1),5000)');
+    mkdirSync(join(root, 'shards'));
+    await expect(deploy('process.exit(0)')).rejects.toThrow('stopped');
+    rmSync(marker);
+    await deploy('process.exit(0)');
+    await expect(deploy('process.exit(1)')).rejects.toThrow('stopped');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });

@@ -212,10 +212,12 @@ export async function awaitShardSet(
   seconds: number
 ) {
   const until = performance.now() + seconds * 1000;
-  while (!lstatSync(shards, { throwIfNoEntry: false })) {
+  for (;;) {
+    const directory = lstatSync(shards, { throwIfNoEntry: false });
     const remaining = until - performance.now();
     if (remaining <= 0)
       throw new Error(`Timed out waiting for the shard directory: ${shards}`);
+    if (directory) break;
     await delay(Math.min(250, remaining));
   }
   verifyShardSet(plan, shards);

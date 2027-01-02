@@ -342,7 +342,7 @@ jobs:
             # An older source or an external caller keeps the matrix dependency.
             if [ "$DUXT_WWW" = true ] && [ "$GITHUB_RUN_ATTEMPT" = 1 ] &&
                [[ "$GITHUB_WORKFLOW_REF" = "$GITHUB_REPOSITORY/.github/workflows/deploy.yml@"* ]] &&
-               [ -f scripts/wait-for-render.ts ]; then
+               [ -f scripts/wait-for-render.ts ] && [ -f scripts/prepare-assembly.ts ]; then
               echo "overlap=true"
             fi
             echo "artifact=duxt-inventory-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
@@ -566,11 +566,17 @@ jobs:
 
   build:
     name: Assemble and package site
-    needs: [inventory, render]
-    if: needs.inventory.outputs.overlap != 'true'
+    needs: [inventory, render, overlap]
+    # An external site, a rerun or a deferred preparation uses the original
+    # dependency. Never repeat a failed or partially assembled build.
+    if: >-
+      ${{ !cancelled() && needs.inventory.result == 'success' && needs.render.result == 'success'
+          && (needs.overlap.result == 'skipped' || (needs.overlap.result == 'success'
+              && needs.overlap.outputs.deferred == 'true')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     outputs: &assembly-outputs
+      deferred: ${{ steps.assemble.outputs.deferred }}
       artifact: ${{ steps.pack.outputs.artifact }}
       build-ms: ${{ steps.assemble.outputs.ms }}
       archive-sha256: ${{ steps.pack.outputs.sha256 }}
@@ -592,7 +598,7 @@ jobs:
       - *download-inventory
       - name: Download numbered shards
         id: archives
-        if: needs.inventory.outputs.overlap != 'true'
+        if: env.DUXT_OVERLAP != 'true'
         background: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -626,7 +632,7 @@ jobs:
         wait: archives
 
       - name: Unpack numbered shards
-        if: needs.inventory.outputs.overlap != 'true'
+        if: env.DUXT_OVERLAP != 'true'
         run: &unpack-shards |
           if [ -z "${PRELOADED:-}" ]; then mkdir "$RUNNER_TEMP/incoming"; fi
           parts=$(jq -er .parts "$RUNNER_TEMP/plan/plan.json")
@@ -655,27 +661,35 @@ jobs:
         background: true
         working-directory: ${{ inputs.site }}
         env:
-          OVERLAP: ${{ needs.inventory.outputs.overlap }}
           INVENTORY_STARTED: ${{ needs.inventory.outputs.rendering-at }}
           DUXT_POSTHOG_KEY: ${{ inputs.posthog-key }}
           DUXT_PRERENDER_PAGE_CACHE: ${{ steps.pages.outputs.cache-hit == 'true' && format('{0}/duxt-pages', runner.temp) || '' }}
         run: |
           args=()
-          if [ "$OVERLAP" = true ]; then
+          launch=()
+          if [ "${DUXT_OVERLAP:-}" = true ]; then
+            launch=(node scripts/prepare-assembly.ts)
             test ! -e "$RUNNER_TEMP/shards" && test ! -L "$RUNNER_TEMP/shards" || exit 1
             args+=(--wait-for-shards 5400)
           fi
           echo "started=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
-          pnpm exec duxt prerender assemble --plan "$RUNNER_TEMP/plan" \
+          "${launch[@]}" pnpm exec duxt prerender assemble --plan "$RUNNER_TEMP/plan" \
             --shards "$RUNNER_TEMP/shards" --output .output "${args[@]}"
+          if [ "${DUXT_OVERLAP:-}" = true ] && [ -f "$RUNNER_TEMP/duxt-defer-assembly" ]; then
+            test ! -e "$RUNNER_TEMP/shards"
+            test ! -e .output
+            echo "deferred=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           finished=$(date +%s%3N)
           echo "finished=$finished" >> "$GITHUB_OUTPUT"
           echo "ms=$((finished - INVENTORY_STARTED))" >> "$GITHUB_OUTPUT"
 
       - name: Select a batch of completed render jobs
         id: batch
-        if: needs.inventory.outputs.overlap == 'true'
+        if: env.DUXT_OVERLAP == 'true'
         env: &render-jobs
+          ASSEMBLY_RUNNER: ${{ steps.start.outputs.ms }}
           GH_TOKEN: ${{ github.token }}
           PARTS: ${{ needs.inventory.outputs.matrix }}
         run: node apps/www/scripts/wait-for-render.ts --first
@@ -695,12 +709,13 @@ jobs:
         run: *unpack-shards
 
       - name: Require this attempt's successful render matrix
-        if: needs.inventory.outputs.overlap == 'true'
+        id: barrier
+        if: env.DUXT_OVERLAP == 'true' && steps.batch.outputs.deferred != 'true'
         env: *render-jobs
         run: node apps/www/scripts/wait-for-render.ts
 
       - name: Download completed www shards
-        if: needs.inventory.outputs.overlap == 'true'
+        if: steps.barrier.outputs.ready == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: duxt-shard-${{ github.run_id }}-${{ github.run_attempt }}-${{ steps.batch.outputs.rest }}
@@ -708,16 +723,20 @@ jobs:
           path: ${{ runner.temp }}/archives
 
       - name: Hand the complete shard directory to the waiting build
-        if: needs.inventory.outputs.overlap == 'true'
+        if: steps.barrier.outputs.ready == 'true'
         env:
           PRELOADED: ${{ steps.batch.outputs.first }}
         run: *unpack-shards
+
+      - name: Stop speculative preparation after a failed transfer
+        if: failure() && env.DUXT_OVERLAP == 'true'
+        run: touch "$RUNNER_TEMP/duxt-defer-assembly"
 
       - name: Wait for the assembled site
         wait: assemble
 
       - name: Collect the shard OG caches for assembly
-        if: env.DUXT_WWW == 'true'
+        if: env.DUXT_WWW == 'true' && steps.assemble.outputs.deferred != 'true'
         continue-on-error: true
         run: |
           mkdir -p "$SITE/.cache/og-image"
@@ -739,7 +758,7 @@ jobs:
       # Validation reads the assembled site while the cache writers handle
       # their own files. Join before attaching the witness or staging pages.
       - name: Validate the site assets
-        if: env.DUXT_WWW == 'true'
+        if: env.DUXT_WWW == 'true' && steps.assemble.outputs.deferred != 'true'
         id: validate
         background: true
         run: |
@@ -770,7 +789,7 @@ jobs:
           exit "$status"
 
       - name: Save pruned OG images
-        if: ${{ !cancelled() && env.DUXT_WWW == 'true' && needs.inventory.outputs.public-sources == 'true' && steps.assemble.outcome == 'success' }}
+        if: ${{ !cancelled() && env.DUXT_WWW == 'true' && needs.inventory.outputs.public-sources == 'true' && steps.assemble.outcome == 'success' && steps.assemble.outputs.deferred != 'true' }}
         continue-on-error: true
         uses: ./.github/actions/save-deploy-og-cache
         with:
@@ -797,6 +816,7 @@ jobs:
           key: ${{ steps.og.outputs.key }}
 
       - name: Collect successful route timings
+        if: steps.assemble.outputs.deferred != 'true'
         run: |
           preset=$(jq -er .preset "$RUNNER_TEMP/plan/plan.json")
           previous="$RUNNER_TEMP/plan/render-history.json"
@@ -827,7 +847,7 @@ jobs:
           ' "$previous" "$RUNNER_TEMP"/shards/*/part.json > "$RUNNER_TEMP/render-history.json"
 
       - name: Save successful route timings
-        if: needs.inventory.outputs.public-sources == 'true'
+        if: needs.inventory.outputs.public-sources == 'true' && steps.assemble.outputs.deferred != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/render-history.json
@@ -837,12 +857,12 @@ jobs:
         wait: validate
 
       - name: Attach the www OG witness
-        if: env.DUXT_WWW == 'true'
+        if: env.DUXT_WWW == 'true' && steps.assemble.outputs.deferred != 'true'
         run: cp "$RUNNER_TEMP/www-og-usage.jsonl" "$SITE/.output/.duxt-og-witness.jsonl"
 
       - name: Stage validated rendered pages
         id: cache
-        if: env.DUXT_WWW == 'true' && needs.inventory.outputs.public-sources == 'true'
+        if: env.DUXT_WWW == 'true' && steps.assemble.outputs.deferred != 'true' && needs.inventory.outputs.public-sources == 'true'
         run: |
           # The next generation takes the place of the one this build restored.
           if [ -d "$RUNNER_TEMP/duxt-pages" ]; then
@@ -870,6 +890,7 @@ jobs:
           key: duxt-pages-v1-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Pack the build
+        if: steps.assemble.outputs.deferred != 'true'
         id: pack
         run: |
           started=$(date +%s%3N)
@@ -883,6 +904,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Upload the validated assembly
+        if: steps.assemble.outputs.deferred != 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ steps.pack.outputs.artifact }}
@@ -892,6 +914,7 @@ jobs:
           if-no-files-found: error
 
       - name: Record artifact upload completion
+        if: steps.assemble.outputs.deferred != 'true'
         id: shipped
         run: echo "ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
 
@@ -924,7 +947,7 @@ jobs:
           node apps/www/scripts/split-deploy-report.ts >> "$GITHUB_STEP_SUMMARY"
 
       - name: Test the Wrangler deployment
-        if: env.DUXT_WWW == 'true' && github.event.inputs.measure == 'true'
+        if: env.DUXT_WWW == 'true' && steps.assemble.outputs.deferred != 'true' && github.event.inputs.measure == 'true'
         env:
           INVENTORY_STARTED: ${{ needs.inventory.outputs.started-at }}
           BUILD_SHA: ${{ needs.inventory.outputs.sha }}
@@ -942,17 +965,17 @@ jobs:
       # A finding of a page this build reused, withheld from the baseline, has
       # to fail the link check.
       - name: Withhold a baseline finding from the link check
-        if: env.DUXT_WWW == 'true' && github.event.inputs.measure == 'true'
+        if: env.DUXT_WWW == 'true' && steps.assemble.outputs.deferred != 'true' && github.event.inputs.measure == 'true'
         run: pnpm --filter www run check:links --withhold-reused "$RUNNER_TEMP/shards"
 
       - name: Record file hashes for measurement
-        if: env.DUXT_WWW == 'true' && github.event.inputs.measure == 'true'
+        if: env.DUXT_WWW == 'true' && steps.assemble.outputs.deferred != 'true' && github.event.inputs.measure == 'true'
         working-directory: apps/www/.output
         run: |
           find public server -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/duxt-site-files.txt"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: env.DUXT_WWW == 'true' && github.event.inputs.measure == 'true'
+        if: env.DUXT_WWW == 'true' && steps.assemble.outputs.deferred != 'true' && github.event.inputs.measure == 'true'
         with:
           name: duxt-site-files-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/duxt-site-files.txt
@@ -963,6 +986,8 @@ jobs:
     name: Prepare and assemble www
     needs: inventory
     if: needs.inventory.outputs.overlap == 'true'
+    env:
+      DUXT_OVERLAP: 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     outputs: *assembly-outputs
