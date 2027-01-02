@@ -8,7 +8,7 @@ import {
   symlinkSync,
   writeFileSync
 } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { tmpdir, uptime } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -36,7 +36,7 @@ const { on, env, defaults, jobs } = parse(
   env: Variables;
   defaults?: { run?: { shell?: string } };
   jobs: Record<
-    'inventory' | 'render' | 'build',
+    'inventory' | 'render' | 'build' | 'overlap',
     { env?: Variables; steps: Step[] }
   >;
 };
@@ -94,7 +94,22 @@ function start(job: keyof typeof jobs, inputs: Variables = {}, end = 'exit 1') {
   mkdirSync(join(root, 'plan'), { recursive: true });
   writeFileSync(join(root, 'plan/plan.json'), '{"parts":1}');
   rmSync(join(root, 'seen'), { force: true });
-  return run(step, given({ ...env, ...jobs[job].env, ...step.env }, inputs));
+  if (job === 'overlap') {
+    mkdirSync(join(root, 'scripts'), { recursive: true });
+    symlinkSync(
+      fileURLToPath(
+        new URL(
+          '../../../apps/www/scripts/prepare-assembly.ts',
+          import.meta.url
+        )
+      ),
+      join(root, 'scripts/prepare-assembly.ts')
+    );
+  }
+  return run(step, {
+    ...given({ ...env, ...jobs[job].env, ...step.env }, inputs),
+    GITHUB_JOB: job
+  });
 }
 
 /** The environment in which a job of the workflow starts `duxt prerender`. */
@@ -134,7 +149,22 @@ const inputsOfBuild = (variables: Variables) =>
  * every job with those of the inventory and refuses what differs.
  */
 describe('the build workflow and the layer of a site', () => {
-  it.each(['render', 'build'] as const)(
+  it.runIf(process.platform === 'linux')(
+    'records the shared assembly budget independently of the wall clock',
+    () => {
+      const started = uptime();
+      const step = jobs.overlap.steps.find(({ id }) => id === 'start')!;
+      const result = run(step, {});
+      expect(result.status, result.stderr).toBe(0);
+      const output = readFileSync(join(root, 'output'), 'utf8');
+      expect(output).toMatch(/^ms=\d{13}$/m);
+      const sinceBoot = Number(/^uptime=([\d.]+)$/m.exec(output)?.[1]);
+      expect(sinceBoot).toBeGreaterThanOrEqual(started - 0.02);
+      expect(sinceBoot).toBeLessThanOrEqual(uptime() + 0.02);
+    }
+  );
+
+  it.each(['render', 'build', 'overlap'] as const)(
     'agree that the %s job belongs to the inventory',
     (job) => {
       const inventory = inputsOfBuild(commandIn('inventory'));
@@ -157,7 +187,7 @@ describe('the build workflow and the layer of a site', () => {
     ['three for three', { 'render-workers': '3' }, '3']
   ])('leave the threads of a shard to the caller: %s', (_case, inputs, set) => {
     expect(commandIn('render', inputs).DUXT_PRERENDER_WORKERS).toBe(set);
-    for (const job of ['inventory', 'build'] as const)
+    for (const job of ['inventory', 'build', 'overlap'] as const)
       expect(commandIn(job, inputs)).not.toHaveProperty(
         'DUXT_PRERENDER_WORKERS'
       );
