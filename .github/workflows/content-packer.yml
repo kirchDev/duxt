@@ -1,82 +1,35 @@
-# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
-
-# NOT A STUB. There is no body in kirchDev/workflows for this repository's
-# two-target Docker fixture: build the app and packer from one checkout, extract
-# the compatibility artefact, then publish changed Markdown as a different UID.
-# If another repository needs this contract, move the shared body there.
-#
-# OUTSIDE `pnpm check`: this verifies Docker image layout, dependency links and
-# cross-user bind-mount publication. It needs Docker and two additional image
-# builds; the ordinary Node build and tests cannot prove those properties.
-# The shared fixture explicitly uses history: false: the Docker context excludes
-# checkout metadata and neither target needs Git. History-enabled packers must
-# instead retain Git and full history in the packer, never in the runtime app.
-# The workflows carrying jobs are inventoried in AGENTS.md; each header
-# states why it is an exception to calling a central body.
-name: Content packer
-
+name: W3 order A
+run-name: W3 order A ${{ inputs.batch }} ${{ inputs.position }}
 on:
-  pull_request:
-    branches: [main, dev]
-    paths:
-      - packages/duxt/**
-      - examples/content-bundles/**
-      - .dockerignore
-      - pnpm-lock.yaml
-      - .github/workflows/content-packer.yml
-  push:
-    branches: [main, dev]
-    paths:
-      - packages/duxt/**
-      - examples/content-bundles/**
-      - .dockerignore
-      - pnpm-lock.yaml
-      - .github/workflows/content-packer.yml
   workflow_dispatch:
+    inputs:
+      batch:
+        description: Independent trial number
+        type: string
+        required: true
+      position:
+        description: Placeholder event within this triple
+        type: choice
+        options: [first, release, last]
+        required: true
 
-permissions:
-  contents: read
-
+permissions: {}
 concurrency:
-  group: content-packer-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  images:
+  checkpoint:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/lab/10wh-wave3-order' &&
+      github.repository == 'kirchDev/duxt' && github.actor_id == '16943133' && github.run_attempt == 1
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 2
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Build both targets from this checkout
+      - name: Reach the shared gate
+        env:
+          POSITION: ${{ inputs.position }}
         run: |
-          # Both targets share BuildKit's source stage. Export the large
-          # packer image while Nuxt is building the app on the same host.
-          # Both images stay on the runner. Avoid compressing the dependencies
-          # while the app compiler is running on the same cores.
-          docker build -f examples/content-bundles/Dockerfile --target packer \
-            --output type=image,compression=uncompressed,push=false -t duxt-bundle-packer . &
-          packer=$!
-          docker build -f examples/content-bundles/Dockerfile --target app \
-            --output type=image,compression=uncompressed,push=false -t duxt-bundle-app . &
-          app=$!
-          status=0
-          wait "$packer" || status=1
-          wait "$app" || status=1
-          exit "$status"
-      - name: Read the app artefact without starting a server and pack changed content
-        run: |
-          mkdir -p expected publish
-          container=$(docker create duxt-bundle-app)
-          docker cp "$container:/app/duxt-content-compat.json" expected/compat.json
-          docker rm "$container"
-          echo 'Updated after the app image was built.' >> examples/content-bundles/site/docs/index.md
-          docker run --rm \
-            -v "$PWD/expected:/expected:ro" \
-            -v "$PWD/publish:/publish" \
-            -v "$PWD/examples/content-bundles/site/docs:/app/examples/content-bundles/site/docs:ro" \
-            duxt-bundle-packer --expect /expected/compat.json --publish /publish
-          bundle=$(cat publish/current)
-          test -f "publish/$bundle/bundle.json"
-          (cd "publish/$bundle" && sha256sum --check SHA256SUMS)
+          echo "start $POSITION $GITHUB_RUN_ID $(date -u +%FT%T.%3NZ)"
+          if [[ "$POSITION" == first ]]; then sleep 27; fi
+          echo "end $POSITION $GITHUB_RUN_ID $(date -u +%FT%T.%3NZ)"

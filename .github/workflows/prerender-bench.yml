@@ -1,256 +1,35 @@
-# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
-
-# NOT A STUB. AGENTS.md inventories the workflows carrying their own jobs.
-# Workflows normally call a body in kirchDev/workflows; there is no body for
-# "build one repository's site eighteen times and compare the prerender phase", and there is unlikely ever to be a second caller for one.
-#
-# WHAT IT IS FOR. `prerender.concurrency: 8` in `apps/www/nuxt.config.ts` is the
-# answer to a build that produced 335 `createImage timeout` lines — 335 pages
-# that shipped with no OG image, silently, because a missing OG image fails
-# nothing. Eight brought that to 140 and the number was never revisited. Issue
-# #44 settled how it would be: 4, 8 and 12, three cold and three warm builds
-# each, on the runner class production builds actually use, and a rule that
-# replaces 8 only on a warm median at least 10% better with no timeouts, no
-# missing images and no new prerender errors. Retaining 8 is a valid outcome and
-# was named as one in advance.
-#
-# MANUAL, AND THAT IS A DECISION RATHER THAN AN OVERSIGHT. One build of this
-# site prerenders over 5,000 routes and takes minutes; eighteen of them on one
-# runner is around three hours. On any automatic trigger that is not a
-# measurement, it is a bill.
-#
-# ONE RUNNER, NOT A MATRIX. The first run (34791359819) gave every setting a
-# matrix leg of its own, and 8 came out 25% slower than both 4 and 12 — which
-# no contention model predicts and a slower machine explains. Equal core counts
-# do not make equal machines, so every setting is built on the same runner,
-# interleaved, and the order rotates each repetition so no setting always
-# inherits the coldest Vite and Nitro caches.
-#
-# IT CANNOT BE RUN UNTIL THIS FILE IS ON `main`, and that is GitHub's rule
-# rather than this repository's: a `workflow_dispatch` workflow is only
-# triggerable once it exists on the DEFAULT branch, whatever ref the run is
-# then pointed at. Dispatching it from `dev` answers
-# `HTTP 404: workflow prerender-bench.yml not found on the default branch`.
-# So the first benchmark happens after the promotion PR merges — and the `ref`
-# it is dispatched with is still free, so a later experiment can measure a
-# branch without that branch's copy of this file mattering.
-#
-# BUILD-ONLY. Nothing here publishes: the artefact is measured and thrown away.
-name: Prerender benchmark
-
+name: W3 order B
+run-name: W3 order B ${{ inputs.batch }} ${{ inputs.position }}
 on:
   workflow_dispatch:
     inputs:
-      concurrency:
-        description: Prerender concurrencies to compare, comma-separated
+      batch:
+        description: Independent trial number
         type: string
-        default: 4,8,12
-      repetitions:
-        description: Cold/warm build pairs per setting
-        type: string
-        default: '3'
-      baseline:
-        description: The setting in force, which a candidate has to beat
-        type: string
-        default: '8'
-      threshold:
-        description: How much better a warm median must be to move the default
-        type: string
-        default: '0.1'
+        required: true
+      position:
+        description: Placeholder event within this triple
+        type: choice
+        options: [first, release, last]
+        required: true
 
-permissions:
-  contents: read
-
+permissions: {}
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+  queue: max
 jobs:
-  measure:
-    name: Prerender every setting
+  checkpoint:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/lab/10wh-wave3-order' &&
+      github.repository == 'kirchDev/duxt' && github.actor_id == '16943133' && github.run_attempt == 1
     runs-on: ubuntu-latest
-    # Six full builds per setting, all on this one runner, plus the install and
-    # the content parse in front of them. Under the six-hour ceiling a hosted
-    # runner allows, with room for a slow day.
-    timeout-minutes: 300
+    timeout-minutes: 2
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # The layer reads git for "last updated" and the edit links, and a
-          # shallow clone gives every page the same commit date — which would
-          # change the pages, and so the OG images, against a production build.
-          fetch-depth: 0
-
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      # READ-ONLY, unlike the deploy's. Downloading the remote sources is not
-      # what is being measured, and a benchmark that also SAVED this cache would
-      # write it from a branch build and hand the deploy whatever a benchmark
-      # happened to resolve. A miss costs one download and changes no prerender
-      # number: Nitro's own timing starts after the content is parsed.
-      - name: Resolve the remote-source cache key
-        id: sources
-        run: node ./packages/duxt/bin/duxt-cache-key.mjs --root apps/www --github >> "$GITHUB_OUTPUT"
-
-      - name: Restore the downloaded sources
-        if: steps.sources.outputs.cacheable == 'true'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.sources.outputs.paths }}
-          key: ${{ steps.sources.outputs.key }}
-
-      # THE MEASUREMENT. Per repetition, every setting gets a cold/warm pair, in
-      # that order, because a warm build is defined by #44 as one restoring the
-      # cache the immediately preceding equivalent build produced — so the
-      # pairing is local to this job and no Actions cache is involved at all.
-      #
-      # `.output` is removed before every build so the OG image count is a fact
-      # about THIS build. `.cache/og-image` is removed before a cold one and
-      # left alone before a warm one; that single line is the whole cold/warm
-      # distinction.
-      #
-      # THE ORDER ROTATES. The first build on a runner pays for an empty Vite
-      # and Nitro cache that every build after it inherits. With a fixed order
-      # the same setting would pay it every time; rotated, each setting leads
-      # one repetition, and three repetitions plus a MEDIAN keep that outlier
-      # out of the middle. Reporting it is honest; removing it would be tuning
-      # the measurement to the answer.
-      #
-      # ONE SETTING'S FAILED BUILD IS EVIDENCE, NOT A REASON TO STOP — the loop
-      # records `ok=false` and carries on, and the verdict refuses a candidate
-      # whose builds did not all succeed.
-      - name: Build every setting, interleaved
+      - name: Reach the shared gate
         env:
-          SETTINGS: ${{ inputs.concurrency }}
-          REPETITIONS: ${{ inputs.repetitions }}
+          POSITION: ${{ inputs.position }}
         run: |
-          # `pipefail` for the reason deploy.yml states: the build is teed into
-          # a log, and without it the pipeline's status is `tee`'s — every build
-          # would be recorded as a success and the failures would vanish into
-          # the one field the verdict refuses candidates on.
-          set -o pipefail
-
-          # The comma-separated input, validated. A list that silently lost a
-          # value would run part of the benchmark and report it as all of it.
-          read -r -a settings <<< "$(node -e '
-            const values = process.env.SETTINGS.split(",")
-              .map((value) => Number(value.trim()))
-              .filter((value) => Number.isInteger(value) && value > 0);
-            if (values.length === 0) throw new Error("No concurrency to compare.");
-            process.stdout.write(values.join(" "));
-          ')"
-          count=${#settings[@]}
-
-          for run in $(seq 1 "$REPETITIONS"); do
-            for offset in $(seq 0 $((count - 1))); do
-              setting=${settings[$(((run - 1 + offset) % count))]}
-
-              for state in cold warm; do
-                rm -rf apps/www/.output
-                if [ "$state" = cold ]; then rm -rf apps/www/.cache/og-image; fi
-
-                started=$(date +%s%3N)
-                # `/usr/bin/time` for #44's "resource use where available": `%M`
-                # is the peak resident set across the whole process tree, which
-                # says whether a faster setting bought its time with memory. Its
-                # own output goes to a file so the build's stays on the pipe.
-                if /usr/bin/time -f '%M' -o rss.txt \
-                  env DUXT_PRERENDER_CONCURRENCY="$setting" pnpm build:www 2>&1 \
-                  | tee build.log; then ok=true; else ok=false; fi
-                elapsed=$(($(date +%s%3N) - started))
-
-                node ./packages/duxt/bin/duxt-og-cache.mjs --root apps/www --report --github \
-                  --since "$started" --log build.log > og.txt
-
-                node apps/www/scripts/prerender-bench.ts --measure \
-                  --concurrency "$setting" --state "$state" --run "$run" \
-                  --log build.log --og og.txt --build-ms "$elapsed" --ok "$ok" \
-                  --max-rss-kb "$(tail -n 1 rss.txt)" --cores "$(nproc)" \
-                  >> runs.jsonl
-
-                echo "recorded concurrency $setting, $state run $run (ok=$ok)"
-              done
-            done
-          done
-
-      # ALWAYS, AND THAT IS THE WHOLE REASON IT IS GUARDED RATHER THAN PLAIN.
-      # Hours of builds live in this one file; a step that failed after four of
-      # them still has four measurements worth keeping, and without `always()`
-      # they go in the bin with the runner.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && hashFiles('runs.jsonl') != ''
-        with:
-          name: prerender-bench-measured
-          path: runs.jsonl
-          retention-days: 7
-          if-no-files-found: error
-
-  verdict:
-    name: Verdict
-    needs: measure
-    # EVEN WHEN THE MEASUREMENT FAILED PART-WAY. The builds it did record are a
-    # finding, and the rule refuses a candidate whose builds did not all
-    # succeed — so the table is still worth printing. A measurement that never
-    # started is the one case with nothing to say.
-    if: always() && needs.measure.result != 'skipped'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      # No install: the benchmark's arithmetic imports nothing but node
-      # builtins, and Node 24 strips the types itself.
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: prerender-bench-*
-          merge-multiple: true
-          path: runs
-
-      - name: Decide
-        id: verdict
-        env:
-          BASELINE: ${{ inputs.baseline }}
-          THRESHOLD: ${{ inputs.threshold }}
-          REPETITIONS: ${{ inputs.repetitions }}
-        run: |
-          # `find`, not a glob: a matrix leg that died before uploading leaves
-          # the pattern unmatched, and `cat runs/*.jsonl` would then fail the
-          # step rather than report the legs that did finish. An empty file is a
-          # legitimate input — the rule's answer to nothing measured is to keep
-          # the baseline, which is exactly what should be printed.
-          : > all.jsonl
-          find runs -name '*.jsonl' -exec cat {} + >> all.jsonl
-
-          decide() {
-            node apps/www/scripts/prerender-bench.ts --verdict --results all.jsonl \
-              --baseline "$BASELINE" --threshold "$THRESHOLD" \
-              --repetitions "$REPETITIONS" "$@"
-          }
-          decide >> "$GITHUB_STEP_SUMMARY"
-          decide --github >> "$GITHUB_OUTPUT"
-
-      # THE RAW RUNS, KEPT. The table is a conclusion; this is what it was drawn
-      # from, and a conclusion nobody can recompute is an opinion.
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: prerender-bench-runs
-          path: all.jsonl
-          retention-days: 90
-
-      # A benchmark that found a better setting has found a CODE CHANGE, and
-      # changing `apps/www/nuxt.config.ts` from a workflow would land an unreviewed
-      # commit off the back of a measurement. So it says so and stops.
-      - name: Say what the measurement asks for
-        if: steps.verdict.outputs.adopt == 'true'
-        env:
-          CHOSEN: ${{ steps.verdict.outputs.chosen }}
-        run: |
-          echo "::notice::Measured: prerender.concurrency should become" \
-            "$CHOSEN. Change apps/www/nuxt.config.ts in a pull request."
+          echo "start $POSITION $GITHUB_RUN_ID $(date -u +%FT%T.%3NZ)"
+          if [[ "$POSITION" == first ]]; then sleep 27; fi
+          echo "end $POSITION $GITHUB_RUN_ID $(date -u +%FT%T.%3NZ)"
