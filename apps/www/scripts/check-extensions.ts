@@ -17,6 +17,7 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { startBuiltServer } from './built-server.ts';
 import { checkTerminals } from './terminal-fixture.ts';
+import { checkConsoleFences } from './console-fixture.ts';
 import { checkInstallChoice } from './install-choice-check.ts';
 import { checkTabIcons } from './tab-icons-check.ts';
 import { stageContentPack } from './staged-content-pack.ts';
@@ -82,6 +83,7 @@ try {
   // assertions read the original image, before activating the new bundle.
   const independent = Promise.all([
     checkTerminals(browser, origin),
+    checkConsoleFences(browser, origin),
     checkTabIcons(browser, origin),
     checkInstallChoice(browser, origin)
   ]);
