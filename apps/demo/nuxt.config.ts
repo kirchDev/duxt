@@ -77,11 +77,24 @@ export default defineNuxtConfig({
       link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }]
     }
   },
-  // The theme preview imports both fonts itself.
-  modules: [(_, nuxt) => publishFontLicenses(nuxt, ['inter', 'geist'])],
+  // The theme preview imports its text and code fonts directly.
+  modules: [
+    (_, nuxt) =>
+      publishFontLicenses(nuxt, [
+        'inter',
+        'geist',
+        'geist-mono',
+        'jetbrains-mono'
+      ])
+  ],
   compatibilityDate: '2026-09-02',
   i18n: { baseUrl: origin },
-  runtimeConfig: { public: { i18n: { baseUrl: origin } } },
+  runtimeConfig: {
+    public: {
+      i18n: { baseUrl: origin },
+      createEditorOrigin: 'https://duxt.app'
+    }
+  },
   ...(cloudflare
     ? {
         content: { database: { type: 'd1', bindingName: 'DB' } },

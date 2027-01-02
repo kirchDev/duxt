@@ -1,13 +1,20 @@
 <script setup lang="ts">
 import '@fontsource-variable/geist/wght.css';
+import '@fontsource-variable/geist-mono/wght.css';
 import '@fontsource-variable/inter/wght.css';
+import '@fontsource-variable/jetbrains-mono/wght.css';
 import type { ThemeCode, ThemeFont } from '@duxt/lib/theme-presets';
 import {
   themeAccents,
+  themeActiveItems,
   themeBases,
+  themeCodeFonts,
   themeCodes,
+  themeDefaults,
+  themeDensities,
   themeFonts,
   themeRadii,
+  themeReadingWidths,
   themeTokens
 } from '@duxt/lib/theme-presets';
 
@@ -25,7 +32,11 @@ const defaults = {
   radius: 'md' as keyof typeof themeRadii,
   body: 'system' as ThemeFont,
   heading: 'system' as ThemeFont,
-  code: 'github' as ThemeCode
+  code: themeDefaults.code as ThemeCode,
+  codeFont: themeDefaults.codeFont as keyof typeof themeCodeFonts,
+  readingWidth: themeDefaults.readingWidth as keyof typeof themeReadingWidths,
+  density: themeDefaults.density as keyof typeof themeDensities,
+  activeItem: themeDefaults.activeItem as keyof typeof themeActiveItems
 };
 const selection = reactive({ ...defaults });
 const changed = computed(() =>
@@ -45,7 +56,19 @@ const axes = [
   { axis: 'radius', label: 'Radius', names: Object.keys(themeRadii) },
   { axis: 'body', label: 'Text font', names: Object.keys(themeFonts) },
   { axis: 'heading', label: 'Heading font', names: Object.keys(themeFonts) },
-  { axis: 'code', label: 'Code theme', names: Object.keys(themeCodes) }
+  { axis: 'codeFont', label: 'Code font', names: Object.keys(themeCodeFonts) },
+  { axis: 'code', label: 'Code theme', names: Object.keys(themeCodes) },
+  {
+    axis: 'readingWidth',
+    label: 'Reading width',
+    names: Object.keys(themeReadingWidths)
+  },
+  { axis: 'density', label: 'Spacing', names: Object.keys(themeDensities) },
+  {
+    axis: 'activeItem',
+    label: 'Active menu item',
+    names: Object.keys(themeActiveItems)
+  }
 ] as const;
 
 const mode = useColorMode();
@@ -162,9 +185,16 @@ watch(
     <section
       aria-label="Theme preview"
       data-demo-theme-preview
-      class="grid gap-4 rounded-xl border bg-background p-4 font-sans text-foreground sm:p-6"
+      class="mx-auto grid w-full min-w-0 max-w-[var(--duxt-reading-width,var(--container-3xl))] gap-[calc(1rem*var(--duxt-density,1))] rounded-xl border bg-background p-4 font-sans text-foreground sm:p-6"
       :style="style"
     >
+      <DuxtNavigation
+        label="Example navigation"
+        :items="[
+          { title: 'Images', path: '/docs/images' },
+          { title: 'Theme presets', path: '/docs/theme' }
+        ]"
+      />
       <div class="grid gap-2">
         <h2 class="text-2xl font-semibold">Harbour log</h2>
         <p class="text-sm text-muted-foreground">
@@ -181,7 +211,9 @@ watch(
         <UiBadge variant="secondary">Draft</UiBadge>
       </div>
 
-      <div class="rounded-xl border bg-card p-4 text-card-foreground">
+      <div
+        class="rounded-xl border bg-card p-[calc(1rem*var(--duxt-density,1))] text-card-foreground"
+      >
         <h3 class="font-semibold">North berth</h3>
         <p class="mt-1 text-sm text-muted-foreground">
           Twelve crates arrive at dawn.
@@ -194,7 +226,10 @@ watch(
       <div dir="ltr" class="min-w-0 overflow-hidden rounded-lg border bg-card">
         <!-- eslint-disable-next-line vue/no-v-html -- Shiki's own output, from
              the sample above. -->
-        <div class="duxt-code-body" v-html="highlighted" />
+        <div
+          class="duxt-code-body [&_code]:font-mono [&_pre]:font-mono"
+          v-html="highlighted"
+        />
       </div>
 
       <DuxtJsonEditor

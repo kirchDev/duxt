@@ -176,6 +176,8 @@ export const DEPLOYMENT_ROUTES: readonly DeploymentRoute[] = [
       'de-DE/showcase/index.html',
       'create/index.html',
       'de-DE/create/index.html',
+      'create-preview/index.html',
+      'de-DE/create-preview/index.html',
       'getting-started/installation/index.html',
       'getting-started/installation/_payload.json',
       // The full build serves these two releases under their line names.

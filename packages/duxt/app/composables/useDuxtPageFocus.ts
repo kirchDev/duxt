@@ -16,6 +16,9 @@ async function scrolled() {
  */
 function focusInPlace(element?: HTMLElement | null) {
   if (!element) return false;
+  // The reader can leave an embedded page while its route is rendering.
+  // Never take focus back from a control or dialog in the surrounding page.
+  if (window.parent !== window && !document.hasFocus()) return false;
   if (element.contains(document.activeElement)) return true;
   element.focus({ preventScroll: true });
   if (document.activeElement === element) return true;

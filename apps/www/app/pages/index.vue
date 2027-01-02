@@ -61,11 +61,19 @@ const requestUrl = useRequestURL({
 const prerenderOrigin = import.meta.prerender
   ? useRuntimeConfig().public.i18n.baseUrl
   : undefined;
-const origin =
+// A prerendered landing page can be previewed at a different origin.
+// Hydrate the URL printed in the HTML, then send requests to this server.
+const origin = useState('landing-echo-origin', () =>
   typeof prerenderOrigin === 'string' && prerenderOrigin
     ? prerenderOrigin
-    : requestUrl.origin;
-const servers = [{ url: new URL('/api/landing', origin).href }];
+    : requestUrl.origin
+);
+onMounted(() => {
+  origin.value = requestUrl.origin;
+});
+const servers = computed(() => [
+  { url: new URL('/api/landing', origin.value).href }
+]);
 
 function isGallery({ demo }: DuxtResolved<DuxtShowcase>) {
   return (

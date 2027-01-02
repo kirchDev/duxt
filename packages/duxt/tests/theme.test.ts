@@ -21,12 +21,16 @@ import {
   type DuxtTheme,
   type ThemeBase,
   themeAccents,
+  themeActiveItems,
   themeBases,
+  themeCodeFonts,
   themeCodes,
   themeDefaults,
+  themeDensities,
   themeFontPair,
   themeFonts,
   themeRadii,
+  themeReadingWidths,
   themeTokens
 } from '../app/lib/theme-presets';
 import { readDuxtBuildConfig } from '../build/config/duxt-app-config';
@@ -76,6 +80,22 @@ describe('the catalogue', () => {
     ]);
     expect(Object.keys(themeRadii)).toEqual(['none', 'sm', 'md', 'lg']);
     expect(Object.keys(themeFonts)).toEqual(['system', 'inter', 'geist']);
+    expect(Object.keys(themeCodeFonts)).toEqual([
+      'system',
+      'geist-mono',
+      'jetbrains-mono'
+    ]);
+    expect(Object.keys(themeReadingWidths)).toEqual([
+      'narrow',
+      'normal',
+      'wide'
+    ]);
+    expect(Object.keys(themeDensities)).toEqual([
+      'compact',
+      'normal',
+      'relaxed'
+    ]);
+    expect(Object.keys(themeActiveItems)).toEqual(['bar', 'background']);
     expect(Object.keys(themeCodes)).toEqual([
       'github',
       'github-default',
@@ -320,6 +340,25 @@ describe('resolveTheme', () => {
     ],
     [{ radius: '1rem' }, 'duxt.theme.radius', "'1rem'", 'none, sm, md, lg'],
     [{ radius: 0 }, 'duxt.theme.radius', '0'],
+    [
+      { codeFont: 'inter' },
+      'duxt.theme.codeFont',
+      "'inter'",
+      'geist-mono, jetbrains-mono'
+    ],
+    [
+      { readingWidth: 'full' },
+      'duxt.theme.readingWidth',
+      "'full'",
+      'narrow, normal, wide'
+    ],
+    [{ density: -1 }, 'duxt.theme.density', '-1', 'compact, normal, relaxed'],
+    [
+      { activeItem: 'none' },
+      'duxt.theme.activeItem',
+      "'none'",
+      'bar, background'
+    ],
     [{ font: 'roboto' }, 'duxt.theme.font', "'roboto'", 'system, inter, geist'],
     [{ font: { body: 'x' } }, 'duxt.theme.font.body', "'x'", 'system, inter'],
     [{ font: { title: 'inter' } }, 'duxt.theme.font.title', "'inter'"],
@@ -390,6 +429,10 @@ describe('themeCss', () => {
     accent: 'violet',
     radius: 'none',
     font: { body: 'inter', heading: 'geist' },
+    codeFont: 'jetbrains-mono',
+    readingWidth: 'narrow',
+    density: 'compact',
+    activeItem: 'background',
     code: 'github-default'
   };
 
@@ -488,6 +531,33 @@ describe('setupTheme', () => {
     }
   });
 
+  it.each(['geist-mono', 'jetbrains-mono'] as const)(
+    'loads only %s for code and keeps the selected syntax',
+    async (codeFont) => {
+      const dir = mkdtempSync(join(tmpdir(), 'duxt-mono-'));
+      temporary.push(dir);
+      const site = await run({ codeFont, code: 'github-high-contrast' });
+      const files = site.css.slice(1, -1);
+      expect(files).toHaveLength(2);
+      for (const file of files) {
+        expect(file).toContain(`/${codeFont}/`);
+        expect(readFileSync(file, 'utf8')).toContain('@font-face');
+      }
+      expect(site.template('duxt-theme.css')).toContain(
+        `--font-mono: ${themeCodeFonts[codeFont].stack};`
+      );
+      expect(site.template('duxt-theme.css')).not.toContain('--font-sans:');
+      expect(site.template('duxt-code-themes.mjs')).toContain(
+        'github-dark-high-contrast.mjs'
+      );
+      site.publish(dir);
+      expect(readdirSync(join(dir, '_fonts'))).toEqual([codeFont]);
+      expect(
+        readFileSync(join(dir, '_fonts', codeFont, 'LICENSE.txt'), 'utf8')
+      ).toContain('SIL OPEN FONT LICENSE');
+    }
+  );
+
   it('publishes the licence of each bundled font', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'duxt-theme-public-'));
     temporary.push(dir);
@@ -500,15 +570,18 @@ describe('setupTheme', () => {
     expect(text).toContain('SIL OPEN FONT LICENSE Version 1.1');
   });
 
-  it.each(Object.entries(themeFonts))('%s names its family', (_, font) => {
-    const require_ = createRequire(join(layerDir, 'package.json'));
-    for (const file of font.files) {
-      const family = /font-family: ('[^']+')/.exec(
-        readFileSync(require_.resolve(file), 'utf8')
-      )![1]!;
-      expect(font.stack.startsWith(`${family}, `)).toBe(true);
+  it.each([...Object.entries(themeFonts), ...Object.entries(themeCodeFonts)])(
+    '%s names its family',
+    (_, font) => {
+      const require_ = createRequire(join(layerDir, 'package.json'));
+      for (const file of font.files) {
+        const family = /font-family: ('[^']+')/.exec(
+          readFileSync(require_.resolve(file), 'utf8')
+        )![1]!;
+        expect(font.stack.startsWith(`${family}, `)).toBe(true);
+      }
     }
-  });
+  );
 
   /** A face that claims such a letter would replace the reader's font for it. */
   it.each(Object.entries(themeFonts))(

@@ -18,7 +18,7 @@ const linkComponent = resolveComponent('NuxtLink');
     >
       <slot name="art" />
       <UiCardTitle
-        class="flex items-start gap-3 px-6 text-lg leading-snug tracking-tight group-hover:text-primary group-focus-visible:text-primary motion-safe:transition-colors"
+        class="flex items-start gap-3 px-(--duxt-card-padding) text-lg leading-snug tracking-tight group-hover:text-primary group-focus-visible:text-primary motion-safe:transition-colors"
       >
         <Icon
           v-if="feature.icon"
@@ -38,7 +38,7 @@ const linkComponent = resolveComponent('NuxtLink');
         </span>
       </UiCardTitle>
       <UiCardDescription
-        class="min-h-[3lh] px-6 text-pretty leading-relaxed max-[28rem]:min-h-[4lh]"
+        class="min-h-[3lh] px-(--duxt-card-padding) text-pretty leading-relaxed max-[28rem]:min-h-[4lh]"
       >
         <DuxtBidi :text="feature.description" />
       </UiCardDescription>

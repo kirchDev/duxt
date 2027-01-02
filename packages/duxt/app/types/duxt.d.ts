@@ -1242,8 +1242,7 @@ declare global {
   interface DuxtConfig {
     title: DuxtText;
     /**
-     * Presets for the look: base colour, accent, corner radius, fonts and code
-     * colours. Read when the site is built or the dev server starts. A CSS
+     * Presets for colours, radius, fonts, layout and navigation. Read when the site is built or the dev server starts. A CSS
      * token the site writes itself wins over a preset.
      */
     theme?: DuxtTheme;

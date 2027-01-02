@@ -40,3 +40,8 @@
   [role='status']:has(> [data-duxt-announcement='demo-notice']:only-child) {
   display: none;
 }
+
+/* Keep the editor's background out of the preview in the opposite mode. */
+:root[data-create-framed] {
+  scrollbar-gutter: auto;
+}

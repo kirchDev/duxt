@@ -89,7 +89,14 @@ const aside = computed(
 
 <template>
   <div v-if="page" class="flex min-w-0 flex-1 gap-10">
-    <div class="min-w-0 flex-1 py-8">
+    <!-- A side-by-side reference gives its example a separate measure. -->
+    <div
+      class="min-w-0 flex-1 py-8"
+      :class="
+        !controls.fullWidth &&
+        'mx-auto max-w-[var(--duxt-reading-width,none)] xl:has-data-[duxt-example-columns]:max-w-none'
+      "
+    >
       <!-- Below `xl` the header opens the outline as a sidebar. Whatever
            the layout says about the right column, a phone has none. -->
       <DuxtPageOutline :links="generated" />

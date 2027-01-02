@@ -1,25 +1,11 @@
 <script setup lang="ts">
-import { themeAccents, themeBases } from '@duxt/lib/theme-presets';
-import { createMessages, fillMessage } from '../create/messages';
-import {
-  accentCss,
-  createCommand,
-  createCssEntry,
-  previewTokens,
-  themeEntry
-} from '../create/output';
-import type { CreateMode } from '../create/preview';
-import {
-  acceptDraft,
-  type CreateAxis,
-  createChoices,
-  createDefaults,
-  createDraft,
-  type CreateProblem,
-  type CreateSelection,
-  shuffleSelection
-} from '../create/selection';
+import { onKeyStroke, useFullscreen, useMediaQuery } from '@vueuse/core';
+import { viewPaths, views } from '../create/views';
+import { useCreateEditor } from '../create/editor';
+import { createMessages } from '../create/messages';
+import type { CreateStatus, CreateView } from '../create/preview';
 
+definePageMeta({ layout: false });
 const { locale } = useI18n();
 const text = computed(() => createMessages(locale.value));
 useSeoMeta({
@@ -27,206 +13,211 @@ useSeoMeta({
   description: () => text.value.intro
 });
 
-// Both live and end with this page: nothing is stored or put into the URL.
-const draft = reactive(createDraft());
-const accepted = shallowRef<CreateSelection>(createDefaults);
-const problems = shallowRef<Partial<Record<CreateAxis, CreateProblem>>>({});
+// The crawler does not follow iframe sources.
+if (import.meta.prerender)
+  prerenderRoutes(useDuxtLink()(viewPaths.components)!);
+
+const editor = useCreateEditor();
+const { selection, tokens, mode, view, preset, shareUrl, invalid } = editor;
+const mobile = useMediaQuery('(width < 48rem)', { ssrWidth: 1280 });
+// Keep the same frames and controls mounted through both transitions. An
+// embedded browser can deny native fullscreen and still show just the preview.
+const { isFullscreen, isSupported, enter, exit } = useFullscreen(undefined, {
+  autoExit: true
+});
+const inWindow = ref(false);
+const expanded = computed(() => isFullscreen.value || inWindow.value);
+async function togglePreview() {
+  if (inWindow.value) {
+    inWindow.value = false;
+    return;
+  }
+  if (isFullscreen.value) return exit();
+  if (isSupported.value && document.fullscreenEnabled !== false) {
+    try {
+      await enter();
+      return;
+    } catch {
+      // The embedding page or browser policy can still refuse the request.
+    }
+  }
+  inWindow.value = true;
+}
+onKeyStroke('Escape', () => (inWindow.value = false));
+const { copied, copy } = useDuxtCopy();
+// Moving an iframe reloads it. Start Docs and Components in parallel, and
+// keep each additional page (including its scroll position) after first use.
+const opened = reactive(new Set<CreateView>(['app', 'components', view.value]));
+const status = reactive(
+  Object.fromEntries(views.map((name) => [name, 'loading'])) as Record<
+    CreateView,
+    CreateStatus
+  >
+);
+
+// Only an explicit switch to a pending page needs a spinner. Keep it
+// visible for at least 300 ms, but never delay a switch to a ready page.
+const holding = ref(false);
 watch(
-  draft,
-  () => {
-    const next = acceptDraft(accepted.value, draft);
-    accepted.value = next.selection;
-    problems.value = next.problems;
+  view,
+  (name, _, onCleanup) => {
+    opened.add(name);
+    holding.value = status[name] === 'loading';
+    if (!holding.value) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const paint = requestAnimationFrame(() => {
+      timer = setTimeout(() => (holding.value = false), 300);
+    });
+    onCleanup(() => {
+      cancelAnimationFrame(paint);
+      clearTimeout(timer);
+    });
   },
   { flush: 'sync' }
 );
-
-const mode = ref<CreateMode>('light');
-const colorMode = useColorMode();
-onMounted(() => {
-  if (colorMode.value === 'dark') mode.value = 'dark';
-});
-
-const reset = () => Object.assign(draft, createDraft());
-const shuffle = () =>
-  Object.assign(draft, createDraft(), shuffleSelection(accepted.value));
-
-const custom = computed(() => draft.accent === 'custom');
-const swatch = ({ light, dark }: { light?: string; dark?: string }) => ({
-  background: `linear-gradient(90deg, ${light} 50%, ${dark} 50%)`
-});
-const swatches: Record<string, ReturnType<typeof swatch>> = {
-  ...Object.fromEntries(
-    Object.entries(themeBases).map(([name, { light, dark }]) => [
-      name,
-      // `neutral` sets nothing: this site has its values already.
-      swatch({
-        light: light.ring ?? 'var(--muted-foreground)',
-        dark: dark.ring ?? 'var(--muted-foreground)'
-      })
-    ])
-  ),
-  ...Object.fromEntries(
-    Object.entries(themeAccents).map(([name, modes]) => [name, swatch(modes)])
-  )
-};
-
-const axes = computed(() =>
-  (Object.keys(createChoices) as CreateAxis[]).map((axis) => ({
-    axis,
-    label: text.value[axis],
-    options: [
-      ...createChoices[axis].map((value) => ({
-        value: value as string,
-        label: value === 'none' ? text.value.none : value
-      })),
-      ...(axis === 'accent'
-        ? [{ value: 'custom', label: text.value.custom }]
-        : [])
-    ],
-    problem: problems.value[axis] && explain(problems.value[axis])
-  }))
+const visible = computed<CreateView>((previous) =>
+  previous && (status[view.value] === 'loading' || holding.value)
+    ? previous
+    : view.value
 );
-
-function explain(problem: CreateProblem) {
-  const [first, second] = problem.modes.map((name) => text.value[name]);
-  const modes = second
-    ? fillMessage(text.value.and, { light: first!, dark: second })
-    : first!;
-  return fillMessage(text.value[problem.reason], {
-    modes,
-    ratio: problem.reason === 'contrast' ? problem.ratio : ''
-  });
-}
-const invalidMode = (name: CreateMode) =>
-  Boolean(
-    problems.value.accent &&
-    problems.value.accent.reason !== 'incomplete' &&
-    problems.value.accent.modes.includes(name)
-  );
-
-const tokens = computed(() => previewTokens(accepted.value));
-const entry = computed(() => themeEntry(accepted.value));
-const css = computed(() => accentCss(accepted.value));
+const switching = computed(() => visible.value !== view.value);
 </script>
 
 <template>
-  <div class="mx-auto grid w-full max-w-[100rem] gap-8 px-4 py-10 lg:px-8">
-    <header class="max-w-3xl">
-      <h1 class="text-3xl font-bold tracking-tight sm:text-4xl">
-        {{ text.title }}
-      </h1>
-      <p class="mt-3 text-muted-foreground sm:text-lg">{{ text.intro }}</p>
-    </header>
-
-    <div class="grid items-start gap-6 xl:grid-cols-[19rem_minmax(0,1fr)]">
-      <form
-        :aria-label="text.controls"
-        class="grid min-w-0 gap-5 rounded-xl border bg-card p-4 md:max-xl:grid-cols-2"
-        @submit.prevent
-      >
-        <div
-          v-for="{ axis, label, options, problem } in axes"
-          :key="axis"
-          class="grid min-w-0 content-start gap-2"
-          :data-create-axis="axis"
-        >
-          <span aria-hidden="true" class="text-sm font-medium">{{
-            label
-          }}</span>
-          <DuxtSegmented
-            v-model="draft[axis] as string"
-            :label="label"
-            :options="options"
-            tone="flat"
-            class="-ms-1 flex-wrap"
-          >
-            <template #option="{ option }">
-              <span
-                v-if="
-                  (axis === 'base' || axis === 'accent') &&
-                  swatches[option.value]
-                "
-                aria-hidden="true"
-                class="size-3 rounded-full border"
-                :style="swatches[option.value]"
-              />
-              {{ option.label }}
-            </template>
-          </DuxtSegmented>
-
-          <div v-if="axis === 'accent' && custom" class="grid gap-2">
-            <p id="create-custom-hint" class="text-xs text-muted-foreground">
-              {{ text.customHint }}
-            </p>
-            <div class="grid grid-cols-2 gap-2">
-              <label
-                v-for="name in ['light', 'dark'] as const"
-                :key="name"
-                class="grid min-w-0 gap-1 text-xs font-medium"
-              >
-                {{ text[name] }}
-                <UiInput
-                  v-model="draft.custom[name]"
-                  :name="`accent-${name}`"
-                  autocomplete="off"
-                  spellcheck="false"
-                  dir="ltr"
-                  :placeholder="name === 'light' ? '#4f46e5' : '#818cf8'"
-                  :aria-invalid="invalidMode(name) || undefined"
-                  aria-describedby="create-custom-hint create-accent-problem"
-                  class="font-mono"
-                />
-              </label>
-            </div>
-          </div>
-          <!-- In the page before it has a text, or no reader hears the first. -->
-          <p
-            :id="`create-${axis}-problem`"
-            role="status"
-            class="text-xs text-pretty"
-          >
-            <template v-if="problem">
-              <span class="font-medium">{{ problem }}</span>
-              {{ text.kept }}
-            </template>
-          </p>
-        </div>
-
-        <div class="flex flex-wrap gap-2 self-end">
-          <UiButton type="button" @click="shuffle">
-            <Icon name="lucide:shuffle" />
-            {{ text.shuffle }}
-          </UiButton>
-          <UiButton type="button" variant="outline" @click="reset">
-            <Icon name="lucide:rotate-ccw" />
-            {{ text.reset }}
-          </UiButton>
-        </div>
-      </form>
-
-      <CreatePreview
-        v-model:mode="mode"
-        :tokens="tokens"
-        :code="accepted.code"
-      />
+  <div
+    data-create-editor
+    :data-create-expanded="expanded || undefined"
+    class="flex h-dvh flex-col overflow-clip bg-background text-foreground"
+  >
+    <div
+      class="grid shrink-0 motion-safe:transition-[grid-template-rows,opacity,visibility] motion-safe:duration-200 motion-safe:ease-out"
+      :class="
+        expanded ? 'invisible grid-rows-[0fr] opacity-0' : 'grid-rows-[1fr]'
+      "
+      :inert="expanded"
+    >
+      <div class="min-h-0 overflow-clip">
+        <DuxtSkipLink />
+        <DuxtShortcuts v-if="!expanded" />
+        <DuxtAnnouncements placement="above-header" />
+        <DuxtHeader />
+        <DuxtAnnouncements placement="below-header" />
+      </div>
     </div>
+    <main
+      id="duxt-main"
+      tabindex="-1"
+      class="flex min-h-0 flex-1 flex-col outline-none motion-safe:transition-[gap,padding] motion-safe:duration-200 motion-safe:ease-out md:flex-row"
+      :class="!expanded && 'gap-2 p-2 md:gap-4 md:p-4'"
+    >
+      <UiSheet v-if="!expanded">
+        <div class="flex flex-wrap items-center gap-1 md:hidden">
+          <component
+            :is="mobile ? 'h1' : 'div'"
+            class="me-auto flex"
+            :aria-label="mobile ? text.title : undefined"
+          >
+            <UiSheetTrigger as-child>
+              <UiButton variant="outline" type="button" class="gap-1.5 px-2">
+                <Icon name="lucide:sliders-horizontal" />
+                {{ text.controls }}
+                <Icon name="lucide:chevron-down" class="size-3.5" />
+              </UiButton>
+            </UiSheetTrigger>
+          </component>
+          <UiButton
+            variant="ghost"
+            size="icon"
+            :aria-label="text.copyLink"
+            @click="copy(shareUrl())"
+          >
+            <Icon :name="copied ? 'lucide:check' : 'lucide:link'" />
+          </UiButton>
+          <CreateExport :selection="selection" />
+        </div>
+        <p
+          v-if="mobile && invalid"
+          role="alert"
+          class="text-sm text-destructive"
+        >
+          {{ text.badPreset }}
+        </p>
+        <UiSheetContent
+          v-if="mobile"
+          side="start"
+          class="w-[min(21rem,100%)] gap-0 bg-card p-0"
+        >
+          <UiSheetDescription class="sr-only">{{
+            text.intro
+          }}</UiSheetDescription>
+          <CreateControls :editor="editor">
+            <UiSheetTitle>{{ text.title }}</UiSheetTitle>
+          </CreateControls>
+        </UiSheetContent>
+      </UiSheet>
+      <aside
+        v-if="!mobile"
+        :aria-label="text.controls"
+        :inert="expanded"
+        class="flex min-h-0 w-[17rem] shrink-0 flex-col rounded-2xl border bg-card shadow-sm motion-safe:transition-[margin-inline-start,opacity,visibility] motion-safe:duration-200 motion-safe:ease-out max-md:hidden"
+        :class="expanded && 'invisible -ms-[17rem] opacity-0'"
+      >
+        <CreateControls :editor="editor" />
+      </aside>
 
-    <section aria-labelledby="create-output" class="grid max-w-3xl gap-4">
-      <h2 id="create-output" class="text-2xl font-semibold tracking-tight">
-        {{ text.output }}
-      </h2>
-      <p class="text-muted-foreground">{{ text.outputIntro }}</p>
-      <CreateOutput :name="text.command" :code="createCommand" />
-      <p class="text-muted-foreground">{{ text.entry }}</p>
-      <CreateOutput name="app/app.config.ts" :code="entry" />
-      <template v-if="css">
-        <h3 class="text-lg font-semibold">{{ text.css }}</h3>
-        <p class="text-muted-foreground">{{ text.entryCustom }}</p>
-        <CreateOutput name="app/assets/css/main.css" :code="css" />
-        <p class="text-muted-foreground">{{ text.cssEntry }}</p>
-        <CreateOutput name="nuxt.config.ts" :code="createCssEntry" />
-      </template>
-    </section>
+      <section
+        data-create-preview
+        :data-create-mode="mode"
+        :data-create-code="selection.code"
+        :data-create-colours="JSON.stringify(tokens)"
+        :aria-label="text.preview"
+        class="flex min-h-0 min-w-0 flex-1 flex-col overflow-clip bg-background motion-safe:transition-[border-radius] motion-safe:duration-200"
+        :class="!expanded && 'rounded-2xl border'"
+      >
+        <CreateToolbar
+          v-model:mode="mode"
+          v-model:view="view"
+          :expanded="expanded"
+          @expand="togglePreview"
+          @prepare="opened.add($event)"
+        />
+        <div class="relative min-h-0 flex-1">
+          <div
+            data-duxt-window
+            :aria-busy="switching"
+            :inert="switching"
+            class="absolute inset-0"
+          >
+            <CreatePreview
+              v-for="name in views"
+              :key="name"
+              :enabled="opened.has(name)"
+              :preset="preset"
+              :inert="name !== visible"
+              :class="{ invisible: name !== visible }"
+              v-model:status="status[name]"
+              :mode="mode"
+              @update:mode="name === visible && (mode = $event)"
+              :view="name"
+              :tokens="tokens"
+              :code="selection.code"
+            />
+          </div>
+          <div
+            v-if="switching"
+            data-create-loading
+            role="status"
+            class="absolute inset-0 grid cursor-progress place-items-center bg-background/50 text-foreground backdrop-blur-xs"
+          >
+            <Icon
+              name="lucide:loader-circle"
+              class="size-7 motion-safe:animate-spin"
+            />
+            <span class="sr-only">{{ text[view] }}. {{ text.loading }}</span>
+          </div>
+        </div>
+      </section>
+    </main>
+    <UiToaster position="bottom-right" />
   </div>
 </template>

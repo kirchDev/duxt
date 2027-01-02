@@ -81,7 +81,7 @@ const link = useDuxtLink();
               v-for="column in columns"
               :key="column"
               scope="col"
-              class="border-b bg-muted/30 px-4 py-2 text-start font-medium"
+              class="border-b bg-muted/30 px-4 py-[calc(0.5rem*var(--duxt-density,1))] text-start font-medium"
             >
               {{ column }}
             </th>
@@ -93,7 +93,11 @@ const link = useDuxtLink();
             :key="row.path"
             class="border-b last:border-b-0"
           >
-            <td v-for="column in columns" :key="column" class="px-4 py-2">
+            <td
+              v-for="column in columns"
+              :key="column"
+              class="px-4 py-[calc(0.5rem*var(--duxt-density,1))]"
+            >
               <NuxtLink
                 v-if="column === 'title'"
                 :to="link(row.path)"

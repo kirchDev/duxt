@@ -460,15 +460,28 @@ export default defineNuxtConfig({
    * fallback resolves to the real host — which is exactly why it survived
    * until the first prerendered build.
    */
-  runtimeConfig: { public: { i18n: { baseUrl: 'https://duxt.app' } } },
+  runtimeConfig: {
+    public: {
+      i18n: { baseUrl: 'https://duxt.app' },
+      createDemoOrigin: 'https://demo.duxt.page'
+    }
+  },
 
   // Appended to the layer's own entry, never replacing it: Nuxt concatenates
   // `css` with the extending app's last, which is exactly the order these
   // overrides need — same specificity, later wins.
   css: ['~/assets/css/brand.css'],
 
-  // The page `/create` frames imports both fonts itself.
-  modules: [(_, nuxt) => publishFontLicenses(nuxt, ['inter', 'geist'])],
+  // The previews in /create import their text and code fonts directly.
+  modules: [
+    (_, nuxt) =>
+      publishFontLicenses(nuxt, [
+        'inter',
+        'geist',
+        'geist-mono',
+        'jetbrains-mono'
+      ])
+  ],
 
   // The site favicon follows the browser colour scheme.
   app: {
