@@ -52,6 +52,7 @@ interface Step {
 }
 
 interface Job {
+  env?: Record<string, string>;
   if?: string;
   needs?: string | string[];
   outputs?: Record<string, string>;
@@ -66,6 +67,7 @@ interface Job {
 interface Workflow {
   on: Record<string, unknown> & {
     workflow_call?: {
+      outputs: Record<string, { value: string }>;
       inputs: Record<
         string,
         { type: string; required?: boolean; default?: string | boolean }
@@ -772,10 +774,263 @@ describe('deploy publication', () => {
     expect(demo?.env?.DUXT_POSTHOG_KEY).toBe(repositoryVariable);
   });
 
+  it('enables early preparation only for the matching www caller on its first attempt', () => {
+    const inventory = split.jobs.inventory!;
+    expect(inventory.outputs?.overlap).toBe(
+      '${{ steps.plan.outputs.overlap }}'
+    );
+    const script = inventory.steps.find((step) => step.id === 'plan')!.run!;
+    const deploy = 'kirchDev/duxt/.github/workflows/deploy.yml@refs/heads/main';
+    for (const [www, attempt, caller, scripts, expected] of [
+      ['true', '1', deploy, true, true],
+      ['true', '2', deploy, true, false],
+      ['true', '1', deploy, false, false],
+      ['false', '1', deploy, true, false],
+      ['true', '1', deploy.replace('deploy.yml', 'other.yml'), true, false]
+    ] as const) {
+      const root = mkdtempSync(join(tmpdir(), 'duxt-choose-build-'));
+      try {
+        mkdirSync(join(root, 'plan'));
+        writeFileSync(
+          join(root, 'plan/plan.json'),
+          JSON.stringify({ parts: 2, routes: [] })
+        );
+        if (scripts) {
+          mkdirSync(join(root, 'scripts'));
+          for (const name of ['prepare-assembly', 'wait-for-render'])
+            writeFileSync(join(root, 'scripts', name + '.ts'), '');
+        }
+        const output = join(root, 'chosen');
+        execFileSync(
+          'bash',
+          ['-eo', 'pipefail', '-c', 'pnpm() { return 0; }\n' + script],
+          {
+            cwd: root,
+            env: {
+              PATH: process.env.PATH,
+              RUNNER_TEMP: root,
+              PARTS: '2',
+              GITHUB_REPOSITORY: 'kirchDev/duxt',
+              GITHUB_OUTPUT: output,
+              GITHUB_WORKFLOW_REF: caller,
+              GITHUB_RUN_ATTEMPT: attempt,
+              GITHUB_RUN_ID: '21',
+              DUXT_WWW: www
+            }
+          }
+        );
+        const lines = readFileSync(output, 'utf8').split('\n');
+        expect(lines).toContain('matrix=[1,2]');
+        expect(lines.includes('overlap=true')).toBe(expected);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    }
+  });
+
+  it('returns the result of the active assembly and cannot publish a deferred one', () => {
+    const values = split.on.workflow_call!.outputs;
+    for (const key of [
+      'artifact',
+      'archive-sha256',
+      'build-ms',
+      'routes-ms',
+      'seo-ms',
+      'pack-ms',
+      'packed-at',
+      'shipped-at'
+    ]) {
+      expect(assembly().outputs?.[key]).toBeTruthy();
+      expect(values[key]?.value).toBe(
+        '${{ jobs.build.outputs.' +
+          key +
+          ' || jobs.overlap.outputs.' +
+          key +
+          ' }}'
+      );
+    }
+    const steps = split.jobs.overlap!.steps;
+    expect(steps.find((step) => step.id === 'assemble')?.run).toContain(
+      'echo "deferred=true"'
+    );
+    for (const name of [
+      'Collect successful route timings',
+      'Save successful route timings',
+      'Save pruned OG images',
+      'Validate the site assets',
+      'Stage validated rendered pages',
+      'Pack the build',
+      'Upload the validated assembly',
+      'Record artifact upload completion',
+      'Test the Wrangler deployment'
+    ]) {
+      expect(steps.find((step) => step.name === name)?.if, name).toContain(
+        "steps.assemble.outputs.deferred != 'true'"
+      );
+    }
+  });
+
+  it('gates the overlapping build on every render job and the assembly result', () => {
+    const early = split.jobs.overlap!;
+    const enabled = "needs.inventory.outputs.overlap == 'true'";
+    expect(early.needs).toBe('inventory');
+    expect(early.if).toBe(enabled);
+    expect(early.env?.PREPARE_DURING_RENDER).toBe('true');
+    expect(assembly().env?.PREPARE_DURING_RENDER).toBeUndefined();
+    expect(assembly().if?.replace(/\s+/g, ' ')).toBe(
+      "${{ !cancelled() && needs.inventory.result == 'success' && needs.render.result == 'success' && (needs.overlap.result == 'skipped' || (needs.overlap.result == 'success' && needs.overlap.outputs.deferred == 'true')) }}"
+    );
+    expect(early.outputs?.deferred).toBe(
+      '${{ steps.assemble.outputs.deferred }}'
+    );
+    expect(early.steps).toEqual(assembly().steps);
+    expect(early.outputs).toEqual(assembly().outputs);
+    expect(early['timeout-minutes']).toBe(assembly()['timeout-minutes']);
+    const { steps } = early;
+    const assemble = steps.findIndex((step) => step.id === 'assemble');
+    const batch = steps.findIndex((step) => step.id === 'batch');
+    const first = steps.findIndex(
+      (step) => step.name === 'Download the first completed www shards'
+    );
+    const partial = steps.findIndex((step) => step.env?.PARTIAL === 'true');
+    const barrier = steps.findIndex(
+      (step) => step.run === 'node apps/www/scripts/wait-for-render.ts'
+    );
+    const receive = steps.findIndex(
+      (step) => step.name === 'Download completed www shards'
+    );
+    const handover = steps.findIndex(
+      (step) =>
+        step.name === 'Hand the complete shard directory to the waiting build'
+    );
+    const completed = steps.findIndex((step) => step.wait === 'assemble');
+    const validation = steps.findIndex((step) => step.id === 'validate');
+    expect(steps[assemble]?.background).toBe(true);
+    expect(steps[assemble]?.run).toContain('--wait-for-shards');
+    expect(steps[assemble]?.env).not.toHaveProperty('GH_TOKEN');
+    expect(steps[barrier]?.env?.PARTS).toBe(
+      '${{ needs.inventory.outputs.matrix }}'
+    );
+    expect(steps[batch]?.env).toEqual(steps[barrier]?.env);
+    expect(steps[batch]?.run).toBe(
+      'node apps/www/scripts/wait-for-render.ts --first'
+    );
+    expect(steps[batch]?.if).toBe("env.PREPARE_DURING_RENDER == 'true'");
+    expect(steps[barrier]?.if).toBe(
+      "env.PREPARE_DURING_RENDER == 'true' && steps.batch.outputs.deferred != 'true'"
+    );
+    expect(steps[barrier]?.id).toBe('barrier');
+    expect(steps[barrier]?.env?.ASSEMBLY_UPTIME).toBe(
+      '${{ steps.start.outputs.uptime }}'
+    );
+    for (const step of [receive, handover])
+      expect(steps[step]?.if).toBe("steps.barrier.outputs.ready == 'true'");
+    for (const step of [first, partial])
+      expect(steps[step]?.if).toBe("steps.batch.outputs.first != ''");
+    expect(steps[handover]?.env?.PRELOADED).toBe(
+      '${{ steps.batch.outputs.first }}'
+    );
+    const normal = steps.find((step) => step.id === 'archives')!;
+    expect(normal.if).toBe("env.PREPARE_DURING_RENDER != 'true'");
+    expect(
+      steps.find((step) => step.name === 'Unpack numbered shards')?.if
+    ).toBe(normal.if);
+    const prefix = 'duxt-shard-${{ github.run_id }}-${{ github.run_attempt }}-';
+    expect(normal.with?.pattern).toBe(prefix + '*');
+    for (const [step, pattern] of [
+      [first, '${{ steps.batch.outputs.first }}'],
+      [receive, '${{ steps.batch.outputs.rest }}']
+    ] as const) {
+      expect(steps[step]?.with).toEqual({
+        ...normal.with,
+        pattern: prefix + pattern
+      });
+      expect(steps[step]?.uses).toBe(normal.uses);
+    }
+    for (const [left, right] of [
+      [assemble, batch],
+      [batch, first],
+      [first, partial],
+      [partial, barrier],
+      [barrier, receive],
+      [receive, handover],
+      [handover, completed],
+      [completed, validation]
+    ] as const) {
+      expect(right).toBeGreaterThan(left);
+    }
+  });
+
+  it.each(['missing', 'corrupt', 'complete', 'split', 'partial', 'duplicate'])(
+    'publishes the shard directory atomically for a %s transfer',
+    (mode) => {
+      const unpack = assembly().steps.find(
+        (step) => step.name === 'Unpack numbered shards'
+      );
+      const early = assembly().steps.find(
+        (step) =>
+          step.name === 'Hand the complete shard directory to the waiting build'
+      );
+      expect(early?.run).toBe(unpack?.run);
+      const root = mkdtempSync(join(tmpdir(), 'deploy-shards-'));
+      try {
+        for (const dir of ['archives', 'part', 'plan'])
+          mkdirSync(join(root, dir));
+        writeFileSync(join(root, 'plan/plan.json'), '{"parts":2}');
+        writeFileSync(join(root, 'part/part.json'), 'complete');
+        const archive = (index: number) =>
+          join(root, 'archives', `shard-${index}.tar.zst`);
+        execFileSync('tar', ['--zstd', '-cf', archive(1), '-C', root, 'part']);
+        const batched = ['split', 'partial', 'duplicate'].includes(mode);
+        const env = { PATH: process.env.PATH, RUNNER_TEMP: root };
+        if (batched) {
+          const preload = assembly().steps.find(
+            (step) => step.env?.PARTIAL === 'true'
+          );
+          execFileSync('bash', ['-eo', 'pipefail', '-c', preload!.run!], {
+            env: { ...env, PARTIAL: 'true' }
+          });
+          expect(existsSync(join(root, 'incoming/1/part.json'))).toBe(true);
+          expect(existsSync(join(root, 'shards'))).toBe(false);
+          mkdirSync(join(root, 'archives'));
+          if (mode !== 'partial')
+            execFileSync('tar', [
+              '--zstd',
+              '-cf',
+              archive(2),
+              '-C',
+              root,
+              'part'
+            ]);
+          if (mode === 'duplicate') copyFileSync(archive(2), archive(1));
+        }
+        if (mode === 'complete') copyFileSync(archive(1), archive(2));
+        if (mode === 'corrupt') writeFileSync(archive(2), 'truncated');
+        const result = spawnSync(
+          'bash',
+          ['-eo', 'pipefail', '-c', early!.run!],
+          {
+            env: { ...env, PRELOADED: batched ? '@(1)' : '' }
+          }
+        );
+        const complete = mode === 'complete' || mode === 'split';
+        expect(result.status === 0).toBe(complete);
+        expect(existsSync(join(root, 'shards'))).toBe(complete);
+        if (complete)
+          for (const id of ['1', '2'])
+            expect(
+              readFileSync(join(root, 'shards', id, 'part.json'), 'utf8')
+            ).toBe('complete');
+      } finally {
+        rmSync(root, { force: true, recursive: true });
+      }
+    }
+  );
+
   it('requires the complete render matrix before assembling and validating www', () => {
     expect(build().uses).toBe('./.github/workflows/duxt-build.yml');
     expect(split.jobs.render?.needs).toBe('inventory');
-    expect(assembly().needs).toEqual(['inventory', 'render']);
+    expect(assembly().needs).toEqual(['inventory', 'render', 'overlap']);
     const steps = assembly().steps;
     const assemble = steps.findIndex((step) =>
       step.run?.includes('duxt prerender assemble')
@@ -790,7 +1045,9 @@ describe('deploy publication', () => {
     const save = steps.findIndex(
       (step) => step.name === 'Save validated rendered pages'
     );
-    expect(steps[validate]?.if).toBe("env.DUXT_WWW == 'true'");
+    expect(steps[validate]?.if).toBe(
+      "env.DUXT_WWW == 'true' && steps.assemble.outputs.deferred != 'true'"
+    );
     expect(steps[validate]?.run).toContain('check:routes');
     expect(steps[validate]?.run).toContain('check:seo:static --split');
     expect(steps[validate]?.run).toContain('check:links');
@@ -878,7 +1135,7 @@ describe('deploy publication', () => {
       step.uses?.startsWith('actions/upload-artifact@')
     );
     expect(steps[control]?.if).toBe(
-      "env.DUXT_WWW == 'true' && github.event.inputs.measure == 'true'"
+      "env.DUXT_WWW == 'true' && steps.assemble.outputs.deferred != 'true' && github.event.inputs.measure == 'true'"
     );
     expect(control).toBeGreaterThan(upload);
     expect(

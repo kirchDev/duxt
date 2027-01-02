@@ -9,6 +9,21 @@ import {
   deploymentSummary,
   elapsed
 } from '../scripts/deploy-summary';
+import { deferredPreparationMs } from '../scripts/split-deploy-report';
+
+it('counts the discarded runner only when it has finished preparation', () => {
+  const job = {
+    name: 'Build www / Prepare and assemble www',
+    started_at: '2027-01-02T02:33:01Z',
+    completed_at: '2027-01-02T02:33:16Z',
+    conclusion: 'success'
+  };
+  const sibling = { ...job, name: 'Build www / Render shard 1' };
+  expect(deferredPreparationMs([job, sibling])).toBe(15_000);
+  expect(deferredPreparationMs([{ ...job, conclusion: null }])).toBe(0);
+  expect(deferredPreparationMs([{ ...job, conclusion: 'skipped' }])).toBe(0);
+  expect(deferredPreparationMs([sibling])).toBe(0);
+});
 
 describe('elapsed', () => {
   it('reports a sub-minute wait in seconds', () => {

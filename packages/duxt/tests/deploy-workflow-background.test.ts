@@ -35,22 +35,38 @@ const fetched: Record<string, string[]> = {
     'steps.images.',
     'duxt prerender render'
   ],
-  'build:pages': ['duxt-pages', 'steps.pages.'],
-  'build:plan': ['inventory.tar.zst', 'RUNNER_TEMP/plan', 'steps.plan.'],
-  'build:archives': ['RUNNER_TEMP/archives', 'steps.archives.'],
-  'build:images': ['og-image', 'steps.og.outputs.path', 'steps.images.'],
-  'build:validate': [
-    'stage-page-cache.ts',
-    'steps.validate.',
-    'Attach the www OG witness'
-  ],
-  // Report the new generation only after its upload has settled.
-  'build:save-pages': [
-    'steps.save-pages.',
-    'PAGE_CACHE_SEED',
-    'RUNNER_TEMP/duxt-pages'
-  ]
+  ...assembly('build'),
+  ...assembly('overlap')
 };
+
+function assembly(job: string) {
+  const transfers = {
+    pages: ['duxt-pages', 'steps.pages.'],
+    plan: ['inventory.tar.zst', 'RUNNER_TEMP/plan', 'steps.plan.'],
+    archives: ['RUNNER_TEMP/archives', 'steps.archives.'],
+    images: ['og-image', 'steps.og.outputs.path', 'steps.images.'],
+    assemble: [
+      'steps.assemble.',
+      'Validate the site assets',
+      'Collect the shard OG caches for assembly',
+      'Pack the build'
+    ],
+    validate: [
+      'stage-page-cache.ts',
+      'steps.validate.',
+      'Attach the www OG witness'
+    ],
+    // Report the new generation only after its upload has settled.
+    'save-pages': [
+      'steps.save-pages.',
+      'PAGE_CACHE_SEED',
+      'RUNNER_TEMP/duxt-pages'
+    ]
+  };
+  return Object.fromEntries(
+    Object.entries(transfers).map(([id, marks]) => [`${job}:${id}`, marks])
+  );
+}
 
 /**
  * A site builds with this workflow as the layer ships it, and a step that
