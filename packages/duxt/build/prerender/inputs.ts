@@ -80,6 +80,8 @@ export interface PageInputs {
   dump?: ContentManifest['dump'];
   content: unknown;
   byPath: ReadonlyMap<string, readonly string[]>;
+  /** Place translations near each other when partitioning a fresh build. */
+  groupTranslations?: boolean;
   ignoreWorkspaceFile?: (path: string) => boolean;
   remoteIdentity?: (collection: string, cwd: string) => string | undefined;
 }

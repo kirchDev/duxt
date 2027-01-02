@@ -36,6 +36,7 @@ import {
   hashBytes,
   planId,
   planShards,
+  readPart,
   type PrerenderFile,
   type PrerenderPlan
 } from '../build/prerender/plan';
@@ -288,6 +289,50 @@ describe('split prerender performance', () => {
     ).toBe(1);
   });
 
+  it('can partition by page across locales without reordering the inventory', () => {
+    const paths = ['/guide', '/start', '/de/guide', '/de/start'];
+    const pageKeys = new Map([
+      ['/guide', 'main\0/guide'],
+      ['/start', 'main\0/start'],
+      ['/de/guide', 'main\0/guide'],
+      ['/de/start', 'main\0/start']
+    ]);
+    const history = new Map([
+      ['/start', 10],
+      ['/guide', 20],
+      ['/de/start', 40],
+      ['/de/guide', 30]
+    ]);
+    const sizing = { parts: 2, pageKeys };
+    const cold = planShards(paths, sizing, history, new Set());
+    expect(cold.routes).toEqual([
+      { path: '/guide', owner: 1, cost: 20 },
+      { path: '/start', owner: 2, cost: 10 },
+      { path: '/de/guide', owner: 1, cost: 30 },
+      { path: '/de/start', owner: 2, cost: 40 }
+    ]);
+    const auto = { parts: 'auto', pagesPerShard: 2 } as const;
+    const owners = (keys?: Map<string, string>, reuse = new Set<string>()) =>
+      planShards(
+        paths,
+        { ...auto, pageKeys: keys },
+        new Map(),
+        reuse
+      ).routes.map(({ owner }) => owner);
+    expect(owners()).toEqual([1, 1, 2, 2]);
+    expect(owners(pageKeys)).toEqual([1, 2, 1, 2]);
+    // A boundary can split a page's translations. Break ties by full path.
+    const split = planShards(
+      paths,
+      { parts: 4, pageKeys },
+      new Map(),
+      new Set()
+    );
+    expect(split.routes.map(({ owner }) => owner)).toEqual([2, 4, 1, 3]);
+    const reuse = new Set(['/de/start']);
+    expect(owners(pageKeys, reuse)).toEqual(owners(undefined, reuse));
+  });
+
   it('sizes the shards and owns every route, fresh or reused', () => {
     const paths = ['/cached', '/sample', '/new', '/another'];
     const history = new Map([
@@ -320,6 +365,118 @@ describe('split prerender performance', () => {
       planShards(paths, { ...sizing, pagesPerShard: 2 }, new Map(), reuse).parts
     ).toBe(2);
     expect(planShards([], sizing, history, reuse).parts).toBe(1);
+  });
+
+  it('requires a referenced static Open Graph image even if the renderer skipped it', () => {
+    const root = mkdtempSync(join(tmpdir(), 'duxt-missing-og-'));
+    try {
+      const image = '/_og/s/o_0123456789abcdef.png';
+      const page = {
+        path: '/guide',
+        group: 'en',
+        input: 'a'.repeat(64),
+        html: `<meta property="og:image" content="https://docs.example${image}">`
+      };
+      const plan = planOf([page]);
+      const rendered = join(root, 'rendered');
+      mkdirSync(join(rendered, 'guide'), { recursive: true });
+      writeFileSync(join(rendered, 'guide/index.html'), page.html);
+      const capture = (link: string) =>
+        capturePart(
+          plan,
+          1,
+          [
+            {
+              route: page.path,
+              fileName: '/guide/index.html',
+              contentType: 'text/html',
+              duxtLinks: [link]
+            }
+          ],
+          rendered,
+          mkdtempSync(join(root, 'shard-')),
+          undefined,
+          undefined
+        );
+      expect(() => capture(image)).toThrow(
+        /missing.*\/_og\/s\/o_0123456789abcdef.png.*\/guide/i
+      );
+      expect(capture('/_og/d/card.png')).toHaveLength(1);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a shard that lost both an image and its record even when another shard has it', () => {
+    const root = mkdtempSync(join(tmpdir(), 'duxt-shared-og-'));
+    try {
+      const image = '/_og/s/o_0123456789abcdef.png';
+      const pages = ['/guide', '/de/guide'].map((path) => ({
+        path,
+        group: 'docs',
+        input: 'a'.repeat(64),
+        html: `<img src="${image}">`
+      }));
+      const plan = planOf(pages);
+      plan.parts = 2;
+      plan.routes[1]!.owner = 2;
+      const shards = join(root, 'shards');
+      for (const [index, page] of pages.entries()) {
+        const part = index + 1;
+        const dir = join(shards, String(part));
+        const fileName = page.path.slice(1) + '/index.html';
+        const data = Buffer.from('one shared image');
+        mkdirSync(join(dir, 'public', page.path), { recursive: true });
+        mkdirSync(join(dir, 'public/_og/s'), { recursive: true });
+        writeFileSync(join(dir, 'public', fileName), page.html);
+        writeFileSync(join(dir, 'public', image), data);
+        const routes = [
+          {
+            route: page.path,
+            fileName,
+            hash: hashBytes(page.html),
+            assets: [image],
+            contentType: 'text/html'
+          },
+          {
+            route: image,
+            fileName: image.slice(1),
+            hash: hashBytes(data),
+            contentType: 'image/png'
+          }
+        ];
+        writeFileSync(
+          join(dir, 'part.json'),
+          JSON.stringify({
+            version: 1,
+            plan: planId(plan),
+            part,
+            clientAssets: plan.clientAssets,
+            routes
+          })
+        );
+      }
+      const merge = (target: string) =>
+        assembleParts(plan, shards, join(root, target), plan.clientAssets);
+      expect(merge('intact')).toHaveLength(3);
+      const receipt = join(shards, '2/part.json');
+      const damaged = readPart(receipt);
+      damaged.routes.pop();
+      writeFileSync(receipt, JSON.stringify(damaged));
+      rmSync(join(shards, '2/public', image));
+      expect(() => merge('missing')).toThrow(
+        /missing.*\/_og\/s\/o_0123456789abcdef.png.*\/de\/guide/i
+      );
+      const first = join(shards, '1/part.json');
+      const wrong = readPart(first);
+      wrong.routes[1]!.contentType = 'text/html';
+      writeFileSync(first, JSON.stringify(wrong));
+      expect(() => merge('wrong-type')).toThrow(
+        /Shard 1 is missing.*\/_og\/s\/o_0123456789abcdef.png.*\/guide/
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('refers a shard to the pages it reuses and assembles their bytes from the page cache', () => {

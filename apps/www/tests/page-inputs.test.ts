@@ -43,6 +43,10 @@ function inputs(heading: string, text: string) {
   return wwwPageInputs(nuxt as unknown as Nuxt, { dump: DUMP });
 }
 
+it('opts the website into grouping translations on a fresh build', () => {
+  expect(inputs('First', 'Text.').groupTranslations).toBe(true);
+});
+
 it('leaves the rows of `main` to its pages and all others to every page', () => {
   expect(inputs('First', 'Text.').dump).toEqual({
     docs: DUMP.docs,

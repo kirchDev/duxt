@@ -79,6 +79,7 @@ beforeEach(() => {
   }));
 });
 afterEach(() => {
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
   rmSync(root, { recursive: true, force: true });
 });
@@ -88,9 +89,10 @@ afterEach(() => {
  * what it writes down once its pages are there.
  */
 async function render(
-  i18nOptions: { trailingSlash?: boolean },
+  i18nOptions: { trailingSlash?: boolean; strategy?: string },
   siteIgnore: (string | RegExp)[] = [],
-  parts = 1
+  parts = 1,
+  groupTranslations = false
 ) {
   const i18n = {
     defaultLocale: 'en-GB',
@@ -121,7 +123,11 @@ async function render(
         hookOnce: (_name: string, handler: () => void) => handler()
       },
       hook: (name: string, handler: () => unknown) => hooks.set(name, handler),
-      [pageInputPolicy]: () => ({ content: '', byPath: new Map() })
+      [pageInputPolicy]: () => ({
+        content: '',
+        byPath: new Map(),
+        groupTranslations
+      })
     } as unknown as Nuxt;
     duxtRedirectTables(nuxt).sectionTargets = { '/old': '/guide' };
     const command =
@@ -265,6 +271,43 @@ const files = [
   '/rss.xml',
   '/v1.2.md'
 ];
+
+it.each([false, true])(
+  'assigns the first shard from a weighted inventory with translation grouping %s',
+  async (groupTranslations) => {
+    const history = join(root, 'history.json');
+    writeFileSync(
+      history,
+      JSON.stringify({
+        preset: 'static',
+        routes: [
+          ['/', 10],
+          ['/de-DE', 20],
+          ['/guide', 15]
+        ]
+      })
+    );
+    vi.stubEnv('DUXT_PRERENDER_RENDER_HISTORY', history);
+    const { requested } = await render(
+      { strategy: 'prefix_except_default' },
+      [],
+      2,
+      groupTranslations
+    );
+    const { routes } = readJson(join(root, 'plan/plan.json'));
+    const home = routes.find(({ path }) => path === '/')!;
+    const translated = routes.find(({ path }) => path === '/de-DE')!;
+    expect(home).toMatchObject({ cost: 10, owner: 1 });
+    expect(translated).toMatchObject({
+      cost: 20,
+      owner: groupTranslations ? 1 : 2
+    });
+    const markdown = routes.findIndex(({ path }) => path === '/v1.2.md');
+    expect(markdown).toBeGreaterThan(0);
+    expect(routes.indexOf(translated)).toBeGreaterThan(markdown);
+    expect(requested.includes('/de-DE')).toBe(groupTranslations);
+  }
+);
 
 it('requests the pages of a site with trailing slashes with one', async () => {
   const { requested } = await render({ trailingSlash: true });

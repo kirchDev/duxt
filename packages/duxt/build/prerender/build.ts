@@ -70,6 +70,7 @@ import {
   awaitShardSet,
   hashBytes,
   partFileName,
+  pathOrder,
   planShards,
   payloadPage,
   planId,
@@ -107,7 +108,11 @@ function prepareRoutes(
   frozen?: PrerenderPlan,
   pageInputs?: PageInputs,
   inputsId?: string
-): { plan: PrerenderPlan; slashed: ReadonlySet<string> } {
+): {
+  plan: PrerenderPlan;
+  slashed: ReadonlySet<string>;
+  pageKeys?: ReadonlyMap<string, string>;
+} {
   const { static: isStatic, prerender } = nitro.options;
   const resolved = (
     nuxt.options.appConfig.duxt as
@@ -221,7 +226,12 @@ function prepareRoutes(
     ...new Set([...seeds].filter((path) => !path.includes('?')).map(planRoute))
   ].filter(eligible);
 
-  // Keep the locale and edition next to one another before dividing the work.
+  // The inventory is always ordered by locale and edition. Only the initial
+  // assignment of pages to shards may use a different order.
+  const pageKeys =
+    !frozen && pageInputs?.groupTranslations
+      ? new Map<string, string>()
+      : undefined;
   const grouped = ordered
     .map((path) => {
       const localized = splitLocalePath(path, codes);
@@ -229,6 +239,7 @@ function prepareRoutes(
       const family = localized.path.endsWith('.md')
         ? localized.path.slice(0, -3) || '/'
         : localized.path;
+      pageKeys?.set(path, `${edition || 'unversioned'}\0${family}`);
       return {
         path,
         group: `${localized.locale ?? 'default'}/${edition || 'unversioned'}`,
@@ -236,7 +247,7 @@ function prepareRoutes(
         key: `${localized.locale ?? ''}\0${edition}\0${family}`
       };
     })
-    .sort((a, b) => compare(a.key, b.key) || compare(a.path, b.path));
+    .sort((a, b) => pathOrder(a.key, b.key) || pathOrder(a.path, b.path));
 
   const paths = grouped.map(({ path }) => path);
   if (
@@ -259,6 +270,7 @@ function prepareRoutes(
     }
   }
   return {
+    pageKeys,
     plan: {
       version: 1,
       buildId,
@@ -372,8 +384,6 @@ function ignored(
         : pattern.test(path)
   );
 }
-
-const compare = (a: string, b: string) => (a < b ? -1 : Number(a > b));
 
 /**
  * A static host has no `/api/_nuxt_icon/`, so the browser asks the Iconify API.
@@ -556,7 +566,11 @@ export function setupSplitPrerender(
       const seeds = args.at(-1) as Set<string>;
       if (!clientAssets) throw new Error('Missing client asset snapshot.');
       eligible = eligibleRoutes(nuxt, nitro);
-      const { plan: actual, slashed } = prepareRoutes(
+      const {
+        plan: actual,
+        slashed,
+        pageKeys
+      } = prepareRoutes(
         nuxt,
         nitro,
         seeds,
@@ -591,7 +605,7 @@ export function setupSplitPrerender(
           : new Map<string, number>();
         const shards = planShards(
           actual.routes.map(({ path }) => path),
-          command,
+          { ...command, pageKeys },
           history,
           reuse,
           nitro.options.prerender.concurrency
@@ -994,12 +1008,34 @@ export function capturePart(
   }
   if (required.size)
     throw new Error(`Shard ${part} did not write ${[...required].join(', ')}`);
+  if (plan.inputsId) validateStaticImages(part, records);
   validatePayloads(records, ({ origin, fileName }) =>
     origin
       ? cacheSource(pageCache!, fileName)!
       : join(result, 'public', fileName)
   );
-  return [...records.values()].sort((a, b) => compare(a.route, b.route));
+  return [...records.values()].sort((a, b) => pathOrder(a.route, b.route));
+}
+
+// A timed-out image may leave no file and no output record. Check the
+// references that Nitro captured for each page, within its own shard.
+function validateStaticImages(
+  part: number,
+  files: ReadonlyMap<string, PrerenderFile>
+) {
+  for (const { route, assets } of files.values()) {
+    for (const asset of assets ?? []) {
+      if (!asset.startsWith('/_og/s/')) continue;
+      const image = files.get(asset);
+      if (
+        image?.fileName !== asset.slice(1) ||
+        !image.contentType.startsWith('image/')
+      )
+        throw new Error(
+          `Shard ${part} is missing the static Open Graph image ${asset} for ${route}.`
+        );
+    }
+  }
 }
 
 function validateCacheSamples(plan: PrerenderPlan, files: PrerenderFile[]) {
@@ -1045,14 +1081,14 @@ export function assembleParts(
             )
           )
         : undefined;
-    const found = new Set<string>();
+    const found = new Map<string, PrerenderFile>();
     for (const record of part.routes) {
       const owner = owners.get(payloadPage(record.route) ?? record.route);
       if (owner !== index && (owner || !generatedAsset(record.route)))
         throw new Error(`Unexpected route in shard ${index}: ${record.route}`);
       if (found.has(record.route))
         throw new Error(`Duplicate route in shard ${index}: ${record.route}`);
-      found.add(record.route);
+      found.set(record.route, record);
       if (record.origin && !pageCache)
         throw new Error(
           `Shard ${index} needs the page cache: ${record.fileName}`
@@ -1094,6 +1130,7 @@ export function assembleParts(
         writeFileSync(destination, data, { flag: 'wx' });
       }
     }
+    if (plan.inputsId) validateStaticImages(index, found);
     const supplied = new Set(publicFiles(join(directory, 'public')));
     for (const { fileName, origin } of part.routes)
       if (!origin) supplied.delete(fileName);
@@ -1103,7 +1140,7 @@ export function assembleParts(
   const missing = [...owners.keys()].filter((route) => !records.has(route));
   if (missing.length)
     throw new Error(`Incomplete prerender, missing ${missing.join(', ')}`);
-  return [...records.values()].sort((a, b) => compare(a.route, b.route));
+  return [...records.values()].sort((a, b) => pathOrder(a.route, b.route));
 }
 
 function* publicFiles(root: string, current = root): Generator<string> {

@@ -86,6 +86,8 @@ export function hashBytes(value: string | Buffer) {
 
 export const planId = (plan: PrerenderPlan) => hashBytes(JSON.stringify(plan));
 
+export const pathOrder = (a: string, b: string) => (a < b ? -1 : Number(a > b));
+
 function estimatedCosts(
   paths: readonly string[],
   history: ReadonlyMap<string, number>
@@ -134,6 +136,7 @@ type ShardSizing = {
   minutesPerShard?: number;
   pagesPerShard?: number;
   maxParts?: number;
+  pageKeys?: ReadonlyMap<string, string>;
 };
 
 export function planShards(
@@ -145,6 +148,14 @@ export function planShards(
 ) {
   const fresh = paths.filter((path) => !reuse.has(path));
   const cached = paths.filter((path) => reuse.has(path));
+  // Translations can share an image within a shard. Keep the inventory and
+  // the order in which each shard renders it intact. Reused pages already
+  // share their files through the page cache.
+  const { pageKeys } = sizing;
+  if (pageKeys && !cached.length)
+    fresh.sort(
+      (a, b) => pathOrder(pageKeys.get(a)!, pageKeys.get(b)!) || pathOrder(a, b)
+    );
   const costs = fresh.length ? estimatedCosts(fresh, history) : [];
   const { minutesPerShard, pagesPerShard, maxParts = 24 } = sizing;
   const timeBased =
