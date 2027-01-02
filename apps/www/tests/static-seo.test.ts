@@ -31,10 +31,9 @@ it('finds a second canonical and a bad origin beyond the first read', () => {
     ]
   });
 });
-it('recognises a late refresh and ignores unrelated preloads', () => {
+it('recognises a refresh beyond the first read', () => {
   const root = site(
-    '<link rel="preload" href="https://elsewhere.example/canonical">' +
-      `<title>${'a'.repeat(32_768)}</title>` +
+    `<title>${'a'.repeat(32_768)}</title>` +
       "<META content='0;url=/new' HTTP-EQUIV = 'refresh'>"
   );
   expect(checkStaticSeo(root, 'https://duxt.app')).toEqual({
@@ -43,17 +42,45 @@ it('recognises a late refresh and ignores unrelated preloads', () => {
     failures: []
   });
 });
-it('never completes a truncated head with bytes from another page', () => {
-  const html = '<head><link rel="canonical" href="https://duxt.app"></head>';
-  const root = site('');
-  writeFileSync(join(root, 'index.html'), html);
-  writeFileSync(join(root, 'other.html'), html.slice(0, -7));
+it('ignores a foreign preload whose URL contains canonical', () => {
+  const root = site(
+    '<link rel="preload" href="https://elsewhere.example/canonical">' +
+      '<link rel="canonical" href="https://duxt.app">'
+  );
   expect(checkStaticSeo(root, 'https://duxt.app')).toEqual({
-    pages: 2,
+    pages: 1,
     urls: 1,
-    failures: ['other.html: expected one canonical, found 0']
+    failures: []
   });
 });
+it('preserves UTF-8 in the origin error for a short head', () => {
+  const root = site(
+    '<link rel="canonical" href="https://duxt.app">' +
+      '<meta property="og:url" content="https://wrong.example/文🎨">'
+  );
+  expect(checkStaticSeo(root, 'https://duxt.app')).toEqual({
+    pages: 1,
+    urls: 2,
+    failures: ['index.html: unexpected SEO origin: https://wrong.example/文🎨']
+  });
+});
+it.each(['index.html', 'other.html'])(
+  'never completes a truncated head in %s with bytes from the other page',
+  (truncated) => {
+    const html = '<head><link rel="canonical" href="https://duxt.app"></head>';
+    const root = site('');
+    for (const file of ['index.html', 'other.html'])
+      writeFileSync(
+        join(root, file),
+        file === truncated ? html.slice(0, -7) : html
+      );
+    expect(checkStaticSeo(root, 'https://duxt.app')).toEqual({
+      pages: 2,
+      urls: 1,
+      failures: [`${truncated}: expected one canonical, found 0`]
+    });
+  }
+);
 it('requires effective no-store rules for both root and nested split payloads', () => {
   const root = site('<link rel="canonical" href="https://duxt.app">');
   const check = () =>
