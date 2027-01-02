@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { defineCollection } from '@nuxt/content';
 import { loadNuxt } from 'nuxt/kit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { linkFixtureDependencies } from './fixtures/dependencies';
 import { beginSourceSnapshot } from '../build/prerender/source-snapshot';
 import { prepareTogether } from '../build/sources/source-checkout';
 import { duxtSources } from '../build/sources/sources';
@@ -453,7 +454,7 @@ describe('several checkouts of one site', () => {
     const layer = fileURLToPath(new URL('..', import.meta.url));
     const cwd = site().rootDir;
     mkdirSync(join(cwd, 'app'), { recursive: true });
-    symlinkSync(join(layer, 'node_modules'), join(cwd, 'node_modules'));
+    linkFixtureDependencies(cwd);
     writeFileSync(
       join(cwd, 'nuxt.config.ts'),
       `export default ${JSON.stringify({ extends: [layer], telemetry: false })}`

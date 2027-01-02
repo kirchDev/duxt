@@ -4,13 +4,13 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
-  symlinkSync,
   writeFileSync
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
+import { linkFixtureDependencies } from './fixtures/dependencies';
 
 const layer = fileURLToPath(new URL('..', import.meta.url));
 
@@ -80,7 +80,7 @@ export default defineNitroPlugin((nitro) => {
 async function generate(workers?: string) {
   const root = mkdtempSync(join(tmpdir(), 'duxt-prerender-links-'));
   try {
-    symlinkSync(join(layer, 'node_modules'), join(root, 'node_modules'), 'dir');
+    linkFixtureDependencies(root);
     for (const [file, content] of Object.entries(SITE)) {
       mkdirSync(dirname(join(root, file)), { recursive: true });
       writeFileSync(join(root, file), content);
