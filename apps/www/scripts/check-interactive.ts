@@ -1494,6 +1494,7 @@ async function demoSidebar(browser: Browser) {
         lines.push(list.className);
     return {
       segment: style(current)?.borderInlineStartColor,
+      text: style(current)?.color,
       primary,
       lines: lines.length,
       heading: style(heading)?.fontWeight,
@@ -1504,6 +1505,11 @@ async function demoSidebar(browser: Browser) {
     drawn.segment,
     drawn.primary,
     `A page below a folder has no segment: ${JSON.stringify(drawn)}`
+  );
+  assert.equal(
+    drawn.text,
+    drawn.primary,
+    `The current page below a folder keeps its active text colour: ${JSON.stringify(drawn)}`
   );
   assert.equal(
     drawn.lines,

@@ -446,10 +446,9 @@
   --typeset-flow: calc(1.25em * var(--duxt-density, 1));
 }
 
-/* The bar sits on the tree's rule. A filled item keeps that edge and
-   takes both colours from the same foreground/background pair. */
+/* Links at every depth share the active colours. The tree decides which
+   links also sit on a line and can light a segment of it. */
 .duxt-active-item {
-  border-inline-start-color: var(--primary);
   background-color: var(--duxt-active-fill, transparent);
   color: var(--duxt-active-ink, var(--primary));
 }

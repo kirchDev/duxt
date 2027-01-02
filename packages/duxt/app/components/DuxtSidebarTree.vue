@@ -71,7 +71,7 @@ function setOpen(key: string, value: boolean) {
           class="flex items-center gap-2 rounded-md border-s px-3 py-(--duxt-nav-padding) font-semibold transition-colors"
           :class="
             isCurrent(group.section)
-              ? 'duxt-active-item'
+              ? 'duxt-active-item border-primary'
               : 'border-transparent text-foreground hover:bg-accent'
           "
         >

@@ -37,7 +37,8 @@ const indent = computed(() =>
 </script>
 
 <template>
-  <!-- Each entry overlaps the tree's line by the width of its border. -->
+  <!-- Only first-level entries light a segment of the group's line. Nested
+       pages keep the active text or fill without adding another bar. -->
   <DuxtNavigation
     v-if="item.children?.length"
     :items="[item]"
@@ -50,11 +51,12 @@ const indent = computed(() =>
     :aria-current="path === item.path ? 'page' : active ? 'true' : undefined"
     :style="indent"
     class="-ms-px flex items-center gap-2 rounded-e-md border-s px-2 py-(--duxt-nav-padding) leading-5 transition-colors"
-    :class="
+    :class="[
       active
         ? 'duxt-active-item'
-        : 'border-transparent text-muted-foreground hover:bg-accent hover:text-foreground'
-    "
+        : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+      active && props.depth === 1 ? 'border-primary' : 'border-transparent'
+    ]"
   >
     <Icon v-if="iconOf(item)" :name="iconOf(item)!" class="size-4 shrink-0" />
     <DuxtNavigationTitle :text="item.title" :since="item.since" />
