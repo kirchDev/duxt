@@ -232,7 +232,7 @@ jobs:
       - name: Cache downloaded sources
         id: downloads
         if: steps.public.outputs.cacheable == 'true' && steps.sources.outputs.cacheable == 'true' && steps.sources.outputs.verified == 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ steps.sources.outputs.paths }}
           key: ${{ steps.sources.outputs.key }}
@@ -334,7 +334,7 @@ jobs:
           if [ -n "$PAGES_PER_SHARD" ]; then args+=(--pages-per-shard "$PAGES_PER_SHARD"); fi
           if [ -n "$MAX_PARTS" ]; then args+=(--max-parts "$MAX_PARTS"); fi
           start=$(date +%s%3N)
-          pnpm exec duxt prerender inventory "${args[@]}"
+          /usr/bin/time -v pnpm exec duxt prerender inventory "${args[@]}"
           {
             echo "start=$start"
             echo "attempt=$GITHUB_RUN_ATTEMPT"
@@ -497,7 +497,7 @@ jobs:
           if [ "${RENDER_WORKERS:-1}" != 1 ]; then
             export DUXT_PRERENDER_WORKERS="$RENDER_WORKERS"
           fi
-          pnpm exec duxt prerender render --plan "$RUNNER_TEMP/plan" \
+          /usr/bin/time -v pnpm exec duxt prerender render --plan "$RUNNER_TEMP/plan" \
             --shard "$PART/$parts" --output "$RUNNER_TEMP/part" | tee "$RUNNER_TEMP/render.log"
           echo "finished=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
 
@@ -676,7 +676,7 @@ jobs:
             args+=(--wait-for-shards 5400)
           fi
           echo "started=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
-          "${launch[@]}" pnpm exec duxt prerender assemble --plan "$RUNNER_TEMP/plan" \
+          /usr/bin/time -v "${launch[@]}" pnpm exec duxt prerender assemble --plan "$RUNNER_TEMP/plan" \
             --shards "$RUNNER_TEMP/shards" --output .output "${args[@]}"
           if [ "${PREPARE_DURING_RENDER:-}" = true ] && [ -f "$RUNNER_TEMP/duxt-defer-assembly" ]; then
             test ! -e "$RUNNER_TEMP/shards"
@@ -794,10 +794,9 @@ jobs:
       - name: Save pruned OG images
         if: ${{ !cancelled() && env.DUXT_WWW == 'true' && needs.inventory.outputs.public-sources == 'true' && steps.assemble.outcome == 'success' && steps.assemble.outputs.deferred != 'true' }}
         continue-on-error: true
-        uses: ./.github/actions/save-deploy-og-cache
-        with:
-          path: ${{ steps.og.outputs.path }}
-          key: ${{ steps.og.outputs.key }}
+        run: |
+          node apps/www/scripts/deploy-og-cache.ts apps/www "$RUNNER_TEMP/www-og-usage.jsonl"
+          tar --zstd -cf "$RUNNER_TEMP/og-local.tar.zst" -C "$SITE/.cache" og-image
 
       - name: Gather the consumer OG cache
         if: env.DUXT_WWW != 'true'
@@ -849,13 +848,6 @@ jobs:
             {preset:$preset,routes:[$timings | to_entries[] | [.key,.value]]}
           ' "$previous" "$RUNNER_TEMP"/shards/*/part.json > "$RUNNER_TEMP/render-history.json"
 
-      - name: Save successful route timings
-        if: needs.inventory.outputs.public-sources == 'true' && steps.assemble.outputs.deferred != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/render-history.json
-          key: duxt-route-times-v1-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.run_id }}-${{ github.run_attempt }}
-
       - name: Wait for site validation
         wait: validate
 
@@ -873,31 +865,20 @@ jobs:
           fi
           node apps/www/scripts/stage-page-cache.ts "$SITE/.output" "$RUNNER_TEMP/duxt-pages"
 
-      # Before the pages: an inventory that finds them finds their receipt.
-      - name: Save the receipt of the validated pages
-        if: steps.cache.outcome == 'success'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/duxt-pages/.duxt-page-cache.json
-          key: receipt-duxt-pages-v1-${{ github.run_id }}-${{ github.run_attempt }}
-
-      # Staging has finished moving the analysis out of .output. Both
-      # archives now only read the validated files, including hard links.
-      - name: Save validated rendered pages
+      - name: Pack validated rendered pages locally
         id: save-pages
         background: true
         if: steps.cache.outcome == 'success'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/duxt-pages
-          key: duxt-pages-v1-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          tar --zstd -cf "$RUNNER_TEMP/local-pages.tar.zst" -C "$RUNNER_TEMP" duxt-pages
+          du -sb "$RUNNER_TEMP/local-pages.tar.zst"
 
       - name: Pack the build
         if: steps.assemble.outputs.deferred != 'true'
         id: pack
         run: |
           started=$(date +%s%3N)
-          tar -I 'zstd -T0 -1' -cf "$RUNNER_TEMP/duxt-output.tar.zst" -C "$SITE" .output
+          /usr/bin/time -v tar -I 'zstd -T0 -1' -cf "$RUNNER_TEMP/duxt-output.tar.zst" -C "$SITE" .output
           finished=$(date +%s%3N)
           {
             echo "ms=$((finished - started))"
