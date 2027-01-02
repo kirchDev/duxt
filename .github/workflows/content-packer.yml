@@ -1,82 +1,146 @@
-# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
-
-# NOT A STUB. There is no body in kirchDev/workflows for this repository's
-# two-target Docker fixture: build the app and packer from one checkout, extract
-# the compatibility artefact, then publish changed Markdown as a different UID.
-# If another repository needs this contract, move the shared body there.
-#
-# OUTSIDE `pnpm check`: this verifies Docker image layout, dependency links and
-# cross-user bind-mount publication. It needs Docker and two additional image
-# builds; the ordinary Node build and tests cannot prove those properties.
-# The shared fixture explicitly uses history: false: the Docker context excludes
-# checkout metadata and neither target needs Git. History-enabled packers must
-# instead retain Git and full history in the packer, never in the runtime app.
-# The workflows carrying jobs are inventoried in AGENTS.md; each header
-# states why it is an exception to calling a central body.
-name: Content packer
-
+name: W3 replay public samples
 on:
-  pull_request:
-    branches: [main, dev]
-    paths:
-      - packages/duxt/**
-      - examples/content-bundles/**
-      - .dockerignore
-      - pnpm-lock.yaml
-      - .github/workflows/content-packer.yml
-  push:
-    branches: [main, dev]
-    paths:
-      - packages/duxt/**
-      - examples/content-bundles/**
-      - .dockerignore
-      - pnpm-lock.yaml
-      - .github/workflows/content-packer.yml
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: content-packer-${{ github.ref }}
-  cancel-in-progress: true
+  actions: read
 
 jobs:
-  images:
+  compare:
+    if: github.repository == 'kirchDev/duxt' && github.ref == 'refs/heads/lab/10wh-wave3-replay'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        inventory: ['53242818939', '53244371611']
+        part: ['1', '2']
+    env:
+      SITE: apps/www
+      DUXT_WWW: 'true'
+      DUXT_MERMAID_REQUIRE_BROWSER: '1'
+      NITRO_PRESET: cloudflare-module
+      NODE_OPTIONS: --max-old-space-size-percentage=70
+      REVISION: 71df676e00eae73cc7af44a5d15dbca9b85c67d5
+      INVENTORY: ${{ matrix.inventory }}
+      PART: ${{ matrix.part }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: 71df676e00eae73cc7af44a5d15dbca9b85c67d5
+          fetch-depth: 0
           persist-credentials: false
-      - name: Build both targets from this checkout
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: |
+          test "$(git rev-parse HEAD)" = "$REVISION"
+          pnpm install --frozen-lockfile
+          echo "DUXT_BROWSER=$(command -v google-chrome)" >> "$GITHUB_ENV"
+
+      - name: Require the known public inventories
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: ${{ runner.temp }}
         run: |
-          # Both targets share BuildKit's source stage. Export the large
-          # packer image while Nuxt is building the app on the same host.
-          # Both images stay on the runner. Avoid compressing the dependencies
-          # while the app compiler is running on the same cores.
-          docker build -f examples/content-bundles/Dockerfile --target packer \
-            --output type=image,compression=uncompressed,push=false -t duxt-bundle-packer . &
-          packer=$!
-          docker build -f examples/content-bundles/Dockerfile --target app \
-            --output type=image,compression=uncompressed,push=false -t duxt-bundle-app . &
-          app=$!
-          status=0
-          wait "$packer" || status=1
-          wait "$app" || status=1
-          exit "$status"
-      - name: Read the app artefact without starting a server and pack changed content
+          set -euo pipefail
+          for run in 53242818939 53244371611; do
+            case "$run" in
+              53242818939)
+                artifact=18443970237
+                hash=7bff18884fcd1789158354781030e760e5e7980b25f612133dfc7b04e8fa8cd9
+                ;;
+              53244371611)
+                artifact=18443368635
+                hash=c55dddcbcffb2e23a96c571ee23cddbbf81f3df8d901ee1cbb2b5b5cfaaaa6de
+                ;;
+            esac
+            gh api "repos/kirchDev/duxt/actions/artifacts/$artifact" |
+              jq -e --arg run "$run" --arg sha "$REVISION" --arg hash "$hash" '
+                .name == ("duxt-inventory-" + $run + "-1") and
+                .workflow_run.head_sha == $sha and .workflow_run.id == ($run|tonumber) and
+                .digest == ("sha256:" + $hash)' >/dev/null
+            gh api "repos/kirchDev/duxt/actions/artifacts/$artifact/zip" > "$run.zip"
+            echo "$hash  $run.zip" | sha256sum --strict -c
+            mkdir "$run"
+            unzip -p "$run.zip" inventory.tar.zst | tar --zstd -C "$run" -xf -
+          done
+
+      - name: Render the sampled routes fresh under their original identities
+        working-directory: apps/www
+        env:
+          DUXT_PRERENDER_WORKERS: '2'
+          DUXT_DEPLOY_OG_WITNESS: ${{ runner.temp }}/www-og-usage.jsonl
+          DUXT_POSTHOG_KEY: ${{ vars.POSTHOG_PROJECT_TOKEN }}
         run: |
-          mkdir -p expected publish
-          container=$(docker create duxt-bundle-app)
-          docker cp "$container:/app/duxt-content-compat.json" expected/compat.json
-          docker rm "$container"
-          echo 'Updated after the app image was built.' >> examples/content-bundles/site/docs/index.md
-          docker run --rm \
-            -v "$PWD/expected:/expected:ro" \
-            -v "$PWD/publish:/publish" \
-            -v "$PWD/examples/content-bundles/site/docs:/app/examples/content-bundles/site/docs:ro" \
-            duxt-bundle-packer --expect /expected/compat.json --publish /publish
-          bundle=$(cat publish/current)
-          test -f "publish/$bundle/bundle.json"
-          (cd "publish/$bundle" && sha256sum --check SHA256SUMS)
+          mv "$RUNNER_TEMP/$INVENTORY/plan" "$RUNNER_TEMP/plan"
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict'
+          import { readFileSync, writeFileSync } from 'node:fs'
+          const { INVENTORY:id, RUNNER_TEMP:root } = process.env
+          const path = root+'/plan/plan.json'
+          const from = k => k === id ? path : root+'/'+k+'/plan/plan.json'
+          const [a,b] = ['53242818939','53244371611'].map(k => JSON.parse(readFileSync(from(k))))
+          for (const key of ['buildId','inputsId','clientAssets','diagrams']) assert.equal(a[key],b[key])
+          assert.deepEqual(a.routes.map(r=>[r.path,r.input,r.group]),b.routes.map(r=>[r.path,r.input,r.group]))
+          assert.equal(b.parts,2)
+          const sampled = b.routes.filter(r=>r.sample)
+          assert.equal(sampled.length,245)
+          assert.equal(sampled.filter(r=>r.sampleHash).length,sampled.length)
+          writeFileSync(root+'/expected.json', JSON.stringify(sampled))
+          const selected = id==='53242818939'?a:b
+          // Two diagnostic shards receive the original requests in the original order.
+          // Reused pages are kept in the plan and assigned to an unrequested third part.
+          // Compare the samples after saving the fresh responses for diagnosis.
+          selected.parts=3
+          selected.routes=selected.routes.map(({path,group,input},i)=>({
+            path,group,input,owner:b.routes[i].reuse?3:b.routes[i].owner
+          }))
+          writeFileSync(path,JSON.stringify(selected))
+          JS
+          pnpm exec duxt prerender render --plan "$RUNNER_TEMP/plan" \
+            --shard "$PART/3" --output "$RUNNER_TEMP/part"
+
+      - name: Keep the fresh public samples
+        working-directory: ${{ runner.temp }}
+        run: |
+          tar --zstd -cf samples.tar.zst part/public part/part.json expected.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: samples-${{ matrix.inventory }}-${{ matrix.part }}
+          path: ${{ runner.temp }}/samples.tar.zst
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Check every sample against the original generation
+        working-directory: ${{ runner.temp }}
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs'
+          import { createHash } from 'node:crypto'
+          import assert from 'node:assert/strict'
+          const expected = JSON.parse(readFileSync('expected.json')).filter(p=>p.owner===Number(process.env.PART))
+          const { routes } = JSON.parse(readFileSync('part/part.json'))
+          const m = new Map(routes.map(r=>[r.route,r]))
+          const sha = x => createHash('sha256').update(x).digest('hex')
+          const bad=[]
+          for(const row of expected){
+            const html=m.get(row.path)
+            const payload=m.get((row.path==='/'?'':row.path)+'/_payload.json')
+            const records=[html,payload,...html.assets.map(k=>m.get(k))]
+            const rows=records.map(({route,fileName,hash,contentType})=>{
+              assert.equal(sha(readFileSync('part/public/'+fileName)),hash)
+              return [route,fileName,hash,contentType]
+            }).sort(([a],[b])=>a<b?-1:Number(a>b))
+            if(sha(JSON.stringify(rows))!==row.sampleHash)bad.push(row.path)
+          }
+          console.log(JSON.stringify({expected:expected.length,bad},null,2))
+          assert.ok(expected.length>0)
+          assert.equal(bad.length,0)
+          JS
