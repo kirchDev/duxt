@@ -1,15 +1,24 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   themeAccents,
+  themeActiveItems,
   themeBases,
+  themeCodeFonts,
   themeCodes,
+  themeDensities,
   themeFonts,
   themeRadii,
+  themeReadingWidths,
   themeTokens
 } from '../../../packages/duxt/app/lib/theme-presets';
-import { accentContrastFailures } from '../../../packages/duxt/app/lib/theme-contrast';
+import { themeContrast } from '../../../packages/duxt/app/lib/theme-color';
+import {
+  accentContrastFailures,
+  THEME_CONTRAST
+} from '../../../packages/duxt/app/lib/theme-contrast';
 import { resolveTheme } from '../../../packages/duxt/build/config/theme';
-import { accentCss, previewTokens, themeEntry } from '../app/create/output';
+import { baseColours, colourHex } from '../app/create/colours';
+import { customCss, previewTokens, themeEntry } from '../app/create/output';
 import {
   acceptDraft,
   createChoices,
@@ -51,7 +60,11 @@ it('takes the defaults from the layer', async () => {
     accent: 'blue',
     radius: 'lg',
     font: 'inter',
-    code: 'github-default'
+    code: 'github-default',
+    codeFont: 'jetbrains-mono',
+    readingWidth: 'wide',
+    density: 'compact',
+    activeItem: 'background'
   };
   vi.resetModules();
   vi.doMock(
@@ -80,7 +93,11 @@ it('offers every name of the catalogue', () => {
     radius: Object.keys(themeRadii),
     body: Object.keys(themeFonts),
     heading: Object.keys(themeFonts),
-    code: Object.keys(themeCodes)
+    code: Object.keys(themeCodes),
+    codeFont: Object.keys(themeCodeFonts),
+    readingWidth: Object.keys(themeReadingWidths),
+    density: Object.keys(themeDensities),
+    activeItem: Object.keys(themeActiveItems)
   });
 });
 
@@ -112,6 +129,124 @@ describe('a custom accent', () => {
       acceptDraft(createDefaults, draft({ accent: 'custom', custom }))
     ).toEqual({ selection: { ...createDefaults, accent: own }, problems: {} });
   });
+});
+
+describe('a custom base', () => {
+  const base = { light: '#fdf9f3', dark: '#15111b' };
+  const accent = { light: '#5835b6', dark: '#ba99ff' };
+
+  it('converts an opaque colour for the native picker', () => {
+    expect(colourHex('#123')).toBe('#112233');
+    expect(colourHex('#BA99FFff')).toBe('#ba99ff');
+    expect(colourHex('oklch(1 0 0)')).toBe('#ffffff');
+    expect(colourHex('oklch(0 0 0)')).toBe('#000000');
+    expect(colourHex('#ff00ff33')).toBeUndefined();
+  });
+
+  it.each([
+    ['', 'incomplete'],
+    ['#abcd', 'invalid'],
+    [accent.light, 'contrast']
+  ])('keeps the previous background for %s (%s)', (light, reason) => {
+    const before = { ...createDefaults, base, accent };
+    const { selection, problems } = acceptDraft(before, {
+      ...createDraft(before),
+      customBase: { ...base, light },
+      radius: 'lg'
+    });
+    expect(selection).toEqual({ ...before, radius: 'lg' });
+    expect(problems).toEqual({
+      base: expect.objectContaining({ reason, modes: ['light'] })
+    });
+  });
+
+  it('accepts edits in light when both dark colours have too little contrast', () => {
+    const before = {
+      ...createDefaults,
+      base: { light: '#a60707', dark: '#827d7d' },
+      accent: { light: '#fee1e1', dark: '#330000' }
+    };
+    const { selection, problems } = acceptDraft(before, {
+      ...createDraft(before),
+      customBase: { light: '#b30000', dark: '#a70202' },
+      custom: { light: '#ffeeee', dark: '#723c3c' }
+    });
+    expect(selection).toEqual({
+      ...before,
+      base: { light: '#b30000', dark: before.base.dark },
+      accent: { light: '#ffeeee', dark: before.accent.dark }
+    });
+    expect(problems).toMatchObject({
+      base: { reason: 'contrast', modes: ['dark'] },
+      accent: { reason: 'contrast', modes: ['dark'] }
+    });
+  });
+
+  it.each(['', '#1234', accent.light])(
+    'accepts a dark background with an unfinished or unreadable light value of %s',
+    (light) => {
+      const before = { ...createDefaults, base, accent };
+      const { selection, problems } = acceptDraft(before, {
+        ...createDraft(before),
+        customBase: { light, dark: '#160c18' }
+      });
+      expect(selection.base).toEqual({ light: base.light, dark: '#160c18' });
+      expect(problems.base?.modes).toEqual(['light']);
+    }
+  );
+
+  it('keeps text readable on the page, cards and muted surfaces', () => {
+    const greys = Array.from(
+      { length: 256 },
+      (_, i) => '#' + i.toString(16).padStart(2, '0').repeat(3)
+    );
+    for (const background of [
+      ...greys,
+      '#ff0000',
+      '#00ff00',
+      '#0000ff',
+      'oklch(53% 0.22 90)'
+    ]) {
+      const tokens = baseColours(
+        { light: background, dark: background },
+        true
+      ).light;
+      expect(tokens.background).toBe(background);
+      for (const ink of ['foreground', 'muted-foreground'])
+        for (const surface of ['background', 'card', 'muted'])
+          expect(
+            themeContrast(tokens[ink]!, tokens[surface]!)
+          ).toBeGreaterThanOrEqual(THEME_CONTRAST);
+      expect(
+        themeContrast(tokens.primary!, tokens['primary-foreground']!)
+      ).toBeGreaterThanOrEqual(THEME_CONTRAST);
+    }
+  });
+
+  it.each(['none', 'violet', accent] as const)(
+    'exports the same tokens as the preview with accent %o',
+    (accent) => {
+      const selection = { ...createDefaults, base, accent };
+      const theme = resolveTheme(written(themeEntry(selection)));
+      expect(theme.base).toBe('neutral');
+      const tokens = themeTokens(theme);
+      const css = customCss(selection)!;
+      for (const mode of ['light', 'dark'] as const) {
+        const selector = mode === 'light' ? ':root' : '.dark';
+        const block = css.split(selector + ' {')[1]!.split('}')[0]!;
+        const overrides = Object.fromEntries(
+          Array.from(
+            block.matchAll(/--([\w-]+): ([^;]+);/g),
+            ([, key, value]) => [key, value]
+          )
+        );
+        expect(overrides.background).toBe(base[mode]);
+        expect({ ...tokens[mode], ...overrides }).toEqual(
+          previewTokens(selection)[mode]
+        );
+      }
+    }
+  );
 });
 
 it('checks the whole selection, so a base can fail with an accepted accent', () => {
@@ -153,14 +288,21 @@ it('shuffles to another accepted combination of presets', () => {
 });
 
 it('draws again when the first draw is the current selection', () => {
-  const draws = [0, 0, 0, 0, 0, 0, 0.99, 0, 0, 0, 0, 0];
+  const count = Object.keys(createChoices).length;
+  const draws = Array.from({ length: count * 2 }, (_, index) =>
+    index === count ? 0.99 : 0
+  );
   const first = {
     base: 'neutral',
     accent: 'none',
     radius: 'none',
     body: 'system',
     heading: 'system',
-    code: 'github'
+    code: 'github',
+    codeFont: 'system',
+    readingWidth: 'narrow',
+    density: 'compact',
+    activeItem: 'bar'
   } as const;
   expect(shuffleSelection(first, () => draws.shift()!)).toEqual({
     ...first,
@@ -170,6 +312,7 @@ it('draws again when the first draw is the current selection', () => {
 
 describe('the output', () => {
   const selection = {
+    ...createDefaults,
     base: 'slate',
     accent: 'violet',
     radius: 'lg',
@@ -178,7 +321,7 @@ describe('the output', () => {
     code: 'github-default'
   } as const;
 
-  it('writes every axis', () => {
+  it('omits newer options when a theme uses their defaults', () => {
     expect(themeEntry(selection)).toBe(`theme: {
   base: 'slate',
   accent: 'violet',
@@ -186,15 +329,36 @@ describe('the output', () => {
   font: { body: 'inter', heading: 'geist' },
   code: 'github-default'
 },`);
-    expect(accentCss(selection)).toBeUndefined();
+    expect(customCss(selection)).toBeUndefined();
   });
 
-  it.each([selection, createDefaults, { ...selection, accent: own }])(
+  const extended = {
+    ...selection,
+    codeFont: 'geist-mono',
+    readingWidth: 'wide',
+    density: 'relaxed',
+    activeItem: 'background'
+  } as const;
+  it('exports selected typography and layout settings as independent keys', () => {
+    expect(written(themeEntry(extended))).toMatchObject({
+      codeFont: 'geist-mono',
+      code: 'github-default',
+      readingWidth: 'wide',
+      density: 'relaxed',
+      activeItem: 'background'
+    });
+    expect(written(themeEntry({ ...selection, density: 'compact' }))).toEqual({
+      ...written(themeEntry(selection)),
+      density: 'compact'
+    });
+  });
+
+  it.each([selection, createDefaults, { ...selection, accent: own }, extended])(
     'is what the build accepts and the preview shows: %o',
     (selection) => {
       const theme = resolveTheme(written(themeEntry(selection)));
-      const { accent, ...rest } = toTheme(selection);
-      expect(theme).toEqual(accent === undefined ? rest : { accent, ...rest });
+      expect(themeTokens(theme)).toEqual(previewTokens(selection));
+      expect(theme.code).toEqual(selection.code);
     }
   );
 
@@ -204,7 +368,7 @@ describe('the output', () => {
   });
 
   it('gives a custom accent as CSS for both modes', () => {
-    expect(accentCss({ ...selection, accent: own })).toBe(`:root {
+    expect(customCss({ ...selection, accent: own })).toBe(`:root {
   --primary: #4f46e5;
   --primary-foreground: oklch(1 0 0);
   --ring: #4f46e5;

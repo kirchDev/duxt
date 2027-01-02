@@ -22,6 +22,10 @@ function read(page: Page) {
       radius: style('.bg-card').borderRadius,
       body: style('p').fontFamily,
       heading: style('h2').fontFamily,
+      codeFont: style('.duxt-code-body code').fontFamily,
+      readingWidth: getComputedStyle(box).maxWidth,
+      density: style('.bg-card').paddingTop,
+      activeItem: style('a[aria-current="page"]').backgroundColor,
       code: token('.duxt-code-body', "'POST'"),
       editor: token('.cm-content', '"north-3"'),
       page: getComputedStyle(document.documentElement).getPropertyValue(
@@ -50,7 +54,18 @@ async function settled(
   }
 }
 
-const AXES = ['base', 'accent', 'radius', 'body', 'heading', 'code'] as const;
+const AXES = [
+  'base',
+  'accent',
+  'radius',
+  'body',
+  'heading',
+  'codeFont',
+  'code',
+  'readingWidth',
+  'density',
+  'activeItem'
+] as const;
 
 async function checkMode(
   browser: Browser,
@@ -124,9 +139,13 @@ async function checkMode(
         seen.set(drawn[axis], name);
         assert.equal(drawn.page, initial.page, `${where} left the preview`);
         assert.equal(drawn.title, initial.title, `${where} left the preview`);
-        if (axis === 'body' || axis === 'heading') {
+        if (axis === 'body' || axis === 'heading' || axis === 'codeFont') {
           const family = /^"?([^",]+)/.exec(drawn[axis]!)![1]!;
-          assert.equal(family.toLowerCase(), `${name} variable`, where);
+          assert.equal(
+            family.toLowerCase(),
+            `${name.replaceAll('-', ' ')} variable`,
+            where
+          );
           assert.ok(
             await page.evaluate(
               async (font) =>
@@ -135,8 +154,9 @@ async function checkMode(
             ),
             `${where}: ${family} has a font file`
           );
-          const other = axis === 'body' ? 'heading' : 'body';
-          assert.equal(drawn[other], initial[other], `${where}: ${other}`);
+          for (const other of ['body', 'heading', 'codeFont', 'code'] as const)
+            if (other !== axis)
+              assert.equal(drawn[other], initial[other], `${where}: ${other}`);
         }
       }
       assert.equal(seen.size, names.length, `${colorScheme}: ${axis}`);

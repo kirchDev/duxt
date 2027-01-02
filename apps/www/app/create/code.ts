@@ -4,9 +4,6 @@ import type {
   ThemeTokens
 } from '@duxt/lib/theme-presets';
 
-/** The page the preview frames, without a locale. */
-export const CREATE_PAGE = '/customization/theme';
-
 /** What one kind of token is coloured by each code preset. */
 export type CreateColour = Record<ThemeCode, ThemeModes<string>>;
 

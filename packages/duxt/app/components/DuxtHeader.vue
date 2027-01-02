@@ -16,8 +16,15 @@ const landingOnly = duxt.deployment === 'landing';
 const docsLink = landingOnly ? useDuxtDocsLink() : undefined;
 const { t } = useI18n();
 
+// The boot script can resolve a dark system preference before hydration.
+// Match the server until this header mounts, so Vue updates both the
+// label and icon even if the reader never touches the switch.
+const headerMounted = useMounted();
+const dark = computed(
+  () => (headerMounted.value || colorMode.forced) && colorMode.value === 'dark'
+);
 const themeLabel = computed(() =>
-  colorMode.value === 'dark' ? t('duxt.theme.toLight') : t('duxt.theme.toDark')
+  dark.value ? t('duxt.theme.toLight') : t('duxt.theme.toDark')
 );
 
 const navigation = landingOnly ? ref([]) : (await useDuxtNavigation()).data;
@@ -490,11 +497,7 @@ onMounted(() =>
                     @click="toggleTheme"
                   >
                     <Icon
-                      :name="
-                        colorMode.value === 'dark'
-                          ? 'lucide:sun'
-                          : 'lucide:moon'
-                      "
+                      :name="dark ? 'lucide:sun' : 'lucide:moon'"
                       class="size-4"
                     />
                   </UiButton>
@@ -631,9 +634,7 @@ onMounted(() =>
               @click="toggleTheme"
             >
               <Icon
-                :name="
-                  colorMode.value === 'dark' ? 'lucide:sun' : 'lucide:moon'
-                "
+                :name="dark ? 'lucide:sun' : 'lucide:moon'"
                 class="size-4"
               />
             </UiButton>

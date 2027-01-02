@@ -1,0 +1,13 @@
+{
+  // Both sites bundle the preview code. The demo builds independently, before
+  // Nuxt has generated the website's tsconfig. Each app still type-checks its
+  // Nuxt entry points (auto-imports and #build) in its own project.
+  "extends": "../../../../tsconfig.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ESNext", "DOM", "DOM.Iterable"]
+  },
+  "include": ["*.ts"],
+  "exclude": ["editor.ts", "frame.ts"]
+}

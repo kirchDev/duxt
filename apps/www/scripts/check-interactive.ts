@@ -42,13 +42,18 @@ if (!executablePath) throw new Error(missingBrowser('check:interactive'));
 const DEMO_PARTS = ['sidebar', 'focus', 'header', 'menu'];
 const part = process.env.CI_CHECK_PART;
 const origin = 'http://127.0.0.1:3137';
+const demoOrigin = 'http://127.0.0.1:3141';
 const server = DEMO_PARTS.includes(part ?? '')
   ? undefined
-  : startBuiltServer({ port: 3137, origin });
-const demoOrigin = 'http://127.0.0.1:3141';
+  : startBuiltServer({
+      port: 3137,
+      origin,
+      env: { NUXT_PUBLIC_CREATE_DEMO_ORIGIN: demoOrigin }
+    });
 const demoServer = startBuiltServer({
   port: 3141,
   origin: demoOrigin,
+  env: { NUXT_PUBLIC_CREATE_EDITOR_ORIGIN: origin },
   app: 'demo'
 });
 const devCi =
@@ -221,7 +226,7 @@ function interfaceParts(browser: Browser) {
       checkPostHog: () => checkPostHog(browser, origin)
     },
     create: {
-      checkCreatePage: () => checkCreatePage(browser, origin),
+      checkCreatePage: () => checkCreatePage(browser, origin, demoOrigin),
       checkConsent: () => checkConsent(browser, origin)
     },
     focus: {
@@ -1489,6 +1494,7 @@ async function demoSidebar(browser: Browser) {
         lines.push(list.className);
     return {
       segment: style(current)?.borderInlineStartColor,
+      text: style(current)?.color,
       primary,
       lines: lines.length,
       heading: style(heading)?.fontWeight,
@@ -1499,6 +1505,11 @@ async function demoSidebar(browser: Browser) {
     drawn.segment,
     drawn.primary,
     `A page below a folder has no segment: ${JSON.stringify(drawn)}`
+  );
+  assert.equal(
+    drawn.text,
+    drawn.primary,
+    `The current page below a folder keeps its active text colour: ${JSON.stringify(drawn)}`
   );
   assert.equal(
     drawn.lines,

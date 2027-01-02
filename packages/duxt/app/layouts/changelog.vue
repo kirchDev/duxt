@@ -93,7 +93,7 @@ const headerOffset = 'calc(3.75rem + var(--duxt-announcement-height, 0px))';
         <main
           id="duxt-main"
           tabindex="-1"
-          class="mx-auto flex w-full min-w-0 max-w-3xl flex-1 outline-none"
+          class="mx-auto flex w-full min-w-0 max-w-[var(--duxt-reading-width,var(--container-3xl))] flex-1 outline-none"
         >
           <slot />
         </main>

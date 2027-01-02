@@ -410,10 +410,10 @@
       font-weight: 500;
       text-align: start;
       white-space: nowrap;
-      padding: 0.65em 1em;
+      padding: calc(0.65em * var(--duxt-density, 1)) 1em;
     }
     &:where(:is(tbody, tfoot) :is(td, th)) {
-      padding: 0.75em 1em;
+      padding: calc(0.75em * var(--duxt-density, 1)) 1em;
       text-align: start;
       vertical-align: top;
       border-block-start: 1px solid var(--typeset-rule);

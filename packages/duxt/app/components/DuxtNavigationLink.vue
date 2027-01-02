@@ -37,9 +37,8 @@ const indent = computed(() =>
 </script>
 
 <template>
-  <!-- An entry lies on its level's line with a segment of its own, the way
-       the contents list draws one: transparent, so the muted line shows
-       through, and `primary` on the current page (#239). -->
+  <!-- Only first-level entries light a segment of the group's line. Nested
+       pages keep the active text or fill without adding another bar. -->
   <DuxtNavigation
     v-if="item.children?.length"
     :items="[item]"
@@ -51,16 +50,12 @@ const indent = computed(() =>
     :to="localeLink(item.path)"
     :aria-current="path === item.path ? 'page' : active ? 'true' : undefined"
     :style="indent"
-    class="-ms-px flex items-center gap-2 rounded-e-md border-s px-2 py-1.5 leading-5 transition-colors hover:bg-accent"
+    class="-ms-px flex items-center gap-2 rounded-e-md border-s px-2 py-(--duxt-nav-padding) leading-5 transition-colors"
     :class="[
-      active ? 'text-primary' : 'text-muted-foreground hover:text-foreground',
-      // Only the first level lies on the group's line; deeper levels step in
-      // without one, and colour alone marks the current page.
-      props.depth > 1
-        ? 'border-transparent'
-        : active
-          ? 'border-primary'
-          : 'border-transparent'
+      active
+        ? 'duxt-active-item'
+        : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+      active && props.depth === 1 ? 'border-primary' : 'border-transparent'
     ]"
   >
     <Icon v-if="iconOf(item)" :name="iconOf(item)!" class="size-4 shrink-0" />

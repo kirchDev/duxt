@@ -68,7 +68,10 @@ const backlinks = computed(() => {
     <article
       data-wiki-article
       class="min-w-0 flex-1 py-8 xl:mx-auto xl:w-full"
-      :class="!controls.fullWidth && 'max-w-3xl'"
+      :class="
+        !controls.fullWidth &&
+        'max-w-[var(--duxt-reading-width,var(--container-3xl))]'
+      "
     >
       <DuxtPageOutline :links="outline" />
 

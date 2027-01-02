@@ -188,7 +188,7 @@ function setOpen(item: ContentNavigationItem, value: boolean) {
         <template v-if="item.children?.length && !props.collapsible">
           <p
             data-duxt-navigation-heading
-            class="flex items-center gap-2 px-2 py-1.5 font-medium text-foreground"
+            class="flex items-center gap-2 px-2 py-(--duxt-nav-padding) font-medium text-foreground"
           >
             <Icon
               v-if="iconOf(item)"
@@ -213,7 +213,7 @@ function setOpen(item: ContentNavigationItem, value: boolean) {
                its parent, on the parent's line, set apart from the heading by
                weight and colour as well (#239). -->
           <UiCollapsibleTrigger
-            class="group flex w-full cursor-pointer items-center gap-2 px-2 py-1.5 transition-colors"
+            class="group flex w-full cursor-pointer items-center gap-2 px-2 py-(--duxt-nav-padding) transition-colors"
             :style="isGroup(item) ? undefined : indent(props.depth)"
             :class="
               isGroup(item)

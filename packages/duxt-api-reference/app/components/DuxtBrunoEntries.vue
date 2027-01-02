@@ -23,10 +23,16 @@ defineProps<{ entries?: DuxtBrunoEntry[] }>();
   <table v-if="entries?.length" class="w-full text-start text-sm">
     <thead>
       <tr class="border-b border-border/60">
-        <th scope="col" class="py-2 pe-4 font-medium">
+        <th
+          scope="col"
+          class="py-[calc(0.5rem*var(--duxt-density,1))] pe-4 font-medium"
+        >
           {{ $t('duxt.bruno.name') }}
         </th>
-        <th scope="col" class="py-2 font-medium">
+        <th
+          scope="col"
+          class="py-[calc(0.5rem*var(--duxt-density,1))] font-medium"
+        >
           {{ $t('duxt.bruno.value') }}
         </th>
       </tr>
@@ -38,13 +44,17 @@ defineProps<{ entries?: DuxtBrunoEntry[] }>();
         :key="`${entry.name}-${entry.value}`"
         class="border-b border-border/40 last:border-b-0"
       >
-        <td class="py-2 pe-4 align-top font-mono text-xs break-all">
+        <td
+          class="py-[calc(0.5rem*var(--duxt-density,1))] pe-4 align-top font-mono text-xs break-all"
+        >
           <span :class="entry.disabled && 'text-muted-foreground line-through'">
             {{ entry.name }}
           </span>
         </td>
 
-        <td class="py-2 align-top font-mono text-xs break-all">
+        <td
+          class="py-[calc(0.5rem*var(--duxt-density,1))] align-top font-mono text-xs break-all"
+        >
           <UiBadge v-if="entry.redacted" variant="secondary">
             {{ $t('duxt.bruno.withheld') }}
           </UiBadge>

@@ -68,13 +68,18 @@ function setOpen(key: string, value: boolean) {
                 : undefined
           "
           data-duxt-sidebar-group-link
-          class="flex items-center gap-2 rounded-md px-3 py-1.5 font-semibold transition-colors hover:bg-accent"
-          :class="isCurrent(group.section) ? 'text-primary' : 'text-foreground'"
+          class="flex items-center gap-2 rounded-md border-s px-3 py-(--duxt-nav-padding) font-semibold transition-colors"
+          :class="
+            isCurrent(group.section)
+              ? 'duxt-active-item border-primary'
+              : 'border-transparent text-foreground hover:bg-accent'
+          "
         >
           <Icon
             v-if="group.section.icon"
             :name="group.section.icon"
-            class="size-4 text-muted-foreground"
+            class="size-4"
+            :class="!isCurrent(group.section) && 'text-muted-foreground'"
           />
           <span class="truncate"><DuxtBidi :text="group.section.label" /></span>
         </NuxtLink>
@@ -85,7 +90,7 @@ function setOpen(key: string, value: boolean) {
           @update:open="(value) => setOpen(sectionKey(group.section), value)"
         >
           <UiCollapsibleTrigger
-            class="group flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 font-semibold text-foreground transition-colors hover:bg-accent"
+            class="group flex w-full cursor-pointer items-center gap-2 rounded-md px-3 py-(--duxt-nav-padding) font-semibold text-foreground transition-colors hover:bg-accent"
           >
             <Icon
               v-if="group.section.icon"
@@ -112,7 +117,7 @@ function setOpen(key: string, value: boolean) {
 
         <template v-else>
           <p
-            class="flex items-center gap-2 px-3 py-1.5 font-semibold text-foreground"
+            class="flex items-center gap-2 px-3 py-(--duxt-nav-padding) font-semibold text-foreground"
           >
             <Icon
               v-if="group.section.icon"

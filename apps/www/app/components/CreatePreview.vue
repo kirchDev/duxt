@@ -4,39 +4,103 @@ import type {
   ThemeModes,
   ThemeTokens
 } from '@duxt/lib/theme-presets';
-import { CREATE_PAGE } from '../create/code';
+import { frameSource, isDemoView, viewPaths } from '../create/views';
 import { createMessages } from '../create/messages';
-import type { CreateMode, CreatePreview } from '../create/preview';
+import {
+  CREATE_APPLY,
+  CREATE_FAILED,
+  CREATE_MODE,
+  CREATE_READY,
+  CREATE_REQUEST
+} from '../create/preview';
+import type {
+  CreateMode,
+  CreatePreview,
+  CreateStatus,
+  CreateView
+} from '../create/preview';
 
-/** A real documentation page in a frame, drawn with a selection of presets. */
+/** Keep the interactive demo and the documentation independent of the editor’s theme. */
 const props = defineProps<{
+  view: CreateView;
+  enabled: boolean;
+  preset: string;
   tokens: ThemeModes<ThemeTokens>;
   code: ThemeCode;
 }>();
 const mode = defineModel<CreateMode>('mode', { required: true });
 
-/** Narrower than this, a documentation page hides its table of contents. */
-const DESKTOP = 1280;
 const TIMEOUT = 30_000;
 
 const { locale } = useI18n();
 const text = computed(() => createMessages(locale.value));
 const localeLink = useDuxtLink();
-const target = computed(() => localeLink(CREATE_PAGE));
+const remote = isDemoView(props.view);
+const demoOrigin = new URL(useRuntimeConfig().public.createDemoOrigin).origin;
+const target = computed(() => {
+  const path = localeLink(viewPaths[props.view])!;
+  return remote ? new URL(path, demoOrigin).href : path;
+});
 
-const box = useTemplateRef<HTMLElement>('box');
 const frame = useTemplateRef<HTMLIFrameElement>('frame');
-const mounted = ref(false);
 /** A new number replaces the frame, which adds nothing to the history. */
 const attempt = ref(0);
-const status = ref<'loading' | 'ready' | 'failed'>('loading');
-const size = reactive({ width: 0, height: 0, scale: 1 });
+const status = defineModel<CreateStatus>('status', { required: true });
 let preview: CreatePreview | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
 
-const apply = () => preview?.apply(toRaw(props.tokens), props.code);
-watch(() => [props.tokens, props.code], apply);
-watch(mode, (value) => preview?.setMode(value));
+// Capture the preset only when opening a page. Updating src for later edits
+// would reload the document, discard scroll position and add history entries.
+const source = shallowRef<string>();
+watch(
+  [target, () => props.enabled, attempt],
+  () => {
+    if (!props.enabled) return;
+    preview = undefined;
+    source.value = frameSource(
+      props.view,
+      target.value,
+      props.preset,
+      mode.value
+    );
+    if (import.meta.client) {
+      status.value = 'loading';
+      wait();
+    }
+  },
+  { immediate: true }
+);
+
+function send(type: string) {
+  frame.value?.contentWindow?.postMessage(
+    { type, preset: props.preset, mode: mode.value },
+    demoOrigin
+  );
+}
+function onMessage(event: MessageEvent) {
+  if (
+    event.origin !== demoOrigin ||
+    event.source !== frame.value?.contentWindow
+  )
+    return;
+  const data = event.data;
+  if (data?.type === CREATE_READY) {
+    clearTimeout(timer);
+    send(CREATE_APPLY);
+    status.value = 'ready';
+  } else if (data?.type === CREATE_FAILED) fail();
+  else if (
+    data?.type === CREATE_MODE &&
+    (data.mode === 'light' || data.mode === 'dark')
+  )
+    mode.value = data.mode;
+}
+function apply() {
+  if (remote && status.value === 'ready') send(CREATE_APPLY);
+  else preview?.apply(toRaw(props.tokens), props.code);
+}
+watch(() => props.preset, apply);
+watch(mode, (value) => (remote ? apply() : preview?.setMode(value)));
 
 function wait() {
   clearTimeout(timer);
@@ -71,98 +135,67 @@ function onMode(event: Event) {
 
 /** An error page of the browser or of a proxy never gets ready. */
 function onLoad() {
-  if (!frame.value?.contentDocument?.getElementById('__nuxt')) fail();
+  if (!props.enabled || frame.value?.contentDocument?.URL === 'about:blank')
+    return;
+  if (remote) {
+    if (status.value !== 'ready') send(CREATE_REQUEST);
+  } else if (!frame.value?.contentDocument?.getElementById('__nuxt')) fail();
 }
 
 function retry() {
-  preview = undefined;
-  status.value = 'loading';
   attempt.value++;
-  wait();
 }
 
 onMounted(() => {
-  const observer = new ResizeObserver(([entry]) => {
-    const { width, height } = entry!.contentRect;
-    const desktop = window.matchMedia('(min-width: 64rem)').matches;
-    size.scale = desktop ? Math.min(1, width / DESKTOP) : 1;
-    size.width = width / size.scale;
-    size.height = height / size.scale;
-  });
-  observer.observe(box.value!);
-  mounted.value = true;
-  wait();
-  // Later than the frame, whose page goes last of all.
-  onUnmounted(() => {
-    observer.disconnect();
-    clearTimeout(timer);
-  });
+  // A server-rendered iframe may already have announced itself before
+  // Vue attached the listeners. Ask the current document to replay once.
+  if (remote) window.addEventListener('message', onMessage);
+  if (props.enabled && !preview) {
+    const child = frame.value!.contentDocument;
+    if (
+      !child ||
+      (child.readyState === 'complete' && child.URL !== 'about:blank')
+    )
+      onLoad();
+    child?.dispatchEvent(new Event(CREATE_REQUEST));
+  }
+});
+onUnmounted(() => {
+  clearTimeout(timer);
+  if (remote) window.removeEventListener('message', onMessage);
 });
 </script>
 
 <template>
-  <section
-    :aria-label="text.preview"
-    class="overflow-hidden rounded-xl border bg-background shadow-sm"
+  <div
+    :data-create-pane="view"
+    :data-create-status="enabled ? status : 'idle'"
+    class="absolute inset-0"
   >
+    <iframe
+      v-show="status !== 'failed'"
+      :key="`${target} ${attempt}`"
+      ref="frame"
+      :src="source"
+      :data-create-src="target"
+      referrerpolicy="origin"
+      :data-create-view="view"
+      :title="text[view]"
+      class="absolute top-0 left-0 size-full origin-top-left"
+      @load="onLoad"
+      @create-preview-ready="onReady"
+      @create-preview-failed="fail"
+      @create-preview-mode="onMode"
+    />
     <div
-      class="flex flex-wrap items-center justify-between gap-2 border-b bg-muted/60 px-3 py-2"
+      v-if="status === 'failed'"
+      class="absolute inset-0 grid place-content-center justify-items-center gap-4 p-6 text-center"
     >
-      <span class="text-sm font-medium">{{ text.preview }}</span>
-      <DuxtSegmented
-        v-model="mode"
-        :label="text.previewMode"
-        :options="[
-          { value: 'light', label: text.light, icon: 'lucide:sun' },
-          { value: 'dark', label: text.dark, icon: 'lucide:moon' }
-        ]"
-      />
-    </div>
-
-    <!-- `data-duxt-window` keeps the consent banner out of the frame. -->
-    <div
-      ref="box"
-      data-duxt-window
-      data-create-preview
-      :data-create-status="status"
-      class="relative h-[36rem] overflow-hidden lg:h-[44rem]"
-    >
-      <iframe
-        v-if="mounted"
-        v-show="status !== 'failed'"
-        :key="`${target} ${attempt}`"
-        ref="frame"
-        :src="target"
-        :title="text.preview"
-        class="absolute top-0 left-0 origin-top-left"
-        :class="{ invisible: status !== 'ready' }"
-        :style="{
-          width: `${size.width}px`,
-          height: `${size.height}px`,
-          transform: `scale(${size.scale})`
-        }"
-        @load="onLoad"
-        @create-preview-ready="onReady"
-        @create-preview-failed="fail"
-        @create-preview-mode="onMode"
-      />
-      <div
-        v-if="status === 'loading'"
-        aria-hidden="true"
-        class="@container absolute inset-0 overflow-hidden bg-background"
-      >
-        <DuxtPreviewSkeleton />
-      </div>
-      <div
-        v-if="status === 'failed'"
-        class="absolute inset-0 grid place-content-center justify-items-center gap-4 p-6 text-center"
-      >
-        <p class="max-w-md text-sm text-muted-foreground">{{ text.failed }}</p>
-        <UiButton variant="outline" @click="retry">
-          <Icon name="lucide:rotate-ccw" />
-          {{ text.retry }}
-        </UiButton>
-      </div>
+      <p class="max-w-md text-sm text-muted-foreground">{{ text.failed }}</p>
+      <UiButton variant="outline" @click="retry">
+        <Icon name="lucide:rotate-ccw" />
+        {{ text.retry }}
+      </UiButton>
     </div>
     <p role="status" class="sr-only">
       {{
@@ -173,5 +206,30 @@ onMounted(() => {
             : ''
       }}
     </p>
-  </section>
+  </div>
 </template>
+
+<style scoped>
+/* Let new frames initialise at full size. Once ready, keep their documents
+   mounted without painting and laying out every hidden page on each edit. */
+[data-create-pane][inert][data-create-status='ready'] {
+  display: none;
+}
+
+[data-create-pane]:not([data-create-pane='components']) {
+  container: create-app / size;
+}
+
+/* Fit the desktop table of contents from the very first paint. Below
+   940px the documentation switches to its native mobile layout instead. */
+@container create-app (940px <= width < 1280px) {
+  @supports (transform: scale(calc(100cqw / 1280px))) {
+    iframe {
+      --scale: calc(100cqw / 1280px);
+      width: 1280px;
+      height: calc(100cqh / var(--scale));
+      transform: scale(var(--scale));
+    }
+  }
+}
+</style>
