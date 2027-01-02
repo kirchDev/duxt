@@ -21,7 +21,7 @@
     "check": "pnpm build"
   },
   "dependencies": {
-    "@kirchdev/duxt": "^0.33.1",
+    "@kirchdev/duxt": "^0.34.0",
     "nuxt": "^4.7.1"
   },
   "config": {
