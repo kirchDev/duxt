@@ -26,11 +26,18 @@ const NEUTRAL_SURFACES: ThemeModes<ThemeTokens> = {
  * Every pair the accent of a selection leaves below AA. Expects a valid
  * selection. The build warns about these, duxt.app's create page refuses them.
  */
-export function accentContrastFailures(theme: DuxtTheme) {
+export function accentContrastFailures(
+  theme: DuxtTheme,
+  surfaces?: ThemeModes<ThemeTokens>
+) {
   if (theme.accent === undefined) return [];
   const tokens = themeTokens(theme);
   return (['light', 'dark'] as const).flatMap((mode) => {
-    const values = { ...NEUTRAL_SURFACES[mode], ...tokens[mode] };
+    const values = {
+      ...NEUTRAL_SURFACES[mode],
+      ...tokens[mode],
+      ...surfaces?.[mode]
+    };
     return ACCENT_PAIRS.flatMap(([front, back]) => {
       const ratio = themeContrast(values[front]!, values[back]!);
       // Rounded down, so that 4.499 never reads as the 4.5 it misses.

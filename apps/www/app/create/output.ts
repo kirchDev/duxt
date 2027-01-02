@@ -1,5 +1,6 @@
+import { baseColours } from './colours';
 import { themeTokens } from '@duxt/lib/theme-presets';
-import { type CreateSelection, toTheme } from './selection';
+import { createDefaults, type CreateSelection, toTheme } from './selection';
 
 /** The same in every language. */
 export const createCommand =
@@ -9,7 +10,14 @@ export const createCssEntry = "css: ['~/assets/css/main.css'],";
 
 const quote = (value: string) => `'${value}'`;
 
-/** The `theme` entry of `app/app.config.ts`, with every axis written out. */
+/** Keep exports compatible with earlier layers until a new option is used. */
+export function extraOptions(selection: CreateSelection) {
+  return (
+    ['codeFont', 'readingWidth', 'density', 'activeItem'] as const
+  ).filter((axis) => selection[axis] !== createDefaults[axis]);
+}
+
+/** The `theme` entry of `app/app.config.ts`. */
 export function themeEntry(selection: CreateSelection): string {
   const { accent } = selection;
   const written =
@@ -19,18 +27,35 @@ export function themeEntry(selection: CreateSelection): string {
         ? quote(accent)
         : `{ light: ${quote(accent.light)}, dark: ${quote(accent.dark)} }`;
   return `theme: {
-  base: ${quote(selection.base)},
+  base: ${quote(toTheme(selection).base!)},
   accent: ${written},
   radius: ${quote(selection.radius)},
   font: { body: ${quote(selection.body)}, heading: ${quote(selection.heading)} },
-  code: ${quote(selection.code)}
+  code: ${quote(selection.code)}${extraOptions(selection)
+    .map((axis) => `,\n  ${axis}: ${quote(selection[axis])}`)
+    .join('')}
 },`;
 }
 
-/** The stylesheet for a custom accent, and nothing for a preset. */
-export function accentCss({ accent }: CreateSelection): string | undefined {
-  if (typeof accent === 'string') return;
-  const tokens = themeTokens({ accent });
+/** Custom backgrounds are CSS overrides on top of the published base. */
+function backgroundTokens({ base, accent }: CreateSelection) {
+  return typeof base === 'string'
+    ? undefined
+    : baseColours(base, accent === 'none');
+}
+
+/** The preview and the exported stylesheet use the same surface colours. */
+export function customCss(selection: CreateSelection): string | undefined {
+  const base = backgroundTokens(selection);
+  const accent =
+    typeof selection.accent === 'string'
+      ? undefined
+      : themeTokens({ accent: selection.accent });
+  if (!base && !accent) return;
+  const tokens = {
+    light: { ...base?.light, ...accent?.light },
+    dark: { ...base?.dark, ...accent?.dark }
+  };
   const block = (selector: string, values: Record<string, string>) =>
     `${selector} {\n${Object.entries(values)
       .map(([name, value]) => `  --${name}: ${value};`)
@@ -39,5 +64,11 @@ export function accentCss({ accent }: CreateSelection): string | undefined {
 }
 
 /** The tokens the preview draws a selection with. */
-export const previewTokens = (selection: CreateSelection) =>
-  themeTokens(toTheme(selection));
+export function previewTokens(selection: CreateSelection) {
+  const tokens = themeTokens(toTheme(selection));
+  const base = backgroundTokens(selection);
+  return {
+    light: { ...tokens.light, ...base?.light },
+    dark: { ...tokens.dark, ...base?.dark }
+  };
+}

@@ -15,3 +15,10 @@
   --primary-foreground: oklch(0.205 0 0);
   --ring: var(--primary);
 }
+
+/* Only the controls and the preview scroll. A permanent gutter in the
+   frame would show the editor's background in the opposite colour mode. */
+:root:has([data-create-editor]),
+:root[data-create-framed] {
+  scrollbar-gutter: auto;
+}

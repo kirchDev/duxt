@@ -89,7 +89,12 @@ export default defineNuxtConfig({
   ],
   compatibilityDate: '2026-09-02',
   i18n: { baseUrl: origin },
-  runtimeConfig: { public: { i18n: { baseUrl: origin } } },
+  runtimeConfig: {
+    public: {
+      i18n: { baseUrl: origin },
+      createEditorOrigin: 'https://duxt.app'
+    }
+  },
   ...(cloudflare
     ? {
         content: { database: { type: 'd1', bindingName: 'DB' } },

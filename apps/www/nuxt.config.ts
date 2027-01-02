@@ -460,7 +460,12 @@ export default defineNuxtConfig({
    * fallback resolves to the real host — which is exactly why it survived
    * until the first prerendered build.
    */
-  runtimeConfig: { public: { i18n: { baseUrl: 'https://duxt.app' } } },
+  runtimeConfig: {
+    public: {
+      i18n: { baseUrl: 'https://duxt.app' },
+      createDemoOrigin: 'https://demo.duxt.page'
+    }
+  },
 
   // Appended to the layer's own entry, never replacing it: Nuxt concatenates
   // `css` with the extending app's last, which is exactly the order these

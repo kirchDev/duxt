@@ -19,7 +19,11 @@ it('opens one context at a time and closes one it could not prepare', async () =
   };
   await expect(
     // Nothing answers there, should the check ask first.
-    checkCreatePage(browser as unknown as Browser, 'http://127.0.0.1:1')
+    checkCreatePage(
+      browser as unknown as Browser,
+      'http://127.0.0.1:1',
+      'http://127.0.0.1:2'
+    )
   ).rejects.toThrow('no route');
   expect({ open, peak }).toEqual({ open: 0, peak: 1 });
 });

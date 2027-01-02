@@ -91,9 +91,11 @@ const ROUTES = [
   // The actual three-level outline and footnote/backlink, rather than fenced examples.
   ...WIKI_ROUTES,
   ...INFOBOX_ROUTES,
-  // Groups of pressed buttons, and the frame's title.
+  // Theme controls and the localised gallery inside the editor.
   '/create',
   '/de-DE/create',
+  '/create-preview',
+  '/de-DE/create-preview',
   '/does-not-exist'
 ];
 

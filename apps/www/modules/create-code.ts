@@ -1,7 +1,7 @@
 import type { Nuxt } from '@nuxt/schema';
 import { addTemplate } from 'nuxt/kit';
 import { readContentCache } from '../../../packages/duxt/build/content/content-cache';
-import { CREATE_PAGE } from '../app/create/code';
+import { DEMO_CONFIG, DEMO_INSTALL } from '../app/create/demo';
 import {
   type CodeBlocks,
   collectCode,
@@ -9,7 +9,7 @@ import {
 } from '../build/create-code';
 
 /**
- * The code of the page `/create` frames, coloured with every code preset.
+ * The demo and navigable app, coloured with every code preset.
  *
  * The site itself is built with one pair of Shiki themes. Only the framed page
  * imports this file, so no other page grows and no highlighter is loaded.
@@ -21,7 +21,7 @@ export default function wwwCreateCode(_options: unknown, nuxt: Nuxt) {
     for (const chunk of Object.values(manifest))
       if (chunk.isEntry)
         chunk.dynamicImports = chunk.dynamicImports?.filter(
-          (file) => file !== 'create/framed.ts'
+          (file) => file !== 'create/framed.ts' && file !== 'create/frame.ts'
         );
   });
   addTemplate({
@@ -29,15 +29,21 @@ export default function wwwCreateCode(_options: unknown, nuxt: Nuxt) {
     write: true,
     async getContents() {
       const blocks: CodeBlocks = new Map();
+      collectCode(
+        [
+          ['pre', { language: 'ts', code: DEMO_CONFIG }],
+          ['package-managers', { command: DEMO_INSTALL }]
+        ],
+        blocks
+      );
       const pages = nuxt.options._prepare
         ? []
         : readContentCache(nuxt, contentCollections(nuxt), false, {
             shared: true
           });
-      for (const { path, content } of pages ?? []) {
+      for (const { content } of pages ?? []) {
         const body = content.body as { value?: unknown } | undefined;
-        if (path === CREATE_PAGE && Array.isArray(body?.value))
-          collectCode(body.value, blocks);
+        if (Array.isArray(body?.value)) collectCode(body.value, blocks);
       }
       return `import type { CreateCode } from '~/create/code';
 export default ${JSON.stringify(await prepareCode(blocks))} as CreateCode;

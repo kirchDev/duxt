@@ -120,11 +120,15 @@ const ROUTES: { path: string; why: string; demo?: boolean }[] = [
   },
   {
     path: '/create',
-    why: 'the theme controls, a scaled frame and a command wider than a phone'
+    why: 'the theme sidebar, mobile toolbar and full-height app preview'
   },
   {
     path: '/de-DE/create',
     why: 'the same page with longer words'
+  },
+  {
+    path: '/create-preview',
+    why: 'the component grid, code tabs and localised Markdown examples'
   },
   {
     path: '/checkout/sources/sources',

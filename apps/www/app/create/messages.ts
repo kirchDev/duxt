@@ -9,9 +9,25 @@ interface CreateMessages {
   body: string;
   heading: string;
   code: string;
+  typography: string;
+  layout: string;
+  codeFont: string;
+  readingWidth: string;
+  density: string;
+  activeItem: string;
+  narrow: string;
+  normal: string;
+  wide: string;
+  compact: string;
+  relaxed: string;
+  bar: string;
+  background: string;
+  outputAdvanced: string;
   none: string;
   custom: string;
   customHint: string;
+  baseHint: string;
+  sample: string;
   light: string;
   dark: string;
   shuffle: string;
@@ -23,6 +39,29 @@ interface CreateMessages {
   and: string;
   preview: string;
   previewMode: string;
+  components: string;
+  newPage: string;
+  pageTitle: string;
+  description: string;
+  pageExample: string;
+  summary: string;
+  navigation: string;
+  copyMarkdown: string;
+  start: string;
+  guide: string;
+  tip: string;
+  tipBody: string;
+  home: string;
+  gallery: string;
+  openPreset: string;
+  presetHint: string;
+  badPreset: string;
+  apply: string;
+  copyLink: string;
+  copyPreset: string;
+  getCode: string;
+  fullPreview: string;
+  closePreview: string;
   loading: string;
   failed: string;
   retry: string;
@@ -31,13 +70,25 @@ interface CreateMessages {
   command: string;
   entry: string;
   entryCustom: string;
+  entryBase: string;
   css: string;
   cssEntry: string;
   copy: string;
 }
 
-const messages: Record<string, CreateMessages> = {
+const pages = {
+  app: 'Docs',
+  showcase: 'Showcase',
+  releases: 'Releases',
+  wiki: 'Wiki',
+  terraform: 'Terraform',
+  openapi: 'OpenAPI',
+  bruno: 'Bruno'
+};
+
+const messages: Record<string, CreateMessages & typeof pages> = {
   'en-GB': {
+    ...pages,
     title: 'Create your theme',
     intro:
       'Try the presets of duxt on a real documentation page, then take the configuration with you.',
@@ -48,8 +99,26 @@ const messages: Record<string, CreateMessages> = {
     body: 'Text font',
     heading: 'Heading font',
     code: 'Code colours',
+    typography: 'Typography',
+    layout: 'Layout',
+    codeFont: 'Code font',
+    readingWidth: 'Reading width',
+    density: 'Spacing',
+    activeItem: 'Active menu item',
+    narrow: 'Narrow',
+    normal: 'Normal',
+    wide: 'Wide',
+    compact: 'Compact',
+    relaxed: 'Relaxed',
+    bar: 'Bar',
+    background: 'Background',
+    outputAdvanced:
+      'Code fonts and layout settings require duxt 0.34 or later.',
     none: 'None',
-    custom: 'Your own',
+    custom: 'Custom',
+    sample: 'Pick a colour from the screen',
+    baseHint:
+      'Choose a background for each mode. Cards, text and borders follow it.',
     customHint: 'An opaque hex or oklch colour for each mode.',
     light: 'Light',
     dark: 'Dark',
@@ -64,6 +133,30 @@ const messages: Record<string, CreateMessages> = {
     and: '{light} and {dark}',
     preview: 'Preview',
     previewMode: 'Mode of the preview',
+    components: 'Components',
+    newPage: 'New page',
+    pageTitle: 'Title',
+    description: 'Description',
+    pageExample: 'Quickstart',
+    summary: 'Install the project and run it locally.',
+    navigation: 'Show in navigation',
+    copyMarkdown: 'Copy Markdown',
+    start: 'Get started',
+    guide: 'Build your first documentation site with Nuxt and duxt.',
+    tip: 'Page order',
+    tipBody: 'Number your Markdown files to set their order in the sidebar.',
+    home: 'Home',
+    gallery: 'Gallery',
+    openPreset: 'Open preset',
+    presetHint:
+      'A code like --preset d3Rb changes only the theme. A shared link also restores the view and light or dark mode.',
+    badPreset: 'This duxt preset is invalid.',
+    apply: 'Apply preset',
+    copyLink: 'Copy link',
+    copyPreset: 'Copy preset',
+    getCode: 'Get code',
+    fullPreview: 'Expand preview',
+    closePreview: 'Exit full preview',
     loading: 'The preview is loading.',
     failed:
       'The preview did not load. The controls and the configuration still work.',
@@ -76,11 +169,14 @@ const messages: Record<string, CreateMessages> = {
       'Paste this entry at the start of the duxt object in app/app.config.ts. The rest of the file stays as it is.',
     entryCustom:
       'The entry above already sets your accent. To keep the colour in CSS as well, create this stylesheet.',
-    css: 'Your accent as CSS',
+    entryBase:
+      'For a custom base, add this stylesheet alongside the theme settings above.',
+    css: 'Custom colours as CSS',
     cssEntry: 'Then add it to nuxt.config.ts.',
     copy: 'Copy {name}'
   },
   'de-DE': {
+    ...pages,
     title: 'Theme gestalten',
     intro:
       'Probiere die Presets von duxt auf einer echten Dokumentationsseite aus und nimm die Konfiguration mit.',
@@ -91,8 +187,26 @@ const messages: Record<string, CreateMessages> = {
     body: 'Schrift für Text',
     heading: 'Schrift für Überschriften',
     code: 'Codefarben',
+    typography: 'Typografie',
+    layout: 'Layout',
+    codeFont: 'Code-Schrift',
+    readingWidth: 'Lesebreite',
+    density: 'Abstände',
+    activeItem: 'Aktiver Menüpunkt',
+    narrow: 'Schmal',
+    normal: 'Normal',
+    wide: 'Breit',
+    compact: 'Kompakt',
+    relaxed: 'Luftig',
+    bar: 'Balken',
+    background: 'Fläche',
+    outputAdvanced:
+      'Für Code-Schrift und Layout brauchst du duxt 0.34 oder neuer.',
     none: 'Keiner',
-    custom: 'Eigener',
+    custom: 'Eigene',
+    sample: 'Farbe vom Bildschirm aufnehmen',
+    baseHint:
+      'Wähle die Hintergründe für Hell und Dunkel. Karten, Text und Rahmen passen sich an.',
     customHint: 'Für jeden Modus eine deckende Farbe als Hex- oder oklch-Wert.',
     light: 'Hell',
     dark: 'Dunkel',
@@ -107,6 +221,31 @@ const messages: Record<string, CreateMessages> = {
     and: '{light} und {dark}',
     preview: 'Vorschau',
     previewMode: 'Modus der Vorschau',
+    components: 'Komponenten',
+    newPage: 'Neue Seite',
+    pageTitle: 'Titel',
+    description: 'Beschreibung',
+    pageExample: 'Schnellstart',
+    summary: 'Installiere das Projekt und starte es lokal.',
+    navigation: 'In der Navigation anzeigen',
+    copyMarkdown: 'Markdown kopieren',
+    start: 'Erste Schritte',
+    guide: 'Erstelle deine erste Dokumentation mit Nuxt und duxt.',
+    tip: 'Reihenfolge der Seiten',
+    tipBody:
+      'Nummeriere deine Markdown-Dateien, um die Reihenfolge in der Seitenleiste festzulegen.',
+    home: 'Startseite',
+    gallery: 'Galerie',
+    openPreset: 'Preset öffnen',
+    presetHint:
+      'Ein Code wie --preset d3Rb ändert nur das Theme. Ein geteilter Link stellt auch die Ansicht und den Hell- oder Dunkelmodus wieder her.',
+    badPreset: 'Dieses duxt-Preset ist ungültig.',
+    apply: 'Preset anwenden',
+    copyLink: 'Link kopieren',
+    copyPreset: 'Preset kopieren',
+    getCode: 'Code anzeigen',
+    fullPreview: 'Vorschau vergrößern',
+    closePreview: 'Vollbild verlassen',
     loading: 'Die Vorschau wird geladen.',
     failed:
       'Die Vorschau wurde nicht geladen. Auswahl und Konfiguration funktionieren weiter.',
@@ -119,11 +258,14 @@ const messages: Record<string, CreateMessages> = {
       'Füge diesen Eintrag am Anfang des duxt-Objekts in app/app.config.ts ein. Der Rest der Datei bleibt, wie er ist.',
     entryCustom:
       'Der Eintrag oben setzt deinen Akzent bereits. Soll die Farbe auch in deinem CSS stehen, lege dieses Stylesheet an.',
-    css: 'Dein Akzent als CSS',
+    entryBase:
+      'Für die eigene Grundfarbe brauchst du zusätzlich zu den Einstellungen oben dieses Stylesheet.',
+    css: 'Eigene Farben als CSS',
     cssEntry: 'Trage es danach in nuxt.config.ts ein.',
     copy: '{name} kopieren'
   },
   'es-ES': {
+    ...pages,
     title: 'Crea tu tema',
     intro:
       'Prueba los ajustes de duxt en una página de documentación real y llévate la configuración.',
@@ -134,8 +276,26 @@ const messages: Record<string, CreateMessages> = {
     body: 'Fuente del texto',
     heading: 'Fuente de los títulos',
     code: 'Colores del código',
+    typography: 'Tipografía',
+    layout: 'Diseño',
+    codeFont: 'Fuente del código',
+    readingWidth: 'Ancho de lectura',
+    density: 'Espaciado',
+    activeItem: 'Elemento de menú activo',
+    narrow: 'Estrecho',
+    normal: 'Normal',
+    wide: 'Ancho',
+    compact: 'Compacto',
+    relaxed: 'Amplio',
+    bar: 'Barra',
+    background: 'Fondo',
+    outputAdvanced:
+      'La fuente del código y los ajustes de diseño requieren duxt 0.34 o posterior.',
     none: 'Ninguno',
     custom: 'Propio',
+    sample: 'Tomar un color de la pantalla',
+    baseHint:
+      'Elige el fondo de cada modo. Las tarjetas, el texto y los bordes se adaptan.',
     customHint: 'Un color opaco en hex u oklch para cada modo.',
     light: 'Claro',
     dark: 'Oscuro',
@@ -150,6 +310,31 @@ const messages: Record<string, CreateMessages> = {
     and: '{light} y {dark}',
     preview: 'Vista previa',
     previewMode: 'Modo de la vista previa',
+    components: 'Componentes',
+    newPage: 'Nueva página',
+    pageTitle: 'Título',
+    description: 'Descripción',
+    pageExample: 'Inicio rápido',
+    summary: 'Instala el proyecto y ejecútalo en local.',
+    navigation: 'Mostrar en la navegación',
+    copyMarkdown: 'Copiar Markdown',
+    start: 'Primeros pasos',
+    guide: 'Crea tu primer sitio de documentación con Nuxt y duxt.',
+    tip: 'Orden de las páginas',
+    tipBody:
+      'Numera tus archivos Markdown para ordenarlos en la barra lateral.',
+    home: 'Inicio',
+    gallery: 'Galería',
+    openPreset: 'Abrir ajuste',
+    presetHint:
+      'Un código como --preset d3Rb solo cambia el tema. Un enlace compartido también restaura la vista y el modo claro u oscuro.',
+    badPreset: 'Este ajuste de duxt no es válido.',
+    apply: 'Aplicar ajuste',
+    copyLink: 'Copiar enlace',
+    copyPreset: 'Copiar ajuste',
+    getCode: 'Ver código',
+    fullPreview: 'Ampliar vista previa',
+    closePreview: 'Salir de pantalla completa',
     loading: 'La vista previa se está cargando.',
     failed:
       'La vista previa no se ha cargado. Los controles y la configuración siguen funcionando.',
@@ -162,11 +347,14 @@ const messages: Record<string, CreateMessages> = {
       'Pega esta entrada al principio del objeto duxt en app/app.config.ts. El resto del archivo no cambia.',
     entryCustom:
       'La entrada anterior ya define tu acento. Si también quieres el color en tu CSS, crea esta hoja de estilos.',
-    css: 'Tu acento en CSS',
+    entryBase:
+      'Para un color base propio, añade esta hoja de estilos además de la configuración anterior.',
+    css: 'Colores propios como CSS',
     cssEntry: 'Después, añádela a nuxt.config.ts.',
     copy: 'Copiar {name}'
   },
   'fr-FR': {
+    ...pages,
     title: 'Créez votre thème',
     intro:
       'Essayez les préréglages de duxt sur une vraie page de documentation, puis emportez la configuration.',
@@ -177,8 +365,26 @@ const messages: Record<string, CreateMessages> = {
     body: 'Police du texte',
     heading: 'Police des titres',
     code: 'Couleurs du code',
+    typography: 'Typographie',
+    layout: 'Mise en page',
+    codeFont: 'Police du code',
+    readingWidth: 'Largeur de lecture',
+    density: 'Espacement',
+    activeItem: 'Élément du menu actif',
+    narrow: 'Étroite',
+    normal: 'Normale',
+    wide: 'Large',
+    compact: 'Compact',
+    relaxed: 'Aéré',
+    bar: 'Barre',
+    background: 'Fond',
+    outputAdvanced:
+      'La police du code et les réglages de mise en page nécessitent duxt 0.34 ou une version ultérieure.',
     none: 'Aucun',
-    custom: 'Le vôtre',
+    custom: 'Perso',
+    sample: 'Prélever une couleur à l’écran',
+    baseHint:
+      'Choisissez le fond de chaque mode. Les cartes, le texte et les bordures s’adaptent.',
     customHint: 'Une couleur opaque en hex ou oklch pour chaque mode.',
     light: 'Clair',
     dark: 'Sombre',
@@ -193,6 +399,31 @@ const messages: Record<string, CreateMessages> = {
     and: '{light} et {dark}',
     preview: 'Aperçu',
     previewMode: 'Mode de l’aperçu',
+    components: 'Composants',
+    newPage: 'Nouvelle page',
+    pageTitle: 'Titre',
+    description: 'Description',
+    pageExample: 'Démarrage rapide',
+    summary: 'Installez le projet et lancez-le en local.',
+    navigation: 'Afficher dans la navigation',
+    copyMarkdown: 'Copier le Markdown',
+    start: 'Bien démarrer',
+    guide: 'Créez votre premier site de documentation avec Nuxt et duxt.',
+    tip: 'Ordre des pages',
+    tipBody:
+      'Numérotez vos fichiers Markdown pour les ordonner dans la barre latérale.',
+    home: 'Accueil',
+    gallery: 'Galerie',
+    openPreset: 'Ouvrir',
+    presetHint:
+      'Un code comme --preset d3Rb modifie uniquement le thème. Un lien partagé rétablit aussi la vue et le mode clair ou sombre.',
+    badPreset: 'Ce préréglage duxt est invalide.',
+    apply: 'Appliquer',
+    copyLink: 'Copier le lien',
+    copyPreset: 'Copier le préréglage',
+    getCode: 'Voir le code',
+    fullPreview: 'Agrandir l’aperçu',
+    closePreview: 'Quitter le plein écran',
     loading: 'L’aperçu se charge.',
     failed:
       'L’aperçu ne s’est pas chargé. Les réglages et la configuration fonctionnent toujours.',
@@ -205,11 +436,14 @@ const messages: Record<string, CreateMessages> = {
       'Collez cette entrée au début de l’objet duxt dans app/app.config.ts. Le reste du fichier ne change pas.',
     entryCustom:
       'L’entrée ci-dessus définit déjà votre accent. Pour garder aussi la couleur dans votre CSS, créez cette feuille de style.',
-    css: 'Votre accent en CSS',
+    entryBase:
+      'Pour une couleur de base personnalisée, ajoutez cette feuille de style aux réglages ci-dessus.',
+    css: 'Couleurs personnalisées en CSS',
     cssEntry: 'Ajoutez-la ensuite à nuxt.config.ts.',
     copy: 'Copier {name}'
   },
   'pt-PT': {
+    ...pages,
     title: 'Criar o tema',
     intro:
       'Experimenta as predefinições do duxt numa página de documentação real e leva a configuração contigo.',
@@ -220,8 +454,26 @@ const messages: Record<string, CreateMessages> = {
     body: 'Tipo de letra do texto',
     heading: 'Tipo de letra dos títulos',
     code: 'Cores do código',
+    typography: 'Tipografia',
+    layout: 'Disposição',
+    codeFont: 'Tipo de letra do código',
+    readingWidth: 'Largura de leitura',
+    density: 'Espaçamento',
+    activeItem: 'Item de menu ativo',
+    narrow: 'Estreita',
+    normal: 'Normal',
+    wide: 'Larga',
+    compact: 'Compacto',
+    relaxed: 'Amplo',
+    bar: 'Barra',
+    background: 'Fundo',
+    outputAdvanced:
+      'O tipo de letra do código e as definições de disposição requerem duxt 0.34 ou posterior.',
     none: 'Nenhum',
     custom: 'Próprio',
+    sample: 'Escolher uma cor do ecrã',
+    baseHint:
+      'Escolhe o fundo de cada modo. Os cartões, o texto e os contornos adaptam-se.',
     customHint: 'Uma cor opaca em hex ou oklch para cada modo.',
     light: 'Claro',
     dark: 'Escuro',
@@ -236,6 +488,31 @@ const messages: Record<string, CreateMessages> = {
     and: '{light} e {dark}',
     preview: 'Pré-visualização',
     previewMode: 'Modo da pré-visualização',
+    components: 'Componentes',
+    newPage: 'Nova página',
+    pageTitle: 'Título',
+    description: 'Descrição',
+    pageExample: 'Início rápido',
+    summary: 'Instala o projeto e executa-o localmente.',
+    navigation: 'Mostrar na navegação',
+    copyMarkdown: 'Copiar Markdown',
+    start: 'Primeiros passos',
+    guide: 'Cria o teu primeiro site de documentação com Nuxt e duxt.',
+    tip: 'Ordem das páginas',
+    tipBody:
+      'Numera os ficheiros Markdown para definir a ordem na barra lateral.',
+    home: 'Início',
+    gallery: 'Galeria',
+    openPreset: 'Abrir preset',
+    presetHint:
+      'Um código como --preset d3Rb só altera o tema. Uma ligação partilhada também repõe a vista e o modo claro ou escuro.',
+    badPreset: 'Este preset duxt é inválido.',
+    apply: 'Aplicar preset',
+    copyLink: 'Copiar ligação',
+    copyPreset: 'Copiar preset',
+    getCode: 'Ver código',
+    fullPreview: 'Ampliar pré-visualização',
+    closePreview: 'Sair do ecrã inteiro',
     loading: 'A pré-visualização está a carregar.',
     failed:
       'A pré-visualização não carregou. Os controlos e a configuração continuam a funcionar.',
@@ -248,14 +525,16 @@ const messages: Record<string, CreateMessages> = {
       'Cola esta entrada no início do objeto duxt em app/app.config.ts. O resto do ficheiro fica como está.',
     entryCustom:
       'A entrada acima já define o teu destaque. Para teres a cor também no teu CSS, cria esta folha de estilos.',
-    css: 'O teu destaque em CSS',
+    entryBase:
+      'Para uma cor de base própria, junta esta folha de estilos às definições acima.',
+    css: 'Cores próprias em CSS',
     cssEntry: 'Depois, adiciona-a ao nuxt.config.ts.',
     copy: 'Copiar {name}'
   }
 };
 
 /** The texts in the reader's language, for either form of English or Portuguese. */
-export function createMessages(locale: string): CreateMessages {
+export function createMessages(locale: string) {
   const [language] = locale.split('-');
   const code = Object.keys(messages).find((key) =>
     key.startsWith(`${language}-`)
