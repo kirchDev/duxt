@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import type { Nuxt } from '@nuxt/schema';
 import type { HighlighterCore, LanguageRegistration } from 'shiki';
 import { bundledLanguages, type BundledLanguage } from 'shiki/langs';
-import { consoleTabs } from './console-tabs';
+import { consoleFences } from './console-fences';
 import { prepareThemeOnce, scanOnce } from './parse-once';
 
 type Setup = (highlighter: HighlighterCore) => Promise<void>;
@@ -57,14 +57,19 @@ export function setupHighlight(nuxt: Nuxt) {
 
   nuxt.hook('content:file:beforeParse', (context) => {
     const { file, parserOptions } = context;
-    if (!file.body.includes('\t') || !file.body.includes('console')) return;
-    const page = parserOptions.markdown;
+    const page = parserOptions?.markdown;
+    if (!page || !file.body.includes('console')) return;
+    const highlight = Boolean(page.rehypePlugins?.highlight);
+    const tabs = file.body.includes('\t');
+    if (highlight && !tabs && !file.body.includes('\r')) return;
     const configs = (page.configs as object[] | undefined) ?? [];
-    // Content shares its options across a collection. Only this file needs
-    // the two extra walks through its trees.
+    // Keep the extra work local to this page in the collection.
     context.parserOptions = {
       ...parserOptions,
-      markdown: { ...page, configs: [...configs, consoleTabs] }
+      markdown: {
+        ...page,
+        configs: [...configs, consoleFences(highlight, tabs)]
+      }
     };
   });
   if (!markdown.highlight) return;

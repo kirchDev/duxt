@@ -19,6 +19,7 @@ type Language = string | LanguageRegistration;
 type Block = [language: string, code: string];
 interface Node {
   tag?: string;
+  value?: string;
   props?: { code?: string; language?: string; class?: string | string[] };
   children?: Node[];
 }
@@ -125,6 +126,29 @@ describe('console fences through MDC', () => {
     block.children![0]!.children!.map((line) =>
       Boolean(line.props?.class?.includes('duxt-console-output'))
     );
+
+  it.each([true, false])(
+    'separates commands from output at lone carriage returns (highlighting %s)',
+    async (highlight) => {
+      const { colours } = await site(highlight ? ['console'] : false);
+      const text = '$ pwd\r/home/reader\r$ whoami\rreader';
+      const block = (await colours(['console', text])).children![0]!;
+      const { code, language } = block.props!;
+      expect(codeToCopy(code!, language)).toBe('pwd\nwhoami');
+      expect(outputs(block)).toEqual([false, true, false, true]);
+    }
+  );
+
+  it('distinguishes plain output without losing blank lines or continuations', async () => {
+    const { colours } = await site(false);
+    const text = ['Ready', '', '$ echo \\', '  hello', 'hello'].join('\n');
+    const block = (await colours(['console', text])).children![0]!;
+    expect(outputs(block)).toEqual([true, true, false, false, true]);
+    const lines = block.children![0]!.children!;
+    expect(lines.map((line) => line.children![0]!.value).join('')).toBe(
+      text + '\n'
+    );
+  });
 
   it.each([true, false])(
     'keeps a tab after a dollar sign distinct from a prompt (highlighting %s)',

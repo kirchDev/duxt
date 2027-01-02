@@ -739,7 +739,7 @@ pre.shiki,
 }
 
 /* Shiki folds language names to lowercase. The fence keeps its spelling. */
-pre.shiki.language-console .line.duxt-console-output,
+pre.language-console .line.duxt-console-output,
 pre.shiki.language-console .line.duxt-console-output span {
   color: var(--color-muted-foreground);
 }
