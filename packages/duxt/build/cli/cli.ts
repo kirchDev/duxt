@@ -147,6 +147,11 @@ const assembleCommand = defineCommand({
       type: 'string',
       description: 'Directory containing all numbered shards.'
     },
+    'wait-for-shards': {
+      type: 'string',
+      description:
+        'Start building now and wait up to this many seconds for the complete shard directory to appear.'
+    },
     output,
     help
   }
@@ -365,7 +370,13 @@ export type DuxtPrerenderCommand =
       parts: number;
       output: string;
     }
-  | { operation: 'assemble'; plan: string; shards: string; output: string };
+  | {
+      operation: 'assemble';
+      plan: string;
+      shards: string;
+      output: string;
+      waitForShards?: number;
+    };
 
 async function runPrerenderCli(
   argv: string[],
@@ -466,6 +477,16 @@ async function runPrerenderCli(
       output: outputPath,
       shards: options.get('shards')!
     };
+    const wait = options.get('wait-for-shards');
+    if (wait !== undefined) {
+      const seconds = parsePositiveInteger(wait);
+      if (!seconds || !Number.isSafeInteger(seconds * 1000))
+        return refuse(
+          '--wait-for-shards must be a positive integer in seconds.',
+          command
+        );
+      request.waitForShards = seconds;
+    }
   }
 
   try {

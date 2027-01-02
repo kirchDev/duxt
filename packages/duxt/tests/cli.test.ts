@@ -179,6 +179,51 @@ describe('an invocation that cannot be understood', () => {
     ]);
   });
 
+  it.each([
+    [[], 0, undefined],
+    [['--wait-for-shards', '120'], 0, 120],
+    [['--wait-for-shards', '0'], 2, undefined],
+    [['--wait-for-shards', '0.5'], 2, undefined],
+    [['--wait-for-shards', '1e5'], 2, undefined]
+  ] as const)(
+    'parses the assembly wait %j',
+    async (args, exitCode, seconds) => {
+      const calls: unknown[] = [];
+      const result = await runDuxtCli(
+        [
+          'prerender',
+          'assemble',
+          '--plan',
+          'plan',
+          '--shards',
+          'parts',
+          '--output',
+          'output',
+          ...args
+        ],
+        never,
+        undefined,
+        async (command) => {
+          calls.push(command);
+        }
+      );
+      expect(result.exitCode).toBe(exitCode);
+      expect(calls).toEqual(
+        exitCode === 0
+          ? [
+              {
+                operation: 'assemble',
+                plan: 'plan',
+                shards: 'parts',
+                output: 'output',
+                ...(seconds === undefined ? {} : { waitForShards: seconds })
+              }
+            ]
+          : []
+      );
+    }
+  );
+
   it('rejects a missing prerender inventory before trying to build a site', async () => {
     const result = runDuxtCli(
       [
