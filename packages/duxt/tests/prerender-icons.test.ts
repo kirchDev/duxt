@@ -5,7 +5,6 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
-  symlinkSync,
   writeFileSync
 } from 'node:fs';
 import { createServer } from 'node:http';
@@ -13,13 +12,11 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
 import type { Nuxt } from '@nuxt/schema';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { linkFixtureDependencies } from './fixtures/dependencies';
 import duxtPrerenderIcons from '../modules/prerender-icons';
 import config from '../nuxt.config';
-
-const layer = fileURLToPath(new URL('..', import.meta.url));
 
 /** The module as the layer registers it. */
 const module = config.modules!.find((path) =>
@@ -70,7 +67,7 @@ beforeAll(async () => {
   }
 });`
   };
-  symlinkSync(join(layer, 'node_modules'), join(root, 'node_modules'), 'dir');
+  linkFixtureDependencies(root);
   for (const [file, content] of Object.entries(files)) {
     mkdirSync(dirname(join(root, file)), { recursive: true });
     writeFileSync(join(root, file), content);
