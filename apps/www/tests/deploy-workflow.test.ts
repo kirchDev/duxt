@@ -920,8 +920,8 @@ describe('deploy publication', () => {
       "env.PREPARE_DURING_RENDER == 'true' && steps.batch.outputs.deferred != 'true'"
     );
     expect(steps[barrier]?.id).toBe('barrier');
-    expect(steps[barrier]?.env?.ASSEMBLY_RUNNER).toBe(
-      '${{ steps.start.outputs.ms }}'
+    expect(steps[barrier]?.env?.ASSEMBLY_UPTIME).toBe(
+      '${{ steps.start.outputs.uptime }}'
     );
     for (const step of [receive, handover])
       expect(steps[step]?.if).toBe("steps.barrier.outputs.ready == 'true'");

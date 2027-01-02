@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, writeFileSync } from 'node:fs';
+import { uptime } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -133,12 +134,11 @@ if (import.meta.main) {
   const endpoint = `repos/${process.env.GITHUB_REPOSITORY}/actions/runs/${run}/attempts/${attempt}/jobs?per_page=100`;
   // Give a long-running matrix back to the original job before it can consume
   // the assembly budget. The two waits share the same runner start time.
-  const budget = 20 * 60_000;
-  const started = Number(process.env.ASSEMBLY_RUNNER);
-  if (!Number.isSafeInteger(started) || started <= 0)
-    throw new Error('Missing assembly start.');
-  const until = performance.now() + budget - Math.max(0, Date.now() - started);
-  const remaining = () => until - performance.now();
+  const started = Number(process.env.ASSEMBLY_UPTIME);
+  if (!Number.isFinite(started) || started <= 0 || started > uptime())
+    throw new Error('Missing or invalid assembly start.');
+  const until = started + 20 * 60;
+  const remaining = () => Math.floor((until - uptime()) * 1000);
   const result = await waitForRender({
     run,
     attempt,

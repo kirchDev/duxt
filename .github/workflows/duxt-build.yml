@@ -399,7 +399,10 @@ jobs:
       - &runner-start
         name: Record runner start
         id: start
-        run: echo "ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
+          read -r up _ < /proc/uptime
+          echo "uptime=$up" >> "$GITHUB_OUTPUT"
 
       - &check-attempt
         name: Require this attempt's inventory
@@ -689,7 +692,7 @@ jobs:
         id: batch
         if: env.PREPARE_DURING_RENDER == 'true'
         env: &render-jobs
-          ASSEMBLY_RUNNER: ${{ steps.start.outputs.ms }}
+          ASSEMBLY_UPTIME: ${{ steps.start.outputs.uptime }}
           GH_TOKEN: ${{ github.token }}
           PARTS: ${{ needs.inventory.outputs.matrix }}
         run: node apps/www/scripts/wait-for-render.ts --first

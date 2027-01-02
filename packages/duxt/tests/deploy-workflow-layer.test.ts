@@ -8,7 +8,7 @@ import {
   symlinkSync,
   writeFileSync
 } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { tmpdir, uptime } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -149,6 +149,21 @@ const inputsOfBuild = (variables: Variables) =>
  * every job with those of the inventory and refuses what differs.
  */
 describe('the build workflow and the layer of a site', () => {
+  it.runIf(process.platform === 'linux')(
+    'records the shared assembly budget independently of the wall clock',
+    () => {
+      const started = uptime();
+      const step = jobs.overlap.steps.find(({ id }) => id === 'start')!;
+      const result = run(step, {});
+      expect(result.status, result.stderr).toBe(0);
+      const output = readFileSync(join(root, 'output'), 'utf8');
+      expect(output).toMatch(/^ms=\d{13}$/m);
+      const sinceBoot = Number(/^uptime=([\d.]+)$/m.exec(output)?.[1]);
+      expect(sinceBoot).toBeGreaterThanOrEqual(started - 0.02);
+      expect(sinceBoot).toBeLessThanOrEqual(uptime() + 0.02);
+    }
+  );
+
   it.each(['render', 'build', 'overlap'] as const)(
     'agree that the %s job belongs to the inventory',
     (job) => {
