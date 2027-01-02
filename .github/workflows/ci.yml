@@ -570,8 +570,8 @@ jobs:
           BASE_SHA: ${{ github.event.merge_group.base_sha || github.event.pull_request.base.sha }}
           PLAN: ${{ needs.plan.outputs.fingerprint }}
         run: |
-          # Wikilinks reads www's report before touching its fixtures. Its
-          # warm pack can start elsewhere only with identical parse keys.
+          # The same branch can move between builds. A warm pack can
+          # start elsewhere only with the same parse keys as the site.
           pages=
           if [[ "$DUXT_DOCS_RELEASES" == all && '${{ matrix.app }}' != demo && -f apps/www/.data/duxt/source-tags.json ]]; then
             pages=$(jq -r '.pages // empty' apps/www/.data/duxt/source-tags.json)

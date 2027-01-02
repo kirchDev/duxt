@@ -27,6 +27,13 @@ const compat = {
   collectionMetaHash: 'tables',
   resolvedSourcesHash: 'these editions'
 };
+const fixtures = [
+  'extensions',
+  'wiki-unchanged',
+  'wiki-renamed',
+  'wikilinks'
+] as const;
+const keys = JSON.stringify({ pages: '1'.repeat(64) });
 const commit = 'a'.repeat(40);
 const manifest = {
   compat,
@@ -53,6 +60,9 @@ beforeEach(async () => {
   mkdirSync(join(site, '.output'), { recursive: true });
   mkdirSync(join(site, 'fixtures/wiki-fixture'), { recursive: true });
   mkdirSync(join(temp, 'site'));
+  writeFileSync(join(temp, 'site/www.json'), keys);
+  for (const fixture of fixtures)
+    writeFileSync(join(temp, `site/early-${fixture}.json`), keys);
   parsed = join(site, 'fixtures/wiki-fixture/parsed.log');
   original = join(temp, 'bundle');
   early = join(temp, 'prepared');
@@ -102,14 +112,24 @@ it('checks the actual component list and revision before publishing a prepared c
   );
 });
 
-it('requires the original editions, input parse keys and the exact unchanged bundle', async () => {
-  const keys = JSON.stringify({ pages: '1'.repeat(64) });
-  writeFileSync(join(temp, 'site/www.json'), keys);
-  const links = join(temp, 'site/early-wikilinks.json');
-  writeFileSync(links, keys);
-  expect(fitsImage(site, temp, 'wikilinks')).toBe(true);
-  writeFileSync(links, JSON.stringify({ pages: '2'.repeat(64) }));
-  expect(fitsImage(site, temp, 'wikilinks')).toBe(false);
+it.each(fixtures)(
+  'requires the same parsed sources for %s even with compatible images',
+  (name) => {
+    if (name === 'wiki-unchanged')
+      writeFileSync(join(early, 'bundle/current'), built);
+    expect(fitsImage(site, temp, name)).toBe(true);
+    const image = join(temp, 'site/www.json');
+    writeFileSync(image, JSON.stringify({ pages: '2'.repeat(64) }));
+    expect(fitsImage(site, temp, name)).toBe(false);
+    for (const invalid of ['{}', '{"pages":""}', '{"pages":"malformed"}']) {
+      writeFileSync(image, invalid);
+      writeFileSync(join(temp, `site/early-${name}.json`), invalid);
+      expect(fitsImage(site, temp, name)).toBe(false);
+    }
+  }
+);
+
+it('requires the original editions and the exact unchanged bundle', async () => {
   expect(fitsImage(site, temp, 'wiki-unchanged')).toBe(false);
   expect(fitsImage(site, temp, 'wiki-renamed')).toBe(true);
   await writeContentBundle(

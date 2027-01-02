@@ -63,16 +63,15 @@ export function fitsImage(site: string, temp: string, name: ContentFixture) {
   const early = join(temp, 'prepared/bundle');
   const original = join(temp, 'bundle');
   const id = current(early);
-  if (name === 'wikilinks') {
-    // The report itself always runs on the builder's rows and build notes.
-    // Only reuse a warm parse with the same input IDs and checksums.
-    const { pages } = json(join(temp, 'site/www.json'));
-    if (
-      !/^[a-f0-9]{64}$/.test(pages) ||
-      pages !== json(join(temp, 'site/early-wikilinks.json')).pages
-    )
-      return false;
-  }
+  // The same branch name can resolve to different content on the two
+  // builders. The local pack would read the site builder's downloads.
+  const { pages } = json(join(temp, 'site/www.json'));
+  if (
+    typeof pages !== 'string' ||
+    !/^[a-f0-9]{64}$/.test(pages) ||
+    pages !== json(join(temp, `site/early-${name}.json`)).pages
+  )
+    return false;
   const siteCompat = json(join(site, '.output/duxt-content-compat.json'));
   let folder = early;
   if (name !== 'extensions') {
