@@ -13,11 +13,11 @@
     "typecheck": "nuxt typecheck"
   },
   "dependencies": {
-    "@fontsource-variable/geist": "^6.0.0",
-    "@fontsource-variable/geist-mono": "^6.0.0",
-    "@fontsource-variable/inter": "^6.0.0",
-    "@fontsource-variable/jetbrains-mono": "^6.0.0",
-    "@iconify-json/vscode-icons": "^1.2.110",
+    "@fontsource-variable/geist": "^6.0.2",
+    "@fontsource-variable/geist-mono": "^6.0.2",
+    "@fontsource-variable/inter": "^6.0.2",
+    "@fontsource-variable/jetbrains-mono": "^6.0.2",
+    "@iconify-json/vscode-icons": "^1.2.111",
     "@kirchdev/duxt": "workspace:*",
     "@kirchdev/duxt-api-reference": "workspace:*",
     "@kirchdev/duxt-consent": "workspace:*",
@@ -25,12 +25,12 @@
     "@kirchdev/duxt-posthog": "workspace:*",
     "@kirchdev/duxt-tfplugindocs": "workspace:*",
     "@kirchdev/duxt-wiki": "workspace:*",
-    "agents": "^0.38.1",
+    "agents": "^0.39.0",
     "nuxt": "^4.7.1"
   },
   "devDependencies": {
     "typescript": "^6.0.3",
-    "vue-tsc": "^3.4.4",
+    "vue-tsc": "^3.4.5",
     "wrangler": "^4.177.0"
   }
 }
