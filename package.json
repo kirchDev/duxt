@@ -23,7 +23,10 @@
   "dependencies": {
     "@kirchdev/duxt": "0.33.1",
     "nuxt": "^4.7.1",
-    "@resvg/resvg-wasm": "2.6.2"
+    "@resvg/resvg-wasm": "2.6.2",
+    "agents": "0.38.1",
+    "@modelcontextprotocol/server": "2.6.0",
+    "@modelcontextprotocol/sdk": "1.32.3"
   },
   "config": {
     "smokeRoute": "/getting-started"

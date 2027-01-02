@@ -6,8 +6,10 @@ minimumReleaseAgeExclude:
 
 allowBuilds:
   better-sqlite3: false
+  core-js-pure: false
   esbuild: true
   vue-demi: true
+  workerd: true
 overrides:
   # GHSA-px8p-9vwx-vf98: satori pins fflate 0.7.3, the fix is 0.7.5. Remove this
   # once `pnpm why fflate` resolves 0.7.5 or later without it.
