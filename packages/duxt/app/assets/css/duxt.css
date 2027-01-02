@@ -738,6 +738,12 @@ pre.shiki,
   }
 }
 
+/* Shiki folds language names to lowercase. The fence keeps its spelling. */
+pre.language-console .line.duxt-console-output,
+pre.shiki.language-console .line.duxt-console-output span {
+  color: var(--color-muted-foreground);
+}
+
 /* Shiki's line annotations, which have classes and no styling of their own.
    Four come from the transformers @nuxtjs/mdc enables by default, two more from
    `mdc.config.ts`. Without these rules `// [!code highlight]` removes the

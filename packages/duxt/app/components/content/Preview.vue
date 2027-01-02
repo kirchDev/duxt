@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { TabsContent, TabsRoot } from 'reka-ui';
+import { codeToCopy } from '@duxt/lib/console-session';
 
 /**
  * `::preview` — a component rendered as the page renders it, with the MDC that
@@ -59,7 +60,7 @@ const codeMeta = computed(() => {
   return {
     label: props.filename ?? props.language ?? t('duxt.code.source'),
     icon: fileIcon(props.filename ?? props.language ?? 'md'),
-    code: props.code
+    code: props.code && codeToCopy(props.code, props.language)
   };
 });
 

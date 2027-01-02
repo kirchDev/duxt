@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { TabsContent, TabsRoot } from 'reka-ui';
+import { codeToCopy } from '@duxt/lib/console-session';
 
 /**
  * Several fences, one block, one tab each.
@@ -105,13 +106,6 @@ const current = computed(() =>
   entries.value.find((entry) => entry.value === active.value)
 );
 
-/**
- * The copy button, on the group rather than on each fence.
- *
- * `code` is the fence's raw source and is the honest thing to copy; a group
- * whose children were built without it falls back to the rendered text of the
- * panel that is showing, which is what `DuxtCodeBlock` does for itself.
- */
 const root = useTemplateRef<HTMLElement>('root');
 
 /** The height follows the file that is showing — see the composable. */
@@ -123,20 +117,17 @@ const { copied, copy: copyText } = useDuxtCopy();
 const analytics = useDuxtAnalytics();
 
 async function copy() {
+  // The reader can switch tabs before the clipboard write finishes.
+  const entry = current.value;
+  const language = entry?.language;
   const text =
-    current.value?.code ||
+    entry?.code ||
     root.value?.querySelector('[data-state="active"] code')?.textContent ||
     '';
 
-  if (!(await copyText(text))) return;
-
-  // Which tab was showing is the interesting part — a group exists because
-  // the same thing is spelled several ways, and this says which spelling won.
-  analytics.track({
-    name: 'copy',
-    kind: 'code-group',
-    language: current.value?.language
-  });
+  if (await copyText(codeToCopy(text, language))) {
+    analytics.track({ name: 'copy', kind: 'code-group', language });
+  }
 }
 
 // Reka writes the interface's direction on this root. The block belongs to the
