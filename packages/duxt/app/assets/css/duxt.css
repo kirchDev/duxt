@@ -738,6 +738,12 @@ pre.shiki,
   }
 }
 
+/* The output tokens have their own Shiki colours in each mode. */
+pre.shiki .line.duxt-console-output,
+pre.shiki .line.duxt-console-output span {
+  color: var(--color-muted-foreground);
+}
+
 /* Shiki's line annotations, which have classes and no styling of their own.
    Four come from the transformers @nuxtjs/mdc enables by default, two more from
    `mdc.config.ts`. Without these rules `// [!code highlight]` removes the

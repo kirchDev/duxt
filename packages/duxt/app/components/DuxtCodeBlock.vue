@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { codeToCopy } from '@duxt/lib/console-session';
+
 const props = withDefaults(
   defineProps<{
     /** Raw source, used for the copy button and as the body when no slot is given. */
@@ -72,10 +74,9 @@ async function copy() {
   const text =
     props.code ?? root.value?.querySelector('code')?.textContent ?? '';
 
-  // After the write, so a copy the clipboard refused is not reported as one —
-  // and the language only: the copied TEXT never travels.
-  if (await copyText(text)) {
-    analytics.track({ name: 'copy', kind: 'code', language: props.language });
+  const language = props.language;
+  if (await copyText(codeToCopy(text, language))) {
+    analytics.track({ name: 'copy', kind: 'code', language });
   }
 }
 </script>

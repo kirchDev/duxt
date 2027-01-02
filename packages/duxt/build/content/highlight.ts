@@ -50,9 +50,9 @@ export function setupHighlight(nuxt: Nuxt) {
   const content = nuxt.options.content || undefined;
   const markdown = content?.build?.markdown;
   if (!markdown?.highlight) return;
-  // Content keys its parse cache on these options. What it kept from before may
-  // lack the colours.
-  Object.assign(markdown, { duxtLanguages: 1 });
+  // Content keys its parse cache on these options. Older entries lack the
+  // console output markers from highlight.config.ts.
+  Object.assign(markdown, { duxtLanguages: 2 });
 
   // From then on `nuxt dev` parses one page at a time, as its author saves it.
   let ready = false;
