@@ -1,13 +1,7 @@
 #!/usr/bin/env node
 import { checkComparison } from './comparison-fixture.ts';
 import { checkWikiFixtures, WIKI_ROUTES } from './wiki-fixture.ts';
-import {
-  readFileSync,
-  readdirSync,
-  mkdtempSync,
-  rmSync,
-  writeFileSync
-} from 'node:fs';
+import { readFileSync, readdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { chromium, type Browser } from 'playwright-core';
 import { browserPath, missingBrowser, hydrated } from './browser.ts';
@@ -15,6 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
+import { contentFixture } from './content-pack-fixtures.ts';
 import { startBuiltServer } from './built-server.ts';
 import { checkTerminals } from './terminal-fixture.ts';
 import { checkInstallChoice } from './install-choice-check.ts';
@@ -24,14 +19,7 @@ import { stageContentPack } from './staged-content-pack.ts';
 const site = fileURLToPath(new URL('..', import.meta.url));
 const origin = 'http://127.0.0.1:3125';
 const bundleDirectory = mkdtempSync(join(tmpdir(), 'duxt-page-type-bundle-'));
-const fixtureFile = join(site, 'fixtures/build-extension/page-types/index.md');
-const fixtureSource = readFileSync(fixtureFile, 'utf8');
-const wikiDir = join(site, 'fixtures/wiki-fixture/docs');
-const wikiTarget = join(wikiDir, 'target.md');
-const wikiTargetSource = readFileSync(wikiTarget, 'utf8');
-const wikiModes = join(wikiDir, 'category/modes.md');
-const wikiModesSource = readFileSync(wikiModes, 'utf8');
-const wikiAdded = join(wikiDir, 'bundled.md');
+const changes = contentFixture(site, 'extensions');
 let browser: Browser | undefined;
 let staged: ReturnType<typeof stageContentPack> | undefined;
 const server = startBuiltServer({
@@ -51,28 +39,7 @@ const server = startBuiltServer({
 try {
   // Parse the changed fixture while assertions still read the original image.
   // The staged pack has no active pointer until those assertions finish.
-  writeFileSync(
-    fixtureFile,
-    fixtureSource.replace('---\n', '---\ntype: fixture-category\n')
-  );
-  writeFileSync(
-    wikiTarget,
-    wikiTargetSource.replace(
-      'categories: [Modes]',
-      'categories: [Modes, Fresh group]'
-    )
-  );
-  writeFileSync(
-    wikiModes,
-    wikiModesSource.replace(
-      'categories: [Catalog]',
-      'categories: [Catalog, Fresh group]'
-    )
-  );
-  writeFileSync(
-    wikiAdded,
-    '---\ntitle: Bundled article\ncategories: [Modes, Fresh group]\n---\nNew content without an image rebuild.\n'
-  );
+  changes.change();
   staged = stageContentPack(site, bundleDirectory);
   await server.ready();
   const executablePath = browserPath();
@@ -535,10 +502,7 @@ try {
   throw error;
 } finally {
   await staged?.stop();
-  writeFileSync(fixtureFile, fixtureSource);
-  writeFileSync(wikiTarget, wikiTargetSource);
-  writeFileSync(wikiModes, wikiModesSource);
-  rmSync(wikiAdded, { force: true });
+  changes.restore();
   await browser?.close();
   await server.stop();
   rmSync(bundleDirectory, { recursive: true, force: true });

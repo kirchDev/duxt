@@ -151,7 +151,11 @@ const wikiDemo = siteScript('wiki-demo');
 const comparison = siteScript('comparison-fixture');
 const terminals = siteScript('terminal-fixture');
 const fullHistory = siteScript('full-history');
-const stagedPack = siteScript('staged-content-pack');
+const stagedPack = siteScript(
+  'staged-content-pack',
+  'content-pack-fixtures',
+  'ci-content-pack'
+);
 const siteChecks = {
   'check:a11y': [
     siteScript('check-a11y'),

@@ -142,17 +142,20 @@ it.each([
     ],
     ['build:app', 'check:keyboard', 'check:static-export']
   ],
-  [
-    'shared site check helper',
-    ['apps/www/scripts/staged-content-pack.ts'],
-    [
-      'build:app',
-      'check:extensions',
-      'check:infobox',
-      'check:wiki',
-      'check:wikilinks'
-    ]
-  ],
+  ...['staged-content-pack', 'content-pack-fixtures', 'ci-content-pack'].map(
+    (name) =>
+      [
+        `shared site check helper ${name}`,
+        [`apps/www/scripts/${name}.ts`],
+        [
+          'build:app',
+          'check:extensions',
+          'check:infobox',
+          'check:wiki',
+          'check:wikilinks'
+        ]
+      ] as [string, string[], string[]]
+  ),
   [
     'consumer prerender fixture',
     ['packages/duxt/scripts/consumer-prerender.ts'],

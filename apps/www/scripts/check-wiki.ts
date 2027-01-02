@@ -1,19 +1,15 @@
 import assert from 'node:assert/strict';
-import {
-  mkdtempSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync
-} from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { contentFixture } from './content-pack-fixtures.ts';
 import { startBuiltServer } from './built-server.ts';
 import {
   parsedFiles,
   parsedLocalFiles,
   stageBuiltContent,
+  stageContentPack,
   startContentPack
 } from './staged-content-pack.ts';
 import { assertWikiFixture } from './wiki-assertions.ts';
@@ -26,9 +22,7 @@ assert.ok(
 );
 const site = fileURLToPath(new URL('..', import.meta.url));
 const fixture = join(site, 'fixtures/wiki-fixture');
-const original = join(fixture, 'docs/target.md');
-const renamed = join(fixture, 'docs/renamed.md');
-const source = readFileSync(original, 'utf8');
+const changes = contentFixture(site, 'wiki-renamed');
 const parsed = join(fixture, 'parsed.log');
 const bundles = mkdtempSync(join(tmpdir(), 'duxt-wiki-bundles-'));
 const origin = 'http://127.0.0.1:3127';
@@ -46,7 +40,9 @@ const server = startBuiltServer({
 const packEnv = { ...process.env, DUXT_WIKI_TRACK_PARSE: '1' };
 const pack = async () => {
   writeFileSync(parsed, '');
-  await startContentPack(site, bundles, packEnv).result;
+  if (process.env.CI_PREPARED_PACK)
+    await stageContentPack(site, bundles, packEnv).publish();
+  else await startContentPack(site, bundles, packEnv).result;
 };
 const current = () => readFileSync(join(bundles, 'current'), 'utf8').trim();
 const activated = async () => {
@@ -100,16 +96,7 @@ try {
     assert.deepEqual(await assertWikiFixture(origin), initial);
   }
   if (part !== 'unchanged') {
-    renameSync(original, renamed);
-    // A body no earlier run wrote. Content keeps a parse-cache row for every file
-    // it ever parsed, and a row for this path from a previous run — on a machine
-    // or a CI cache that kept `.data` — would let the pack skip the parse this
-    // check exists to observe.
-    writeFileSync(
-      renamed,
-      source.replace('title: Élite_%', 'title: Renamed') +
-        `\n<!-- check-wiki run ${process.pid}-${Date.now()} -->\n`
-    );
+    changes.change();
     await pack();
     assert.deepEqual(
       parsedLocalFiles(parsed),
@@ -159,8 +146,7 @@ try {
   if (server.stderr().trim()) console.error(server.stderr());
   throw error;
 } finally {
-  rmSync(renamed, { force: true });
-  writeFileSync(original, source);
+  changes.restore();
   rmSync(parsed, { force: true });
   await server.stop();
   rmSync(bundles, { recursive: true, force: true });

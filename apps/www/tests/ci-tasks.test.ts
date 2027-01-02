@@ -9,6 +9,7 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -49,8 +50,14 @@ const used = (job: Job, action: string) =>
   job.steps.filter((step) => step.uses?.startsWith(`actions/${action}@`));
 
 const sha = (digit: string) => digit.repeat(40);
-const plan = JSON.stringify({ 'build:app': true, 'check:skill': true });
-const planned = { plan: { selected: plan, 'draft-run': '', starters: '[]' } };
+const plan = JSON.stringify({
+  'build:app': true,
+  'check:skill': true,
+  'check:extensions': true
+});
+const planned = {
+  plan: { selected: plan, pack: 'true', 'draft-run': '', starters: '[]' }
+};
 
 function pull(
   options: {
@@ -158,6 +165,7 @@ it('assigns every test, fixture and browser part exactly once', () => {
   const matrix = [
     ...jobs.independent.strategy.matrix.include,
     ...jobs.site.strategy.matrix.include,
+    ...jobs['content-site'].strategy.matrix.include,
     ...jobs['demo-site'].strategy.matrix.include
   ] as {
     tasks?: string;
@@ -212,7 +220,15 @@ it('assigns every test, fixture and browser part exactly once', () => {
 
 it('uses the same Node release for outputs whose build ID includes process.version', () => {
   const { jobs } = parse(read('.github/workflows/ci.yml'));
-  for (const job of [jobs.plan, jobs.independent, jobs.build, jobs.site]) {
+  for (const job of [
+    jobs.plan,
+    jobs.independent,
+    jobs.build,
+    jobs.pack,
+    jobs.prepare,
+    jobs.site,
+    jobs['content-site']
+  ]) {
     const setup = job.steps.find((step: { uses?: string }) =>
       step.uses?.startsWith('actions/setup-node@')
     );
@@ -342,7 +358,7 @@ it('requires current verification or a proven draft run at the gate', () => {
           GITHUB_STEP_SUMMARY: summary,
           PLAN_RESULT: 'success',
           SECURITY_RESULT: 'success',
-          FRESH_RESULTS: Array(6).fill('success').join(' '),
+          FRESH_RESULTS: Array(7).fill('success').join(' '),
           DRAFT_RUN: '',
           ...env
         },
@@ -351,12 +367,12 @@ it('requires current verification or a proven draft run at the gate', () => {
     expect(gate({}).status).toBe(0);
     expect(
       gate({
-        FRESH_RESULTS: [...Array(5).fill('success'), 'skipped'].join(' ')
+        FRESH_RESULTS: [...Array(6).fill('success'), 'skipped'].join(' ')
       }).status
     ).toBe(1);
     const reuse = {
       DRAFT_RUN: '123',
-      FRESH_RESULTS: Array(6).fill('skipped').join(' ')
+      FRESH_RESULTS: Array(7).fill('skipped').join(' ')
     };
     expect(gate(reuse).status).toBe(0);
     expect(readFileSync(summary, 'utf8')).toContain('/actions/runs/123');
@@ -414,10 +430,10 @@ it('passes only selected tasks from an independent matrix row and rejects a miss
   expect(missing.stderr).toContain('Missing or invalid flag for format');
 });
 
-const siteArchives = (job: Job, matrix: Context) =>
-  render((job as Job & { env: { SITE_ARCHIVES: string } }).env.SITE_ARCHIVES, {
-    matrix
-  });
+const siteArchives = (job: Job, matrix: Context, prepared = false) => {
+  const { env } = job as Job & { env: Record<string, string> };
+  return render(env[prepared ? 'EARLY_ARCHIVES' : 'SITE_ARCHIVES'], { matrix });
+};
 
 it('reuses the same run’s build when only the failed jobs are rerun', () => {
   interface Step {
@@ -437,6 +453,7 @@ it('reuses the same run’s build when only the failed jobs are rerun', () => {
   const { jobs } = parse(read('.github/workflows/ci.yml')) as {
     jobs: {
       build: { steps: Step[] };
+      'content-site': { strategy: { matrix: { include: Context[] } } };
       site: {
         steps: Step[];
         strategy: {
@@ -454,9 +471,8 @@ it('reuses the same run’s build when only the failed jobs are rerun', () => {
   const uploads = jobs.build.steps.filter((step) =>
     step.uses?.startsWith('actions/upload-artifact@')
   );
-  const download = jobs.site.steps.find((step) =>
-    step.uses?.startsWith('actions/download-artifact@')
-  );
+  const download = jobs.site.steps.find((step) => step.id === 'site-files');
+  expect(download?.uses).toMatch(/^actions\/download-artifact@/);
 
   expect(uploads.map((step) => step.with?.name)).toEqual([
     'ci-site-${{ matrix.app }}',
@@ -473,30 +489,36 @@ it('reuses the same run’s build when only the failed jobs are rerun', () => {
   expect(wait).toBeLessThan(
     steps.findIndex((step) => step.name === 'Unpack the build')
   );
-  const { site, 'demo-site': demo } = ci().jobs;
+  const { site, 'content-site': content, 'demo-site': demo } = ci().jobs;
   const pattern = (job: Job, matrix: Context) =>
     render(download!.with!.pattern!, {
       matrix,
       env: { SITE_ARCHIVES: siteArchives(job, matrix) }
     });
   expect(pattern(demo!, {})).toBe('ci-site-demo');
-  for (const matrix of jobs.site.strategy.matrix.include) {
+  for (const matrix of [
+    ...jobs.site.strategy.matrix.include,
+    ...jobs['content-site'].strategy.matrix.include
+  ]) {
     const task = matrix.tasks ?? matrix['part-of'];
     const expected =
       task === 'check:extensions'
         ? 'www,data,pack'
         : task === 'check:wikilinks'
           ? 'www,data,bundle'
-          : ['check:wiki', 'check:infobox'].includes(task ?? '')
+          : ['check:wiki', 'check:infobox'].includes(String(task ?? ''))
             ? 'www,data,pack,bundle'
             : 'www,demo';
-    expect(pattern(site!, matrix), task).toBe(`ci-site-{${expected}}`);
+    expect(
+      pattern(matrix.archives ? content! : site!, matrix),
+      String(task)
+    ).toBe(`ci-site-{${expected}}`);
   }
   expect(download?.with?.['merge-multiple']).toBe(true);
   expect(download?.with?.['run-id']).toBeUndefined();
   for (const step of uploads) expect(step.with?.overwrite).toBe(true);
 
-  const packTasks = jobs.site.strategy.matrix.include
+  const packTasks = jobs['content-site'].strategy.matrix.include
     .filter((job) => job.archives)
     .map((job) => job.tasks ?? job['part-of']);
   expect(packTasks.toSorted()).toEqual([
@@ -508,18 +530,167 @@ it('reuses the same run’s build when only the failed jobs are rerun', () => {
   ]);
 });
 
+it('starts only the all-editions warm packs on the verified public source paths', () => {
+  const { jobs } = parse(read('.github/workflows/ci.yml'));
+  const pack = named(jobs.pack, 'Pack the content');
+  const publicPaths = (releases: string, cacheable: string, verified: string) =>
+    render(pack.env!.PUBLIC_PATHS, {
+      env: { DUXT_DOCS_RELEASES: releases },
+      steps: {
+        'remote-sources': {
+          outputs: { cacheable, verified, paths: 'one\ntwo' }
+        }
+      }
+    });
+  expect(publicPaths('all', 'true', 'true')).toBe('one\ntwo');
+  for (const [cacheable, verified] of [
+    ['false', 'true'],
+    ['true', 'false'],
+    ['true', '']
+  ] as const)
+    expect(publicPaths('all', cacheable, verified)).toBe('');
+  expect(publicPaths('few', 'true', 'true')).toBe('');
+
+  const context = pull({ base: 'main' });
+  const fixtures = jobs['content-site'].strategy.matrix.include;
+  expect(jobs.prepare.strategy.matrix.include).toEqual(fixtures);
+  const planFor = (task: string) => {
+    const selected = Object.fromEntries(
+      [
+        'check:wiki',
+        'check:wikilinks',
+        'check:infobox',
+        'check:extensions'
+      ].map((name) => [name, name === task])
+    );
+    return render(jobs.plan.outputs.pack, {
+      steps: { plan: { outputs: { selected: JSON.stringify(selected) } } }
+    });
+  };
+  expect(planFor('check:images')).toBe('false');
+  for (const matrix of fixtures) {
+    expect(planFor(matrix.tasks ?? matrix['part-of'])).toBe('true');
+    const prep = render(jobs.prepare.env.SITE_ARCHIVES, { matrix });
+    expect(prep).toBe(
+      matrix.fixture === 'wiki-unchanged' ? '{pack,bundle}' : 'pack'
+    );
+    const site = siteArchives(jobs['content-site'], matrix, true);
+    const files = ['www'];
+    if (matrix.fixture === 'wikilinks') files.push('data');
+    if (matrix.fixture !== 'extensions') files.push('bundle');
+    expect(site).toBe(files.length === 1 ? 'www' : `{${files.join(',')}}`);
+    const env = { FIXTURE: matrix.fixture, PACK_ATTEMPT: '2' };
+    const published = render(
+      used(jobs.prepare, 'upload-artifact')[0]!.with!.name!,
+      { matrix, env }
+    );
+    expect(published).toBe(`ci-site-early-${matrix.fixture}-2`);
+    for (const title of [
+      'Look for the prepared pack',
+      'Look once more after installation'
+    ])
+      expect(
+        render(named(jobs['content-site'], title).with!.pattern!, { env })
+      ).toBe(published);
+  }
+
+  const outputs = { ...planned, pack: { prepare: 'true' } };
+  const full = runJobs(jobs, context, outputs);
+  expect(full.prepare!.result).toBe('success');
+  expect(full['content-site']!.result).toBe('success');
+  for (const result of ['failure', 'skipped', 'cancelled']) {
+    const failed = runJobs(jobs, context, outputs, { prepare: result });
+    // A slow or broken preparation cannot block the original checks.
+    expect(failed['content-site']!.result).toBe('success');
+    expect(failed.site!.result).toBe('success');
+  }
+  for (const pack of ['true', 'false']) {
+    const declined = runJobs(jobs, context, {
+      plan: { ...planned.plan, pack }
+    });
+    expect(declined.pack!.result).toBe(pack === 'true' ? 'success' : 'skipped');
+    expect(declined.prepare!.result).toBe('skipped');
+    expect(declined['content-site']!.result).toBe('success');
+  }
+});
+
 it('waits for a successful build through Actions without polling the jobs API', () => {
   const { jobs } = parse(read('.github/workflows/ci.yml')) as {
     jobs: Record<
-      'site' | 'demo-site',
+      'site' | 'content-site' | 'prepare' | 'demo-site',
       { needs?: string[]; steps: { run?: string }[] }
     >;
   };
 
   expect(jobs.site.needs).toEqual(['plan', 'build', 'demo']);
   expect(jobs['demo-site'].needs).toEqual(['plan', 'demo']);
-  for (const step of jobs.site.steps) {
+  expect(jobs['content-site'].needs).toEqual(['plan', 'build', 'pack']);
+  expect(jobs.prepare.needs).toEqual(['plan', 'pack']);
+  for (const step of [
+    ...jobs.site.steps,
+    ...jobs.prepare.steps,
+    ...jobs['content-site'].steps
+  ]) {
     expect(step.run ?? '').not.toMatch(/\bgh\s+api\b/);
+  }
+});
+
+it('keeps the original inputs if a warm pack arrives during setup or later', () => {
+  const job = ci().jobs['content-site']!;
+  const select = named(
+    job,
+    'Select the original inputs while the pack is still running'
+  );
+  const retry = named(job, 'Look once more after installation');
+  const rows = named(job, 'Fetch the rows for a local pack');
+  const unpack = named(job, 'Unpack content data');
+  const unpacks = (env: Context) =>
+    evaluate(
+      unpack.if!,
+      { env },
+      {
+        contains: (list, key) => String(list).includes(String(key))
+      }
+    );
+  const root = mkdtempSync(join(tmpdir(), 'duxt-pack-arrival-'));
+  try {
+    const file = join(root, 'env');
+    const env = {
+      FIXTURE: 'extensions',
+      EARLY: 'true',
+      EARLY_ARCHIVES: 'www',
+      ORIGINAL_ARCHIVES: '{www,data,pack}',
+      RUN_CHECK: 'true',
+      RUNNER_TEMP: root,
+      GITHUB_ENV: file
+    };
+    const decision = () => {
+      writeFileSync(file, '');
+      expect(bash(select.run!, root, env).status).toBe(0);
+      return readFileSync(file, 'utf8');
+    };
+    expect(decision()).toBe('TRY_AGAIN=true\n');
+    const pending = { ...env, TRY_AGAIN: 'true', CI_PREPARED_PACK: '' };
+    expect(applies(retry.if, { env: pending })).toBe(true);
+    expect(applies(rows.if, { env: pending })).toBe(false);
+    expect(unpacks(pending)).toBe(true);
+    expect(unpacks({ ...pending, ORIGINAL_ARCHIVES: 'www' })).toBe(false);
+    const arrived = { ...pending, CI_PREPARED_PACK: '/prepared' };
+    expect(unpacks(arrived)).toBe(false);
+    expect(unpacks({ ...arrived, FIXTURE: 'wikilinks' })).toBe(true);
+
+    // A partial handoff still has to pass the provenance check.
+    mkdirSync(join(root, 'site'));
+    writeFileSync(join(root, 'site/early-extensions.json'), '{}');
+    expect(decision()).toBe('SITE_ARCHIVES=www\n');
+    expect(applies(retry.if, { env })).toBe(false);
+    // An incompatible early bundle needs the original rows after all.
+    expect(applies(rows.if, { env: { ...env, CI_PREPARED_PACK: '' } })).toBe(
+      true
+    );
+    expect(applies(select.if, { env: { ...env, EARLY: 'false' } })).toBe(false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });
 
@@ -528,8 +699,10 @@ const freshJobs = [
   'security',
   'independent',
   'build',
+  'pack',
   'demo',
   'site',
+  'content-site',
   'demo-site',
   'starter',
   'gate'
@@ -732,17 +905,29 @@ it('plans the event revisions against the branch policy that applies', () => {
 it('checks out the merge group head in every job', () => {
   const { jobs } = ci();
   const skill = { select: { outputs: { tasks: 'check:skill' } } };
-  let checkouts = 0;
-  for (const job of Object.values(jobs)) {
+  const checkouts: string[] = [];
+  for (const [name, job] of Object.entries(jobs)) {
     for (const step of used(job, 'checkout')) {
-      checkouts += 1;
+      checkouts.push(name);
       // Without a ref the action checks out `github.sha`.
       expect(['', sha('c')]).toContain(
         render(step.with?.ref, { ...group(), steps: skill })
       );
     }
   }
-  expect(checkouts).toBe(8);
+  expect(checkouts).toEqual([
+    'plan',
+    'security',
+    'independent',
+    'build',
+    'pack',
+    'demo',
+    'site',
+    'prepare',
+    'content-site',
+    'demo-site',
+    'starter'
+  ]);
   const [checkout] = used(jobs.independent!, 'checkout');
   expect(render(checkout!.with?.ref, { ...pull(), steps: skill })).toBe(
     sha('b')
@@ -842,13 +1027,18 @@ it('uploads each data archive alongside the job that produced it', () => {
 });
 
 it('hands each packing check just the archives it reads', () => {
-  const { build, site } = ci().jobs;
+  const { build, 'content-site': site } = ci().jobs;
   const root = mkdtempSync(join(tmpdir(), 'duxt-ci-pack-'));
   const write = (path: string, text: string) => {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
   };
-  const run = (step: Step, matrix: Context, cwd: string) => {
+  const run = (
+    step: Step,
+    matrix: Context,
+    cwd: string,
+    env: Record<string, string> = {}
+  ) => {
     const result = bash(
       render(step.run, { ...pull({ base: 'main' }), matrix }),
       join(root, cwd),
@@ -856,7 +1046,9 @@ it('hands each packing check just the archives it reads', () => {
         PATH: `${join(root, 'bin')}:${process.env.PATH}`,
         RUNNER_TEMP: join(root, 'temp'),
         GITHUB_ENV: join(root, 'env'),
-        SITE_ARCHIVES: siteArchives(site!, matrix)
+        SITE_ARCHIVES: siteArchives(site!, matrix),
+        GITHUB_OUTPUT: join(root, 'outputs'),
+        ...env
       }
     );
     expect(result.status, result.stdout + result.stderr).toBe(0);
@@ -877,7 +1069,38 @@ echo 'rows of the packer' > .data/content/contents.sqlite
     chmodSync(join(root, 'bin/node'), 0o755);
     mkdirSync(join(root, 'temp/site'), { recursive: true });
     mkdirSync(join(root, 'apps/www'), { recursive: true });
-    run(named(build!, 'Pack the content'), { app: 'pack' }, 'apps/www');
+    const pack = named(build!, 'Pack the content');
+    write('apps/www/.data/content/source/page.md', 'from pack');
+    write('apps/www/.data/content/unrelated/other.md', 'other');
+    run(pack, { app: 'pack' }, 'apps/www');
+    const members = () => {
+      const result = spawnSync(
+        'tar',
+        ['--zstd', '-tf', join(root, 'temp/pack.tar.zst')],
+        { encoding: 'utf8' }
+      );
+      expect(result.status).toBe(0);
+      return result.stdout.trim().split('\n');
+    };
+    expect(members()).toEqual(['.data/content/contents.sqlite']);
+    expect(existsSync(join(root, 'outputs'))).toBe(false);
+    symlinkSync('unrelated', join(root, 'apps/www/.data/content/link'));
+    for (const suffix of ['missing', 'link']) {
+      run(pack, { app: 'pack' }, 'apps/www', {
+        PUBLIC_PATHS: `apps/www/.data/content/source\napps/www/.data/content/${suffix}`
+      });
+      expect(members()).toEqual(['.data/content/contents.sqlite']);
+      expect(existsSync(join(root, 'outputs'))).toBe(false);
+    }
+    run(pack, { app: 'pack' }, 'apps/www', {
+      PUBLIC_PATHS: 'apps/www/.data/content/source'
+    });
+    expect(members()).toEqual([
+      '.data/content/contents.sqlite',
+      '.data/content/source/',
+      '.data/content/source/page.md'
+    ]);
+    expect(readFileSync(join(root, 'outputs'), 'utf8')).toBe('prepare=true\n');
     // The archives the jobs pass on.
     rmSync(join(root, 'apps'), { recursive: true });
     rmSync(join(root, 'temp/bundle'), { recursive: true });
@@ -1177,7 +1400,12 @@ it('reads only site artifacts this run built for the same revision and plan', ()
       row: 'pack' | 'bundle' | 'both' | 'demo-only' | '',
       env: Record<string, string> = {}
     ) => {
-      const job = row === 'demo-only' ? ci().jobs['demo-site']! : site!;
+      const job =
+        row === 'demo-only'
+          ? ci().jobs['demo-site']!
+          : row
+            ? ci().jobs['content-site']!
+            : site!;
       const tasks = {
         pack: 'check:extensions',
         bundle: 'check:wikilinks',
@@ -1211,6 +1439,55 @@ it('reads only site artifacts this run built for the same revision and plan', ()
     reset();
     expect(consume('').status).toBe(0);
     expect(consume('both').status).toBe(0);
+    // Each early pack records the attempt of the cold rows that fed it.
+    const early = join(files, 'early-extensions');
+    const check = () =>
+      bash(
+        render(verify.run, context(head, {})),
+        root,
+        variables(
+          verify,
+          head,
+          {},
+          {
+            SITE_ARCHIVES: 'www',
+            EARLY: 'true',
+            FIXTURE: 'extensions',
+            GITHUB_RUN_ATTEMPT: '3',
+            PACK_ATTEMPT: '2'
+          }
+        )
+      ).status;
+    const metadata = JSON.parse(readFileSync(join(files, 'pack.json'), 'utf8'));
+    const handoff = (patch: Record<string, string> = {}) =>
+      writeFileSync(
+        early + '.json',
+        JSON.stringify({
+          ...metadata,
+          artifact: 'early-extensions',
+          packAttempt: '2',
+          attempt: '3',
+          ...patch
+        })
+      );
+    expect(check()).toBe(1);
+    writeFileSync(early + '.tar.zst', 'prepared');
+    expect(check()).toBe(1);
+    handoff();
+    expect(check()).toBe(0);
+    for (const patch of [
+      { packAttempt: '1' },
+      { attempt: '1' },
+      { attempt: '4' },
+      { artifact: 'early-infobox' },
+      { head: member },
+      { plan: 'other' },
+      { run: '201' }
+    ]) {
+      handoff(patch);
+      expect(check()).toBe(1);
+    }
+    reset();
     // Rerunning only the failed site jobs keeps the build of the first attempt.
     expect(consume('both', { GITHUB_RUN_ATTEMPT: '2' }).status).toBe(0);
     // A rerun of Build (pack) need not rerun Build (www).
@@ -1293,12 +1570,13 @@ it('passes the merge group gate only on fresh success of every required job', ()
     const verdict = (
       context: Context,
       results: Record<string, string> = {},
-      draftRun = ''
+      draftRun = '',
+      prepare = ''
     ) => {
       const needs = runJobs(
         jobs,
         context,
-        { plan: { ...planned.plan, 'draft-run': draftRun } },
+        { plan: { ...planned.plan, 'draft-run': draftRun }, pack: { prepare } },
         results
       );
       if (!applies(step.if, { ...context, needs })) return 'not verified';
@@ -1316,6 +1594,10 @@ it('passes the merge group gate only on fresh success of every required job', ()
       }).status;
     };
     expect(verdict(group())).toBe(0);
+    const main = pull({ base: 'main' });
+    expect(verdict(main, {}, '', 'true')).toBe(0);
+    for (const prepare of ['failure', 'cancelled', 'skipped', ''])
+      expect(verdict(main, { prepare }, '', 'true'), prepare).toBe(1);
     const required = freshJobs.filter((name) => name !== 'gate');
     for (const name of required) {
       for (const result of ['failure', 'cancelled', 'skipped', ''])

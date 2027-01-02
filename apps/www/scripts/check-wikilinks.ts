@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
 import {
-  appendFileSync,
   mkdtempSync,
   readFileSync,
-  renameSync,
   rmSync,
   writeFileSync,
   existsSync,
@@ -12,9 +10,10 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawnSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { JSDOM } from 'jsdom';
 import { chromium, type Browser } from 'playwright-core';
+import { contentFixture } from './content-pack-fixtures.ts';
 import { startBuiltServer } from './built-server.ts';
 import {
   parsedFixturePages,
@@ -24,9 +23,7 @@ import { browserPath, hydrated, missingBrowser } from './browser.ts';
 
 const site = fileURLToPath(new URL('..', import.meta.url));
 const fixture = join(site, 'fixtures/wiki-fixture');
-const original = join(fixture, 'docs/wikilink-target.md');
-const renamed = join(fixture, 'docs/wikilink-target-moved.md');
-const source = readFileSync(original, 'utf8');
+const changes = contentFixture(site, 'wikilinks');
 const parsed = join(fixture, 'parsed.log');
 const bundles = mkdtempSync(join(tmpdir(), 'duxt-wikilinks-'));
 const origin = 'http://127.0.0.1:3138';
@@ -475,11 +472,26 @@ try {
   phase('initial outputs');
   await outputs();
   phase('report');
-  const report = spawnSync(process.execPath, [bin, 'report', '--json'], {
-    cwd: site,
-    encoding: 'utf8',
-    timeout: 60_000,
-    maxBuffer: 32 * 1024 * 1024
+  // Let fetch retire idle sockets while a full-edition report runs. Blocking
+  // here can leave the next request on a connection the server has closed.
+  const report = await new Promise<{
+    status: number | string | null;
+    stdout: string;
+    stderr: string;
+  }>((resolve) => {
+    execFile(
+      process.execPath,
+      [bin, 'report', '--json'],
+      {
+        cwd: site,
+        encoding: 'utf8',
+        timeout: 60_000,
+        maxBuffer: 32 * 1024 * 1024
+      },
+      (error, stdout, stderr) => {
+        resolve({ status: error ? (error.code ?? null) : 0, stdout, stderr });
+      }
+    );
   });
   assert.equal(report.status, 0, report.stderr);
   const notes = JSON.parse(report.stdout).additionalNotes;
@@ -532,13 +544,7 @@ try {
     site,
     bundles,
     () => {
-      renameSync(original, renamed);
-      // A body no earlier run wrote, for the reason `check-wiki.ts` gives: a
-      // parse-cache row for this path from a previous run would skip the parse.
-      appendFileSync(
-        renamed,
-        `\n<!-- check-wikilinks run ${process.pid}-${Date.now()} -->\n`
-      );
+      changes.change();
       writeFileSync(parsed, '');
     },
     packEnv
@@ -808,8 +814,7 @@ try {
 } finally {
   stopping = true;
   await staged?.stop();
-  rmSync(renamed, { force: true });
-  writeFileSync(original, source);
+  changes.restore();
   rmSync(parsed, { force: true });
   await browser?.close();
   await server.stop();

@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
-import { cp, readFile, rename } from 'node:fs/promises';
+import { copyFile, cp, readFile, rename } from 'node:fs/promises';
 import { dirname, join, relative } from 'node:path';
 import { promisify } from 'node:util';
 import { ensureFullHistory } from './full-history.ts';
@@ -32,7 +32,9 @@ export function startContentPack(
   site: string,
   directory: string,
   env = process.env,
-  timeout = 300_000
+  timeout = 300_000,
+  // An early CI pack checks the same manifest when the image arrives.
+  expect: string | null = join(site, '.output/duxt-content-compat.json')
 ) {
   ensureFullHistory();
   const controller = new AbortController();
@@ -45,8 +47,7 @@ export function startContentPack(
       'pack',
       '--publish',
       directory,
-      '--expect',
-      join(site, '.output/duxt-content-compat.json')
+      ...(expect === null ? [] : ['--expect', expect])
     ],
     {
       cwd: site,
@@ -76,7 +77,8 @@ function stage(
   prepare: (staging: string) => {
     result: Promise<unknown>;
     stop?: () => Promise<void>;
-  }
+  },
+  unchanged = false
 ) {
   const staging = mkdtempSync(join(directory, 'pending-'));
   const { result, stop } = prepare(staging);
@@ -89,7 +91,12 @@ function stage(
       await result;
       const pointer = join(staging, 'current');
       const id = (await readFile(pointer, 'utf8')).trim();
-      await rename(join(staging, id), join(directory, id));
+      if (unchanged) {
+        // The warm CLI checked the existing directory byte for byte. It
+        // returned just its new pointer and parse log to this runner.
+        if (id !== (await readFile(join(directory, 'current'), 'utf8')).trim())
+          throw new Error('The prepared wiki bundle changed.');
+      } else await rename(join(staging, id), join(directory, id));
       await rename(pointer, join(directory, 'current'));
     },
     async stop() {
@@ -104,6 +111,22 @@ export function stageContentPack(
   env = process.env,
   timeout?: number
 ) {
+  const given = env.CI_PREPARED_PACK;
+  if (given)
+    return stage(
+      directory,
+      (staging) => ({
+        result: (async () => {
+          if (env.DUXT_WIKI_TRACK_PARSE)
+            await copyFile(
+              join(given, 'parsed.log'),
+              join(site, 'fixtures/wiki-fixture/parsed.log')
+            );
+          await cp(join(given, 'bundle'), staging, { recursive: true });
+        })()
+      }),
+      env.CI_CHECK_PART === 'unchanged'
+    );
   return stage(directory, (staging) =>
     startContentPack(site, staging, env, timeout)
   );
@@ -137,6 +160,10 @@ export function stageBuiltContent(
     return stage(directory, (staging) => ({
       result: cp(given, staging, { recursive: true })
     }));
+  if (env.CI_PREPARED_PACK)
+    throw new Error(
+      'The prepared change requires its matching original bundle.'
+    );
   if (given) console.log('The given bundle has other editions than the site.');
   return stageContentPack(site, directory, env, timeout);
 }
