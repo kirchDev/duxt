@@ -1,5 +1,11 @@
 # Changelog
 
+# 0.35.0 (2027-01-02)
+
+## Features
+
+- **code:** copy only commands from console sessions ([faa56ed](https://github.com/kirchdev/duxt/commit/faa56ed9a226a1f337c87c0da7fffa0b01e907de))
+
 # 0.34.0 (2027-01-02)
 
 ## Features
