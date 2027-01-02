@@ -15,7 +15,7 @@ jobs:
   build:
     name: Independent starter
     if: github.event_name == 'workflow_dispatch' && inputs.measure && inputs.fresh
-    uses: kirchDev/duxt/.github/workflows/duxt-build.yml@f598d4572eb03a620461b89d7d6f2d729905b544 # wave 3 candidate
+    uses: kirchDev/duxt/.github/workflows/duxt-build.yml@0427d0d05ffb31d52ac78badc4866de1f6f66363 # wave 3 candidate
     with:
       sha: ${{ github.sha }}
       site: .
