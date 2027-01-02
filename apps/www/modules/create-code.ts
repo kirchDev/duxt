@@ -21,7 +21,7 @@ export default function wwwCreateCode(_options: unknown, nuxt: Nuxt) {
     for (const chunk of Object.values(manifest))
       if (chunk.isEntry)
         chunk.dynamicImports = chunk.dynamicImports?.filter(
-          (file) => file !== 'create/framed.ts' && file !== 'create/frame.ts'
+          (file) => file !== 'create/frame.ts'
         );
   });
   addTemplate({

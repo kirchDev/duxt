@@ -1,4 +1,5 @@
-import { prepareFramedPage } from '../../../www/app/create/framed';
+import code from '#build/create-code';
+import { prepareFramedPage } from '../../../www/app/create/renderer';
 import { previewTokens } from '../../../www/app/create/output';
 import { decodePreset } from '../../../www/app/create/preset';
 
@@ -7,7 +8,7 @@ export function prepareDemo(
   colorMode: { preference: string; value: string },
   changed: (mode: string) => void
 ) {
-  const { apply } = prepareFramedPage();
+  const { apply } = prepareFramedPage(code);
   let selected = colorMode.value;
   watch(
     () => colorMode.value,

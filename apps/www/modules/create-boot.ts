@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import type { Nuxt } from '@nuxt/schema';
 import { build } from 'esbuild';
 import { addTemplate } from 'nuxt/kit';
@@ -12,6 +13,9 @@ export default function wwwCreateBoot(_options: unknown, nuxt: Nuxt) {
       const { outputFiles } = await build({
         absWorkingDir: nuxt.options.rootDir,
         entryPoints: ['app/create/boot.ts'],
+        tsconfig: fileURLToPath(
+          new URL('../app/create/tsconfig.json', import.meta.url)
+        ),
         alias: { '@duxt': nuxt.options.alias['@duxt']! },
         bundle: true,
         minify: true,

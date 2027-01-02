@@ -6,20 +6,21 @@ import '@fontsource-variable/inter/wght.css';
 import '@fontsource-variable/inter/wght-italic.css';
 import '@fontsource-variable/jetbrains-mono/wght.css';
 import '@fontsource-variable/jetbrains-mono/wght-italic.css';
-import code from '#build/create-code';
 import type {
   ThemeTokens,
   ThemeCode,
   ThemeModes
 } from '@duxt/lib/theme-presets';
-import { adoptCode, codeTokens } from './code';
+import { adoptCode, codeTokens, type CreateCode } from './code';
 import type { CreatePreview } from './preview';
 
 /**
- * Prepares the framed page once it is hydrated. Only the frame of `/create`
- * imports this file, and with it the fonts and the prepared code colours.
+ * Both sites load the preview fonts after hydration. The caller supplies the
+ * highlighted code from its own Nuxt build.
  */
-export function prepareFramedPage(): Pick<CreatePreview, 'apply'> {
+export function prepareFramedPage(
+  code: CreateCode
+): Pick<CreatePreview, 'apply'> {
   // An overflowing example needs a tab stop so a keyboard can scroll it.
   // Leave short snippets and the page's own focus targets alone.
   const scrollers = new ResizeObserver((entries) => {
@@ -99,26 +100,4 @@ export function prepareFramedPage(): Pick<CreatePreview, 'apply'> {
       document.getElementById('create-initial-colours')?.remove();
     }
   };
-}
-
-/** The home page contains a second live window with the installation guide.
- * Follow the same editor without registering another top-level preview. */
-export function followEditor(editor: HTMLElement, preview: CreatePreview) {
-  const update = () => {
-    const { createMode, createColours, createCode } = editor.dataset;
-    preview.setMode(createMode === 'dark' ? 'dark' : 'light');
-    preview.apply(JSON.parse(createColours!), createCode as ThemeCode);
-  };
-  const observer = new MutationObserver(update);
-  observer.observe(editor, {
-    attributeFilter: [
-      'data-create-mode',
-      'data-create-colours',
-      'data-create-code'
-    ]
-  });
-  window.addEventListener('pagehide', (event) => {
-    if (!event.persisted) observer.disconnect();
-  });
-  update();
 }

@@ -68,9 +68,9 @@ export default defineNuxtPlugin({
     nuxtApp.hooks.hookOnce('app:suspense:resolve', async () => {
       try {
         if (nuxtApp.payload.error) throw new Error('The page has an error');
-        const { prepareFramedPage, followEditor } =
-          await import('../create/framed');
-        const { apply } = prepareFramedPage();
+        const { prepareWebsite, followEditor } =
+          await import('../create/frame');
+        const { apply } = prepareWebsite();
         const colorMode = nuxtApp.$colorMode as {
           preference: string;
           value: string;
