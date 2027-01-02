@@ -1625,9 +1625,22 @@ describe('deploy source ref', () => {
     expect(split.jobs.baseline).toBeUndefined();
     expect(split.jobs.compare).toBeUndefined();
     expect(build().with?.parts).toBeUndefined();
-    expect(build().with?.['max-parts']).toBe('12');
     expect(split.on.workflow_call).toMatchObject({
       inputs: { parts: { type: 'string', default: 'auto' } }
+    });
+  });
+  it('reserves the wider automatic plan for releases and fresh measurements', () => {
+    expect(resolveDeploy().outputs?.['release-sizing']).toBe(
+      "${{ github.event_name == 'release' && github.run_attempt == '1' || inputs.measure && inputs.fresh }}"
+    );
+    expect(build().with).toMatchObject({
+      'max-parts':
+        "${{ needs.resolve.outputs.release-sizing == 'true' && '24' || '12' }}",
+      'minutes-per-shard':
+        "${{ needs.resolve.outputs.release-sizing == 'true' && '4' || '' }}",
+      'pages-per-shard':
+        "${{ needs.resolve.outputs.release-sizing == 'true' && '1050' || '' }}",
+      'render-workers': '2'
     });
   });
 });
