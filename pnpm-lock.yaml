@@ -427,8 +427,8 @@ importers:
         specifier: ^5.3.1
         version: 5.3.1
       '@fontsource/noto-sans-hebrew':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.2
+        version: 6.0.2
       '@iconify-json/flag':
         specifier: ^1.2.18
         version: 1.2.18
@@ -1491,8 +1491,8 @@ packages:
   '@fontsource/ibm-plex-sans-arabic@5.3.1':
     resolution: {integrity: sha512-MGCFBnmbHH3AAsJCVVQE6MteuXGHhTub4RiRkgWog/Gqso7U1tGVQfH7Y6QgxKaF5am/b3i4g1wMvA/OpKuafw==}
 
-  '@fontsource/noto-sans-hebrew@5.3.1':
-    resolution: {integrity: sha512-Rd/EtsNcgRZcemhBIuJcKQs8xVjkulaV2YHW+75dS37fA4Q+ASw82++JuM+9WVWjjUqMb3JphGnYosh5V05ryw==}
+  '@fontsource/noto-sans-hebrew@6.0.2':
+    resolution: {integrity: sha512-zk4TaHNrA7hTVr82sPHG8JTRK2IMvfxPhrYqe3wMIbF550IsvMjpXCbli8+azvXqce1HQWQriLInjUjF6Zha6Q==}
 
   '@henrygd/queue@1.2.1':
     resolution: {integrity: sha512-7cwj1aGKw/QROMIXBMZYLketKkFmeiEXyGu0EmnRkH4B8jPK/3nyubEAs3NbYpF3svT3qoJuKAR3JBp5mJAmQw==}
@@ -10638,7 +10638,7 @@ snapshots:
 
   '@fontsource/ibm-plex-sans-arabic@5.3.1': {}
 
-  '@fontsource/noto-sans-hebrew@5.3.1': {}
+  '@fontsource/noto-sans-hebrew@6.0.2': {}
 
   '@henrygd/queue@1.2.1': {}
 
