@@ -161,6 +161,7 @@ jobs:
         id: editions
         if: >-
           github.event_name == 'pull_request' && github.run_attempt == 1 && env.DUXT_DOCS_RELEASES == 'all' &&
+          vars.DUXT_REUSE_CI_EDITIONS != 'false' &&
           github.repository == 'kirchDev/duxt' && github.event.repository.id &&
           github.event.repository.id == github.repository_id &&
           toJSON(github.event.repository.private) == 'false' && toJSON(github.event.repository.fork) == 'false' &&
@@ -457,6 +458,7 @@ jobs:
         app: >-
           ${{ fromJSON(github.event_name == 'push' &&
           (github.repository == 'kirchDev/duxt' && github.ref == 'refs/heads/dev' &&
+           vars.DUXT_REUSE_CI_EDITIONS != 'false' &&
            github.event.repository.id && github.event.repository.id == github.repository_id &&
            toJSON(github.event.repository.private) == 'false' && toJSON(github.event.repository.fork) == 'false' &&
            '["www","pack"]' || '["www"]') ||
@@ -543,6 +545,7 @@ jobs:
       - name: Fetch the public editions for this build
         id: editions
         if: >-
+          github.run_attempt == 1 && vars.DUXT_REUSE_CI_EDITIONS != 'false' &&
           matrix.app == 'www' && env.RUN_BUILD == 'true' && env.DUXT_DOCS_RELEASES == 'all' &&
           needs.plan.outputs.editions != '' && needs.plan.outputs.relay != '' &&
           steps.remote-sources.outputs.verified == 'true' &&

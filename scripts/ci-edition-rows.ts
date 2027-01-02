@@ -70,10 +70,11 @@ export function save(db: string, file: string, source: string) {
     for (const { id, checksum, value, __hash__ } of input
       .prepare('SELECT * FROM _development_cache ORDER BY id')
       .iterate()) {
-      if (id === version) metadata = true;
-      else if (typeof id !== 'string' || !edition.test(id)) continue;
+      if (id !== version && (typeof id !== 'string' || !edition.test(id)))
+        continue;
       const fields = [id, checksum, value, __hash__];
       if (!eligible(fields)) continue;
+      if (id === version) metadata = true;
       const line = JSON.stringify(fields) + '\n';
       writeFileSync(out, line);
       digest.update(line);

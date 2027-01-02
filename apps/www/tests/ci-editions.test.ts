@@ -82,6 +82,15 @@ function fixture(rows: string[][]) {
   };
 }
 
+it('rejects an unknown database version before publishing any rows', () => {
+  const { text, source } = fixture([
+    ['__DATABASE_VERSION__', 'v3.6.0', 'v3.6.0', 'a'.repeat(43)],
+    old,
+    page('docs_0_2_x/0.2.x/.navigation.yml', 'c')
+  ]);
+  expect(() => save(source, text, origin)).toThrow('No editions to save');
+});
+
 it('round trips original checksums but no checkout, live or additional collections', async () => {
   const rows = [version, old, page('docs_0_2_x/0.2.x/.navigation.yml', 'c')];
   const { text, source, dest } = fixture([

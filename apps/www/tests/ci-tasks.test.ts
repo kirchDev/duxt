@@ -826,12 +826,14 @@ it('keeps the all-edition producer on public dev pushes and PR packs cold', () =
   };
   const matrix = (build as Job & { strategy: { matrix: { app: string } } })
     .strategy.matrix.app;
-  const apps = (github: Context) =>
+  const apps = (github: Context, reuse = '') =>
     evaluate(matrix.trim().slice(3, -2), {
       github,
+      vars: { DUXT_REUSE_CI_EDITIONS: reuse },
       needs: { plan: { outputs: { selected: plan } } }
     });
   expect(apps(trusted)).toEqual(['www', 'pack']);
+  expect(apps(trusted, 'false')).toEqual(['www']);
   for (const change of [
     { event: { repository: { ...repository, private: true } } },
     { event: { repository: { ...repository, fork: true } } },
@@ -852,7 +854,8 @@ it('keeps the all-edition producer on public dev pushes and PR packs cold', () =
     verified: string,
     source = 'verified'
   ) => ({
-    github: trusted,
+    github: { ...trusted, run_attempt: 1 },
+    vars: {},
     matrix: { app },
     env: { RUN_BUILD: 'true', DUXT_DOCS_RELEASES: 'all' },
     needs: {
@@ -880,19 +883,30 @@ it('keeps the all-edition producer on public dev pushes and PR packs cold', () =
   }
   expect(applies(fetch.if, state('www', 'true', 'true', ''))).toBe(false);
   expect(
-    render(fetch.with?.name, {
+    applies(fetch.if, {
+      ...state('www', 'true', 'true'),
+      vars: { DUXT_REUSE_CI_EDITIONS: 'false' }
+    })
+  ).toBe(false);
+  expect(render(fetch.with?.name, state('www', 'true', 'true'))).toBe(
+    'ci-editions-relay-1'
+  );
+  expect(
+    applies(fetch.if, {
       ...state('www', 'true', 'true'),
       github: { ...trusted, run_attempt: 2 }
     })
-  ).toBe('ci-editions-relay-1');
+  ).toBe(false);
   const find = named(planner!, 'Find a compatible public dev push');
   const allowed = (
     id: number,
     releases: string,
     attempt = 1,
-    independent = true
+    independent = true,
+    reuse = ''
   ) =>
     applies(find.if, {
+      vars: { DUXT_REUSE_CI_EDITIONS: reuse },
       github: {
         ...trusted,
         run_attempt: attempt,
@@ -912,6 +926,7 @@ it('keeps the all-edition producer on public dev pushes and PR packs cold', () =
       }
     });
   expect(allowed(33, 'all')).toBe(true);
+  expect(allowed(33, 'all', 1, true, 'false')).toBe(false);
   expect(allowed(33, 'all', 2)).toBe(false);
   expect(allowed(33, 'all', 1, false)).toBe(false);
   expect(allowed(33, 'few')).toBe(false);
