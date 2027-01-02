@@ -9,6 +9,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
+import { setupSplitPrerender } from '../build/prerender/build';
 import {
   awaitShardSet,
   planId,
@@ -63,6 +64,48 @@ it('stops at the deadline if no producer finishes', async () => {
     'Timed out'
   );
 });
+
+it.each([true, false])(
+  'only reads staged Worker transforms from shards already present (waiting %s)',
+  async (waiting) => {
+    const { incoming, shards } = fixture();
+    const hooks = new Map<string, (...args: unknown[]) => unknown>();
+    const register = (name: string, handler: (...args: unknown[]) => unknown) =>
+      hooks.set(name, handler);
+    const exchange = Symbol.for('duxt.workerTransformExchange');
+    const nitro = {
+      options: { output: { publicDir: join(incoming, 'out') } },
+      hooks: { afterEach() {}, beforeEach() {}, hook: register },
+      [exchange]: undefined as { inputs?: string[] } | undefined
+    };
+    setupSplitPrerender(
+      { hook: register } as unknown as Parameters<
+        typeof setupSplitPrerender
+      >[0],
+      {
+        operation: 'assemble',
+        plan: join(incoming, 'plan'),
+        output: join(incoming, 'out'),
+        shards: waiting ? shards : incoming,
+        ...(waiting && { waitForShards: 0.01 })
+      },
+      { ...plan, preset: 'cloudflare-module' },
+      join(incoming, 'result'),
+      incoming,
+      new Error('test')
+    );
+    hooks.get('nitro:init')!(nitro);
+    if (!waiting) {
+      expect(nitro[exchange]?.inputs).toEqual([
+        join(incoming, '1/worker-transforms.json')
+      ]);
+      return;
+    }
+    expect(nitro[exchange]?.inputs).toBeUndefined();
+    hooks.get('prerender:init')!({ hooks: { hook: register } });
+    await expect(hooks.get('compiled')!()).rejects.toThrow('Timed out waiting');
+  }
+);
 
 it('refuses partial, corrupt, stale and linked directories immediately', async () => {
   const { incoming, shards, receipt } = fixture();

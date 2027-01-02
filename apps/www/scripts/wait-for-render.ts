@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { appendFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 
 type Job = {
@@ -10,7 +11,7 @@ type Job = {
 };
 
 /** A partial API response, an earlier attempt or a job still uploading is not a handover. */
-export function pendingShards(
+export function completedShards(
   jobs: Job[],
   parts: number[],
   run: number,
@@ -35,17 +36,32 @@ export function pendingShards(
       throw new Error(`${job.name} ended with ${job.conclusion}`);
     planned.delete(index);
   }
-  return planned.size;
+  return parts.filter((part) => !planned.has(part));
 }
 
-if (import.meta.main) {
-  const parts: number[] = JSON.parse(process.env.PARTS!);
+export function renderMatrix(value: string) {
+  const parts: number[] = JSON.parse(value);
   if (
     !Array.isArray(parts) ||
     !parts.length ||
+    parts.length > 256 ||
     parts.some((part, index) => part !== index + 1)
   )
     throw new Error('Missing or invalid render matrix.');
+  return parts;
+}
+
+/** Match the completed suffixes, then their complement, with download-artifact's Minimatch. */
+export function downloadBatches(done: number[], parts: number[]) {
+  if (done.length < parts.length / 2) return;
+  if (done.length === parts.length) return { first: '', rest: '*' };
+  const group = `(${done.join('|')})`;
+  return { first: `@${group}`, rest: `!${group}` };
+}
+
+if (import.meta.main) {
+  const parts = renderMatrix(process.env.PARTS!);
+  const first = process.argv.includes('--first');
   const run = Number(process.env.GITHUB_RUN_ID);
   const attempt = Number(process.env.GITHUB_RUN_ATTEMPT);
   const endpoint = `repos/${process.env.GITHUB_REPOSITORY}/actions/runs/${run}/attempts/${attempt}/jobs?per_page=100`;
@@ -68,12 +84,22 @@ if (import.meta.main) {
       await delay(5000);
       continue;
     }
-    const pending = pendingShards(jobs, parts, run, attempt);
+    const done = completedShards(jobs, parts, run, attempt);
+    const pending = parts.length - done.length;
     if (previous !== pending)
       console.log(
         `${parts.length - pending} of ${parts.length} render jobs succeeded.`
       );
-    if (pending === 0) break;
+    if (first) {
+      const batch = downloadBatches(done, parts);
+      if (batch) {
+        appendFileSync(
+          process.env.GITHUB_OUTPUT!,
+          `first=${batch.first}\nrest=${batch.rest}\n`
+        );
+        break;
+      }
+    } else if (pending === 0) break;
     previous = pending;
     await delay(pending <= 2 ? 3000 : 10_000);
   }

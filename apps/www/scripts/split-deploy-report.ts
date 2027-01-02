@@ -57,6 +57,9 @@ function report() {
   const assemblyStarted = Number(process.env.ASSEMBLY_STARTED);
   const inventory = byName('Prepare inventory');
   const renders = values.map(({ part }) => byName(`Render shard ${part}`));
+  const lastRender = Math.max(
+    ...renders.map((job) => Date.parse(job.completed_at))
+  );
   const uploads = renders.map(uploadMs);
   const slowest = values.reduce((a, b) =>
     a.end - a.start > b.end - b.start ? a : b
@@ -106,7 +109,10 @@ function report() {
     `- Shard setup including downloads and unpacking ranged from ${seconds(Math.min(...values.map((t) => t.start - t.download)))} to ${seconds(Math.max(...values.map((t) => t.start - t.download)))}. Shard uploads ranged from ${seconds(Math.min(...uploads))} to ${seconds(Math.max(...uploads))}.`
   );
   console.log(
-    `- Assembly runner setup including downloads and unpacking took ${seconds(assemblyStarted - Number(process.env.ASSEMBLY_DOWNLOAD))}. Assembly took ${seconds(finished - assemblyStarted)}.`
+    `- Assembly runner setup before Nuxt: ${seconds(assemblyStarted - Number(process.env.ASSEMBLY_DOWNLOAD))}. Assembly including any wait for shards: ${seconds(finished - assemblyStarted)}.`
+  );
+  console.log(
+    `- Last successful render job through assembly upload: ${seconds(shipped - lastRender)}.`
   );
   console.log(
     `- Consolidated assembly through upload: ${seconds(shipped - Number(process.env.ASSEMBLY_RUNNER))}. Routes: ${seconds(Number(process.env.ROUTES_MS))}. Static SEO and payload headers: ${seconds(Number(process.env.SEO_MS))}. Links against the baseline: ${seconds(Number(process.env.LINKS_MS))}. Archive packing: ${seconds(Number(process.env.PACK_MS))}.`

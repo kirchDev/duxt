@@ -783,8 +783,13 @@ describe('deploy publication', () => {
     expect(early['timeout-minutes']).toBe(assembly()['timeout-minutes']);
     const { steps } = early;
     const assemble = steps.findIndex((step) => step.id === 'assemble');
-    const barrier = steps.findIndex((step) =>
-      step.run?.includes('node apps/www/scripts/wait-for-render.ts')
+    const batch = steps.findIndex((step) => step.id === 'batch');
+    const first = steps.findIndex(
+      (step) => step.name === 'Download the first completed www shards'
+    );
+    const partial = steps.findIndex((step) => step.env?.PARTIAL === 'true');
+    const barrier = steps.findIndex(
+      (step) => step.run === 'node apps/www/scripts/wait-for-render.ts'
     );
     const receive = steps.findIndex(
       (step) => step.name === 'Download completed www shards'
@@ -801,14 +806,36 @@ describe('deploy publication', () => {
     expect(steps[barrier]?.env?.PARTS).toBe(
       '${{ needs.inventory.outputs.matrix }}'
     );
-    for (const step of [barrier, receive, handover])
+    expect(steps[batch]?.env).toEqual(steps[barrier]?.env);
+    expect(steps[batch]?.run).toBe(
+      'node apps/www/scripts/wait-for-render.ts --first'
+    );
+    for (const step of [batch, barrier, receive, handover])
       expect(steps[step]?.if).toBe(enabled);
+    for (const step of [first, partial])
+      expect(steps[step]?.if).toBe("steps.batch.outputs.first != ''");
+    expect(steps[handover]?.env?.PRELOADED).toBe(
+      '${{ steps.batch.outputs.first }}'
+    );
     const normal = steps.find((step) => step.id === 'archives')!;
     expect(normal.if).toBe(assembly().if);
-    expect(steps[receive]?.with).toEqual(normal.with);
-    expect(steps[receive]?.uses).toBe(normal.uses);
+    const prefix = 'duxt-shard-${{ github.run_id }}-${{ github.run_attempt }}-';
+    expect(normal.with?.pattern).toBe(prefix + '*');
+    for (const [step, pattern] of [
+      [first, '${{ steps.batch.outputs.first }}'],
+      [receive, '${{ steps.batch.outputs.rest }}']
+    ] as const) {
+      expect(steps[step]?.with).toEqual({
+        ...normal.with,
+        pattern: prefix + pattern
+      });
+      expect(steps[step]?.uses).toBe(normal.uses);
+    }
     for (const [left, right] of [
-      [assemble, barrier],
+      [assemble, batch],
+      [batch, first],
+      [first, partial],
+      [partial, barrier],
       [barrier, receive],
       [receive, handover],
       [handover, completed],
@@ -818,7 +845,7 @@ describe('deploy publication', () => {
     }
   });
 
-  it.each(['missing', 'corrupt', 'complete'])(
+  it.each(['missing', 'corrupt', 'complete', 'split', 'partial', 'duplicate'])(
     'publishes the shard directory atomically for a %s transfer',
     (mode) => {
       const unpack = assembly().steps.find(
@@ -838,18 +865,42 @@ describe('deploy publication', () => {
         const archive = (index: number) =>
           join(root, 'archives', `shard-${index}.tar.zst`);
         execFileSync('tar', ['--zstd', '-cf', archive(1), '-C', root, 'part']);
+        const batched = ['split', 'partial', 'duplicate'].includes(mode);
+        const env = { PATH: process.env.PATH, RUNNER_TEMP: root };
+        if (batched) {
+          const preload = assembly().steps.find(
+            (step) => step.env?.PARTIAL === 'true'
+          );
+          execFileSync('bash', ['-eo', 'pipefail', '-c', preload!.run!], {
+            env: { ...env, PARTIAL: 'true' }
+          });
+          expect(existsSync(join(root, 'incoming/1/part.json'))).toBe(true);
+          expect(existsSync(join(root, 'shards'))).toBe(false);
+          mkdirSync(join(root, 'archives'));
+          if (mode !== 'partial')
+            execFileSync('tar', [
+              '--zstd',
+              '-cf',
+              archive(2),
+              '-C',
+              root,
+              'part'
+            ]);
+          if (mode === 'duplicate') copyFileSync(archive(2), archive(1));
+        }
         if (mode === 'complete') copyFileSync(archive(1), archive(2));
         if (mode === 'corrupt') writeFileSync(archive(2), 'truncated');
         const result = spawnSync(
           'bash',
           ['-eo', 'pipefail', '-c', early!.run!],
           {
-            env: { PATH: process.env.PATH, RUNNER_TEMP: root }
+            env: { ...env, PRELOADED: batched ? '@(1)' : '' }
           }
         );
-        expect(result.status === 0).toBe(mode === 'complete');
-        expect(existsSync(join(root, 'shards'))).toBe(mode === 'complete');
-        if (mode === 'complete')
+        const complete = mode === 'complete' || mode === 'split';
+        expect(result.status === 0).toBe(complete);
+        expect(existsSync(join(root, 'shards'))).toBe(complete);
+        if (complete)
           for (const id of ['1', '2'])
             expect(
               readFileSync(join(root, 'shards', id, 'part.json'), 'utf8')
