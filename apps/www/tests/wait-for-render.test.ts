@@ -1,6 +1,8 @@
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, matchesGlob } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 import { prepareAssembly } from '../scripts/prepare-assembly';
 import {
@@ -130,7 +132,7 @@ it('retries temporary API errors but hands off on a sustained outage', async () 
     run: 123,
     attempt: 2,
     first: true,
-    remaining: () => 120_000 - now,
+    remaining: () => 600_000 - now,
     sleep: async (ms: number) => {
       now += ms;
     }
@@ -144,14 +146,18 @@ it('retries temporary API errors but hands off on a sustained outage', async () 
   });
   expect(batch).toEqual({ first: '@(1)', rest: '!(1)' });
   expect(now).toBeGreaterThanOrEqual(15_000);
+  attempts = 0;
+  now = 0;
   const unavailable = await waitForRender({
     ...settings,
     list() {
+      attempts++;
       throw new Error('API unavailable');
     }
   });
   expect(unavailable).toBeUndefined();
-  expect(now).toBeLessThanOrEqual(120_000);
+  expect(attempts).toBe(6);
+  expect(now).toBe(155_000);
   await expect(
     waitForRender({
       ...settings,
@@ -176,6 +182,58 @@ it('stops only speculative work when the matrix takes over', async () => {
     rmSync(marker);
     await deploy('process.exit(0)');
     await expect(deploy('process.exit(1)')).rejects.toThrow('stopped');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it('reaps a preparation that ignores termination before returning the matrix', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'duxt-unresponsive-'));
+  try {
+    await prepareAssembly(root, process.execPath, [
+      '-e',
+      `
+      process.on('SIGTERM', () => {});
+      require('node:fs').writeFileSync(process.argv[1], '');
+      setTimeout(() => process.exit(1), 3000);
+    `,
+      join(root, 'duxt-defer-assembly')
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it('does not turn a cancellation during handback into success', () => {
+  const root = mkdtempSync(join(tmpdir(), 'duxt-cancel-'));
+  try {
+    const wrapper = fileURLToPath(
+      new URL('../scripts/prepare-assembly.ts', import.meta.url)
+    );
+    const result = spawnSync(
+      process.execPath,
+      [
+        wrapper,
+        process.execPath,
+        '-e',
+        `
+      process.once('SIGTERM', () => {
+        process.kill(process.ppid, 'SIGINT');
+        setTimeout(() => process.kill(process.pid, 'SIGTERM'), 150);
+      });
+      require('node:fs').writeFileSync(process.argv[1], '');
+      setTimeout(() => process.exit(1), 3000);
+    `,
+        join(root, 'duxt-defer-assembly')
+      ],
+      {
+        env: { ...process.env, RUNNER_TEMP: root },
+        encoding: 'utf8',
+        timeout: 4500
+      }
+    );
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('Worker assembly stopped');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

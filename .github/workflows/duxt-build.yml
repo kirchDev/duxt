@@ -598,7 +598,7 @@ jobs:
       - *download-inventory
       - name: Download numbered shards
         id: archives
-        if: env.DUXT_OVERLAP != 'true'
+        if: env.PREPARE_DURING_RENDER != 'true'
         background: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -632,7 +632,7 @@ jobs:
         wait: archives
 
       - name: Unpack numbered shards
-        if: env.DUXT_OVERLAP != 'true'
+        if: env.PREPARE_DURING_RENDER != 'true'
         run: &unpack-shards |
           if [ -z "${PRELOADED:-}" ]; then mkdir "$RUNNER_TEMP/incoming"; fi
           parts=$(jq -er .parts "$RUNNER_TEMP/plan/plan.json")
@@ -667,7 +667,7 @@ jobs:
         run: |
           args=()
           launch=()
-          if [ "${DUXT_OVERLAP:-}" = true ]; then
+          if [ "${PREPARE_DURING_RENDER:-}" = true ]; then
             launch=(node scripts/prepare-assembly.ts)
             test ! -e "$RUNNER_TEMP/shards" && test ! -L "$RUNNER_TEMP/shards" || exit 1
             args+=(--wait-for-shards 5400)
@@ -675,7 +675,7 @@ jobs:
           echo "started=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
           "${launch[@]}" pnpm exec duxt prerender assemble --plan "$RUNNER_TEMP/plan" \
             --shards "$RUNNER_TEMP/shards" --output .output "${args[@]}"
-          if [ "${DUXT_OVERLAP:-}" = true ] && [ -f "$RUNNER_TEMP/duxt-defer-assembly" ]; then
+          if [ "${PREPARE_DURING_RENDER:-}" = true ] && [ -f "$RUNNER_TEMP/duxt-defer-assembly" ]; then
             test ! -e "$RUNNER_TEMP/shards"
             test ! -e .output
             echo "deferred=true" >> "$GITHUB_OUTPUT"
@@ -687,7 +687,7 @@ jobs:
 
       - name: Select a batch of completed render jobs
         id: batch
-        if: env.DUXT_OVERLAP == 'true'
+        if: env.PREPARE_DURING_RENDER == 'true'
         env: &render-jobs
           ASSEMBLY_RUNNER: ${{ steps.start.outputs.ms }}
           GH_TOKEN: ${{ github.token }}
@@ -710,7 +710,7 @@ jobs:
 
       - name: Require this attempt's successful render matrix
         id: barrier
-        if: env.DUXT_OVERLAP == 'true' && steps.batch.outputs.deferred != 'true'
+        if: env.PREPARE_DURING_RENDER == 'true' && steps.batch.outputs.deferred != 'true'
         env: *render-jobs
         run: node apps/www/scripts/wait-for-render.ts
 
@@ -729,7 +729,7 @@ jobs:
         run: *unpack-shards
 
       - name: Stop speculative preparation after a failed transfer
-        if: failure() && env.DUXT_OVERLAP == 'true'
+        if: failure() && env.PREPARE_DURING_RENDER == 'true'
         run: touch "$RUNNER_TEMP/duxt-defer-assembly"
 
       - name: Wait for the assembled site
@@ -987,7 +987,7 @@ jobs:
     needs: inventory
     if: needs.inventory.outputs.overlap == 'true'
     env:
-      DUXT_OVERLAP: 'true'
+      PREPARE_DURING_RENDER: 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     outputs: *assembly-outputs

@@ -875,8 +875,8 @@ describe('deploy publication', () => {
     const enabled = "needs.inventory.outputs.overlap == 'true'";
     expect(early.needs).toBe('inventory');
     expect(early.if).toBe(enabled);
-    expect(early.env?.DUXT_OVERLAP).toBe('true');
-    expect(assembly().env?.DUXT_OVERLAP).toBeUndefined();
+    expect(early.env?.PREPARE_DURING_RENDER).toBe('true');
+    expect(assembly().env?.PREPARE_DURING_RENDER).toBeUndefined();
     expect(assembly().if?.replace(/\s+/g, ' ')).toBe(
       "${{ !cancelled() && needs.inventory.result == 'success' && needs.render.result == 'success' && (needs.overlap.result == 'skipped' || (needs.overlap.result == 'success' && needs.overlap.outputs.deferred == 'true')) }}"
     );
@@ -915,9 +915,9 @@ describe('deploy publication', () => {
     expect(steps[batch]?.run).toBe(
       'node apps/www/scripts/wait-for-render.ts --first'
     );
-    expect(steps[batch]?.if).toBe("env.DUXT_OVERLAP == 'true'");
+    expect(steps[batch]?.if).toBe("env.PREPARE_DURING_RENDER == 'true'");
     expect(steps[barrier]?.if).toBe(
-      "env.DUXT_OVERLAP == 'true' && steps.batch.outputs.deferred != 'true'"
+      "env.PREPARE_DURING_RENDER == 'true' && steps.batch.outputs.deferred != 'true'"
     );
     expect(steps[barrier]?.id).toBe('barrier');
     expect(steps[barrier]?.env?.ASSEMBLY_RUNNER).toBe(
@@ -931,7 +931,7 @@ describe('deploy publication', () => {
       '${{ steps.batch.outputs.first }}'
     );
     const normal = steps.find((step) => step.id === 'archives')!;
-    expect(normal.if).toBe("env.DUXT_OVERLAP != 'true'");
+    expect(normal.if).toBe("env.PREPARE_DURING_RENDER != 'true'");
     expect(
       steps.find((step) => step.name === 'Unpack numbered shards')?.if
     ).toBe(normal.if);

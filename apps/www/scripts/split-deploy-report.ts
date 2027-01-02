@@ -9,6 +9,7 @@ type Timing = {
 };
 type Job = {
   name: string;
+  conclusion: string | null;
   started_at: string;
   completed_at: string;
   steps: {
@@ -22,6 +23,17 @@ type Job = {
 const temp = process.env.RUNNER_TEMP!;
 const json = <T>(path: string) => JSON.parse(readFileSync(path, 'utf8')) as T;
 const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
+
+// A successful preparation visible to another assembly job has handed back
+// the matrix. The runner producing this report is still in progress.
+export function deferredPreparationMs(jobs: Omit<Job, 'steps'>[]) {
+  const job = jobs.find(
+    ({ name, conclusion }) =>
+      name === 'Build www / Prepare and assemble www' &&
+      conclusion === 'success'
+  );
+  return job ? Date.parse(job.completed_at) - Date.parse(job.started_at) : 0;
+}
 
 function report() {
   const { parts, routes, buildId } = json<{
@@ -82,7 +94,9 @@ function report() {
       ),
     0
   );
+  const deferred = deferredPreparationMs(jobs);
   const consumed =
+    deferred +
     duration(inventory) +
     renders.reduce((total, job) => total + duration(job), 0) +
     shipped -
@@ -120,6 +134,10 @@ function report() {
   console.log(
     `- Inventory runner start through assembly upload: ${seconds(shipped - Number(process.env.INVENTORY_RUNNER))}. About ${(consumed / 60_000).toFixed(1)} runner minutes.`
   );
+  if (deferred)
+    console.log(
+      `- Includes ${seconds(deferred)} of preparation before returning to sequential assembly.`
+    );
   console.log(
     `- Page cache: ${hitCount} reused, ${samples.length} compared byte for byte. Generation \`${process.env.PAGE_CACHE_KEY || 'none'}\`, seed \`${process.env.PAGE_CACHE_SEED}\`.`
   );
@@ -132,4 +150,4 @@ function report() {
     );
 }
 
-report();
+if (import.meta.main) report();

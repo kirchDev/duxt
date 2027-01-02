@@ -14,14 +14,31 @@ export async function prepareAssembly(
   args: string[]
 ) {
   const child = spawn(command, args, { stdio: 'inherit', detached: true });
-  const stop = () => {
-    if (child.pid && child.exitCode === null && child.signalCode === null) {
-      try {
-        process.kill(-child.pid, 'SIGTERM');
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
-      }
+  let cancelled = false;
+  let forced = false;
+  let escalate: NodeJS.Timeout | undefined;
+  const signalGroup = (signal: NodeJS.Signals) => {
+    if (!child.pid) return false;
+    try {
+      process.kill(-child.pid, signal);
+      return true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+      return false;
     }
+  };
+  const stop = () => {
+    if (escalate || child.exitCode !== null || child.signalCode !== null)
+      return;
+    if (signalGroup('SIGTERM')) {
+      escalate = setTimeout(() => {
+        forced = signalGroup('SIGKILL');
+      }, 1000);
+    }
+  };
+  const cancel = () => {
+    cancelled = true;
+    stop();
   };
   const marker = join(runner, 'duxt-defer-assembly');
   const shards = join(runner, 'shards');
@@ -32,17 +49,29 @@ export async function prepareAssembly(
       stop();
     }
   }, 250);
-  process.on('SIGINT', stop);
-  process.on('SIGTERM', stop);
+  process.on('SIGINT', cancel);
+  process.on('SIGTERM', cancel);
   try {
     const [code, signal] = await once(child, 'exit');
-    if (deferred && signal === 'SIGTERM' && !existsSync(shards)) return;
-    if (code !== 0 || !existsSync(shards) || existsSync(marker))
+    if (
+      deferred &&
+      !cancelled &&
+      escalate &&
+      (signal === 'SIGTERM' || (forced && signal === 'SIGKILL')) &&
+      !existsSync(shards)
+    )
+      return;
+    if (cancelled || code !== 0 || !existsSync(shards) || existsSync(marker))
       throw new Error(`Worker assembly stopped (${signal ?? code}).`);
   } finally {
     clearInterval(timer);
-    process.off('SIGINT', stop);
-    process.off('SIGTERM', stop);
+    // The launcher can exit before a child that ignored the group signal.
+    if (escalate) {
+      clearTimeout(escalate);
+      if (!forced) signalGroup('SIGKILL');
+    }
+    process.off('SIGINT', cancel);
+    process.off('SIGTERM', cancel);
   }
 }
 
