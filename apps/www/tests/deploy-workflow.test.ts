@@ -772,6 +772,94 @@ describe('deploy publication', () => {
     expect(demo?.env?.DUXT_POSTHOG_KEY).toBe(repositoryVariable);
   });
 
+  it('gates the overlapping build on every render job and the assembly result', () => {
+    const early = split.jobs.overlap!;
+    const enabled = "needs.inventory.outputs.overlap == 'true'";
+    expect(early.needs).toBe('inventory');
+    expect(early.if).toBe(enabled);
+    expect(assembly().if).toBe("needs.inventory.outputs.overlap != 'true'");
+    expect(early.steps).toEqual(assembly().steps);
+    expect(early.outputs).toEqual(assembly().outputs);
+    expect(early['timeout-minutes']).toBe(assembly()['timeout-minutes']);
+    const { steps } = early;
+    const assemble = steps.findIndex((step) => step.id === 'assemble');
+    const barrier = steps.findIndex((step) =>
+      step.run?.includes('node apps/www/scripts/wait-for-render.ts')
+    );
+    const receive = steps.findIndex(
+      (step) => step.name === 'Download completed www shards'
+    );
+    const handover = steps.findIndex(
+      (step) =>
+        step.name === 'Hand the complete shard directory to the waiting build'
+    );
+    const completed = steps.findIndex((step) => step.wait === 'assemble');
+    const validation = steps.findIndex((step) => step.id === 'validate');
+    expect(steps[assemble]?.background).toBe(true);
+    expect(steps[assemble]?.run).toContain('--wait-for-shards');
+    expect(steps[assemble]?.env).not.toHaveProperty('GH_TOKEN');
+    expect(steps[barrier]?.env?.PARTS).toBe(
+      '${{ needs.inventory.outputs.matrix }}'
+    );
+    for (const step of [barrier, receive, handover])
+      expect(steps[step]?.if).toBe(enabled);
+    const normal = steps.find((step) => step.id === 'archives')!;
+    expect(normal.if).toBe(assembly().if);
+    expect(steps[receive]?.with).toEqual(normal.with);
+    expect(steps[receive]?.uses).toBe(normal.uses);
+    for (const [left, right] of [
+      [assemble, barrier],
+      [barrier, receive],
+      [receive, handover],
+      [handover, completed],
+      [completed, validation]
+    ] as const) {
+      expect(right).toBeGreaterThan(left);
+    }
+  });
+
+  it.each(['missing', 'corrupt', 'complete'])(
+    'publishes the shard directory atomically for a %s transfer',
+    (mode) => {
+      const unpack = assembly().steps.find(
+        (step) => step.name === 'Unpack numbered shards'
+      );
+      const early = assembly().steps.find(
+        (step) =>
+          step.name === 'Hand the complete shard directory to the waiting build'
+      );
+      expect(early?.run).toBe(unpack?.run);
+      const root = mkdtempSync(join(tmpdir(), 'deploy-shards-'));
+      try {
+        for (const dir of ['archives', 'part', 'plan'])
+          mkdirSync(join(root, dir));
+        writeFileSync(join(root, 'plan/plan.json'), '{"parts":2}');
+        writeFileSync(join(root, 'part/part.json'), 'complete');
+        const archive = (index: number) =>
+          join(root, 'archives', `shard-${index}.tar.zst`);
+        execFileSync('tar', ['--zstd', '-cf', archive(1), '-C', root, 'part']);
+        if (mode === 'complete') copyFileSync(archive(1), archive(2));
+        if (mode === 'corrupt') writeFileSync(archive(2), 'truncated');
+        const result = spawnSync(
+          'bash',
+          ['-eo', 'pipefail', '-c', early!.run!],
+          {
+            env: { PATH: process.env.PATH, RUNNER_TEMP: root }
+          }
+        );
+        expect(result.status === 0).toBe(mode === 'complete');
+        expect(existsSync(join(root, 'shards'))).toBe(mode === 'complete');
+        if (mode === 'complete')
+          for (const id of ['1', '2'])
+            expect(
+              readFileSync(join(root, 'shards', id, 'part.json'), 'utf8')
+            ).toBe('complete');
+      } finally {
+        rmSync(root, { force: true, recursive: true });
+      }
+    }
+  );
+
   it('requires the complete render matrix before assembling and validating www', () => {
     expect(build().uses).toBe('./.github/workflows/duxt-build.yml');
     expect(split.jobs.render?.needs).toBe('inventory');

@@ -11,7 +11,12 @@ import {
 import { dirname, join, resolve } from 'node:path';
 import { loadNuxt, buildNuxt } from 'nuxt/kit';
 import type { DuxtPrerenderCommand } from './cli';
-import { hashBytes, readPlan, verifyShardSet } from '../prerender/plan';
+import {
+  awaitShardSet,
+  hashBytes,
+  readPlan,
+  verifyShardSet
+} from '../prerender/plan';
 import { setupSplitPrerender } from '../prerender/build';
 import { beginSourceSnapshot } from '../prerender/source-snapshot';
 
@@ -25,7 +30,7 @@ export async function duxtPrerender(command: DuxtPrerenderCommand) {
     throw new Error(
       `The inventory calls for ${plan?.parts} shards, received ${command.parts}.`
     );
-  if (command.operation === 'assemble' && plan)
+  if (command.operation === 'assemble' && plan && !command.waitForShards)
     verifyShardSet(plan, resolve(command.shards));
 
   const output =
@@ -64,6 +69,18 @@ export async function duxtPrerender(command: DuxtPrerenderCommand) {
     });
     try {
       setupSplitPrerender(nuxt, command, plan, result, staging, stopped);
+      if (command.operation === 'assemble' && plan && command.waitForShards) {
+        const { shards, waitForShards } = command;
+        // Nuxt can build the client and server from the inventory. Nitro
+        // first consumes shard data when it stages Worker transforms.
+        nuxt.hook('nitro:build:before', async () => {
+          const started = performance.now();
+          await awaitShardSet(plan, resolve(shards), waitForShards);
+          console.log(
+            `Waited for and verified all ${plan.parts} shards in ${Math.round(performance.now() - started)} ms.`
+          );
+        });
+      }
       await nuxt.ready();
       await buildNuxt(nuxt).catch((error: unknown) => {
         if (error !== stopped) throw error;

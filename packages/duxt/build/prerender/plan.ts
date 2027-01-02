@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, posix } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
 
 const digest = z.string().regex(/^[0-9a-f]{64}$/);
@@ -203,6 +204,22 @@ export function readPlan(path: string) {
 }
 
 export const readPart = (path: string) => readJson(path, partSchema);
+
+/** The producer renames a complete directory into place. A partial set is an error. */
+export async function awaitShardSet(
+  plan: PrerenderPlan,
+  shards: string,
+  seconds: number
+) {
+  const until = performance.now() + seconds * 1000;
+  while (!lstatSync(shards, { throwIfNoEntry: false })) {
+    const remaining = until - performance.now();
+    if (remaining <= 0)
+      throw new Error(`Timed out waiting for the shard directory: ${shards}`);
+    await delay(Math.min(250, remaining));
+  }
+  verifyShardSet(plan, shards);
+}
 
 export function verifyShardSet(plan: PrerenderPlan, shards: string) {
   if (!lstatSync(shards, { throwIfNoEntry: false })?.isDirectory())

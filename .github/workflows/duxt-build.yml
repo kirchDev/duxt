@@ -40,7 +40,7 @@ on:
         default: false
     outputs:
       artifact:
-        value: ${{ jobs.build.outputs.artifact }}
+        value: ${{ jobs.build.outputs.artifact || jobs.overlap.outputs.artifact }}
       sha:
         value: ${{ jobs.inventory.outputs.sha }}
       committed-at:
@@ -50,21 +50,21 @@ on:
       rendering-at:
         value: ${{ jobs.inventory.outputs.rendering-at }}
       archive-sha256:
-        value: ${{ jobs.build.outputs.archive-sha256 }}
+        value: ${{ jobs.build.outputs.archive-sha256 || jobs.overlap.outputs.archive-sha256 }}
       public-sources:
         value: ${{ jobs.inventory.outputs.public-sources }}
       build-ms:
-        value: ${{ jobs.build.outputs.build-ms }}
+        value: ${{ jobs.build.outputs.build-ms || jobs.overlap.outputs.build-ms }}
       pack-ms:
-        value: ${{ jobs.build.outputs.pack-ms }}
+        value: ${{ jobs.build.outputs.pack-ms || jobs.overlap.outputs.pack-ms }}
       routes-ms:
-        value: ${{ jobs.build.outputs.routes-ms }}
+        value: ${{ jobs.build.outputs.routes-ms || jobs.overlap.outputs.routes-ms }}
       seo-ms:
-        value: ${{ jobs.build.outputs.seo-ms }}
+        value: ${{ jobs.build.outputs.seo-ms || jobs.overlap.outputs.seo-ms }}
       packed-at:
-        value: ${{ jobs.build.outputs.packed-at }}
+        value: ${{ jobs.build.outputs.packed-at || jobs.overlap.outputs.packed-at }}
       shipped-at:
-        value: ${{ jobs.build.outputs.shipped-at }}
+        value: ${{ jobs.build.outputs.shipped-at || jobs.overlap.outputs.shipped-at }}
 
 permissions:
   contents: read
@@ -94,6 +94,7 @@ jobs:
       matrix: ${{ steps.plan.outputs.matrix }}
       artifact: ${{ steps.plan.outputs.artifact }}
       attempt: ${{ steps.plan.outputs.attempt }}
+      overlap: ${{ steps.plan.outputs.overlap }}
       started-at: ${{ steps.start.outputs.ms }}
       rendering-at: ${{ steps.plan.outputs.start }}
       shipped-at: ${{ steps.shipped.outputs.ms }}
@@ -337,6 +338,11 @@ jobs:
           {
             echo "start=$start"
             echo "attempt=$GITHUB_RUN_ATTEMPT"
+            # Only the matching www checkout has this coordinator and CLI.
+            # An older source or an external caller keeps the matrix dependency.
+            if [ "$DUXT_WWW" = true ] && [ "$GITHUB_RUN_ATTEMPT" = 1 ] && [ -f scripts/wait-for-render.ts ]; then
+              echo "overlap=true"
+            fi
             echo "artifact=duxt-inventory-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
             echo "matrix=$(jq -ce '[range(1; .parts + 1)]' "$RUNNER_TEMP/plan/plan.json")"
           } >> "$GITHUB_OUTPUT"
@@ -559,9 +565,10 @@ jobs:
   build:
     name: Assemble and package site
     needs: [inventory, render]
+    if: needs.inventory.outputs.overlap != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    outputs:
+    outputs: &assembly-outputs
       artifact: ${{ steps.pack.outputs.artifact }}
       build-ms: ${{ steps.assemble.outputs.ms }}
       archive-sha256: ${{ steps.pack.outputs.sha256 }}
@@ -570,7 +577,7 @@ jobs:
       pack-ms: ${{ steps.pack.outputs.ms }}
       packed-at: ${{ steps.pack.outputs.finished }}
       shipped-at: ${{ steps.shipped.outputs.ms }}
-    steps:
+    steps: &assembly-steps
       - *runner-start
       - *check-attempt
       # Shards refer to the pages they reuse: the assembly takes their bytes
@@ -583,9 +590,10 @@ jobs:
       - *download-inventory
       - name: Download numbered shards
         id: archives
+        if: needs.inventory.outputs.overlap != 'true'
         background: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
+        with: &numbered-shards
           pattern: duxt-shard-${{ github.run_id }}-${{ github.run_attempt }}-*
           merge-multiple: true
           path: ${{ runner.temp }}/archives
@@ -616,22 +624,67 @@ jobs:
         wait: archives
 
       - name: Unpack numbered shards
-        run: |
-          mkdir "$RUNNER_TEMP/shards"
+        if: needs.inventory.outputs.overlap != 'true'
+        run: &unpack-shards |
+          mkdir "$RUNNER_TEMP/incoming"
           parts=$(jq -er .parts "$RUNNER_TEMP/plan/plan.json")
           for ((part=1; part<=parts; part++)); do
             test -f "$RUNNER_TEMP/archives/shard-$part.tar.zst"
           done
           seq "$parts" | xargs -P "$(nproc)" -n 1 bash -e -c '
             archive="$RUNNER_TEMP/archives/shard-$1.tar.zst"
-            mkdir "$RUNNER_TEMP/shards/$1"
-            tar --zstd -xf "$archive" -C "$RUNNER_TEMP/shards/$1" --strip-components=1
+            mkdir "$RUNNER_TEMP/incoming/$1"
+            tar --zstd -xf "$archive" -C "$RUNNER_TEMP/incoming/$1" --strip-components=1
             rm "$archive"
           ' _
           rmdir "$RUNNER_TEMP/archives"
+          mv -T "$RUNNER_TEMP/incoming" "$RUNNER_TEMP/shards"
 
       - *await-pages
       - *await-images
+
+      # Only the preparation of www overlaps rendering. The complete matrix
+      # must succeed before the pinned download and the atomic handover.
+      - name: Assemble for Workers
+        id: assemble
+        background: true
+        working-directory: ${{ inputs.site }}
+        env:
+          OVERLAP: ${{ needs.inventory.outputs.overlap }}
+          INVENTORY_STARTED: ${{ needs.inventory.outputs.rendering-at }}
+          DUXT_POSTHOG_KEY: ${{ inputs.posthog-key }}
+          DUXT_PRERENDER_PAGE_CACHE: ${{ steps.pages.outputs.cache-hit == 'true' && format('{0}/duxt-pages', runner.temp) || '' }}
+        run: |
+          args=()
+          if [ "$OVERLAP" = true ]; then
+            test ! -e "$RUNNER_TEMP/shards" && test ! -L "$RUNNER_TEMP/shards" || exit 1
+            args+=(--wait-for-shards 5400)
+          fi
+          echo "started=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
+          pnpm exec duxt prerender assemble --plan "$RUNNER_TEMP/plan" \
+            --shards "$RUNNER_TEMP/shards" --output .output "${args[@]}"
+          finished=$(date +%s%3N)
+          echo "finished=$finished" >> "$GITHUB_OUTPUT"
+          echo "ms=$((finished - INVENTORY_STARTED))" >> "$GITHUB_OUTPUT"
+
+      - name: Require this attempt's successful render matrix
+        if: needs.inventory.outputs.overlap == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PARTS: ${{ needs.inventory.outputs.matrix }}
+        run: node apps/www/scripts/wait-for-render.ts
+
+      - name: Download completed www shards
+        if: needs.inventory.outputs.overlap == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: *numbered-shards
+
+      - name: Hand the complete shard directory to the waiting build
+        if: needs.inventory.outputs.overlap == 'true'
+        run: *unpack-shards
+
+      - name: Wait for the assembled site
+        wait: assemble
 
       - name: Collect the shard OG caches for assembly
         if: env.DUXT_WWW == 'true'
@@ -652,21 +705,6 @@ jobs:
               rm -r "$part/og-cache"
             fi
           done
-
-      - name: Assemble for Workers
-        id: assemble
-        working-directory: ${{ inputs.site }}
-        env:
-          INVENTORY_STARTED: ${{ needs.inventory.outputs.rendering-at }}
-          DUXT_POSTHOG_KEY: ${{ inputs.posthog-key }}
-          DUXT_PRERENDER_PAGE_CACHE: ${{ steps.pages.outputs.cache-hit == 'true' && format('{0}/duxt-pages', runner.temp) || '' }}
-        run: |
-          echo "started=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
-          pnpm exec duxt prerender assemble --plan "$RUNNER_TEMP/plan" \
-            --shards "$RUNNER_TEMP/shards" --output .output
-          finished=$(date +%s%3N)
-          echo "finished=$finished" >> "$GITHUB_OUTPUT"
-          echo "ms=$((finished - INVENTORY_STARTED))" >> "$GITHUB_OUTPUT"
 
       # Validation reads the assembled site while the cache writers handle
       # their own files. Join before attaching the witness or staging pages.
@@ -890,6 +928,15 @@ jobs:
           path: ${{ runner.temp }}/duxt-site-files.txt
           retention-days: 1
           if-no-files-found: error
+
+  overlap:
+    name: Prepare and assemble www
+    needs: inventory
+    if: needs.inventory.outputs.overlap == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    outputs: *assembly-outputs
+    steps: *assembly-steps
 
   reject-cache:
     name: Reject a mismatching page cache generation
