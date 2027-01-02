@@ -6,6 +6,7 @@ import type { HighlighterCore, LanguageRegistration } from 'shiki';
 import { type BundledLanguage, bundledLanguages } from 'shiki/langs';
 import githubLight from 'shiki/themes/github-light.mjs';
 import { describe, expect, it } from 'vitest';
+import { codeToCopy } from '../app/lib/console-session';
 import { setupHighlight } from '../build/content/highlight';
 import { highlightLangs } from '../build/content/highlight-langs';
 
@@ -18,6 +19,8 @@ type Language = string | LanguageRegistration;
 type Block = [language: string, code: string];
 interface Node {
   tag?: string;
+  value?: string;
+  props?: { code?: string; language?: string; class?: string | string[] };
   children?: Node[];
 }
 
@@ -100,11 +103,13 @@ async function site(
   const plugins = languages ? { highlight } : {};
   const page = { rehypePlugins: plugins } as { configs?: object[] };
   const parse = async (text: string) => {
-    await reach('content:file:beforeParse', {
+    const context = {
+      file: { path: 'example.md', body: text },
       parserOptions: { markdown: page }
-    });
+    };
+    await reach('content:file:beforeParse', context);
     const { body } = await mdc.parseMarkdown(text, {
-      configs: page.configs,
+      configs: context.parserOptions.markdown.configs,
       rehype: { plugins }
     });
     return body as Node;
@@ -115,6 +120,66 @@ async function site(
 }
 
 const yamlInMarkdown: Block = ['md', '---\ntitle: Deploy\n---\n\n# Text'];
+
+describe('console fences through MDC', () => {
+  const outputs = (block: Node) =>
+    block.children![0]!.children!.map((line) =>
+      Boolean(line.props?.class?.includes('duxt-console-output'))
+    );
+
+  it.each([true, false])(
+    'separates commands from output at lone carriage returns (highlighting %s)',
+    async (highlight) => {
+      const { colours } = await site(highlight ? ['console'] : false);
+      const text = '$ pwd\r/home/reader\r$ whoami\rreader';
+      const block = (await colours(['console', text])).children![0]!;
+      const { code, language } = block.props!;
+      expect(codeToCopy(code!, language)).toBe('pwd\nwhoami');
+      expect(outputs(block)).toEqual([false, true, false, true]);
+    }
+  );
+
+  it('distinguishes plain output without losing blank lines or continuations', async () => {
+    const { colours } = await site(false);
+    const text = ['Ready', '', '$ echo \\', '  hello', 'hello'].join('\n');
+    const block = (await colours(['console', text])).children![0]!;
+    expect(outputs(block)).toEqual([true, true, false, false, true]);
+    const lines = block.children![0]!.children!;
+    expect(lines.map((line) => line.children![0]!.value).join('')).toBe(
+      text + '\n'
+    );
+  });
+
+  it.each([true, false])(
+    'keeps a tab after a dollar sign distinct from a prompt (highlighting %s)',
+    async (highlight) => {
+      const { colours } = await site(highlight ? ['console'] : false);
+      const transcript = '$\tvalue\noutput';
+      const block = (await colours(['console', transcript])).children![0]!;
+      const { code, language } = block.props!;
+      expect(codeToCopy(code!, language)).toBe(transcript + '\n');
+      if (highlight) expect(outputs(block)).toEqual([false, false]);
+    }
+  );
+
+  it('keeps tabs inside commands and marks tab-separated output', async () => {
+    const { colours } = await site(['console']);
+    const text = '$ echo "\t"\n$\tvalue';
+    const block = (await colours(['console [Session]', text])).children![0]!;
+    const { code, language } = block.props!;
+    expect(codeToCopy(code!, language)).toBe('echo "\t"');
+    expect(outputs(block)).toEqual([false, true]);
+  });
+
+  it('leaves other languages and the rest of the collection alone', async () => {
+    const { parse, page } = await site(false);
+    const source = '```bash\n$\tvalue\n```';
+    const without = await (await site(false, false)).parse(source);
+    const withConsole = await parse('```console\n$\tvalue\n```\n\n' + source);
+    expect(withConsole.children![1]).toEqual(without.children![0]);
+    expect(page.configs).toBeUndefined();
+  });
+});
 
 describe('a block of code', () => {
   it.each<[what: string, block: Block, later: string]>([
@@ -293,13 +358,13 @@ describe('a build', () => {
     expect((await parse('# Text')).children).toHaveLength(1);
   });
 
-  it('leaves the pages of a site alone that highlights nothing', async () => {
+  it('refreshes the cache without enabling a disabled highlighter', async () => {
     const { colours, loads, markdown, page } = await site(false);
     expect(await colours(yamlInMarkdown)).toEqual(
       await (await site(false, false)).colours(yamlInMarkdown)
     );
     expect(loads).toEqual([]);
     expect(page).toEqual({ rehypePlugins: {} });
-    expect(markdown).toEqual({ highlight: false });
+    expect(markdown).toEqual({ highlight: false, duxtLanguages: 2 });
   });
 });

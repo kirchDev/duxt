@@ -212,7 +212,12 @@ const siteChecks = {
     /^apps\/www\/tests\/fixtures\/docs-paths\.json$/
   ],
   'check:extensions': [
-    siteScript('check-extensions', 'install-choice-check', 'tab-icons-check'),
+    siteScript(
+      'check-extensions',
+      'console-fixture',
+      'install-choice-check',
+      'tab-icons-check'
+    ),
     browser,
     wikiFixture,
     comparison,

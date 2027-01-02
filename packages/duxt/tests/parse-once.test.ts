@@ -255,7 +255,7 @@ function write(
           readOnce(nuxt);
           setupHighlight(nuxt);
           // Content stores a hash of these options with every row.
-        } else nuxt.options.content.build.markdown.duxtLanguages = 1;
+        } else nuxt.options.content.build.markdown.duxtLanguages = 2;
       };`,
     'with.mjs': `export default { shiki: { setup(highlighter) { globalThis.shiki = highlighter; } } };`,
     // All that a deploy does without the two steps: it loads the grammars first.
