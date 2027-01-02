@@ -1,82 +1,164 @@
-# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
-
-# NOT A STUB. There is no body in kirchDev/workflows for this repository's
-# two-target Docker fixture: build the app and packer from one checkout, extract
-# the compatibility artefact, then publish changed Markdown as a different UID.
-# If another repository needs this contract, move the shared body there.
-#
-# OUTSIDE `pnpm check`: this verifies Docker image layout, dependency links and
-# cross-user bind-mount publication. It needs Docker and two additional image
-# builds; the ordinary Node build and tests cannot prove those properties.
-# The shared fixture explicitly uses history: false: the Docker context excludes
-# checkout metadata and neither target needs Git. History-enabled packers must
-# instead retain Git and full history in the packer, never in the runtime app.
-# The workflows carrying jobs are inventoried in AGENTS.md; each header
-# states why it is an exception to calling a central body.
-name: Content packer
-
+# Temporary transport measurement. No checkout, deployment or stored caches.
+name: Measure verified archive transport
 on:
-  pull_request:
-    branches: [main, dev]
-    paths:
-      - packages/duxt/**
-      - examples/content-bundles/**
-      - .dockerignore
-      - pnpm-lock.yaml
-      - .github/workflows/content-packer.yml
-  push:
-    branches: [main, dev]
-    paths:
-      - packages/duxt/**
-      - examples/content-bundles/**
-      - .dockerignore
-      - pnpm-lock.yaml
-      - .github/workflows/content-packer.yml
   workflow_dispatch:
-
+    inputs:
+      candidate:
+        type: boolean
+        description: Use a 128 MiB search window
+        required: true
 permissions:
-  contents: read
-
-concurrency:
-  group: content-packer-${{ github.ref }}
-  cancel-in-progress: true
-
+  actions: read
+defaults:
+  run:
+    shell: bash
+env:
+  SOURCE_RUN: '53250955048'
+  SOURCE_ID: '18447316703'
+  SOURCE_SHA: '0427d0d05ffb31d52ac78badc4866de1f6f66363'
+  SOURCE_ZIP: 'sha256:6f08d9d4eff9a3f38c2408da6f87d74bfd79a91151937940755f28f3f25a9223'
+  SOURCE_TAR: 'ad93e1ce4b79c3b229f9d1d7e6a0595e8f6a4c322897c08e5346db2e7a667db1'
+  SOURCE_TREE: '4ef0df6fa71e2813fda0ffa675ab78a944a69eb80aa73cd519ee86ba6e6a4f91'
 jobs:
-  images:
+  pack:
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/lab/10wh-wave3-archive' &&
+      github.repository == 'kirchDev/duxt' && github.repository_id == '1354912424' &&
+      github.actor_id == '16943133' && github.run_attempt == 1 &&
+      toJSON(github.event.repository.private) == 'false' && toJSON(github.event.repository.fork) == 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      digest: ${{ steps.pack.outputs.digest }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Require this measurement's verified source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" |
+            jq -e --arg sha "$SOURCE_SHA" --argjson source "$SOURCE_RUN" '
+              .id == $source and .head_branch == "perf/10wh-wave3-ready" and .head_sha == $sha and
+              .path == ".github/workflows/deploy.yml" and .actor.id == 16943133 and
+              .triggering_actor.id == 16943133 and .run_attempt == 1 and
+              .event == "workflow_dispatch" and .status == "completed" and .conclusion == "success" and
+              .repository.id == 1354912424 and .head_repository.id == .repository.id and
+              .repository.private == false and .repository.fork == false'
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$SOURCE_ID" |
+            jq -e --arg sha "$SOURCE_SHA" --argjson source "$SOURCE_RUN" --arg zip "$SOURCE_ZIP" '
+              .id == 18447316703 and .expired == false and .digest == $zip and
+              .name == "duxt-output-53250955048-1" and .workflow_run.id == $source and
+              .workflow_run.head_repository_id == 1354912424 and
+              .workflow_run.repository_id == 1354912424 and .workflow_run.head_sha == $sha'
+      - name: Fetch the single original archive
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          persist-credentials: false
-      - name: Build both targets from this checkout
+          github-token: ${{ github.token }}
+          run-id: '53250955048'
+          name: duxt-output-53250955048-1
+          path: ${{ runner.temp }}/input
+          digest-mismatch: error
+      - name: Unpack the original after verification
         run: |
-          # Both targets share BuildKit's source stage. Export the large
-          # packer image while Nuxt is building the app on the same host.
-          # Both images stay on the runner. Avoid compressing the dependencies
-          # while the app compiler is running on the same cores.
-          docker build -f examples/content-bundles/Dockerfile --target packer \
-            --output type=image,compression=uncompressed,push=false -t duxt-bundle-packer . &
-          packer=$!
-          docker build -f examples/content-bundles/Dockerfile --target app \
-            --output type=image,compression=uncompressed,push=false -t duxt-bundle-app . &
-          app=$!
-          status=0
-          wait "$packer" || status=1
-          wait "$app" || status=1
-          exit "$status"
-      - name: Read the app artefact without starting a server and pack changed content
+          set -euo pipefail
+          file="$RUNNER_TEMP/input/duxt-output.tar.zst"
+          printf '%s  %s\n' "$SOURCE_TAR" "$file" | sha256sum --strict --check
+          tar --zstd -xf "$file"
+          rm -- "$file"
+          zstd --version
+          nproc
+          df -B1 .
+      - &ledger
+        name: Compare all files and directories including metadata
         run: |
-          mkdir -p expected publish
-          container=$(docker create duxt-bundle-app)
-          docker cp "$container:/app/duxt-content-compat.json" expected/compat.json
-          docker rm "$container"
-          echo 'Updated after the app image was built.' >> examples/content-bundles/site/docs/index.md
-          docker run --rm \
-            -v "$PWD/expected:/expected:ro" \
-            -v "$PWD/publish:/publish" \
-            -v "$PWD/examples/content-bundles/site/docs:/app/examples/content-bundles/site/docs:ro" \
-            duxt-bundle-packer --expect /expected/compat.json --publish /publish
-          bundle=$(cat publish/current)
-          test -f "publish/$bundle/bundle.json"
-          (cd "publish/$bundle" && sha256sum --check SHA256SUMS)
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import os, stat, hashlib, json
+          root = Path('.output')
+          digest = hashlib.sha256()
+          count = files = 0
+          for p in [root, *sorted(root.rglob('*'))]:
+              s = p.lstat()
+              assert stat.S_ISDIR(s.st_mode) or stat.S_ISREG(s.st_mode), p
+              data = size = None
+              if p.is_file():
+                  size = s.st_size
+                  with p.open('rb') as f:
+                      data = hashlib.file_digest(f, 'sha256').hexdigest()
+                  files += 1
+              row = [p.relative_to(root).as_posix(), oct(s.st_mode), int(s.st_mtime), size, data]
+              digest.update((json.dumps(row) + '\n').encode())
+              count += 1
+          print('W3_TREE', digest.hexdigest(), count, files)
+          assert count == 99142 and files == 70224 and digest.hexdigest() == os.environ['SOURCE_TREE']
+          PY
+      - name: List verified page files for local cache work
+        run: |
+          python3 - <<'PY' > "$RUNNER_TEMP/pages"
+          from pathlib import Path
+          import json, sys
+          root = Path('.output')
+          seen = set()
+          for row in json.loads((root / '.duxt-page-cache.json').read_text())['entries']:
+              for f in row['files']:
+                  name = Path('public') / f['fileName']
+                  assert not name.is_absolute() and '..' not in name.parts and (root / name).is_file()
+                  if name not in seen:
+                      sys.stdout.buffer.write(name.as_posix().encode() + b'\0')
+                      seen.add(name)
+          for n in ('.duxt-page-cache.json', '.duxt-og-witness.jsonl'):
+              sys.stdout.buffer.write(n.encode() + b'\0')
+          PY
+      - name: Pack page files locally
+        background: true
+        id: pages
+        run: |
+          /usr/bin/time -v tar --zstd -cf "$RUNNER_TEMP/pages.tar.zst" -C .output --null -T "$RUNNER_TEMP/pages"
+      - name: Pack and seal the validated site
+        id: pack
+        env:
+          CANDIDATE: ${{ inputs.candidate }}
+        run: |
+          set -euo pipefail
+          codec='zstd -T0 -1'
+          if [[ "$CANDIDATE" == true ]]; then codec+=' --long=27'; else test "$CANDIDATE" = false; fi
+          echo "W3_CODEC $codec"
+          file="$RUNNER_TEMP/duxt-output.tar.zst"
+          /usr/bin/time -v tar -I "$codec" -cf "$file" .output
+          digest=$(/usr/bin/time -v sha256sum "$file" | cut -d' ' -f1)
+          [[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "W3_TAR $digest $(stat -c%s "$file")"
+      - name: Send the verified site
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: w3-output-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/duxt-output.tar.zst
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - name: Join local cache packing
+        wait: pages
+  receive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: pack
+    steps:
+      - name: Receive the sealed site
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: w3-output-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/received
+          digest-mismatch: error
+      - name: Verify the received bytes
+        env:
+          DIGEST: ${{ needs.pack.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^[0-9a-f]{64}$ ]]
+          printf '%s  %s\n' "$DIGEST" "$RUNNER_TEMP/received/duxt-output.tar.zst" |
+            /usr/bin/time -v sha256sum --strict --check
+      - name: Restore using the unmodified reader
+        run: /usr/bin/time -v tar --zstd -xf "$RUNNER_TEMP/received/duxt-output.tar.zst"
+      - *ledger
