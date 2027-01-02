@@ -85,6 +85,7 @@ jobs:
       draft-run: ${{ steps.reuse.outputs.run }}
       starters: ${{ steps.starters.outputs.paths }}
       fingerprint: ${{ steps.plan.outputs.fingerprint }}
+      editions: ${{ steps.relay.outcome == 'success' && steps.editions.outputs.source || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -152,6 +153,46 @@ jobs:
           PLAN: ${{ steps.plan.outputs.selected }}
           FINGERPRINT: ${{ steps.plan.outputs.fingerprint }}
         run: node scripts/ci-draft.ts
+
+      # Only Plan can read past runs. Relay a verified dev push to this run
+      # without giving any build or site check access to other runs.
+      - name: Find a compatible public dev push
+        id: editions
+        if: >-
+          github.event_name == 'pull_request' && env.DUXT_DOCS_RELEASES == 'all' &&
+          github.repository == 'kirchDev/duxt' && !github.event.repository.private &&
+          !github.event.repository.fork && github.event.pull_request.head.repo.id == github.event.repository.id &&
+          fromJSON(steps.plan.outputs.selected)['build:app']
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci-editions.ts
+
+      - name: Fetch public editions from the selected push
+        id: fetch-editions
+        if: steps.editions.outcome == 'success' && steps.editions.outputs.run != ''
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.editions.outputs.run }}
+          name: ci-editions-${{ steps.editions.outputs.source }}
+          path: ${{ runner.temp }}/editions
+          digest-mismatch: error
+
+      - name: Relay the editions to this attempt
+        id: relay
+        if: steps.fetch-editions.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-editions-relay-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/editions/editions.jsonl.zst
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
 
   supersede-draft:
     name: CI / Supersede draft
@@ -411,7 +452,9 @@ jobs:
       fail-fast: false
       matrix:
         app: >-
-          ${{ fromJSON(github.event_name == 'push' && '["www"]' ||
+          ${{ fromJSON(github.event_name == 'push' &&
+          (github.repository == 'kirchDev/duxt' && github.ref == 'refs/heads/dev' &&
+           !github.event.repository.private && !github.event.repository.fork && '["www","pack"]' || '["www"]') ||
           (fromJSON(needs.plan.outputs.selected)['check:extensions'] ||
            fromJSON(needs.plan.outputs.selected)['check:wiki'] ||
            fromJSON(needs.plan.outputs.selected)['check:wikilinks'] ||
@@ -491,24 +534,75 @@ jobs:
           key: ci-content-parse-v1-${{ steps.content-parse.outputs.fingerprint }}${{ github.event_name != 'push' && format('-{0}', github.sha) || '' }}
           restore-keys: ci-content-parse-v1-${{ steps.content-parse.outputs.fingerprint }}
 
+      # The all-editions pack on a PR stays cold. Only the site can reuse rows.
+      - name: Fetch the public editions for this build
+        id: editions
+        if: >-
+          matrix.app == 'www' && env.RUN_BUILD == 'true' && env.DUXT_DOCS_RELEASES == 'all' &&
+          needs.plan.outputs.editions != '' && steps.remote-sources.outputs.verified == 'true' &&
+          steps.remote-sources.outputs.cacheable == 'true' && steps.content-parse.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 1
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ci-editions-relay-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/editions
+          digest-mismatch: error
+
+      - name: Restore only complete edition rows
+        if: steps.editions.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          EDITION_SOURCE: ${{ needs.plan.outputs.editions }}
+        run: |
+          mkdir -p apps/www/.data/content
+          zstd -qd "$RUNNER_TEMP/editions/editions.jsonl.zst" -o "$RUNNER_TEMP/editions.jsonl"
+          node scripts/ci-edition-rows.ts restore
+
       # The checks that activate the original content can share this bundle.
       # Keep the rows separate. Extensions needs only the rows, and Wikilinks
       # needs only the bundle because its report reads the site builder's rows.
       - name: Pack the content
-        if: matrix.app == 'pack' && env.RUN_BUILD == 'true'
+        id: pack
+        if: >-
+          matrix.app == 'pack' && env.RUN_BUILD == 'true' &&
+          (github.event_name != 'push' || (steps.remote-sources.outputs.verified == 'true' &&
+           steps.remote-sources.outputs.cacheable == 'true'))
         working-directory: apps/www
         env:
           DUXT_DOCS_CHECKOUT: '1'
+          DUXT_DOCS_RELEASES: ${{ github.event_name == 'push' && 'all' || env.DUXT_DOCS_RELEASES }}
         run: |
           export NUXT_APP_SECRET="ci-only-$GITHUB_SHA"
           # A cold parse of all editions exceeded the default 4 GiB heap at 18,958 files.
           node --max-old-space-size=8192 ../../packages/duxt/bin/duxt.mjs content pack --publish "$RUNNER_TEMP/bundle"
+          if [[ "${GITHUB_EVENT_NAME:-}" == push ]]; then exit 0; fi
           tar -I 'zstd -1' -cf "$RUNNER_TEMP/pack.tar.zst" .data/content/contents.sqlite* &
           rows=$!
           status=0
           tar -I 'zstd -1' -cf "$RUNNER_TEMP/bundle.tar.zst" -C "$RUNNER_TEMP" bundle || status=1
           wait "$rows" || status=1
           exit "$status"
+
+      - name: Keep only the public historical editions
+        id: save-editions
+        if: github.event_name == 'push' && steps.pack.outcome == 'success'
+        env:
+          EDITION_SOURCE: ${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+        run: |
+          node scripts/ci-edition-rows.ts save
+          zstd -1q --check "$RUNNER_TEMP/editions.jsonl"
+
+      - name: Publish public edition rows for one day
+        if: steps.save-editions.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-editions-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+          path: ${{ runner.temp }}/editions.jsonl.zst
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
 
       - name: Build the site
         if: matrix.app != 'pack' && env.RUN_BUILD == 'true' && (github.event_name != 'push' || (steps.content-parse.outputs.fingerprint != '' && steps.content-cache.outputs.cache-hit != 'true'))

@@ -451,9 +451,13 @@ it('reuses the same run’s build when only the failed jobs are rerun', () => {
       };
     };
   };
-  const uploads = jobs.build.steps.filter((step) =>
+  const [editions, ...uploads] = jobs.build.steps.filter((step) =>
     step.uses?.startsWith('actions/upload-artifact@')
   );
+  expect(editions?.with?.name).toBe(
+    'ci-editions-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}'
+  );
+  expect(editions?.with?.overwrite).toBeUndefined();
   const download = jobs.site.steps.find((step) =>
     step.uses?.startsWith('actions/download-artifact@')
   );
@@ -789,7 +793,9 @@ it('builds, packs and uploads the site for a merge group as for a PR', () => {
     named(build!, 'Build the site'),
     named(build!, 'Pack the build'),
     named(build!, 'Record what this build verified'),
-    ...used(build!, 'upload-artifact')
+    ...used(build!, 'upload-artifact').filter((step) =>
+      step.with?.name?.startsWith('ci-site-')
+    )
   ];
   expect(steps).toHaveLength(5);
   const state = (context: Context) => ({
@@ -809,6 +815,83 @@ it('builds, packs and uploads the site for a merge group as for a PR', () => {
   }
 });
 
+it('keeps the all-edition producer on public dev pushes and PR packs cold', () => {
+  const { build, plan: planner } = ci().jobs;
+  const repository = { id: 33, private: false, fork: false };
+  const trusted = {
+    ...(push.github as Context),
+    repository: 'kirchDev/duxt',
+    event: { repository }
+  };
+  const matrix = (build as Job & { strategy: { matrix: { app: string } } })
+    .strategy.matrix.app;
+  const apps = (github: Context) =>
+    evaluate(matrix.trim().slice(3, -2), {
+      github,
+      needs: { plan: { outputs: { selected: plan } } }
+    });
+  expect(apps(trusted)).toEqual(['www', 'pack']);
+  for (const change of [
+    { event: { repository: { ...repository, private: true } } },
+    { event: { repository: { ...repository, fork: true } } },
+    { ref: 'refs/heads/main' },
+    { repository: 'other/duxt' }
+  ])
+    expect(apps({ ...trusted, ...change })).toEqual(['www']);
+
+  const pack = named(build!, 'Pack the content');
+  const fetch = named(build!, 'Fetch the public editions for this build');
+  const state = (
+    app: string,
+    cacheable: string,
+    verified: string,
+    source = 'verified'
+  ) => ({
+    github: trusted,
+    matrix: { app },
+    env: { RUN_BUILD: 'true', DUXT_DOCS_RELEASES: 'all' },
+    needs: { plan: { outputs: { editions: source } } },
+    steps: {
+      'remote-sources': { outputs: { cacheable, verified } },
+      'content-parse': { outcome: 'success' }
+    }
+  });
+  for (const cacheable of ['true', 'false']) {
+    for (const verified of ['true', 'false', '']) {
+      const allowed = cacheable === 'true' && verified === 'true';
+      const producer = state('pack', cacheable, verified);
+      expect(applies(pack.if, producer)).toBe(allowed);
+      expect(applies(pack.if, { ...producer, ...pull({ base: 'main' }) })).toBe(
+        true
+      );
+      expect(applies(fetch.if, producer)).toBe(false);
+      expect(applies(fetch.if, state('demo', cacheable, verified))).toBe(false);
+      expect(applies(fetch.if, state('www', cacheable, verified))).toBe(
+        allowed
+      );
+    }
+  }
+  expect(applies(fetch.if, state('www', 'true', 'true', ''))).toBe(false);
+  const find = named(planner!, 'Find a compatible public dev push');
+  const allowed = (id: number, releases: string) =>
+    applies(find.if, {
+      github: {
+        ...trusted,
+        event_name: 'pull_request',
+        event: { repository, pull_request: { head: { repo: { id } } } }
+      },
+      env: { DUXT_DOCS_RELEASES: releases },
+      steps: { plan: { outputs: { selected: plan } } }
+    });
+  expect(allowed(33, 'all')).toBe(true);
+  expect(allowed(33, 'few')).toBe(false);
+  expect(allowed(35, 'all')).toBe(false);
+  expect(fetch.with?.['github-token']).toBeUndefined();
+  for (const step of [...used(planner!, 'download-artifact'), fetch]) {
+    expect(step.with?.['digest-mismatch']).toBe('error');
+  }
+});
+
 it('uploads each data archive alongside the job that produced it', () => {
   const { build } = ci().jobs;
   const { env } = build as Job & { env: Record<string, string> };
@@ -822,6 +905,7 @@ it('uploads each data archive alongside the job that produced it', () => {
       ...pull(),
       matrix,
       runner: { temp: '/temp' },
+      steps: { 'save-editions': { outcome: 'skipped' } },
       env: {
         RUN_BUILD: 'true',
         EXTRA_ARCHIVE: render(env.EXTRA_ARCHIVE!, { matrix })
