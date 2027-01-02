@@ -550,7 +550,15 @@ try {
     `<script setup lang="ts">
 useHead({ meta: [{ key: 'custom-generator', name: 'generator', content: 'Consumer' }] });
 </script>
-<template><h1>Consumer page</h1></template>
+<template>
+  <main>
+    <h1>Consumer page</h1>
+    <PackageManagers command="add https://example.org/pkg.tgz?ref=first" :managers="['npm']" />
+    <PackageManagers command="add https://example.org/pkg.tgz?ref=first" :managers="['npm', 'yarn']" />
+    <PackageManagers command="add https://example.org/pkg.tgz?ref=second" :managers="['npm', 'yarn']" />
+    <PackageManagers command="add https://example.org/pkg.tgz?ref=second" :managers="['npm']" />
+  </main>
+</template>
 `
   );
   const liveWindow = readerPage(
@@ -617,6 +625,52 @@ useHead({ meta: [{ key: 'custom-generator', name: 'generator', content: 'Consume
       );
       assert.deepEqual(headMeta(custom, 'generator'), ['Consumer']);
       assert.deepEqual(headMeta(custom, 'duxt-packages'), [COMPANIONS]);
+      // The same command can offer different managers, in either render order.
+      // Check the generated HTML, including the panels that start hidden.
+      const { document } = new JSDOM(custom).window;
+      assert.deepEqual(
+        Array.from(
+          document.querySelectorAll('[data-duxt-tab-panel]'),
+          (panel) =>
+            panel.querySelector('pre.shiki code span[style*="--shiki-light"]')
+              ? panel.textContent.trim()
+              : null
+        ),
+        [
+          'npm install https://example.org/pkg.tgz?ref=first',
+          'npm install https://example.org/pkg.tgz?ref=first',
+          'yarn add https://example.org/pkg.tgz?ref=first',
+          'npm install https://example.org/pkg.tgz?ref=second',
+          'yarn add https://example.org/pkg.tgz?ref=second',
+          'npm install https://example.org/pkg.tgz?ref=second'
+        ],
+        'Each package manager panel keeps its highlighted command'
+      );
+      // Nuxt stores resolved results through unstorage, which strips queries.
+      // Even URL commands must keep separate results in the extracted payload.
+      const payload = JSON.parse(
+        readFileSync(join(output, 'generator-fixture/_payload.json'), 'utf8')
+      ) as unknown[];
+      let data = payload[(payload[0] as { data: number }).data];
+      while (Array.isArray(data)) data = payload[data[1]];
+      const highlights = Object.entries(data as Record<string, number>).filter(
+        ([key]) => key.startsWith('package-managers-')
+      );
+      assert.equal(
+        new Set(highlights.map(([key]) => key.split('?')[0])).size,
+        4,
+        'All four sets of commands keep distinct storage keys'
+      );
+      assert.deepEqual(
+        highlights
+          .map(([, index]) =>
+            Object.keys(payload[index] as object)
+              .sort()
+              .join(',')
+          )
+          .sort(),
+        ['npm', 'npm', 'npm,yarn', 'npm,yarn']
+      );
       await checkHydratedPages(output, [
         ...items,
         ['/news', 'Nachrichtenübersicht'],
