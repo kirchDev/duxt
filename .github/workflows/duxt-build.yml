@@ -75,6 +75,7 @@ defaults:
     shell: bash
 
 env:
+  CASE: ${{ github.event.inputs.scenario }}
   NITRO_PRESET: cloudflare-module
   DUXT_MERMAID_REQUIRE_BROWSER: '1'
   SITE: ${{ inputs.site }}
@@ -87,254 +88,25 @@ jobs:
   inventory:
     name: Prepare inventory
     runs-on: ubuntu-latest
-    timeout-minutes: 30
     outputs:
-      sha: ${{ steps.source.outputs.sha }}
-      committed-at: ${{ steps.source.outputs.committed-at }}
       matrix: ${{ steps.plan.outputs.matrix }}
-      artifact: ${{ steps.plan.outputs.artifact }}
       attempt: ${{ steps.plan.outputs.attempt }}
       overlap: ${{ steps.plan.outputs.overlap }}
-      started-at: ${{ steps.start.outputs.ms }}
       rendering-at: ${{ steps.plan.outputs.start }}
-      shipped-at: ${{ steps.shipped.outputs.ms }}
-      page-cache-generation: ${{ steps.reuse.outputs.key }}
-      page-cache-key: ${{ steps.plan.outputs.page-cache-key }}
-      public-sources: ${{ steps.public.outputs.cacheable }}
     steps:
-      - name: Record inventory runner start
-        id: start
-        run: echo "ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
-
       - &checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      - &select-source
-        name: Select a trusted source commit
-        env:
-          BUILD_SHA: ${{ inputs.sha }}
-          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      - id: plan
+        working-directory: apps/www
         run: |
-          if [[ ! "$BUILD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
-            echo '::error::sha must be a full Git commit SHA.'
-            exit 1
-          fi
-          if [ "$BUILD_SHA" != "$(git rev-parse HEAD)" ]; then
-            # Use only history fetched from the caller repository by checkout.
-            if ! git merge-base --is-ancestor "$BUILD_SHA" "refs/remotes/origin/$DEFAULT_BRANCH"; then
-              echo '::error::sha must be the event commit or reachable from the default branch.'
-              exit 1
-            fi
-            git checkout --detach "$BUILD_SHA"
-          fi
-
-      - name: Require a pnpm site
-        run: |
-          site=$(realpath -e -- "$SITE")
-          if [[ "$SITE" = /* || ( "$site" != "$GITHUB_WORKSPACE" && "$site" != "$GITHUB_WORKSPACE/"* ) ]] ||
-             [ ! -f "$site/package.json" ] || [ ! -f pnpm-lock.yaml ] || [ ! -f .nvmrc ] ||
-             ! jq -e '.packageManager | strings | startswith("pnpm@")' package.json >/dev/null; then
-            echo '::error::Use a site directory in a pnpm repository with a pinned packageManager, pnpm-lock.yaml, and .nvmrc.'
-            exit 1
-          fi
-
-      - &setup-pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-
-      - &setup-node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-
-      - &install
-        name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - &mermaid-browser
-        name: Select the runner's Chrome for Mermaid
-        if: inputs.mermaid-browser
-        run: |
-          chrome=$(command -v google-chrome || command -v google-chrome-stable || true)
-          if [ ! -x "$chrome" ]; then
-            echo '::error::mermaid-browser requires Google Chrome preinstalled on the runner. No executable was found on PATH.'
-            exit 1
-          fi
-          printf 'DUXT_BROWSER=%s\n' "$chrome" >> "$GITHUB_ENV"
-
-      - name: Require a duxt release with split prerender support
-        working-directory: ${{ inputs.site }}
-        env:
-          DUXT_REPOSITORY: ${{ github.repository }}
-          RENDER_WORKERS: ${{ inputs.render-workers }}
-        run: |
-          node --input-type=module <<'JS'
-          import { existsSync, readFileSync } from 'node:fs';
-          import { fileURLToPath } from 'node:url';
-          const layer = new URL('./package.json', import.meta.resolve('@kirchdev/duxt'));
-          const { version } = JSON.parse(readFileSync(layer, 'utf8'));
-          const [, major, minor] = /^(\d+)\.(\d+)\.\d+$/.exec(version) ?? [];
-          const ownWorkspace = process.env.DUXT_REPOSITORY === 'kirchDev/duxt' &&
-            fileURLToPath(layer) === `${process.env.GITHUB_WORKSPACE}/packages/duxt/package.json`;
-          if (!ownWorkspace && (!(Number(major) > 0 || (major === "0" && Number(minor) >= 26)) ||
-              !existsSync(new URL('./build/cli/prerender.ts', layer)))) {
-            throw new Error('Install @kirchdev/duxt 0.26.0 or later with split prerender support before using the deploy workflow.');
-          }
-          if (!['', '1'].includes(process.env.RENDER_WORKERS) &&
-              !existsSync(new URL('./build/prerender/registered-routes.mjs', layer))) {
-            throw new Error(`@kirchdev/duxt ${version} renders a shard on one thread only. Update it or remove render-workers.`);
-          }
-          JS
-
-      - name: Record the source commit
-        id: source
-        run: |
-          # What a parsed page depends on besides its text. Read on its own
-          # line: a command that fails inside `echo` goes unnoticed, and every
-          # commit would then share one key.
-          if [ "$DUXT_WWW" != true ]; then
-            inputs=$(git ls-tree HEAD -- packages patches pnpm-lock.yaml "$SITE")
-          # This repository holds the layer as well, and knows which of it runs
-          # before the pages are parsed. Without that list, every file counts.
-          elif ! inputs=$(node "$SITE/scripts/parse-key.ts") || [ -z "$inputs" ]; then
-            echo '::warning::parse-key.ts named no files. The key covers the whole repository instead.'
-            inputs=$(git rev-parse 'HEAD^{tree}')
-          fi
-          {
-            echo "committed-at=$(git log -1 --format=%cI)"
-            echo "sha=$(git rev-parse HEAD)"
-            echo "parse-key=$(sha256sum <<< "$inputs" | cut -d' ' -f1)"
-          } >> "$GITHUB_OUTPUT"
-
-      - &og-key
-        name: Resolve OG cache key
-        id: og
-        run: |
-          "$SITE/node_modules/.bin/duxt-og-cache" --root "$SITE" \
-            --run "$(git rev-parse HEAD)-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --github >> "$GITHUB_OUTPUT"
-
-      - name: Resolve the remote-source cache key
-        id: sources
-        run: |
-          "$SITE/node_modules/.bin/duxt-cache-key" --root "$SITE" --github >> "$GITHUB_OUTPUT"
-
-      - name: Check whether site caches can cross runs
-        id: public
-        if: github.event.repository.private == false && (steps.sources.outputs.cacheable == 'true' || steps.sources.outputs.verified == 'true' || startsWith(steps.sources.outputs.reason, 'no remote sources'))
-        run: echo 'cacheable=true' >> "$GITHUB_OUTPUT"
-
-      # A layer before 0.33 names the whole directory, and calls it cacheable
-      # without asking whether the repositories are public. It does not say
-      # `verified`, so its downloads are not kept.
-      - name: Cache downloaded sources
-        id: downloads
-        if: steps.public.outputs.cacheable == 'true' && steps.sources.outputs.cacheable == 'true' && steps.sources.outputs.verified == 'true'
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.sources.outputs.paths }}
-          key: ${{ steps.sources.outputs.key }}
-
-      - name: Say why downloaded sources are not cached
-        if: steps.downloads.conclusion == 'skipped' && github.event.repository.private == false && !startsWith(steps.sources.outputs.reason, 'no remote sources')
-        env:
-          REASON: ${{ steps.sources.outputs.reason || 'update @kirchdev/duxt to 0.33.0 or later, which checks that they are public' }}
-        run: echo "::notice title=Downloaded sources are not cached::$REASON"
-
-      # Each restore writes a separate file outside the checkout.
-      - name: Restore parsed Content
-        id: parsed-content
-        background: true
-        if: steps.public.outputs.cacheable == 'true'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/parsed-content.sqlite
-          key: duxt-parse-v3-${{ steps.source.outputs.parse-key }}-${{ steps.source.outputs.sha }}
-          restore-keys: duxt-parse-v3-${{ steps.source.outputs.parse-key }}-
-
-      - name: Restore route render timings
-        id: timings
-        background: true
-        if: steps.public.outputs.cacheable == 'true'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/render-history.json
-          key: duxt-route-times-v1-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: duxt-route-times-v1-${{ hashFiles('pnpm-lock.yaml') }}-
-
-      - name: Find the latest validated pages
-        id: pages
-        if: env.DUXT_WWW == 'true' && steps.public.outputs.cacheable == 'true' && !(github.event.inputs.measure == 'true' && github.event.inputs.fresh == 'true')
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/duxt-pages
-          key: duxt-pages-v1-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: duxt-pages-v1-
-          lookup-only: true
-
-      - name: Check whether this page cache generation was rejected
-        if: steps.pages.outputs.cache-matched-key != ''
-        id: rejection
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/duxt-rejected
-          key: rejected-${{ steps.pages.outputs.cache-matched-key }}
-          lookup-only: true
-
-      - name: Select a page cache generation
-        if: steps.rejection.outcome == 'success' && steps.rejection.outputs.cache-hit != 'true'
-        id: reuse
-        env:
-          GENERATION: ${{ steps.pages.outputs.cache-matched-key }}
-        run: echo "key=$GENERATION" >> "$GITHUB_OUTPUT"
-
-      # The inventory plans from what the generation recorded. The pages
-      # themselves are restored where they are verified and used: by the shards
-      # and by the assembly.
-      - name: Restore the receipt of the selected pages
-        id: receipt
-        if: steps.reuse.outputs.key != ''
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/duxt-pages/.duxt-page-cache.json
-          key: receipt-${{ steps.reuse.outputs.key }}
-
-      - name: Restore the selected pages for their receipt
-        if: steps.reuse.outputs.key != '' && steps.receipt.outputs.cache-hit != 'true'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/duxt-pages
-          key: ${{ steps.reuse.outputs.key }}
-
-      - name: Wait for parsed Content
-        wait: parsed-content
-
-      - name: Wait for render timings
-        wait: timings
-
-      - name: Prepare and pack the inventory
-        id: plan
-        working-directory: ${{ inputs.site }}
-        env:
-          PARTS: ${{ inputs.parts }}
-          MINUTES_PER_SHARD: ${{ inputs.minutes-per-shard }}
-          PAGES_PER_SHARD: ${{ inputs.pages-per-shard }}
-          MAX_PARTS: ${{ inputs.max-parts }}
-          DUXT_POSTHOG_KEY: ${{ inputs.posthog-key }}
-          DUXT_PRERENDER_CONTENT_CACHE: ${{ runner.temp }}/parsed-content.sqlite
-          DUXT_PRERENDER_RENDER_HISTORY: ${{ runner.temp }}/render-history.json
-          DUXT_PRERENDER_PAGE_CACHE: ${{ steps.reuse.outputs.key != '' && format('{0}/duxt-pages', runner.temp) || '' }}
-          DUXT_PRERENDER_PAGE_CACHE_SEED: ${{ github.run_id }}-${{ github.run_attempt }}
-          PAGE_CACHE_GENERATION: ${{ steps.reuse.outputs.key }}
-        run: |
-          args=(--plan "$RUNNER_TEMP/plan" --parts "$PARTS")
-          if [ -n "$MINUTES_PER_SHARD" ]; then args+=(--minutes-per-shard "$MINUTES_PER_SHARD"); fi
-          if [ -n "$PAGES_PER_SHARD" ]; then args+=(--pages-per-shard "$PAGES_PER_SHARD"); fi
-          if [ -n "$MAX_PARTS" ]; then args+=(--max-parts "$MAX_PARTS"); fi
           start=$(date +%s%3N)
-          pnpm exec duxt prerender inventory "${args[@]}"
+          mkdir "$RUNNER_TEMP/plan"
+          echo '{"parts":2}' >"$RUNNER_TEMP/plan/plan.json"
+          if [ "$CASE" = serial ];then mv scripts/prepare-assembly.ts "$RUNNER_TEMP/old";fi
           {
             echo "start=$start"
             echo "attempt=$GITHUB_RUN_ATTEMPT"
@@ -348,45 +120,6 @@ jobs:
             echo "artifact=duxt-inventory-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
             echo "matrix=$(jq -ce '[range(1; .parts + 1)]' "$RUNNER_TEMP/plan/plan.json")"
           } >> "$GITHUB_OUTPUT"
-          # Every shard and the assembly download the generation they are given,
-          # over a gigabyte each: only a plan that takes a page from it, or
-          # compares one with it, hands it on.
-          if jq -e 'any(.routes[]; .reuse or .sample)' "$RUNNER_TEMP/plan/plan.json" > /dev/null; then
-            echo "page-cache-key=$PAGE_CACHE_GENERATION" >> "$GITHUB_OUTPUT"
-          fi
-          if [ -f "$DUXT_PRERENDER_RENDER_HISTORY" ]; then
-            cp "$DUXT_PRERENDER_RENDER_HISTORY" "$RUNNER_TEMP/plan/render-history.json"
-          fi
-          tar -I 'zstd -T0 -1' -cf "$RUNNER_TEMP/inventory.tar.zst" -C "$RUNNER_TEMP" plan
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ${{ steps.plan.outputs.artifact }}
-          path: ${{ runner.temp }}/inventory.tar.zst
-          compression-level: 0
-          retention-days: 1
-          if-no-files-found: error
-
-      - name: Record inventory upload completion
-        id: shipped
-        run: echo "ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
-
-      - name: Stage parsed Content for the next inventory
-        if: steps.parsed-content.outputs.cache-hit != 'true' && steps.public.outputs.cacheable == 'true'
-        id: stage-content
-        run: |
-          if [ -f "$RUNNER_TEMP/plan/parsed-content.sqlite" ]; then
-            cp "$RUNNER_TEMP/plan/parsed-content.sqlite" "$RUNNER_TEMP/parsed-content.sqlite"
-            echo 'ready=true' >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Save parsed Content
-        if: steps.stage-content.outputs.ready == 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/parsed-content.sqlite
-          key: ${{ steps.parsed-content.outputs.cache-primary-key }}
-
   render:
     name: Render shard ${{ matrix.part }}
     needs: inventory
@@ -411,158 +144,27 @@ jobs:
             exit 1
           fi
 
-      # The pages arrive while the job sets itself up: nothing reads them
-      # before the wait below.
-      - &restore-pages
-        name: Restore this build's selected pages
-        id: pages
-        if: needs.inventory.outputs.page-cache-key != ''
-        background: true
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/duxt-pages
-          key: ${{ needs.inventory.outputs.page-cache-key }}
-
-      - &download-start
-        name: Record download start
-        id: download
-        run: echo "ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
-
-      - &download-inventory
-        name: Download the inventory
-        id: plan
-        background: true
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: ${{ needs.inventory.outputs.artifact }}
-          path: ${{ runner.temp }}
-
-      - *checkout
-      - *select-source
-      - *setup-pnpm
-      - *setup-node
-      - *install
-      - *mermaid-browser
-
-      - *og-key
-
-      - name: Restore rendered OG images
-        id: images
-        background: true
-        if: needs.inventory.outputs.public-sources == 'true'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.og.outputs.path }}
-          key: ${{ steps.og.outputs.key }}
-          restore-keys: ${{ steps.og.outputs['restore-keys'] }}
-
-      - &await-inventory
-        name: Wait for the inventory
-        wait: plan
-
-      - &unpack-inventory
-        name: Unpack inventory
-        run: |
-          tar --zstd -xf "$RUNNER_TEMP/inventory.tar.zst" -C "$RUNNER_TEMP"
-          rm "$RUNNER_TEMP/inventory.tar.zst"
-
-      - &await-pages
-        name: Wait for the selected pages
-        wait: pages
-
-      - &await-images
-        name: Wait for the OG images
-        wait: images
-
-      - name: Render owned routes
-        id: render
-        working-directory: ${{ inputs.site }}
+      - name: Stand in for a renderer
         env:
-          PART: ${{ matrix.part }}
-          RENDER_WORKERS: ${{ inputs.render-workers }}
-          DUXT_DEPLOY_OG_WITNESS: ${{ env.DUXT_WWW == 'true' && format('{0}/www-og-usage.jsonl', runner.temp) || '' }}
-          DUXT_POSTHOG_KEY: ${{ inputs.posthog-key }}
-          DUXT_PRERENDER_PAGE_CACHE: ${{ steps.pages.outputs.cache-hit == 'true' && format('{0}/duxt-pages', runner.temp) || '' }}
-          DUXT_PRERENDER_PAGE_CACHE_REJECT: ${{ runner.temp }}/duxt-cache-difference.txt
+          N: ${{ matrix.part }}
         run: |
-          started=$(date +%s%3N)
-          echo "started=$started" >> "$GITHUB_OUTPUT"
-          parts=$(jq -er .parts "$RUNNER_TEMP/plan/plan.json")
-          # To a layer older than this input every DUXT_ variable, even an empty
-          # one, is part of the build: it refuses a shard that has one more than
-          # its inventory.
-          if [ "${RENDER_WORKERS:-1}" != 1 ]; then
-            export DUXT_PRERENDER_WORKERS="$RENDER_WORKERS"
+          if [ "$N" = 2 ];then
+            case "$CASE" in
+              failure) exit 18 ;;
+              normal|late|broken|missing) sleep 35 ;;
+            esac
           fi
-          pnpm exec duxt prerender render --plan "$RUNNER_TEMP/plan" \
-            --shard "$PART/$parts" --output "$RUNNER_TEMP/part" | tee "$RUNNER_TEMP/render.log"
-          echo "finished=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
-
-      - name: Check for a cache sample difference
-        if: failure() && steps.render.outcome == 'failure'
-        id: difference
-        run: |
-          if [ -s "$RUNNER_TEMP/duxt-cache-difference.txt" ]; then
-            echo 'found=true' >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Record a cache sample difference
-        if: failure() && steps.difference.outputs.found == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: duxt-cache-difference-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.part }}
-          path: ${{ runner.temp }}/duxt-cache-difference.txt
-          retention-days: 1
-          if-no-files-found: error
-
-      - name: Collect rendered OG entries
-        if: env.DUXT_WWW != 'true' && needs.inventory.outputs.public-sources == 'true'
-        env:
-          OG_CACHE: ${{ steps.og.outputs.path }}
-        run: |
-          if [ -f "$OG_CACHE/.duxt-fingerprint" ]; then
-            cp -a "$OG_CACHE" "$RUNNER_TEMP/part/og-cache"
-          fi
-
-      - name: Collect witnessed OG cache entries
-        if: env.DUXT_WWW == 'true'
-        continue-on-error: true
-        run: |
-          touch "$RUNNER_TEMP/www-og-usage.jsonl"
-          if [ -f "$RUNNER_TEMP/duxt-pages/.duxt-og-witness.jsonl" ]; then
-            cat "$RUNNER_TEMP/duxt-pages/.duxt-og-witness.jsonl" "$RUNNER_TEMP/www-og-usage.jsonl" > "$RUNNER_TEMP/www-og-combined.jsonl"
-            mv "$RUNNER_TEMP/www-og-combined.jsonl" "$RUNNER_TEMP/www-og-usage.jsonl"
-          fi
-          # A shard that rendered no page has no image of its own to hand on:
-          # the assembly takes those of reused pages from the page cache.
-          if [ -d "$RUNNER_TEMP/part/public/_og/s" ]; then
-            node apps/www/scripts/deploy-og-cache.ts apps/www "$RUNNER_TEMP/www-og-usage.jsonl" \
-              "$RUNNER_TEMP/part/public" "$RUNNER_TEMP/part/og-cache"
-            mv "$RUNNER_TEMP/part/og-cache/witness.jsonl" "$RUNNER_TEMP/part/og-witness.jsonl"
-          fi
-
-      - name: Pack shard and timing
-        env:
-          PART: ${{ matrix.part }}
-          DOWNLOAD_STARTED: ${{ steps.download.outputs.ms }}
-          RENDER_STARTED: ${{ steps.render.outputs.started }}
-          RENDER_FINISHED: ${{ steps.render.outputs.finished }}
-        run: |
-          jq -n --argjson part "$PART" \
-            --argjson download "$DOWNLOAD_STARTED" --argjson start "$RENDER_STARTED" \
-            --argjson end "$RENDER_FINISHED" \
-            '{part:$part, download:$download, start:$start, end:$end}' \
-            > "$RUNNER_TEMP/part/timing.json"
-          grep -c 'createImage timeout' "$RUNNER_TEMP/render.log" > "$RUNNER_TEMP/part/og-timeouts" || test "$?" -eq 1
-          tar -I 'zstd -T0 -1' -cf "$RUNNER_TEMP/shard-$PART.tar.zst" -C "$RUNNER_TEMP" part
-
+          mkdir part
+          echo "$N" >part/value
+          tar --zstd -cf "shard-$N.tar.zst" part
+          if [[ "$N" = 2 && "$CASE" = broken ]];then echo broken >"shard-$N.tar.zst";fi
+          if [[ "$N" = 2 && "$CASE" = missing ]];then mv "shard-$N.tar.zst" "wrong.tar.zst";fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: duxt-shard-${{ github.run_id }}-${{ github.run_attempt }}-${{ matrix.part }}
-          path: ${{ runner.temp }}/shard-${{ matrix.part }}.tar.zst
-          compression-level: 0
-          retention-days: 1
+          path: '*.tar.zst'
           if-no-files-found: error
+          retention-days: 1
 
   build:
     name: Assemble and package site
@@ -588,14 +190,6 @@ jobs:
     steps: &assembly-steps
       - *runner-start
       - *check-attempt
-      # Shards refer to the pages they reuse: the assembly takes their bytes
-      # from the same generation, and the cached images behind them from the
-      # OG cache.
-      - *restore-pages
-      # The inventory arrives during the setup too: nothing reads it before
-      # the wait below.
-      - *download-start
-      - *download-inventory
       - name: Download numbered shards
         id: archives
         if: env.DUXT_OVERLAP != 'true'
@@ -607,27 +201,34 @@ jobs:
           path: ${{ runner.temp }}/archives
 
       - *checkout
-      - *select-source
-      - *setup-pnpm
-      - *setup-node
-      - *install
-      - *mermaid-browser
-      - *og-key
-
-      # Restored while the inventory and the shards are unpacked: nothing
-      # reads the images before the wait below.
-      - name: Restore the OG images of reused pages
-        id: images
-        if: env.DUXT_WWW == 'true' && needs.inventory.outputs.page-cache-key != ''
-        background: true
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          path: ${{ steps.og.outputs.path }}
-          key: ${{ steps.og.outputs.key }}
-          restore-keys: ${{ steps.og.outputs['restore-keys'] }}
-
-      - *await-inventory
-      - *unpack-inventory
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Install only a two-file stand-in for the heavy CLI
+        run: |
+          mkdir -p "$RUNNER_TEMP/plan" "$RUNNER_TEMP/bin"
+          echo '{"parts":2}' >"$RUNNER_TEMP/plan/plan.json"
+          cat >"$RUNNER_TEMP/bin/pnpm" <<'CMD'
+          #!/bin/bash
+          set -euo pipefail
+          test "$1 $2 $3 $4" = "exec duxt prerender assemble"
+          if [ "$CASE" = background ];then exit 43;fi
+          if [ "${DUXT_OVERLAP:-}" = true ];then
+            test "${11}" = --wait-for-shards
+            for i in $(seq 1 400);do test ! -d "$RUNNER_TEMP/shards" || break; sleep 0.25;done
+          fi
+          test "$(cat "$RUNNER_TEMP/shards/1/value")" = 1
+          test "$(cat "$RUNNER_TEMP/shards/2/value")" = 2
+          mkdir .output
+          cat "$RUNNER_TEMP"/shards/{1,2}/value >.output/data
+          CMD
+          chmod +x "$RUNNER_TEMP/bin/pnpm"
+          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+          if [ "$CASE" = outage ];then
+            printf '#!/bin/sh\nexit 1\n' >"$RUNNER_TEMP/bin/gh"
+            chmod +x "$RUNNER_TEMP/bin/gh"
+          fi
       - name: Wait for the numbered shards
         wait: archives
 
@@ -650,9 +251,6 @@ jobs:
           if [ "${PARTIAL:-}" != true ]; then
             mv -T "$RUNNER_TEMP/incoming" "$RUNNER_TEMP/shards"
           fi
-
-      - *await-pages
-      - *await-images
 
       # Only the preparation of www overlaps rendering. Keep staged files
       # out of sight until every render and both transfers have succeeded.
@@ -692,7 +290,9 @@ jobs:
           ASSEMBLY_RUNNER: ${{ steps.start.outputs.ms }}
           GH_TOKEN: ${{ github.token }}
           PARTS: ${{ needs.inventory.outputs.matrix }}
-        run: node apps/www/scripts/wait-for-render.ts --first
+        run: |
+          if [ "$CASE" = defer ];then export ASSEMBLY_RUNNER=1;fi
+          node apps/www/scripts/wait-for-render.ts --first
 
       - name: Download the first completed www shards
         if: steps.batch.outputs.first != ''
@@ -712,7 +312,9 @@ jobs:
         id: barrier
         if: env.DUXT_OVERLAP == 'true' && steps.batch.outputs.deferred != 'true'
         env: *render-jobs
-        run: node apps/www/scripts/wait-for-render.ts
+        run: |
+          if [ "$CASE" = late ];then test -d "$RUNNER_TEMP/incoming/1"; export ASSEMBLY_RUNNER=1;fi
+          node apps/www/scripts/wait-for-render.ts
 
       - name: Download completed www shards
         if: steps.barrier.outputs.ready == 'true'
@@ -735,253 +337,12 @@ jobs:
       - name: Wait for the assembled site
         wait: assemble
 
-      - name: Collect the shard OG caches for assembly
-        if: env.DUXT_WWW == 'true' && steps.assemble.outputs.deferred != 'true'
-        continue-on-error: true
-        run: |
-          mkdir -p "$SITE/.cache/og-image"
-          touch "$RUNNER_TEMP/www-og-usage.jsonl"
-          if [ -f "$RUNNER_TEMP/duxt-pages/.duxt-og-witness.jsonl" ]; then
-            cat "$RUNNER_TEMP/duxt-pages/.duxt-og-witness.jsonl" >> "$RUNNER_TEMP/www-og-usage.jsonl"
-          fi
-          # A shard can contain just the fingerprint. The save step rebuilds
-          # byte-identical cache entries from the verified public images.
-          shopt -s nullglob
-          for part in "$RUNNER_TEMP/shards/"*; do
-            if [ -f "$part/og-witness.jsonl" ]; then
-              mv -f "$part/og-cache/.duxt-fingerprint" "$part/og-cache/"* "$SITE/.cache/og-image/"
-              cat "$part/og-witness.jsonl" >> "$RUNNER_TEMP/www-og-usage.jsonl"
-              rm -r "$part/og-cache"
-            fi
-          done
-
-      # Validation reads the assembled site while the cache writers handle
-      # their own files. Join before attaching the witness or staging pages.
-      - name: Validate the site assets
-        if: env.DUXT_WWW == 'true' && steps.assemble.outputs.deferred != 'true'
-        id: validate
-        background: true
-        run: |
-          # Milliseconds since boot. The wall clock can be set back under a
-          # check, which then reports a negative time.
-          since_boot() {
-            local up
-            read -r up _ < /proc/uptime
-            echo "$((10#${up/./} * 10))"
-          }
-          check() {
-            local key=$1 started
-            shift
-            started=$(since_boot)
-            "$@" || return
-            echo "$key-ms=$(($(since_boot) - started))" >> "$GITHUB_OUTPUT"
-          }
-          check routes pnpm --filter www run check:routes &
-          routes=$!
-          check seo pnpm --filter www run check:seo:static --split &
-          seo=$!
-          check links pnpm --filter www run check:links &
-          links=$!
-          status=0
-          wait "$routes" || status=1
-          wait "$seo" || status=1
-          wait "$links" || status=1
-          exit "$status"
-
-      - name: Save pruned OG images
-        if: ${{ !cancelled() && env.DUXT_WWW == 'true' && needs.inventory.outputs.public-sources == 'true' && steps.assemble.outcome == 'success' && steps.assemble.outputs.deferred != 'true' }}
-        continue-on-error: true
-        uses: ./.github/actions/save-deploy-og-cache
-        with:
-          path: ${{ steps.og.outputs.path }}
-          key: ${{ steps.og.outputs.key }}
-
-      - name: Gather the consumer OG cache
-        if: env.DUXT_WWW != 'true'
-        env:
-          OG_CACHE: ${{ steps.og.outputs.path }}
-        run: |
-          for part in "$RUNNER_TEMP/shards/"*; do
-            if [ -f "$part/og-cache/.duxt-fingerprint" ]; then
-              mkdir -p "$OG_CACHE"
-              cp -an "$part/og-cache/." "$OG_CACHE/"
-            fi
-          done
-
-      - name: Save consumer OG cache
-        if: env.DUXT_WWW != 'true' && needs.inventory.outputs.public-sources == 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ steps.og.outputs.path }}
-          key: ${{ steps.og.outputs.key }}
-
-      - name: Collect successful route timings
-        if: steps.assemble.outputs.deferred != 'true'
-        run: |
-          preset=$(jq -er .preset "$RUNNER_TEMP/plan/plan.json")
-          previous="$RUNNER_TEMP/plan/render-history.json"
-          if ! jq -e --arg preset "$preset" '
-            .preset == $preset and (.routes | type == "array") and
-            all(.routes[]; type == "array" and length == 2 and
-              (.[0] | type == "string" and startswith("/") and (startswith("//") | not)) and
-              (.[1] | type == "number" and . > 0 and floor == . and . <= 9007199254740991))
-          ' "$previous" >/dev/null 2>&1; then
-            printf '{"routes":[]}\n' > "$previous"
-          fi
-          # The next plan gives every shard pages of the same total cost. Taken as
-          # they are, pages timed on a fast runner would pass for cheap ones and
-          # pile up on one shard. Every shard runs the same build before its first
-          # page, so that build's duration takes the runner out of the figures.
-          jq -s --arg preset "$preset" '
-            .[0].routes as $previous |
-            .[1:] as $shards |
-            [$shards[].buildMs // empty] as $builds |
-            (if ($builds | length) == ($shards | length) then ($builds | add / length) else null end) as $usual |
-            [$shards[] |
-              (if $usual then $usual / .buildMs else 1 end) as $speed |
-              .routes[] | select(.cache != "hit" and .renderMs != null) |
-              [.route, ([.renderMs * $speed | round, 1] | max)]
-            ] as $current |
-            (reduce ($previous + $current)[] as [$path,$cost] ({}; .[$path] = $cost)) as $timings |
-            {preset:$preset,routes:[$timings | to_entries[] | [.key,.value]]}
-          ' "$previous" "$RUNNER_TEMP"/shards/*/part.json > "$RUNNER_TEMP/render-history.json"
-
-      - name: Save successful route timings
-        if: needs.inventory.outputs.public-sources == 'true' && steps.assemble.outputs.deferred != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/render-history.json
-          key: duxt-route-times-v1-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.run_id }}-${{ github.run_attempt }}
-
-      - name: Wait for site validation
-        wait: validate
-
-      - name: Attach the www OG witness
-        if: env.DUXT_WWW == 'true' && steps.assemble.outputs.deferred != 'true'
-        run: cp "$RUNNER_TEMP/www-og-usage.jsonl" "$SITE/.output/.duxt-og-witness.jsonl"
-
-      - name: Stage validated rendered pages
-        id: cache
-        if: env.DUXT_WWW == 'true' && steps.assemble.outputs.deferred != 'true' && needs.inventory.outputs.public-sources == 'true'
-        run: |
-          # The next generation takes the place of the one this build restored.
-          if [ -d "$RUNNER_TEMP/duxt-pages" ]; then
-            mv "$RUNNER_TEMP/duxt-pages" "$RUNNER_TEMP/duxt-pages-restored"
-          fi
-          node apps/www/scripts/stage-page-cache.ts "$SITE/.output" "$RUNNER_TEMP/duxt-pages"
-
-      # Before the pages: an inventory that finds them finds their receipt.
-      - name: Save the receipt of the validated pages
-        if: steps.cache.outcome == 'success'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/duxt-pages/.duxt-page-cache.json
-          key: receipt-duxt-pages-v1-${{ github.run_id }}-${{ github.run_attempt }}
-
-      # Staging has finished moving the analysis out of .output. Both
-      # archives now only read the validated files, including hard links.
-      - name: Save validated rendered pages
-        id: save-pages
-        background: true
-        if: steps.cache.outcome == 'success'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/duxt-pages
-          key: duxt-pages-v1-${{ github.run_id }}-${{ github.run_attempt }}
-
-      - name: Pack the build
-        if: steps.assemble.outputs.deferred != 'true'
+      - name: Record the sole result
         id: pack
-        run: |
-          started=$(date +%s%3N)
-          tar -I 'zstd -T0 -1' -cf "$RUNNER_TEMP/duxt-output.tar.zst" -C "$SITE" .output
-          finished=$(date +%s%3N)
-          {
-            echo "ms=$((finished - started))"
-            echo "finished=$finished"
-            echo "artifact=duxt-output-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-            echo "sha256=$(sha256sum "$RUNNER_TEMP/duxt-output.tar.zst" | cut -d' ' -f1)"
-          } >> "$GITHUB_OUTPUT"
-
-      - name: Upload the validated assembly
         if: steps.assemble.outputs.deferred != 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: ${{ steps.pack.outputs.artifact }}
-          path: ${{ runner.temp }}/duxt-output.tar.zst
-          compression-level: 0
-          retention-days: 1
-          if-no-files-found: error
-
-      - name: Record artifact upload completion
-        if: steps.assemble.outputs.deferred != 'true'
-        id: shipped
-        run: echo "ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
-
-      - name: Wait for the validated page cache
-        wait: save-pages
-
-      - name: Report split prerender
-        if: ${{ !cancelled() && env.DUXT_WWW == 'true' && steps.shipped.outcome == 'success' }}
-        continue-on-error: true
-        env:
-          INVENTORY_STARTED: ${{ needs.inventory.outputs.rendering-at }}
-          INVENTORY_RUNNER: ${{ needs.inventory.outputs.started-at }}
-          INVENTORY_SHIPPED: ${{ needs.inventory.outputs.shipped-at }}
-          ASSEMBLY_RUNNER: ${{ steps.start.outputs.ms }}
-          ASSEMBLY_DOWNLOAD: ${{ steps.download.outputs.ms }}
-          ASSEMBLY_STARTED: ${{ steps.assemble.outputs.started }}
-          ASSEMBLY_FINISHED: ${{ steps.assemble.outputs.finished }}
-          ASSEMBLY_SHIPPED: ${{ steps.shipped.outputs.ms }}
-          ROUTES_MS: ${{ steps.validate.outputs.routes-ms }}
-          SEO_MS: ${{ steps.validate.outputs.seo-ms }}
-          LINKS_MS: ${{ steps.validate.outputs.links-ms }}
-          PACK_MS: ${{ steps.pack.outputs.ms }}
-          PAGE_CACHE_KEY: ${{ needs.inventory.outputs.page-cache-generation }}
-          PAGE_CACHE_SEED: ${{ github.run_id }}-${{ github.run_attempt }}
-          GH_TOKEN: ${{ github.token }}
         run: |
-          gh api --paginate --slurp \
-            "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
-            > "$RUNNER_TEMP/jobs.json"
-          node apps/www/scripts/split-deploy-report.ts >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Test the Wrangler deployment
-        if: env.DUXT_WWW == 'true' && steps.assemble.outputs.deferred != 'true' && github.event.inputs.measure == 'true'
-        env:
-          INVENTORY_STARTED: ${{ needs.inventory.outputs.started-at }}
-          BUILD_SHA: ${{ needs.inventory.outputs.sha }}
-        run: |
-          started=$(date +%s%3N)
-          pnpm --filter www exec wrangler deploy --dry-run --outdir "$RUNNER_TEMP/duxt-wrangler"
-          finished=$(date +%s%3N)
-          {
-            echo "## Wrangler dry run"
-            echo "- Built commit: $BUILD_SHA"
-            echo "- Wrangler: $((finished - started)) ms"
-            echo "- Inventory runner start through completed dry run: $((finished - INVENTORY_STARTED)) ms"
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      # A finding of a page this build reused, withheld from the baseline, has
-      # to fail the link check.
-      - name: Withhold a baseline finding from the link check
-        if: env.DUXT_WWW == 'true' && steps.assemble.outputs.deferred != 'true' && github.event.inputs.measure == 'true'
-        run: pnpm --filter www run check:links --withhold-reused "$RUNNER_TEMP/shards"
-
-      - name: Record file hashes for measurement
-        if: env.DUXT_WWW == 'true' && steps.assemble.outputs.deferred != 'true' && github.event.inputs.measure == 'true'
-        working-directory: apps/www/.output
-        run: |
-          find public server -type f -print0 | sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/duxt-site-files.txt"
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: env.DUXT_WWW == 'true' && steps.assemble.outputs.deferred != 'true' && github.event.inputs.measure == 'true'
-        with:
-          name: duxt-site-files-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/duxt-site-files.txt
-          retention-days: 1
-          if-no-files-found: error
-
+          echo "artifact=$GITHUB_JOB" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum apps/www/.output/data|cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
   overlap:
     name: Prepare and assemble www
     needs: inventory
@@ -992,32 +353,3 @@ jobs:
     timeout-minutes: 90
     outputs: *assembly-outputs
     steps: *assembly-steps
-
-  reject-cache:
-    name: Reject a mismatching page cache generation
-    needs: [inventory, render]
-    if: failure() && needs.render.result == 'failure' && needs.inventory.outputs.page-cache-key != ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: duxt-cache-difference-${{ github.run_id }}-${{ github.run_attempt }}-*
-          path: ${{ runner.temp }}/duxt-differences
-
-      - name: Record that the generation must be rebuilt
-        id: marker
-        run: |
-          if [ -d "$RUNNER_TEMP/duxt-differences" ]; then
-            find "$RUNNER_TEMP/duxt-differences" -name duxt-cache-difference.txt -type f -exec cat {} + > "$RUNNER_TEMP/duxt-rejected"
-            if [ -s "$RUNNER_TEMP/duxt-rejected" ]; then
-              echo 'found=true' >> "$GITHUB_OUTPUT"
-            fi
-          fi
-
-      - name: Save the generation rejection
-        if: steps.marker.outputs.found == 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/duxt-rejected
-          key: rejected-${{ needs.inventory.outputs.page-cache-key }}
