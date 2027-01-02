@@ -1,5 +1,11 @@
 # Changelog
 
+# 0.34.0 (2027-01-02)
+
+## Features
+
+- **theme:** add a shareable theme editor with live site previews ([a3ea28f](https://github.com/kirchdev/duxt/commit/a3ea28f4a81986675e23c28cc0340c064ed8b4be))
+
 # 0.31.0 (2026-12-29)
 
 ## Bug fixes
